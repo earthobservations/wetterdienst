@@ -469,7 +469,7 @@ _CHART_CLAUSE = re.compile(r" or a rendered chart \([^)]*\)| Charts are drawn on
 #: what the `values` tool says of `with_metadata` (GH-4499): one clause, true of both formats. The unit is in each
 #: column line already, and the models that were told what it adds in a paragraph passed it in 135 of 205 calls
 _VALUES_WITH_METADATA = (
-    "Adds each parameter's quantity, unit, aggregation and timestamp position, the settings, and what the quality "
+    "Adds each parameter's unit type, unit, aggregation and timestamp position, the settings and what the quality "
     "flags mean (in compact, only those in the answer)."
 )
 
@@ -1930,7 +1930,8 @@ def _require_a_network_for_coverage() -> Middleware:
             if context.message.name == "coverage":
                 arguments = context.message.arguments or {}
                 if not arguments.get("provider") or not arguments.get("network"):
-                    raise ToolError(coverage_needs_a_network("the tool `providers`"))
+                    refusal = f"{coverage_needs_a_network('the tool `providers`')} (code: network-required)"
+                    raise ToolError(refusal)
             return await call_next(context)
 
     return RequireANetworkForCoverage()

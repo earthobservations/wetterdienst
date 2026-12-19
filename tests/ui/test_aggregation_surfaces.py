@@ -222,7 +222,7 @@ def test_the_members_are_the_closed_sets_of_the_model() -> None:
     assert set(TIMESTAMP_POSITION_DEFINITIONS) == POSITIONS
     assert {
         "instant", "mean", "max", "min", "sum", "count", "mean_of_max", "mean_of_min", "probability",
-        "occurrence", "date", "change", "uncertainty", "code", "at_max",
+        "occurrence", "date", "change", "uncertainty", "code", "at_max", "quantile", "median", "std",
     } == AGGREGATIONS  # fmt: skip
     assert {"instant", "start", "end", "middle"} == POSITIONS
 

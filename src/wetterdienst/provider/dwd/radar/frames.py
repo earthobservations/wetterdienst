@@ -108,6 +108,8 @@ RADAR_IMAGE_NOTE = "The image is drawn from the composite's precipitation field.
 class RadarFrameNotFoundError(NotFoundError):
     """Raised when DWD holds no frame at the time asked for: a run that is gone (it keeps about two days) or missing."""
 
+    code = "radar-frame-not-found"
+
 
 @dataclass(frozen=True)
 class RadarFrame:

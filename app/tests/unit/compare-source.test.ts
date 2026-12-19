@@ -68,7 +68,7 @@ describe('the answer', () => {
   })
 
   it('leaves out a series of a parameter the page did not ask for', () => {
-    const stray = { ...answer, series: [...answer.series, { station_id: '03379', name: 'x', resolution: 'monthly', dataset: 'climate_summary', parameter: 'wind_force_beaufort_mean', unit: 'bft', groups: [] }] } as unknown as StatisticsResponse
+    const stray = { ...answer, series: [...answer.series, { station_id: '03379', name: 'x', resolution: 'monthly', dataset: 'climate_summary', parameter: 'wind_force_beaufort_mean', unit: 'beaufort', unit_symbol: 'bft', groups: [] }] } as unknown as StatisticsResponse
     expect(recordsOfAnswer(stray, ['03379']).months.get('03379')).not.toHaveProperty('wind_force_beaufort_mean')
   })
 

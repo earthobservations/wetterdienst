@@ -351,6 +351,19 @@ describe('dataViewer downloads', () => {
     expect(saved).toHaveLength(0)
   })
 
+  it('has a Get this data button for the rows that were fetched, and none for the rows of a query', async () => {
+    registerEndpoint('/api/values', () => ({ values: [row] }))
+    const { wrapper, viewer } = await mountDataViewer()
+    const button = () => wrapper.find('[data-testid="get-data-button"]')
+    // nothing fetched yet: nothing to describe
+    expect(button().attributes('disabled')).toBeDefined()
+    await fetchData(viewer)
+    await vi.waitFor(() => expect(button().attributes('disabled')).toBeUndefined())
+    // the table now shows the rows of a query, which the request does not describe
+    wrapper.findComponent(QueryPanel).vm.$emit('dataTransformed', [{ timestamp: '2020-01-01', parameter: 'temperature_air_mean_2m', avg_value: 1.5 }])
+    await vi.waitFor(() => expect(button().attributes('disabled')).toBeDefined())
+  })
+
   it('saves every column a wide-shaped table carries, not only the columns it shows', async () => {
     // one column per parameter: the table's fixed columns hold none of them
     registerEndpoint('/api/values', () => ({ values: [{ station_id: '01048', dataset: 'climate_summary', timestamp: '2020-01-01T00:00:00Z', temperature_air_mean_2m: 1.5 }] }))
@@ -1977,8 +1990,8 @@ describe('dataViewer parameter statistics of many values', () => {
 describe('dataViewer value details by station', () => {
   const metadata = {
     parameters: [
-      { resolution: 'daily', dataset: 'climate_summary', name: 'temperature_air_mean_2m', name_original: 'tmk', unit: '\u00B0C', aggregation: 'mean' },
-      { resolution: 'daily', dataset: 'climate_summary', name: 'precipitation_amount', name_original: 'rsk', unit: 'mm', aggregation: 'sum' },
+      { resolution: 'daily', dataset: 'climate_summary', name: 'temperature_air_mean_2m', name_original: 'tmk', unit_symbol: '\u00B0C', aggregation: 'mean' },
+      { resolution: 'daily', dataset: 'climate_summary', name: 'precipitation_amount', name_original: 'rsk', unit_symbol: 'mm', aggregation: 'sum' },
     ],
   }
   const at = (station_id: string, parameter: string, value: number | null, day = 1) => ({ ...row, station_id, parameter, value, timestamp: `2020-01-0${day}T00:00:00Z` })
@@ -2046,7 +2059,7 @@ describe('dataViewer value details by station', () => {
   })
 
   it('shows no sum of a window longer than the rows, by the resolution the answer states', async () => {
-    const hourly = { resolution: 'hourly', dataset: 'climate_summary', unit: 'mm', aggregation: 'sum' }
+    const hourly = { resolution: 'hourly', dataset: 'climate_summary', unit_symbol: 'mm', aggregation: 'sum' }
     registerEndpoint('/api/values', () => ({
       values: [at('01048', 'precipitation_amount_last_6h', 1), at('01048', 'precipitation_amount_last_1h', 2)],
       metadata: { parameters: [{ ...hourly, name: 'precipitation_amount_last_6h' }, { ...hourly, name: 'precipitation_amount_last_1h' }] },

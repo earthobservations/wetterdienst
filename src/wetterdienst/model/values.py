@@ -71,6 +71,7 @@ from wetterdienst.util.response_warnings import (
     REJECTED_BY_PLAUSIBILITY,
     REJECTED_BY_PLAUSIBILITY_MESSAGE,
     count_response_warning,
+    records_warnings,
     warn_response,
 )
 from wetterdienst.util.url import redact_password
@@ -81,6 +82,7 @@ if TYPE_CHECKING:
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.model.row_selection import RowOptions
+    from wetterdienst.model.unit import Unit
 
 log = logging.getLogger(__name__)
 
@@ -576,11 +578,15 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         df = df.with_columns(convert)
         return df.drop(SOURCE_COLUMN) if canonical else df
 
+    def _unit_of(self, parameter: ParameterModel) -> Unit:
+        """Give the unit the values of a parameter come back in, with its name and its symbol."""
+        if self.sr.options.convert_units:
+            return self.unit_converter.targets[parameter.unit_type]
+        return self.unit_converter.get_unit(parameter.unit, parameter.unit_type)
+
     def _unit_symbol(self, parameter: ParameterModel) -> str:
         """Give the symbol of the unit the values of a parameter come back in."""
-        if self.sr.options.convert_units:
-            return self.unit_converter.targets[parameter.unit_type].symbol
-        return self.unit_converter.get_unit(parameter.unit, parameter.unit_type).symbol
+        return self._unit_of(parameter).symbol
 
     def _row_names(self) -> ParameterNames:
         """Give the names of the parameters of the request that a `filter` or a `sort` may write, as answered."""
@@ -777,7 +783,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 df, search = df.head(0), None
             else:
                 df, search = self._choose_rows(selection, searched, df)
-            yield ValuesResult(stations=self.sr, df=df, data_updated_at=newest(self._data_updated), search=search)
+            yield ValuesResult(
+                stations=self.sr,
+                df=df,
+                data_updated_at=newest(self._data_updated),
+                search=search,
+                warnings=list(self.sr.warnings),
+            )
         # the answer of the request may have been given up while the last station was read: what is made of the stations
         # (the rows, the picture) is not made for nobody (GH-4429)
         check_cancelled()
@@ -1659,6 +1671,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
         return df_wide
 
+    @records_warnings(lambda values: values.sr.warnings)
     def all(self, **rows: Unpack[RowOptions]) -> ValuesResult:
         """Collect all data for all stations and parameters and return a single DataFrame.
 
@@ -1738,6 +1751,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         warn_flagged_rows(df, selection, self._network())
         return ValuesResult(stations=self.sr, df=df, data_updated_at=newest(updated), search=search)
 
+    @records_warnings(lambda values: values.sr.warnings)
     def statistics(
         self,
         aggregate: str | Sequence[str],
@@ -1786,9 +1800,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             per=per,
             max_rows=max_rows,
         )
-        run = StatisticsRun.for_stations(
-            self.sr, plan, unit_symbol=self._unit_symbol, held_groups_limit=self._held_rows_limit
-        )
+        run = StatisticsRun.for_stations(self.sr, plan, unit_of=self._unit_of, held_groups_limit=self._held_rows_limit)
         updated: list[dt.datetime] = []
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
         for result in tqdm(self._walk(None, run), total=len(self.sr.station_id), file=tqdm_out):

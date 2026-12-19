@@ -193,6 +193,11 @@ export function queryOfPoint(point: Point): { lat: string, lon: string } {
   return { lat: String(roundLinkCoordinate(point.latitude)), lon: String(roundLinkCoordinate(point.longitude)) }
 }
 
+/** The query of the request for the table of a point (`GET /api/kostra`): the current version is not named, which an older backend that knows no versions also answers (GH-4593) */
+export function kostraQuery(point: Point, version: KostraVersion): Record<string, string | number> {
+  return { latitude: point.latitude, longitude: point.longitude, ...(version === KOSTRA_CURRENT_VERSION ? {} : { version }) }
+}
+
 /** The `version` of a link for a version: the current one is the link's default, and is left out */
 export function queryOfVersion(version: KostraVersion): { version?: string } {
   return version === KOSTRA_CURRENT_VERSION ? {} : { version }

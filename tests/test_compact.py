@@ -69,7 +69,14 @@ def parameter(
     name: str, resolution: str = "daily", dataset: str = "climate_summary", unit: str = "°C"
 ) -> dict[str, str]:
     """Describe a parameter as the metadata block does."""
-    return {"resolution": resolution, "dataset": dataset, "name": name, "name_original": name.upper(), "unit": unit}
+    return {
+        "resolution": resolution,
+        "dataset": dataset,
+        "name": name,
+        "name_original": name.upper(),
+        "unit": unit,
+        "unit_symbol": unit,
+    }
 
 
 def frame(rows: list[tuple[Any, ...]]) -> pl.DataFrame:
@@ -179,6 +186,16 @@ def test_fourteen_parameters_with_nulls_and_raw_flags_say_the_default_and_the_pe
         ["parameter_00|parameter_01|parameter_02|parameter_03|parameter_04", "2026-11-04", "2026-11-07", "1,raw:-999"]
     ]
     assert flags.heading == "flags daily/climate_summary station=01975 (exceptions)"
+
+
+def test_the_column_line_has_the_symbol_of_the_unit() -> None:
+    """The heading is `a(°C)` where the answer's `unit` is `degree_celsius` and its `unit_symbol` `°C` (GH-4893)."""
+    rows = [("01975", "daily", "d", "a", day(0), 1.0, "1")]
+    parameters = [{**parameter("a", dataset="d", unit="degree_celsius"), "unit_symbol": "°C"}]
+    text = write(rows, parameters)
+
+    assert "timestamp,a(°C)" in text
+    assert "degree_celsius" not in text
 
 
 def test_columns_with_different_defaults_list_theirs() -> None:
@@ -306,8 +323,8 @@ def test_a_table_the_request_sorted_keeps_the_order_of_the_answer_and_a_period_i
                 "resolution": "daily",
                 "dataset": "d",
                 "parameter": "a",
-                "first": "2026-11-01T00:00:00+00:00",
-                "last": "2026-11-10T00:00:00+00:00",
+                "first_timestamp": "2026-11-01T00:00:00+00:00",
+                "last_timestamp": "2026-11-10T00:00:00+00:00",
                 "searched": 10,
                 "expected": 10,
                 "gaps": 0,
@@ -473,8 +490,9 @@ def test_with_metadata_adds_the_settings_and_the_tables_of_the_parameters_and_th
             "name": "a",
             "name_original": "A",
             "description": "a very long description " * 50,
-            "quantity": "temperature",
-            "unit": "°C",
+            "unit_type": "temperature",
+            "unit": "degree_celsius",
+            "unit_symbol": "°C",
             "aggregation": "mean",
             "timestamp_position": None,
         }
@@ -505,7 +523,9 @@ def test_with_metadata_adds_the_settings_and_the_tables_of_the_parameters_and_th
     parsed = assert_round_trip(text, rows)
     assert parsed.get("settings") == "humanize=true shape=long"
     assert parsed.get("unit_targets") == "temperature=degree_celsius"
-    assert parsed.table("parameters").rows == [["daily/d", "a", "A", "temperature", "°C", "mean", None]]
+    assert parsed.table("parameters").rows == [
+        ["daily/d", "a", "A", "temperature", "degree_celsius", "°C", "mean", None]
+    ]
     assert parsed.table("quality_flags legend").attribute("column").startswith("quality_flags: comma-separated")
     # a flag whose source lists no codes has an empty `levels` cell
     assert parsed.table("source quality flags").rows == [["daily/d", "qn_3", "Quality flag.", None]]
@@ -1128,16 +1148,16 @@ def test_the_series_a_search_reports_have_dates_where_the_resolution_is_whole_da
             {
                 **series,
                 "resolution": "daily",
-                "first": "2026-11-10T00:00:00+00:00",
-                "last": "2026-11-11T00:00:00+00:00",
+                "first_timestamp": "2026-11-10T00:00:00+00:00",
+                "last_timestamp": "2026-11-11T00:00:00+00:00",
             },
             {
                 **series,
                 "resolution": "hourly",
-                "first": "2026-11-10T00:00:00+00:00",
-                "last": "2026-11-11T05:00:00+00:00",
+                "first_timestamp": "2026-11-10T00:00:00+00:00",
+                "last_timestamp": "2026-11-11T05:00:00+00:00",
             },
-            {**series, "resolution": "hourly", "first": None, "last": None},
+            {**series, "resolution": "hourly", "first_timestamp": None, "last_timestamp": None},
         ],
         "series_omitted": 0,
         "totals": {"searched": 6, "expected": 6, "gaps": 0, "matched": 6, "returned": 6},

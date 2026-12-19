@@ -89,6 +89,24 @@ function unitOf(request: StripesRequest, named: string | undefined): string {
 }
 
 /**
+ * The request for the annual values of a station of DWD that the stripes are made of (GH-4801: "Get this data" writes its link, Python and command from it),
+ * without `with_metadata`, which only the page reads
+ */
+export function dwdStripesQuery(kind: StripesKind, stationId: string, unitTargets: Record<string, string>): Record<string, string> {
+  return {
+    ...DWD_NETWORK,
+    parameters: DWD_STRIPES_PARAMETER[kind],
+    periods: 'historical',
+    stations: stationId,
+    // fixed as the backend's stripes fixed them: one row for each reading, whatever the server's settings say
+    shape: 'long',
+    humanize: 'true',
+    skip_empty: 'false',
+    unit_targets: JSON.stringify(unitTargets),
+  }
+}
+
+/**
  * The stripes of a station of DWD: its annual values from `/api/values`, a reading a plausibility check flagged left out.
  *
  * @throws {StripesRefusedError} No such station (404), or a record the stripes cannot be made of (400): see `stripesFromRecord`
@@ -97,20 +115,7 @@ async function dwdStripes(fetch: StripesFetch, request: StripesRequest): Promise
   const parameter = DWD_STRIPES_PARAMETER[request.kind]
   const [resolution, dataset, name] = parameter.split('/') as [string, string, string]
   const stationId = request.station.station_id
-  const answer = await fetch<ValuesResponse>('/api/values', {
-    query: {
-      ...DWD_NETWORK,
-      parameters: parameter,
-      periods: 'historical',
-      stations: stationId,
-      // fixed as the backend's stripes fixed them: one row for each reading, whatever the server's settings say
-      shape: 'long',
-      humanize: 'true',
-      skip_empty: 'false',
-      with_metadata: 'true',
-      unit_targets: JSON.stringify(request.unitTargets),
-    },
-  })
+  const answer = await fetch<ValuesResponse>('/api/values', { query: { ...dwdStripesQuery(request.kind, stationId, request.unitTargets), with_metadata: 'true' } })
   const metadata = answer.metadata
   if (metadata?.warnings?.some(warning => warning.code === 'unknown-station')) {
     // a lookup that went without a listing of DWD's server may only be missing the station: the backend's stripes answered a 502 for it
@@ -128,7 +133,7 @@ async function dwdStripes(fetch: StripesFetch, request: StripesRequest): Promise
       resolution,
       dataset,
       parameter: name,
-      unit: unitOf(request, metadata?.parameters?.find(item => item.name === name)?.unit),
+      unit: unitOf(request, metadata?.parameters?.find(item => item.name === name)?.unit_symbol),
       method: null,
     },
     values,

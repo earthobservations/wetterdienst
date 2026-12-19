@@ -458,7 +458,7 @@ def test_a_held_result_has_the_units_of_the_reader(monkeypatch: pytest.MonkeyPat
     request = _request(at(2020, 1, 1), at(2020, 1, 3, 23))
     reader = request.values().statistics("mean")
     held = request.values().all().statistics("mean")
-    assert held.series_dicts()[0]["unit"] == reader.series_dicts()[0]["unit"] == "°C"
+    assert held.series_dicts()[0]["unit"] == reader.series_dicts()[0]["unit"] == "degree_celsius"
 
 
 def test_the_months_of_a_window_that_starts_in_one_begin_with_the_next(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -627,7 +627,7 @@ def test_a_held_result_names_the_unit_the_reader_names(monkeypatch: pytest.Monke
     from wetterdienst import Options  # noqa: PLC0415
 
     _serve(monkeypatch, daily(dt.date(2020, 1, 1), [1.0, 2.0, 3.0]), parameter="cloud_cover_total_mean")
-    for options, unit in ((Options(convert_units=False), "1/8"), (Options(), "%")):
+    for options, unit in ((Options(convert_units=False), "one_eighth"), (Options(), "percent")):
         request = _request(
             at(2020, 1, 1),
             at(2020, 1, 3, 23),

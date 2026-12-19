@@ -733,8 +733,9 @@ the terms are those of each provider it lists.
 `with_metadata=true` adds two more members to the block:
 
 - **`parameters`**: for each parameter read its `resolution`, `dataset`, canonical `name`,
-  `name_original` (the source's), `description`, `quantity` and the `unit` of its values: the target of the
-  quantity, which `unit_targets` sets, where `convert_units` is on, else the unit the source publishes, its
+  `name_original` (the source's), `description`, `unit_type` (the quantity) and the `unit` of its values, by name
+  (`degree_celsius`) with its `unit_symbol` (`°C`) beside it, as `glossary` has them: the target of the
+  `unit_type`, which `unit_targets` sets, where `convert_units` is on, else the unit the source publishes, its
   `aggregation` and its `timestamp_position` (what they mean: [Aggregation and timestamp
   position](../data/parameters.md#aggregation-and-timestamp-position-in-the-answers); `null` is not stated).
 - **`quality`**: what the `quality_flags` of a reading holds (its `format`), the `source_flags`, the
@@ -984,7 +985,7 @@ Each dataset has its [extent](#extent), and each parameter of a dataset a `unit`
 | --- | --- |
 | `unit` | the unit the `values` of the parameter come back in when the request gives no `unit_targets` or `convert_units`, which is the unit `glossary` gives for its `unit_type`: `degree_celsius` for a temperature, `percent` for a percentage, `hour` for a duration |
 | `unit_source` | the unit the provider publishes the parameter in (`degree_kelvin`, `one_eighth`, `minute`), which the values come in with `convert_units=false`. It is there only where it differs from `unit` (189 of 2132 parameters); absent means the same as `unit` |
-| `aggregation` | what the value is relative to its interval: `instant`, `mean`, `max`, `min`, `sum`, `count`, `mean_of_max`, `mean_of_min`, `probability`, `occurrence`, `date`, `change`, `uncertainty`, `code` or `at_max`; the name's where it states a statistic, else the provider's declaration. Always there; `null` means the source does not state it |
+| `aggregation` | what the value is relative to its interval: `instant`, `mean`, `max`, `min`, `sum`, `count`, `mean_of_max`, `mean_of_min`, `probability`, `occurrence`, `date`, `change`, `uncertainty`, `code`, `at_max`, `quantile`, `median` or `std`; the name's where it states a statistic, else the provider's declaration. Always there; `null` means the source does not state it |
 | `timestamp_position` | where the timestamp sits in the row's interval: `instant` (when the value was observed), `start`, `end` or `middle`; the parameter's own, else its dataset's (see [Time reference](../data/time_reference.md)). Always there; `null` means the source does not state it |
 
 `coverage` takes no options, so a `unit_targets` or `convert_units` a request to `values` gives changes what
@@ -1463,7 +1464,7 @@ Did you mean temperature_air_min_2m? Example: filter=value<=-20,month=12|1|2 or 
 
 An answer to a request with one of the options has `metadata.search`, so that a reader knows from when to when the
 search went and whether it was complete, and says when it was not. It is there when nothing matched too. The `series`
-come before the `totals`, and in each series the dates (`first`, `last`) before the counts: **read the dates first**. A
+come before the `totals`, and in each series the dates (`first_timestamp`, `last_timestamp`) before the counts: **read the dates first**. A
 series is searched from its own first value to its last, which is not the period of the station, nor the window: a
 station whose catalogue says 1883 may have values from 1999, and the lowest of those is the lowest of those.
 
@@ -1477,7 +1478,8 @@ missing, which the answer says:
   "window": {"start": "1951-01-01T00:00:00.000000+00:00", "end": "2006-12-31T23:59:59.999999+00:00"},
   "series": [{"station_id": "01979", "name": "Hamburg-Kirchwerder", "resolution": "daily",
               "dataset": "climate_summary", "parameter": "temperature_air_min_2m",
-              "first": "1951-01-01T00:00:00.000000+00:00", "last": "2006-12-31T00:00:00.000000+00:00",
+              "first_timestamp": "1951-01-01T00:00:00.000000+00:00",
+              "last_timestamp": "2006-12-31T00:00:00.000000+00:00",
               "searched": 16285, "expected": 20454, "gaps": 4169, "matched": 1, "returned": 1}],
   "series_omitted": 0,
   "totals": {"stations_read": 1, "stations_with_values": 1, "series": 1, "searched": 16285, "expected": 20454,
@@ -1490,10 +1492,10 @@ missing, which the answer says:
 | `options` | the options as they were read (`first` and `by` as given, null for one not given) |
 | `window` | the window the request read; where it is null, everything the provider holds for the stations. A provider that needs a window (NOAA GHCN, EA) shows the one that was asked for |
 | `series[].name` | the name of the station, null where the provider has none |
-| `series[].first`, `last` | the timestamps of the first and the last value searched: the period the series was searched over |
+| `series[].first_timestamp`, `last_timestamp` | the timestamps of the first and the last value searched: the period the series was searched over |
 | `series[].searched` | the values searched: readings with a value, after the plausibility checks and the conversion of units, within the window |
-| `series[].expected` | the values the request covers, by the step of its resolution (calendar months and years for monthly and annual data). With a `timestamp` window, from its start to its end or to the last complete reading (yesterday for daily data, the previous hour, month or year), whichever is earlier, and never narrower than the values found; without one, from `first` to `last`. `expected` minus `searched` is what is missing from the request. Null where the resolution has no fixed step, for a forecast, and where the series is coarser than its resolution: almost none of its steps is as short as the resolution's (a maximum of the last 12 hours in an hourly dataset has a value every 12 hours: no gap; a series that misses half its hours is not coarser, its gaps count) |
-| `series[].gaps` | the values the series lacks between its `first` and its `last`, whatever the window says: the holes inside it. Null for a forecast, for a resolution with no fixed step, where the series is coarser than its resolution, and for a series with no value (its `expected` is then the window, all of it missing) |
+| `series[].expected` | the values the request covers, by the step of its resolution (calendar months and years for monthly and annual data). With a `timestamp` window, from its start to its end or to the last complete reading (yesterday for daily data, the previous hour, month or year), whichever is earlier, and never narrower than the values found; without one, from `first_timestamp` to `last_timestamp`. `expected` minus `searched` is what is missing from the request. Null where the resolution has no fixed step, for a forecast, and where the series is coarser than its resolution: almost none of its steps is as short as the resolution's (a maximum of the last 12 hours in an hourly dataset has a value every 12 hours: no gap; a series that misses half its hours is not coarser, its gaps count) |
+| `series[].gaps` | the values the series lacks between its `first_timestamp` and its `last_timestamp`, whatever the window says: the holes inside it. Null for a forecast, for a resolution with no fixed step, where the series is coarser than its resolution, and for a series with no value (its `expected` is then the window, all of it missing) |
 | `series[].matched` | the rows the options chose from that station and parameter, before `max_rows` |
 | `series[].returned` | the rows of the answer from that station and parameter: `matched`, or fewer where `max_rows` cut the answer or, for an MCP tool, its size budget did (`answer-truncated`) |
 | `totals` | the same summed over all series (`series` is their number); `expected` and `gaps` are null when one series has none. `matched` and `returned` are the rows of the answer as its frame counts them (in the wide shape a row counts once, not once for each parameter). `stations_read` is how many stations the walk read, those with no value in the window included, and `stations_with_values` how many of them have a value searched: a station whose values are all missing is read and has none (with the nulls kept its series is listed, with 0 searched) |
@@ -1707,8 +1709,9 @@ A column finer than the resolution is refused too (`by=hour` of daily values, a 
 `year_start` of annual values, which have no seasons. The mean over monthly or yearly values is unweighted: the mean of
 twelve monthly means is not the mean of the days. The `min_at`, `max_at` of an extreme is the timestamp of the row that
 holds it, the earliest on a tie; `earliest_at` and `latest_at` are the timestamps of the first and the last value that
-meets the conditions. A date is written in the shortest ISO form of the series: `2007-03-24` for daily and coarser
-values, `2026-11-23T13:00Z` for finer ones. A `value` condition is in the unit of the values and, over parameters of
+meets the conditions. A date is a full stamp like every timestamp of the answer
+(`2007-03-24T00:00:00.000000+00:00`); only the [compact text](compact.md#statistics) writes it in the shortest ISO form
+of the series: `2007-03-24` for daily and coarser values, `2026-11-23T13:00Z` for finer ones. A `value` condition is in the unit of the values and, over parameters of
 two units, refused with the hint to name one parameter. The name of the request's one parameter is `value` too
 (`filter=temperature_air_min_2m<0` with that parameter alone); with several, a name is no column. `sum` and `mean` are
 rounded to 6 decimals where they are made, so that two sums that differ in the last bit of a float tie; `min`, `max`,
@@ -1732,8 +1735,9 @@ One object per series; everything that is true of a series is in it.
 {"metadata": {"...": "the block of every answer, with search.options, search.window and search.totals",
               "warnings": []},
  "series": [{"station_id": "03987", "name": "Potsdam", "resolution": "daily", "dataset": "climate_summary",
-             "parameter": "temperature_air_min_2m", "unit": "°C",
-             "first_timestamp": "1961-01-01", "last_timestamp": "1990-12-31", "searched": 10957, "expected": 10957,
+             "parameter": "temperature_air_min_2m", "unit": "degree_celsius", "unit_symbol": "°C",
+             "first_timestamp": "1961-01-01T00:00:00.000000+00:00",
+             "last_timestamp": "1990-12-31T00:00:00.000000+00:00", "searched": 10957, "expected": 10957,
              "gaps": 0,
              "over_groups": {"count": {"groups": 30, "usable": 30, "min": 52.0, "max": 123.0, "mean": 89.4}},
              "groups": [{"year": 1961, "count": 70, "searched": 365, "expected": 365, "complete": true},
@@ -1746,7 +1750,8 @@ the normal period, equal to DWD's own `count_days_frost`.) The members of `serie
 `expected`, `gaps`), then the statistics over its groups, then its groups, which are in `series[].groups`: the `rank`
 (`per=none`), the columns of `by`, each aggregate (with `min_at`, `max_at`, `earliest_at`, `latest_at` for the four that
 have a date), `searched`, `expected` and `complete`; with `year_start` a group's `year` is the year its season ends in. A
-`sum` of temperatures says `°Cd` or `°Ch` in the series' `units`. `metadata.search` has the options as read (with their
+`sum` of temperatures says `degree_celsius_day` or `degree_celsius_hour` in the series' `units` and `°Cd` or `°Ch` in its
+`unit_symbols`, by aggregate. `metadata.search` has the options as read (with their
 defaults), the `window` and the `totals`: `stations_read`, `stations_with_values`, `series`, `searched`, `expected`,
 `gaps`, and the groups: `groups`, `groups_not_listed`, `groups_incomplete`, `groups_matched` (after `having`) and
 `groups_returned`; `stations_read` counts the stations the walk read, those with no value included.
@@ -2441,6 +2446,90 @@ are these, and a kind keeps its status:
 | `urn:wetterdienst:problem:request-timeout` | 504 | The server did not answer within its request timeout. Narrow the request, or retry it: what the server had fetched is cached. |
 | `urn:wetterdienst:problem:internal-error` | 500 | The server's own error, a defect. The cause is in the server log. |
 
+### The `code` of a problem
+
+`type` is the kind a client branches on; it is coarse on purpose. An unknown parameter, a window that ends before it
+starts and a point out of range are all a `request-refused`, as the library raises three exceptions for them
+(`InvalidParameterError`, `ReversedTimeIntervalError`, `LocationOutOfRangeError`). `code` is the finer kind, the same
+on the REST API, in the text of an MCP tool's error (`... (code: reversed-time-interval)`) and on the `code` of the
+exception in Python, so that a client that needs to tell two refusals apart does not read `detail`:
+
+```json
+{
+  "type": "urn:wetterdienst:problem:request-refused",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "the interval in timestamp ends before it starts",
+  "instance": "urn:wetterdienst:request:4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
+  "request_id": "4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
+  "code": "reversed-time-interval"
+}
+```
+
+`code` is on a problem that comes from an exception of the library or from a refusal the API makes itself, and is
+absent from a kind that names itself (`limit-exceeded`, `image-too-large`, `charts-disabled`, `server-busy`, ...),
+from the 422 of a query parameter that fails validation (its entries in `errors` say which) and from the 500, a defect.
+A `request-refused`, `not-found` or `not-implemented` with no finer kind has the code `invalid-request`, `not-found`
+or `not-implemented`. A code is a name: it is never reused for another kind, and a new one is an addition. The
+command line has no problem body; its error is the text on stderr, and `wetterdienst.exceptions` has the `code` for
+the Python caller (`except WetterdienstError as e: e.code`).
+
+| Code | Type | When |
+| --- | --- | --- |
+| `invalid-request` | `request-refused` | a request that cannot be served as phrased, no finer kind named |
+| `invalid-parameter` | `request-refused` | a parameter that the provider does not have, or that is not shaped like one; `detail` names each with its close match |
+| `invalid-enumeration` | `request-refused` | a value that is none of the members of an enumeration (a resolution, a period) |
+| `no-parameters-found` | `request-refused` | no parameter of the request is found |
+| `no-periods-found` | `request-refused` | none of the periods asked for is published for the datasets |
+| `invalid-start-end` | `request-refused` | the start and the end of a window do not fit |
+| `reversed-time-interval` | `request-refused` | a window that ends before it starts |
+| `invalid-time-interval` | `request-refused` | a time interval that cannot be used |
+| `missing-time-interval` | `request-refused` | a computation that needs a window is given none |
+| `date-required` | `request-refused` | a dataset that is queried by a window is asked without one |
+| `invalid-bounding-box` | `request-refused` | a bounding box with its borders the wrong way round |
+| `location-out-of-range` | `request-refused` | a point outside what the computation covers |
+| `station-lacks-parameters` | `request-refused` | a station known by id that has none of the requested parameters |
+| `unknown-region` | `request-refused` | a region that is none of the regions the station list has |
+| `no-regions` | `request-refused` | stations selected by region from a network whose stations have none |
+| `no-stations-with-elevation` | `request-refused` | an elevation is asked about and no station in reach reports one |
+| `parameter-not-carried` | `request-refused` | a parameter named of a forecast run that never carries it |
+| `unknown-format` | `request-refused` | an output format that nothing here renders |
+| `row-selection-refused` | `request-refused` | a well-written `filter`, `sort`, `first` or `by` that this request cannot apply |
+| `date-out-of-range` | `request-refused` | a date at the edge of what a datetime holds, once converted to the provider's zone |
+| `network-required` | `request-refused` | `coverage` without both `provider` and `network` |
+| `invalid-option` | `request-refused` | a value of an option of the request (`unit_targets`, `limits`, `plausibility`, ...) that is refused |
+| `ndjson-refused` | `request-refused` | `format=ndjson` together with `with_stations` |
+| `invalid-row-selection` | `invalid-parameters` | a `filter`, `sort`, `first` or `by` that the request's parameters refuse (a name that is none of them, or is several); `errors` locates it |
+| `no-station-positions` | `invalid-parameters` | a map (`html`, `png`, `jpg`, `svg`, `pdf`) of stations none of which has a position |
+| `not-found` | `not-found` | what the request names does not exist, no finer kind named |
+| `provider-not-found` | `not-found` | a provider that is not in the list (no route raises it today: an unknown provider is `network-not-found`) |
+| `network-not-found` | `unknown-network` or `not-found` | a provider and network that are not served |
+| `station-not-found` | `not-found` | a station that is not in the station list |
+| `metadata-not-found` | `not-found` | a resolution or dataset the provider does not have |
+| `issue-not-found` | `not-found` | a forecast run that the source does not list |
+| `product-out-of-season` | `not-found` | a product published in one season only (MOSMIX-SNOW) has no run listed |
+| `radar-frame-not-found` | `not-found` | DWD holds no radar frame at the time asked for |
+| `not-implemented` | `not-implemented` | what the server does not do for the network, such as its station history |
+| `not-configured` | `not-configured` | the server is not set up to serve the request |
+| `missing-dependency` | `dependency-missing` | an optional package the request needs is not installed |
+| `unsupported-dependency` | `dependency-missing` | one is installed but older than the feature needs |
+| `bufr-reader-missing` | `dependency-missing` | the eccodes and pdbufr readers for a BUFR network are not there |
+| `credential-missing` | `credential-missing` | the provider needs a credential and the server has none |
+| `credential-rejected` | `credential-rejected` | the provider rejected the credential of the server |
+| `upstream-error` | `upstream-failed` | the provider failed or sent what the parser does not expect, no finer kind named |
+| `meta-file-not-found` | `upstream-failed` | a description file the provider should list is not there |
+| `meta-file-format` | `upstream-failed` | a description file is not in the layout expected |
+| `product-file-not-found` | `upstream-failed` | a product file the provider lists is not there |
+| `download-failed` | `upstream-failed` or `upstream-timeout` | a download failed, or timed out |
+| `station-listing-incomplete` | `upstream-failed` | a station is not found while the lookup went without a listing; it may exist |
+| `region-listing-incomplete` | `upstream-failed` | the same, for a region |
+| `no-internet` | `upstream-unreachable` | no connection to the provider could be made |
+| `provider-rate-limit` | `upstream-quota-exhausted` | the provider limits how fast the server may ask, or its quota is used up |
+
+The exceptions of the library that answer as `limit-exceeded` or `image-too-large` (`rows-over-limit`,
+`groups-over-limit`, `image-too-many-points`, `image-too-large`) and those that are a 500 (`wetterdienst-error`,
+`export-refused`, `provider-contract`) have a `code` in Python and none in a problem.
+
 Every problem has `instance`, `urn:wetterdienst:request:<id>`, and `request_id`, the id of the request. The id
 is also the `X-Request-ID` header of every response, error or not: the client's own where it sends one (letters,
 digits and `._~-`, up to 128 characters), else one the server makes. Quote it when reporting a failure; the server
@@ -2469,8 +2558,10 @@ tools ask the same table. A client may retry a 502, 503 or 504; a 4xx it has to 
 for, a 501 whoever runs the server has to act on, and a 500 is a defect.
 
 The MCP tools put the same text into the tool error of an error the API answers, as `HTTP error
-422: Unprocessable Content - limit: Input should be greater than or equal to 1`, and an exception
-that no endpoint handled is the 500 sentence there too, not its own message.
+422: Unprocessable Content - limit: Input should be greater than or equal to 1`, with the `code` of the problem as
+its last words where it has one (`HTTP error 400: Bad Request - the interval in timestamp ends before it starts
+(code: reversed-time-interval)`), and an exception that no endpoint handled is the 500 sentence there too, not its own
+message.
 
 ## MCP endpoint
 

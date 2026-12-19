@@ -3775,7 +3775,7 @@ class _HistoryFails:
         if self.step == "history":
             self.fail()
         # what of the real class the endpoint calls, which reads its results from the `query` that fails
-        history = SimpleNamespace(sr=None, query=self.fail)
+        history = SimpleNamespace(sr=SimpleNamespace(warnings=[]), query=self.fail)
         history.to_dict = lambda **kwargs: TimeseriesHistory.to_dict(history, **kwargs)
         return history
 
@@ -7792,8 +7792,9 @@ def test_coverage_schema_in_openapi(client: TestClient) -> None:
     components = schema["components"]["schemas"]
 
     def shape(name: str) -> tuple[set[str], set[str]]:
-        # a model closed to other keys, so that a key added to `discover()` fails here
-        assert components[name]["additionalProperties"] is False
+        # the answer is published open, a client ignores a member it does not know (GH-4889); a key added to
+        # `discover()` fails on the members compared below, and on the model that refuses it
+        assert "additionalProperties" not in components[name]
         return set(components[name]["properties"]), set(components[name].get("required", []))
 
     # `/api/providers` lists the networks: `configured` beside `auth`, and no `valid` (GH-2641, GH-3996)

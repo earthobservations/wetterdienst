@@ -9,9 +9,9 @@ const hamburg = { id: '01975', name: 'Hamburg-Fuhlsbüttel' }
 const munich = { id: '03379', name: 'München-Stadt' }
 
 const facts = [
-  { dataset: 'climate_summary', name: 'precipitation_amount', name_original: 'rsk', unit: 'mm', aggregation: 'sum' as const },
-  { dataset: 'climate_summary', name: 'sunshine_duration', name_original: 'sdk', unit: 'h', aggregation: 'sum' as const },
-  { dataset: 'climate_summary', name: 'temperature_air_mean_2m', name_original: 'tmk', unit: '°C', aggregation: 'mean' as const },
+  { dataset: 'climate_summary', name: 'precipitation_amount', name_original: 'rsk', unit_symbol: 'mm', aggregation: 'sum' as const },
+  { dataset: 'climate_summary', name: 'sunshine_duration', name_original: 'sdk', unit_symbol: 'h', aggregation: 'sum' as const },
+  { dataset: 'climate_summary', name: 'temperature_air_mean_2m', name_original: 'tmk', unit_symbol: '°C', aggregation: 'mean' as const },
 ]
 
 function reading(station_id: string, parameter: string, value: number | null) {
@@ -38,6 +38,10 @@ describe('the sum rule', () => {
     ['uncertainty', false],
     ['code', false],
     ['at_max', false],
+    // the three the backend added before 1.0 (GH-4894): none of them adds up, and no parameter has one yet
+    ['quantile', false],
+    ['median', false],
+    ['std', false],
     [null, false],
     [undefined, false],
   ])('adds up a value that is %s: %s', (aggregation, expected) => {
@@ -60,7 +64,7 @@ describe('the sum rule', () => {
   })
 
   it('adds up the days of an event as it adds up a count: an occurrence', () => {
-    const occurrence = [{ resolution: 'daily', dataset: 'climate_summary', name: 'frost_day', unit: 'one', aggregation: 'occurrence' as const }]
+    const occurrence = [{ resolution: 'daily', dataset: 'climate_summary', name: 'frost_day', unit_symbol: 'one', aggregation: 'occurrence' as const }]
     const rows = [reading('01975', 'frost_day', 1), reading('01975', 'frost_day', 0), reading('01975', 'frost_day', 1)]
     const { groups } = valueDetails(rows, { split: true, stations: [hamburg], parameters: occurrence })
     expect([groups[0]!.sums, groups[0]!.overlap, groups[0]!.rows[0]!.sum]).toEqual([true, false, 2])
@@ -115,7 +119,7 @@ describe('the window a name states', () => {
     expect(windowsOverlap(name, resolution)).toBe(expected)
   })
 
-  const windowed = (name: string, resolution: string, aggregation: 'sum' | 'mean' = 'sum') => [{ resolution, dataset: 'data', name, unit: 'mm', aggregation }]
+  const windowed = (name: string, resolution: string, aggregation: 'sum' | 'mean' = 'sum') => [{ resolution, dataset: 'data', name, unit_symbol: 'mm', aggregation }]
   const rowsOf = (parameter: string, resolution: string) => [{ station_id: '01975', resolution, dataset: 'data', parameter, timestamp: '2025-01-01T00:00:00Z', value: 1 }, { station_id: '01975', resolution, dataset: 'data', parameter, timestamp: '2025-01-01T01:00:00Z', value: 2 }]
 
   it.each(['precipitation_amount_last_3h', 'precipitation_amount_last_6h', 'precipitation_amount_last_12h', 'precipitation_amount_last_24h'])('shows no sum of %s in hourly rows, and says why', (name) => {
@@ -144,7 +148,7 @@ describe('the window a name states', () => {
   })
 
   it('finds the window in the canonical name where the rows carry the source\'s', () => {
-    const facts = [{ resolution: 'hourly', dataset: 'data', name: 'precipitation_amount_last_6h', name_original: 'rr6', unit: 'mm', aggregation: 'sum' as const }]
+    const facts = [{ resolution: 'hourly', dataset: 'data', name: 'precipitation_amount_last_6h', name_original: 'rr6', unit_symbol: 'mm', aggregation: 'sum' as const }]
     const { groups } = valueDetails(rowsOf('rr6', 'hourly'), { split: true, stations: [hamburg], parameters: facts })
     expect([groups[0]!.sums, groups[0]!.overlap]).toEqual([false, true])
   })

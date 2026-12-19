@@ -106,7 +106,7 @@ function inUnits(values: Array<{ parameter: string, value: number | null }>, que
       unitOf[row.parameter] = unit[0]
     return unit && row.value !== null ? { ...row, value: unit[1](row.value) } : row
   })
-  const parameters = [...new Set(values.map(row => row.parameter))].map(name => ({ name, unit: unitOf[name] ?? ('-') }))
+  const parameters = [...new Set(values.map(row => row.parameter))].map(name => ({ name, unit: 'unit', unit_symbol: unitOf[name] ?? ('-') }))
   return { values: converted, metadata: { parameters } }
 }
 // an answer of the values that waits for the test where it asks (a request to hold)

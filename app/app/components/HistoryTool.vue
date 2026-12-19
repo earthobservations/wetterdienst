@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { StationSelectionState } from '~/types/station-selection-state.type'
+import type { DataRequest } from '~/utils/data-request'
 import { computed, ref, shallowRef } from 'vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
 import { describeFetchError } from '~/utils/api-error'
 import { formatDate } from '~/utils/format'
+import { historyRequestQuery } from '~/utils/history-request'
 
 const { t } = useI18n()
 
@@ -137,13 +139,13 @@ const parameterSelection = computed(() => ({
 // The request the selection makes, new each call: what Fetch sends, and what holdsSelection compares with.
 // Sections are sorted, so the order they were picked in doesn't make a request of its own.
 function historyQuery() {
-  return {
+  return historyRequestQuery({
     provider: provider.value,
     network: network.value,
     parameters: parametersString.value,
-    stations: stationIds.value || undefined,
-    sections: selectedSections.value.length ? [...selectedSections.value].sort() : undefined,
-  }
+    stations: stationIds.value,
+    sections: selectedSections.value,
+  })
 }
 const selectedQuery = computed(historyQuery)
 type Stations = StationSelectionState['selection']['stations']
@@ -201,6 +203,11 @@ function run() {
   sent.value = { query: historyQuery(), stations: [...stationSelectionState.value.selection.stations] }
   refresh()
 }
+
+// "Get this data" (GH-4801): what Show sent last. The histories on screen are the answer to it once it has answered: until then the button is off, since the card keeps the
+// histories of the request before while the next is on its way
+const dataRequest = computed<DataRequest | null>(() => sent.value ? { operation: 'history', query: sent.value.query } : null)
+const dataRequestStations = computed(() => sent.value?.stations.map(station => ({ id: station.station_id, name: station.name ?? null })) ?? [])
 
 function clear() {
   // aborts a fetch under way, and empties the results
@@ -275,11 +282,15 @@ function clear() {
         <ToolPlaceholder v-if="!hasResult" tool="history" />
         <UCard v-else>
           <template #header>
-            <div class="flex items-center gap-2">
-              <UIcon name="i-ph-table" class="text-primary-600 dark:text-primary-500 shrink-0" />
-              <h2 class="text-lg font-bold">
-                {{ t('history.resultsTitle') }}
-              </h2>
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div class="flex items-center gap-2">
+                <UIcon name="i-ph-table" class="text-primary-600 dark:text-primary-500 shrink-0" />
+                <h2 class="text-lg font-bold">
+                  {{ t('history.resultsTitle') }}
+                </h2>
+              </div>
+              <!-- the request the histories on screen answer (GH-4801) -->
+              <GetDataButton v-if="data.histories?.length && dataRequest" :request="dataRequest" :stations="dataRequestStations" :disabled="pending" />
             </div>
           </template>
 

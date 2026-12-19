@@ -638,6 +638,49 @@ describe('a station picked', () => {
   })
 })
 
+describe('the Save control of the station panel (GH-4793)', () => {
+  const control = (wrapper: Awaited<ReturnType<typeof mountMap>>) => panel(wrapper).find('[data-testid="save-place"]')
+  beforeEach(() => {
+    clearNuxtState('saved-places')
+    clearNuxtState('saved-places-kept')
+  })
+
+  it('is beside the name and position of the station picked, and keeps it as a station of the layer\'s network', async () => {
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    expect(control(wrapper).exists()).toBe(false)
+    stage.emit('pick', { latitude: 53.6305, longitude: 10.0, tolerance: 0.5 })
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(true))
+    expect(control(wrapper).attributes('aria-label')).toBe('Save place: HAMBURG-FUHLSBUETTEL')
+    await control(wrapper).trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'station', name: 'HAMBURG-FUHLSBUETTEL', latitude: 53.63, longitude: 10, station: { provider: 'dwd', network: 'mosmix', id: '10147' } })
+    expect(control(wrapper).text()).toBe('Saved')
+  })
+
+  it('keeps a station of the layer chosen: DWD\'s observations and NOAA\'s GHCN daily are networks of their own', async () => {
+    const wrapper = await mountMap('/map?layer=measured&station=01975')
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(true))
+    await control(wrapper).trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'station', name: 'Hamburg-Fuhlsbüttel', station: { provider: 'dwd', network: 'observation', id: '01975' } })
+  })
+
+  it('keeps a station of another dataset than the daily climate summary as a place by its position: it need not have the record that Ask the weather reads', async () => {
+    const wrapper = await mountMap('/map?layer=measured&resolution=hourly&dataset=temperature_air&station=00044')
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(true))
+    await control(wrapper).trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'town', name: 'Großenkneten', latitude: 52.9336, longitude: 8.237 })
+    expect(useSavedPlaces().places.value[0]!.station).toBeUndefined()
+  })
+
+  it('says Saved where the station is the same site as a saved station of another network', async () => {
+    useSavedPlaces().save({ kind: 'station', name: 'Hamburg', region: 'Hamburg', latitude: 53.6332, longitude: 9.9881, station: { provider: 'dwd', network: 'observation', id: '01975' } })
+    const wrapper = await mountMap('/map?station=10147')
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(true))
+    expect(control(wrapper).text()).toBe('Saved')
+    expect(control(wrapper).attributes('aria-label')).toBe('Saved: Hamburg')
+  })
+})
+
 describe('the answers that fail', () => {
   it('tells where the stations of the layer could not be loaded, with the reason, and loads them again on Retry', async () => {
     stationsFailures = 1
@@ -1941,6 +1984,18 @@ describe('the reader\'s own position', () => {
     await wrapper.find('[data-testid="map-back"]').trigger('click')
     await locate(wrapper).trigger('click')
     await vi.waitFor(() => expect(stage.props.locate).toBe(2))
+  })
+
+  it('is no entry: the station that the position found has no Save control (GH-4793), the same station picked by a click has', async () => {
+    mockBrowser()
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    await locate(wrapper).trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="map-station-name"]').exists()).toBe(true))
+    expect(panel(wrapper).find('[data-testid="save-place"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="map-back"]').trigger('click')
+    stage.emit('pick', { latitude: 53.6305, longitude: 10.0, tolerance: 0.5 })
+    await vi.waitFor(() => expect(panel(wrapper).find('[data-testid="save-place"]').exists()).toBe(true))
   })
 
   it('is kept out of the address, which is copied and shared: the station is in it, the position is not', async () => {

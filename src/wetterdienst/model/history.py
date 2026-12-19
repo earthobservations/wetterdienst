@@ -19,6 +19,7 @@ from wetterdienst.model.result import (
     history_to_dict,
     history_to_json,
 )
+from wetterdienst.util.response_warnings import recording
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -172,7 +173,7 @@ class TimeseriesHistory(ABC):
             available_datasets = self._get_available_datasets(df_station_meta)
             # Collect data for this station
             for history in self._collect_station_history(station_id, available_datasets):  # , available_datasets
-                yield HistoryResult(stations=self.sr, history=history)
+                yield HistoryResult(stations=self.sr, history=history, warnings=list(self.sr.warnings))
 
     def to_dict(
         self,
@@ -185,13 +186,14 @@ class TimeseriesHistory(ABC):
 
         This is the body of `/api/history` and of `wetterdienst history`.
         """
-        return history_to_dict(
-            self.sr,
-            (result.history for result in self.query()),
-            with_metadata=with_metadata,
-            with_stations=with_stations,
-            sections=sections,
-        )
+        with recording(self.sr.warnings):
+            return history_to_dict(
+                self.sr,
+                (result.history for result in self.query()),
+                with_metadata=with_metadata,
+                with_stations=with_stations,
+                sections=sections,
+            )
 
     def to_json(
         self,
@@ -202,14 +204,15 @@ class TimeseriesHistory(ABC):
         indent: int | bool | None = 4,
     ) -> str:
         """Collect the history of every station and format it as JSON, as `to_dict` has it."""
-        return history_to_json(
-            self.sr,
-            (result.history for result in self.query()),
-            with_metadata=with_metadata,
-            with_stations=with_stations,
-            sections=sections,
-            indent=indent,
-        )
+        with recording(self.sr.warnings):
+            return history_to_json(
+                self.sr,
+                (result.history for result in self.query()),
+                with_metadata=with_metadata,
+                with_stations=with_stations,
+                sections=sections,
+                indent=indent,
+            )
 
     def to_compact(
         self,
@@ -224,13 +227,14 @@ class TimeseriesHistory(ABC):
             ExportRefusedError: The stations are those of a request that the registry of Wetterdienst does not name.
 
         """
-        return history_to_compact(
-            self.sr,
-            (result.history for result in self.query()),
-            with_metadata=with_metadata,
-            with_stations=with_stations,
-            sections=sections,
-        )
+        with recording(self.sr.warnings):
+            return history_to_compact(
+                self.sr,
+                (result.history for result in self.query()),
+                with_metadata=with_metadata,
+                with_stations=with_stations,
+                sections=sections,
+            )
 
     def _get_available_datasets(self, df: pl.DataFrame) -> list[DatasetModel]:
         """Extract available datasets for the station."""

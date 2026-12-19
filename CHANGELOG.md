@@ -18,6 +18,16 @@ Types of changes:
 
 ### Added
 
+- A problem has a `code` member that names the kind of failure within its `type`
+  (`reversed-time-interval`, `invalid-parameter`, `network-required`, ...), the same on REST,
+  in the text of an MCP tool error (`... (code: network-required)`) and on the exception
+  (`error.code`); a kind that names itself in its `type` has none. The codes are listed in
+  the restapi page beside the problem types. A client may branch on `code`; a new one is an
+  addition (GH-4897)
+- Every result has `warnings`, the list of `{"code", "message"}` that the call told (an unknown
+  station id, a file skipped, a window left out), so a Python caller reads what REST puts in
+  `metadata.warnings` without a log handler; `StatisticsResult` and `HistoryResult` have it too,
+  and `StatisticsResult.to_dict`, `to_json` take `with_metadata` (GH-4895)
 - `nws/observation` now lists the stations of the Marshall Islands (`PKMJ`, `PKMR`, `PKWA`),
   Micronesia (`PTKK`, `PTPN`, `PTSA`, `PTYA`, `PTTP`, `TT02`) and Palau (`PTRO`, `PTKR`), which the
   NWS serves and MADIS files under `MH`, `KA`, `FM` and `PW`: asking for them by id was
@@ -39,6 +49,35 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: `to_dict(with_metadata=True)`, `to_json` and `to_ogc_feature_collection` of a
+  result write the `metadata` block of the REST API for the same request (`request`, `counts`,
+  `crs`, `warnings`, `parameters`, `quality`, ...), no longer the four members `provider`,
+  `producer`, `data_updated_at` and `processing_note`; they are in it under the same names, so
+  read them by name and not by position. `ResultMetadata` is the new block, `ProviderMetadata`
+  the small one that the alerts, storm cells and KOSTRA results keep. A result of a request that
+  the registry does not name raises `ExportRefusedError` for `with_metadata` (GH-4895)
+- **Breaking**: `unit` is the unit's name (`degree_celsius`, as `unit_targets` takes it and
+  `glossary` gives it) in every answer, with `unit_symbol` (`°C`) beside it: in
+  `metadata.parameters` of `with_metadata` (JSON and the compact `parameters` table), in the series
+  of `statistics` (a degree-day sum has `units` and `unit_symbols` by aggregate) and in the radar's
+  `product` and `legend`. The column headings of the compact text keep the symbol (`mean(°C)`).
+  `quantity` of `metadata.parameters` is `unit_type`. Show `unit_symbol` where you showed `unit`,
+  and read `unit_type` for `quantity`; the symbols of a Kelvin or Fahrenheit degree-day sum are
+  `Kd` and `°Fd` (GH-4893)
+- **Breaking**: every timestamp member of the OpenAPI document has `format: date-time`, and the
+  stamps of `statistics` (`first_timestamp`, `last_timestamp`, `min_at`, `max_at`, `earliest_at`,
+  `latest_at`) are full stamps (`2026-11-23T00:00:00.000000+00:00`) in JSON, CSV and NDJSON, where
+  they were `2026-11-23` or `2026-11-23T13:00Z` (the compact text keeps the short ones). The
+  series report of `values` (`metadata.search.series`) names its dates `first_timestamp` and
+  `last_timestamp`, as `statistics` does, where it had `first` and `last`; read the new names
+  (GH-4892)
+- The answer schemas of the OpenAPI document and of the MCP tools are open: they no longer say
+  `additionalProperties: false`, so a client generated from them accepts a member that a later
+  release adds. A client must ignore a member it does not know; the server still refuses an
+  unknown member of a request (GH-4889)
+- The `aggregation` enum of a parameter has `quantile`, `median` and `std` as well, so that it is
+  complete when it is closed at 1.0.0. No parameter has one yet; a client that switches over
+  `aggregation` handles them (GH-4894)
 - **Breaking**: `dwd/mosmix` `e_ppp` is `error_absolute_pressure_air_sea_level`, no longer
   `error_absolute_pressure_air_site`: it is the error of `PPPP` (`pressure_air_sea_level`), the only
   pressure MOSMIX has. The values are unchanged; the old name is refused with the new one named,
@@ -68,6 +107,25 @@ Types of changes:
   the table it was to leave alone (OLD, b, c where OLD was to stay). The first station is written
   as `fail` would write it, and the walk ends where the table is there; a table that is not there
   is written with every station, as with the other words (GH-4856)
+- The compatibility page said a reading is what the provider published and left out what the
+  plausibility checks do. It now states that a value a `hard` check rejects is null with
+  `rejected:<check>,raw:<number>`, which checks are `hard` by default, that a provider that
+  restructures is followed in a minor release with a Breaking entry, that station ids are the
+  provider's own, and what `fsspec_client_kwargs` promises (GH-4898)
+- The download cache no longer fails a server that runs for weeks. A metadata file that is empty
+  or cut short (a crash or a power loss can leave one) failed every download of its TTL, in every
+  process, until it was deleted: it is read as empty now, one warning says so, and the next save
+  replaces it. Expired files were swept once per process, so a name that changes with every run
+  (MOSMIX and DMO runs, alerts, KONRAD3D, KNMI) was kept until a restart: a directory is swept
+  again after its TTL or an hour. A volume that cannot take the body of a download (full, over its
+  quota or a size limit, read-only) failed a request the server had answered with a bare `OSError`:
+  the file is read without the cache, one warning says so, and the directory is tried again after a
+  minute (GH-4855)
+- `wsv/pegel` read the 10 days Pegelonline serves by default, so a window of days 11 to 31 back
+  and a gauge silent for 10 days had no values although the descriptions promise 31. The reader now
+  asks for the days the window reaches back (`start=P<n>D`, 31 at most; no window: 31), so a
+  request for the last day downloads one day, not 31. A window that ended before the 31 days is
+  not downloaded and `parameter-without-rows` names the limit (GH-4844)
 - **Breaking**: `DwdRadarValues(start=DwdRadarDate.MOST_RECENT)` of a binary product other than
   `RADOLAN_CDC` (`dx_reflectivity`, or `rw_reflectivity` without `fmt=HDF5`) raises a `ValueError`
   instead of reading no file and answering nothing: ask for a time, or for `CURRENT`. A
