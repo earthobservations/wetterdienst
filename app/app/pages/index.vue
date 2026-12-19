@@ -47,10 +47,12 @@ const providers = computed(() => (providerList.value?.providers ?? [])
   .sort((a, b) => collator.value.compare(a.name, b.name)))
 const providersFailure = computed(() => providersError.value ? describeFetchError(providersError.value) : '')
 // until the first answer there is nothing to list: the chips' place is held by as many placeholders as
-// there are providers today, so the block is about as tall before the answer as after
+// there are providers, so the block is about as tall before the answer as after. The count is the one of the
+// providers of `REQUEST_CLASSES`, which `tests/ui/test_app_get_this_data.py` holds to the registry, so a new
+// provider needs no number written here
 const providersLoading = computed(() => providersPending.value && !providerList.value)
 const PLACEHOLDER_WIDTHS = ['w-20', 'w-28', 'w-24', 'w-32', 'w-20', 'w-28', 'w-24']
-const placeholders = Array.from({ length: 22 }, (_, index) => PLACEHOLDER_WIDTHS[index % PLACEHOLDER_WIDTHS.length])
+const placeholders = Array.from({ length: new Set(Object.keys(REQUEST_CLASSES).map(network => network.split('/')[0])).size }, (_, index) => PLACEHOLDER_WIDTHS[index % PLACEHOLDER_WIDTHS.length])
 
 // Headline numbers: the providers and the parameters are the backend's counts (`GET /api/providers`, the
 // `metadata.counts`), so neither is written out here to drift from the library; a number that has not come
