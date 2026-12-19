@@ -222,11 +222,11 @@ def test_the_values_block_is_the_block_of_the_rest_answer() -> None:
 
 
 def test_the_block_of_a_geojson_is_the_block_of_the_rest_answer() -> None:
-    """`to_ogc_feature_collection(with_metadata=True)` carries the same block, ahead of its data."""
+    """`to_ogc_feature_collection(with_metadata=True)` carries the same block, between its type and its features."""
     rest = _rest("/api/stations", stations="00001", format="geojson", with_metadata="true").json()["metadata"]
     python = _request().filter_by_station_id("00001").to_ogc_feature_collection(with_metadata=True)
 
-    assert next(iter(python)) == "metadata"
+    assert list(python) == ["type", "metadata", "features"]
     assert _without_time(python["metadata"]) == _without_time(rest)
 
 

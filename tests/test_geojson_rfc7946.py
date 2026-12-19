@@ -63,6 +63,13 @@ def _read_strictly(text: str) -> Any:  # noqa: ANN401
     return json.loads(text, parse_constant=refuse)
 
 
+def _at_one_time(document: dict[str, Any]) -> dict[str, Any]:
+    """Give the collection as it is but for the time its block was made."""
+    if "metadata" not in document:
+        return document
+    return {**document, "metadata": {**document["metadata"], "retrieved_at": None}}
+
+
 @pytest.mark.parametrize("name", ["stations", "values", "interpolated", "summarized"])
 @pytest.mark.parametrize("with_metadata", [False, True])
 def test_to_geojson_is_a_feature_collection(name: str, *, with_metadata: bool) -> None:
@@ -72,7 +79,9 @@ def test_to_geojson_is_a_feature_collection(name: str, *, with_metadata: bool) -
     document = _read_strictly(result.to_geojson(with_metadata=with_metadata))
 
     check_feature_collection(document)
-    assert document == _read_strictly(json.dumps(result.to_ogc_feature_collection(with_metadata=with_metadata)))
+    collection = _read_strictly(json.dumps(result.to_ogc_feature_collection(with_metadata=with_metadata)))
+    # two asks of the same thing differ in the time of the block only
+    assert _at_one_time(document) == _at_one_time(collection)
     assert document["features"], "the stations of the fixture are in it"
     assert ("metadata" in document) is with_metadata
     # the type comes first, as a reader that stops at it needs
