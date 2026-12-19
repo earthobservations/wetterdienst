@@ -316,7 +316,7 @@ _DwdMosmixMetadataSpec = {
                             "unit": "percent",
                         },
                         {
-                            "name": "error_absolute_pressure_air_site",
+                            "name": "error_absolute_pressure_air_sea_level",
                             "name_original": "e_ppp",
                             "unit": "pascal",
                         },

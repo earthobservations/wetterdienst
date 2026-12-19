@@ -1,4 +1,4 @@
-import type { GlossaryEntry, ProviderNetworkCoverageResponse, Station, StationsResponse } from '#shared/types/api'
+import type { GlossaryEntry, GlossaryResponse, ProviderNetworkCoverageAnswer, Station, StationsResponse } from '#shared/types/api'
 import type { QueryCatalog } from '~/utils/query-catalog'
 import type { Suggestions } from '~/utils/query-completion'
 import type { ListedStation } from '~/utils/query-planner'
@@ -29,7 +29,7 @@ export class ProvidersUnavailableError extends Error {}
 
 /** The glossary, once for the visit: it is only for the units and the words of a parameter, so a page without it has them without */
 function glossary(): Promise<readonly GlossaryEntry[]> {
-  glossaryAsked ??= $fetch<GlossaryEntry[]>('/api/glossary', API_ANSWER).catch(() => [])
+  glossaryAsked ??= $fetch<GlossaryResponse>('/api/glossary', API_ANSWER).then(answer => answer.parameters).catch(() => [])
   return glossaryAsked
 }
 
@@ -88,12 +88,12 @@ export function useQueryCatalog() {
     if (!asked) {
       asked = (async () => {
         const [coverage, entries] = await Promise.all([
-          $fetch<ProviderNetworkCoverageResponse>('/api/coverage', { query: { provider: network.provider, network: network.network }, ...API_FETCH }),
+          $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query: { provider: network.provider, network: network.network }, ...API_FETCH }),
           glossary(),
         ])
         const current = catalog.value[key]
         if (current)
-          current.datasets = datasetsOf(coverage, entries)
+          current.datasets = datasetsOf(coverage.resolutions, entries)
         catalog.value = { ...catalog.value }
       })()
       asked.catch(() => coverageAsked.delete(key))

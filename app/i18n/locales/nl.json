@@ -312,7 +312,8 @@
       "map": "Een kaart van de stations van de Duitse weerdienst: kies een station of een willekeurig punt voor de verwachting, de klimaatstrepen en de metingen.",
       "radar": "De neerslagradar van de DWD boven Duitsland als lus van de afgelopen twee uur, met de verwachting voor de komende twee en de onweerscellen erbovenop.",
       "kostra": "De ontwerpneerslag (KOSTRA) van de DWD voor elk punt in Duitsland: hoeveel regen er valt in 5 minuten tot 7 dagen en hoe vaak, als tabel en als krommen, in mm of l/(s·ha).",
-      "query": "SQL over de weergegevens van veel aanbieders: noem in een zoekopdracht de stations, parameters en datums, en ze draait in je browser op de rijen die de server stuurt."
+      "query": "SQL over de weergegevens van veel aanbieders: noem in een zoekopdracht de stations, parameters en datums, en ze draait in je browser op de rijen die de server stuurt.",
+      "compare": "Vergelijk twee stations of plaatsen van de Duitse weerdienst naast elkaar: temperatuur, neerslag, zonneschijn, vorst- en zomerse dagen over de jaren die beide hebben."
     }
   },
   "values": {
@@ -1254,8 +1255,6 @@
   },
   "savedPlaces": {
     "button": "Opgeslagen plaatsen ({count})",
-    "none": "Nog geen plaatsen opgeslagen",
-    "save": "{name} opslaan",
     "manage": "Opgeslagen plaatsen beheren",
     "manageShort": "Beheren",
     "manageTitle": "Opgeslagen plaatsen beheren",
@@ -1266,7 +1265,17 @@
     "kindStation": "Station in {network}",
     "defaultTag": "standaard",
     "saved": "Opgeslagen: {name}.",
-    "exists": "{name} is al opgeslagen.",
+    "savePlace": "Plaats opslaan",
+    "savedPlace": "Opgeslagen",
+    "saveName": "Plaats opslaan: {name}",
+    "savedName": "Opgeslagen: {name}",
+    "saveHint": "Wordt alleen in deze browser bewaard.",
+    "savedHint": "Druk om de plaats uit je opgeslagen plaatsen te halen.",
+    "keptHere": "Alleen in deze browser bewaard.",
+    "notKept": "Deze browser laat de pagina niets bewaren, dus de plaats is weg zodra je de pagina verlaat.",
+    "undo": "Ongedaan maken",
+    "restored": "Teruggezet: {name}.",
+    "restoreFull": "{name} kon niet worden teruggezet: de lijst is vol ({max} plaatsen).",
     "full": "De lijst is vol: er zijn {max} plaatsen opgeslagen. Verwijder er een om een andere op te slaan.",
     "renamed": "Hernoemd naar {name}.",
     "moved": "{name} staat nu op plaats {position} van {total}.",
@@ -1749,10 +1758,7 @@
       "minutes": "{n} min",
       "hours": "{n} u",
       "days": "{n} d"
-    },
-    "copyLink": "Link naar dit punt kopiëren",
-    "linkCopied": "Link gekopieerd.",
-    "linkNotCopied": "De link kon niet worden gekopieerd."
+    }
   },
   "queryPage": {
     "title": "Zoekopdracht",
@@ -1946,5 +1952,173 @@
         "caption": "Het meteorologisch observatorium op de Hohenpeißenberg in Beieren, waarvan de waarnemingen in 1781 beginnen."
       }
     }
+  },
+  "compare": {
+    "title": "Vergelijken",
+    "subtitle": "Twee stations of plaatsen naast elkaar: een klimaatoverzicht over de jaren die beide hebben.",
+    "navLabel": "Vergelijken",
+    "sidesTitle": "Twee stations of plaatsen",
+    "sideHeading": "Kant {letter}",
+    "pickerLabel": "Station of plaats van kant {letter}",
+    "swap": "A en B omwisselen",
+    "yearsTitle": "Jaren",
+    "firstYear": "Eerste jaar",
+    "lastYear": "Laatste jaar",
+    "yearsHint": "Minstens {min} en hoogstens {max} jaar. Standaard is de klimaatnorm 1991–2020.",
+    "yearsInvalid": "Vul twee jaren in die {min} tot {max} jaar beslaan, het laatste niet na dit jaar.",
+    "reset": "Standaardjaren",
+    "emptyTitle": "Kies twee kanten",
+    "empty": "Kies een station of een plaats voor kant A en voor kant B om ze naast elkaar te zien.",
+    "needSecond": "Kies ook kant {letter}.",
+    "noStationAtAll": "Er is geen station met maandwaarden gevonden bij {place}.",
+    "stationsFailed": "De stations met maandwaarden konden niet worden geladen.",
+    "unknownStation": "Station {id} is geen van de DWD-stations die zowel het maandelijkse klimaatoverzicht als de maandelijkse klimaatindices (vorst- en zomerse dagen) hebben en kan hier niet worden vergeleken.",
+    "noStationNear": "Geen station met maandwaarden ligt binnen {reach} km van {place}. Het dichtstbijzijnde, {station}, ligt op {distance}: kies het hieronder of kies een andere plaats.",
+    "loading": "De stations worden vergeleken …",
+    "loadFailed": "De vergelijking kon niet worden geladen",
+    "notRead": "De DWD deed te lang over {stations}. Probeer het opnieuw.",
+    "noValues": "{letter} ({station}) heeft in deze jaren geen maandwaarden.",
+    "announceDone": "Vergelijking geladen. Jaren die beide hebben: {shared} van {years}.",
+    "announceNoFigures": "Vergelijking geladen. Te weinig gemeenschappelijke jaren voor een cijfer: {shared} van {years}.",
+    "resultTitle": "Klimaatoverzicht",
+    "viewLabel": "Weergave",
+    "view": {
+      "summary": "Overzicht",
+      "table": "Tabel"
+    },
+    "measure": {
+      "temperatureMean": "Luchttemperatuur",
+      "temperatureMax": "Dagelijks maximum",
+      "temperatureMin": "Dagelijks minimum",
+      "precipitation": "Neerslag",
+      "sunshine": "Zonneschijnduur",
+      "frostDays": "Vorstdagen",
+      "summerDays": "Zomerse dagen"
+    },
+    "basis": {
+      "yearMean": "gemiddelde van het jaar",
+      "yearSum": "totaal van het jaar",
+      "monthMean": "gemiddelde van de maand",
+      "monthSum": "totaal van de maand"
+    },
+    "unit": {
+      "days": "dagen"
+    },
+    "table": {
+      "caption": "Klimaatoverzicht van {a} en {b} over de jaren die beide hebben",
+      "measure": "Grootheid",
+      "monthsCaption": "{measure}, {unit}: de maanden van het jaar, gemiddelde over de jaren die beide hebben",
+      "month": "Maand"
+    },
+    "row": {
+      "years": "Jaren: {years}",
+      "tooFew": "Geen cijfer: gemeenschappelijke jaren {years}, minstens {min} zijn nodig.",
+      "noFigure": "Geen cijfer",
+      "higher": "{a} is {size} hoger dan {b}",
+      "lower": "{a} is {size} lager dan {b}",
+      "equal": "{a} en {b} zijn bij deze nauwkeurigheid gelijk"
+    },
+    "chart": {
+      "label": "{measure}, {unit}: twaalf maanden, {a} en {b}. De waarden staan in de tabel onder de grafiek.",
+      "none": "Geen grafieken: geen grootheid heeft genoeg gemeenschappelijke jaren voor een cijfer."
+    },
+    "honesty": {
+      "title": "Wat wordt vergeleken en wat ontbreekt",
+      "what": "Wat wordt vergeleken",
+      "over": "Waarover",
+      "left": "Wat is weggelaten",
+      "differs": "Wat verschilt behalve het weer",
+      "heightUnknown": "hoogte niet opgegeven",
+      "height": "{height} m boven zeeniveau",
+      "station": "{letter}: {name}, station {id}, {height}.",
+      "place": "{letter}: {place}, vertegenwoordigd door het station {name} ({id}), op {distance}, {height}.",
+      "apart": "De twee stations liggen {distance} uit elkaar.",
+      "heightMissing": "De hoogte van een station is niet opgegeven, dus de hoogten kunnen niet worden vergeleken.",
+      "higher": "{higher} ligt {meters} m hoger dan {lower}.",
+      "lapse": "Als vuistregel is de lucht per 100 m hoogte ongeveer {rate} K koeler, wat hier op zichzelf ongeveer {kelvin} K zou zijn. De regel is grof en klopt niet bij inversies en in dalen; er wordt geen waarde aangepast.",
+      "overNone": "Jaren {from}–{to}. Geen jaar waarin beide alle twaalf maanden hebben.",
+      "rule": "Een jaar telt alleen mee als beide kanten alle twaalf maanden ervan hebben. Elke grootheid wordt apart geteld, en heeft ze minder jaren, dan zegt haar rij dat. Een cijfer vraagt minstens {min} gemeenschappelijke jaren.",
+      "lacked": "Bij {letter} ontbreken maanden in deze jaren: {years}.",
+      "andMore": "en {count} meer",
+      "noFigure": "Te weinig gemeenschappelijke jaren voor een cijfer ({min} zijn nodig): {measures}.",
+      "outage": "De DWD heeft niet elk bestand of station geleverd, dus sommige jaren kunnen daardoor ontbreken. Dat is een storing en geen gat in de reeks: probeer het later opnieuw.",
+      "differsText": "De stations verschillen in hoogte en omgeving. Verhuizingen van een station en wisselingen van instrumenten worden niet bekeken: de waarden zijn gemeten, niet gehomogeniseerd.",
+      "rounding": "Het verschil wordt gemaakt van de getallen vóór het afronden.",
+      "overYears": "Jaren {from}–{to}. Jaren waarin beide alle twaalf maanden hebben: {shared} van {years}."
+    },
+    "method": {
+      "title": "Hoe de cijfers worden gemaakt",
+      "link": "Hoe de cijfers worden gemaakt, op de pagina met methoden",
+      "sectionTitle": "Vergelijking van twee stations of plaatsen"
+    },
+    "csv": {
+      "measure": "Grootheid",
+      "unit": "Eenheid",
+      "scope": "Jaar of maand",
+      "year": "Jaar",
+      "years": "Gemeenschappelijke jaren"
+    },
+    "download": "Downloaden als CSV",
+    "openInCompare": "Openen in Vergelijken",
+    "compareWith": "Vergelijken met een ander station",
+    "creditNote": "De maandwaarden zijn die van de DWD; de cijfers worden gemaakt door wetterdienst.",
+    "sameStation": "Beide kanten zijn hetzelfde station. Kies voor een van beide een ander station of een andere plaats.",
+    "placeClosest": "{place}: station {station}, op {distance}.",
+    "nearLabel": "Stations met maandwaarden bij {place}",
+    "inUse": "In gebruik",
+    "useStation": "Gebruiken",
+    "useStationOf": "{station} gebruiken voor {place}",
+    "stationsPending": "De stations worden geladen …",
+    "brief": {
+      "years": "Gemeenschappelijke jaren {from}–{to}: {shared} van {years}."
+    },
+    "details": "Toelichting",
+    "placeCloser": "{place}: station {station}, op {distance}. Het dichterbijzijnde station {closer}, op {closerDistance}, heeft een te korte temperatuurreeks voor {from}–{to}.",
+    "placeTooShort": "{place}: geen station dat nog meet binnen {reach} km heeft een reeks die lang genoeg is voor {from}–{to}. Het dichtstbijzijnde, {station}, op {distance}, wordt gebruikt; de reeks is te kort voor de meeste cijfers."
+  },
+  "getData": {
+    "button": "Deze gegevens ophalen",
+    "title": "Deze gegevens ophalen",
+    "description": "Het verzoek achter wat je ziet, om zelf uit te voeren of te citeren.",
+    "tabsLabel": "Manieren om deze gegevens op te halen",
+    "tabLink": "Link",
+    "tabCurl": "curl",
+    "tabPython": "Python",
+    "tabCli": "CLI",
+    "tabCite": "Citeren",
+    "linkHint": "Het adres van het antwoord, als JSON. De versie van de API staat in het pad, dus het vraagt steeds hetzelfde.",
+    "curlHint": "Eén optie per regel: curl zet ze in de query van de link.",
+    "pythonHint": "Heeft de bibliotheek nodig: {install}. Voer het uit om de tabel te tonen.",
+    "cliHint": "Hetzelfde verzoek op de opdrachtregel: {install}.",
+    "citeHint": "Voor een artikel, een rapport of een pagina. De bronvermelding en de licentie zijn die van de aanbieder.",
+    "copy": "Kopiëren",
+    "copyOf": "{name} kopiëren",
+    "copied": "{name} gekopieerd",
+    "notCopied": "{name} kon niet worden gekopieerd",
+    "open": "Openen in een nieuw tabblad",
+    "notLoaded": "Het dialoogvenster kon niet worden geladen. Laad de pagina opnieuw om het nog eens te proberen.",
+    "citeAsText": "Tekst",
+    "citeBibtex": "BibTeX",
+    "citeDataset": "Dataset",
+    "citeStations": "Stations",
+    "citePoint": "Punt",
+    "citeRetrieved": "Opgehaald",
+    "citeRetrievedWith": "{date}, met wetterdienst {version}",
+    "citeLicence": "Licentie",
+    "citeKostra": "KOSTRA-DWD {version}: ontwerpneerslag voor een punt"
+  },
+  "share": {
+    "button": "Delen",
+    "copyLink": "Link kopiëren",
+    "shareVia": "Delen…",
+    "copyImage": "Afbeeldingsadres kopiëren",
+    "linkCopied": "Link gekopieerd",
+    "linkCopiedHint": "Hij opent deze pagina met de keuzes die in het adres staan.",
+    "linkCopiedPosition": "Hij opent deze pagina met de keuzes die in het adres staan en het punt van je positie.",
+    "sharingPosition": "De link bevat je positie",
+    "imageCopied": "Afbeeldingsadres gekopieerd",
+    "imageCopiedHint": "Gebruik het als bron van een afbeelding in een README, een wiki of een pagina.",
+    "linkNotCopied": "De link kon niet worden gekopieerd",
+    "imageNotCopied": "Het afbeeldingsadres kon niet worden gekopieerd"
   }
 }

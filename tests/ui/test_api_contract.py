@@ -168,6 +168,13 @@ def test_every_documented_route_is_served_under_the_alias_too(client: TestClient
         assert _without_ids(_untimed(alias.json())) == _without_ids(_untimed(versioned.json())), path
 
 
+def _without_time(answer: dict) -> dict:
+    """Give an answer with a `metadata` block as it is but for the time it was made."""
+    if "metadata" not in answer:
+        return answer
+    return {**answer, "metadata": {**answer["metadata"], "retrieved_at": None}}
+
+
 @pytest.mark.parametrize(
     "path",
     ["/version", "/glossary?parameter=temperature_air_mean_2m", "/coverage?provider=dwd&network=observation"],
@@ -177,7 +184,8 @@ def test_both_prefixes_answer_alike(client: TestClient, path: str) -> None:
     versioned, alias = client.get(f"/api/v1{path}"), client.get(f"/api{path}")
 
     assert versioned.status_code == alias.status_code == 200
-    assert versioned.json() == alias.json()
+    # the catalogues say when they were made, which two asks do not share
+    assert _without_time(versioned.json()) == _without_time(alias.json())
 
 
 def test_the_errors_are_the_same_under_both_prefixes(client: TestClient) -> None:

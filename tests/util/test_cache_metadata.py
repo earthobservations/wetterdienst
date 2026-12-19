@@ -157,7 +157,7 @@ def test_a_hit_reads_nothing_and_a_read_that_fails_on_a_miss_keeps_the_view(
     """A hit does not read the file (that of a big cache is megabytes), and a read that fails on a miss is no failure.
 
     The read that fails is one that passes (on Windows, a file another process is replacing). A file cut short is
-    not that, and stays an error where it was.
+    not that, and is read as an empty one (`tests/util/test_cache_damaged.py`).
     """
     url = _url(source, "/file.txt")
     download_file(url, cache_dir=tmp_path, ttl=CacheExpiry.ONE_HOUR)

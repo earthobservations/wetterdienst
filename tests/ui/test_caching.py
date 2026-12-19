@@ -184,7 +184,7 @@ def test_if_none_match_is_compared_as_the_standard_has_it(client: TestClient, he
 
     assert response.status_code == status
     if status == 200:
-        assert response.json() == first.json()
+        assert response.json()["parameters"] == first.json()["parameters"]
 
 
 def test_a_change_of_what_is_asked_is_another_tag_and_is_not_answered_with_a_304(client: TestClient) -> None:
@@ -202,7 +202,7 @@ def test_a_change_of_what_is_asked_is_another_tag_and_is_not_answered_with_a_304
         headers={"If-None-Match": plain.headers["ETag"]},
     )
     assert asked.status_code == 200
-    assert asked.json() == pretty.json()
+    assert asked.json()["resolutions"] == pretty.json()["resolutions"]
     # the same question has the same tag
     again = client.get("/api/v1/coverage", params={"provider": "dwd", "network": "observation"})
     assert again.headers["ETag"] == plain.headers["ETag"]
@@ -216,9 +216,33 @@ def test_the_request_header_accept_does_not_change_the_answer_or_its_tag(client:
     for accept in ("text/csv", "text/html", "application/xml"):
         response = client.get("/api/v1/glossary", params=params, headers={"Accept": accept})
         assert response.status_code == 200
-        assert response.content == base.content
+        assert response.json()["parameters"] == base.json()["parameters"]
         assert response.headers["ETag"] == base.headers["ETag"]
         assert "Vary" not in response.headers
+
+
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [
+        ("/api/v1/coverage", {"provider": "dwd", "network": "observation", "datasets": "climate_summary"}),
+        ("/api/v1/glossary", {"limit": 4}),
+    ],
+)
+def test_the_tag_of_coverage_and_glossary_leaves_out_the_time_of_the_answer(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, path: str, params: dict[str, str | int]
+) -> None:
+    """Their `metadata` block has `retrieved_at` as the providers' has (GH-4890): the tag does not change with it."""
+    stamps = (f"2026-11-05T12:00:{second:02d}.000000+00:00" for second in itertools.count())
+    monkeypatch.setattr("wetterdienst.ui.response_metadata._retrieved_at", lambda: next(stamps))
+
+    first = client.get(path, params=params)
+    second = client.get(path, params=params, headers={"If-None-Match": first.headers["ETag"]})
+    third = client.get(path, params=params)
+
+    assert first.json()["metadata"]["retrieved_at"] != third.json()["metadata"]["retrieved_at"]
+    assert first.headers["X-Wetterdienst-Retrieved-At"] != third.headers["X-Wetterdienst-Retrieved-At"]
+    assert first.headers["ETag"] == third.headers["ETag"]
+    assert second.status_code == 304
 
 
 def test_providers_tag_leaves_out_the_time_of_the_answer(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

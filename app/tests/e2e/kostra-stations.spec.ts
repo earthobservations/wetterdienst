@@ -130,6 +130,59 @@ test.describe('the heavy rainfall finds a DWD station by its name', () => {
     await expect(page.getByTestId('kostra-point')).toHaveText(/^Chosen point: Paris, /)
   })
 
+  test('keeps the station the reader arrowed to where the places arrive after it, and Enter takes it (GH-4815)', async ({ page, baseURL }) => {
+    const held = gate()
+    await open(page, baseURL!, { held: held.promise })
+    await page.getByTestId('place-field').focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('hamburg', { delay: 20 })
+    const stations = page.getByRole('group', { name: en.place.stationsGroup })
+    await expect(stations.getByRole('option', { name: /Hamburg-Ohlsdorf/ })).toBeVisible()
+    // the stations answered, the places are still asked: the first station is highlighted, and the reader goes on to the second
+    await expect(stations.getByRole('option', { name: /Hamburg-Fuhlsbüttel/ })).toHaveAttribute('data-highlighted', '')
+    await page.keyboard.press('ArrowDown')
+    await expect(stations.getByRole('option', { name: /Hamburg-Altona/ })).toHaveAttribute('data-highlighted', '')
+    held.open()
+    await expect(page.getByRole('option', { name: /City/ })).toBeVisible()
+    await expect(page.getByRole('option', { name: /City/ })).not.toHaveAttribute('data-highlighted', '')
+    await expect(stations.getByRole('option', { name: /Hamburg-Altona/ })).toHaveAttribute('data-highlighted', '')
+    // in sight, below the places that came in front of it: Enter does not take a row the reader cannot see
+    await expect(stations.getByRole('option', { name: /Hamburg-Altona/ })).toBeInViewport()
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('kostra-point')).toHaveText(/^Chosen point: DWD station Hamburg-Altona/)
+  })
+
+  test('takes nothing with Enter while the places of the text before are listed, though a station of the text is highlighted; then the first place (GH-4821)', async ({ page, baseURL }) => {
+    const control: { held: Promise<void> } = { held: Promise.resolve() }
+    await open(page, baseURL!, control)
+    await page.getByTestId('place-field').focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('paris', { delay: 20 })
+    const places = page.getByRole('group', { name: en.shell.placesGroup })
+    await expect(places.getByRole('option', { name: /Île-de-France/ })).toBeVisible()
+    // typed over, the places of the new text held back: those of `paris` stay, greyed, the stations of `hamburg` are there, and the menu highlights the first of them
+    const held = gate()
+    control.held = held.promise
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('hamburg')
+    const stations = page.getByRole('group', { name: en.place.stationsGroup })
+    await expect(stations.getByRole('option', { name: /Hamburg-Fuhlsbüttel/ })).toBeVisible()
+    await expect(places.getByRole('option', { name: /Île-de-France/ })).toHaveAttribute('data-disabled', '')
+    await expect(stations.getByRole('option', { name: /Hamburg-Fuhlsbüttel/ })).not.toHaveAttribute('data-disabled', '')
+    await expect(stations.getByRole('option', { name: /Hamburg-Fuhlsbüttel/ })).toHaveAttribute('data-highlighted', '')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(200)
+    await expect(page.getByTestId('kostra-point')).toHaveCount(0)
+    await expect(page.getByPlaceholder(en.place.fieldPlaceholderStations)).toHaveValue('hamburg')
+    // the places of the text are there: the first of them is the choice
+    held.open()
+    const hamburg = places.getByRole('option', { name: /^Hamburg.*City/ })
+    await expect(hamburg).toBeVisible()
+    await expect(hamburg).toHaveAttribute('data-highlighted', '')
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('kostra-point')).toHaveText(/^Chosen point: Hamburg, /)
+  })
+
   test('takes the first station with Enter where the places are unavailable, and never the row that says so', async ({ page, baseURL }) => {
     await open(page, baseURL!, 'failing')
     await page.getByTestId('place-field').focus()

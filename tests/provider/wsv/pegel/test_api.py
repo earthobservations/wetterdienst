@@ -2,12 +2,14 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Tests for WSV Pegelonline, in particular its per-station source units."""
 
+import datetime as dt
 import json
 import re
 
 import polars as pl
 import pytest
 
+from wetterdienst import Options
 from wetterdienst.exceptions import NoInternetError
 from wetterdienst.provider.wsv.pegel import WsvPegelRequest
 from wetterdienst.provider.wsv.pegel.api import _SOURCE_UNIT_FACTORS
@@ -132,11 +134,75 @@ def test_wsv_flow_direction_is_a_bearing() -> None:
     the direction the current flows towards. It had been read as a magnetic quantity and declared as
     magnetic field strength in A/m.
     """
-    df = WsvPegelRequest(parameters=[("5_minutes", "data", "flow_direction")], **WINDOW).all().values().all().df
+    # the core drops null rows and nulls a value outside 0 to 360, which would leave an empty frame that reads as a
+    # silence: both are kept here, so that a series that reads as null, or as numbers out of range, fails
+    options = Options(drop_nulls=False, plausibility="soft")
+    stations = WsvPegelRequest(parameters=[("5_minutes", "data", "flow_direction")], options=options, **WINDOW).all()
+    # the listing still names the gauge that publishes `R` every 5 minutes: a renamed series or another interval is
+    # a failure, not a silence
+    assert not stations.df.is_empty()
+    df = stations.values().all().df
+    # one gauge publishes `R` (D1 HANSKALBSAND OBERFLAECHE, 71160198, on 2026-12-17) and the reader asks for the last
+    # 31 days at most: a gauge that has been silent for 31 days answers `[]`, which says nothing of the unit.
+    # `test_wsv_flow_direction_is_read_as_the_values_the_source_gives` holds the reading offline
+    if df.is_empty():
+        pytest.skip("the gauge that publishes a flow direction reported nothing in the last 31 days")
     series = df.get_column("value").drop_nulls()
     assert not series.is_empty()
     assert series.min() >= 0
     assert series.max() <= 360
+
+
+def test_wsv_flow_direction_is_read_as_the_values_the_source_gives(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The direction of the current (`R`, unit `MGN`) is passed on as the bearing in degrees the source gives (GH-4835).
+
+    WSV confirmed `MGN` to mean degrees from magnetic north, 0 to 359, the direction the current flows towards. The
+    live gauge that publishes it (71160198, 5 minutes) gave 0.1 to 359.8 over 31 days (read 2026-12-17), so the values
+    are not rescaled. This holds that on the days the gauge is silent too, which the live test
+    `test_wsv_flow_direction_is_a_bearing` cannot.
+    """
+    from io import BytesIO  # noqa: PLC0415
+
+    from wetterdienst.provider.wsv.pegel import api  # noqa: PLC0415
+
+    listing = json.dumps(
+        [
+            {
+                "number": "71160198",
+                "shortname": "D1 HANSKALBSAND OBERFLAECHE",
+                "km": 1.0,
+                "latitude": 53.9,
+                "longitude": 8.9,
+                "water": {"shortname": "TEST"},
+                "timeseries": [
+                    {
+                        "shortname": "R",
+                        "longname": "RICHTUNGSTROM",
+                        "unit": "MGN",
+                        "equidistance": 5,
+                        "characteristicValues": [],
+                    },
+                ],
+            },
+        ],
+    ).encode()
+    measurements = [
+        {"timestamp": "2026-12-07T12:35:00+01:00", "value": 0.1},
+        {"timestamp": "2026-12-07T12:40:00+01:00", "value": 96.04},
+        {"timestamp": "2026-12-07T12:45:00+01:00", "value": 359.8},
+    ]
+
+    def _download(**kwargs: object) -> File:
+        url = str(kwargs["url"])
+        body = json.dumps(measurements).encode() if "/measurements.json" in url else listing
+        return File(url=url, content=BytesIO(body), status=200)
+
+    monkeypatch.setattr(api, "download_file", _download)
+
+    df = WsvPegelRequest(parameters=[("5_minutes", "data", "flow_direction")], **WINDOW).all().values().all().df
+
+    assert df.sort("timestamp").get_column("value").to_list() == [0.1, 96.04, 359.8]
+    assert df.get_column("parameter").unique().to_list() == ["flow_direction"]
 
 
 @pytest.mark.remote
@@ -502,7 +568,7 @@ def test_wsv_a_timeseries_between_measurements_returns_no_data(monkeypatch: pyte
 
     def _download(**kwargs: object) -> File:
         url = str(kwargs["url"])
-        content = b"[]" if url.endswith("measurements.json") else listing
+        content = b"[]" if "/measurements.json" in url else listing
         return File(url=url, content=BytesIO(content), status=200)
 
     monkeypatch.setattr(api, "download_file", _download)
@@ -671,7 +737,7 @@ def test_wsv_a_scaled_reading_that_is_no_number_is_null_and_does_not_raise(monke
 
     def _download(**kwargs: object) -> File:
         url = str(kwargs["url"])
-        content = measurements if url.endswith("measurements.json") else listing
+        content = measurements if "/measurements.json" in url else listing
         return File(url=url, content=BytesIO(content), status=200)
 
     monkeypatch.setattr(api, "download_file", _download)
@@ -699,7 +765,7 @@ def _stub_values_download(monkeypatch: pytest.MonkeyPatch, measurements: Excepti
 
     def _download(**kwargs: object) -> File:
         url = str(kwargs["url"])
-        if url.endswith("measurements.json"):
+        if "/measurements.json" in url:
             return File(url=url, content=measurements, status=status)
         return File(url=url, content=BytesIO(listing), status=200)
 
@@ -753,7 +819,7 @@ def test_wsv_visibility_and_reservoir_volume_come_back_as_published(monkeypatch:
 
     def _download(**kwargs: object) -> File:
         url = str(kwargs["url"])
-        if url.endswith("measurements.json"):
+        if "/measurements.json" in url:
             station_id = url.split("/stations/")[1].split("/", maxsplit=1)[0]
             return File(url=url, content=BytesIO(json.dumps(measurements[station_id]).encode()), status=200)
         return File(url=url, content=BytesIO(listing), status=200)
@@ -814,7 +880,7 @@ def test_wsv_characteristic_levels_come_back_in_metres_beside_the_stage(monkeypa
 
     def _download(**kwargs: object) -> File:
         url = str(kwargs["url"])
-        content = measurements if url.endswith("measurements.json") else listing
+        content = measurements if "/measurements.json" in url else listing
         return File(url=url, content=BytesIO(content), status=200)
 
     monkeypatch.setattr(api, "download_file", _download)
@@ -828,3 +894,184 @@ def test_wsv_characteristic_levels_come_back_in_metres_beside_the_stage(monkeypa
     # the stage of the gauge is in the same unit: 150 cm is 1.5 m, below the 4.12 m of the mean high water
     stage = request.filter_by_station_id("cm").values().all().df.get_column("value").to_list()
     assert stage == [1.5]
+
+
+_NOW = dt.datetime(2026, 12, 17, 12, tzinfo=dt.UTC)
+
+
+def _serve_and_record(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Serve a one-station listing and two readings, and give the list the measurements URLs are asked at."""
+    from io import BytesIO  # noqa: PLC0415
+
+    from wetterdienst.provider.wsv.pegel import api  # noqa: PLC0415
+
+    station = {
+        "number": "recent",
+        "shortname": "recent",
+        "km": 1.0,
+        "latitude": 50.0,
+        "longitude": 10.0,
+        "water": {"shortname": "TEST"},
+        "timeseries": [{"shortname": "W", "equidistance": 15, "unit": "cm", "characteristicValues": []}],
+    }
+    listing = json.dumps([station]).encode()
+    measurements = json.dumps(
+        [
+            {"timestamp": "2026-12-16T12:00:00+01:00", "value": 100.0},
+            {"timestamp": "2026-12-16T12:15:00+01:00", "value": 101.0},
+        ]
+    ).encode()
+    asked: list[str] = []
+
+    def _download(**kwargs: object) -> File:
+        url = str(kwargs["url"])
+        if "/measurements.json" in url:
+            asked.append(url)
+            return File(url=url, content=BytesIO(measurements), status=200)
+        return File(url=url, content=BytesIO(listing), status=200)
+
+    monkeypatch.setattr(api, "download_file", _download)
+    monkeypatch.setattr(api, "_utc_now", lambda: _NOW)
+    return asked
+
+
+_URL = "https://pegelonline.wsv.de/webservices/rest-api/v2/stations/recent/W/measurements.json"
+
+
+@pytest.mark.parametrize(
+    ("start", "days"),
+    [
+        # the last day: 12 hours back and the margin of two hours is one day, not the 31 of the docs
+        (dt.datetime(2026, 12, 17, tzinfo=dt.UTC), 1),
+        # 24 hours back and the margin of two hours need a second day, or the first readings are cut
+        (dt.datetime(2026, 12, 16, 12, tzinfo=dt.UTC), 2),
+        (dt.datetime(2026, 12, 5, tzinfo=dt.UTC), 13),
+        # the whole of what the service serves, and a window reaching further back than it
+        (dt.datetime(2026, 11, 16, 10, tzinfo=dt.UTC), 31),
+        (dt.datetime(2026, 11, 16, 9, tzinfo=dt.UTC), 31),
+        (dt.datetime(2000, 1, 1, tzinfo=dt.UTC), 31),
+        # a window that has not begun
+        (dt.datetime(2026, 12, 20, tzinfo=dt.UTC), 1),
+    ],
+)
+def test_wsv_days_to_ask_for_reach_back_to_the_start_of_the_window(
+    monkeypatch: pytest.MonkeyPatch, start: dt.datetime, days: int
+) -> None:
+    """`n` of `start=P<n>D` is the days back to the window's start and two hours more, at least 1 and at most 31.
+
+    The two hours are for the request's own time and for a service that counts days on its clock, where one is 23 or 25
+    hours at a change of it; the readings before the window are cut after the download. Values are not cached, so each
+    `n` is a download of its own size and not one more entry of a cache.
+    """
+    from wetterdienst.provider.wsv.pegel import api  # noqa: PLC0415
+
+    monkeypatch.setattr(api, "_utc_now", lambda: _NOW)
+
+    assert api._days_to_ask_for(start) == days  # noqa: SLF001
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "days"),
+    [
+        # the last day downloads one day of the 15-minute series, 96 values, and not the 31 of the docs
+        (dt.datetime(2026, 12, 17, tzinfo=dt.UTC), _NOW, 1),
+        # a window in the past that still reaches into the 31 days asks for the days back to its start, and the
+        # readings after its end are cut after the download
+        (dt.datetime(2026, 12, 1, tzinfo=dt.UTC), dt.datetime(2026, 12, 3, tzinfo=dt.UTC), 17),
+        (dt.datetime(2000, 1, 1, tzinfo=dt.UTC), _NOW, 31),
+    ],
+)
+def test_wsv_asks_for_the_days_the_window_reaches_back(
+    monkeypatch: pytest.MonkeyPatch, start: dt.datetime, end: dt.datetime, days: int
+) -> None:
+    """The measurements URL names the days back to the window's start, `start=P<n>D`, 31 at most (GH-4844).
+
+    Pegelonline answers the last 10 days without it and serves 31 with `?start=P31D` (read 2026-12-17: `W` of
+    BERLIN-PLÖTZENSEE OP, 960 values by default and 2,976 with P31D), so a window of days 11 to 31 back had no values.
+    """
+    asked = _serve_and_record(monkeypatch)
+
+    WsvPegelRequest(parameters=[("15_minutes", "data", "stage")], start=start, end=end).all().values().all()
+
+    assert asked == [f"{_URL}?start=P{days}D"]
+
+
+def test_wsv_without_a_window_asks_for_all_31_days() -> None:
+    """A request with no window (which the reader refuses, GH-3562: this is the fixture's) gets the 31 days promised."""
+    from wetterdienst.provider.wsv.pegel.api import _days_to_ask_for  # noqa: PLC0415
+
+    assert _days_to_ask_for(None) == 31
+
+
+def test_wsv_a_window_that_ended_before_the_31_days_is_not_downloaded_and_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nothing is asked for a window that ended before the 31 days read, and `parameter-without-rows` names it."""
+    from wetterdienst.util.response_warnings import begin_response, recorded_warnings  # noqa: PLC0415
+
+    asked = _serve_and_record(monkeypatch)
+    start, end = dt.datetime(2026, 10, 1, tzinfo=dt.UTC), dt.datetime(2026, 10, 5, tzinfo=dt.UTC)
+
+    begin_response()
+    values = WsvPegelRequest(parameters=[("15_minutes", "data", "stage")], start=start, end=end).all().values().all()
+
+    assert asked == []
+    assert values.df.is_empty()
+    (warning,) = [w for w in recorded_warnings() if w["code"] == "parameter-without-rows"]
+    assert "in the last 31 days, which is as far back as it is read" in warning["message"]
+
+
+def test_wsv_a_window_that_reaches_into_the_31_days_is_read_and_not_called_out_of_reach(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A window whose end is inside the 31 days is downloaded, and no warning blames the reach of the service."""
+    from wetterdienst.util.response_warnings import begin_response, recorded_warnings  # noqa: PLC0415
+
+    asked = _serve_and_record(monkeypatch)
+    start, end = dt.datetime(2026, 12, 16, tzinfo=dt.UTC), dt.datetime(2026, 12, 17, tzinfo=dt.UTC)
+
+    begin_response()
+    values = WsvPegelRequest(parameters=[("15_minutes", "data", "stage")], start=start, end=end).all().values().all()
+
+    assert asked == [f"{_URL}?start=P2D"]
+    assert values.df.height == 2
+    assert not [w for w in recorded_warnings() if "as far back as it is read" in w["message"]]
+
+
+@pytest.mark.remote
+def test_wsv_a_window_of_days_11_to_31_back_has_values() -> None:
+    """A window that lies beyond the 10 days Pegelonline answers by default is read (GH-4844).
+
+    Read on 2026-12-17: `W` of BERLIN-PLÖTZENSEE OP (586640) has 960 values without `start` (10 days), 2,976 with
+    `start=P31D`; the gauge is a 15-minute one that has not been silent.
+    """
+    now = dt.datetime.now(dt.UTC)
+    request = WsvPegelRequest(
+        parameters=[("15_minutes", "data", "stage")],
+        start=now - dt.timedelta(days=25),
+        end=now - dt.timedelta(days=15),
+    ).filter_by_station_id("586640")
+    df = request.values().all().df
+    assert df.height > 900
+    assert df.get_column("timestamp").min() >= now - dt.timedelta(days=25)
+    assert df.get_column("timestamp").max() <= now - dt.timedelta(days=15)
+
+
+@pytest.mark.parametrize(
+    ("end", "beyond"),
+    [
+        (dt.datetime(2026, 11, 16, 11, 59, tzinfo=dt.UTC), True),
+        (dt.datetime(2026, 11, 16, 12, 1, tzinfo=dt.UTC), False),
+        (dt.datetime(2026, 12, 17, tzinfo=dt.UTC), False),
+        (None, False),
+    ],
+)
+def test_wsv_a_window_is_beyond_reach_when_it_ended_31_days_before_now(
+    monkeypatch: pytest.MonkeyPatch, end: dt.datetime | None, *, beyond: bool
+) -> None:
+    """The edge is now minus 31 days to the minute: a window ended a minute before it is not read, one after is."""
+    from wetterdienst.provider.wsv.pegel import api  # noqa: PLC0415
+
+    monkeypatch.setattr(api, "_utc_now", lambda: _NOW)
+
+    assert api._is_beyond_reach(end) is beyond  # noqa: SLF001

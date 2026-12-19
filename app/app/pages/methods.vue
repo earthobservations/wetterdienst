@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { compareMethod as compareDe } from '~~/i18n/compare/de'
+import { compareMethod as compareEn } from '~~/i18n/compare/en'
 import { measurement as measurementDe } from '~~/i18n/measurement/de'
 import { measurement as measurementEn } from '~~/i18n/measurement/en'
 import { methods as textsDe } from '~~/i18n/methods/de'
@@ -30,6 +32,7 @@ const measurement = computed(() => textLanguage.value === 'de' ? measurementDe :
 const lang = computed(() => own.value ? undefined : textLanguage.value)
 const note = computed(() => own.value ? undefined : t(textLanguage.value === 'de' ? 'measurement.untranslatedDe' : 'measurement.untranslatedEn'))
 
+const textsCompare = computed(() => textLanguage.value === 'de' ? compareDe : compareEn)
 const chips = CHIPS.map(chip => ({ chip, id: chip.id }))
 const works = WORK_IDS.map(id => ({
   id,
@@ -41,7 +44,7 @@ const works = WORK_IDS.map(id => ({
 // A link to a section (`#season`) or a work (`#work-wmo-1203`) takes the reader to its heading and puts the focus there, so that a keyboard
 // and a screen reader continue at the section and not at the link that was used; the router scrolls (and respects reduced motion). The
 // anchor of anything that is not a section or a work (a rule) is left to the browser.
-const anchors = new Set<string>([...CHIPS.map(chip => chip.id), ...WORK_IDS.map(workAnchor)])
+const anchors = new Set<string>([...CHIPS.map(chip => chip.id), 'compare', ...WORK_IDS.map(workAnchor)])
 function reveal(hash: string) {
   let id = hash.slice(1)
   try {
@@ -105,6 +108,11 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
             </NuxtLink>
           </li>
           <li>
+            <NuxtLink :to="localePath('/methods#compare')" :lang="lang" :class="link" @click="onAnchor('compare')">
+              {{ textsCompare.title }}
+            </NuxtLink>
+          </li>
+          <li>
             <NuxtLink :to="localePath('/methods#works')" :class="link">
               {{ t('methods.worksTitle') }}
             </NuxtLink>
@@ -153,6 +161,13 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
           :text-language="textLanguage"
           @anchor="onAnchor"
         />
+      </section>
+
+      <section aria-labelledby="methods-compare" class="space-y-6">
+        <h2 id="methods-compare" class="text-lg font-bold">
+          {{ t('compare.method.sectionTitle') }}
+        </h2>
+        <CompareMethod variant="section" />
       </section>
 
       <section id="works" aria-labelledby="methods-works" class="space-y-6">

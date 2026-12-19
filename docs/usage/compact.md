@@ -62,7 +62,8 @@ wind_gust_max,2026-10-25,2026-10-27,"1,raw:-999"
 
 The answer says in its first lines whose data it is, under which licence and with which credit line (as the
 `metadata` block of the JSON does, and the headers of the other formats); the table says what each reading is, in the
-unit of its column. A blank line ends a block; the last line says how many readings the answer holds, so that a reader
+unit of its column, which is the unit's symbol (`°C`); the unit's name (`degree_celsius`, which the JSON's `unit` is and
+`unit_targets` takes) is the `unit` column of the `parameters` table of `with_metadata`, with the `unit_symbol` beside it, and of `glossary`. A blank line ends a block; the last line says how many readings the answer holds, so that a reader
 that stopped early knows it.
 
 ## The grammar
@@ -445,9 +446,9 @@ etalab-2.0,Etalab Open License 2.0,https://www.data.gouv.fr/pages/legal/licences
 ...
 
 ## networks
-provider,network,kind,scope,continents,bbox,date_required,parameters,url,copyright
-chmi,observation,observation,national,europe,12 48.5 18.9 51.1,true,26,https://opendata.chmi.cz/,© Czech Hydrometeorological Institute (CHMI)
-dmi,observation,observation,national,europe|north_america,-75 54 16 84,true,127,https://www.dmi.dk/friedata/,"© DMI (Danish Meteorological Institute), CC BY 4.0"
+provider,network,kind,scope,continents,country_codes,bbox,date_required,parameters,url,copyright
+chmi,observation,observation,national,europe,,12 48.5 18.9 51.1,true,26,https://opendata.chmi.cz/,© Czech Hydrometeorological Institute (CHMI)
+dmi,observation,observation,national,europe|north_america,,-75 54 16 84,true,127,https://www.dmi.dk/friedata/,"© DMI (Danish Meteorological Institute), CC BY 4.0"
 ...
 
 ## credentials
@@ -494,8 +495,8 @@ rows of `values` are).
 ## Coverage
 
 `coverage` lists the resolutions, datasets and parameters of one network, which is where every name a call of `values`
-or `statistics` is written from comes from. Its JSON is nested (resolution, dataset, parameter, each with keys) and most
-of it is the long description of each parameter; the compact text is one table for each dataset, a row for each
+or `statistics` is written from comes from. Its JSON is a `metadata` block and `resolutions`, which is nested
+(resolution, dataset, parameter, each with keys) and most of it is the long description of each parameter; the compact text is one table for each dataset, a row for each
 parameter, in the order of the network.
 
 | Call | JSON | compact | | tool JSON | tool compact |
@@ -509,7 +510,7 @@ parameter, in the order of the network.
 (characters, measured on the registry of 0.203.0: the JSON as a tool's structured content has it, the text as
 `{"result": <text>}`; the two tool columns are what a tool answers, [cut to the budget](mcp.md#the-size-of-an-answer).
 The text is smaller, so less of it has to be cut: `noaa/ghcn` is whole with every description in a tool's answer where
-its JSON is cut to one dataset.) The text of a network of a few parameters is a little larger than its JSON would be
+its JSON is cut to one dataset. The JSON columns are of 0.203.0, before the `metadata` block of GH-4890, which adds about 490 characters to each and moves no cut by more than a dataset.) The text of a network of a few parameters is a little larger than its JSON would be
 without the keys: its header is a third of it.
 
 ```text
@@ -562,8 +563,8 @@ A tool's answer is cut to [the budget](mcp.md#the-size-of-an-answer) as the JSON
 text is over it, the `description` of every parameter is left out and the note says to ask for `datasets=<name>` and
 `resolutions=<resolution>` for the detail of one dataset; where that is over it too, whole datasets in the order of the
 network, with those left out named; where the first dataset alone is over it, the first of its parameters that fit. The
-note is the warning `answer-truncated` of the header (the JSON has it in the `description` of the first resolution, which
-its shape has no other place for), and counts toward the size.
+note is the warning `answer-truncated` of the header (the JSON has it in the `warnings` of its `metadata` block), and
+counts toward the size.
 
 ## Statistics
 
@@ -602,7 +603,8 @@ station_id,year,max(°C),max_at,mean(°C),searched
 
 ## series
 # parameter: daily/climate_summary/temperature_air_min_2m
-# unit: °C
+# unit: degree_celsius
+# unit_symbol: °C
 station_id,name,first,last,searched,expected,gaps
 00001,Alpha,2018-01-01,2020-12-31,1012,1096,84
 ...
@@ -640,7 +642,7 @@ The heading is the parameter as `parameters` takes it. The columns are those of 
 front, `rank` (`per=none`) and the columns of `by` (`year`, `month`, `day`, `hour`), each aggregate in the order asked
 for (a `min`, `max`, `earliest` or `latest` followed by its date, `min_at`), then `searched`, `expected` and `complete`
 (`true` or `false`). **The unit of an aggregate is in its column line**: `mean(°C)`, `max(m/s)`, a sum of temperatures in
-degree days (`sum(°Cd)`, the JSON's `units`), and a `count` has none. **A null is an empty cell**: the `mean` and the `sum`
+degree days (`sum(°Cd)`, the JSON's `unit_symbols`), and a `count` has none. **A null is an empty cell**: the `mean` and the `sum`
 of a group that is not `complete` are empty (the completeness rules are those of [Statistics](restapi.md#statistics): a
 gap, a year the window cuts or that is not over, `max_missing`), whereas its `min`, `max` and `count` are there. `station_id`, the
 columns of `by`, `expected` and `complete` that are the same in every row of a table of two or more are said once as an
@@ -650,10 +652,10 @@ and `rank` is a column; the series are in the order of their best group, as in t
 group has no table.
 
 **`series`** has a row for each series (the same station can be in it for several parameters): `station_id`, `name`,
-`parameter` (`<resolution>/<dataset>/<name>`), `unit`, `units` (an aggregate whose unit is not the series', `sum=°Cd`;
-`; ` between several, a unit with a `;` or a quote a JSON string), `first` and `last` (the span of the values searched, as the JSON says them: a date from daily
-data on, else the minute), `searched`, `expected` and `gaps`. A column that is null in every row is left out, and
-`parameter`, `unit` and `units` the same in every row of two or more are attributes, as in `stations`. A series that
+`parameter` (`<resolution>/<dataset>/<name>`), `unit` (the unit's name), `unit_symbol`, `units` and `unit_symbols` (an aggregate whose unit is not the series', `sum=degree_celsius_day` and `sum=°Cd`;
+`; ` between several, a unit with a `;` or a quote a JSON string), `first` and `last` (the span of the values searched: a date from daily
+data on, else the minute, where the JSON, since GH-4892, has the full stamp as `first_timestamp` and `last_timestamp`), `searched`, `expected` and `gaps`. A column that is null in every row is left out, and
+`parameter`, `unit`, `unit_symbol`, `units` and `unit_symbols` the same in every row of two or more are attributes, as in `stations`. A series that
 kept no group (a `having` nothing meets, a station without a reading) is a row here and has none in `groups`.
 
 **`over_groups`** has a row for each series and each aggregate that has statistics over its groups (not `earliest` and
@@ -1009,9 +1011,9 @@ of JSON for the 198 rows of 2020 (21,106 for the 162 of 2010R), so it fits [the 
 
 ## Glossary
 
-`glossary` says what a parameter means and which unit its values come back in. Its JSON is a bare list of entries with the
-same six keys each (`name`, `unit_type`, `unit`, `unit_symbol`, `description` and `aggregation`, null for a plain name), no
-`metadata` block, so the compact text is a header of the warnings and one table of the parameters.
+`glossary` says what a parameter means and which unit its values come back in. Its JSON is a `metadata` block and
+`parameters`, a list of entries with the same six keys each (`name`, `unit_type`, `unit`, `unit_symbol`, `description`
+and `aggregation`, null for a plain name); the compact text is a header of the warnings and one table of the parameters.
 
 ```text
 # wetterdienst-compact/1 glossary
@@ -1038,10 +1040,11 @@ reads as a number or a bool (`1`, `true`, `1e3`) is a JSON string, as in the pro
 one that holds a comma, a quote, a backslash or a line break, or starts with `#`.
 
 **The header** is the warnings only, one `warning <code>: <message>` line each or `warnings: none`, as for `values`. The
-JSON has no `metadata` block and nothing but the entries, so the text has no `counts`, `retrieved` or terms: the entries
-are counted by the end line, and what a glossary entry is (the library's own vocabulary) has no provider and no licence.
-A name that was renamed finds the entries of its new name, which the JSON tells in a `Deprecation` header that a tool's
-answer does not carry: the text has it as the warning `deprecated-parameter`. An answer with no entry (nothing matches)
+JSON has a `metadata` block (versions, time, the request, `counts`, `warnings`, GH-4890) and the text has the warnings
+only, no `counts`, `retrieved` or terms: the entries are counted by the end line, and what a glossary entry is (the
+library's own vocabulary) has no provider and no licence. A name that was renamed finds the entries of its new name,
+which the JSON tells as the `deprecated-parameter` warning of its `metadata` block: the text has it as the same warning
+of its header. An answer with no entry (nothing matches)
 is the header and the end line `# end rows=0`, no table; `/api/glossary` answers 200 for it too.
 
 **Not carried the way the JSON has it:** nothing is left out. A key the JSON has is a column or an attribute of the table,
@@ -1053,25 +1056,24 @@ line, a number or a bool) come back as they went in.
 
 | Call | tool JSON | tool compact | |
 | --- | --- | --- | --- |
-| `parameter=temperature_air_mean_2m&limit=3` (the case `glossary-temperature-air-mean-2m` of the benchmark) | 628 | 523 | -17 % |
-| `parameter=temperature_air_mean_2m&limit=1` (one entry: the header and the column line are the most) | 195 | 258 | +32 % |
-| `parameter=radiation` (12 entries) | 3,878 | 3,093 | -20 % |
-| `unit_type=pressure` (14) | 3,492 | 2,527 | -28 % |
-| `unit_type=speed` (23) | 4,764 | 3,062 | -36 % |
-| `parameter=temperature` (209) | 45,552 | 28,803 | -37 % |
-| no filter (656) | 149,838 | 97,392 | -35 % |
+| `parameter=temperature_air_mean_2m&limit=3` (the case `glossary-temperature-air-mean-2m` of the benchmark) | 1,066 | 523 | -51 % |
+| `parameter=temperature_air_mean_2m&limit=1` (one entry: the header and the column line are the most) | 633 | 258 | -59 % |
+| `parameter=radiation` (12 entries) | 4,306 | 3,093 | -28 % |
+| `unit_type=pressure` (14) | 3,972 | 2,527 | -36 % |
+| `unit_type=speed` (23) | 5,188 | 3,062 | -41 % |
+| `parameter=temperature` (209) | 45,983 | 28,803 | -37 % |
+| no filter (656) | 150,313 | 97,392 | -35 % |
 
 (characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands it
 on, without the spaces the REST API writes. Measured over the table of canonical parameters of this version, which needs
-no network and no stub.) Over every run of a dozen entries of the table the text is 19 to 42 % smaller; one entry alone
-is 11 to 36 % larger (the header and the column line, about 90 characters, are more than the keys of one entry), two are
-1 to 11 % smaller.
+no network and no stub.) The text is 28 to 59 % smaller than the JSON in every row above, one entry included, since the
+`metadata` block of the JSON (about 440 characters) is more than the header and the column line of the text.
 
 A tool's `glossary` answer is cut to [the budget](mcp.md#the-size-of-an-answer) in both formats, after whole entries (the
 first of the table, in its order), and is whole where it fits, with no room kept for the note of a cut of it. The whole
-table is over 40,000 characters in either format: a tool returns the first 256 of 656 entries as text and the first 171
-as JSON. The note is the warning `answer-truncated` of the header (`# warning answer-truncated: ...`); the JSON is a bare
-list with no `metadata` block, so there it is the start of the first entry's `description`, as for `coverage`. It says how
+table is over 40,000 characters in either format: a tool returns the first 256 of 656 entries as text and the first 169
+as JSON. The note is the warning `answer-truncated` of the header (`# warning answer-truncated: ...`) and of the
+`warnings` of the `metadata` block of the JSON (GH-4890). It says how
 many of how many entries are returned and how to get the rest: for a JSON answer whose request is whole as text
 (`unit_type=temperature`, `parameter=temperature`), to ask for `format=compact`; otherwise to narrow the request with
 `parameter`, and with `unit_type` where the request has none (`limit` keeps only the first entries). An entry that alone

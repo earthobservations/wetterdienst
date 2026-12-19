@@ -287,7 +287,7 @@ export const parameters: Record<string, string> = {
   count_weather_type_storm_stormier_wind: 'Jours avec tempête violente',
   count_weather_type_storm_strong_wind: 'Jours avec tempête',
   count_weather_type_thunder: 'Jours avec orage',
-  error_absolute_pressure_air_site: 'Pression atmosphérique, erreur absolue',
+  error_absolute_pressure_air_sea_level: 'Pression (niveau de la mer), erreur absolue',
   error_absolute_temperature_air_2m: 'Température de l\'air, erreur absolue',
   error_absolute_temperature_dew_point_2m: 'Point de rosée, erreur absolue',
   error_absolute_wind_direction: 'Direction du vent, erreur absolue',

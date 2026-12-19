@@ -29,6 +29,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from typing_extensions import TypedDict
 
 from wetterdienst import Author, Info, Settings, Wetterdienst, __version__
+from wetterdienst.core.reach_warnings import Kind, estimated_parameters
 from wetterdienst.core.station_search import find_stations_by_id
 from wetterdienst.exceptions import (
     ApiNotFoundError,
@@ -57,6 +58,7 @@ from wetterdienst.model.metadata import CoverageParameter, Extent  # noqa: TC001
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.result import (
     StationsFilter,
+    Timestamp,
     ValuesResult,
     _HistoryEntry,
     _InterpolatedValuesDictBody,
@@ -91,6 +93,7 @@ from wetterdienst.ui.budget import (
     fit_statistics,
     fit_storm_cells,
     fit_values,
+    json_coverage_measure,
 )
 from wetterdienst.ui.caching import (
     CATALOGUE_CACHE_CONTROL,
@@ -128,6 +131,7 @@ from wetterdienst.ui.core import (
     check_timeseries_api,
     compact_glossary,
     coverage_needs_a_network,
+    failure_code,
     failure_status,
     get_auth,
     get_glossary,
@@ -183,6 +187,7 @@ from wetterdienst.ui.problems import (
     RETRY_AFTER_STATUSES,
     ProblemError,
     ProblemKind,
+    code_of,
     current_request_id,
     kind_of,
     problem_body,
@@ -215,13 +220,17 @@ from wetterdienst.ui.render import (
 )
 from wetterdienst.ui.response_metadata import (
     API_VERSION,
+    CoverageMetadata,
     EstimateMetadata,
+    GlossaryMetadata,
     KostraMetadata,
     ResponseMetadata,
     Search,
     StationIdsMetadata,
     StatisticsMetadata,
     catalogue_headers,
+    coverage_answer,
+    glossary_answer,
     issues_metadata,
     radar_metadata,
     response_headers,
@@ -246,14 +255,13 @@ from wetterdienst.util.response_warnings import begin_response, record_response_
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+    from collections.abc import Callable, Collection, Iterator, Mapping
 
     from starlette.responses import StreamingResponse
     from starlette.types import ASGIApp, Receive, Scope, Send
 
     from wetterdienst.api import StandaloneRequest
     from wetterdienst.model.group_statistics import StatisticsResult
-    from wetterdienst.model.metadata import ParameterModel
     from wetterdienst.model.result import InterpolatedValuesResult, StationsResult, SummarizedValuesResult
 
 info = Info()
@@ -448,6 +456,7 @@ def _problem_response(
     errors: list[Any] | None = None,
     extra: Mapping[str, Any] | None = None,
     headers: Mapping[str, str] | None = None,
+    code: str | None = None,
 ) -> Response:
     """Answer a failure with the one error body of this API, an RFC 9457 problem (GH-2634, GH-3065).
 
@@ -455,12 +464,15 @@ def _problem_response(
     "instance": <the request>, "request_id": <the id>}` (`ui.problems`). `detail` is always text, the whole
     reason, one line for each thing wrong where a request is wrong in several; a client that only wants a sentence
     reads that. `errors` is added where a request failed validation: the list of pydantic's entries, each with the
-    `loc` of its parameter. `extra` holds the members a kind has beyond these, such as the `limit` of
+    `loc` of its parameter. `code` is the finer kind of the problem (`invalid-parameter`, `reversed-time-interval`, ...,
+    GH-4897). `extra` holds the members a kind has beyond these, such as the `limit` of
     `limit-exceeded`. A 502, 503 or 504 carries `Retry-After`, and every problem `X-Request-ID`.
 
     An MCP tool's request is answered with the text alone, as plain text (`problem_response`).
     """
-    return problem_response(request.scope, status_code, detail, kind, errors=errors, extra=extra, headers=headers)
+    return problem_response(
+        request.scope, status_code, detail, kind, errors=errors, extra=extra, headers=headers, code=code
+    )
 
 
 def _problem_of(request: Request, error: StarletteHTTPException) -> Response:
@@ -476,6 +488,7 @@ def _problem_of(request: Request, error: StarletteHTTPException) -> Response:
         kind_of(error),
         extra=getattr(error, "extra", None),
         headers=error.headers,
+        code=code_of(error),
     )
 
 
@@ -540,7 +553,9 @@ async def _validation_exception_handler(request: Request, exc: RequestValidation
         error.get("type") == "missing" and tuple(error.get("loc", ())[1:]) in {("provider",), ("network",)}
         for error in exc.errors()
     ):
-        return _problem_response(request, 400, coverage_needs_a_network(app.url_path_for("providers")))
+        return _problem_response(
+            request, 400, coverage_needs_a_network(app.url_path_for("providers")), code="network-required"
+        )
     errors = jsonable_encoder(_writable(exc.errors()))
     return _problem_response(request, 422, _describe_validation_errors(errors), errors=errors)
 
@@ -594,7 +609,7 @@ def _dependency_missing_on_the_server(e: MissingDependencyError, what: str) -> H
             "This server lacks an optional dependency that the request needs. The request was valid; "
             "ask whoever runs this instance to install it."
         )
-    return ProblemError(501, detail, ProblemKind.DEPENDENCY_MISSING)
+    return ProblemError(501, detail, ProblemKind.DEPENDENCY_MISSING, code=failure_code(e))
 
 
 @app.exception_handler(MissingDependencyError)
@@ -633,6 +648,7 @@ def _credential_missing_on_the_server(e: CredentialMissingError, request: BaseMo
             "configured; otherwise ask whoever runs this instance."
         ),
         ProblemKind.CREDENTIAL_MISSING,
+        code=failure_code(e),
     )
 
 
@@ -658,6 +674,7 @@ def _credential_rejected_on_the_server(e: CredentialRejectedError, request: Base
             "otherwise ask whoever runs this instance."
         ),
         ProblemKind.CREDENTIAL_REJECTED,
+        code=failure_code(e),
     )
 
 
@@ -886,11 +903,15 @@ class _StatisticsSeries(TypedDict):
     resolution: str
     dataset: str
     parameter: str
+    # the name of the unit of the values (`degree_celsius`) and its symbol (`°C`), as `glossary` has them
     unit: str
-    # the unit of an aggregate where it is not `unit`: the `sum` of a temperature is in degree days (`°Cd`)
+    unit_symbol: str
+    # the unit of an aggregate where it is not `unit`: the `sum` of a temperature is in degree days
+    # (`degree_celsius_day`, symbol `°Cd`), by aggregate
     units: NotRequired[dict[str, str]]
-    first_timestamp: str | None
-    last_timestamp: str | None
+    unit_symbols: NotRequired[dict[str, str]]
+    first_timestamp: Timestamp | None
+    last_timestamp: Timestamp | None
     searched: int
     expected: int | None
     gaps: int | None
@@ -914,13 +935,13 @@ class _HistoryWithMetadataDict(TypedDict):
 
 class _IssuesWithMetadataDict(TypedDict):
     metadata: ResponseMetadata
-    issues: list[str]
+    issues: list[Timestamp]
 
 
 class _AlertsWithMetadataDict(TypedDict):
     metadata: ResponseMetadata
     # the UTC production time of the snapshot, null for the latest one
-    snapshot: str | None
+    snapshot: Timestamp | None
     # one entry per alert, with the nested `geometry` and `parameters` of DWD's CAP document
     alerts: list[dict[str, Any]]
 
@@ -928,14 +949,14 @@ class _AlertsWithMetadataDict(TypedDict):
 class _AlertsWithMetadataOgcFeatureCollection(TypedDict):
     type: Literal["FeatureCollection"]
     metadata: ResponseMetadata
-    snapshot: str | None
+    snapshot: Timestamp | None
     features: list[dict[str, Any]]
 
 
 class _StormCellsWithMetadataDict(TypedDict):
     metadata: ResponseMetadata
     # the UTC reference time of the scan, which an empty scan has too
-    reference_time: str | None
+    reference_time: Timestamp | None
     # one entry per cell, with the nested `geometry` and `track`
     cells: list[dict[str, Any]]
 
@@ -943,7 +964,7 @@ class _StormCellsWithMetadataDict(TypedDict):
 class _StormCellsWithMetadataOgcFeatureCollection(TypedDict):
     type: Literal["FeatureCollection"]
     metadata: ResponseMetadata
-    reference_time: str | None
+    reference_time: Timestamp | None
     features: list[dict[str, Any]]
 
 
@@ -1392,7 +1413,7 @@ def server_settings(request: Annotated[SettingsRequest, Query()], http_request: 
             continue
         reported[endpoint] = _applied_settings(applied, options)
     if refused:
-        raise HTTPException(status_code=400, detail="\n".join(refused))
+        raise ProblemError(400, "\n".join(refused), code="invalid-option")
     content = ServerSettings.model_validate(reported)
     return Response(content=content.model_dump_json(), media_type="application/json")
 
@@ -1481,6 +1502,27 @@ def _head_answer_of(status: int) -> dict[str, Any]:
     return answer
 
 
+def _open_the_answers(node: Any) -> None:  # noqa: ANN401
+    """Take `additionalProperties: false` out of every schema of the document (GH-4889).
+
+    The models that write the answers refuse a member they do not declare (`extra="forbid"`), which holds the code to
+    its own schema: a member added to a dict and not to its model fails in a test and on the server. Pydantic also
+    writes that into the document, where a client generated from it with strict models is told to reject a member it
+    does not know, so every member this API adds in a minor release would break it. The document says what an answer
+    has and not that it has no more: a client ignores a member it does not know (`docs/usage/compatibility.md`). Only
+    the `false` goes; an `additionalProperties` that is a schema describes the values of a map and stays. The request
+    schemas are the query parameters of the routes and have none.
+    """
+    if isinstance(node, dict):
+        if node.get("additionalProperties") is False:
+            del node["additionalProperties"]
+        for member in node.values():
+            _open_the_answers(member)
+    elif isinstance(node, list):
+        for member in node:
+            _open_the_answers(member)
+
+
 def _declare_problem_schema(schema: dict[str, Any]) -> None:
     """Describe the error body in the schema: the problem of `_problem_response`, and the routes that can answer it.
 
@@ -1512,6 +1554,13 @@ def _declare_problem_schema(schema: dict[str, Any]) -> None:
                 "description": "`urn:wetterdienst:request:<id>`: the request this problem answers.",
             },
             "request_id": {"type": "string", "description": "The id of the request, also sent as `X-Request-ID`."},
+            "code": {
+                "type": "string",
+                "description": "The finer kind of the problem, stable: `invalid-parameter`, `reversed-time-interval`, "
+                "`location-out-of-range`, ... of a `request-refused`, `not-found` or the like. A client branches on it "
+                "where `type` is too coarse; the docs list every code. Absent from a problem that is a kind of its "
+                "own (`limit-exceeded`, `server-busy`, ...).",
+            },
             "errors": {
                 "type": "array",
                 "items": {"$ref": "#/components/schemas/ValidationError"},
@@ -1543,6 +1592,7 @@ def _declare_problem_schema(schema: dict[str, Any]) -> None:
                 "detail": "the interval in timestamp ends before it starts",
                 "instance": "urn:wetterdienst:request:4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
                 "request_id": "4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
+                "code": "reversed-time-interval",
             }
         ],
     }
@@ -1681,6 +1731,7 @@ def _openapi() -> dict[str, Any]:
     _declare_problem_schema(schema)
     _declare_list_parameters(schema)
     _declare_selections(schema)
+    _open_the_answers(schema)
     try:
         server = Options()
     except Exception:  # noqa: BLE001
@@ -1777,11 +1828,6 @@ def _revalidatable(*, last_modified: bool) -> dict[int | str, dict[str, Any]]:
     }
 
 
-def _catalogue_answer(request: Request, content: str) -> Response:
-    """Answer with a catalogue document, to be kept and asked about again, or with the 304 where it is held."""
-    return cached_json(request, content, cache_control=CATALOGUE_CACHE_CONTROL, last_modified=settings_changed_at())
-
-
 def _resolve_listed_network(provider: str, network: str, what: str) -> type[TimeseriesRequest] | StandaloneRequest:
     """Resolve the network `/api/auth` and `/api/coverage` are asked about, telling why one does not resolve.
 
@@ -1798,7 +1844,10 @@ def _resolve_listed_network(provider: str, network: str, what: str) -> type[Time
         raise _dependency_missing_on_the_server(e, f"{what} {provider}/{network}") from e
     except ApiNotFoundError as e:
         raise ProblemError(
-            404, f"Choose provider and network from {app.url_path_for('providers')}", ProblemKind.UNKNOWN_NETWORK
+            404,
+            f"Choose provider and network from {app.url_path_for('providers')}",
+            ProblemKind.UNKNOWN_NETWORK,
+            code=failure_code(e),
         ) from e
 
 
@@ -1856,8 +1905,15 @@ class CoverageResolution(TypedDict):
     datasets: dict[str, CoverageDataset]
 
 
-# the answer: the resolutions the network has, which a filter that matches none of leaves out
+# the resolutions the network has, which a filter that matches none of leaves out
 CoverageResolutions = dict[Resolution, CoverageResolution]
+
+
+class CoverageAnswer(TypedDict):
+    """The answer of `/api/coverage`: the `metadata` block and the resolutions of the network (GH-4890)."""
+
+    metadata: CoverageMetadata
+    resolutions: CoverageResolutions
 
 
 #: `/api/coverage` answers JSON, and with `format=compact` the compact text (GH-4513)
@@ -1878,7 +1934,7 @@ _COVERAGE_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 @router.get(
     "/coverage",
-    response_model=CoverageResolutions,
+    response_model=CoverageAnswer,
     tags=[TAG_CATALOGUE],
     responses=_COVERAGE_RESPONSES,
 )
@@ -1891,8 +1947,9 @@ def coverage(
     `provider` and `network` are required (e.g. provider="dwd", network="observation"); `providers` lists the
     providers and their networks, with whether each needs credentials and has them (`configured`). Narrow the
     answer with resolutions=... or datasets=... (e.g. datasets="climate_summary") to discover parameter names. It
-    is keyed by resolution, then `datasets`, then each dataset's `parameters`. Nothing is downloaded, so it answers
-    at once. A standalone network (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`) has none: a 404.
+    is `{"metadata": ..., "resolutions": ...}`: the block, then the resolutions, each with its `datasets`, then each
+    dataset's `parameters`. Nothing is downloaded, so it answers at once. A standalone network (`dwd/radar`,
+    `dwd/alerts`, `dwd/storm_cells`) has none: a 404.
 
     Each dataset has its `extent` (where its stations are: `scope`, `continents`, `bbox`, and `country_codes` for a
     regional one): the dataset's own where it is narrower than its network's, else the network's. Whether the
@@ -1923,7 +1980,7 @@ def coverage(
 
     # `provider=` is as good as none, as it is for the MCP tool and the command (GH-3996)
     if not provider or not network:
-        raise HTTPException(status_code=400, detail=coverage_needs_a_network(app.url_path_for("providers")))
+        raise ProblemError(400, coverage_needs_a_network(app.url_path_for("providers")), code="network-required")
 
     api = _resolve_listed_network(provider, network, "list the coverage of")
 
@@ -1935,13 +1992,14 @@ def coverage(
             detail=f"Coverage is not available for provider '{provider}' and network '{network}'.",
         )
 
+    begin_response()
     cov = api.discover(
         resolutions=request.resolutions,
         datasets=request.datasets,
     )
+    name = f"{provider.strip().lower()}/{network.strip().lower()}"
 
     if request.format == "compact":
-        name = f"{provider.strip().lower()}/{network.strip().lower()}"
         note = None
         if is_tool_request(http_request.scope):
             # cut to the budget as the JSON is, the note a warning of the header (GH-4024, GH-4513)
@@ -1955,11 +2013,22 @@ def coverage(
             last_modified=settings_changed_at(),
             media_type=COMPACT_MEDIA_TYPE,
         )
+    asked = {"provider": provider, "network": network, "resolutions": request.resolutions, "datasets": request.datasets}
+    note = None
     if is_tool_request(http_request.scope):
-        # an assistant reads the answer in its context: cut to the budget, with a note in its first `description`
-        # (GH-4024); a JSON answer reaches the client as its body alone, so no header would
-        cov, _ = fit_coverage(cov)
-    return _catalogue_answer(http_request, json.dumps(cov, indent=4 if request.pretty else None))
+        # an assistant reads the answer in its context: cut to the budget, the note a warning of the block (GH-4024,
+        # GH-4890); a JSON answer reaches the client as its body alone, so no header would
+        cov, note = fit_coverage(cov, measure=json_coverage_measure(**asked))
+    answer = coverage_answer(cov, note=note, **asked)
+    # the time the answer was made is the one thing that differs between two asks: it is left out of the tag
+    return cached_json(
+        http_request,
+        json.dumps(answer, indent=4 if request.pretty else None),
+        cache_control=CATALOGUE_CACHE_CONTROL,
+        last_modified=settings_changed_at(),
+        ignoring=[answer["metadata"]["retrieved_at"]],
+        headers=catalogue_headers(CoverageMetadata.model_validate(answer["metadata"])),
+    )
 
 
 #: `/api/providers` answers JSON, and with `format=compact` the compact text (GH-4513)
@@ -2016,9 +2085,8 @@ def providers(
     try:
         answer = get_providers(request.provider)
     except ApiNotFoundError as e:
-        raise HTTPException(
-            status_code=404,
-            detail=f"{e} Use {app.url_path_for('providers')} to list the providers.",
+        raise ProblemError(
+            404, f"{e} Use {app.url_path_for('providers')} to list the providers.", code=failure_code(e)
         ) from e
     compact = request.format == "compact"
     # the compact text says when it was made to the minute: that is what the entity tag leaves out
@@ -2036,6 +2104,13 @@ def providers(
         headers=catalogue_headers(answer.metadata),
         media_type=COMPACT_MEDIA_TYPE if compact else "application/json",
     )
+
+
+class GlossaryAnswer(TypedDict):
+    """The answer of `/api/glossary`: the `metadata` block and the entries (GH-4890)."""
+
+    metadata: GlossaryMetadata
+    parameters: list[GlossaryEntry]
 
 
 #: `/api/glossary` answers JSON, and with `format=compact` the compact text (GH-4622)
@@ -2056,15 +2131,14 @@ _GLOSSARY_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 @router.get(
     "/glossary",
-    response_model=list[GlossaryEntry],
+    response_model=GlossaryAnswer,
     tags=[TAG_CATALOGUE],
     responses=_GLOSSARY_RESPONSES,
 )
 def glossary(
     request: Annotated[GlossaryRequest, Query()],
     http_request: Request,
-    response: Response,
-) -> Response | list[GlossaryEntry]:
+) -> Response:
     """Look up what a parameter measures and which unit it is returned in.
 
     Filter with parameter="radiation" to match names containing that text, or
@@ -2090,7 +2164,10 @@ def glossary(
     in every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,
     and a column that is null in every row is left out. A tool answers compact when a call gives no `format`, and
     cuts its answer to 40,000 characters after whole entries (in either format, with an `answer-truncated` warning:
-    a header line of the text, the start of the first `description` of the JSON); this route is never cut.
+    a header line of the text, a warning of the `metadata` block of the JSON); this route is never cut.
+
+    The JSON is `{"metadata": ..., "parameters": [...]}`: the block says what was asked, how many entries there are and
+    the warnings of the request, such as `deprecated-parameter` for a name that was renamed.
     """
     if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
         # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4622)
@@ -2103,8 +2180,15 @@ def glossary(
     warnings = recorded_warnings()
     if is_tool_request(http_request.scope):
         # an assistant reads the answer in its context: cut to the budget after whole entries, the note a warning of
-        # the text's header and, in the JSON, the start of the first `description` (GH-4622)
-        entries, warnings = fit_glossary(entries, request.format, warnings, unit_type=request.unit_type)
+        # the text's header and of the JSON's block (GH-4622, GH-4890)
+        entries, warnings = fit_glossary(
+            entries,
+            request.format,
+            warnings,
+            unit_type=request.unit_type,
+            parameter=request.parameter,
+            limit=request.limit,
+        )
     if request.format == "compact":
         return cached_json(
             http_request,
@@ -2113,16 +2197,18 @@ def glossary(
             last_modified=settings_changed_at(),
             media_type=COMPACT_MEDIA_TYPE,
         )
-    checked = validators(
+    answer = glossary_answer(
+        entries, parameter=request.parameter, unit_type=request.unit_type, limit=request.limit, warnings=warnings
+    )
+    # the time the answer was made is the one thing that differs between two asks: it is left out of the tag
+    return cached_json(
         http_request,
-        json.dumps(jsonable_encoder(entries)),
+        json.dumps(jsonable_encoder(answer)),
         cache_control=CATALOGUE_CACHE_CONTROL,
         last_modified=settings_changed_at(),
+        ignoring=[answer["metadata"]["retrieved_at"]],
+        headers=catalogue_headers(GlossaryMetadata.model_validate(answer["metadata"])),
     )
-    if checked.matched:
-        return checked.not_modified()
-    response.headers.update(checked.headers)
-    return entries
 
 
 def _get_timeseries_api(provider: str, network: str, *, history: bool = False) -> type[TimeseriesRequest]:
@@ -2136,7 +2222,7 @@ def _get_timeseries_api(provider: str, network: str, *, history: bool = False) -
     except ApiNotFoundError as e:
         msg = f"{e} Use {app.url_path_for('providers')} to discover available providers and networks."
         log.info(f"Refused a provider and network without an API for the request: {msg}")
-        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK) from e
+        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK, code=failure_code(e)) from e
     except NotImplementedError as e:
         # a network without station history: the server does not implement it, as `failure_status` says (GH-3065)
         raise _failure(e, _NoRequestModel(), "serve the station history") from e
@@ -2205,13 +2291,18 @@ def _check_values_limits(
         check_rows(estimate_rows(stations), limits, streamed=reads_streamed, holds=holds, reads=chooses)
 
 
-def _geo_limit_check(limits: Limits) -> Callable[[TimeseriesRequest], None]:
-    """Give the check of `interpolate` and `summarize`: the readings of the window, for each parameter, at one point."""
+def _geo_limit_check(limits: Limits, kind: Kind) -> Callable[[TimeseriesRequest], None]:
+    """Give the check of `interpolate` and `summarize`: the readings of the window, for each parameter, at one point.
+
+    Of the parameters the estimate reads alone (`kind` decides which: a summary covers more than an interpolation): one
+    it leaves out has no rows, so it is no reason to refuse the request before `parameter-not-estimated` is told
+    (GH-4808).
+    """
 
     def check(request: TimeseriesRequest) -> None:
         if limits.max_rows:
             rows = estimate_point_rows(
-                cast("Sequence[ParameterModel]", request.parameters),
+                estimated_parameters(request, kind),
                 cast("dt.datetime | None", request.start),
                 cast("dt.datetime | None", request.end),
             )
@@ -2240,7 +2331,7 @@ def _is_streamed(request: ValuesRequest, http_request: Request) -> bool:
     """
     if request.format == "ndjson":
         if (refusal := ndjson_refusal(request)) is not None:
-            raise ProblemError(400, refusal)
+            raise ProblemError(400, refusal, code="ndjson-refused")
         return not is_tool_request(http_request.scope)
     return request.format == "csv" and not is_tool_request(http_request.scope)
 
@@ -2258,7 +2349,12 @@ def _stream_failure(request: BaseModel, what: str) -> Callable[[Exception], dict
     def fail(e: Exception) -> dict[str, Any]:
         error = _failure(e, request, what)
         return problem_body(
-            error.status_code, str(error.detail), kind_of(error), request_id, extra=getattr(error, "extra", None)
+            error.status_code,
+            str(error.detail),
+            kind_of(error),
+            request_id,
+            extra=getattr(error, "extra", None),
+            code=code_of(error),
         )
 
     return fail
@@ -2651,7 +2747,7 @@ def station_ids(
     except ApiNotFoundError as e:
         msg = f"{e} Use {app.url_path_for('providers')} to discover available providers and networks."
         log.info(f"Refused a provider and network that list no ids for the request: {msg}")
-        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK) from e
+        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK, code=failure_code(e)) from e
     except Exception as e:
         raise _failure(e, request, "find stations by id") from e
 
@@ -2715,7 +2811,7 @@ def issues(
     except ApiNotFoundError as e:
         msg = f"{e} Use {app.url_path_for('providers')} to discover available providers and networks."
         log.info(f"Refused a provider and network without an API for the request: {msg}")
-        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK) from e
+        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK, code=failure_code(e)) from e
 
     # outside the handler below, as for `/api/stations`
     settings = Settings()
@@ -3037,7 +3133,7 @@ def _request_options(
             # a field validator's ValueError comes with pydantic's prefix, which tells the caller nothing
             message = problem["msg"].removeprefix("Value error, ")
             lines.append(f"Invalid value for '{field}': {within}{message} (got {json.dumps(input_, default=str)})")
-        raise HTTPException(status_code=400, detail="\n".join(lines)) from e
+        raise ProblemError(400, "\n".join(lines), code="invalid-option") from e
 
 
 def _geo_options(
@@ -3110,7 +3206,7 @@ def _upstream_failure(e: UpstreamError, what: str) -> HTTPException:
     kind = {503: ProblemKind.UPSTREAM_UNREACHABLE, 504: ProblemKind.UPSTREAM_TIMEOUT}.get(
         status, ProblemKind.UPSTREAM_FAILED
     )
-    return ProblemError(status, detail, kind)
+    return ProblemError(status, detail, kind, code=failure_code(e))
 
 
 def _quota_exhausted(e: ProviderRateLimitError, what: str) -> HTTPException:
@@ -3128,6 +3224,7 @@ def _quota_exhausted(e: ProviderRateLimitError, what: str) -> HTTPException:
         f"{e.reason.rstrip('.')}. The request was valid.",
         ProblemKind.UPSTREAM_QUOTA_EXHAUSTED,
         headers={"Retry-After": str(e.retry_after or QUOTA_RETRY_AFTER_SECONDS)},
+        code=failure_code(e),
     )
 
 
@@ -3171,6 +3268,7 @@ def _configuration_missing_on_the_server(e: ConfigurationError, what: str) -> HT
         501,
         "This server is not configured to serve the request. The request was valid; ask whoever runs this instance.",
         ProblemKind.NOT_CONFIGURED,
+        code=failure_code(e),
     )
 
 
@@ -3181,7 +3279,9 @@ def _not_implemented(e: Exception, what: str) -> HTTPException:
     list: neither is the caller's mistake and neither is missing from the deployment, the server does not do it.
     """
     log.info(f"Failed to {what}: {e}")
-    return ProblemError(501, str(e) or "This server does not implement what the request asks for.")
+    return ProblemError(
+        501, str(e) or "This server does not implement what the request asks for.", code=failure_code(e)
+    )
 
 
 def _server_side_failure(e: Exception, request: BaseModel, what: str) -> HTTPException:
@@ -3223,7 +3323,7 @@ def _failure(e: Exception, request: BaseModel, what: str) -> HTTPException:
             return _unplaceable_format(detail, getattr(request, "format", None))
         if isinstance(e, RowSelectionError):
             return _unreadable_option(e, request)
-        return HTTPException(status_code=status, detail=detail)
+        return ProblemError(status, detail, code=failure_code(e))
     return _server_side_failure(e, request, what)
 
 
@@ -3237,7 +3337,9 @@ def _unplaceable_format(detail: str, fmt: str | None) -> ProblemError:
     entry: dict[str, Any] = {"type": "no_positions", "loc": ["query", "format"], "msg": detail}
     if fmt is not None:
         entry["input"] = fmt
-    return ProblemError(422, detail, ProblemKind.INVALID_PARAMETERS, extra={"errors": [entry]})
+    return ProblemError(
+        422, detail, ProblemKind.INVALID_PARAMETERS, extra={"errors": [entry]}, code="no-station-positions"
+    )
 
 
 def _unreadable_option(e: RowSelectionError, request: BaseModel) -> ProblemError:
@@ -3254,7 +3356,9 @@ def _unreadable_option(e: RowSelectionError, request: BaseModel) -> ProblemError
         "input": getattr(request, e.option, None),
         "ctx": {},
     }
-    return ProblemError(422, f"{e.option}: {e}", ProblemKind.INVALID_PARAMETERS, extra={"errors": [entry]})
+    return ProblemError(
+        422, f"{e.option}: {e}", ProblemKind.INVALID_PARAMETERS, extra={"errors": [entry]}, code=failure_code(e)
+    )
 
 
 def _values(
@@ -3328,16 +3432,15 @@ def _geo_values(
     thing", as `/api/values` answers an issue. A reader missing on the server is a 501; the same
     decisions in both places, so they are made here rather than twice over.
     """
-    distance = (
-        "interpolation_station_distance" if isinstance(request, InterpolationRequest) else "summary_station_distance"
-    )
+    kind: Kind = "interpolation" if isinstance(request, InterpolationRequest) else "summary"
+    distance = f"{kind}_station_distance"
     try:
         return get(
             api=api,
             request=request,
             settings=settings,
             options=options,
-            check=_geo_limit_check(limits),
+            check=_geo_limit_check(limits, kind),
             check_reach=_geo_reach_check(limits, distance),
         )
     except (AssertionError, HTTPException):

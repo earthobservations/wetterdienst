@@ -226,7 +226,7 @@ describe('the glossary parameters of an entry', () => {
     'wind_movement',
     'uv_index_max',
     'probability_visibility_below_1000m',
-    'error_absolute_pressure_air_site',
+    'error_absolute_pressure_air_sea_level',
     'error_absolute_temperature_dew_point_2m',
     // what the entries on clouds, weather, evaporation and soil moisture do not explain
     'cloud_density',

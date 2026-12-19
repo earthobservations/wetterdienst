@@ -230,6 +230,8 @@ def _imgw_meteorology(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
         "1;249170080;Dzierżkowice;Opawa (112);2024;49 59 32;17 50 47;270\r\n"
         "2;249180010;Pszczyna;Pszczynka (2116);1954;49 59 44;18 55 09;270\r\n"
         "84;249190890;RADZIECHOWY ;Soła (2132);2008;49 38 55;19 09 20;395\r\n"
+        # as published on 2026-12-17: latitude and longitude the wrong way round (GH-4834), which the reader puts right
+        "93;249191050;Międzbrodzie Żywieckie;Soła (2132);;19 13 13;49 46 16;384\r\n"
         "516;252150270;BABIMOST;Gniła Obra (1568);2007;52 08 37;15 48 12;57\r\n"
         "539;252180290;Tuliszków ;Powa (18352);2005;52 04 04;18 16 07;111\r\n"
     )
@@ -1907,12 +1909,14 @@ def _wsv(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
 
 
 def _nws(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
-    # `METARTable.txt` of MADIS (2026-10-15; the rows of `PU`, `MY`, `WK` and Peru from 2026-12-14), tab-separated
-    # with the columns padded: the world's METAR stations, of which the reader keeps those of `US`, of `PU`, `MY` and
-    # `WK` (Puerto Rico, the Marianas, Wake) and the three of the Virgin Islands and Hawaii it files under a state
-    # code (PHBK, TIST, TISX); a missing elevation is 9999. The first column is the WMO number zero-padded to ten
-    # digits, `0000000000` where there is none; the id of the second is MADIS's station id, not an ICAO code: it is
-    # also an FAA identifier (`03PS`), a road-weather site or a radar, so `icao_id` is null (GH-4070)
+    # `METARTable.txt` of MADIS (2026-10-15; the rows of `PU`, `MY`, `WK` and Peru from 2026-12-14, those of `MH`,
+    # `KA`, `FM` and `PW` from 2026-12-17), tab-separated with the columns padded: the world's METAR stations, of which
+    # the reader keeps those of `US`, of `PU`, `MY` and `WK` (Puerto Rico, the Marianas, Wake), of `MH`, `KA`, `FM` and
+    # `PW` (the Marshall Islands, Micronesia, Palau) and the three of the Virgin Islands and Hawaii it files under a
+    # state code (PHBK, TIST, TISX); a missing elevation is 9999. PKMJ is written with a minus too many in its longitude
+    # (-171.38), which the reader takes off. The first column is the WMO number zero-padded to ten digits,
+    # `0000000000` where there is none; the id of the second is MADIS's station id, not an ICAO code: it is also an FAA
+    # identifier (`03PS`), a road-weather site or a radar, so `icao_id` is null (GH-4070)
     catalogue = (
         "0000072565\tKDEN\t39.83\t-104.66\t 1655\tDENVER/DENVER INTER, CO\tUS\tMTR\n"
         "0000074486\tKJFK\t40.65\t -73.78\t    7\tNEW YORK/JF KENN, NY\tUS\tMTR\n"
@@ -1925,6 +1929,10 @@ def _nws(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
         "0000078526\tTJSJ\t18.43\t -66.00\t   19\tSAN JUAN INTL, PU   \tPU\tMTR\n"
         "0000091212\tPGUM\t13.48\t 144.80\t   91\tAGANA_NAS/BREWER, MY\tMY\tMTR\n"
         "0000091245\tPWAK\t19.28\t 166.65\t    4\tWAKE IS AIRFIELD    \tWK\tMTR\n"
+        "0000091376\tPKMJ\t 7.08\t-171.38\t    3\tMAJURO/MARSHALL_ISL,MH\tMH\tMTR\n"
+        "0000091408\tPTRO\t 7.33\t 134.48\t   33\tKOROR/PALAU IS      \tKA\tMTR\n"
+        "0000000000\tPTTP\t 6.97\t 158.22\t   39\tPOHNPEI, NWS OFFICE \tFM\tMTR\n"
+        "0000000000\tPTKR\t 7.33\t 134.48\t   30\tKOROR, PALAU, NWS OFFIC\tPW\tMTR\n"
         "0000084628\tSPIM\t-12.02\t -77.11\t   32\tLIMA-CALLAO / AEROP. IN\tPR\tMTR\n"
         "0000010147\tEDDH\t53.63\t  10.00\t   16\tHAMBURG-FUHLSBUETTEL\tDL\tMTR\n"
     )

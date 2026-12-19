@@ -23,7 +23,7 @@ import { gotoWaitsForHydration } from './hydration'
 gotoWaitsForHydration(test)
 
 const LONG_LANGUAGES = ['de', 'nl', 'lb', 'cs', 'pl', 'de-hh', 'it', 'fr'] as const
-const PAGES = ['/', '/explorer', '/stripes', '/meteogram', '/history', '/map', '/kostra', '/query', '/glossary', '/measurement', '/methods', '/providers', '/providers/dwd', '/settings', '/api', '/about', '/support', '/impressum', '/datenschutz']
+const PAGES = ['/', '/explorer', '/stripes', '/compare', '/meteogram', '/history', '/map', '/kostra', '/query', '/glossary', '/measurement', '/methods', '/providers', '/providers/dwd', '/settings', '/api', '/about', '/support', '/impressum', '/datenschutz']
 // every language the app has, and the pages that failed at a phone's width (GH-3845, GH-3858)
 const ALL_LANGUAGES = ['en', 'de', 'de-hh', 'fr', 'es', 'it', 'nl', 'pl', 'cs', 'da', 'lb'] as const
 const OTHER_LANGUAGES = ALL_LANGUAGES.filter(language => !(LONG_LANGUAGES as readonly string[]).includes(language))
@@ -205,8 +205,8 @@ function withDmo(): Handlers {
     },
     coverage: async (url, route) => {
       const answer = await defaults.coverage!(url, route) as Record<string, any>
-      const hourly = answer.hourly
-      return { ...answer, hourly: { ...hourly, datasets: { ...hourly.datasets, icon: hourly.datasets.temperature_air } } }
+      const hourly = answer.resolutions.hourly
+      return { ...answer, resolutions: { ...answer.resolutions, hourly: { ...hourly, datasets: { ...hourly.datasets, icon: hourly.datasets.temperature_air } } } }
     },
   }
 }

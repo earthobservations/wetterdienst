@@ -9,8 +9,9 @@ built for a caller (`begin_response`), also records it, so that the `warnings` o
 by a stable `code`.
 
 The record is per request: a context variable, which the thread of a REST handler (FastAPI copies the context
-into it) and a command of the command line each start empty. Outside a request, which is every use of the
-library as a library, nothing is recorded and the call is a log line.
+into it) and a command of the command line each start empty. A call of the library as a library has no request to
+record for, so the calls that make a result (`records_warnings`) record for their own length and give the result what
+was said, as its `warnings` (GH-4895): the answer of a REST request and the result of a Python call tell the same.
 """
 
 from __future__ import annotations
@@ -18,8 +19,10 @@ from __future__ import annotations
 import logging
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, is_dataclass, replace
 from enum import Enum
+from functools import wraps
+from itertools import islice
 from typing import TYPE_CHECKING, NotRequired
 
 from typing_extensions import TypedDict
@@ -29,6 +32,11 @@ from wetterdienst.util.ui import shown_text
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Sequence
     from datetime import datetime
+    from typing import Concatenate, ParamSpec, TypeVar
+
+    _P = ParamSpec("_P")
+    _R = TypeVar("_R")
+    _S = TypeVar("_S")
 
 
 class ResponseWarning(TypedDict):
@@ -197,11 +205,12 @@ NO_STATION_WITHIN_DISTANCE = "no-station-within-distance"
 POINT_NOT_SURROUNDED = "point-not-surrounded"
 
 #: the code of the warning an estimate (`interpolate`, `summarize`) carries for a parameter it does not estimate
-#: (GH-4768): the parameter is not one of `interpolatable_parameters` (a category such as `precipitation_form`, a
-#: count, a phenology date, a river's stage ...), so the walk leaves it out and the answer has no rows for it, or is
-#: empty where every parameter asked for is one. One warning for the request names every such parameter and points to
-#: `stations` and then `values`, which serve any parameter. Told for a parameter that is no value to estimate, never
-#: for one that has no station in reach (`no-station-within-distance`)
+#: (GH-4768): the parameter is not one of the list of that estimate (`interpolatable_parameters`, or the wider
+#: `summarizable_parameters` of a summary, GH-4812: a category such as `precipitation_form` is left out of an
+#: interpolation only, a river's stage of both), so the walk leaves it out and the answer has no rows for it, or is
+#: empty, before any station is ranked, where every parameter asked for is one. One warning for the request names
+#: every such parameter and points to `stations` and then `values`, which serve any parameter. Told for a parameter
+#: that is no value to estimate, never for one that has no station in reach (`no-station-within-distance`)
 PARAMETER_NOT_ESTIMATED = "parameter-not-estimated"
 
 
@@ -304,7 +313,7 @@ class _Counted:
 
     def listed(self) -> list[str]:
         """Give the ids of the stations the message names."""
-        return list(self.stations)[:COUNTED_STATIONS_LISTED]
+        return list(islice(self.stations, COUNTED_STATIONS_LISTED))
 
     def _where(self) -> str:
         """Give `, at 01975 Hamburg-Fuhlsbüttel (18), 01048 (3) and 95 more stations`, or nothing without a station.
@@ -316,7 +325,7 @@ class _Counted:
             return ""
         named = [
             f"{station} {name} ({number})" if name and name != station else f"{station} ({number})"
-            for station, (name, number) in list(self.stations.items())[:COUNTED_STATIONS_LISTED]
+            for station, (name, number) in islice(self.stations.items(), COUNTED_STATIONS_LISTED)
         ]
         rest = len(self.stations) - len(named)
         if rest:
@@ -513,6 +522,114 @@ def begin_response() -> None:
     _COUNTED.set({})
 
 
+@contextmanager
+def fresh_response() -> Iterator[None]:
+    """Begin a response of its own for the length of the block, and put back what was there after it.
+
+    For a call of the library that tells its warnings in a text of its own (`get_glossary_compact`,
+    `get_issues_compact`): it forgets those of an earlier response as `begin_response` does, and leaves none behind
+    for the next call, which would otherwise join this record and carry its warnings (GH-4895).
+    """
+    recorded = _RECORDED.set([])
+    counted = _COUNTED.set({})
+    try:
+        yield
+    finally:
+        _COUNTED.reset(counted)
+        _RECORDED.reset(recorded)
+
+
+class _Call:
+    """What one call of the library has told: the warnings of its `seed`, then those told while it ran.
+
+    The call keeps a record of its own, fed beside the response's (`record_response_warning`,
+    `count_response_warning`), so that where a response is going on (REST, a command, `begin_response`) the result of a
+    call carries what that call told and not what an earlier call of the same response did, whether or not the
+    response's own record already had it (GH-4895). A counted warning is the count the call added, in the call's own
+    first message.
+    """
+
+    def __init__(self, seed: Sequence[ResponseWarning]) -> None:
+        self.recorded: list[ResponseWarning] = []
+        for warning in seed:
+            if warning not in self.recorded:
+                self.recorded.append(warning)
+        self.counted: dict[str, _Counted] = {}
+
+    def warnings(self) -> list[ResponseWarning]:
+        """Give the warnings of the call, as they stand."""
+        return [*self.recorded, *(_counted_warning(code, entry) for code, entry in self.counted.items())]
+
+
+#: the calls of the library that are running in this context, outermost first: each is told what is recorded
+_CALLS: ContextVar[tuple[_Call, ...]] = ContextVar("wetterdienst_calls", default=())
+
+
+@contextmanager
+def recording(seed: Sequence[ResponseWarning] = ()) -> Iterator[_Call]:
+    """Record the warnings of what is done inside, for the call of a library that is no request.
+
+    The call yielded has the warnings told inside the block (`warnings()`, read inside), after those of the `seed`
+    (what the step before this one said, as the stations a values walk reads). Where a response is being recorded (a
+    REST request, a command, `begin_response`) the response's record is left as it is and also has them. Otherwise the
+    block has a record of its own, forgotten at the end, so that the library keeps no state between two calls.
+    """
+    call = _Call(seed)
+    calls = _CALLS.set((*_CALLS.get(), call))
+    if _RECORDED.get() is not None:
+        try:
+            yield call
+        finally:
+            _CALLS.reset(calls)
+        return
+    recorded = _RECORDED.set([*call.recorded])
+    counted = _COUNTED.set({})
+    try:
+        yield call
+    finally:
+        _COUNTED.reset(counted)
+        _RECORDED.reset(recorded)
+        _CALLS.reset(calls)
+
+
+def warnings_of(held: Sequence[ResponseWarning]) -> list[ResponseWarning]:
+    """Give the warnings of a `metadata` block as they stand: those of the response that is still going on, else `held`.
+
+    The block of an answer read inside the request it was made in (a REST answer, a command) is told with that
+    request's record, which is longer than what the result held when it was made: a count that grew, a warning of the
+    answer itself. It is the response's, as `recorded_warnings()` is; the `warnings` of a result are those of the call
+    that made it. One read after the call (the library as a library) has the warnings it was given.
+    """
+    return recorded_warnings() if _RECORDED.get() is not None else list(held)
+
+
+def records_warnings(
+    seed: Callable[[_S], Sequence[ResponseWarning]] | None = None,
+) -> Callable[[Callable[Concatenate[_S, _P], _R]], Callable[Concatenate[_S, _P], _R]]:
+    """Make a method that returns a result record its warnings and give the result what was said (GH-4895).
+
+    The result is replaced by a copy with its `warnings` set to those of this call alone (`recording`), the warnings
+    of the `seed` first, also where a response is going on and has told more before: `seed(self)` is what the object
+    the method is called on knows of the response it belongs to, a values walk's stations, say. A result without a
+    `warnings` field is returned as it is.
+    """
+
+    def decorate(method: Callable[Concatenate[_S, _P], _R]) -> Callable[Concatenate[_S, _P], _R]:
+        @wraps(method)
+        def recorded(self: _S, *args: _P.args, **kwargs: _P.kwargs) -> _R:
+            with recording(seed(self) if seed is not None else ()) as call:
+                result = method(self, *args, **kwargs)
+                warnings = call.warnings()
+            if is_dataclass(result) and "warnings" in getattr(result, "__dataclass_fields__", {}):
+                # `replace` takes a dataclass instance, which `is_dataclass` narrows to the type, not the instance
+                return replace(result, warnings=warnings)  # ty: ignore[invalid-argument-type]
+            return result
+
+        return recorded
+
+    return decorate
+
+
 def count_response_warning(
     code: str,
     count: int,
@@ -534,13 +651,14 @@ def count_response_warning(
     counted = _COUNTED.get()
     if counted is None or count <= 0:
         return
-    entry = counted.setdefault(code, _Counted(message))
-    entry.count += count
-    for detail, number in (details or {}).items():
-        entry.details[detail] = entry.details.get(detail, 0) + number
-    if station is not None:
-        known_name, known = entry.stations.get(station, (None, 0))
-        entry.stations[station] = (shown_text(station_name) if station_name else known_name, known + count)
+    for into in (counted, *(call.counted for call in _CALLS.get())):
+        entry = into.setdefault(code, _Counted(message))
+        entry.count += count
+        for detail, number in (details or {}).items():
+            entry.details[detail] = entry.details.get(detail, 0) + number
+        if station is not None:
+            known_name, known = entry.stations.get(station, (None, 0))
+            entry.stations[station] = (shown_text(station_name) if station_name else known_name, known + count)
 
 
 def warn_response(
@@ -587,6 +705,9 @@ def record_response_warning(
         warning["stations"] = list(stations)
     if recorded is not None and warning not in recorded:
         recorded.append(warning)
+    for call in _CALLS.get():
+        if warning not in call.recorded:
+            call.recorded.append(warning)
 
 
 def log_counted_warnings(log: logging.Logger) -> None:

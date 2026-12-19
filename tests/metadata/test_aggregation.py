@@ -147,7 +147,9 @@ def test_every_member_is_defined_and_used() -> None:
     assert all(AGGREGATION_DEFINITIONS[member].strip() for member in members)
     # `instant` is no canonical value: the name of a reading is plain, so only a provider can say it (GH-3134)
     used = {parameter.aggregation for parameter in PARAMETER_TABLE}
-    assert members - used == {"instant"}
+    # `quantile`, `median` and `std` are members before any parameter has one, so the closed enum of 1.0.0 holds them
+    # (GH-4894): the first parameter that states one is a canonical name of its own, and leaves this set
+    assert members - used == {"instant", "quantile", "median", "std"}
     assert used - members == {None}
 
 

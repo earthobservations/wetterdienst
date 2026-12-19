@@ -24,11 +24,20 @@ let the others pass.
   too.
 - **An MCP tool's CSV or NDJSON**: no HTTP header either: the codes are in the sentence of the result (`Warnings:`),
   and the notes of a few have a sentence of their own (`Truncated:`, `Forecast:`, `Partial:`).
-- **Python**: a log line at level `WARNING` for most (some are `INFO`, and some drop to `DEBUG` after the first time a process logs them), and `recorded_warnings()` of
-  `wetterdienst.util.response_warnings` gives what was recorded after `begin_response()`, as the REST API, the command
-  line and the MCP tools do. The warnings that count something over the request (`missing-value-marker`,
+- **Python**: a log line at level `WARNING` for most (some are `INFO`, and some drop to `DEBUG` after the first time a process logs them), and the
+  `warnings` of the result: a list of `{"code", "message"}`, what the call that made the result told (the stations'
+  warnings are at the front of those of its values), also in the `metadata.warnings` of `to_dict(with_metadata=True)`.
+  `recorded_warnings()` of `wetterdienst.util.response_warnings` gives what was recorded after `begin_response()`, as the
+  REST API, the command line and the MCP tools do, and a result made in such a response says what the response has told
+  by the time its block is written (the block of `to_dict(with_metadata=True)` has the response's record, as a REST
+  answer's `metadata.warnings` do). The `warnings` field of a result stays those of the call that made it, also after
+  `begin_response()`: two results made in one response each carry only their own, also where the second tells what
+  the first told, and `recorded_warnings()` has them all. What is told while a request object is built
+  (`period-not-published`, `deprecated-parameter`) is in `recorded_warnings()` and the block, not in a result's
+  `warnings`. The warnings that count something over the request (`missing-value-marker`,
   `calm-wind-direction`, `rejected-by-plausibility` and the counted ones of `statistics`) are not logged by the library:
-  they are in `recorded_warnings()` only. The results of `interpolate()` and `summarize()` hold no warnings.
+  they are in `warnings` and `recorded_warnings()` only. The result of a `values().query()` generator carries the
+  warnings of its stations (the walk's own are in the `all()` result and, in a response, in the block).
 - **Command line**: the same log lines on stderr, and a line for each counted warning when the values are in;
   `--quiet` keeps the warnings that qualify an answer.
 

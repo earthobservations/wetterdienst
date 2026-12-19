@@ -78,7 +78,7 @@ function valuesAnswer() {
     metadata: {
       data_updated_at: state.issue,
       provider: { attribution: state.attribution, license: state.license },
-      parameters: [...Object.entries(state.units ?? FORECAST_UNITS), ['weather_significant', 'sign [0..95]']].map(([name, unit]) => ({ name, unit })),
+      parameters: [...Object.entries(state.units ?? FORECAST_UNITS), ['weather_significant', 'sign [0..95]']].map(([name, unit_symbol]) => ({ name, unit: 'unit', unit_symbol })),
       warnings: state.valuesWarnings,
     },
     values: state.rows ?? ROWS,

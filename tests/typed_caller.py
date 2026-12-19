@@ -116,7 +116,7 @@ assert_type(stations.to_csv(), str)
 assert_type(stations.to_geojson(), str)
 assert_type(stations.to_geojson(with_metadata=True, indent=2), str)
 assert_type(stations.to_dict()["stations"][0]["station_id"], str)
-assert_type(stations.to_ogc_feature_collection()["data"]["type"], Literal["FeatureCollection"])
+assert_type(stations.to_ogc_feature_collection()["type"], Literal["FeatureCollection"])
 
 # the dictionaries of the results are importable by name, to annotate a function that takes or returns one
 assert_type(stations.to_dict(), StationsDict)
@@ -148,7 +148,7 @@ assert_type(values.to_csv(), str)
 values.to_dict(with_stations=True)["values"]
 assert_type(values.to_dict(), ValuesDict)
 assert_type(values.to_ogc_feature_collection(), ValuesOgcFeatureCollection)
-assert_type(values.to_ogc_feature_collection()["data"]["type"], Literal["FeatureCollection"])
+assert_type(values.to_ogc_feature_collection()["type"], Literal["FeatureCollection"])
 assert_type(values.filtered_by_date("2002-08"), ValuesResult)
 assert_type(values.filtered_by_sql("value > 1"), ValuesResult)
 assert_type(values.to_image(fmt="png"), bytes | str)

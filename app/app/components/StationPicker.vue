@@ -27,14 +27,15 @@
 // search would be (added for several, in place of the one before for one), and its distance is told.
 //
 // Saved places (GH-4618): a dropdown of the reader's saved towns and stations (components/SavedPlaces.vue), in the picker
-// of every tool, with the means to save what is shown here: the stations picked, and the town the page shows (`place`).
+// of every tool, to choose from and to manage; what is shown is kept with the page's own Save control (GH-4793), not here.
 // With the picker's `network` an entry that is a station of it is picked as it is. Any other entry (a town, a station of
 // another network) has its position used: the page's own nearest station is picked, and the answer says which it took and
 // how far it is; where none is within `PLACE_REACH_KM` it says so and picks none, never a far one. A page that finds the
 // stations near a place itself (`places`, the forecast) is handed the entry as a place instead (`update:place`).
 import type { PlaceMatch } from '#shared/utils/places'
+import type { HighlightMenu } from '~/composables/useReaderHighlight'
 import type { Point } from '~/utils/map-tool'
-import type { SavedPlace, SavedPlaceDraft } from '~/utils/saved-places'
+import type { SavedPlace } from '~/utils/saved-places'
 import type { StationPickerStation } from '~/utils/station'
 import type { StationPickerMode, StationPickerTool } from '~/utils/station-picker-mode'
 import { isPlaceQuery } from '#shared/utils/places'
@@ -43,7 +44,7 @@ import SegmentedControl from '~/components/SegmentedControl.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { PLACE_REACH_KM } from '~/utils/place-stations'
-import { isStationOf, pinnedPosition } from '~/utils/saved-places'
+import { isStationOf } from '~/utils/saved-places'
 import { readStationPickerMode, writeStationPickerMode } from '~/utils/station-picker-mode'
 
 const props = defineProps<{
@@ -66,10 +67,8 @@ const props = defineProps<{
   locate?: Record<string, string | undefined> | 'list'
   /** The search also finds places by name (GH-3791), which are handed over by `update:place` */
   places?: boolean
-  /** The network whose stations these are: a saved station of it is picked as it is, and a station picked here is saved as one of it (GH-4618) */
+  /** The network whose stations these are: a saved station of it is picked as it is (GH-4618) */
   network?: { provider: string, network: string }
-  /** The town the page shows (the forecast's place, GH-3791), which can be saved */
-  place?: { name: string, region: string | null, latitude: number, longitude: number } | null
 }>()
 
 const emit = defineEmits<{
@@ -232,31 +231,14 @@ const items = computed(() => headed.value
 
 // The first place is the one Enter takes (GH-4775): the rows of the text before are disabled while the answer of the text is awaited, so the menu's highlight (which it moves to the
 // first row that is not disabled at every key) is on the first station then, and nothing moves it up to the places that arrive. Where places come that can be chosen, the first is
-// highlighted by the key that does it (Home, answered by the search box of the menu), as in `PlaceField`.
-const menu = useTemplateRef<{ viewportRef?: HTMLElement | { $el: HTMLElement } | null }>('menu')
+// highlighted, however fast the text was typed, unless the reader has put the highlight somewhere: the arrow keys and the pointer are told (`useReaderHighlight`, as in `PlaceField`,
+// GH-4821). While the greyed places of the text before are listed, Enter takes nothing the reader has not moved to.
+const menu = useTemplateRef<HighlightMenu>('menu')
+const { highlightFirst } = useReaderHighlight(menu, { text: searchTerm, open, awaiting: () => placeItems.value.some(item => item.disabled) })
 const choosablePlaces = computed(() => placeItems.value.filter(item => !item.disabled).map(item => item.value).join('\n'))
-// only for places that come in place of the stale ones: for a text that had none the menu keeps its own highlight (none, until a key), as it always did
-let placesAwaited = false
-watch(() => placeItems.value.length ? placeItems.value.every(item => item.disabled) : null, (stale) => {
-  placesAwaited = stale === null ? false : stale || placesAwaited
-}, { flush: 'sync' })
-watch(choosablePlaces, async (now) => {
-  if (!now || !placesAwaited)
-    return
-  placesAwaited = false
-  await nextTick()
-  const viewport = menu.value?.viewportRef
-  const element = viewport && '$el' in viewport ? viewport.$el : viewport
-  const content = element?.closest('[data-slot="content"]')
-  // a reader who has arrowed on to a later station while the places were awaited keeps the highlight: the one the menu starts on, while the places are disabled, is the first
-  // station (the rows are told apart by their text, since a virtualised list has only the visible ones in the document and no index to count by)
-  const bare = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, '')
-  const highlighted = bare(content?.querySelector('[role="option"][data-highlighted]')?.textContent)
-  const first = bare(shownStations.value[0]?.label)
-  // a place's row is its name and its description, whole (a station that starts with the name of a place is no place)
-  if (highlighted && !placeItems.value.some(place => bare(`${place.label}${place.description}`) === highlighted) && highlighted !== first)
-    return
-  content?.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+watch(choosablePlaces, (now) => {
+  if (now)
+    void highlightFirst()
 }, { flush: 'post' })
 
 // A virtualised list draws a heading (a label of the menu) as a bare element with `aria-setsize` and `aria-posinset`, which no role allows (axe: aria-allowed-attr, critical),
@@ -408,29 +390,6 @@ async function onPosition(point: Point) {
 
 // ---- the saved places (GH-4618) ----------------------------------------------------------------------------
 
-/** What can be saved of what is shown: the town of the page, and the stations picked (a station without a position cannot be asked about by another network, and is left out) */
-const saveCandidates = computed<SavedPlaceDraft[]>(() => {
-  const drafts: SavedPlaceDraft[] = []
-  if (props.place)
-    drafts.push({ kind: 'town', name: props.place.name, origin: props.place.name, region: props.place.region, ...pinnedPosition(props.place.latitude, props.place.longitude) })
-  const network = props.network
-  if (network) {
-    for (const station of props.selected) {
-      if (station.latitude == null || station.longitude == null)
-        continue
-      drafts.push({
-        kind: 'station',
-        name: station.name ?? station.station_id,
-        origin: station.name ?? station.station_id,
-        region: station.region ?? null,
-        ...pinnedPosition(station.latitude, station.longitude),
-        station: { provider: network.provider, network: network.network, id: station.station_id },
-      })
-    }
-  }
-  return drafts
-})
-
 /** A station of this network by its id: from the list where it is in, else asked for by its id (the list of the explorer is fetched when the search is opened, not before) */
 async function stationById(id: string): Promise<S | null> {
   const known = props.stations.find(station => station.station_id === id)
@@ -566,7 +525,7 @@ async function clearAll() {
       <slot name="actions" />
     </div>
 
-    <SavedPlaces :candidates="saveCandidates" @choose="onChoose" />
+    <SavedPlaces @choose="onChoose" />
     <!-- which station an entry took and how far it is, or that none is near enough; in the tree from the start, so that the text is announced -->
     <p class="text-sm text-toned empty:sr-only" role="status" aria-live="polite" data-testid="saved-places-result">
       {{ savedStatus }}

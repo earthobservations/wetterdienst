@@ -343,7 +343,7 @@ def test_rest_answers_with_the_distances_of_the_stations(stubbed: pl.DataFrame, 
 
     geojson = client.get(endpoint, params={**params, "with_stations": "true", "format": "geojson"})
     assert geojson.status_code == 200, geojson.text
-    feature = geojson.json()["data"]["features"][0]
+    feature = geojson.json()["features"][0]
     assert {station["station_id"] for station in feature["stations"]} == {s["station_id"] for s in body["stations"]}
     assert all("distance" in station for station in feature["stations"])
 
@@ -474,5 +474,5 @@ def test_the_stations_table_has_the_two_members_in_csv_and_parquet_and_not_in_it
 
     assert {"distance", "elevation_difference"} <= set(pl.read_csv(tmp_path / "stations.csv").columns)
     assert {"distance", "elevation_difference"} <= set(pl.read_parquet(tmp_path / "stations.parquet").columns)
-    feature = json.loads(result.stations.to_geojson())["data"]["features"][0]
+    feature = json.loads(result.stations.to_geojson())["features"][0]
     assert not {"distance", "elevation_difference"} & set(feature["properties"])

@@ -71,7 +71,20 @@ def glossary_entries() -> list[GlossaryEntry]:
             # the canonical value, which `glossary` gives; a provider's `coverage` has its own for a plain name
             paragraphs.append(f"Aggregation `{parameter.aggregation}`.")
         if not parameter.interpolation:
-            paragraphs.append("Not interpolatable.")
+            if parameter.summary:
+                # the nearest station's value answers where no blend of stations does (GH-4812)
+                reach = (
+                    f"up to {station_distance[parameter.name]:g} km from the target point at hourly resolution, "
+                    f"{span[0]:g} km at the finest and {span[1]:g} km at the coarsest"
+                    if parameter.summary == "heterogeneous"
+                    else f"up to {station_distance[parameter.name]:g} km from the target point, at every resolution"
+                )
+                paragraphs.append(
+                    f"Not interpolatable, but summarizable: the value of the nearest station {reach} is taken as "
+                    "it is, never blended."
+                )
+            else:
+                paragraphs.append("Not interpolatable or summarizable.")
         else:
             if parameter.interpolation == "heterogeneous":
                 sentence = (

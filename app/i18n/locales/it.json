@@ -312,7 +312,8 @@
       "map": "Una mappa delle stazioni del Servizio meteorologico tedesco: scegli una stazione o un punto qualsiasi per vedere le sue previsioni, le sue strisce climatiche e le sue misurazioni.",
       "radar": "Il radar delle precipitazioni del DWD sulla Germania come sequenza delle ultime due ore, con la previsione delle prossime due e le celle temporalesche sopra.",
       "kostra": "La pioggia di progetto (KOSTRA) del DWD per qualsiasi punto della Germania: quanta pioggia cade in durate da 5 minuti a 7 giorni e con quale frequenza, in tabella e in curve, in mm o l/(s·ha).",
-      "query": "SQL sui dati meteorologici di molti fornitori: nomina in una query le stazioni, i parametri e le date, e viene eseguita nel tuo browser sulle righe che il server invia."
+      "query": "SQL sui dati meteorologici di molti fornitori: nomina in una query le stazioni, i parametri e le date, e viene eseguita nel tuo browser sulle righe che il server invia.",
+      "compare": "Confronta due stazioni o luoghi del servizio meteorologico tedesco: temperatura, precipitazioni, sole, giorni di gelo ed estivi negli anni che hanno entrambi."
     }
   },
   "values": {
@@ -1254,8 +1255,6 @@
   },
   "savedPlaces": {
     "button": "Luoghi salvati ({count})",
-    "none": "Nessun luogo salvato finora",
-    "save": "Salva {name}",
     "manage": "Gestisci i luoghi salvati",
     "manageShort": "Gestisci",
     "manageTitle": "Gestisci i luoghi salvati",
@@ -1266,7 +1265,17 @@
     "kindStation": "Stazione · {network}",
     "defaultTag": "predefinito",
     "saved": "Salvato: {name}.",
-    "exists": "{name} è già salvato.",
+    "savePlace": "Salva luogo",
+    "savedPlace": "Salvato",
+    "saveName": "Salva luogo: {name}",
+    "savedName": "Salvato: {name}",
+    "saveHint": "Resta solo in questo browser.",
+    "savedHint": "Premi per toglierlo dai tuoi luoghi salvati.",
+    "keptHere": "Salvato solo in questo browser.",
+    "notKept": "Questo browser non permette alla pagina di conservare nulla, quindi il luogo sparisce quando lasci la pagina.",
+    "undo": "Annulla",
+    "restored": "Rimesso: {name}.",
+    "restoreFull": "{name} non è stato rimesso: l'elenco è pieno ({max} luoghi).",
     "full": "L'elenco è pieno: sono salvati {max} luoghi. Rimuovine uno per salvarne un altro.",
     "renamed": "Rinominato in {name}.",
     "moved": "{name} è ora al numero {position} di {total}.",
@@ -1749,10 +1758,7 @@
       "minutes": "{n} min",
       "hours": "{n} h",
       "days": "{n} g"
-    },
-    "copyLink": "Copia il link a questo punto",
-    "linkCopied": "Link copiato.",
-    "linkNotCopied": "Non è stato possibile copiare il link."
+    }
   },
   "queryPage": {
     "title": "Query",
@@ -1946,5 +1952,173 @@
         "caption": "L'osservatorio meteorologico dell'Hohenpeißenberg, in Baviera, le cui osservazioni iniziano nel 1781."
       }
     }
+  },
+  "compare": {
+    "title": "Confronto",
+    "subtitle": "Due stazioni o luoghi affiancati: un riepilogo del clima sugli anni che hanno entrambi.",
+    "navLabel": "Confronto",
+    "sidesTitle": "Due stazioni o luoghi",
+    "sideHeading": "Lato {letter}",
+    "pickerLabel": "Stazione o luogo del lato {letter}",
+    "swap": "Scambia A e B",
+    "yearsTitle": "Anni",
+    "firstYear": "Primo anno",
+    "lastYear": "Ultimo anno",
+    "yearsHint": "Da {min} a {max} anni al massimo. Di default la norma climatica 1991–2020.",
+    "yearsInvalid": "Inserisci due anni che coprano da {min} a {max} anni, l'ultimo non dopo quest'anno.",
+    "reset": "Anni predefiniti",
+    "emptyTitle": "Scegli due lati",
+    "empty": "Scegli una stazione o un luogo per il lato A e per il lato B per vederli affiancati.",
+    "needSecond": "Scegli anche il lato {letter}.",
+    "noStationAtAll": "Nessuna stazione con valori mensili è stata trovata vicino a {place}.",
+    "stationsFailed": "Non è stato possibile caricare le stazioni con valori mensili.",
+    "unknownStation": "La stazione {id} non è tra le stazioni del DWD che hanno sia il riepilogo climatico mensile sia gli indici climatici mensili (giorni di gelo ed estivi) e qui non si può confrontare.",
+    "noStationNear": "Nessuna stazione con valori mensili si trova entro {reach} km da {place}. La più vicina, {station}, dista {distance}: sceglila qui sotto o scegli un altro luogo.",
+    "loading": "Confronto delle stazioni in corso …",
+    "loadFailed": "Non è stato possibile caricare il confronto",
+    "notRead": "Il DWD ha impiegato troppo tempo per {stations}. Riprova.",
+    "noValues": "{letter} ({station}) non ha valori mensili in questi anni.",
+    "announceDone": "Confronto caricato. Anni che hanno entrambi: {shared} su {years}.",
+    "announceNoFigures": "Confronto caricato. Troppo pochi anni in comune per un valore: {shared} su {years}.",
+    "resultTitle": "Riepilogo del clima",
+    "viewLabel": "Vista",
+    "view": {
+      "summary": "Riepilogo",
+      "table": "Tabella"
+    },
+    "measure": {
+      "temperatureMean": "Temperatura dell'aria",
+      "temperatureMax": "Massima giornaliera",
+      "temperatureMin": "Minima giornaliera",
+      "precipitation": "Precipitazioni",
+      "sunshine": "Durata del sole",
+      "frostDays": "Giorni di gelo",
+      "summerDays": "Giorni estivi"
+    },
+    "basis": {
+      "yearMean": "media dell'anno",
+      "yearSum": "totale dell'anno",
+      "monthMean": "media del mese",
+      "monthSum": "totale del mese"
+    },
+    "unit": {
+      "days": "giorni"
+    },
+    "table": {
+      "caption": "Riepilogo del clima di {a} e {b} negli anni che hanno entrambi",
+      "measure": "Grandezza",
+      "monthsCaption": "{measure}, {unit}: i mesi dell'anno, media sugli anni che hanno entrambi",
+      "month": "Mese"
+    },
+    "row": {
+      "years": "Anni: {years}",
+      "tooFew": "Nessun valore: anni in comune {years}, ne servono almeno {min}.",
+      "noFigure": "Nessun valore",
+      "higher": "{a} è più alto di {size} rispetto a {b}",
+      "lower": "{a} è più basso di {size} rispetto a {b}",
+      "equal": "{a} e {b} sono uguali a questa precisione"
+    },
+    "chart": {
+      "label": "{measure}, {unit}: dodici mesi, {a} e {b}. I valori sono nella tabella sotto il grafico.",
+      "none": "Nessun grafico: nessuna grandezza ha abbastanza anni in comune per un valore."
+    },
+    "honesty": {
+      "title": "Che cosa si confronta e che cosa manca",
+      "what": "Che cosa si confronta",
+      "over": "Su che cosa",
+      "left": "Che cosa è stato escluso",
+      "differs": "Che cosa differisce oltre al tempo",
+      "heightUnknown": "quota non indicata",
+      "height": "{height} m sul livello del mare",
+      "station": "{letter}: {name} (stazione {id}), {height}.",
+      "place": "{letter}: {place}, rappresentato dalla stazione {name} ({id}), a {distance}, {height}.",
+      "apart": "Le due stazioni distano {distance}.",
+      "heightMissing": "La quota di una stazione non è indicata, quindi le quote non si possono confrontare.",
+      "higher": "{higher} si trova {meters} m più in alto di {lower}.",
+      "lapse": "Come regola pratica l'aria è più fresca di circa {rate} K ogni 100 m di quota, il che da solo qui farebbe circa {kelvin} K. La regola è approssimativa e sbaglia nelle inversioni e nelle valli; nessun valore viene corretto.",
+      "overNone": "Anni {from}–{to}. Nessun anno in cui entrambi abbiano tutti e dodici i mesi.",
+      "rule": "Un anno conta solo se entrambi i lati hanno tutti i suoi dodici mesi. Ogni grandezza è contata a sé, e se ha meno anni lo dice la sua riga. Un valore richiede almeno {min} anni in comune.",
+      "lacked": "A {letter} mancano dei mesi in questi anni: {years}.",
+      "andMore": "e altri {count}",
+      "noFigure": "Troppo pochi anni in comune per un valore (ne servono {min}): {measures}.",
+      "outage": "Il DWD non ha consegnato tutti i file o tutte le stazioni, quindi alcuni anni possono mancare per questo motivo. È un'interruzione e non una lacuna nella serie: riprova più tardi.",
+      "differsText": "Le stazioni differiscono per quota e ambiente. Gli spostamenti di una stazione e i cambi di strumenti non sono esaminati: i valori sono quelli misurati, non omogeneizzati.",
+      "rounding": "La differenza è calcolata sui numeri prima dell'arrotondamento.",
+      "overYears": "Anni {from}–{to}. Anni in cui entrambi hanno tutti i dodici mesi: {shared} su {years}."
+    },
+    "method": {
+      "title": "Come si ottengono i valori",
+      "link": "Come si ottengono i valori, nella pagina dei metodi",
+      "sectionTitle": "Confronto di due stazioni o luoghi"
+    },
+    "csv": {
+      "measure": "Grandezza",
+      "unit": "Unità",
+      "scope": "Anno o mese",
+      "year": "Anno",
+      "years": "Anni in comune"
+    },
+    "download": "Scarica come CSV",
+    "openInCompare": "Apri nel Confronto",
+    "compareWith": "Confronta con un'altra stazione",
+    "creditNote": "I valori mensili sono quelli del DWD; i numeri sono ricavati da wetterdienst.",
+    "sameStation": "Entrambi i lati sono la stessa stazione. Scegli un'altra stazione o un altro luogo per uno dei due.",
+    "placeClosest": "{place}: stazione {station}, a {distance}.",
+    "nearLabel": "Stazioni con valori mensili vicino a {place}",
+    "inUse": "In uso",
+    "useStation": "Usa",
+    "useStationOf": "Usa {station} per {place}",
+    "stationsPending": "Caricamento delle stazioni …",
+    "brief": {
+      "years": "Anni in comune {from}–{to}: {shared} su {years}."
+    },
+    "details": "Dettagli",
+    "placeCloser": "{place}: stazione {station}, a {distance}. La stazione più vicina {closer}, a {closerDistance}, ha una serie di temperature troppo corta per {from}–{to}.",
+    "placeTooShort": "{place}: nessuna stazione ancora attiva entro {reach} km ha una serie abbastanza lunga per {from}–{to}. Si usa la più vicina, {station}, a {distance}; la sua serie è troppo corta per la maggior parte dei valori."
+  },
+  "getData": {
+    "button": "Ottieni questi dati",
+    "title": "Ottieni questi dati",
+    "description": "La richiesta dietro ciò che vedi, da eseguire tu stesso o da citare.",
+    "tabsLabel": "Modi per ottenere questi dati",
+    "tabLink": "Link",
+    "tabCurl": "curl",
+    "tabPython": "Python",
+    "tabCli": "CLI",
+    "tabCite": "Cita",
+    "linkHint": "L'indirizzo della risposta, in JSON. La versione dell'API è nel percorso, quindi chiede sempre la stessa cosa.",
+    "curlHint": "Un'opzione per riga: curl le unisce nella query del link.",
+    "pythonHint": "Richiede la libreria: {install}. Eseguilo per stampare la tabella.",
+    "cliHint": "La stessa richiesta sulla riga di comando: {install}.",
+    "citeHint": "Per un lavoro, un rapporto o una pagina. La fonte e la licenza sono quelle del fornitore.",
+    "copy": "Copia",
+    "copyOf": "Copia {name}",
+    "copied": "{name} copiato",
+    "notCopied": "Non è stato possibile copiare {name}",
+    "open": "Apri in una nuova scheda",
+    "notLoaded": "Non è stato possibile caricare la finestra di dialogo. Ricarica la pagina per riprovare.",
+    "citeAsText": "Testo",
+    "citeBibtex": "BibTeX",
+    "citeDataset": "Dataset",
+    "citeStations": "Stazioni",
+    "citePoint": "Punto",
+    "citeRetrieved": "Consultato",
+    "citeRetrievedWith": "{date}, con wetterdienst {version}",
+    "citeLicence": "Licenza",
+    "citeKostra": "KOSTRA-DWD {version}: precipitazione di progetto in un punto"
+  },
+  "share": {
+    "button": "Condividi",
+    "copyLink": "Copia il link",
+    "shareVia": "Condividi…",
+    "copyImage": "Copia l'indirizzo dell'immagine",
+    "linkCopied": "Link copiato",
+    "linkCopiedHint": "Apre questa pagina con le scelte contenute nell'indirizzo.",
+    "linkCopiedPosition": "Apre questa pagina con le scelte contenute nell'indirizzo e il punto della tua posizione.",
+    "sharingPosition": "Il link contiene la tua posizione",
+    "imageCopied": "Indirizzo dell'immagine copiato",
+    "imageCopiedHint": "Usalo come sorgente di un'immagine in un README, un wiki o una pagina.",
+    "linkNotCopied": "Non è stato possibile copiare il link",
+    "imageNotCopied": "Non è stato possibile copiare l'indirizzo dell'immagine"
   }
 }

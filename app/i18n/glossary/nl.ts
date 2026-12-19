@@ -287,7 +287,7 @@ export const parameters: Record<string, string> = {
   count_weather_type_storm_stormier_wind: 'Dagen met zware storm',
   count_weather_type_storm_strong_wind: 'Dagen met storm',
   count_weather_type_thunder: 'Dagen met onweer',
-  error_absolute_pressure_air_site: 'Luchtdruk, absolute fout',
+  error_absolute_pressure_air_sea_level: 'Luchtdruk (zeeniveau), absolute fout',
   error_absolute_temperature_air_2m: 'Luchttemperatuur, absolute fout',
   error_absolute_temperature_dew_point_2m: 'Dauwpunt, absolute fout',
   error_absolute_wind_direction: 'Windrichting, absolute fout',

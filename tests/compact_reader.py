@@ -1091,7 +1091,7 @@ def _parameter_triple(text: str) -> tuple[str, str, str]:
 
 
 def _units_of_series(text: str | None) -> dict[str, str]:
-    """Read `sum=°Cd; mean=K` into the JSON's `units`."""
+    """Read `sum=degree_celsius_day; mean=degree_kelvin` into the JSON's `units` (or `unit_symbols`)."""
     units: dict[str, str] = {}
     i = 0
     while text and i < len(text):
@@ -1160,9 +1160,11 @@ def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
                 "dataset": dataset,
                 "parameter": name,
                 "unit": record["unit"],
+                "unit_symbol": record["unit_symbol"],
             }
             if record.get("units"):
                 entry["units"] = _units_of_series(record["units"])
+                entry["unit_symbols"] = _units_of_series(record["unit_symbols"])
             entry.update(
                 {
                     "first_timestamp": record.get("first"),

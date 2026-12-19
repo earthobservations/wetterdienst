@@ -37,7 +37,7 @@ vi.mock('~/utils/echarts-loader', () => {
 })
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
-mockNuxtImport('useToast', () => () => ({ add: toastAdd, clear: vi.fn() }))
+mockNuxtImport('useToast', () => () => ({ add: toastAdd, clear: vi.fn(), update: vi.fn(), toasts: { value: [] } }))
 
 const ZINNWALD = { lat: '50.7313', lon: '13.7516' }
 const asked: Array<Record<string, string>> = []
@@ -293,16 +293,14 @@ describe('choosing a point', () => {
     expect(stage.props.position).toBeNull()
   })
 
-  it('"Forget my position" takes the position away from the page: no marker, no table, no status, no link to copy, and the placeholder is back', async () => {
+  it('"Forget my position" takes the position away from the page: no marker, no table, no status, and the placeholder is back', async () => {
     const wrapper = await mountKostra()
     wrapper.findComponent(UseMyLocation).vm.$emit('position', { latitude: 50.73, longitude: 13.75 })
     await shown(wrapper)
-    expect(byId(wrapper, 'kostra-copy-link').exists()).toBe(true)
     wrapper.findComponent(UseMyLocation).vm.$emit('forgotten')
     await vi.waitFor(() => expect(byId(wrapper, 'tool-placeholder').exists()).toBe(true))
     expect(byId(wrapper, 'kostra-table').exists()).toBe(false)
     expect(byId(wrapper, 'kostra-point').exists()).toBe(false)
-    expect(byId(wrapper, 'kostra-copy-link').exists()).toBe(false)
     expect(wrapper.findComponent(UseMyLocation).props('status')).toBe('')
     expect(stage.props.position).toBeNull()
     expect(stage.props.box).toBeNull()
@@ -377,6 +375,72 @@ describe('choosing a point', () => {
   })
 })
 
+describe('the Save control (GH-4793)', () => {
+  const control = (wrapper: Wrapper) => byId(wrapper, 'save-place')
+  beforeEach(() => {
+    clearNuxtState('saved-places')
+    clearNuxtState('saved-places-kept')
+  })
+
+  it('is not there before a point is chosen', async () => {
+    const wrapper = await mountKostra()
+    expect(control(wrapper).exists()).toBe(false)
+  })
+
+  it('keeps the place that was searched for as a town with its own name and position, and says it is saved', async () => {
+    const wrapper = await mountKostra()
+    wrapper.findComponent(PlaceField).vm.$emit('pick', { id: 'N1', name: 'Dresden', kind: 'city', region: 'Saxony, Germany', latitude: 51.0493286, longitude: 13.7381437 })
+    await shown(wrapper)
+    expect(control(wrapper).attributes('aria-label')).toBe('Save place: Dresden')
+    await control(wrapper).trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'town', name: 'Dresden', origin: 'Dresden', region: 'Saxony, Germany', latitude: 51.0493, longitude: 13.7381 })
+    expect(control(wrapper).text()).toBe('Saved')
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: 'Saved: Dresden.' }))
+  })
+
+  it('keeps the station that was searched for as a place by its position: a precipitation station need not have the climate summary the other tools read', async () => {
+    const wrapper = await mountKostra()
+    wrapper.findComponent(PlaceField).vm.$emit('pickStation', { station_id: '01971', name: 'Hamburg-Altona', region: 'Hamburg', latitude: 53.577, longitude: 9.903 })
+    await shown(wrapper)
+    await control(wrapper).trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'town', name: 'Hamburg-Altona', region: 'Hamburg', latitude: 53.577, longitude: 9.903 })
+    expect(useSavedPlaces().places.value[0]!.station).toBeUndefined()
+  })
+
+  it('is not offered for a point that has no name of its own: a click on the map, a link, the reader\'s own position', async () => {
+    const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
+    await shown(wrapper)
+    expect(control(wrapper).exists()).toBe(false)
+    await mapReady()
+    stage.emit!('pick', { latitude: 53.55, longitude: 9.99, tolerance: 1, tap: 1, disc: 1 })
+    await vi.waitFor(() => expect(queryOfRoute()).toMatchObject({ lat: '53.55', lon: '9.99' }))
+    expect(control(wrapper).exists()).toBe(false)
+    wrapper.findComponent(UseMyLocation).vm.$emit('position', { latitude: 50.73, longitude: 13.75 })
+    await vi.waitFor(() => expect(byId(wrapper, 'kostra-point').text()).toContain('Your position'))
+    expect(control(wrapper).exists()).toBe(false)
+  })
+
+  it('is gone where a link that is another point is opened in the page: the point has no name of its own, and the place before is not offered for it', async () => {
+    const wrapper = await mountKostra()
+    wrapper.findComponent(PlaceField).vm.$emit('pick', { id: 'N1', name: 'Dresden', kind: 'city', region: null, latitude: 51.0493, longitude: 13.7381 })
+    await shown(wrapper)
+    expect(control(wrapper).exists()).toBe(true)
+    await useRouter().push(`/kostra?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(false))
+    expect(byId(wrapper, 'kostra-point').text()).not.toContain('Dresden')
+  })
+
+  it('is gone with the name where another point is chosen after the place', async () => {
+    const wrapper = await mountKostra()
+    wrapper.findComponent(PlaceField).vm.$emit('pick', { id: 'N1', name: 'Dresden', kind: 'city', region: null, latitude: 51.0493, longitude: 13.7381 })
+    await shown(wrapper)
+    expect(control(wrapper).exists()).toBe(true)
+    await mapReady()
+    stage.emit!('pick', { latitude: 53.55, longitude: 9.99, tolerance: 1, tap: 1, disc: 1 })
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(false))
+  })
+})
+
 describe('the link to the point', () => {
   const writes: string[] = []
   let clipboardFails = false
@@ -402,13 +466,18 @@ describe('the link to the point', () => {
       delete (navigator as any).clipboard
   })
 
-  it('is a button of the panel while there is a point, and not before', async () => {
+  it('is the Share control of the page: its link is the address as it is, and has the point from the moment there is one', async () => {
     const wrapper = await mountKostra()
-    expect(byId(wrapper, 'kostra-copy-link').exists()).toBe(false)
+    expect(byId(wrapper, 'share-button').text()).toBe('Share')
+    await byId(wrapper, 'share-button').trigger('click')
+    await vi.waitFor(() => expect(writes).toHaveLength(1))
+    expect(writes[0]).toBe(`${window.location.origin}/kostra`)
     await mapReady()
     stage.emit!('pick', { latitude: 53.55, longitude: 9.99, tolerance: 1, tap: 1, disc: 1 })
-    await vi.waitFor(() => expect(byId(wrapper, 'kostra-copy-link').exists()).toBe(true))
-    expect(byId(wrapper, 'kostra-copy-link').text()).toBe('Copy link to this point')
+    await vi.waitFor(() => expect(queryOfRoute().lat).toBe('53.55'))
+    await byId(wrapper, 'share-button').trigger('click')
+    await vi.waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes[1]).toBe(`${window.location.origin}/kostra?lat=53.55&lon=9.99`)
   })
 
   it('copies nothing until it is pressed: a point chosen, a position found and a link opened write nothing to the clipboard', async () => {
@@ -418,38 +487,41 @@ describe('the link to the point', () => {
     await vi.waitFor(() => expect(asked.at(-1)).toEqual({ latitude: '50.73', longitude: '13.75' }))
     await new Promise(resolve => setTimeout(resolve, 30))
     expect(writes).toEqual([])
-    expect(byId(wrapper, 'kostra-link-status').text()).toBe('')
+    expect(toastAdd).not.toHaveBeenCalled()
   })
 
   it('copies, on a press, the link with the position, which the address of the page does not hold, and says so', async () => {
     const wrapper = await mountKostra()
     wrapper.findComponent(UseMyLocation).vm.$emit('position', { latitude: 50.73, longitude: 13.75 })
     await shown(wrapper)
-    await byId(wrapper, 'kostra-copy-link').trigger('click')
+    await byId(wrapper, 'share-button').trigger('click')
     await vi.waitFor(() => expect(writes).toHaveLength(1))
     expect(writes[0]).toBe(`${window.location.origin}/kostra?lat=50.73&lon=13.75`)
-    await vi.waitFor(() => expect(byId(wrapper, 'kostra-link-status').text()).toBe('Link copied.'))
+    await vi.waitFor(() => expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Link copied',
+      description: 'It opens this page with the choices the address holds and the point of your position.',
+      color: 'success',
+    })))
     // the address of the page is as it was
     expect(queryOfRoute().lat).toBeUndefined()
   })
 
-  it('copies the link of a point chosen on the map as the address holds it, with what else the link says', async () => {
+  it('copies the link of a point chosen on the map as the address holds it, with what else the link says, and does not say it holds the position', async () => {
     const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}&lang=en`)
     await shown(wrapper)
-    await byId(wrapper, 'kostra-copy-link').trigger('click')
+    await byId(wrapper, 'share-button').trigger('click')
     await vi.waitFor(() => expect(writes).toHaveLength(1))
     expect(writes[0]).toBe(`${window.location.origin}/kostra?lat=50.7313&lon=13.7516&lang=en`)
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ description: 'It opens this page with the choices the address holds.' }))
   })
 
-  it('says so where the clipboard refuses, and the next point takes the words away', async () => {
+  it('shows the link where the clipboard refuses, so that it can be copied by hand', async () => {
     clipboardFails = true
     const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
     await shown(wrapper)
-    await byId(wrapper, 'kostra-copy-link').trigger('click')
-    await vi.waitFor(() => expect(byId(wrapper, 'kostra-link-status').text()).toBe('The link could not be copied.'))
-    await mapReady()
-    stage.emit!('pick', { latitude: 53.55, longitude: 9.99, tolerance: 1, tap: 1, disc: 1 })
-    await vi.waitFor(() => expect(byId(wrapper, 'kostra-link-status').text()).toBe(''))
+    await byId(wrapper, 'share-button').trigger('click')
+    await vi.waitFor(() => expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: 'The link could not be copied', color: 'error', duration: 0 })))
+    expect(toastAdd.mock.calls[0]![0].description.children).toBe(`${window.location.origin}/kostra?lat=50.7313&lon=13.7516`)
   })
 })
 
@@ -736,7 +808,7 @@ describe('the version of KOSTRA-DWD (GH-4593)', () => {
       stage.emit!('pick', { latitude: 53.55, longitude: 9.99, tolerance: 1, tap: 1, disc: 1 })
       await vi.waitFor(() => expect(asked.at(-1)).toEqual({ latitude: '53.55', longitude: '9.99', version: '2010R' }))
       await shown(wrapper)
-      await byId(wrapper, 'kostra-copy-link').trigger('click')
+      await byId(wrapper, 'share-button').trigger('click')
       await vi.waitFor(() => expect(writes).toHaveLength(1))
       expect(writes[0]).toBe(`${window.location.origin}/kostra?lat=53.55&lon=9.99&version=2010R`)
     }

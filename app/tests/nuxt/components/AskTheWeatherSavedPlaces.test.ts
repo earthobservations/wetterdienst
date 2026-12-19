@@ -95,7 +95,10 @@ beforeEach(() => {
   nearest = [ANDECHS]
   held.length = 0
   clearNuxtState('saved-places')
+  clearNuxtState('saved-places-kept')
+  clearNuxtState('saved-places-hosts')
   clearNuxtState('place')
+  useToast().clear()
   usePlace().place.value = DEFAULT_PLACE
 })
 afterEach(() => {
@@ -107,10 +110,11 @@ afterEach(() => {
 })
 
 describe('the place it starts at', () => {
-  it('is Kiel where nothing is saved, and the dropdown is there with none in it', async () => {
+  it('is Kiel where nothing is saved, with no dropdown of none and no offer to save Kiel: the app\'s own default is what nobody chose (GH-4793)', async () => {
     const { wrapper } = await mountAsk()
     expect(placeButton(wrapper).text()).toContain('Kiel-Holtenau')
-    expect(wrapper.find('[data-testid="saved-places-button"]').text()).toBe('Saved places (0)')
+    expect(wrapper.find('[data-testid="saved-places-button"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="save-place"]').exists()).toBe(false)
   })
 
   it('is the default entry, a station of DWD\'s observations as it is, with nothing asked of the backend', async () => {
@@ -211,22 +215,55 @@ describe('choosing an entry', () => {
   })
 })
 
-describe('saving the place of the questions', () => {
-  it('offers the place that is shown and not in the list, and saves it as an entry the dropdown then has', async () => {
+describe('saving the place of the questions (GH-4793)', () => {
+  const control = (wrapper: Awaited<ReturnType<typeof mountAsk>>['wrapper']) => wrapper.find('[data-testid="save-place"]')
+
+  it('offers the place the reader chose, beside the place, and keeps it as an entry the dropdown then has', async () => {
     const { wrapper, list } = await mountAsk()
-    await wrapper.find('[data-testid="saved-places-button"]').trigger('keydown', { key: 'Enter' })
-    await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
-    items().find(entry => entry.textContent?.includes('Save Kiel-Holtenau'))!.click()
-    await vi.waitFor(() => expect(list.places.value.map(place => place.name)).toEqual(['Kiel-Holtenau']))
+    // Kiel searched for is a place somebody chose, not the app's own default object
+    usePlace().setPlace({ ...DEFAULT_PLACE })
+    await flushPromises()
+    expect(control(wrapper).text()).toBe('Save place')
+    expect(control(wrapper).attributes('aria-label')).toBe('Save place: Kiel-Holtenau')
+    await control(wrapper).trigger('click')
+    expect(list.places.value.map(place => place.name)).toEqual(['Kiel-Holtenau'])
     expect(list.places.value[0]).toMatchObject({ kind: 'station', station: { provider: 'dwd', network: 'observation', id: '02564' } })
+    expect(control(wrapper).text()).toBe('Saved')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-button"]').text()).toBe('Saved places (1)'))
+    // it sits in the line of the place
+    expect(control(wrapper).element.closest('div')).toBe(wrapper.find('[data-testid="place-button"]').element.closest('div'))
   })
 
   it('offers nothing of the station that the reader\'s own position made: the position is no entry', async () => {
     usePlace().place.value = { ...HAMBURG, id: '01975', latitude: 53.63, longitude: 10, region: 'Hamburg', name: 'Hamburg-Fuhlsbüttel', fromPosition: true }
     const { wrapper } = await mountAsk()
-    await wrapper.find('[data-testid="saved-places-button"]').trigger('keydown', { key: 'Enter' })
-    await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
-    expect(items().some(entry => entry.textContent?.startsWith('Save '))).toBe(false)
+    expect(control(wrapper).exists()).toBe(false)
+  })
+
+  it('says Saved for a station that is the nearest of a saved town, and offers no second entry', async () => {
+    const { wrapper, list } = await mountAsk('/', [toelzWithStation])
+    usePlace().setPlace({ id: '00125', name: 'Andechs-Rothenfeld', latitude: 47.9794, longitude: 11.1888, region: 'Bayern' })
+    await flushPromises()
+    expect(control(wrapper).text()).toBe('Saved')
+    expect(control(wrapper).attributes('aria-label')).toBe('Saved: Bad Tölz')
+    await control(wrapper).trigger('click')
+    // the entry that keeps it is taken out, which the notice says by its own name
+    expect(list.places.value).toEqual([])
+    expect(useToast().toasts.value[0]).toMatchObject({ title: 'Removed: Bad Tölz.' })
+  })
+
+  it('is not drawn while the town the page started at is looked up: the button names it, the questions are not about it yet', async () => {
+    const gate = hold(query => query.has('rank'))
+    const list = useSavedPlaces()
+    list.save(toelzEntry)
+    clearNuxtState('place')
+    const wrapper = await mountSuspended(AskTheWeather, { attachTo: document.body, route: '/?ask=season' })
+    mounted.push(wrapper)
+    await flushPromises()
+    expect(control(wrapper).exists()).toBe(false)
+    gate.release()
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(true))
+    expect(control(wrapper).text()).toBe('Saved')
   })
 })
 

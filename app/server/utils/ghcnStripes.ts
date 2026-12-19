@@ -122,7 +122,7 @@ interface ValuesAnswer {
   values?: unknown
   metadata?: {
     provider?: unknown
-    parameters?: Array<{ name?: string, unit?: string }> | null
+    parameters?: Array<{ name?: string, unit_symbol?: string }> | null
     warnings?: Array<{ code?: string, message?: string, parameter?: string, stations?: string[] }>
   }
 }
@@ -211,7 +211,7 @@ export async function readGhcnAnnual(
   const warnings = passedOn(metadata.warnings)
   const method = kind === 'temperature' ? temperatureMethod(days) : null
   const name = parameters[0]!
-  const unit = metadata.parameters?.find(parameter => parameter.name === name)?.unit
+  const unit = metadata.parameters?.find(parameter => parameter.name === name)?.unit_symbol
     ?? unitSymbol(unitTargets?.[GHCN_UNIT_TYPE[kind]] ?? '')
   return {
     metadata: { provider: metadata.provider as GhcnAnnualAnswer['metadata']['provider'], ...(warnings.length ? { warnings } : {}) },

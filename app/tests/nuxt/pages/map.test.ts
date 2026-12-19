@@ -95,8 +95,11 @@ const FREIBURG_FORECAST = station('10401', 'FREIBURG', 48.02, 7.84)
 // a stripes station that stopped, nearer to the clicks the tests make than the one that runs
 const HAMBURG_OLD_STRIPES = { station_id: '99002', name: 'Hamburg-Alt', region: 'Hamburg', latitude: 53.61, longitude: 9.99, start_timestamp: null, end_timestamp: '2009-12-31T00:00:00+00:00' }
 const COVERAGE = {
-  daily: { description: null, datasets: { climate_summary: { description: null, parameters: [] }, more_precip: { description: null, parameters: [] }, solar: { description: null, parameters: [] } } },
-  hourly: { description: null, datasets: { temperature_air: { description: null, parameters: [] } } },
+  metadata: { api_version: '1', schema_version: '1', warnings: [] },
+  resolutions: {
+    daily: { description: null, datasets: { climate_summary: { description: null, parameters: [] }, more_precip: { description: null, parameters: [] }, solar: { description: null, parameters: [] } } },
+    hourly: { description: null, datasets: { temperature_air: { description: null, parameters: [] } } },
+  },
 }
 
 /** What each endpoint is asked for, and what a test makes it answer instead */
@@ -530,12 +533,14 @@ describe('a station picked', () => {
     await listed(wrapper)
     stage.emit('pick', NEAR_HAMBURG)
     const card = () => wrapper.find('[data-testid="map-card-measured"]')
-    await vi.waitFor(() => expect(card().findAll('a')).toHaveLength(2))
+    await vi.waitFor(() => expect(card().findAll('a')).toHaveLength(3))
     expect(card().find('h3').text()).toBe('Measurements')
     expect(card().text()).toContain('Climate summary, Daily')
     expect(card().text()).toContain('since 1891')
     expect(card().text()).toMatch(/Hamburg-Fuhlsbüttel, \d+ km away/)
-    const [explorer, history] = card().findAll('a')
+    const [explorer, history, compare] = card().findAll('a')
+    // the comparison takes the station as its first side (GH-4826)
+    expect(compare!.attributes('href')).toBe('/compare?side=dwd/observation/01975')
     const explorerLink = new URL(explorer!.attributes('href')!, 'http://x')
     expect(explorerLink.pathname).toBe('/explorer')
     expect(Object.fromEntries(explorerLink.searchParams)).toEqual({
@@ -633,6 +638,49 @@ describe('a station picked', () => {
     await vi.waitFor(() => expect(wrapper.find('[data-testid="map-station-name"]').text()).toBe('MUENCHEN-STADT'))
     expect(document.activeElement).toBe(wrapper.find('[data-testid="map-station-name"]').element)
     expect(wrapper.find('[data-testid="map-place"]').exists()).toBe(true)
+  })
+})
+
+describe('the Save control of the station panel (GH-4793)', () => {
+  const control = (wrapper: Awaited<ReturnType<typeof mountMap>>) => panel(wrapper).find('[data-testid="save-place"]')
+  beforeEach(() => {
+    clearNuxtState('saved-places')
+    clearNuxtState('saved-places-kept')
+  })
+
+  it('is beside the name and position of the station picked, and keeps it as a station of the layer\'s network', async () => {
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    expect(control(wrapper).exists()).toBe(false)
+    stage.emit('pick', { latitude: 53.6305, longitude: 10.0, tolerance: 0.5 })
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(true))
+    expect(control(wrapper).attributes('aria-label')).toBe('Save place: HAMBURG-FUHLSBUETTEL')
+    await control(wrapper).trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'station', name: 'HAMBURG-FUHLSBUETTEL', latitude: 53.63, longitude: 10, station: { provider: 'dwd', network: 'mosmix', id: '10147' } })
+    expect(control(wrapper).text()).toBe('Saved')
+  })
+
+  it('keeps a station of the layer chosen: DWD\'s observations and NOAA\'s GHCN daily are networks of their own', async () => {
+    const wrapper = await mountMap('/map?layer=measured&station=01975')
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(true))
+    await control(wrapper).trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'station', name: 'Hamburg-Fuhlsbüttel', station: { provider: 'dwd', network: 'observation', id: '01975' } })
+  })
+
+  it('keeps a station of another dataset than the daily climate summary as a place by its position: it need not have the record that Ask the weather reads', async () => {
+    const wrapper = await mountMap('/map?layer=measured&resolution=hourly&dataset=temperature_air&station=00044')
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(true))
+    await control(wrapper).trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'town', name: 'Großenkneten', latitude: 52.9336, longitude: 8.237 })
+    expect(useSavedPlaces().places.value[0]!.station).toBeUndefined()
+  })
+
+  it('says Saved where the station is the same site as a saved station of another network', async () => {
+    useSavedPlaces().save({ kind: 'station', name: 'Hamburg', region: 'Hamburg', latitude: 53.6332, longitude: 9.9881, station: { provider: 'dwd', network: 'observation', id: '01975' } })
+    const wrapper = await mountMap('/map?station=10147')
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(true))
+    expect(control(wrapper).text()).toBe('Saved')
+    expect(control(wrapper).attributes('aria-label')).toBe('Saved: Hamburg')
   })
 })
 
@@ -749,7 +797,7 @@ describe('the answers that fail', () => {
     expect(card().find('[role="alert"]').text()).toBe('The stations could not be loaded')
     registerEndpoint('/api/stations', stationsOf)
     await card().find('button').trigger('click')
-    await vi.waitFor(() => expect(card().findAll('a')).toHaveLength(2))
+    await vi.waitFor(() => expect(card().findAll('a')).toHaveLength(3))
   })
 })
 
@@ -1941,6 +1989,18 @@ describe('the reader\'s own position', () => {
     await vi.waitFor(() => expect(stage.props.locate).toBe(2))
   })
 
+  it('is no entry: the station that the position found has no Save control (GH-4793), the same station picked by a click has', async () => {
+    mockBrowser()
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    await locate(wrapper).trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="map-station-name"]').exists()).toBe(true))
+    expect(panel(wrapper).find('[data-testid="save-place"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="map-back"]').trigger('click')
+    stage.emit('pick', { latitude: 53.6305, longitude: 10.0, tolerance: 0.5 })
+    await vi.waitFor(() => expect(panel(wrapper).find('[data-testid="save-place"]').exists()).toBe(true))
+  })
+
   it('is kept out of the address, which is copied and shared: the station is in it, the position is not', async () => {
     mockBrowser()
     const wrapper = await mountMap()
@@ -2343,7 +2403,7 @@ describe('a pick that is carried across layers by its WMO number (GH-4077)', () 
     await vi.waitFor(() => expect(card().find('[data-testid="map-card-same-measured"]').exists()).toBe(true))
     expect(card().find('[data-testid="map-card-same-measured"]').text()).toBe('Hamburg-Fuhlsbüttel · The same station, by its WMO number 10147.')
     // the links are at that station, and no nearer one that has stopped is offered in its place
-    expect(card().findAll('a').map(link => link.attributes('href')).every(href => href!.includes('stations=01975'))).toBe(true)
+    expect(card().findAll('a').map(link => link.attributes('href')).every(href => href!.includes('01975'))).toBe(true)
     expect(card().find('[data-testid="map-why"]').exists()).toBe(false)
     expect(card().text()).not.toContain('away')
   })

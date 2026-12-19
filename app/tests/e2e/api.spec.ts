@@ -45,10 +45,11 @@ test.describe('API Coverage Endpoint', () => {
     const response = await request.get(`${BACKEND_URL}/api/coverage?provider=dwd&network=observation`)
     expect(response.ok()).toBeTruthy()
 
-    const data = await response.json() as ProviderNetworkCoverageResponse
-    expect(data).toBeDefined()
-    expect(typeof data).toBe('object')
-    expect(Object.keys(data)).toContain('daily')
+    // the envelope of every data answer: a `metadata` block, and the resolutions beside it (GH-4890)
+    const answer = await response.json() as { metadata: unknown, resolutions: ProviderNetworkCoverageResponse }
+    expect(Object.keys(answer)).toEqual(['metadata', 'resolutions'])
+    expect(typeof answer.resolutions).toBe('object')
+    expect(Object.keys(answer.resolutions)).toContain('daily')
   })
 
   test('should say what to call instead where the network is not given', async ({ request }) => {

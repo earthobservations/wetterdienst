@@ -5,7 +5,7 @@ useHead({ title: () => t('meteogram.title') })
 
 <template>
   <div class="frame">
-    <PageHeader :title="t('meteogram.title')" :lede="t('meteogram.subtitle')" :about-label="t('meteogram.aboutButton')">
+    <PageHeader share :title="t('meteogram.title')" :lede="t('meteogram.subtitle')" :about-label="t('meteogram.aboutButton')">
       <template #about>
         <ToolAbout tool="forecast" />
       </template>

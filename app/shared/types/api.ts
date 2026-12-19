@@ -54,11 +54,12 @@ export type TimestampPosition = NonNullable<Schemas['CoverageParameter']['timest
 export type UnitType = Schemas['CoverageParameter']['unit_type']
 
 /**
- * What `GET /api/coverage` answers for one network: an object keyed by resolution, which the document types as
- * text keys (`Resolution` is the closed set of them), each holding that resolution's datasets
+ * What `GET /api/coverage` answers for one network: the envelope of every data answer, a `metadata` block and the
+ * `resolutions`, an object keyed by resolution, which the document types as text keys (`Resolution` is the closed
+ * set of them), each holding that resolution's datasets
  */
 type CoverageAnswer = operations['coverage_api_coverage_get']['responses'][200]['content']['application/json']
-type CoverageResolutionSchema = CoverageAnswer[string]
+type CoverageResolutionSchema = CoverageAnswer['resolutions'][string]
 type CoverageDatasetSchema = CoverageResolutionSchema['datasets'][string]
 type CoverageParameterSchema = CoverageDatasetSchema['parameters'][number]
 
@@ -80,6 +81,11 @@ export type CoverageResolution = Reads<With<CoverageResolutionSchema, 'datasets'
 /** One canonical parameter as `GET /api/glossary` returns it */
 export type GlossaryEntry = Reads<Schemas['GlossaryEntry'], 'name' | 'unit_type' | 'unit' | 'unit_symbol' | 'description'>
 
+/** What `GET /api/glossary` answers as far as the app reads it: the `parameters` (its `metadata` block is not read) */
+export interface GlossaryResponse {
+  parameters: GlossaryEntry[]
+}
+
 /**
  * What a network is, as `GET /api/providers` lists it: `observation`, `forecast` and `derived` are the
  * timeseries networks, which have stations and values, `radar` and `alerts` are standalone
@@ -94,6 +100,11 @@ export type AuthResponse = Schemas['AuthAnswer']
  * `discover()` leaves out one whose datasets are all filtered away, so any may be missing
  */
 export type ProviderNetworkCoverageResponse = Partial<Record<Resolution, CoverageResolution>>
+
+/** The answer of `GET /api/coverage` as far as the app reads it: the `resolutions` (its `metadata` block is not read) */
+export interface ProviderNetworkCoverageAnswer {
+  resolutions: ProviderNetworkCoverageResponse
+}
 
 export type CoverageQuery = Query<'coverage_api_coverage_get'>
 
@@ -169,6 +180,34 @@ export type InterpolateQuery = Query<'interpolate_api_interpolate_get'>
 export type SummarizeResponse = Reads<Omit<Schemas['_SummarizedValuesWithSettingsDict'], 'values'> & { values: Value[] }, 'values'>
 
 export type SummarizeQuery = Query<'summarize_api_summarize_get'>
+
+// ============================================================================
+// Statistics API
+// ============================================================================
+
+/**
+ * A group of a series of `GET /api/statistics` as the comparison asks for it (`by=year,month`, `aggregate=mean`): the month, the mean of the
+ * month's one value (null where the group is incomplete or has none: the backend's rule 5 and 6) and whether the group is complete
+ */
+export interface StatisticsGroup {
+  year: number
+  month: number
+  mean: number | null
+  searched: number
+  expected: number | null
+  complete: boolean
+}
+
+/** A series of the answer of `statistics`: one station and one parameter, its groups as the comparison reads them */
+export type StatisticsSeries = Reads<Omit<Schemas['_StatisticsSeries'], 'groups'> & { groups: StatisticsGroup[] }, 'station_id' | 'name' | 'dataset' | 'parameter' | 'unit' | 'groups'>
+
+/** The answer of `GET /api/statistics` (format `json`) as far as the app reads it: the series, and of the metadata the provider's terms and the warnings */
+export type StatisticsResponse = Reads<Omit<Schemas['_StatisticsWithMetadataDict'], 'series' | 'metadata'> & {
+  series: StatisticsSeries[]
+  metadata: Reads<Schemas['StatisticsMetadata'], 'provider' | 'warnings'>
+}, 'series'>
+
+export type StatisticsQuery = Query<'statistics_api_statistics_get'>
 
 // ============================================================================
 // Settings API

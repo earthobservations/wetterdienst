@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import io
+import json
 import logging
 import os
 import subprocess
@@ -71,6 +72,12 @@ _FORCE_COLOR = {"FORCE_COLOR": "1", "CLICOLOR_FORCE": "1", "TERM": "xterm-256col
 _ESC = "\x1b"
 _WARNING = "No parameter matches the given filters."
 _NOTHING = ["glossary", "--parameter", "zzzz-matches-nothing"]
+
+
+def _answer_without_time(text: str) -> dict[str, Any]:
+    """Read the JSON a command wrote, but for the time it was made, which differs between two runs."""
+    answer = json.loads(text)
+    return {**answer, "metadata": {**answer["metadata"], "retrieved_at": None}}
 
 
 def _environment(**extra: str) -> dict[str, str]:
@@ -214,7 +221,8 @@ def test_quiet_keeps_the_data_and_the_exit_code_and_drops_a_warning_that_is_no_r
         assert caplog.text == ""
 
     assert (loud.exit_code, quiet.exit_code) == (0, 0)
-    assert quiet.stdout == loud.stdout == "[]\n"
+    assert _answer_without_time(quiet.stdout) == _answer_without_time(loud.stdout)
+    assert json.loads(quiet.stdout)["parameters"] == []
 
 
 @pytest.mark.usefixtures("levels")
@@ -363,7 +371,8 @@ def test_a_real_quiet_command_writes_nothing_to_stderr_and_the_data_to_stdout() 
     assert (loud.returncode, quiet.returncode) == (0, 0)
     assert _WARNING in loud.stderr
     assert quiet.stderr == ""
-    assert quiet.stdout == loud.stdout == "[]\n"
+    assert _answer_without_time(quiet.stdout) == _answer_without_time(loud.stdout)
+    assert json.loads(quiet.stdout)["parameters"] == []
 
 
 # --- NO_COLOR -----------------------------------------------------------------------------------------------------

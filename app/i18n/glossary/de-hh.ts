@@ -241,7 +241,7 @@ export const parameters: Record<string, string> = {
   cloud_type_layer2: 'Wulkenoort, Schicht 2',
   cloud_type_layer3: 'Wulkenoort, Schicht 3',
   cloud_type_layer4: 'Wulkenoort, Schicht 4',
-  error_absolute_pressure_air_site: 'Luftdruck, absoluten Fehler',
+  error_absolute_pressure_air_sea_level: 'Luftdruck (Seehööchde), absoluten Fehler',
   error_absolute_temperature_air_2m: 'Lufttemperatur, absoluten Fehler',
   error_absolute_temperature_dew_point_2m: 'Daupunkt, absoluten Fehler',
   error_absolute_wind_direction: 'Windrichten, absoluten Fehler',

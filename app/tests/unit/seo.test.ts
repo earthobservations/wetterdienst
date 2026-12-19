@@ -296,7 +296,7 @@ describe('the tags of the shell', () => {
     expect(noscript).not.toContain('<a ')
     // a page with a tool says that the tool needs the script, a page of text does not
     for (const route of SEO_ROUTES) {
-      const tool = ['/', '/explorer', '/meteogram', '/stripes', '/history', '/map', '/radar', '/kostra', '/query'].includes(route.path)
+      const tool = ['/', '/explorer', '/meteogram', '/stripes', '/compare', '/history', '/map', '/radar', '/kostra', '/query'].includes(route.path)
       expect(seoHead(route.path, 'en', DEFAULT_SITE_URL).noscript.includes(message('en', 'seo.noscript')), route.path).toBe(tool)
     }
     // and each says its own: no two pages have the generic text alone

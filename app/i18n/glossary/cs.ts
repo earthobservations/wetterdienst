@@ -241,7 +241,7 @@ export const parameters: Record<string, string> = {
   cloud_type_layer2: 'Druh oblaků, vrstva 2',
   cloud_type_layer3: 'Druh oblaků, vrstva 3',
   cloud_type_layer4: 'Druh oblaků, vrstva 4',
-  error_absolute_pressure_air_site: 'Tlak vzduchu, absolutní chyba',
+  error_absolute_pressure_air_sea_level: 'Tlak vzduchu (hladina moře), absolutní chyba',
   error_absolute_temperature_air_2m: 'Teplota vzduchu, absolutní chyba',
   error_absolute_temperature_dew_point_2m: 'Rosný bod, absolutní chyba',
   error_absolute_wind_direction: 'Směr větru, absolutní chyba',

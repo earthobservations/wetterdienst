@@ -43,7 +43,7 @@ vi.mock('~/utils/echarts-loader', async () => {
 })
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-const metadata = (units: Record<string, string>) => ({ metadata: { parameters: Object.entries(units).map(([name, unit]) => ({ name, unit })) } })
+const metadata = (units: Record<string, string>) => ({ metadata: { parameters: Object.entries(units).map(([name, unit_symbol]) => ({ name, unit: 'unit', unit_symbol })) } })
 
 /** An answer of the backend that failed: a 500 with its `detail` */
 function serverError(event: H3Event) {

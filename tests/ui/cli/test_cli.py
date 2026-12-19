@@ -311,7 +311,18 @@ def test_coverage() -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["coverage", "--provider=dwd", "--network=observation"])
     assert result.exit_code == 0
-    response = json.loads(result.stdout)
+    answer = json.loads(result.stdout)
+    assert list(answer) == ["metadata", "resolutions"]
+    assert answer["metadata"]["request"] == {
+        "provider": "dwd",
+        "network": "observation",
+        "resolutions": None,
+        "datasets": None,
+    }
+    assert answer["metadata"]["counts"]["parameters"] == sum(
+        len(dataset["parameters"]) for body in answer["resolutions"].values() for dataset in body["datasets"].values()
+    )
+    response = answer["resolutions"]
     assert "1_minute" in response
     assert "precipitation" in response["1_minute"]["datasets"]
     assert len(response["1_minute"]["datasets"]["precipitation"]["parameters"]) > 0
@@ -341,8 +352,9 @@ def test_coverage_resolution_1_minute() -> None:
         ["coverage", "--provider=dwd", "--network=observation", "--resolutions=1_minute"],
     )
     assert result.exit_code == 0
-    response = json.loads(result.stdout)
-    assert response.keys() == {"1_minute"}
+    answer = json.loads(result.stdout)
+    assert answer["resolutions"].keys() == {"1_minute"}
+    assert answer["metadata"]["request"]["resolutions"] == ["1_minute"]
 
 
 @pytest.mark.parametrize(
@@ -378,7 +390,7 @@ def test_coverage_dataset_climate_summary() -> None:
         ["coverage", "--provider=dwd", "--network=observation", "--datasets=climate_summary"],
     )
     assert result.exit_code == 0
-    response = json.loads(result.stdout)
+    response = json.loads(result.stdout)["resolutions"]
     assert response.keys() == {"daily", "monthly", "annual"}
     assert response["daily"]["datasets"].keys() == {"climate_summary"}
     assert response["monthly"]["datasets"].keys() == {"climate_summary"}
@@ -501,7 +513,11 @@ def test_cli_glossary() -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["glossary", "--parameter=radiation_global_intensity_mean"])
     assert result.exit_code == 0
-    entries = json.loads(result.stdout)
+    answer = json.loads(result.stdout)
+    assert list(answer) == ["metadata", "parameters"]
+    assert answer["metadata"]["counts"] == {"parameters": 1}
+    assert answer["metadata"]["warnings"] == []
+    entries = answer["parameters"]
     assert entries == [
         {
             "name": "radiation_global_intensity_mean",
@@ -521,7 +537,7 @@ def test_cli_glossary_unit_type() -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["glossary", "--unit-type=turbidity"])
     assert result.exit_code == 0
-    entries = json.loads(result.stdout)
+    entries = json.loads(result.stdout)["parameters"]
     assert [entry["name"] for entry in entries] == ["turbidity"]
 
 
@@ -535,7 +551,9 @@ def test_cli_glossary_no_match(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.WARNING):
         result = runner.invoke(cli, ["glossary", "--parameter=not_a_parameter"])
     assert result.exit_code == 0
-    assert json.loads(result.output) == []
+    answer = json.loads(result.output)
+    assert answer["parameters"] == []
+    assert answer["metadata"]["counts"] == {"parameters": 0}
     assert "No parameter matches the given filters." in caplog.text
 
 
@@ -557,7 +575,7 @@ def test_cli_glossary_limit() -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["glossary", "--limit=3"])
     assert result.exit_code == 0
-    assert len(json.loads(result.stdout)) == 3
+    assert len(json.loads(result.stdout)["parameters"]) == 3
 
 
 def test_issues_dmo_passes_the_product_and_lead_time_through(monkeypatch: pytest.MonkeyPatch) -> None:

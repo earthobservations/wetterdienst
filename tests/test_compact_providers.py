@@ -275,9 +275,17 @@ def test_a_network_that_needs_a_key_and_has_it_is_listed_with_both() -> None:
 
 def test_an_extent_is_in_the_row_of_its_network_and_a_regional_one_names_its_countries() -> None:
     """Scope, continents and box are columns of the row; `country_codes` is a column only where a network has some."""
-    document = _json(get_providers())
-    text, _ = _round_trip(document)
+    # no network of DWD names countries; one of the whole registry does, `nws/observation` (GH-4816)
+    text, _ = _round_trip(_json(get_providers("dwd")))
     assert "country_codes" not in parse(text).table("networks").columns
+
+    document = _json(get_providers())
+    text, read = _round_trip(document)
+    assert "country_codes" in parse(text).table("networks").columns
+    nws = next(
+        n for p in read["providers"] for n in p["networks"] if (p["provider"], n["network"]) == ("nws", "observation")
+    )
+    assert nws["extent"]["country_codes"] == ["US", "MH", "FM", "PW"]
 
     poi = next(n for p in document["providers"] for n in p["networks"] if n["network"] == "poi")
     poi["extent"] = {**poi["extent"], "country_codes": ["DE", "AT"]}

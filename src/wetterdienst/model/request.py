@@ -37,7 +37,7 @@ from wetterdienst.exceptions import (
     UnknownRegionError,
 )
 from wetterdienst.io.sql_filter import filter_by_sql
-from wetterdienst.metadata.parameter_table import INTERPOLATABLE_PARAMETERS
+from wetterdienst.metadata.parameter_table import INTERPOLATABLE_PARAMETERS, SUMMARIZABLE_PARAMETERS
 from wetterdienst.metadata.period import Period
 from wetterdienst.metadata.renamed import refuse_renamed_arguments
 from wetterdienst.metadata.resolution import Resolution
@@ -88,7 +88,7 @@ from wetterdienst.util.geo import require_finite, require_location_in_range
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.names import match_names
 from wetterdienst.util.python import to_list
-from wetterdienst.util.response_warnings import POSITIONS_UNAVAILABLE, warn_response
+from wetterdienst.util.response_warnings import POSITIONS_UNAVAILABLE, records_warnings, warn_response
 
 if TYPE_CHECKING:
     from wetterdienst.core.util import StationPlacement
@@ -572,10 +572,12 @@ class TimeseriesRequest:
     station_list_bounds_hold: ClassVar[bool] = True
     station_list_bounds_note: ClassVar[str | None] = None
 
-    # The parameters that may be interpolated or summarized, which is a property of the measured
-    # quantity rather than of a request -- see `CanonicalParameter.interpolation`. Kept here as a
-    # class attribute because that is where callers look for it.
+    # The parameters that may be interpolated, and those that may be summarized, which are a property of the
+    # measured quantity rather than of a request -- see `CanonicalParameter.interpolation` and `.summary`. A
+    # summary takes the nearest station's value and blends nothing, so it answers more than an interpolation
+    # does, which it contains (GH-4812). Kept here as class attributes because that is where callers look for them.
     interpolatable_parameters: ClassVar = INTERPOLATABLE_PARAMETERS
+    summarizable_parameters: ClassVar = SUMMARIZABLE_PARAMETERS
 
     # Whether the values implementation reads `self.periods` to decide which source to fetch. Only
     # a diagnostic: a provider that leaves it False still validates periods, it just cannot narrow
@@ -1078,6 +1080,7 @@ class TimeseriesRequest:
             cast("Options", self.options).station_window_end_buffer,
         )
 
+    @records_warnings()
     def all(self) -> StationsResult:
         """Get all stations.
 
@@ -1140,6 +1143,18 @@ class TimeseriesRequest:
         finally:
             _SELECTING.reset(token)
 
+    def _stations_to_estimate_among(self, kind: Literal["interpolation", "summary"]) -> pl.DataFrame:
+        """Build the stations `interpolate` or `summarize` selects among, none where it covers no parameter asked for.
+
+        A request whose parameters are all outside the list of the estimate (`parameter-not-estimated`) is answered
+        empty, so its station list is not built either (GH-4808): the core tells the warning and returns.
+        """
+        from wetterdienst.core.reach_warnings import estimated_parameters  # noqa: PLC0415
+
+        if not estimated_parameters(self, kind):
+            return shape_stations_frame(pl.DataFrame(), columns=self._base_columns, provider=type(self).__name__)
+        return self._stations_to_select_among()
+
     def _stations_for_id_search(self) -> pl.DataFrame:
         """Build the stations the search for a WMO, WIGOS or ICAO id (`wetterdienst.core.station_search`) looks among.
 
@@ -1173,6 +1188,7 @@ class TimeseriesRequest:
         """
         return df_all
 
+    @records_warnings()
     def filter_by_station_id(self, station_id: str | tuple[str, ...] | list[str]) -> StationsResult:
         """Filter stations by station_id.
 
@@ -1214,6 +1230,7 @@ class TimeseriesRequest:
             _stations_filter=StationsFilter.BY_STATION_ID,
         )
 
+    @records_warnings()
     def filter_by_wmo_id(self, wmo_id: str | int | Sequence[str | int]) -> StationsResult:
         """Filter stations by the WMO number they report under (the ``wmo_id`` column).
 
@@ -1239,6 +1256,7 @@ class TimeseriesRequest:
         """
         return self._filter_by_identifier("wmo_id", search_wmo_id(wmo_id), StationsFilter.BY_WMO_ID)
 
+    @records_warnings()
     def filter_by_wigos_id(self, wigos_id: str | Sequence[str]) -> StationsResult:
         """Filter stations by their WIGOS station identifier (the ``wigos_id`` column).
 
@@ -1259,6 +1277,7 @@ class TimeseriesRequest:
         """
         return self._filter_by_identifier("wigos_id", search_wigos_id(wigos_id), StationsFilter.BY_WIGOS_ID)
 
+    @records_warnings()
     def filter_by_icao_id(self, icao_id: str | Sequence[str]) -> StationsResult:
         """Filter stations by their ICAO location indicator (the ``icao_id`` column).
 
@@ -1306,6 +1325,7 @@ class TimeseriesRequest:
             _stations_filter=selection,
         )
 
+    @records_warnings()
     def filter_by_region(self, region: str | Sequence[str]) -> StationsResult:
         """Filter stations by the ``region`` their provider lists them under (GH-4418).
 
@@ -1392,6 +1412,7 @@ class TimeseriesRequest:
             _stations_filter=StationsFilter.BY_REGION,
         )
 
+    @records_warnings()
     def filter_by_name(
         self,
         name: str,
@@ -1510,6 +1531,7 @@ class TimeseriesRequest:
             _matched=len(found),
         )
 
+    @records_warnings()
     def filter_by_rank(
         self,
         latlon: tuple[float, float],
@@ -1587,6 +1609,7 @@ class TimeseriesRequest:
             _rank=rank,
         )
 
+    @records_warnings()
     def filter_by_distance(
         self,
         latlon: tuple[float, float],
@@ -1609,16 +1632,17 @@ class TimeseriesRequest:
 
         Raises:
             LocationOutOfRangeError: Where the latitude or the longitude is outside that range, or is NaN, or the
-                distance is NaN or infinite.
+                distance is NaN, infinite or negative.
 
         """
         distance = float(distance)
         require_finite("distance", distance)
 
-        # Theoretically a distance of 0 km is possible
+        # Theoretically a distance of 0 km is possible. A negative one is refused as a NaN or an infinite one is, by one
+        # error type for a distance that is no number of at least 0 (GH-4809): it is a `ValueError` still
         if distance < 0:
             msg = "'distance' has to be at least 0"
-            raise ValueError(msg)
+            raise LocationOutOfRangeError(msg)
 
         unit = unit.strip()
 
@@ -1645,6 +1669,7 @@ class TimeseriesRequest:
             _stations_filter=StationsFilter.BY_DISTANCE,
         )
 
+    @records_warnings()
     def filter_by_bbox(self, left: float, bottom: float, right: float, top: float) -> StationsResult:
         """Filter stations by bounding box.
 
@@ -1689,6 +1714,7 @@ class TimeseriesRequest:
 
         return StationsResult(request=self, df=df, _df_all=df_all, _stations_filter=StationsFilter.BY_BBOX)
 
+    @records_warnings()
     def filter_by_sql(self, sql: str) -> StationsResult:
         """Filter stations by SQL query.
 
@@ -1712,6 +1738,7 @@ class TimeseriesRequest:
         self._warn_unplaced(df, named=True)
         return StationsResult(request=self, df=df, _df_all=df_all, _stations_filter=StationsFilter.BY_SQL)
 
+    @records_warnings()
     def interpolate(self, latlon: tuple[float, float], elevation: float | None = None) -> InterpolatedValuesResult:
         """Interpolate values across multiple stations.
 
@@ -1773,7 +1800,7 @@ class TimeseriesRequest:
         # a point UTM cannot place is refused before the station list is built, as the core does
         place_in_utm(lat, lon)
         if df_all is None:
-            df_all = self._stations_to_select_among()
+            df_all = self._stations_to_estimate_among("interpolation")
         data_updated: dict[str, dt.datetime] = {}
         placements: dict[str, StationPlacement] = {}
         with answer_cut_to_window():
@@ -1830,6 +1857,7 @@ class TimeseriesRequest:
             elevation=elevation,
         )
 
+    @records_warnings()
     def interpolate_by_station_id(self, station_id: str, elevation: float | None = None) -> InterpolatedValuesResult:
         """Use .interpolate with station_id instead of latlon.
 
@@ -1856,6 +1884,7 @@ class TimeseriesRequest:
             df_all=df_all,
         )
 
+    @records_warnings()
     def summarize(self, latlon: tuple[float, float], elevation: float | None = None) -> SummarizedValuesResult:
         """Summarize values across multiple stations.
 
@@ -1916,7 +1945,7 @@ class TimeseriesRequest:
             log.warning("Summary might be slow for high resolutions due to mass of data")
 
         if df_all is None:
-            df_all = self._stations_to_select_among()
+            df_all = self._stations_to_estimate_among("summary")
         data_updated: dict[str, dt.datetime] = {}
         placements: dict[str, StationPlacement] = {}
         with answer_cut_to_window():
@@ -1970,6 +1999,7 @@ class TimeseriesRequest:
             elevation=elevation,
         )
 
+    @records_warnings()
     def summarize_by_station_id(self, station_id: str, elevation: float | None = None) -> SummarizedValuesResult:
         """Use .summarize with station_id instead of latlon.
 

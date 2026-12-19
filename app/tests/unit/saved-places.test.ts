@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   cleanName,
+  draftOfStation,
+  draftOfTown,
   isStationOf,
   OLD_PLACE_STORAGE_KEY,
   placeKey,
@@ -9,6 +11,8 @@ import {
   SAVED_PLACE_NAME_MAX,
   SAVED_PLACES_MAX,
   SAVED_PLACES_STORAGE_KEY,
+  STAND_IN_KM,
+  standsFor,
   writeSavedPlaces,
 } from '../../app/utils/saved-places'
 
@@ -196,5 +200,65 @@ describe('which place is which', () => {
     expect(isStationOf(hamburg as never, { provider: 'dwd', network: 'mosmix' })).toBe(false)
     expect(isStationOf(toelz as never, network)).toBe(false)
     expect(isStationOf(hamburg as never, undefined)).toBe(false)
+  })
+})
+
+describe('what a station that is shown stands for (GH-4793)', () => {
+  const entry = { kind: 'station' as const, name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.6332, longitude: 9.9881, station: { provider: 'dwd', network: 'observation', id: '01975' } }
+  const shown = (latitude: number, longitude: number, network = 'mosmix', id = '10147') => ({ kind: 'station' as const, name: 'X', region: null, latitude, longitude, station: { provider: 'dwd', network, id } })
+
+  it('is true for the entry itself, whatever it was renamed to', () => {
+    expect(standsFor({ ...entry, name: 'Home', origin: 'Hamburg-Fuhlsbüttel' }, entry)).toBe(true)
+  })
+
+  it('is true for a station of another network within the stand-in distance, and false just beyond it', () => {
+    // 1 km of latitude is 0.00899 degrees
+    expect(STAND_IN_KM).toBe(1)
+    expect(standsFor(entry, shown(53.6332 + 0.0085, 9.9881))).toBe(true)
+    expect(standsFor(entry, shown(53.6332 + 0.0095, 9.9881))).toBe(false)
+  })
+
+  it('is true for the nearest station a saved town knows, wherever the town is, and not for another station of the same network', () => {
+    const town = { kind: 'town' as const, name: 'Hamburg', region: null, latitude: 53.55, longitude: 9.99, nearest: { id: '01975', name: 'Hamburg-Fuhlsbüttel', latitude: 53.6332, longitude: 9.9881, distanceKm: 9 } }
+    expect(standsFor(town, shown(53.6332, 9.9881, 'observation', '01975'))).toBe(true)
+    expect(standsFor(town, shown(53.1, 10.5, 'observation', '01976'))).toBe(false)
+  })
+
+  it('is false for another station of the same network, however near: two stations are two places', () => {
+    expect(standsFor(entry, shown(53.6333, 9.9882, 'observation', '01976'))).toBe(false)
+  })
+
+  it('is false for a station near the centre of a saved town: a town is its own entry only, or the nearest station it was saved with', () => {
+    const town = { kind: 'town' as const, name: 'Hamburg', region: null, latitude: 53.6333, longitude: 9.9882 }
+    expect(standsFor(town, shown(53.6333, 9.9883, 'mosmix', '10147'))).toBe(false)
+    expect(standsFor(town, shown(53.6333, 9.9883, 'observation', '01975'))).toBe(false)
+  })
+
+  it('is false for a town that is shown: it is its own entry only', () => {
+    expect(standsFor(entry, { kind: 'town', name: 'Fuhlsbüttel', region: null, latitude: 53.6333, longitude: 9.9882 })).toBe(false)
+  })
+})
+
+describe('a station or a town as a place that can be saved (GH-4793)', () => {
+  it('is a station of the network, with the position a link keeps, the name as its own, and its region', () => {
+    expect(draftOfStation({ station_id: '10147', name: 'HAMBURG', region: null, latitude: 53.633212, longitude: 9.988123 }, { provider: 'dwd', network: 'mosmix' })).toEqual({
+      kind: 'station',
+      name: 'HAMBURG',
+      origin: 'HAMBURG',
+      region: null,
+      latitude: 53.6332,
+      longitude: 9.9881,
+      station: { provider: 'dwd', network: 'mosmix', id: '10147' },
+    })
+  })
+
+  it('is named by its number where it has no name, and is none where it has no position', () => {
+    expect(draftOfStation({ station_id: '10147', latitude: 1, longitude: 2 }, { provider: 'dwd', network: 'mosmix' })?.name).toBe('10147')
+    expect(draftOfStation({ station_id: '10147', name: 'X', latitude: null, longitude: 2 }, { provider: 'dwd', network: 'mosmix' })).toBeNull()
+  })
+
+  it('is a town with its own name, and none where it has no name', () => {
+    expect(draftOfTown({ name: ' Bad  Tölz ', region: 'Bayern, Germany', latitude: 47.76101, longitude: 11.55963 })).toEqual({ kind: 'town', name: 'Bad Tölz', origin: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596 })
+    expect(draftOfTown({ name: '   ', region: null, latitude: 1, longitude: 2 })).toBeNull()
   })
 })

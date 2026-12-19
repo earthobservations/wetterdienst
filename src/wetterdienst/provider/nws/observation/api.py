@@ -107,9 +107,9 @@ _NwsObservationMetadataSpec = {
     "url": "https://api.weather.gov/",
     "kind": "observation",
     "extent": {
-        "scope": "national",
+        "scope": "regional",
         "continents": ["north_america", "oceania"],
-        "country_codes": ["US"],
+        "country_codes": ["US", "MH", "FM", "PW"],
         "bbox": [-178.0, -15.0, 180.0, 72.0],
     },
     "timezone": "America/New_York",
@@ -501,6 +501,20 @@ class NwsObservationRequest(TimeseriesRequest):
     # (`PN`, `PJON`) is not taken: its one row returned no observation on 2026-12-14
     _american_country_codes = ("US", "PU", "MY", "WK")
 
+    # The Marshall Islands (`MH`), Micronesia and Palau, the Pacific states in free association with the United States,
+    # whose weather service is the NWS's (WFO Guam): their stations are listed because api.weather.gov serves them
+    # (GH-4816). MADIS gives them four codes of their own: `MH` for the Marshall Islands (PKMJ, PKMR, PKWA), `KA` for
+    # the Caroline Islands -- Micronesia (PTKK Chuuk, PTPN Pohnpei, PTSA Kosrae, PTYA Yap) and also PTRO, the airport
+    # of Palau, so the code is not the country --, `FM` for Micronesia (PTTP, TT02) and `PW` for Palau (PTKR). No other
+    # country's row carries one of them (the table of 2026-12-17: 11 rows). Nine of the eleven returned observations
+    # over the endpoint's rolling week on that day (PKWA has no station record, `/stations/PKWA` is a 404, and serves
+    # observations all the same); PTKR and TT02 returned none, and are listed all the same, as PGAC and TJMZ are
+    # (GH-4771): a station that returns nothing is walked past by a search by rank. The three countries lie wholly
+    # in the eastern hemisphere (131 to 173 degrees east), and MADIS writes two rows with a minus too many in the
+    # longitude: PKMJ at -171.38 and PKWA at -167.73, which are in the open Pacific south of Johnston Atoll, where
+    # Majuro (api.weather.gov: 171.27 east) and Kwajalein are in the Marshall Islands
+    _freely_associated_country_codes = ("MH", "KA", "FM", "PW")
+
     # American stations the country column files under a state code instead. They are named one by
     # one because the column cannot be read as a state code in general: `PR` in it is Peru, all 27
     # of them, and `GU` is Guatemala; and of the four rows reading `VI`, two are the US Virgin
@@ -526,15 +540,25 @@ class NwsObservationRequest(TimeseriesRequest):
         if isinstance(file.content, Exception):
             return pl.LazyFrame()
         df = read_csv_without_header(file.content, separator="\t", infer_schema_length=0).lazy()
-        # the table is the global METAR listing; api.weather.gov serves the United States alone,
-        # and column 7 is the country that narrows it to them (`US` and the territories' own codes). No
-        # coordinate box is laid over the result on top of that: one excludes American ground for being
-        # in the wrong hemisphere -- the Aleutians west of Amchitka lie beyond the antimeridian, Pago Pago
-        # below the equator and Tinian east of the prime meridian, none of which stops them being the
-        # United States
+        # the table is the global METAR listing; api.weather.gov serves the United States and the Pacific states in
+        # free association with it, and column 7 is the country that narrows it to them (`US`, the territories' own
+        # codes and those of the three states). No coordinate box is laid over the result on top of that: one
+        # excludes American ground for being in the wrong hemisphere -- the Aleutians west of Amchitka lie beyond
+        # the antimeridian, Pago Pago below the equator and Tinian east of the prime meridian, none of which stops
+        # them being the United States
         df = df.filter(
             pl.col("column_7").is_in(self._american_country_codes)
+            | pl.col("column_7").is_in(self._freely_associated_country_codes)
             | pl.col("column_2").str.strip_chars().is_in(self._stations_filed_under_a_state_code),
+        )
+        # a longitude west of the prime meridian cannot be one of the Pacific states' (all of them are east of 131
+        # degrees east): MADIS has written PKMJ and PKWA with a minus too many, which is taken off
+        longitude = pl.col("column_4").str.strip_chars()
+        df = df.with_columns(
+            pl.when(pl.col("column_7").is_in(self._freely_associated_country_codes) & longitude.str.starts_with("-"))
+            .then(longitude.str.slice(1))
+            .otherwise(pl.col("column_4"))
+            .alias("column_4")
         )
         df = df.select(
             pl.col("column_1"),

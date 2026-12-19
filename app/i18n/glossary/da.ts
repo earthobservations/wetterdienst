@@ -241,7 +241,7 @@ export const parameters: Record<string, string> = {
   cloud_type_layer2: 'Skytype, lag 2',
   cloud_type_layer3: 'Skytype, lag 3',
   cloud_type_layer4: 'Skytype, lag 4',
-  error_absolute_pressure_air_site: 'Lufttryk, absolut fejl',
+  error_absolute_pressure_air_sea_level: 'Lufttryk (havniveau), absolut fejl',
   error_absolute_temperature_air_2m: 'Lufttemperatur, absolut fejl',
   error_absolute_temperature_dew_point_2m: 'Dugpunkt, absolut fejl',
   error_absolute_wind_direction: 'Vindretning, absolut fejl',

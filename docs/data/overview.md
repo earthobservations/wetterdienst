@@ -156,7 +156,7 @@ Here's a quick overview of the data sources currently supported by `wetterdienst
         - data for weather services which don't publish data themselves
 - NWS (NOAA National Weather Service / United States of America)
     - Observation
-        - recent observations (last week) of US weather stations
+        - recent observations (last week) of weather stations of the US, the Marshall Islands, Micronesia and Palau
         - note: the station list is currently sourced from a diverging source and may be incomplete
 - RMI (Koninklijk Meteorologisch Instituut / Royal Meteorological Institute of Belgium / Belgium)
     - Observation

@@ -29,7 +29,7 @@ from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.util.network import _without_url_secrets, download_file, drop_cached_file, fetchable_link
 from wetterdienst.util.python import to_list
-from wetterdienst.util.response_warnings import warn_response
+from wetterdienst.util.response_warnings import records_warnings, warn_response
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -820,6 +820,7 @@ class HubeauRequest(TimeseriesRequest):
             stations=stations,
         )
 
+    @records_warnings()
     def filter_by_station_id(self, station_id: str | tuple[str, ...] | list[str]) -> StationsResult:
         """Filter stations by station_id, and say why an id that was left out for its step is not found (GH-4184).
 

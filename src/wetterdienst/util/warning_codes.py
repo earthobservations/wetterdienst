@@ -368,8 +368,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`timestamp` to ask for next where the rows are cut by time, otherwise a narrower request.",
         "Ask for the rest as the message says, or narrow the request.",
         "An MCP tool's answer only: the REST API, the command line and Python answer all of it. A tool's CSV has the "
-        "message in the sentence of the result (`Truncated:`). A tool's JSON `glossary` has it in the `description` "
-        "of its first entry, since the answer is a bare list.",
+        "message in the sentence of the result (`Truncated:`). A tool's JSON `coverage` and `glossary` have it in the "
+        "`warnings` of their `metadata` block.",
         see=(("The size of an answer", "usage/mcp.md#the-size-of-an-answer"),),
     ),
     WarningCode(
@@ -521,14 +521,18 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "parameter-not-estimated",
         "estimates",
-        "A parameter asked for is not one an estimate covers (a category such as `precipitation_form`, a count of "
-        "days, a phenology date, a river's stage ...), so it is left out: the answer has no rows for it, and is empty "
-        "where every parameter asked for is one. One warning for the request names every such parameter, whatever "
-        "the distance or the window.",
-        "Ask `stations` for the stations near the point, then `values` for the parameter: both serve any parameter. "
-        "No option changes the list of parameters an estimate covers.",
-        "`interpolate` and `summarize`, which leave out the same parameters. A dataset asked for whole (`daily/kl`) "
-        "names the parameters of it that are left out, though the request spelled none.",
+        "A parameter asked for is not one the estimate covers, so it is left out: the answer has no rows for it, and "
+        "is empty where every parameter asked for is one, which is answered before any station is ranked. An "
+        "interpolation covers a quantity that varies between two stations and leaves out a category such as "
+        "`precipitation_form`, a count of days or a phenology date, which a summary takes from the "
+        "nearest station (the message says so); a summary leaves out what says nothing about the point from another "
+        "place, such as a river's stage, the error of a station's own reading or a cloud layer. One warning for the "
+        "request names every such parameter, whatever the distance or the window.",
+        "Ask `stations` for the stations near the point, then `values` for the parameter: both serve any parameter, "
+        "or ask `summarize` for a parameter the message says it answers. No option changes the list of parameters an "
+        "estimate covers.",
+        "`interpolate` and `summarize`, each with its own list. A dataset asked for whole (`daily/kl`) names the "
+        "parameters of it that are left out, though the request spelled none.",
         see=(("Interpolation", "usage/interpolation.md#when-the-answer-is-empty-or-null"),),
     ),
     WarningCode(

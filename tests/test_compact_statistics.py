@@ -75,7 +75,8 @@ def _series(station: str = "00001", **changes: Any) -> dict[str, Any]:  # noqa: 
         "resolution": "daily",
         "dataset": "climate_summary",
         "parameter": "temperature_air_mean_2m",
-        "unit": "°C",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
         "first_timestamp": "2024-01-01",
         "last_timestamp": "2025-11-30",
         "searched": 700,
@@ -148,10 +149,11 @@ def test_the_text_has_what_the_grammar_says_of_it() -> None:
 
 
 def test_a_unit_that_differs_for_an_aggregate_is_in_its_column_line_and_in_the_series() -> None:
-    """The `units` of the JSON (a sum of temperatures in degree days): the column line's label, the series' cell."""
+    """The `units` of the JSON (a sum in degree days): the column line has the symbol, the series' cell the name."""
     series = [
         _series(
-            units={"sum": "°Cd"},
+            units={"sum": "degree_celsius_day"},
+            unit_symbols={"sum": "°Cd"},
             over_groups={},
             groups=[{"year": 2024, "sum": 3100.5, "count": 366, "searched": 366, "expected": 366, "complete": True}],
         )
@@ -161,12 +163,13 @@ def test_a_unit_that_differs_for_an_aggregate_is_in_its_column_line_and_in_the_s
 
     assert "year,sum(°Cd),count" in text
     assert read["series"] == series
-    assert read["series"][0]["units"] == {"sum": "°Cd"}
+    assert read["series"][0]["units"] == {"sum": "degree_celsius_day"}
+    assert read["series"][0]["unit_symbols"] == {"sum": "°Cd"}
 
 
 def test_a_series_whose_unit_has_a_comma_or_a_quote_is_a_json_string_in_the_column_line() -> None:
     """A unit is text: the column line is a row, so a unit with a separator is written as a JSON string."""
-    series = [_series(unit="W, m-2")]
+    series = [_series(unit="W, m-2", unit_symbol="W, m-2")]
 
     text, read = _round_trip(series)
 
@@ -231,7 +234,8 @@ def test_groups_of_two_parameters_are_two_tables_and_every_name_is_whole() -> No
     """A table of groups for each parameter, headed `groups <resolution>/<dataset>/<parameter>`, as `parameters` has."""
     wind = _series(
         parameter="wind_gust_max",
-        unit="m/s",
+        unit="meter_per_second",
+        unit_symbol="m/s",
         over_groups={},
         groups=[
             {"year": 2024, "max": 31.0, "max_at": "2024-02-09", "searched": 366, "expected": 366, "complete": True}
@@ -319,6 +323,7 @@ def test_no_text_of_an_answer_forges_a_line_of_it(hostile: str) -> None:
             dataset=hostile or "x",
             parameter=hostile or "x",
             unit=hostile,
+            unit_symbol=hostile,
             groups=[{**group, "complete": True}, {**group, "year": 2025, "complete": True}],
         )
         for station in (hostile or "x", "00002")
@@ -355,6 +360,8 @@ def _random_answer(rng: random.Random) -> list[dict[str, Any]]:
     series = []
     for resolution, dataset, parameter in dict.fromkeys(parameters):
         unit = rng.choice(["°C", "mm", "m/s", "", "%", "W, m-2"])
+        # the text writes a stamp short, as a day for whole days and else to the minute: these are its own fixed points
+        end = "T00:00Z" if resolution == "hourly" else ""
         for station in rng.sample(["00001", "00002", "9", rng.choice(words) or "s"], rng.randint(1, 4)):
             groups = []
             for year in range(rng.randint(0, 5)):
@@ -364,7 +371,7 @@ def _random_answer(rng: random.Random) -> list[dict[str, Any]]:
                         [None, rng.randint(0, 400)] if name == "count" else [None, round(rng.uniform(-30, 40), 3)]
                     )
                     if name in ("min", "max", "earliest", "latest"):
-                        group[f"{name}_at"] = rng.choice([None, "2024-05-06"])
+                        group[f"{name}_at"] = rng.choice([None, f"2024-05-06{end}"])
                 group.update(
                     searched=rng.randint(0, 366), expected=rng.choice([None, 366]), complete=rng.random() < 0.7
                 )
@@ -377,13 +384,14 @@ def _random_answer(rng: random.Random) -> list[dict[str, Any]]:
                     "dataset": dataset,
                     "parameter": parameter,
                     "unit": unit,
+                    "unit_symbol": unit,
                     **(
-                        {"units": {"sum": rng.choice(words) or "u"}}
-                        if "sum" in aggregates and rng.random() < 0.5
+                        {"units": {"sum": symbol}, "unit_symbols": {"sum": symbol}}
+                        if "sum" in aggregates and rng.random() < 0.5 and (symbol := rng.choice(words) or "u")
                         else {}
                     ),
-                    "first_timestamp": rng.choice([None, "2000-01-01"]),
-                    "last_timestamp": rng.choice([None, "2024-12-31"]),
+                    "first_timestamp": rng.choice([None, f"2000-01-01{end}"]),
+                    "last_timestamp": rng.choice([None, f"2024-12-31{end}"]),
                     "searched": rng.randint(0, 5000),
                     "expected": rng.choice([None, 5000]),
                     "gaps": rng.choice([None, 12]),
