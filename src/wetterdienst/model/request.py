@@ -459,15 +459,12 @@ class TimeseriesRequest:
     # How the values come back and how the stations are chosen, as opposed to `settings`, which is
     # the host's. None takes the options of the environment; a dict is taken as the options it names.
     # Resolved in __post_init__ to an `Options`, which is read from there on.
-    # Keyword-only, so that it moves none of the arguments a subclass adds after `periods` (`issue` of
-    # the forecasts)
-    options: Options | dict[str, Any] | None = field(default=None, kw_only=True)
+    options: Options | dict[str, Any] | None = None
     # What to do with a parameter the provider does not have or that is not shaped like one:
     # "raise" refuses the request with an `InvalidParameterError` naming each, "warn" logs them
     # and goes on with the parameters that did resolve. On the request rather than in `Options`,
-    # which is about how values come back and not about how the request is read, and keyword-only
-    # like it.
-    on_unknown: Literal["raise", "warn"] = field(default="raise", kw_only=True)
+    # which is about how values come back and not about how the request is read.
+    on_unknown: Literal["raise", "warn"] = "raise"
     # Not an argument: what the REST API and MCP hold `interpolate` and `summarize` to. Given the number of stations
     # with a record in the window within reach of the point once they are ranked, before the first value is
     # downloaded, it refuses the request by raising. The library sets none; the cut of the ranking to the window is

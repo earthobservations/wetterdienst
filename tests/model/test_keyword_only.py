@@ -15,7 +15,7 @@ import pytest
 
 from wetterdienst import Settings
 from wetterdienst.api import Wetterdienst
-from wetterdienst.exceptions import RequestError
+from wetterdienst.exceptions import MissingDependencyError, RequestError
 from wetterdienst.model.regions import search_regions
 from wetterdienst.model.station_ids import search_icao_id, search_wigos_id, search_wmo_id
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
@@ -51,7 +51,10 @@ def _provider_requests() -> list[type]:
         for network in Wetterdienst.get_network_names(provider):
             if Wetterdienst.is_standalone(provider, network):
                 continue
-            classes.append(Wetterdienst.resolve(provider, network))
+            try:
+                classes.append(Wetterdienst.resolve(provider, network))
+            except (MissingDependencyError, ImportError):
+                continue  # the extra of this network is not installed
     return classes
 
 
