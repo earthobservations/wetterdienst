@@ -1616,6 +1616,13 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         aggregation="sum",
     ),
     CanonicalParameter(
+        "precipitation_amount_water_year",
+        "precipitation",
+        "Depth of precipitation accumulated since the start of the water year (1 October) up to the stamp of the row, "
+        "a running total that falls back to 0 at the start of the next one.",
+        aggregation="sum",
+    ),
+    CanonicalParameter(
         "precipitation_index",
         "dimensionless",
         "Coded indicator of whether precipitation occurred.",
@@ -2762,6 +2769,16 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         lapse_rate=_AIR_TEMPERATURE_LAPSE_RATE,
     ),
     CanonicalParameter(
+        "temperature_air_max",
+        "temperature",
+        "Maximum air temperature at a height above ground that the name does not state, over the interval of the row: "
+        "the source's sensor stands elsewhere than at the 2 m of `temperature_air_max_2m`, or the source states no "
+        "height.",
+        interpolation="homogeneous",
+        lapse_rate=_AIR_TEMPERATURE_LAPSE_RATE,
+        aggregation="max",
+    ),
+    CanonicalParameter(
         "temperature_air_max_0_05m",
         "temperature",
         "Maximum air temperature at 0.05 m above ground.",
@@ -2815,6 +2832,16 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         interpolation="homogeneous",
         lapse_rate=_AIR_TEMPERATURE_LAPSE_RATE,
         aggregation="max",
+    ),
+    CanonicalParameter(
+        "temperature_air_mean",
+        "temperature",
+        "Mean air temperature at a height above ground that the name does not state, over the interval of the row: "
+        "the source's sensor stands elsewhere than at the 2 m of `temperature_air_mean_2m`, or the source states no "
+        "height.",
+        interpolation="homogeneous",
+        lapse_rate=_AIR_TEMPERATURE_LAPSE_RATE,
+        aggregation="mean",
     ),
     CanonicalParameter(
         "temperature_air_mean_0_05m",
@@ -2872,6 +2899,16 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         interpolation="homogeneous",
         lapse_rate=_AIR_TEMPERATURE_LAPSE_RATE,
         aggregation="mean",
+    ),
+    CanonicalParameter(
+        "temperature_air_min",
+        "temperature",
+        "Minimum air temperature at a height above ground that the name does not state, over the interval of the row: "
+        "the source's sensor stands elsewhere than at the 2 m of `temperature_air_min_2m`, or the source states no "
+        "height.",
+        interpolation="homogeneous",
+        lapse_rate=_AIR_TEMPERATURE_LAPSE_RATE,
+        aggregation="min",
     ),
     CanonicalParameter(
         "temperature_air_min_0_05m",

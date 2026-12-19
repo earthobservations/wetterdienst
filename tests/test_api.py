@@ -65,6 +65,7 @@ from wetterdienst.provider.meteoswiss.observation import MeteoswissObservationMe
 from wetterdienst.provider.metno.frost.api import MetnoFrostMetadata, MetnoFrostRequest
 from wetterdienst.provider.metoffice.observation import MetOfficeObservationMetadata
 from wetterdienst.provider.noaa.ghcn import NoaaGhcnMetadata, NoaaGhcnRequest
+from wetterdienst.provider.nrcs.snotel import NrcsSnotelMetadata
 from wetterdienst.provider.nws.observation import NwsObservationMetadata, NwsObservationRequest
 from wetterdienst.provider.rmi.observation import RmiObservationMetadata, RmiObservationRequest
 from wetterdienst.provider.smhi.observation import SmhiObservationMetadata, SmhiObservationRequest
@@ -103,6 +104,7 @@ ALL_METADATA = [
     MetnoFrostMetadata,
     MetOfficeObservationMetadata,
     NoaaGhcnMetadata,
+    NrcsSnotelMetadata,
     NwsObservationMetadata,
     RmiObservationMetadata,
     SmhiObservationMetadata,

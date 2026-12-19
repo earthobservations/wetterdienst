@@ -388,6 +388,7 @@ What a region is called differs by provider, and so does how many stations have 
 | the two letters of the state | `dwd/road` (`HH`, `NW`) |
 | the state or states as DWD writes them | `dwd/pollen` (`Niedersachsen und Bremen`) |
 | the Austrian state, the Swiss canton, the Canadian province | `geosphere/observation` (`Niederösterreich`), `meteoswiss/observation` (`ZH`), `eccc/observation` (`BC`) |
+| the two letters of the US state | `nrcs/snotel` (`CO`, `AK`; all 934 stations) |
 | the US state or Canadian province code | `noaa/ghcn`: 88,918 of the 132,894 stations of `daily` and 6,250 of the 38,870 of `hourly` have one (75 and 67 codes: `AK`, `TX`, `BC`); the others have none |
 | the département | `eaufrance/hubeau` in capitals without accents (`FINISTERE`, 2 of 1,713 stations without), `meteofrance/observation` as its number (`09`, `972`) |
 | the municipality | `fmi/observation` (`Helsinki`; 4 of 437 stations without) |

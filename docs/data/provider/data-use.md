@@ -61,6 +61,7 @@ the provider, which quotes the terms.
 | [MET Norway](metno/index.md#license) | a client ID tied to an e-mail address; more than 1 request a second on average is "heavy traffic": contact them if the requests cannot be reduced by their guidelines |
 | [Met Office](metoffice/index.md#license) | CEDA account terms: no letting others use your account, use for the purpose you were given access for |
 | [MeteoSwiss](meteoswiss/index.md#license) | no "high-frequency downloading of the same content", use the infrastructure only as needed |
+| [NRCS](nrcs/index.md#license) | data "subject to revision regardless of indicated Quality Assurance level", released without liability; no limit on requests stated |
 | [NWS](nws/index.md#license) | a `User-Agent` is required; an unpublished rate limit |
 | [RMI](rmi/index.md#license) | credit RMI "immediately next to the information", a central list of sources for processed data |
 | [SMHI](smhi/index.md#license) | documented APIs only, no needless or mass downloads, use time-limited caching, may block an address |

@@ -1026,11 +1026,11 @@ def test_cli_estimate_leaves_a_setting_no_option_was_given_for_to_the_environmen
     ("args", "message"),
     [
         (
-            ["interpolate", *_POINT_ARGS, '--interpolation-station-distance={"temperature_air_mean": 10}'],
+            ["interpolate", *_POINT_ARGS, '--interpolation-station-distance={"temperature_air_median": 10}'],
             (
                 "Error: Invalid value for '--interpolation-station-distance': Invalid parameters in "
-                "geo_station_distance: ['temperature_air_mean'] not in the canonical parameters "
-                "(got {'temperature_air_mean': 10.0}).\n"
+                "geo_station_distance: ['temperature_air_median'] not in the canonical parameters "
+                "(got {'temperature_air_median': 10.0}).\n"
             ),
         ),
         (

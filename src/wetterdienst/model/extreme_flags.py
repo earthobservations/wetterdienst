@@ -94,6 +94,7 @@ _EA_COMPLETENESS = "completeness: Whether the value is based on complete data or
 _CHMI = "https://opendata.chmi.cz/meteorology/climate/historical_csv/metadata/meta4.csv"
 _HUBEAU = "https://hubeau.eaufrance.fr/api/v2/hydrometrie/api-docs"
 _ECCC = "https://climate.weather.gc.ca/doc/Technical_Documentation.pdf"
+_NRCS = "https://wcc.sc.egov.usda.gov/reportGenerator/"
 
 #: by network, the codes that make an extreme read as incomplete or estimated, each cited with the provider's words.
 #: ``EVERY_NETWORK`` is the shared token ``completeness:Incomplete``: the Environment Agency writes it (its own flag),
@@ -126,6 +127,15 @@ EXTREME_FLAGS: dict[str, tuple[FlagRule, ...]] = {
             quote="FLAG2,DESCRIPTION 0,Good/Kvalitní hodnota 1,Suspect/Podezřelá hodnota 2,Poor/Hodnota s nízkou "
             "kvalitou, podezřelá, zatím nepoužívat 3,Estimated/Odhadnutá hodnota 4,Missing/Chybějící hodnota "
             "5,Unknown/Kvalita neznámá",
+        ),
+    ),
+    "nrcs/snotel": (
+        FlagRule(
+            meaning="estimated",
+            codes=("K", "B", "X"),
+            url=_NRCS,
+            quote="Quality Control flags: K Estimate Estimate; B Back Estimate Regression-based estimate for "
+            "homogenizing collocated Snow Course and Snow Pillow data sets; X External Estimate External estimate",
         ),
     ),
     "eaufrance/hubeau": (

@@ -1980,6 +1980,7 @@ _OVERVIEW_NAMES = {
     "metno": "MET Norway",
     "metoffice": "Met Office",
     "noaa": "NOAA",
+    "nrcs": "NRCS",
     "nws": "NWS",
     "rmi": "RMI",
     "smhi": "SMHI",

@@ -97,7 +97,7 @@ describe('the pages of the documentation that the app links to', () => {
   })
 
   it('has a page of its own for every provider of the app', () => {
-    for (const id of ['dwd', 'noaa', 'eccc', 'ea', 'nws', 'geosphere', 'imgw', 'wsv', 'eaufrance', 'meteofrance', 'meteoswiss', 'metno', 'smhi', 'fmi', 'knmi', 'dmi', 'chmi', 'rmi', 'aemet', 'ipma', 'lhmt', 'metoffice']) {
+    for (const id of ['dwd', 'noaa', 'eccc', 'ea', 'nws', 'geosphere', 'imgw', 'wsv', 'eaufrance', 'meteofrance', 'meteoswiss', 'metno', 'smhi', 'fmi', 'knmi', 'dmi', 'chmi', 'rmi', 'aemet', 'ipma', 'lhmt', 'metoffice', 'nrcs']) {
       const route = docsPageOfProvider(id)
       expect(route).toBe(`/docs/data/provider/${id}`)
       expect(readFileSync(file(`${route}/index`), 'utf8').length, route).toBeGreaterThan(0)

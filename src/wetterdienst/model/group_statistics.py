@@ -126,8 +126,8 @@ _STEP: Final = {
 _INTERVAL: Final = {"hourly": "1h", "6_hours": "6h", "daily": "1d", "monthly": "1mo", "annual": "1y"}
 
 #: a total over a window of its own (`precipitation_amount_last_3h`): its rows overlap, so a sum counts the same rain
-#: several times
-_WINDOW_NAME = re.compile(r"(_last_(\d+)h|_multiday|_since_last)")
+#: several times. The total of the water year is the same, a running total whose every row holds the rows before it
+_WINDOW_NAME = re.compile(r"(_last_(\d+)h|_multiday|_since_last|_water_year)")
 #: unit types that have no magnitude to take the mean or an extreme of: a direction, a weather code
 _NO_STATISTIC_TYPES: Final = frozenset({"angle", "significant_weather"})
 #: the hours one reading of a resolution stands for, to tell a window of its own that overlaps its neighbours
@@ -872,8 +872,9 @@ def _refusal_of(aggregate: str, meta: SeriesMeta, resolution: str) -> tuple[str 
 def _overlaps(name: str, resolution: str) -> bool:
     """Tell whether the rows of a parameter that is a total over a window of its own overlap at this resolution.
 
-    `_multiday` and `_since_last` windows always do; a `_last_Nh` window does where it is longer than the step of the
-    resolution (`precipitation_amount_last_1h` of hourly values is each hour once, of 10-minute values six times).
+    `_multiday`, `_since_last` and `_water_year` windows always do; a `_last_Nh` window does where it is longer than the
+    step of the resolution (`precipitation_amount_last_1h` of hourly values is each hour once, of 10-minute values six
+    times).
     """
     found = _WINDOW_NAME.search(name)
     if found is None:

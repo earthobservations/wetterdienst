@@ -57,6 +57,7 @@ PROVIDER_HOSTS: dict[str, tuple[str, ...]] = {
         "www.ncei.noaa.gov",
         "noaa-ghcn-pds.s3.amazonaws.com",
     ),
+    "nrcs": ("wcc.sc.egov.usda.gov",),
     "nws": (
         "api.weather.gov",
         "madis-data.ncep.noaa.gov",
