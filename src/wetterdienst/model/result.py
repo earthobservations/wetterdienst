@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 import typing
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
 from datetime import datetime
 from enum import Enum
 from functools import update_wrapper
@@ -31,7 +31,7 @@ from pydantic import ConfigDict, Field, with_config
 # not `typing.TypedDict`: pydantic refuses that as a response model on Python below 3.12
 from typing_extensions import TypedDict
 
-from wetterdienst.exceptions import NoStationPositionsError, UnknownFormatError
+from wetterdienst.exceptions import ExportRefusedError, NoStationPositionsError, UnknownFormatError
 from wetterdienst.io import charts
 from wetterdienst.io.charts import DEFAULT_HEIGHT, DEFAULT_WIDTH
 from wetterdienst.io.export import (
@@ -49,6 +49,7 @@ from wetterdienst.model.unit import UnitConverter
 from wetterdienst.model.util import create_station_id_from_string, filter_by_date
 from wetterdienst.util.datetime import format_timestamp, timestamps_to_string
 from wetterdienst.util.json_util import dumps_json, json_indent
+from wetterdienst.util.response_warnings import ResponseWarning, records_warnings, warnings_of
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -138,6 +139,29 @@ class _Metadata(TypedDict):
     processing_note: str
 
 
+class _ResultMetadata(_Metadata):
+    """The `metadata` block that `with_metadata` adds to a result: the block of a REST answer (GH-4895).
+
+    The members of the library's `provider`, `producer`, `data_updated_at` and `processing_note`, and those the REST
+    API's block has besides: the version of the API and of the block, when the answer was made, the request as it was
+    resolved, the counts, the coordinate reference system and the `warnings` of the answer. With `with_metadata` the
+    block also has `parameters` (the unit of each and what its value is relative to) and `quality`; a result of a
+    `rows` option or of `statistics` has `search`. Built by `wetterdienst.ui.response_metadata`, the one place that
+    writes it, so what a Python caller reads is what a REST client reads for the same request.
+    """
+
+    api_version: str
+    schema_version: str
+    retrieved_at: Timestamp
+    request: dict[str, Any]
+    counts: dict[str, Any]
+    crs: dict[str, Any]
+    warnings: list[ResponseWarning]
+    search: NotRequired[dict[str, Any]]
+    parameters: NotRequired[list[dict[str, Any]]]
+    quality: NotRequired[dict[str, Any]]
+
+
 # Extra keys are allowed so the schema admits the station columns a provider adds to the core ones,
 # such as `gauge_zero`; they differ per provider, so they are not declared one by one.
 @with_config(ConfigDict(extra="allow"))
@@ -178,7 +202,7 @@ class _StationsDictBody(TypedDict):
 class _StationsDict(_StationsDictBody):
     """Type definition for dictionary of stations."""
 
-    metadata: NotRequired[_Metadata]
+    metadata: NotRequired[_ResultMetadata]
 
 
 # open to extra keys: a feature also carries the station columns its provider declares beyond these,
@@ -234,7 +258,7 @@ class _StationsOgcFeatureCollectionBody(TypedDict):
 class _StationsOgcFeatureCollection(_StationsOgcFeatureCollectionBody):
     """Type definition for OGC feature collection of stations."""
 
-    metadata: NotRequired[_Metadata]
+    metadata: NotRequired[_ResultMetadata]
 
 
 class _ProviderTerms(Protocol):
@@ -363,16 +387,39 @@ def _factory_method(func: _MethodT) -> _MethodT:
 def _metadata_of(
     stations: StationsResult, data_updated_at: datetime | None = None, *, derived: bool = False
 ) -> _Metadata:
-    """Get the ``metadata`` block that the formats carry under ``with_metadata=True``.
+    """Get the library's part of the ``metadata`` block: the provider, the producer, the date and the note.
 
-    It is the ``{"provider": {...}, "producer": {...}, "data_updated_at": ..., "processing_note": ...}`` block of the
-    dictionary, JSON and GeoJSON formats, the shape the REST API and the command line answer with. The provider's
-    part is ``request.metadata`` (a `MetadataModel`) as a dictionary, the producer's is ``Info()`` and the library's
-    DOI, and ``data_updated_at`` is the date the source states for the data (the result's own, null where there is
-    none). A caller who wants the provider's metadata as an object reads ``stations.request.metadata``. ``derived`` is
-    for the values of an interpolation or a summary, which the block's ``processing_note`` then says are calculated.
+    It is the ``{"provider": {...}, "producer": {...}, "data_updated_at": ..., "processing_note": ...}`` members the
+    block of a REST answer starts with, which `ui.response_metadata` completes (GH-4895). The provider's part is
+    ``request.metadata`` (a `MetadataModel`) as a dictionary, the producer's is ``Info()`` and the library's DOI, and
+    ``data_updated_at`` is the date the source states for the data (the result's own, null where there is none).
+    A caller who wants the provider's metadata as an object reads ``stations.request.metadata``. ``derived`` is for
+    the values of an interpolation or a summary, which the block's ``processing_note`` then says are calculated.
     """
     return describe_provider(stations.request.metadata, data_updated_at, derived=derived)
+
+
+def _result_block(result: object) -> _ResultMetadata:
+    """Give the `metadata` block that `with_metadata` adds to a result: the one of the REST API, heavy parts included.
+
+    Built where the REST API builds it (`io.file_metadata.metadata_block`), from what the result holds: its
+    stations, its window, its counts and its `warnings` (those of the response still going on where there is one).
+
+    Raises:
+        ExportRefusedError: The result is of a request that the registry of `Wetterdienst` does not name, so there is
+            no provider and network to describe.
+
+    """
+    from wetterdienst.io.file_metadata import metadata_block  # noqa: PLC0415
+
+    block = metadata_block(cast("Any", result), heavy=True)
+    if block is None:
+        msg = (
+            f"{type(result).__name__} has no provider to describe, so it has no `metadata` block; with_metadata needs "
+            "the result of a request that the registry of Wetterdienst names"
+        )
+        raise ExportRefusedError(msg)
+    return cast("_ResultMetadata", block)
 
 
 def _is_finite(value: float | None) -> bool:
@@ -395,7 +442,8 @@ def _same(left: object, right: object) -> bool:
 class _EqualByFields:
     """Make the results compare by what they hold, and keep them unhashable.
 
-    Two results are equal when they are of the same class and every field of the dataclass is equal: a
+    Two results are equal when they are of the same class and every field of the dataclass is equal, but the `warnings`
+    (`compare=False`: what was said while a result was made is no part of what it holds): a
     frame (``df``, ``_df_all``) when it has the same columns, dtypes, rows in the same order and values
     (a null equals a null, a NaN a NaN), the request and the other fields by their own ``==``. The
     generated ``__eq__`` of a dataclass compares the fields as a tuple, which asks polars for the truth
@@ -411,7 +459,7 @@ class _EqualByFields:
         """Compare with another result by its fields."""
         if type(other) is not type(self):
             return NotImplemented
-        return all(_same(getattr(self, f.name), getattr(other, f.name)) for f in fields(cast("Any", self)))
+        return all(_same(getattr(self, f.name), getattr(other, f.name)) for f in fields(cast("Any", self)) if f.compare)
 
 
 def _draw_chart(
@@ -536,6 +584,12 @@ class StationsResult(_EqualByFields, ExportMixin):
     #: how many stations the selection found before a `rank` (or a cut of the answer) left `df` with fewer: what a
     #: stations answer reports as `counts.stations_matched`. None where nothing was cut, so that `df` is the count
     _matched: int | None = None
+    #: what the call that made this result said: the stations a request left out, a file the provider let go, a window
+    #: it did not close. Each with a stable `code` and a `message`, as in the `warnings` of the REST API's `metadata`
+    #: block, but only those of this call, also where a response had told more before; what is told while the request
+    #: is built (`period-not-published`, `deprecated-parameter`) is in the response's record and block only (GH-4895).
+    #: Empty for a result built by hand
+    warnings: list[ResponseWarning] = field(default_factory=list, compare=False, repr=False)
 
     #: renders every format, the compact one included (GH-4513)
     _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset()
@@ -609,7 +663,7 @@ class StationsResult(_EqualByFields, ExportMixin):
         """
         stations = _station_rows(self.df)
         if with_metadata:
-            return {"metadata": _metadata_of(self), "stations": stations}
+            return {"metadata": _result_block(self), "stations": stations}
         return {"stations": stations}
 
     def to_json(self, *, with_metadata: bool = False, indent: int | bool | None = 4) -> str:
@@ -724,7 +778,7 @@ class StationsResult(_EqualByFields, ExportMixin):
             features.append(self._to_ogc_feature(station, extra_columns))
         collection: _StationsOgcFeatureCollectionData = {"type": "FeatureCollection", "features": features}
         if with_metadata:
-            return {"metadata": _metadata_of(self), "data": collection}
+            return {"metadata": _result_block(self), "data": collection}
         return {"data": collection}
 
     def to_plot(self) -> alt.TopLevelMixin:
@@ -861,7 +915,7 @@ class _ValuesDictBody(TypedDict):
 class _ValuesDict(_ValuesDictBody):
     """Type definition for dictionary of values."""
 
-    metadata: NotRequired[_Metadata]
+    metadata: NotRequired[_ResultMetadata]
 
 
 _ValuesResultT = TypeVar("_ValuesResultT", bound="_ValuesResult[Any, Any]")
@@ -907,6 +961,9 @@ class _ValuesResult(_EqualByFields, ExportMixin, Generic[_RowsT, _DictT]):
     #: what was read, UTC. Null where the source states none; never the time the answer was made, which is
     #: `retrieved_at` of the answer's `metadata` block, and null for a result with no rows left (GH-2567)
     data_updated_at: datetime | None = None
+    #: what the call that made this result said, those of its stations first, as `StationsResult.warnings` (GH-4895).
+    #: Empty for a result built by hand
+    warnings: list[ResponseWarning] = field(default_factory=list, compare=False, repr=False)
     #: whether the values are calculated by wetterdienst from readings (interpolation, summary) and not read: the
     #: `processing_note` of the answer's `metadata` block then says so (GH-2567)
     _derived: ClassVar[bool] = False
@@ -983,7 +1040,7 @@ class _ValuesResult(_EqualByFields, ExportMixin, Generic[_RowsT, _DictT]):
         # assembled key by key, as the keys come in this order and two of them are optional
         data: dict[str, object] = {}
         if with_metadata:
-            data["metadata"] = _metadata_of(self.stations, self.data_updated_at, derived=self._derived)
+            data["metadata"] = _result_block(self)
         if with_stations:
             data["stations"] = _station_rows(self.df_stations)
         data["values"] = self._to_dict(self.df)
@@ -1094,7 +1151,7 @@ class _ValuesOgcFeatureCollectionBody(TypedDict):
 class _ValuesOgcFeatureCollection(_ValuesOgcFeatureCollectionBody):
     """Type definition for OGC feature collection of values."""
 
-    metadata: NotRequired[_Metadata]
+    metadata: NotRequired[_ResultMetadata]
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -1112,6 +1169,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
     #: renders every format, the compact one included (GH-4445)
     _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset()
 
+    @records_warnings(lambda result: result.warnings)
     def selected_rows(
         self,
         *,
@@ -1184,6 +1242,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         warn_flagged_rows(df, selection, Wetterdienst._network_of(type(self.stations.request)))  # noqa: SLF001
         return replace(self, df=df, search=report)
 
+    @records_warnings(lambda result: result.warnings)
     def statistics(
         self,
         aggregate: str | Sequence[str],
@@ -1352,10 +1411,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
             )
         collection: _ValuesOgcFeatureCollectionData = {"type": "FeatureCollection", "features": features}
         if with_metadata:
-            return {
-                "metadata": _metadata_of(self.stations, self.data_updated_at, derived=self._derived),
-                "data": collection,
-            }
+            return {"metadata": _result_block(self), "data": collection}
         return {"data": collection}
 
     def to_plot(self) -> alt.TopLevelMixin:
@@ -1574,7 +1630,7 @@ class _HistoryEntry(TypedDict):
 class _HistoryDict(TypedDict):
     """Type definition for the dictionary of station histories."""
 
-    metadata: NotRequired[_Metadata]
+    metadata: NotRequired[_ResultMetadata]
     stations: NotRequired[list[_Station]]
     # one history per station and dataset, each as the `History` model dumps it, its timestamps as text
     histories: list[_HistoryEntry]
@@ -1617,19 +1673,50 @@ def history_to_dict(
     with_metadata: bool = False,
     with_stations: bool = False,
     sections: AbstractSet[str] | None = None,
+    warnings: Sequence[ResponseWarning] | None = None,
 ) -> _HistoryDict:
-    """Format station histories as one dictionary, which is the body REST and the CLI answer with."""
-    # assembled key by key, as the keys come in this order and two of them are optional
-    data: dict[str, object] = {}
-    if with_metadata:
-        data["metadata"] = _metadata_of(stations)
-    if with_stations:
-        data["stations"] = stations.to_dict(with_metadata=False)["stations"]
-    data["histories"] = [
+    """Format station histories as one dictionary, which is the body REST and the CLI answer with.
+
+    The `metadata` block of `with_metadata` is the REST API's (GH-4895), made once the histories are read, as its
+    `counts` give how many there are; `warnings` are those of the result it is made for, `stations` ones where none.
+    """
+    histories_written = [
         select_history_sections(_written_timestamps(history.model_dump(mode="python")), sections)
         for history in histories
     ]
+    # assembled key by key, as the keys come in this order and two of them are optional
+    data: dict[str, object] = {}
+    if with_metadata:
+        data["metadata"] = _history_block(stations, rows=len(histories_written), warnings=warnings)
+    if with_stations:
+        data["stations"] = stations.to_dict(with_metadata=False)["stations"]
+    data["histories"] = histories_written
     return cast("_HistoryDict", data)
+
+
+def _history_block(
+    stations: StationsResult, *, rows: int, warnings: Sequence[ResponseWarning] | None = None
+) -> _ResultMetadata:
+    """Give the `metadata` block of a history: that of its stations, counting its histories as the rows."""
+    from wetterdienst.api import Wetterdienst  # noqa: PLC0415
+    from wetterdienst.ui.response_metadata import metadata_to_dict, result_metadata  # noqa: PLC0415
+
+    provider, _, network = Wetterdienst._network_of(type(stations.request)).partition("/")  # noqa: SLF001
+    if not network:
+        msg = (
+            "A history has no provider to describe, so it has no `metadata` block; with_metadata needs the result of "
+            "a request that the registry of Wetterdienst names"
+        )
+        raise ExportRefusedError(msg)
+    block = result_metadata(
+        stations,
+        provider=provider,
+        network=network,
+        heavy=True,
+        rows=rows,
+        warnings=warnings_of(stations.warnings if warnings is None else warnings),
+    )
+    return cast("_ResultMetadata", metadata_to_dict(block))
 
 
 def history_to_json(
@@ -1640,10 +1727,16 @@ def history_to_json(
     with_stations: bool = False,
     sections: AbstractSet[str] | None = None,
     indent: int | bool | None = 4,
+    warnings: Sequence[ResponseWarning] | None = None,
 ) -> str:
     """Format station histories as JSON, as `history_to_dict` has them."""
     data = history_to_dict(
-        stations, histories, with_metadata=with_metadata, with_stations=with_stations, sections=sections
+        stations,
+        histories,
+        with_metadata=with_metadata,
+        with_stations=with_stations,
+        sections=sections,
+        warnings=warnings,
     )
     return dumps_json(data, indent=json_indent(indent))
 
@@ -1655,6 +1748,7 @@ def history_to_compact(
     with_metadata: bool = False,
     with_stations: bool = False,
     sections: AbstractSet[str] | None = None,
+    warnings: Sequence[ResponseWarning] | None = None,
 ) -> str:
     """Format station histories as compact text, from the dictionary `history_to_dict` has (GH-4622).
 
@@ -1664,7 +1758,6 @@ def history_to_compact(
 
     """
     from wetterdienst.api import Wetterdienst  # noqa: PLC0415
-    from wetterdienst.exceptions import ExportRefusedError  # noqa: PLC0415
     from wetterdienst.ui.render import compact_history  # noqa: PLC0415
     from wetterdienst.ui.response_metadata import metadata_to_dict, result_metadata  # noqa: PLC0415
 
@@ -1678,7 +1771,12 @@ def history_to_compact(
     answer = history_to_dict(stations, histories, with_stations=with_stations, sections=sections)
     # built once the histories are read, so that the warnings of the read are in it
     block = result_metadata(
-        stations, provider=provider, network=network, heavy=with_metadata, rows=len(answer["histories"])
+        stations,
+        provider=provider,
+        network=network,
+        heavy=with_metadata,
+        rows=len(answer["histories"]),
+        warnings=warnings_of(stations.warnings if warnings is None else warnings),
     )
     return compact_history(metadata_to_dict(block), answer)
 
@@ -1689,6 +1787,8 @@ class HistoryResult(_EqualByFields):
 
     stations: StationsResult
     history: History
+    #: what the call that made this result said, as `StationsResult.warnings` does (GH-4895)
+    warnings: list[ResponseWarning] = field(default_factory=list, compare=False, repr=False)
 
     def to_dict(
         self,
@@ -1715,6 +1815,7 @@ class HistoryResult(_EqualByFields):
             with_metadata=with_metadata,
             with_stations=with_stations,
             sections=sections,
+            warnings=self.warnings,
         )
 
     def to_json(
@@ -1733,6 +1834,7 @@ class HistoryResult(_EqualByFields):
             with_stations=with_stations,
             sections=sections,
             indent=indent,
+            warnings=self.warnings,
         )
 
     def to_compact(
@@ -1767,6 +1869,7 @@ class HistoryResult(_EqualByFields):
             with_metadata=with_metadata,
             with_stations=with_stations,
             sections=sections,
+            warnings=self.warnings,
         )
 
     def to_format(self, fmt: str, **kwargs: Any) -> str:  # noqa: ANN401
@@ -1844,7 +1947,7 @@ class _InterpolatedValuesDictBody(TypedDict):
 class _InterpolatedValuesDict(_InterpolatedValuesDictBody):
     """Type definition for dictionary of interpolated values."""
 
-    metadata: NotRequired[_Metadata]
+    metadata: NotRequired[_ResultMetadata]
 
 
 class _InterpolatedValuesOgcFeature(TypedDict):
@@ -1873,7 +1976,7 @@ class _InterpolatedValuesOgcFeatureCollectionBody(TypedDict):
 class _InterpolatedValuesOgcFeatureCollection(_InterpolatedValuesOgcFeatureCollectionBody):
     """Type definition for OGC feature collection of interpolated values."""
 
-    metadata: NotRequired[_Metadata]
+    metadata: NotRequired[_ResultMetadata]
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -1953,10 +2056,7 @@ class InterpolatedValuesResult(_ValuesResult[list[_InterpolatedValuesItemDict], 
         }
         collection: _InterpolatedValuesOgcFeatureCollectionData = {"type": "FeatureCollection", "features": [feature]}
         if with_metadata:
-            return {
-                "metadata": _metadata_of(self.stations, self.data_updated_at, derived=self._derived),
-                "data": collection,
-            }
+            return {"metadata": _result_block(self), "data": collection}
         return {"data": collection}
 
     def to_plot(self) -> alt.TopLevelMixin:
@@ -2009,7 +2109,7 @@ class _SummarizedValuesDictBody(TypedDict):
 class _SummarizedValuesDict(_SummarizedValuesDictBody):
     """Format summarized values as dictionary."""
 
-    metadata: NotRequired[_Metadata]
+    metadata: NotRequired[_ResultMetadata]
 
 
 class _SummarizedValuesOgcFeature(TypedDict):
@@ -2038,7 +2138,7 @@ class _SummarizedValuesOgcFeatureCollectionBody(TypedDict):
 class _SummarizedValuesOgcFeatureCollection(_SummarizedValuesOgcFeatureCollectionBody):
     """Format summarized values as OGC feature collection."""
 
-    metadata: NotRequired[_Metadata]
+    metadata: NotRequired[_ResultMetadata]
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -2118,10 +2218,7 @@ class SummarizedValuesResult(_ValuesResult[list[_SummarizedValuesItemDict], _Sum
         }
         collection: _SummarizedValuesOgcFeatureCollectionData = {"type": "FeatureCollection", "features": [feature]}
         if with_metadata:
-            return {
-                "metadata": _metadata_of(self.stations, self.data_updated_at, derived=self._derived),
-                "data": collection,
-            }
+            return {"metadata": _result_block(self), "data": collection}
         return {"data": collection}
 
     def to_plot(self) -> alt.TopLevelMixin:
@@ -2177,7 +2274,9 @@ class FormattableResult(Protocol):
 # The dictionaries the results return, under names a caller can import to annotate a function that takes
 # or returns one (GH-3046). The classes keep their leading underscore: the REST API's OpenAPI components
 # are named after them, and `/api/v1` freezes those names.
-ResultMetadata = _Metadata
+ResultMetadata = _ResultMetadata
+#: the small block of the results that are not those of a request to a timeseries network (alerts, storm cells, KOSTRA)
+ProviderMetadata = _Metadata
 StationsDict = _StationsDict
 StationsOgcFeatureCollection = _StationsOgcFeatureCollection
 ValuesDict = _ValuesDict
@@ -2195,6 +2294,7 @@ __all__ = [
     "InterpolatedValuesDict",
     "InterpolatedValuesOgcFeatureCollection",
     "InterpolatedValuesResult",
+    "ProviderMetadata",
     "ResultMetadata",
     "StationsDict",
     "StationsFilter",

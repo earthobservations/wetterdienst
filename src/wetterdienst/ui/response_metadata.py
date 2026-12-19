@@ -764,12 +764,15 @@ def result_metadata(
     heavy: bool,
     rows: int | None = None,
     matched: bool = False,
+    warnings: Sequence[ResponseWarning] | None = None,
 ) -> ResponseMetadata:
     """Build the block of an answer made from `result` when the request does not name the provider and network.
 
     `response_metadata` is this for the requests that name them. `matched` adds `counts.stations_matched`, for the
     answer that lists the stations of a `StationsResult`: the stations the selection found, which are more than the
-    ones in `result.df` where a `rank` or the budget of a tool's answer cut them (GH-4472).
+    ones in `result.df` where a `rank` or the budget of a tool's answer cut them (GH-4472). `warnings` are the
+    answer's, the record of the request being served where none are given (a library call gives its result's,
+    GH-4895).
     """
     stations = result if isinstance(result, StationsResult) else result.stations
     ids = listed_stations(result)
@@ -802,7 +805,7 @@ def result_metadata(
             rows=result.df.height if rows is None else rows,
         ),
         crs=Crs(),
-        warnings=recorded_warnings(),
+        warnings=recorded_warnings() if warnings is None else list(warnings),
     )
     if isinstance(result, InterpolatedValuesResult | SummarizedValuesResult):
         block = _with_elevation(block, result)
@@ -859,8 +862,13 @@ def parameter_infos(stations: StationsResult) -> list[ParameterInfo]:
     return infos
 
 
-def statistics_metadata(result: StatisticsResult, *, provider: str, network: str) -> StatisticsMetadata:
-    """Build the block of the answer of `statistics` (`/api/statistics`): that of `values` and the groups' search."""
+def statistics_metadata(
+    result: StatisticsResult, *, provider: str, network: str, warnings: Sequence[ResponseWarning] | None = None
+) -> StatisticsMetadata:
+    """Build the block of the answer of `statistics` (`/api/statistics`): that of `values` and the groups' search.
+
+    `warnings` are the answer's, the record of the request being served where none are given (GH-4895).
+    """
     from wetterdienst.model.processing_note import STATISTICS_NOTE  # noqa: PLC0415
 
     stations = result.stations
@@ -888,7 +896,7 @@ def statistics_metadata(result: StatisticsResult, *, provider: str, network: str
         ),
         counts=Counts(stations=len(ids), rows=search.totals.groups_returned),
         crs=Crs(),
-        warnings=recorded_warnings(),
+        warnings=recorded_warnings() if warnings is None else list(warnings),
         search=search,
     )
 

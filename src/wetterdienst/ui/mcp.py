@@ -1930,7 +1930,8 @@ def _require_a_network_for_coverage() -> Middleware:
             if context.message.name == "coverage":
                 arguments = context.message.arguments or {}
                 if not arguments.get("provider") or not arguments.get("network"):
-                    raise ToolError(coverage_needs_a_network("the tool `providers`"))
+                    refusal = f"{coverage_needs_a_network('the tool `providers`')} (code: network-required)"
+                    raise ToolError(refusal)
             return await call_next(context)
 
     return RequireANetworkForCoverage()

@@ -597,6 +597,7 @@ def test_the_result_is_what_the_library_promises() -> None:
         "capped",
         "data_updated_at",
         "warnings_made",
+        "warnings",
     ]
     fields = {f.name for f in dataclasses.fields(StatisticsResult)}
     methods = sorted(n for n in dir(StatisticsResult) if not n.startswith("_") and n not in fields)

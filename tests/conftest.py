@@ -789,6 +789,26 @@ def _fail_if_hung(seconds: float) -> Generator[None]:
             faulthandler.cancel_dump_traceback_later()
 
 
+@pytest.fixture
+def _fixed_retrieval_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give every `metadata` block the same `retrieved_at`, so that two writings of one result can be compared."""
+    monkeypatch.setattr("wetterdienst.ui.response_metadata._retrieved_at", lambda: "2026-12-18T12:00:00.000000+00:00")
+
+
+@pytest.fixture(autouse=True)
+def _no_response_left_over() -> None:
+    """Begin each test outside a response, as the library is used (GH-4895).
+
+    `begin_response()` sets the record of the context it is called in and nothing ends it. A result made in a context
+    that has one carries that record, so a test that began a response would hand its warnings to the next test run by
+    the same worker.
+    """
+    from wetterdienst.util import response_warnings  # noqa: PLC0415
+
+    response_warnings._RECORDED.set(None)  # noqa: SLF001
+    response_warnings._COUNTED.set(None)  # noqa: SLF001
+
+
 @pytest.fixture(autouse=True)
 def _offline_test_ends(request: pytest.FixtureRequest) -> Generator[None]:
     """Fail an offline test that has not ended after `_HANG_TIMEOUT` seconds, see `_fail_if_hung`.

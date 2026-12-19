@@ -130,6 +130,7 @@ from wetterdienst.ui.core import (
     check_timeseries_api,
     compact_glossary,
     coverage_needs_a_network,
+    failure_code,
     failure_status,
     get_auth,
     get_glossary,
@@ -185,6 +186,7 @@ from wetterdienst.ui.problems import (
     RETRY_AFTER_STATUSES,
     ProblemError,
     ProblemKind,
+    code_of,
     current_request_id,
     kind_of,
     problem_body,
@@ -449,6 +451,7 @@ def _problem_response(
     errors: list[Any] | None = None,
     extra: Mapping[str, Any] | None = None,
     headers: Mapping[str, str] | None = None,
+    code: str | None = None,
 ) -> Response:
     """Answer a failure with the one error body of this API, an RFC 9457 problem (GH-2634, GH-3065).
 
@@ -456,12 +459,15 @@ def _problem_response(
     "instance": <the request>, "request_id": <the id>}` (`ui.problems`). `detail` is always text, the whole
     reason, one line for each thing wrong where a request is wrong in several; a client that only wants a sentence
     reads that. `errors` is added where a request failed validation: the list of pydantic's entries, each with the
-    `loc` of its parameter. `extra` holds the members a kind has beyond these, such as the `limit` of
+    `loc` of its parameter. `code` is the finer kind of the problem (`invalid-parameter`, `reversed-time-interval`, ...,
+    GH-4897). `extra` holds the members a kind has beyond these, such as the `limit` of
     `limit-exceeded`. A 502, 503 or 504 carries `Retry-After`, and every problem `X-Request-ID`.
 
     An MCP tool's request is answered with the text alone, as plain text (`problem_response`).
     """
-    return problem_response(request.scope, status_code, detail, kind, errors=errors, extra=extra, headers=headers)
+    return problem_response(
+        request.scope, status_code, detail, kind, errors=errors, extra=extra, headers=headers, code=code
+    )
 
 
 def _problem_of(request: Request, error: StarletteHTTPException) -> Response:
@@ -477,6 +483,7 @@ def _problem_of(request: Request, error: StarletteHTTPException) -> Response:
         kind_of(error),
         extra=getattr(error, "extra", None),
         headers=error.headers,
+        code=code_of(error),
     )
 
 
@@ -541,7 +548,9 @@ async def _validation_exception_handler(request: Request, exc: RequestValidation
         error.get("type") == "missing" and tuple(error.get("loc", ())[1:]) in {("provider",), ("network",)}
         for error in exc.errors()
     ):
-        return _problem_response(request, 400, coverage_needs_a_network(app.url_path_for("providers")))
+        return _problem_response(
+            request, 400, coverage_needs_a_network(app.url_path_for("providers")), code="network-required"
+        )
     errors = jsonable_encoder(_writable(exc.errors()))
     return _problem_response(request, 422, _describe_validation_errors(errors), errors=errors)
 
@@ -595,7 +604,7 @@ def _dependency_missing_on_the_server(e: MissingDependencyError, what: str) -> H
             "This server lacks an optional dependency that the request needs. The request was valid; "
             "ask whoever runs this instance to install it."
         )
-    return ProblemError(501, detail, ProblemKind.DEPENDENCY_MISSING)
+    return ProblemError(501, detail, ProblemKind.DEPENDENCY_MISSING, code=failure_code(e))
 
 
 @app.exception_handler(MissingDependencyError)
@@ -634,6 +643,7 @@ def _credential_missing_on_the_server(e: CredentialMissingError, request: BaseMo
             "configured; otherwise ask whoever runs this instance."
         ),
         ProblemKind.CREDENTIAL_MISSING,
+        code=failure_code(e),
     )
 
 
@@ -659,6 +669,7 @@ def _credential_rejected_on_the_server(e: CredentialRejectedError, request: Base
             "otherwise ask whoever runs this instance."
         ),
         ProblemKind.CREDENTIAL_REJECTED,
+        code=failure_code(e),
     )
 
 
@@ -1397,7 +1408,7 @@ def server_settings(request: Annotated[SettingsRequest, Query()], http_request: 
             continue
         reported[endpoint] = _applied_settings(applied, options)
     if refused:
-        raise HTTPException(status_code=400, detail="\n".join(refused))
+        raise ProblemError(400, "\n".join(refused), code="invalid-option")
     content = ServerSettings.model_validate(reported)
     return Response(content=content.model_dump_json(), media_type="application/json")
 
@@ -1538,6 +1549,13 @@ def _declare_problem_schema(schema: dict[str, Any]) -> None:
                 "description": "`urn:wetterdienst:request:<id>`: the request this problem answers.",
             },
             "request_id": {"type": "string", "description": "The id of the request, also sent as `X-Request-ID`."},
+            "code": {
+                "type": "string",
+                "description": "The finer kind of the problem, stable: `invalid-parameter`, `reversed-time-interval`, "
+                "`location-out-of-range`, ... of a `request-refused`, `not-found` or the like. A client branches on it "
+                "where `type` is too coarse; the docs list every code. Absent from a problem that is a kind of its "
+                "own (`limit-exceeded`, `server-busy`, ...).",
+            },
             "errors": {
                 "type": "array",
                 "items": {"$ref": "#/components/schemas/ValidationError"},
@@ -1569,6 +1587,7 @@ def _declare_problem_schema(schema: dict[str, Any]) -> None:
                 "detail": "the interval in timestamp ends before it starts",
                 "instance": "urn:wetterdienst:request:4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
                 "request_id": "4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
+                "code": "reversed-time-interval",
             }
         ],
     }
@@ -1825,7 +1844,10 @@ def _resolve_listed_network(provider: str, network: str, what: str) -> type[Time
         raise _dependency_missing_on_the_server(e, f"{what} {provider}/{network}") from e
     except ApiNotFoundError as e:
         raise ProblemError(
-            404, f"Choose provider and network from {app.url_path_for('providers')}", ProblemKind.UNKNOWN_NETWORK
+            404,
+            f"Choose provider and network from {app.url_path_for('providers')}",
+            ProblemKind.UNKNOWN_NETWORK,
+            code=failure_code(e),
         ) from e
 
 
@@ -1950,7 +1972,7 @@ def coverage(
 
     # `provider=` is as good as none, as it is for the MCP tool and the command (GH-3996)
     if not provider or not network:
-        raise HTTPException(status_code=400, detail=coverage_needs_a_network(app.url_path_for("providers")))
+        raise ProblemError(400, coverage_needs_a_network(app.url_path_for("providers")), code="network-required")
 
     api = _resolve_listed_network(provider, network, "list the coverage of")
 
@@ -2043,9 +2065,8 @@ def providers(
     try:
         answer = get_providers(request.provider)
     except ApiNotFoundError as e:
-        raise HTTPException(
-            status_code=404,
-            detail=f"{e} Use {app.url_path_for('providers')} to list the providers.",
+        raise ProblemError(
+            404, f"{e} Use {app.url_path_for('providers')} to list the providers.", code=failure_code(e)
         ) from e
     compact = request.format == "compact"
     # the compact text says when it was made to the minute: that is what the entity tag leaves out
@@ -2163,7 +2184,7 @@ def _get_timeseries_api(provider: str, network: str, *, history: bool = False) -
     except ApiNotFoundError as e:
         msg = f"{e} Use {app.url_path_for('providers')} to discover available providers and networks."
         log.info(f"Refused a provider and network without an API for the request: {msg}")
-        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK) from e
+        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK, code=failure_code(e)) from e
     except NotImplementedError as e:
         # a network without station history: the server does not implement it, as `failure_status` says (GH-3065)
         raise _failure(e, _NoRequestModel(), "serve the station history") from e
@@ -2272,7 +2293,7 @@ def _is_streamed(request: ValuesRequest, http_request: Request) -> bool:
     """
     if request.format == "ndjson":
         if (refusal := ndjson_refusal(request)) is not None:
-            raise ProblemError(400, refusal)
+            raise ProblemError(400, refusal, code="ndjson-refused")
         return not is_tool_request(http_request.scope)
     return request.format == "csv" and not is_tool_request(http_request.scope)
 
@@ -2290,7 +2311,12 @@ def _stream_failure(request: BaseModel, what: str) -> Callable[[Exception], dict
     def fail(e: Exception) -> dict[str, Any]:
         error = _failure(e, request, what)
         return problem_body(
-            error.status_code, str(error.detail), kind_of(error), request_id, extra=getattr(error, "extra", None)
+            error.status_code,
+            str(error.detail),
+            kind_of(error),
+            request_id,
+            extra=getattr(error, "extra", None),
+            code=code_of(error),
         )
 
     return fail
@@ -2683,7 +2709,7 @@ def station_ids(
     except ApiNotFoundError as e:
         msg = f"{e} Use {app.url_path_for('providers')} to discover available providers and networks."
         log.info(f"Refused a provider and network that list no ids for the request: {msg}")
-        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK) from e
+        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK, code=failure_code(e)) from e
     except Exception as e:
         raise _failure(e, request, "find stations by id") from e
 
@@ -2747,7 +2773,7 @@ def issues(
     except ApiNotFoundError as e:
         msg = f"{e} Use {app.url_path_for('providers')} to discover available providers and networks."
         log.info(f"Refused a provider and network without an API for the request: {msg}")
-        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK) from e
+        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK, code=failure_code(e)) from e
 
     # outside the handler below, as for `/api/stations`
     settings = Settings()
@@ -3069,7 +3095,7 @@ def _request_options(
             # a field validator's ValueError comes with pydantic's prefix, which tells the caller nothing
             message = problem["msg"].removeprefix("Value error, ")
             lines.append(f"Invalid value for '{field}': {within}{message} (got {json.dumps(input_, default=str)})")
-        raise HTTPException(status_code=400, detail="\n".join(lines)) from e
+        raise ProblemError(400, "\n".join(lines), code="invalid-option") from e
 
 
 def _geo_options(
@@ -3142,7 +3168,7 @@ def _upstream_failure(e: UpstreamError, what: str) -> HTTPException:
     kind = {503: ProblemKind.UPSTREAM_UNREACHABLE, 504: ProblemKind.UPSTREAM_TIMEOUT}.get(
         status, ProblemKind.UPSTREAM_FAILED
     )
-    return ProblemError(status, detail, kind)
+    return ProblemError(status, detail, kind, code=failure_code(e))
 
 
 def _quota_exhausted(e: ProviderRateLimitError, what: str) -> HTTPException:
@@ -3160,6 +3186,7 @@ def _quota_exhausted(e: ProviderRateLimitError, what: str) -> HTTPException:
         f"{e.reason.rstrip('.')}. The request was valid.",
         ProblemKind.UPSTREAM_QUOTA_EXHAUSTED,
         headers={"Retry-After": str(e.retry_after or QUOTA_RETRY_AFTER_SECONDS)},
+        code=failure_code(e),
     )
 
 
@@ -3203,6 +3230,7 @@ def _configuration_missing_on_the_server(e: ConfigurationError, what: str) -> HT
         501,
         "This server is not configured to serve the request. The request was valid; ask whoever runs this instance.",
         ProblemKind.NOT_CONFIGURED,
+        code=failure_code(e),
     )
 
 
@@ -3213,7 +3241,9 @@ def _not_implemented(e: Exception, what: str) -> HTTPException:
     list: neither is the caller's mistake and neither is missing from the deployment, the server does not do it.
     """
     log.info(f"Failed to {what}: {e}")
-    return ProblemError(501, str(e) or "This server does not implement what the request asks for.")
+    return ProblemError(
+        501, str(e) or "This server does not implement what the request asks for.", code=failure_code(e)
+    )
 
 
 def _server_side_failure(e: Exception, request: BaseModel, what: str) -> HTTPException:
@@ -3255,7 +3285,7 @@ def _failure(e: Exception, request: BaseModel, what: str) -> HTTPException:
             return _unplaceable_format(detail, getattr(request, "format", None))
         if isinstance(e, RowSelectionError):
             return _unreadable_option(e, request)
-        return HTTPException(status_code=status, detail=detail)
+        return ProblemError(status, detail, code=failure_code(e))
     return _server_side_failure(e, request, what)
 
 
@@ -3269,7 +3299,9 @@ def _unplaceable_format(detail: str, fmt: str | None) -> ProblemError:
     entry: dict[str, Any] = {"type": "no_positions", "loc": ["query", "format"], "msg": detail}
     if fmt is not None:
         entry["input"] = fmt
-    return ProblemError(422, detail, ProblemKind.INVALID_PARAMETERS, extra={"errors": [entry]})
+    return ProblemError(
+        422, detail, ProblemKind.INVALID_PARAMETERS, extra={"errors": [entry]}, code="no-station-positions"
+    )
 
 
 def _unreadable_option(e: RowSelectionError, request: BaseModel) -> ProblemError:
@@ -3286,7 +3318,9 @@ def _unreadable_option(e: RowSelectionError, request: BaseModel) -> ProblemError
         "input": getattr(request, e.option, None),
         "ctx": {},
     }
-    return ProblemError(422, f"{e.option}: {e}", ProblemKind.INVALID_PARAMETERS, extra={"errors": [entry]})
+    return ProblemError(
+        422, f"{e.option}: {e}", ProblemKind.INVALID_PARAMETERS, extra={"errors": [entry]}, code=failure_code(e)
+    )
 
 
 def _values(
