@@ -79,8 +79,8 @@ LEFT_OUT = (
     ("the method of a measurement", r"_measurement_method$"),
     (
         (
-            "a running total since a date of the source's own (the water year's 1 October): the total of another "
-            "station is no total of the point, and no day's amount"
+            "a running total since a date of the source's own (the water year's 1 October), read by its differences: "
+            "a summary takes the next station's total where the nearest has a gap, so the series jumps between two"
         ),
         r"^precipitation_amount_water_year$",
     ),
