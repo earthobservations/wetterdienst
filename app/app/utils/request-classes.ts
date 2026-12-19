@@ -29,6 +29,7 @@ export const REQUEST_CLASSES: Readonly<Record<string, string>> = {
   'knmi/observation': 'wetterdienst.provider.knmi.observation.KnmiObservationRequest',
   'lhmt/observation': 'wetterdienst.provider.lhmt.observation.LhmtObservationRequest',
   'noaa/ghcn': 'wetterdienst.provider.noaa.ghcn.NoaaGhcnRequest',
+  'nrcs/snotel': 'wetterdienst.provider.nrcs.snotel.NrcsSnotelRequest',
   'rmi/observation': 'wetterdienst.provider.rmi.observation.RmiObservationRequest',
   'wsv/pegel': 'wetterdienst.provider.wsv.pegel.WsvPegelRequest',
   'ea/hydrology': 'wetterdienst.provider.ea.hydrology.EAHydrologyRequest',
