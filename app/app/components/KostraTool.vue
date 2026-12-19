@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PlaceMatch } from '#shared/utils/places'
 import type { NamedStation } from '~/composables/useStationNameSearch'
+import type { DataRequest } from '~/utils/data-request'
 import type { KostraQuantity, KostraVersion } from '~/utils/kostra'
 import type { Point } from '~/utils/map-tool'
 import { defineAsyncComponent } from 'vue'
@@ -9,17 +10,19 @@ import KostraTable from '~/components/KostraTable.vue'
 import MapStationsNotLoaded from '~/components/MapStationsNotLoaded.vue'
 import PlaceField from '~/components/PlaceField.vue'
 import ProviderCredit from '~/components/ProviderCredit.vue'
+import SavePlace from '~/components/SavePlace.vue'
 import SegmentedControl from '~/components/SegmentedControl.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
-import { KOSTRA_CURRENT_VERSION, KOSTRA_UNITS, KOSTRA_VERSIONS, linkPoint, linkVersion, pointText, queryOfPoint, queryOfVersion } from '~/utils/kostra'
+import { KOSTRA_CURRENT_VERSION, KOSTRA_UNITS, KOSTRA_VERSIONS, kostraQuery, linkPoint, linkVersion, pointText, queryOfPoint, queryOfVersion } from '~/utils/kostra'
+import { draftOfTown } from '~/utils/saved-places'
 
 // The Heavy-rainfall tool (GH-4500): DWD's design rainfall (KOSTRA-DWD) of a point in Germany, the rain of a duration that comes
 // back every N years, which drains and retention basins are sized with. The point is chosen by a place's name or the name of a DWD precipitation
 // station (`PlaceField` with its `stations` group, GH-4663: the stations answer where the search of places does not), "Use my
 // location" (`UseMyLocation`, rounded to about 1 km in the browser) or a click on the small map. A searched or clicked point is kept in the link
 // (`?lat=&lon=`), so that the page can be shared: a link, the back button and those two ways of choosing go through it. The position is the
-// exception: it is kept in the memory of the page and never in the link (`ownPoint`), and the link has it only from "Copy link to this point".
+// exception: it is kept in the memory of the page and never in the link (`ownPoint`), and the link has it only from the Share control of the page (GH-4786).
 //
 // What the page shows is the table of the cell of DWD's grid that holds the point: the durations (5 minutes to 7 days) by 9 return periods
 // (1 to 100 years), as the depth in mm or the intensity in l/(s·ha) with DWD's uncertainty of each value, one depth-duration curve for each
@@ -49,7 +52,7 @@ const StationMap = defineAsyncComponent({
 const linked = computed(() => linkPoint(route.query))
 /**
  * The position from "Use my location": kept in the memory of this page only and never written to the link (the reader's own place is not put into an
- * address that is copied, bookmarked and kept in a history; a link to it is made by "Copy link to this point", on the reader's press). A reload is without it.
+ * address that is copied, bookmarked and kept in a history; a link to it is made by Share, on the reader's press). A reload is without it.
  */
 const ownPoint = ref<Point | null>(null)
 /** The point the page is about: the link's where it has one, else the position's */
@@ -72,6 +75,9 @@ const versionOptions = computed(() => KOSTRA_VERSIONS.map(value => ({
 type Source = 'link' | 'place' | 'station' | 'map' | 'position'
 const source = ref<Source>('link')
 const placeName = ref('')
+/** The place and the station that were chosen, as the search gave them: what the Save control keeps (GH-4793) */
+const placeFound = ref<PlaceMatch | null>(null)
+const stationFound = ref<NamedStation | null>(null)
 /** The DWD station that was chosen, for what the panel says of the point: its name and number */
 const stationChosen = ref<{ name: string, id: string } | null>(null)
 const positionStatus = ref('')
@@ -88,14 +94,23 @@ function moveTo(at: Point, zoom = VIEW_ZOOM) {
   goTo.value = { latitude: at.latitude, longitude: at.longitude, count: ++moves, zoom }
 }
 
+/** The point of the link that `setPoint` wrote last, as the link holds it: a point of the link that is another one was not chosen here */
+let chosenAt: Point | null = null
+
 function setPoint(at: Point, from: Source) {
   source.value = from
+  const written = queryOfPoint(at)
+  chosenAt = { latitude: Number(written.lat), longitude: Number(written.lon) }
   if (from !== 'position')
     positionStatus.value = ''
-  if (from !== 'place')
+  if (from !== 'place') {
     placeName.value = ''
-  if (from !== 'station')
+    placeFound.value = null
+  }
+  if (from !== 'station') {
     stationChosen.value = null
+    stationFound.value = null
+  }
   // replaced, not pushed: each point is not a page of the history, and the link always holds the one in view
   if (from === 'position') {
     // the position is in this page's memory and out of the link: a point the link held before is taken out of it
@@ -127,18 +142,30 @@ watch(linked, (now) => {
     source.value = 'link'
     positionStatus.value = ''
   }
+  // a point that is not the one this page wrote for the place, the station or the click (a link opened in the page) is a point of the link: it has no name, and the
+  // panel and the Save control do not keep naming what was chosen before it (GH-4793)
+  const wrote = chosenAt
+  if (source.value !== 'link' && wrote && (now.latitude !== wrote.latitude || now.longitude !== wrote.longitude)) {
+    source.value = 'link'
+    placeName.value = ''
+    placeFound.value = null
+    stationChosen.value = null
+    stationFound.value = null
+  }
 })
 
 function onPlace(place: PlaceMatch) {
   const at = { latitude: place.latitude, longitude: place.longitude }
   setPoint(at, 'place')
   placeName.value = [place.name, place.region].filter(Boolean).join(', ')
+  placeFound.value = place
   moveTo(at)
 }
 function onStation(station: NamedStation) {
   const at = { latitude: station.latitude, longitude: station.longitude }
   setPoint(at, 'station')
   stationChosen.value = { name: [station.name ?? station.station_id, station.region].filter(Boolean).join(', '), id: station.station_id }
+  stationFound.value = station
   moveTo(at)
 }
 function onPosition(at: Point) {
@@ -163,26 +190,29 @@ const kostra = useKostra(point, version)
 
 // ---- the link to the point, on a press --------------------------------------------------------------------------------
 
-/** What was told of the last press of "Copy link to this point": a status, polite, and gone with the next point */
-const linkStatus = ref('')
-async function copyLink() {
-  const at = point.value
-  if (!at)
-    return
-  // the address of this page with the point, written only here, to the clipboard, on the reader's press
-  const href = `${window.location.origin}${router.resolve({ path: route.path, query: { ...route.query, ...queryOfPoint(at) } }).href}`
-  try {
-    await navigator.clipboard.writeText(href)
-    linkStatus.value = t('kostra.linkCopied')
-  }
-  catch {
-    linkStatus.value = t('kostra.linkNotCopied')
-  }
-}
-watch(() => point.value ? `${point.value.latitude},${point.value.longitude}` : null, () => {
-  linkStatus.value = ''
+// The Share control of the page (GH-4786) copies the address with the point: the position of "Use my location" is written into a link on the reader's press
+// of Share alone, never into the address that is bookmarked and kept in a history, and the control says so where the point is the reader's own position
+provideShareAddition({
+  query: () => point.value ? queryOfPoint(point.value) : {},
+  ownPosition: () => linked.value === null && ownPoint.value !== null,
 })
+// "Get this data" (GH-4801): where there is a table, the request it is the answer to
+const dataRequest = computed<DataRequest | null>(() => point.value && kostra.status.value === 'success' ? { operation: 'kostra', query: kostraQuery(point.value, version.value) } : null)
 const table = computed(() => kostra.table.value)
+
+/**
+ * What the Save control keeps (GH-4793): the place or the station that named the point, as a place. A point that was clicked on the map, one that a link
+ * brought and the reader's own position have no name of their own, and the position is never an entry: nothing is offered for them.
+ */
+const saveDraft = computed(() => {
+  if (source.value === 'place' && placeFound.value)
+    return draftOfTown(placeFound.value)
+  // a precipitation station (`daily/more_precip`) need not have the climate summary that Ask the weather reads, so it is kept as a place by its position, never
+  // as a station of the network: the other tools then find the nearest station of their own
+  if (source.value === 'station' && stationFound.value)
+    return draftOfTown({ name: stationFound.value.name ?? stationFound.value.station_id, region: stationFound.value.region ?? null, latitude: stationFound.value.latitude, longitude: stationFound.value.longitude })
+  return null
+})
 const corners = computed(() => table.value?.cell.corners ?? null)
 const status = computed(() => kostra.status.value)
 
@@ -237,12 +267,9 @@ const pointSummary = computed(() => {
         <p v-if="point" class="kostra-point" role="status" data-testid="kostra-point">
           <span class="font-semibold">{{ t('kostra.pointLabel') }}{{ t('common.colon') }}</span> {{ pointSummary }}
         </p>
-        <div v-if="point" class="flex flex-col items-start gap-1.5">
-          <UButton type="button" color="neutral" variant="outline" size="sm" icon="i-ph-link" :label="t('kostra.copyLink')" data-testid="kostra-copy-link" @click="copyLink" />
-          <p class="kostra-note empty:sr-only" role="status" data-testid="kostra-link-status">
-            {{ linkStatus }}
-          </p>
-        </div>
+        <SavePlace v-if="point" :draft="saveDraft" class="self-start" />
+        <!-- the request of the table on screen (GH-4801): its point and version, which the table is the answer to -->
+        <GetDataButton v-if="dataRequest" :request="dataRequest" size="sm" class="self-start" />
       </section>
 
       <div class="kostra-map-stage" data-testid="kostra-stage-map">

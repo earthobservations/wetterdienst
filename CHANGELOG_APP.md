@@ -18,6 +18,13 @@ Types of changes:
 
 ### Added
 
+- `[Share]` Forecast, Explorer, Climate stripes, History, Map, Heavy rainfall and Compare have a
+  **Share** button in the head of the page, beside About where there is one (an icon in the row
+  of the title on a phone): it copies the link of the view as the address holds it, opens the
+  device's share sheet where there is one, and where the tool has a picture of the view
+  (`/meteogram.svg`, `/stripes.svg`, `/warnings.svg`) copies its address once the picture is on
+  the screen. It replaces "Copy link to this point" of the Heavy rainfall and "Copy link" of the
+  Compare, and says when the link holds your own position. (GH-4786)
 - `[Compare]` A page of its own, `/compare` (no header tab; found in the search, linked from the
   Explorer's "Open in Compare", the map's station panel and the stripes): two DWD stations, or two
   places that stand for the closest station within 50 km with 20 years of the chosen years. A
@@ -33,13 +40,43 @@ Types of changes:
   share is listed once, with both names. (GH-4711)
 - `[Search engines]` The JSON-LD of the home page lists the earthobservations organisation's
   LinkedIn page as the `sameAs` of its `Organization` (GH-4667)
+- `[Places]` A **Save place** button (a star with a word) stands beside the name of what a tool
+  shows: Ask the weather's place, the forecast's place or station, the climate stripes' station,
+  the comparison's sides, the map's station panel and Heavy rainfall's searched place or station.
+  One press keeps it, the next takes it out, each with **Undo**, which puts the list back as it
+  was (order and default too). A place you keep already (a saved town's nearest station, the same
+  site under another network's number) says "Saved", not a second entry; a full list leads to
+  "Manage". The app's start place (Kiel-Holtenau) and the station of your own position are never
+  offered (GH-4793)
+- `[Explorer, History, Climate stripes, Heavy rainfall]` **Get this data** beside what a tool
+  shows (the Explorer's downloads, the history's results, the stripes of DWD's stations, the
+  point of the Heavy rainfall): a dialog with the request as a link, `curl`, Python, a command of
+  the command line and a citation (the provider's own credit line, the licence, the version of
+  wetterdienst and the day, as text and BibTeX). The dialog is loaded when the button is first
+  pressed and asks for nothing on a page's load. (GH-4801)
 
 ### Changed
 
+- **Breaking**: `[Backend]` The app reads `GET /api/coverage` and `GET /api/glossary` as the
+  envelope the backend now answers them in, `{"metadata": ..., "resolutions": ...}` and
+  `{"metadata": ..., "parameters": [...]}` (the Explorer, Map, Provider, History and Query pages,
+  "Ask the weather", the glossary, the search and the checks of the API page), and takes no other
+  answer for them: it needs a backend of that release. Release the app with the backend, as a
+  pair: an older backend answers the bare object and list, which the app reports as an answer
+  that is not the endpoint's (GH-4890)
+- **Breaking**: the app reads the unit of a parameter from `unit_symbol` of the backend's
+  `metadata.parameters` (`unit` is now the unit's name, `unit_type` replaces `quantity`) and the
+  radar legend's unit from `unit_symbol`, so it needs the backend of this release; the backend
+  before it answers `unit` as the symbol and the app would show a name, or nothing, for it. Release
+  the two together (GH-4893)
 - `[Glossary]` The label of `error_absolute_pressure_air_sea_level` ("Air pressure (sea level),
   absolute error") replaces that of `error_absolute_pressure_air_site` (DWD MOSMIX `e_ppp`), in all
   eleven languages (GH-4772). Needs the backend that serves the new name: release the backend
   first. The Low German and Luxembourgish labels are not reviewed by a native speaker
+- `[Places]` The dropdown of saved places only chooses and manages: it has no item to save a
+  place (the explorer's and the history's station search, which show several stations, have no
+  Save button yet) and is not there while nothing is saved. Removing a place in the manage panel
+  offers **Undo** in place of deleting at once (GH-4793)
 - `[Language]` Every language has its own address: English has none (`/about`), the other ten are
   prefixed (`/de/about`, `/fr/about`, `/de-hh/about`). Every page names its versions in the other
   languages (`hreflang`, English as `x-default`) and is its own canonical, and the sitemap lists

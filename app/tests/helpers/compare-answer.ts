@@ -86,7 +86,7 @@ export function statisticsAnswer(stations: string[], options: StatisticsOptions)
       }
     }
     const unit = measure.id.startsWith('temperature') ? '°C' : measure.id === 'precipitation' ? 'mm' : measure.id === 'sunshine' ? 'h' : '-'
-    return { station_id: id, name, resolution: 'monthly', dataset: measure.dataset, parameter: measure.parameter, unit, groups }
+    return { station_id: id, name, resolution: 'monthly', dataset: measure.dataset, parameter: measure.parameter, unit: 'unit', unit_symbol: unit, groups }
   }))
   return {
     metadata: {

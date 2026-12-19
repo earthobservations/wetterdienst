@@ -39,6 +39,7 @@ from wetterdienst.model.result import (
     StationsFilter,
     StationsResult,
     SummarizedValuesResult,
+    Timestamp,
     _License,
     _metadata_of,
     _Producer,
@@ -46,7 +47,7 @@ from wetterdienst.model.result import (
     describe_producer,
     describe_provider,
 )
-from wetterdienst.model.unit import UnitConverter
+from wetterdienst.model.unit import Unit, UnitConverter
 from wetterdienst.util.datetime import format_timestamp
 from wetterdienst.util.response_warnings import (
     ANSWER_TRUNCATED,
@@ -120,8 +121,8 @@ class ResolvedRequest(BaseModel):
         description="Every parameter read, as `resolution/dataset/parameter`: `daily/kl` is the list it means.",
     )
     periods: list[str] = Field(description="The periods read, oldest first.")
-    start: str | None = Field(description="Start of the window applied, in UTC; null for no window.")
-    end: str | None = Field(description="End of the window applied, in UTC; null for no window.")
+    start: Timestamp | None = Field(description="Start of the window applied, in UTC; null for no window.")
+    end: Timestamp | None = Field(description="End of the window applied, in UTC; null for no window.")
     stations: StationsSelected | None = Field(
         description="The stations the answer is about; null for one that is not about stations, the warnings of "
         "`dwd/alerts` and the cells of `dwd/storm_cells`.",
@@ -198,11 +199,12 @@ class ParameterInfo(BaseModel):
     name: str = Field(description="The canonical name.")
     name_original: str = Field(description="The name the source gives it.")
     description: str | None
-    quantity: str = Field(description="What is measured, which `unit_targets` chooses a unit for.")
+    unit_type: str = Field(description="What is measured, which `unit_targets` chooses a unit for.")
     unit: str = Field(
-        description="The symbol of the unit of the values: the target of the quantity where `convert_units` is "
-        "on, else the unit the source publishes.",
+        description="The name of the unit of the values (`degree_celsius`), as `unit_targets` takes it: the target of "
+        "the `unit_type` where `convert_units` is on, else the unit the source publishes.",
     )
+    unit_symbol: str = Field(description="The symbol of that unit (`°C`).")
     aggregation: Aggregation | None = Field(
         description="What the value is relative to its interval: the name's, else the provider's declaration "
         "where the source states it (`mean`, `max`, `sum`, ...; `instant` is a single reading). Null: not "
@@ -281,12 +283,95 @@ class CatalogueMetadata(BaseModel):
 
     api_version: str
     schema_version: str
-    retrieved_at: str = Field(description="When this answer was made, in UTC.")
+    retrieved_at: Timestamp = Field(description="When this answer was made, in UTC.")
     producer: _Producer
     counts: CatalogueCounts
     warnings: list[ResponseWarning] = Field(
         description="What the answer is missing but did not fail on, each with a stable `code` and a `message`: a "
         "network that cannot be imported on this server is left out and told here.",
+    )
+
+
+class CoverageRequestResolved(BaseModel):
+    """What `coverage` was asked: the network, and the filters that narrowed it (null where none was given)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str
+    network: str
+    resolutions: list[str] | None = Field(description="Only these resolutions were asked for; null for every one.")
+    datasets: list[str] | None = Field(description="Only these datasets were asked for; null for every one.")
+
+
+class CoverageCounts(BaseModel):
+    """How much a `coverage` answer holds."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    resolutions: int = Field(description="The resolutions of the answer that have a dataset.")
+    datasets: int
+    parameters: int
+
+
+class CoverageMetadata(BaseModel):
+    """The `metadata` block of the answer of `coverage` (`{"metadata": ..., "resolutions": ...}`, GH-4890).
+
+    The members the block of every answer has that need no provider's data: the versions, the time, the producer, the
+    network that was asked about, what the answer counts and the warnings. The terms of the provider are `providers`'.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    api_version: str
+    schema_version: str
+    retrieved_at: Timestamp = Field(description="When this answer was made, in UTC.")
+    producer: _Producer
+    request: CoverageRequestResolved
+    counts: CoverageCounts
+    warnings: list[ResponseWarning] = Field(
+        description="What the answer is missing but did not fail on, each with a stable `code` and a `message`: the "
+        "note of a tool's answer cut to the budget (`answer-truncated`), a renamed name that was used.",
+    )
+
+
+class GlossaryRequestResolved(BaseModel):
+    """What `glossary` was asked: the filters (null where none was given)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    parameter: str | None = Field(description="Only the names that hold this text; null for every one.")
+    unit_type: str | None = Field(description="Only this quantity; null for every one.")
+    limit: int | None = Field(description="At most this many entries; null for no limit.")
+
+
+class GlossaryCounts(BaseModel):
+    """How much a `glossary` answer holds."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    parameters: int = Field(description="The entries of the answer.")
+
+
+class GlossaryMetadata(BaseModel):
+    """The `metadata` block of the answer of `glossary` (`{"metadata": ..., "parameters": [...]}`, GH-4890).
+
+    The versions, the time, the producer, what was asked, how many entries there are and the warnings: a renamed
+    parameter that was searched by its old name is told here (`deprecated-parameter`), which a bare list had no place
+    for.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    api_version: str
+    schema_version: str
+    retrieved_at: Timestamp = Field(description="When this answer was made, in UTC.")
+    producer: _Producer
+    request: GlossaryRequestResolved
+    counts: GlossaryCounts
+    warnings: list[ResponseWarning] = Field(
+        description="What the answer is missing but did not fail on, each with a stable `code` and a `message`: the "
+        "note of a tool's answer cut to the budget (`answer-truncated`), a renamed name that was used "
+        "(`deprecated-parameter`).",
     )
 
 
@@ -394,7 +479,7 @@ class StationIdsMetadata(BaseModel):
 
     api_version: str
     schema_version: str
-    retrieved_at: str = Field(description="When this answer was made, in UTC.")
+    retrieved_at: Timestamp = Field(description="When this answer was made, in UTC.")
     producer: _Producer
     processing_note: str = Field(
         description="What wetterdienst did to the data: the stations were taken from each provider's station list, "
@@ -436,8 +521,8 @@ class SearchWindow(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    start: str | None = Field(description="Start of the window; null where the request has none.")
-    end: str | None = Field(description="End of the window; null where the request has none.")
+    start: Timestamp | None = Field(description="Start of the window; null where the request has none.")
+    end: Timestamp | None = Field(description="End of the window; null where the request has none.")
 
 
 class SearchTotals(BaseModel):
@@ -479,11 +564,13 @@ class SearchedSeries(BaseModel):
     resolution: str
     dataset: str
     parameter: str = Field(description="The name the answer's rows have.")
-    first: str | None = Field(
+    first_timestamp: Timestamp | None = Field(
         description="The timestamp of the first value searched, in UTC; null where none. The series is searched from "
         "here, whatever the station's record or the window say.",
     )
-    last: str | None = Field(description="The timestamp of the last value searched, in UTC; null where none.")
+    last_timestamp: Timestamp | None = Field(
+        description="The timestamp of the last value searched, in UTC; null where none."
+    )
     searched: int = Field(
         description="The values searched: readings with a value, after the plausibility rules and the conversion of "
         "units, within the window.",
@@ -607,8 +694,8 @@ class ResponseMetadata(BaseModel):
 
     api_version: str
     schema_version: str
-    retrieved_at: str = Field(description="When this answer was made, in UTC.")
-    data_updated_at: str | None = Field(
+    retrieved_at: Timestamp = Field(description="When this answer was made, in UTC.")
+    data_updated_at: Timestamp | None = Field(
         description="When the source says the data of this answer was last updated, in UTC: the newest such date "
         "over what the answer was read from (a file without a date adds none), as the source states it, and "
         "not the time the answer was made (`retrieved_at`). Null where the source states none or the library does not "
@@ -677,11 +764,11 @@ class StatisticsMetadata(ResponseMetadata):
 _HEAVY = {"parameters", "quality"}
 
 
-def _unit_symbol(parameter: ParameterModel, options: Options, converter: UnitConverter) -> str:
-    """Give the symbol the values of a parameter are in: the target unit, or the source's where nothing is converted."""
+def _unit_of(parameter: ParameterModel, options: Options, converter: UnitConverter) -> Unit:
+    """Give the unit the values of a parameter are in: the target unit, or the source's where nothing is converted."""
     if options.convert_units:
-        return converter.targets[parameter.unit_type].symbol
-    return converter.get_unit(parameter.unit, parameter.unit_type).symbol
+        return converter.targets[parameter.unit_type]
+    return converter.get_unit(parameter.unit, parameter.unit_type)
 
 
 def _retrieved_at() -> str:
@@ -760,12 +847,15 @@ def result_metadata(
     heavy: bool,
     rows: int | None = None,
     matched: bool = False,
+    warnings: Sequence[ResponseWarning] | None = None,
 ) -> ResponseMetadata:
     """Build the block of an answer made from `result` when the request does not name the provider and network.
 
     `response_metadata` is this for the requests that name them. `matched` adds `counts.stations_matched`, for the
     answer that lists the stations of a `StationsResult`: the stations the selection found, which are more than the
-    ones in `result.df` where a `rank` or the budget of a tool's answer cut them (GH-4472).
+    ones in `result.df` where a `rank` or the budget of a tool's answer cut them (GH-4472). `warnings` are the
+    answer's, the record of the request being served where none are given (a library call gives its result's,
+    GH-4895).
     """
     stations = result if isinstance(result, StationsResult) else result.stations
     ids = listed_stations(result)
@@ -798,7 +888,7 @@ def result_metadata(
             rows=result.df.height if rows is None else rows,
         ),
         crs=Crs(),
-        warnings=recorded_warnings(),
+        warnings=recorded_warnings() if warnings is None else list(warnings),
     )
     if isinstance(result, InterpolatedValuesResult | SummarizedValuesResult):
         block = _with_elevation(block, result)
@@ -835,24 +925,33 @@ def parameter_infos(stations: StationsResult) -> list[ParameterInfo]:
     options = stations.options
     converter = UnitConverter()
     converter.update_targets(options.unit_targets)
-    return [
-        ParameterInfo(
-            resolution=p.dataset.resolution.name,
-            dataset=p.dataset.name,
-            name=p.name,
-            name_original=p.name_original,
-            description=p.description,
-            quantity=p.unit_type,
-            unit=_unit_symbol(p, options, converter),
-            aggregation=p.effective_aggregation,
-            timestamp_position=p.effective_timestamp_position,
+    infos = []
+    for p in stations.parameters:
+        unit = _unit_of(p, options, converter)
+        infos.append(
+            ParameterInfo(
+                resolution=p.dataset.resolution.name,
+                dataset=p.dataset.name,
+                name=p.name,
+                name_original=p.name_original,
+                description=p.description,
+                unit_type=p.unit_type,
+                unit=unit.name,
+                unit_symbol=unit.symbol,
+                aggregation=p.effective_aggregation,
+                timestamp_position=p.effective_timestamp_position,
+            )
         )
-        for p in stations.parameters
-    ]
+    return infos
 
 
-def statistics_metadata(result: StatisticsResult, *, provider: str, network: str) -> StatisticsMetadata:
-    """Build the block of the answer of `statistics` (`/api/statistics`): that of `values` and the groups' search."""
+def statistics_metadata(
+    result: StatisticsResult, *, provider: str, network: str, warnings: Sequence[ResponseWarning] | None = None
+) -> StatisticsMetadata:
+    """Build the block of the answer of `statistics` (`/api/statistics`): that of `values` and the groups' search.
+
+    `warnings` are the answer's, the record of the request being served where none are given (GH-4895).
+    """
     from wetterdienst.model.processing_note import STATISTICS_NOTE  # noqa: PLC0415
 
     stations = result.stations
@@ -880,7 +979,7 @@ def statistics_metadata(result: StatisticsResult, *, provider: str, network: str
         ),
         counts=Counts(stations=len(ids), rows=search.totals.groups_returned),
         crs=Crs(),
-        warnings=recorded_warnings(),
+        warnings=recorded_warnings() if warnings is None else list(warnings),
         search=search,
     )
 
@@ -895,6 +994,71 @@ def catalogue_metadata(*, providers: int, networks: int, parameters: int) -> Cat
         counts=CatalogueCounts(providers=providers, networks=networks, parameters=parameters),
         warnings=recorded_warnings(),
     )
+
+
+def coverage_answer(
+    coverage: Mapping[str, Any],
+    *,
+    provider: str,
+    network: str,
+    resolutions: Sequence[str] | None = None,
+    datasets: Sequence[str] | None = None,
+    note: str | None = None,
+) -> dict[str, Any]:
+    """Write the answer of `coverage` as the JSON has it: `{"metadata": {...}, "resolutions": {...}}` (GH-4890).
+
+    `coverage` is what `TimeseriesRequest.discover()` returns, keyed by resolution; the block says which network it is
+    of, what was asked, how much there is and the warnings recorded for the request. `note` is the note of a tool's
+    answer cut to the budget (`fit_coverage`), which is the `answer-truncated` warning of the block: the answer has no
+    other place for text, and no resolution's `description` is bent to carry it any more.
+    """
+    warnings = [*recorded_warnings(), *([ResponseWarning(code=ANSWER_TRUNCATED, message=note)] if note else [])]
+    bodies = list(coverage.values())
+    metadata = CoverageMetadata(
+        api_version=API_VERSION,
+        schema_version=SCHEMA_VERSION,
+        retrieved_at=_retrieved_at(),
+        producer=describe_producer(),
+        request=CoverageRequestResolved(
+            provider=provider.strip().lower(),
+            network=network.strip().lower(),
+            resolutions=list(resolutions) if resolutions else None,
+            datasets=list(datasets) if datasets else None,
+        ),
+        counts=CoverageCounts(
+            resolutions=sum(1 for body in bodies if body["datasets"]),
+            datasets=sum(len(body["datasets"]) for body in bodies),
+            parameters=sum(len(dataset["parameters"]) for body in bodies for dataset in body["datasets"].values()),
+        ),
+        warnings=warnings,
+    )
+    return {"metadata": metadata.model_dump(mode="json"), "resolutions": coverage}
+
+
+def glossary_answer(
+    entries: Sequence[Mapping[str, Any]],
+    *,
+    parameter: str | None = None,
+    unit_type: str | None = None,
+    limit: int | None = None,
+    warnings: Sequence[Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Write the answer of `glossary` as the JSON has it: `{"metadata": {...}, "parameters": [...]}` (GH-4890).
+
+    `warnings` are those of the request (`recorded_warnings()` where none are given), a renamed name that was searched
+    by its old name (`deprecated-parameter`) and the note of a tool's answer cut to the budget (`answer-truncated`,
+    `fit_glossary`), which the bare list this answer was had no place for.
+    """
+    metadata = GlossaryMetadata(
+        api_version=API_VERSION,
+        schema_version=SCHEMA_VERSION,
+        retrieved_at=_retrieved_at(),
+        producer=describe_producer(),
+        request=GlossaryRequestResolved(parameter=parameter, unit_type=unit_type, limit=limit),
+        counts=GlossaryCounts(parameters=len(entries)),
+        warnings=cast("list[ResponseWarning]", list(recorded_warnings() if warnings is None else warnings)),
+    )
+    return {"metadata": metadata.model_dump(mode="json"), "parameters": list(entries)}
 
 
 def _provider_terms(api: object) -> _ProviderTerms:
@@ -1242,8 +1406,11 @@ def _note_headers(metadata: ResponseMetadata, *, for_tool: bool, has_block: bool
     return headers
 
 
-def catalogue_headers(metadata: CatalogueMetadata) -> Mapping[str, str]:
-    """Give the headers that say the same as the block of an answer about the library, for a client that reads none."""
+def catalogue_headers(metadata: CatalogueMetadata | CoverageMetadata | GlossaryMetadata) -> Mapping[str, str]:
+    """Give the headers that say the same as the block of an answer about the library, for a client that reads none.
+
+    The listing of the providers, the coverage of a network and the glossary have a block of this kind (GH-4890).
+    """
     headers = {
         "X-Wetterdienst-API-Version": metadata.api_version,
         "X-Wetterdienst-Schema-Version": metadata.schema_version,

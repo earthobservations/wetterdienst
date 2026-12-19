@@ -20,6 +20,7 @@ from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
 from tests.compact_reader import coverage, parse
+from tests.ui.envelope import without_time
 from tests.ui.test_restapi import _values_result_of_shape
 from wetterdienst import Wetterdienst
 from wetterdienst.metadata.parameter_table import AGGREGATION_DEFINITIONS, PARAMETER_TABLE, Aggregation
@@ -61,7 +62,7 @@ def client() -> TestClient:
 
 
 def _parameter(answer: dict[str, Any], resolution: str, dataset: str, name: str) -> dict[str, Any]:
-    return next(p for p in answer[resolution]["datasets"][dataset]["parameters"] if p["name"] == name)
+    return next(p for p in answer["resolutions"][resolution]["datasets"][dataset]["parameters"] if p["name"] == name)
 
 
 def _timeseries_networks() -> Iterator[type[TimeseriesRequest]]:
@@ -124,7 +125,7 @@ def test_every_parameter_of_every_network_has_both_members_in_their_sets() -> No
 def test_coverage_follows_the_model() -> None:
     """Give the effective value of the model: the provider's declaration, else the name's; own, else the dataset's."""
     for api in _timeseries_networks():
-        described = api.discover()
+        described = {"resolutions": api.discover()}
         for resolution in api.metadata:
             for dataset in resolution:
                 for parameter in dataset:
@@ -155,7 +156,7 @@ def test_the_dataset_position_is_the_one_of_a_parameter_without_its_own() -> Non
 
 def test_glossary_has_the_canonical_aggregation_and_no_position(client: TestClient) -> None:
     """The value of the name, `null` for a plain name; the glossary knows no dataset and so no position."""
-    entries = client.get("/api/glossary", params={"parameter": "temperature_air"}).json()
+    entries = client.get("/api/glossary", params={"parameter": "temperature_air"}).json()["parameters"]
     by_name = {entry["name"]: entry for entry in entries}
     assert by_name["temperature_air_max_2m"]["aggregation"] == "max"
     assert by_name["temperature_air_max_2m_mean"]["aggregation"] == "mean_of_max"
@@ -222,7 +223,7 @@ def test_the_members_are_the_closed_sets_of_the_model() -> None:
     assert set(TIMESTAMP_POSITION_DEFINITIONS) == POSITIONS
     assert {
         "instant", "mean", "max", "min", "sum", "count", "mean_of_max", "mean_of_min", "probability",
-        "occurrence", "date", "change", "uncertainty", "code", "at_max",
+        "occurrence", "date", "change", "uncertainty", "code", "at_max", "quantile", "median", "std",
     } == AGGREGATIONS  # fmt: skip
     assert {"instant", "start", "end", "middle"} == POSITIONS
 
@@ -277,11 +278,11 @@ def test_coverage_is_the_same_on_rest_the_command_line_and_mcp(client: TestClien
         cli, ["coverage", "--provider=dmi", "--network=observation", "--resolutions=hourly", "--datasets=data"]
     )
     assert run.exit_code == 0, run.output
-    assert json.loads(run.output) == rest
+    assert without_time(json.loads(run.output)) == without_time(rest)
     # the tool answers the compact text where a call gives no `format` (GH-4513): the same parameters, the two members
     # included, read back by a reader of its own; `format=json` is the JSON
-    assert _mcp("coverage", {**arguments, "format": "json"}) == {"result": rest}
-    assert coverage(parse(_mcp("coverage", arguments)["result"]))["coverage"] == rest
+    assert without_time(_mcp("coverage", {**arguments, "format": "json"})["result"]) == without_time(rest)
+    assert coverage(parse(_mcp("coverage", arguments)["result"]))["coverage"] == rest["resolutions"]
     assert _parameter(rest, "hourly", "data", "cloud_cover_total")["aggregation"] == "instant"
 
 
@@ -290,10 +291,12 @@ def test_glossary_is_the_same_on_rest_the_command_line_and_mcp(client: TestClien
     rest = client.get("/api/glossary", params={"parameter": "wind_direction_gust"}).json()
     run = CliRunner().invoke(cli, ["glossary", "--parameter=wind_direction_gust"])
     assert run.exit_code == 0, run.output
-    assert json.loads(run.output) == rest
+    assert without_time(json.loads(run.output)) == without_time(rest)
     # the tool's default is the compact text (GH-4622), held in `tests/ui/test_compact_glossary.py`: json is asked for
-    assert _mcp("glossary", {"parameter": "wind_direction_gust", "format": "json"}) == {"result": rest}
-    assert {entry["aggregation"] for entry in rest} >= {"at_max"}
+    assert without_time(_mcp("glossary", {"parameter": "wind_direction_gust", "format": "json"})["result"]) == (
+        without_time(rest)
+    )
+    assert {entry["aggregation"] for entry in rest["parameters"]} >= {"at_max"}
 
 
 def test_the_routes_say_what_the_members_are(client: TestClient) -> None:

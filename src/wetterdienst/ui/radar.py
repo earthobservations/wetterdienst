@@ -13,8 +13,9 @@ from typing import TYPE_CHECKING, Literal
 
 from typing_extensions import TypedDict
 
+from wetterdienst.model.result import Timestamp  # noqa: TC001, needed at runtime by FastAPI
 from wetterdienst.provider.dwd.radar.frames import format_instant
-from wetterdienst.provider.dwd.radar.rv import RAIN_CLASSES, RATE_UNIT, STEP_MINUTES
+from wetterdienst.provider.dwd.radar.rv import RAIN_CLASSES, RATE_UNIT, RATE_UNIT_SYMBOL, STEP_MINUTES
 from wetterdienst.ui.response_metadata import ResponseMetadata, metadata_to_dict, radar_metadata
 from wetterdienst.util.json_util import dumps_json
 
@@ -55,7 +56,9 @@ class RadarLegendClass(TypedDict):
 class RadarLegend(TypedDict):
     """The legend of the colours of the frames, lightest (lowest rate) first."""
 
+    #: the name of the unit of the rates (`millimeter_per_hour`) and its symbol (`mm/h`)
     unit: str
+    unit_symbol: str
     #: what is left transparent: a rate under it, and no data
     transparent_below: float
     classes: list[RadarLegendClass]
@@ -68,16 +71,18 @@ class RadarProduct(TypedDict):
     name: str
     #: the minutes between two frames
     step_minutes: int
+    #: the name of the unit of the rates (`millimeter_per_hour`) and its symbol (`mm/h`)
     unit: str
+    unit_symbol: str
 
 
 class RadarFrameEntry(TypedDict):
     """A frame: when it is valid, which run it is read from, and whether it is observed or forecast."""
 
     #: the UTC time the precipitation of the frame ends at
-    time: str
+    time: Timestamp
     #: the UTC time of the run of DWD the frame is read from: the `run` of the request for its image
-    run: str
+    run: Timestamp
     #: the minutes between the run and the time: 0 for the radar analysis
     lead_minutes: int
     kind: Literal["observation", "forecast"]
@@ -89,7 +94,7 @@ class RadarFramesWithMetadataDict(TypedDict):
     metadata: ResponseMetadata
     product: RadarProduct
     #: the UTC time of the newest run, the last of the observed frames and the one the forecast is from
-    run: str
+    run: Timestamp
     image: RadarImageInfo
     legend: RadarLegend
     #: the frames, the oldest first: the analysis, then the forecast
@@ -100,6 +105,7 @@ def legend() -> RadarLegend:
     """Give the legend of the frames: the classes of `RAIN_CLASSES`, in mm/h."""
     return {
         "unit": RATE_UNIT,
+        "unit_symbol": RATE_UNIT_SYMBOL,
         "transparent_below": RAIN_CLASSES[0].lower,
         "classes": [{"lower": c.lower, "upper": c.upper, "color": c.color, "label": c.label} for c in RAIN_CLASSES],
     }
@@ -111,7 +117,13 @@ def render_radar_frames(listing: RadarFrameList, *, pretty: bool = False) -> tup
     image = listing.image
     answer = {
         "metadata": metadata_to_dict(metadata),
-        "product": {"id": "rv", "name": "RV composite", "step_minutes": STEP_MINUTES, "unit": RATE_UNIT},
+        "product": {
+            "id": "rv",
+            "name": "RV composite",
+            "step_minutes": STEP_MINUTES,
+            "unit": RATE_UNIT,
+            "unit_symbol": RATE_UNIT_SYMBOL,
+        },
         "run": format_instant(listing.run),
         "image": {
             "crs": "EPSG:3857",

@@ -54,7 +54,7 @@ def _cli(*args: str) -> Any:  # noqa: ANN401
 
 def _held_to_json(text: str, **params: Any) -> None:  # noqa: ANN401
     """Read the text and hold every resolution, dataset and parameter of it to the JSON answer of the same request."""
-    document = _rest("json", **params).json()
+    document = _rest("json", **params).json()["resolutions"]
     read = coverage(parse(text))
     assert read["coverage"] == document
     assert read["rows"] == sum(len(d["parameters"]) for b in document.values() for d in b["datasets"].values())
@@ -115,8 +115,11 @@ def test_rest_and_the_cli_keep_json_as_the_default() -> None:
     response = _rest(None)
 
     assert response.headers["content-type"].startswith("application/json")
-    assert "daily" in response.json()
-    assert "daily" in json.loads(_cli("--provider=dwd", "--network=observation", "--resolutions=daily").output)
+    assert "daily" in response.json()["resolutions"]
+    assert (
+        "daily"
+        in json.loads(_cli("--provider=dwd", "--network=observation", "--resolutions=daily").output)["resolutions"]
+    )
 
 
 def test_a_format_the_route_does_not_render_is_refused() -> None:
@@ -222,7 +225,9 @@ def test_a_tool_answers_the_text_without_a_format_and_json_when_asked() -> None:
     assert default.content[0].text == default.structured_content["result"] == _rest().text
     assert default.structured_content == text.structured_content
     assert not as_json.is_error, as_json.content
-    assert as_json.structured_content["result"] == _rest("json").json()
+    answer = as_json.structured_content["result"]
+    assert answer["resolutions"] == _rest("json").json()["resolutions"]
+    assert answer["metadata"]["warnings"] == []
     _held_to_json(default.content[0].text)
 
 
@@ -237,10 +242,12 @@ def test_a_network_over_the_budget_in_json_is_whole_in_the_text_where_that_fits(
     assert _size(default) <= ANSWER_BUDGET
     text = default.structured_content["result"]
     assert "answer-truncated" not in text
-    assert coverage(parse(text))["coverage"] == _rest("json", **params).json()
+    assert coverage(parse(text))["coverage"] == _rest("json", **params).json()["resolutions"]
     # the JSON the tool gives has its descriptions left out, and a note
     cut = as_json.structured_content["result"]
-    assert "answer was cut" in cut[next(iter(cut))]["description"]
+    [warning] = cut["metadata"]["warnings"]
+    assert warning["code"] == "answer-truncated"
+    assert "answer was cut" in warning["message"]
 
 
 def test_a_network_over_the_budget_in_the_text_keeps_every_dataset_without_the_descriptions_first() -> None:
@@ -255,7 +262,7 @@ def test_a_network_over_the_budget_in_the_text_keeps_every_dataset_without_the_d
     assert note.startswith("The answer was cut to stay within 40,000 characters: the `description` of each parameter")
     assert "datasets=<name>" in note
     read = coverage(parsed)
-    whole = _rest("json", provider="dwd", network="observation").json()
+    whole = _rest("json", provider="dwd", network="observation").json()["resolutions"]
     # every dataset and parameter with its names, units and aggregation, and a null where the description was
     for resolution, body in whole.items():
         for name, dataset in body["datasets"].items():
@@ -279,7 +286,7 @@ def test_a_network_over_the_budget_without_descriptions_is_cut_to_whole_datasets
     assert code == "answer-truncated"
     assert note.startswith("The answer was cut to stay within 40,000 characters: ")
     read = coverage(parsed)
-    whole = _rest("json", **params).json()
+    whole = _rest("json", **params).json()["resolutions"]
     kept = [(r, d) for r, b in read["coverage"].items() for d in b["datasets"]]
     every = [(r, d) for r, b in whole.items() for d in b["datasets"]]
     assert kept == every[: len(kept)]
@@ -318,7 +325,7 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart() -> None:
     assert schema["default"] == "compact"
     assert "chart" not in schema["description"].lower()
     description = " ".join((tools["coverage"].description or "").split())
-    assert "Compact text (the JSON is keyed by resolution" in description
+    assert "Compact text (the JSON has `metadata` and `resolutions`" in description
     assert "`<resolution>/<dataset>/<name>`" in description
     rest = {p["name"]: p for p in app.openapi()["paths"]["/api/v1/coverage"]["get"]["parameters"]}
     assert rest["format"]["schema"]["default"] == "json"

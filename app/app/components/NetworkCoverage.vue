@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ProviderNetworkCoverageResponse } from '#shared/types/api'
+import type { ProviderNetworkCoverageAnswer } from '#shared/types/api'
 
 // The resolutions and datasets of one network, with the parameters of each: the coverage of that network (`GET /api/coverage`), which the list of
 // providers does not carry. It is part of the provider's page, so it is read and drawn on the server (GH-4668): a crawler reads which resolutions, datasets
@@ -28,8 +28,8 @@ const { resolutionLabel, datasetLabel, parameterLabel } = useParameterLabel()
 const small = props.parameters <= SMALL_NETWORK
 
 /** The datasets of each resolution, with their parameters, in the order the backend lists them */
-function namesOf(answer: ProviderNetworkCoverageResponse): Array<{ name: string, datasets: Array<{ name: string, parameters: Array<{ name: string, description: string | null }> }> }> {
-  return Object.entries(answer ?? {}).map(([name, resolution]) => ({
+function namesOf(answer: ProviderNetworkCoverageAnswer): Array<{ name: string, datasets: Array<{ name: string, parameters: Array<{ name: string, description: string | null }> }> }> {
+  return Object.entries(answer?.resolutions ?? {}).map(([name, resolution]) => ({
     name,
     datasets: Object.entries(resolution?.datasets ?? {}).map(([dataset, content]) => ({
       name: dataset,

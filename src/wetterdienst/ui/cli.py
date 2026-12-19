@@ -1950,6 +1950,7 @@ def coverage(
     from wetterdienst.ui.core import coverage_needs_a_network
 
     _apply_log_level(debug=debug)
+    begin_response()
 
     if not provider or not network:
         # an empty value is as good as none, as it is for the REST route and the MCP tool
@@ -1985,7 +1986,12 @@ def coverage(
         # the text ends with its own newline: the bytes are those the REST API sends
         _echo(coverage_text(cov, network=f"{provider.strip().lower()}/{network.strip().lower()}"), newline=False)
         return
-    print(json.dumps(cov, indent=2))  # noqa: T201
+    from wetterdienst.ui.response_metadata import coverage_answer
+
+    answer = coverage_answer(
+        cov, provider=provider, network=network, resolutions=resolutions_list, datasets=datasets_list
+    )
+    print(json.dumps(answer, indent=2))  # noqa: T201
 
 
 @cli.command("providers")
@@ -2121,9 +2127,14 @@ def glossary(
         _echo(compact_glossary(entries, recorded_warnings()), newline=False)
         return
 
+    from wetterdienst.ui.response_metadata import glossary_answer
+
+    answer = glossary_answer(
+        entries, parameter=parameter, unit_type=unit_type, limit=limit, warnings=recorded_warnings()
+    )
     # ensure_ascii=False so unit symbols print as °C and J/cm² rather than escapes; this command
     # exists to show them
-    print(json.dumps(entries, indent=2, ensure_ascii=False))  # noqa: T201
+    print(json.dumps(answer, indent=2, ensure_ascii=False))  # noqa: T201
 
 
 @cli.command("fields")

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type StripesChart from '~/components/StripesChart.vue'
+import type { DataRequest } from '~/utils/data-request'
 import type { StripesView } from '~/utils/stripes-model'
 import type { StripesDisplay } from '~/utils/stripes-option'
+import SavePlace from '~/components/SavePlace.vue'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
 import { comparePath } from '~/utils/compare-link'
@@ -9,11 +11,12 @@ import { formatNumber, formatSigned } from '~/utils/format'
 import { ghcnCountryName } from '~/utils/ghcn-country'
 import { GHCN_NETWORK } from '~/utils/map-tool'
 import { processingNote } from '~/utils/processing-note'
+import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { stripesMethodNote, stripesMirrorNote, stripesReferenceShort, stripesReferenceText, stripesSummaryParams, stripeYears } from '~/utils/stripes'
 import { isStripesDrawing, STRIPES_VIEW_QUERY, stripesViewFromQuery, stripesYearFromQuery } from '~/utils/stripes-model'
 import { MENU_SCALE } from '~/utils/stripes-option'
 import { MIN_RECORD_YEARS, StripesRefusedError } from '~/utils/stripes-scale'
-import { fetchStripes, fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
+import { dwdStripesQuery, fetchStripes, fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { stripesCsv, stripesTableColumns, stripesTableYears } from '~/utils/stripes-table'
 import { stripesUnitTargets, unitSymbol } from '~/utils/unit-targets'
 
@@ -136,6 +139,21 @@ function plotTitle(data: StripesValuesResponse) {
   }
   return t('stripes.plotTitle', params)
 }
+/**
+ * The station of the stripes shown, for the Save control beside its name (GH-4793): the station of the answer, with the position and the region of the list's
+ * (the answer has neither), of the network the source says
+ */
+const shownStation = computed(() => {
+  const id = lastFetchedData.value?.series.station.station_id
+  const found = id ? stations.value.find(station => station.station_id === id) : undefined
+  if (!found)
+    return null
+  // the precipitation stripes' stations are those of the annual precipitation (`annual/precipitation_more`), which need not have the daily climate summary that Ask the weather
+  // reads at a DWD station: kept as a place by position, as the map's and Heavy rainfall's are (#4881)
+  if (source.value === 'dwd' && kind.value === 'precipitation')
+    return found.latitude == null || found.longitude == null ? null : draftOfTown({ name: found.name ?? found.station_id, region: found.region ?? null, latitude: found.latitude, longitude: found.longitude })
+  return draftOfStation(found, source.value === 'ghcn' ? GHCN_NETWORK : { provider: 'dwd', network: 'observation' })
+})
 // the stripes' accessible name, their title
 const plotLabel = computed(() => lastFetchedData.value ? plotTitle(lastFetchedData.value) : undefined)
 
@@ -209,8 +227,23 @@ const fetchMirrorNote = ref('')
 // (GH-3980). A unit changed in the settings fetches this again, so that no selection the user has not confirmed is drawn
 interface ShownStripes { station: string, startYear: number | null, endYear: number | null }
 let shown: ShownStripes | null = null
+// the same, as a state the Share control reads: the stripes on the screen are the form's only while the station and the years are those they were fetched for
+const shownState = ref<ShownStripes | null>(null)
+// the Share control offers the address of the stripes' picture (`/stripes.svg`, GH-4786) once there are stripes on the screen: for a station that is chosen and not drawn (or has no record
+// the stripes can be made of) it would answer an error picture
+provideShareAddition({
+  imageShown: () => hasPlot.value && !plotFailed.value && Boolean(lastFetchedData.value) && shownState.value !== null
+    && selectedStation.value?.station_id === shownState.value.station
+    // and the address says the same (the tool reads it once: a step back in the history, or a link to the page itself, changes the address and not the stripes)
+    && route.query.station?.toString() === shownState.value.station && (route.query.kind?.toString() === 'precipitation' ? 'precipitation' : 'temperature') === kind.value
+    && stripesYearFromQuery(route.query.start_year) === shownState.value.startYear && stripesYearFromQuery(route.query.end_year) === shownState.value.endYear
+    && (startYear.value || null) === (shownState.value.startYear || null) && (endYear.value || null) === (shownState.value.endYear || null),
+})
 // the unit changed while a fetch was under way: fetched again once it ends
 let refetchShownAfter = false
+
+// the unit the stripes on screen were fetched in, which "Get this data" (GH-4801) writes its request with: not the one the settings have now
+const lastUnitTargets = ref<Record<string, string> | null>(null)
 
 /** `target`: the stripes shown, fetched again; without it the form's selection, as Show asks for it */
 async function fetchAndPlotStripes(target?: ShownStripes) {
@@ -232,6 +265,7 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
   fetchRefused.value = false
   fetchMirrorNote.value = ''
   // this fetch reads the unit as it is now
+  const fetchedUnits = stripesUnitTargets(kind.value, settings.value.units)
   refetchShownAfter = false
   // the station of the stripes, as the list has it: the answer is made of its years and names it as the page does
   const askedStation = [selectedStation.value, ...stations.value].find(station => station?.station_id === asked.station) ?? { station_id: asked.station, name: asked.station }
@@ -245,7 +279,7 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
       endYear: asked.endYear || null,
       // the unit the app settings choose, read at each request (GH-3980): the numbers come back in it, and the
       // colours, which are relative, do not change with it
-      unitTargets: stripesUnitTargets(kind.value, settings.value.units),
+      unitTargets: fetchedUnits,
     })
     // a newer fetch, a Reset or another station chosen came while this one was under way: it shows
     // nothing
@@ -255,7 +289,9 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
     // the stripes are drawn from the answer by their component, which mounts with it
     hasPlot.value = true
     lastFetchedData.value = response
+    lastUnitTargets.value = fetchedUnits
     shown = asked
+    shownState.value = asked
   }
   catch (error) {
     if (started !== fetchesStarted)
@@ -335,6 +371,7 @@ function clearStripes() {
   hasPlot.value = false
   lastFetchedData.value = null
   shown = null
+  shownState.value = null
   refetchShownAfter = false
   // a fetch still under way shows nothing, and its failure is not told
   fetchesStarted++
@@ -422,6 +459,15 @@ watch([showTitle, showYears, showDataAvailability, showSource], () => {
   settings.value.stripes.showDataAvailability = showDataAvailability.value
   settings.value.stripes.showSource = showSource.value
 })
+
+// "Get this data" (GH-4801): the request the annual values of the stripes on screen were read with (the unit they were fetched in, not the one the settings have now), for DWD's stations
+const dataRequest = computed<DataRequest | null>(() => {
+  const shownStripes = lastFetchedData.value
+  if (!shownStripes || source.value !== 'dwd')
+    return null
+  return lastUnitTargets.value ? { operation: 'values', query: dwdStripesQuery(kind.value, shownStripes.series.station.station_id, lastUnitTargets.value) } : null
+})
+const dataRequestStations = computed(() => lastFetchedData.value ? [{ id: lastFetchedData.value.series.station.station_id, name: lastFetchedData.value.series.station.name ?? null }] : [])
 
 // Update URL query when relevant options change
 function stripesToQuery(): Record<string, string> {
@@ -572,11 +618,16 @@ watch([
         <ToolPlaceholder v-if="!isLoading && !fetchError && !hasPlot" tool="stripes" />
         <UCard v-else>
           <template #header>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <UIcon name="i-ph-chart-bar" class="text-primary-600 dark:text-primary-500 shrink-0" />
               <h2 class="text-lg font-bold">
                 {{ t('stripes.visualizationTitle') }}
               </h2>
+              <!-- the station of the stripes shown, with the control that keeps it as a place (GH-4793) -->
+              <template v-if="hasPlot && shownStation">
+                <span class="min-w-0 break-words text-sm text-muted" data-testid="stripes-shown-station">{{ shownStation.name }}</span>
+                <SavePlace :draft="shownStation" class="ms-auto" />
+              </template>
             </div>
           </template>
 
@@ -655,7 +706,7 @@ watch([
               :to="localePath(comparePath([lastFetchedData.series.station.station_id]))"
               :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="mt-2 px-0" data-testid="stripes-open-compare"
             />
-            <div v-if="hasPlot && !plotFailed" class="mt-4">
+            <div v-if="hasPlot && !plotFailed" class="mt-4 flex flex-col gap-2">
               <!-- not modal: a modal menu hides the page from assistive technology (aria-hidden) while its
              own trigger is still focusable in it -->
               <UDropdownMenu
@@ -673,6 +724,8 @@ watch([
                   icon="i-ph-download-simple" class="w-full justify-center"
                 />
               </UDropdownMenu>
+              <!-- the request of the annual values on screen (GH-4801); the stripes of GHCN daily are worked out by the app's own server from the days, which has no request of the API -->
+              <GetDataButton v-if="dataRequest" :request="dataRequest" :stations="dataRequestStations" :disabled="isLoading" size="sm" block />
             </div>
           </div>
         </UCard>

@@ -2,6 +2,7 @@ import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { describe, expect, it, vi } from 'vitest'
 import { clearNuxtData, useRouter } from '#imports'
 import GlossaryPage from '~/pages/glossary.vue'
+import { glossaryAnswer } from '../fixtures/coverage'
 
 // the page reads the vocabulary through `useFetch`, which goes via `$fetch` rather than the global
 // one, so the endpoint is registered instead of the fetch being stubbed
@@ -24,7 +25,7 @@ const entries = [
 
 // registered once: re-registering the same path in a later test does not replace the handler
 let served: typeof entries = entries
-registerEndpoint('/api/glossary', () => served)
+registerEndpoint('/api/glossary', () => glossaryAnswer(served))
 
 // The page no longer awaits `/api/glossary` in setup -- awaiting suspended the whole route and
 // made its own loading state unreachable -- so mountSuspended() returns while the request is still

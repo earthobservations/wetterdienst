@@ -21,6 +21,10 @@ const props = defineProps<{
   missingStation?: string
 }>()
 defineEmits<{ pick: [station: Station] }>()
+defineSlots<{
+  /** What goes beside the place's name: the control that keeps it (GH-4793) */
+  actions?: () => unknown
+}>()
 
 const { t, locale } = useI18n()
 const headingId = useId()
@@ -59,6 +63,7 @@ const summary = computed(() => {
         {{ place.name }}
       </h3>
       <span v-if="place.region" class="text-sm text-muted" data-testid="place-region">{{ place.region }}</span>
+      <span class="ms-auto self-center"><slot name="actions" /></span>
     </header>
 
     <p class="text-sm" :class="state === 'failed' || (state === 'ready' && !closest) ? 'text-toned' : 'text-muted'" role="status" data-testid="place-summary">

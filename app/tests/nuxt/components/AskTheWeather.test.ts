@@ -106,7 +106,7 @@ function inUnits(values: Array<{ parameter: string, value: number | null }>, que
       unitOf[row.parameter] = unit[0]
     return unit && row.value !== null ? { ...row, value: unit[1](row.value) } : row
   })
-  const parameters = [...new Set(values.map(row => row.parameter))].map(name => ({ name, unit: unitOf[name] ?? ('-') }))
+  const parameters = [...new Set(values.map(row => row.parameter))].map(name => ({ name, unit: 'unit', unit_symbol: unitOf[name] ?? ('-') }))
   return { values: converted, metadata: { parameters } }
 }
 // an answer of the values that waits for the test where it asks (a request to hold)
@@ -135,7 +135,10 @@ registerEndpoint('/api/values', async (event) => {
 })
 function coverage() {
   return {
-    hourly: { description: null, datasets: { temperature_air: { description: null, parameters: [{ name: 'temperature_air_mean_2m', name_original: 'tt_tu', unit_type: 'temperature', unit: 'degree_celsius', description: '' }] } } },
+    metadata: { api_version: '1', schema_version: '1', warnings: [] },
+    resolutions: {
+      hourly: { description: null, datasets: { temperature_air: { description: null, parameters: [{ name: 'temperature_air_mean_2m', name_original: 'tt_tu', unit_type: 'temperature', unit: 'degree_celsius', description: '' }] } } },
+    },
   }
 }
 // the networks that have no hourly resolution answer the 404 of a resolution the network lacks

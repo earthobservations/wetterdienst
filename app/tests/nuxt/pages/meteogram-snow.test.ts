@@ -22,7 +22,7 @@ const ZUGSPITZPLATT = { station_id: 'Z914', name: 'ZUGSPITZPLATT', latitude: 47.
 const BERLIN = { station_id: '10384', name: 'BERLIN-TEMPELHOF', latitude: 52.47, longitude: 13.4, elevation: 49 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-const metadata = (units: Record<string, string>) => ({ metadata: { parameters: Object.entries(units).map(([name, unit]) => ({ name, unit })) } })
+const metadata = (units: Record<string, string>) => ({ metadata: { parameters: Object.entries(units).map(([name, unit_symbol]) => ({ name, unit: 'unit', unit_symbol })) } })
 
 describe('the forecast page\'s snow panel', () => {
   let wrapper: VueWrapper | undefined

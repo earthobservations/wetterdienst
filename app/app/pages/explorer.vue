@@ -5,7 +5,7 @@ useHead({ title: () => t('explorer.title') })
 
 <template>
   <div class="frame">
-    <PageHeader :title="t('explorer.title')" :lede="t('explorer.subtitle')" :about-label="t('explorer.aboutButton')">
+    <PageHeader share :title="t('explorer.title')" :lede="t('explorer.subtitle')" :about-label="t('explorer.aboutButton')">
       <template #about>
         <ToolAbout tool="explorer" />
       </template>

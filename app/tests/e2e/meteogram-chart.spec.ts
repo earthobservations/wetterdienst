@@ -422,7 +422,8 @@ test.describe('the readout (WCAG 1.4.13)', () => {
   test('does not hold up a pointer that scrubs slowly along the hours: the crosshair follows every step', async ({ page, baseURL }) => {
     await open(page, baseURL!, PAGE, { width: 1280, height: 900 })
     const stage = (await page.locator('.mg-stage').boundingBox())!
-    const y = stage.y + stage.height * 0.5
+    // over the wind panel, the top of the chart: its middle is below the fold of this window once the head of the card holds a Save place button (GH-4793)
+    const y = stage.y + 150
     const start = stage.x + 120
     await page.mouse.move(start, y)
     await expect(readout(page)).toBeVisible()

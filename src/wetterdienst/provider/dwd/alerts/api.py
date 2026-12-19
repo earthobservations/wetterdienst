@@ -55,7 +55,7 @@ from wetterdienst.util.url import ConnectionString, redact_password
 if TYPE_CHECKING:
     from io import BytesIO
 
-    from wetterdienst.model.result import ResultMetadata
+    from wetterdienst.model.result import ProviderMetadata
 
 log = logging.getLogger(__name__)
 
@@ -218,7 +218,7 @@ class DwdWeatherAlertResult:
             alerts.append(alert)
         return alerts
 
-    def _metadata(self) -> ResultMetadata:
+    def _metadata(self) -> ProviderMetadata:
         """Give the `metadata` block that `with_metadata` adds: the provider, this library and the date of the data.
 
         The block of the other results, from the terms of the network; the REST API answers with a fuller one.

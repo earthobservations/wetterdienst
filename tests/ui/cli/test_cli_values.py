@@ -392,9 +392,9 @@ def test_cli_values_geojson(metadata: dict) -> None:
         additional=["--with-metadata=true"],
     )
     response = json.loads(result.output)
-    assert response.keys() == {"metadata", "settings", "data"}
+    assert response.keys() == {"type", "metadata", "settings", "features"}
     assert_response_metadata(response["metadata"], metadata, with_metadata=True)
-    assert response["data"] == {
+    assert {key: response[key] for key in ("type", "features")} == {
         "type": "FeatureCollection",
         "features": [
             {
@@ -402,7 +402,7 @@ def test_cli_values_geojson(metadata: dict) -> None:
                 "properties": {
                     "resolution": "daily",
                     "dataset": "climate_summary",
-                    "id": "01048",
+                    "station_id": "01048",
                     "name": "Dresden-Klotzsche",
                     "region": "Sachsen",
                     "wmo_id": "10488",
@@ -435,7 +435,7 @@ def test_cli_values_geojson_no_metadata() -> None:
         ],
     )
     response = json.loads(result.output)
-    assert response.keys() == {"metadata", "data"}
+    assert response.keys() == {"type", "metadata", "features"}
 
 
 @pytest.mark.remote

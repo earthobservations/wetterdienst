@@ -368,8 +368,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`timestamp` to ask for next where the rows are cut by time, otherwise a narrower request.",
         "Ask for the rest as the message says, or narrow the request.",
         "An MCP tool's answer only: the REST API, the command line and Python answer all of it. A tool's CSV has the "
-        "message in the sentence of the result (`Truncated:`). A tool's JSON `glossary` has it in the `description` "
-        "of its first entry, since the answer is a bare list.",
+        "message in the sentence of the result (`Truncated:`). A tool's JSON `coverage` and `glossary` have it in the "
+        "`warnings` of their `metadata` block.",
         see=(("The size of an answer", "usage/mcp.md#the-size-of-an-answer"),),
     ),
     WarningCode(

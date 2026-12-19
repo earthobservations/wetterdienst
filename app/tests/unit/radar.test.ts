@@ -57,8 +57,8 @@ describe('parseLoop', () => {
     ['bounds that are inside out', { ...answer, image: { bounds: { west: 10, east: 5, south: 40, north: 50 } } }],
     ['bounds that are no coordinates', { ...answer, image: { bounds: { west: 1, east: 400, south: 40, north: 50 } } }],
     ['no legend', { ...answer, legend: undefined }],
-    ['a legend with no classes', { ...answer, legend: { unit: 'mm/h', classes: [] } }],
-    ['a class with a colour that is none', { ...answer, legend: { unit: 'mm/h', classes: [{ lower: 1, upper: 2, color: 'red' }] } }],
+    ['a legend with no classes', { ...answer, legend: { unit: 'millimeter_per_hour', unit_symbol: 'mm/h', classes: [] } }],
+    ['a class with a colour that is none', { ...answer, legend: { unit: 'millimeter_per_hour', unit_symbol: 'mm/h', classes: [{ lower: 1, upper: 2, color: 'red' }] } }],
   ])('is no loop for %s', (_, bad) => {
     expect(() => parseLoop(bad)).toThrow(TypeError)
   })

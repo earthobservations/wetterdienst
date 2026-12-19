@@ -304,8 +304,9 @@ function observationMetadata(url: URL) {
       name,
       name_original: name,
       description: null,
-      quantity: name.includes('precipitation') ? 'precipitation' : 'temperature',
-      unit: name.includes('precipitation') ? 'mm' : '\u00B0C',
+      unit_type: name.includes('precipitation') ? 'precipitation' : 'temperature',
+      unit: name.includes('precipitation') ? 'millimeter' : 'degree_celsius',
+      unit_symbol: name.includes('precipitation') ? 'mm' : '\u00B0C',
       aggregation: name.includes('precipitation') ? 'sum' : name.includes('max') ? 'max' : name.includes('min') ? 'min' : 'mean',
       timestamp_position: null,
     })),
@@ -548,7 +549,8 @@ export function defaultHandlers(now: Date = new Date()): Handlers {
       mcp_enabled: false,
       limits: { max_stations: 100, max_rows: 500_000, max_stream_rows: 10_000_000, timeout: 60, max_concurrent: 32 },
     }),
-    'coverage': () => OBSERVATION_COVERAGE,
+    // the envelope of every data answer (GH-4890): the block, and the resolutions the app reads
+    'coverage': () => ({ metadata: { api_version: '1', schema_version: '1', warnings: [] }, resolutions: OBSERVATION_COVERAGE }),
     'auth': url => ({ provider: url.searchParams.get('provider'), network: url.searchParams.get('network'), auth: false, configured: false, valid: true }),
     // a server that does not report its settings: the app takes wetterdienst's own
     'settings': () => new ApiFailure(404, 'Not Found'),
@@ -589,7 +591,7 @@ export function defaultHandlers(now: Date = new Date()): Handlers {
     },
     'issues': () => ({ issues: ['2026-10-14T09:00:00+00:00', '2026-10-14T15:00:00+00:00', '2026-10-14T21:00:00+00:00'] }),
     'history': () => HISTORY,
-    'glossary': () => GLOSSARY,
+    'glossary': () => ({ metadata: { api_version: '1', schema_version: '1', warnings: [] }, parameters: GLOSSARY }),
     'providers': () => PROVIDER_LIST,
     // the comparison of two stations (GH-4826): the stations that have monthly values, and the statistics of a year and month of each
     'compare/stations': () => compareStationsAnswer(),

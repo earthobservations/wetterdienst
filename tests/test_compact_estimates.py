@@ -166,6 +166,17 @@ def test_an_interpolation_is_a_header_with_the_point_the_stations_with_their_dis
     assert read["point"] == {"latitude": 51.1, "longitude": 13.8, "elevation": None}
 
 
+def test_the_column_line_of_an_estimate_has_the_symbol_of_the_unit() -> None:
+    """The unit's name is in the answer's `unit`; the heading is written with its symbol (GH-4893)."""
+    rows = daily("a", 3, ["01048", "04411"])
+    metadata = [{**parameter("a", dataset="d", unit="degree_celsius"), "unit_symbol": "°C"}]
+
+    parsed, _, text = round_trip("interpolate", rows, metadata, stations=[NEAR, FAR])
+
+    assert parsed.table("values").columns == ["timestamp", "a(°C)"]
+    assert "degree_celsius" not in text
+
+
 def test_a_summary_names_the_station_each_reading_was_taken_from() -> None:
     """A summary takes each reading from one station, which may differ from day to day: the default and the periods."""
     rows = [
@@ -397,7 +408,7 @@ def test_the_parameters_of_the_metadata_are_a_table_and_no_legend_is_there_witho
     block["parameters"] = [
         {
             **parameter("a", dataset="d"),
-            "quantity": "temperature",
+            "unit_type": "temperature",
             "aggregation": "mean",
             "timestamp_position": None,
         }
@@ -410,7 +421,7 @@ def test_the_parameters_of_the_metadata_are_a_table_and_no_legend_is_there_witho
 
     parsed = parse(write("interpolate", daily("a", 1, ["01048"]), [parameter("a", dataset="d")], block=block))
 
-    assert parsed.table("parameters").rows == [["daily/d", "a", "A", "temperature", "°C", "mean", None]]
+    assert parsed.table("parameters").rows == [["daily/d", "a", "A", "temperature", "°C", "°C", "mean", None]]
     assert not [t for t in parsed.tables if t.heading.startswith(("quality_flags", "source quality"))]
 
 
@@ -433,7 +444,7 @@ def test_the_tables_come_in_the_order_stations_values_with_their_exceptions_and_
     block["parameters"] = [
         {
             **parameter(name, dataset=dataset),
-            "quantity": "temperature",
+            "unit_type": "temperature",
             "aggregation": "mean",
             "timestamp_position": None,
         }

@@ -54,11 +54,12 @@ export type TimestampPosition = NonNullable<Schemas['CoverageParameter']['timest
 export type UnitType = Schemas['CoverageParameter']['unit_type']
 
 /**
- * What `GET /api/coverage` answers for one network: an object keyed by resolution, which the document types as
- * text keys (`Resolution` is the closed set of them), each holding that resolution's datasets
+ * What `GET /api/coverage` answers for one network: the envelope of every data answer, a `metadata` block and the
+ * `resolutions`, an object keyed by resolution, which the document types as text keys (`Resolution` is the closed
+ * set of them), each holding that resolution's datasets
  */
 type CoverageAnswer = operations['coverage_api_coverage_get']['responses'][200]['content']['application/json']
-type CoverageResolutionSchema = CoverageAnswer[string]
+type CoverageResolutionSchema = CoverageAnswer['resolutions'][string]
 type CoverageDatasetSchema = CoverageResolutionSchema['datasets'][string]
 type CoverageParameterSchema = CoverageDatasetSchema['parameters'][number]
 
@@ -80,6 +81,11 @@ export type CoverageResolution = Reads<With<CoverageResolutionSchema, 'datasets'
 /** One canonical parameter as `GET /api/glossary` returns it */
 export type GlossaryEntry = Reads<Schemas['GlossaryEntry'], 'name' | 'unit_type' | 'unit' | 'unit_symbol' | 'description'>
 
+/** What `GET /api/glossary` answers as far as the app reads it: the `parameters` (its `metadata` block is not read) */
+export interface GlossaryResponse {
+  parameters: GlossaryEntry[]
+}
+
 /**
  * What a network is, as `GET /api/providers` lists it: `observation`, `forecast` and `derived` are the
  * timeseries networks, which have stations and values, `radar` and `alerts` are standalone
@@ -94,6 +100,11 @@ export type AuthResponse = Schemas['AuthAnswer']
  * `discover()` leaves out one whose datasets are all filtered away, so any may be missing
  */
 export type ProviderNetworkCoverageResponse = Partial<Record<Resolution, CoverageResolution>>
+
+/** The answer of `GET /api/coverage` as far as the app reads it: the `resolutions` (its `metadata` block is not read) */
+export interface ProviderNetworkCoverageAnswer {
+  resolutions: ProviderNetworkCoverageResponse
+}
 
 export type CoverageQuery = Query<'coverage_api_coverage_get'>
 

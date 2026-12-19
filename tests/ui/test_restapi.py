@@ -354,7 +354,12 @@ def test_glossary(client: TestClient) -> None:
     """Test that the glossary reports what a parameter measures and its returned unit."""
     response = client.get("/api/glossary", params={"parameter": "radiation_global_intensity_mean"})
     assert response.status_code == 200
-    assert response.json() == [
+    answer = response.json()
+    assert list(answer) == ["metadata", "parameters"]
+    assert answer["metadata"]["counts"] == {"parameters": 1}
+    assert answer["metadata"]["request"]["parameter"] == "radiation_global_intensity_mean"
+    assert answer["metadata"]["warnings"] == []
+    assert answer["parameters"] == [
         {
             "name": "radiation_global_intensity_mean",
             "unit_type": "power_per_area",
@@ -372,8 +377,9 @@ def test_glossary_all(client: TestClient) -> None:
     """Test that the unfiltered glossary covers the canonical vocabulary but the quality flags (GH-3876)."""
     response = client.get("/api/glossary")
     assert response.status_code == 200
-    entries = response.json()
+    entries = response.json()["parameters"]
     assert len(entries) == len([parameter for parameter in PARAMETER_TABLE if not parameter.quality_flag])
+    assert response.json()["metadata"]["counts"] == {"parameters": len(entries)}
     # every entry says what it is and which unit it comes back in; that is the point of the endpoint
     assert all(entry["description"] for entry in entries)
     assert all(entry["unit"] for entry in entries)
@@ -383,7 +389,7 @@ def test_glossary_unit_type(client: TestClient) -> None:
     """Test that filtering by unit type returns only parameters of that quantity."""
     response = client.get("/api/glossary", params={"unit_type": "turbidity"})
     assert response.status_code == 200
-    assert [entry["name"] for entry in response.json()] == ["turbidity"]
+    assert [entry["name"] for entry in response.json()["parameters"]] == ["turbidity"]
 
 
 def test_glossary_unknown_unit_type(client: TestClient) -> None:
@@ -406,7 +412,8 @@ def test_glossary_limit(client: TestClient) -> None:
     """
     response = client.get("/api/glossary", params={"limit": 3})
     assert response.status_code == 200
-    assert len(response.json()) == 3
+    assert len(response.json()["parameters"]) == 3
+    assert response.json()["metadata"]["request"]["limit"] == 3
 
 
 def test_glossary_reports_unit_target_override() -> None:
@@ -431,7 +438,8 @@ def test_glossary_no_match(client: TestClient) -> None:
     """
     response = client.get("/api/glossary", params={"parameter": "not_a_parameter"})
     assert response.status_code == 200
-    assert response.json() == []
+    assert response.json()["parameters"] == []
+    assert response.json()["metadata"]["counts"] == {"parameters": 0}
 
 
 @pytest.mark.parametrize("network", ["alerts", "radar"])
@@ -467,7 +475,7 @@ def test_coverage_dwd_observation(client: TestClient) -> None:
         },
     )
     assert response.status_code == 200
-    data = response.json()
+    data = response.json()["resolutions"]
     assert "1_minute" in data
     assert "precipitation" in data["1_minute"]["datasets"]
     assert len(data["1_minute"]["datasets"]["precipitation"]["parameters"]) > 0
@@ -492,7 +500,7 @@ def test_coverage_dwd_observation_resolution_1_minute(client: TestClient) -> Non
         },
     )
     assert response.status_code == 200
-    data = response.json()
+    data = response.json()["resolutions"]
     assert data.keys() == {"1_minute"}
 
 
@@ -508,7 +516,7 @@ def test_coverage_dwd_observation_dataset_climate_summary(client: TestClient) ->
         },
     )
     assert response.status_code == 200
-    data = response.json()
+    data = response.json()["resolutions"]
     assert data.keys() == {"daily", "monthly", "annual"}
     assert data["daily"]["datasets"].keys() == {"climate_summary"}
     assert data["monthly"]["datasets"].keys() == {"climate_summary"}
@@ -522,7 +530,7 @@ def test_coverage_unit_is_the_unit_of_the_values_and_unit_source_the_providers(c
         params={"provider": "dwd", "network": "mosmix", "resolutions": "hourly", "datasets": "large"},
     )
     assert response.status_code == 200
-    parameters = {p["name"]: p for p in response.json()["hourly"]["datasets"]["large"]["parameters"]}
+    parameters = {p["name"]: p for p in response.json()["resolutions"]["hourly"]["datasets"]["large"]["parameters"]}
     temperature = parameters["temperature_air_2m"]
     assert (temperature["unit"], temperature["unit_source"]) == ("degree_celsius", "degree_kelvin")
     sunshine = parameters["sunshine_duration"]
@@ -534,7 +542,8 @@ def test_coverage_unit_is_the_unit_of_the_values_and_unit_source_the_providers(c
     assert all(p["unit"] == large[p["name"]].unit for p in unconverted)
     # the glossary says the same of the quantity, which is what a reader who ignores `unit_source` is right by
     glossary = {
-        e["name"]: e["unit"] for e in client.get("/api/glossary", params={"parameter": "temperature_air_2m"}).json()
+        e["name"]: e["unit"]
+        for e in client.get("/api/glossary", params={"parameter": "temperature_air_2m"}).json()["parameters"]
     }
     assert glossary["temperature_air_2m"] == temperature["unit"]
 
@@ -3684,7 +3693,7 @@ def test_values_long_row_does_not_pass_for_a_wide_one(fmt: str, schema_name: str
     if fmt == "json":
         item = result.to_dict()["values"][0]
     else:
-        item = result.to_ogc_feature_collection()["data"]["features"][0]["values"][0]
+        item = result.to_ogc_feature_collection()["features"][0]["values"][0]
     # a flag set on the stub row would be refused first, as it is no number; the row's `parameter` is the point
     item = {**item, "quality_flags": None}
     schema = {"$ref": f"#/components/schemas/{schema_name}", "components": app.openapi()["components"]}
@@ -3775,7 +3784,7 @@ class _HistoryFails:
         if self.step == "history":
             self.fail()
         # what of the real class the endpoint calls, which reads its results from the `query` that fails
-        history = SimpleNamespace(sr=None, query=self.fail)
+        history = SimpleNamespace(sr=SimpleNamespace(warnings=[]), query=self.fail)
         history.to_dict = lambda **kwargs: TimeseriesHistory.to_dict(history, **kwargs)
         return history
 
@@ -4279,16 +4288,29 @@ def test_values_wide_items_are_the_ones_the_description_states(stubbed_values: C
         assert item["dataset"] is None
 
 
+def test_the_geojson_of_values_is_a_feature_collection_an_rfc_7946_reader_opens(
+    stubbed_values: Callable[..., dict],
+) -> None:
+    """The body is the collection, `type` first and the block a foreign member of it (GH-4891)."""
+    from tests.test_geojson_rfc7946 import check_feature_collection  # noqa: PLC0415
+
+    answer = stubbed_values(format="geojson")
+
+    check_feature_collection(answer)
+    assert list(answer)[:2] == ["type", "metadata"]
+    assert all("station_id" in feature["properties"] for feature in answer["features"])
+
+
 def test_values_geojson_items_are_the_ones_the_description_states(stubbed_values: Callable[..., dict]) -> None:
     """A GeoJSON feature holds one station's items of one dataset, in long order, without `station_id` (GH-2295)."""
     long = stubbed_values()["values"]
-    features = stubbed_values(format="geojson")["data"]["features"]
+    features = stubbed_values(format="geojson")["features"]
 
     # one feature per station and dataset here, each item of the long array in exactly one of them
     assert len(features) == 4
     assert sum(len(feature["values"]) for feature in features) == len(long)
     for feature in features:
-        station_id, dataset = feature["properties"]["id"], feature["properties"]["dataset"]
+        station_id, dataset = feature["properties"]["station_id"], feature["properties"]["dataset"]
         assert feature["values"] == [
             {key: value for key, value in item.items() if key != "station_id"}
             for item in long
@@ -5147,7 +5169,11 @@ def test_data_endpoints_report_the_settings_they_used(
 
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert list(payload)[:2] == ["metadata", "settings"]
+    # a GeoJSON text is a FeatureCollection, which says so first (RFC 7946 3.3)
+    assert list(payload)[: 3 if fmt == "geojson" else 2] == (["type"] if fmt == "geojson" else []) + [
+        "metadata",
+        "settings",
+    ]
     assert payload["settings"] == {**defaults, "humanize": False}
     assert payload["settings"]["convert_units"] is False
     assert payload["settings"]["unit_targets"]["temperature"] == "degree_fahrenheit"
@@ -5357,7 +5383,10 @@ def test_data_endpoints_write_the_rest_as_without_the_settings(
     written = result.to_format(fmt, with_metadata=False, with_stations=True, indent=False)
     assert "rlitz" in written
     # the `metadata` block and the `settings` go in front of what the result's own format writes
-    assert response.text == f'{{"metadata": {metadata}, "settings": {settings}, {written[1:]}'
+    # (a GeoJSON text says its `type` first, which RFC 7946 3.3 has a reader look for)
+    start = '{"type": "FeatureCollection", ' if fmt == "geojson" else "{"
+    assert written.startswith(start)
+    assert response.text == f'{start}"metadata": {metadata}, "settings": {settings}, {written[len(start) :]}'
 
 
 @pytest.mark.usefixtures("_no_ambient_settings")
@@ -6972,7 +7001,7 @@ def test_mcp_known_arguments_reach_the_endpoint() -> None:
             result = await client.call_tool(
                 "glossary", {"parameter": "temperature_air_mean_2m", "limit": 1, "format": "json"}
             )
-        return result.structured_content["result"]
+        return result.structured_content["result"]["parameters"]
 
     (entry,) = asyncio.run(_call())
     assert "temperature_air_mean_2m" in entry["name"]
@@ -7780,11 +7809,16 @@ def test_coverage_schema_in_openapi(client: TestClient) -> None:
     """`/openapi.json` describes the one answer of `/api/coverage`, down to the parameter (GH-2090, GH-3996)."""
     schema = client.get("/openapi.json").json()
     answer = schema["paths"]["/api/v1/coverage"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
-    # one object, keyed by resolution, whose values are the one `CoverageResolution`: not a union of two answers
-    # (one top-level `anyOf` would wrap the MCP tool's result in `result`)
-    assert answer["type"] == "object"
-    assert answer["additionalProperties"] == {"$ref": "#/components/schemas/CoverageResolution"}
-    assert answer["propertyNames"] == {"$ref": "#/components/schemas/Resolution"}
+    # one object, the `metadata` block and the resolutions (keyed by resolution, whose values are the one
+    # `CoverageResolution`): not a union of two answers (one top-level `anyOf` would wrap the MCP tool's result)
+    assert answer == {"$ref": "#/components/schemas/CoverageAnswer"}
+    envelope = schema["components"]["schemas"]["CoverageAnswer"]
+    assert envelope["type"] == "object"
+    assert set(envelope["properties"]) == {"metadata", "resolutions"}
+    assert envelope["properties"]["metadata"] == {"$ref": "#/components/schemas/CoverageMetadata"}
+    resolutions = envelope["properties"]["resolutions"]
+    assert resolutions["additionalProperties"] == {"$ref": "#/components/schemas/CoverageResolution"}
+    assert resolutions["propertyNames"] == {"$ref": "#/components/schemas/Resolution"}
     assert "CoverageNetwork" not in schema["components"]["schemas"]
     # a network and its provider are asked for, both required
     parameters = schema["paths"]["/api/v1/coverage"]["get"]["parameters"]
@@ -7792,8 +7826,9 @@ def test_coverage_schema_in_openapi(client: TestClient) -> None:
     components = schema["components"]["schemas"]
 
     def shape(name: str) -> tuple[set[str], set[str]]:
-        # a model closed to other keys, so that a key added to `discover()` fails here
-        assert components[name]["additionalProperties"] is False
+        # the answer is published open, a client ignores a member it does not know (GH-4889); a key added to
+        # `discover()` fails on the members compared below, and on the model that refuses it
+        assert "additionalProperties" not in components[name]
         return set(components[name]["properties"]), set(components[name].get("required", []))
 
     # `/api/providers` lists the networks: `configured` beside `auth`, and no `valid` (GH-2641, GH-3996)
@@ -7866,8 +7901,10 @@ def test_coverage_of_a_network_is_sent_as_discover_builds_it(
     )
     response = client.get("/api/coverage", params={"provider": provider, "network": network, **params})
     assert response.status_code == 200
-    assert response.text == json.dumps(expected)
-    TypeAdapter(restapi.CoverageResolutions).validate_python(response.json())
+    answer = response.json()
+    assert answer["resolutions"] == json.loads(json.dumps(expected))
+    assert answer["metadata"]["request"]["provider"] == provider
+    TypeAdapter(restapi.CoverageResolutions).validate_python(answer["resolutions"])
 
 
 def test_coverage_of_dmo_carries_the_lead_times_the_others_leave_out(client: TestClient) -> None:
@@ -7876,7 +7913,7 @@ def test_coverage_of_dmo_carries_the_lead_times_the_others_leave_out(client: Tes
 
     def parameters_of(network: str) -> list[dict]:
         response = client.get("/api/coverage", params={"provider": "dwd", "network": network})
-        coverage = adapter.validate_python(response.json())
+        coverage = adapter.validate_python(response.json()["resolutions"])
         return [
             parameter
             for resolution in coverage.values()
@@ -7957,9 +7994,12 @@ def test_mcp_coverage_tool_returns_the_coverage_as_text_or_as_json_in_a_result()
             return one.structured_content
 
     one = asyncio.run(_call())
-    assert one == {
-        "result": json.loads(json.dumps(Wetterdienst.resolve("dwd", "observation").discover(resolutions="daily")))
-    }
+    answer = one["result"]
+    assert list(answer) == ["metadata", "resolutions"]
+    assert answer["resolutions"] == json.loads(
+        json.dumps(Wetterdienst.resolve("dwd", "observation").discover(resolutions="daily"))
+    )
+    assert answer["metadata"]["request"]["resolutions"] == ["daily"]
 
 
 @pytest.mark.parametrize(

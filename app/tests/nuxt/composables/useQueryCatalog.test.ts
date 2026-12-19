@@ -4,6 +4,7 @@ import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearNuxtData } from '#imports'
 import { forgetQueryCaches, SUGGESTION_RETRY_MS, useQueryCatalog } from '~/composables/useQueryCatalog'
+import { coverageAnswer, glossaryAnswer } from '../fixtures/coverage'
 import { providersAnswer } from '../fixtures/providers'
 
 // What the Query page reads for its suggestions (GH-4554, GH-4703, GH-4704): the station lists and the coverages, each need on its own,
@@ -12,7 +13,7 @@ import { providersAnswer } from '../fixtures/providers'
 const STATIONS: Station[] = [
   { station_id: '01975', name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.63, longitude: 9.99, elevation: 11, start_timestamp: '1891-01-01T00:00:00+00:00', end_timestamp: null },
 ]
-const COVERAGE = { daily: { description: null, datasets: { climate_summary: { description: 'Daily.', parameters: [{ name: 'temperature_air_mean_2m', name_original: 'tmk', unit_type: 'temperature', unit: 'degree_celsius', description: 'Mean.' }] } } } }
+const COVERAGE = coverageAnswer({ daily: { description: null, datasets: { climate_summary: { description: 'Daily.', parameters: [{ name: 'temperature_air_mean_2m', name_original: 'tmk', unit_type: 'temperature', unit: 'degree_celsius', description: 'Mean.' }] } } } })
 
 /** What the endpoints answer: `path|provider` listed here fails, the rest answer */
 const failing = new Set<string>()
@@ -27,7 +28,7 @@ for (const path of ['providers', 'coverage', 'glossary', 'stations']) {
       setResponseStatus(event, 500)
       return { type: 'urn:wetterdienst:problem:upstream', title: 'Internal Server Error', status: 500, detail: 'no' }
     }
-    return path === 'coverage' ? COVERAGE : path === 'glossary' ? [] : { stations: STATIONS }
+    return path === 'coverage' ? COVERAGE : path === 'glossary' ? glossaryAnswer([]) : { stations: STATIONS }
   })
 }
 const askedOf = (path: string, provider?: string) => asked.filter(entry => entry.path === path && (!provider || entry.provider === provider))

@@ -195,8 +195,8 @@ def test_the_block_names_the_stations_the_geojson_does() -> None:
     result = three_stations_one_of_them_empty()
 
     in_geojson = [
-        (feature["properties"]["id"], feature["properties"]["dataset"])
-        for feature in result.to_ogc_feature_collection()["data"]["features"]
+        (feature["properties"]["station_id"], feature["properties"]["dataset"])
+        for feature in result.to_ogc_feature_collection()["features"]
     ]
     in_df_stations = list(result.df_stations.select("station_id", "dataset").iter_rows())
 
@@ -330,8 +330,8 @@ def test_a_station_with_rows_in_one_dataset_is_listed_for_that_dataset_only() ->
     )
 
     in_geojson = [
-        (feature["properties"]["id"], feature["properties"]["dataset"])
-        for feature in result.to_ogc_feature_collection()["data"]["features"]
+        (feature["properties"]["station_id"], feature["properties"]["dataset"])
+        for feature in result.to_ogc_feature_collection()["features"]
     ]
 
     assert listed(result) == [("00001", "climate_summary"), *pairs("00002")]
@@ -380,8 +380,8 @@ def test_a_wide_row_with_no_dataset_stands_for_each_dataset_of_its_station() -> 
     # the metadata block reads the same ids and counts it read before
     assert block_ids_and_counts(result) == (["00001", "00002"], 2)
     # the GeoJSON has one feature for the station, with no dataset
-    features = result.to_ogc_feature_collection()["data"]["features"]
-    assert [(feature["properties"]["id"], feature["properties"]["dataset"]) for feature in features] == [
+    features = result.to_ogc_feature_collection()["features"]
+    assert [(feature["properties"]["station_id"], feature["properties"]["dataset"]) for feature in features] == [
         ("00001", None),
         ("00002", None),
     ]

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
-import type { Provider, Station, ValuesResponse } from '#shared/types/api'
+import type { Provider, ProviderNetworkCoverageAnswer, Station, ValuesResponse } from '#shared/types/api'
 import type { ChipApi, ChipContext, Choices, SelectChoice } from '~/utils/ask/chip'
 import type { ChipId } from '~/utils/ask/registry'
 import { DateTime } from 'luxon'
@@ -138,7 +138,7 @@ const api: ChipApi = {
   async providers() {
     return providerList.value?.providers ?? (await $fetch<{ providers: Provider[] }>('/api/providers', API_FETCH)).providers
   },
-  coverage: query => $fetch('/api/coverage', { query, ...API_FETCH }),
+  coverage: async query => (await $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query, ...API_FETCH })).resolutions,
   // DWD's warnings: the whole snapshot of the community product, which the answer reads the place's warnings from (GH-4295)
   async alerts(product) {
     return parseWarnings(await $fetch('/api/alerts', { query: { granularity: 'community', language: product }, timeout: WARNINGS_TIMEOUT_MS, ...API_FETCH }))

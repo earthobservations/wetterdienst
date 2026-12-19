@@ -170,8 +170,9 @@ def test_the_heavy_parts_are_with_metadata_alone(client: TestClient, monkeypatch
     assert "settings" not in light
     assert "settings" in heavy
     temperature = next(p for p in heavy["metadata"]["parameters"] if p["name"] == "temperature_air_mean_2m")
-    assert temperature["quantity"] == "temperature"
-    assert temperature["unit"] == "°C"
+    assert temperature["unit_type"] == "temperature"
+    assert (temperature["unit"], temperature["unit_symbol"]) == ("degree_celsius", "°C")
+    assert "quantity" not in temperature
     assert temperature["name_original"] == "tmk"
     assert heavy["metadata"]["quality"]["column"] == "quality_flags"
     assert {flag["name_original"] for flag in heavy["metadata"]["quality"]["source_flags"]} >= {"qn_3", "qn_4"}
@@ -201,8 +202,8 @@ def test_the_source_flags_are_those_of_the_parameters_read_with_the_codes_of_eac
     assert all(flag["codes"] == gust[0]["codes"] for flag in whole)
 
 
-@pytest.mark.parametrize(("convert_units", "unit"), [(True, "s"), (False, "h")])
-def test_the_unit_is_the_sources_where_nothing_is_converted(*, convert_units: bool, unit: str) -> None:
+@pytest.mark.parametrize(("convert_units", "unit", "symbol"), [(True, "second", "s"), (False, "hour", "h")])
+def test_the_unit_is_the_sources_where_nothing_is_converted(*, convert_units: bool, unit: str, symbol: str) -> None:
     """The unit named is the target of the quantity, or, with `convert_units` off, the one the source publishes."""
     request = DwdObservationRequest(
         parameters=[("daily", "climate_summary", "sunshine_duration")],
@@ -212,7 +213,7 @@ def test_the_unit_is_the_sources_where_nothing_is_converted(*, convert_units: bo
 
     metadata = response_metadata(stations, SimpleNamespace(provider="dwd", network="observation", with_metadata=True))
 
-    assert [(p.name, p.unit) for p in metadata.parameters or []] == [("sunshine_duration", unit)]
+    assert [(p.name, p.unit, p.unit_symbol) for p in metadata.parameters or []] == [("sunshine_duration", unit, symbol)]
 
 
 def test_a_stations_answer_has_the_block(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -550,6 +551,16 @@ def _read_providers(monkeypatch: pytest.MonkeyPatch) -> None:
     _warn_first(monkeypatch, restapi, "get_providers")
 
 
+def _read_coverage(monkeypatch: pytest.MonkeyPatch) -> None:
+    from wetterdienst.provider.dwd.observation import DwdObservationRequest  # noqa: PLC0415
+
+    _warn_first(monkeypatch, DwdObservationRequest, "discover")
+
+
+def _read_glossary(monkeypatch: pytest.MonkeyPatch) -> None:
+    _warn_first(monkeypatch, restapi, "get_glossary")
+
+
 def _read_values_of(endpoint: str) -> Callable[[pytest.MonkeyPatch], None]:
     def read(monkeypatch: pytest.MonkeyPatch) -> None:
         _stub_result(monkeypatch, endpoint)
@@ -568,6 +579,13 @@ def _read_statistics(monkeypatch: pytest.MonkeyPatch) -> None:
 #: and how to have its read raise a warning
 _ROUTES_WITH_WARNINGS = [
     pytest.param("/api/providers", {}, _read_providers, id="providers"),
+    pytest.param(
+        "/api/coverage",
+        {"provider": "dwd", "network": "observation", "resolutions": "daily", "datasets": "climate_summary"},
+        _read_coverage,
+        id="coverage",
+    ),
+    pytest.param("/api/glossary", {"limit": "2"}, _read_glossary, id="glossary"),
     pytest.param("/api/stations", {**_OBSERVATION, "stations": "01048"}, _read_stations, id="stations"),
     pytest.param(
         "/api/issues",
@@ -597,7 +615,7 @@ _ROUTES_WITH_WARNINGS = [
     pytest.param("/api/radar/frame", {"time": "2026-11-19T21:10:00Z"}, _read_radar_frame, id="radar-frame"),
 ]
 #: the routes that answer without a block: a catalogue of the library, the server's own state
-_ROUTES_WITHOUT_WARNINGS = {"/version", "/settings", "/auth", "/coverage", "/glossary"}
+_ROUTES_WITHOUT_WARNINGS = {"/version", "/settings", "/auth"}
 
 
 @pytest.mark.parametrize(("path", "params", "arrange"), _ROUTES_WITH_WARNINGS)

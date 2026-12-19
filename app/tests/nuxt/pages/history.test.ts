@@ -6,7 +6,7 @@ import { useRouter } from '#imports'
 import HistoryPage from '~/components/HistoryTool.vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationPicker from '~/components/StationPicker.vue'
-import { dailyClimateSummaryCoverage } from '../fixtures/coverage'
+import { coverageAnswer, dailyClimateSummaryCoverage } from '../fixtures/coverage'
 import { networksAnswer, providersAnswer } from '../fixtures/providers'
 
 // pages mounted by a test, unmounted after it: a page left mounted can share its fetch with the next
@@ -648,7 +648,7 @@ describe('history Page results', () => {
 
 describe('history Page station card id', () => {
   beforeEach(() => {
-    registerEndpoint('/api/coverage', () => ({ daily: { description: null, datasets: { climate_summary: { description: null, parameters: [{ name: 'temperature_air_max_200' }] } } } }))
+    registerEndpoint('/api/coverage', () => coverageAnswer({ daily: { description: null, datasets: { climate_summary: { description: null, parameters: [{ name: 'temperature_air_max_200' }] as never } } } }))
     registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} } }))
   })
 
