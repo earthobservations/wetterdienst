@@ -1031,6 +1031,7 @@ class DwdObservationRequest(TimeseriesRequest):
         Raises:
             RequestError: the period is not one of the dataset's, or the language is not `en` or `de`.
             MetaFileNotFoundError: DWD publishes no description of the dataset in that language.
+            FileNotFoundError: the dataset's directory is missing or empty at DWD (`EmptyListingError`).
 
         """
         from wetterdienst.provider.dwd.observation.fields import read_description  # noqa: PLC0415
@@ -1075,7 +1076,7 @@ class DwdObservationRequest(TimeseriesRequest):
         if file_index.is_empty():
             # DWD publishes no description PDF at all for e.g. the 10 minute climate_urban datasets,
             # which otherwise surfaced as an opaque `.item()` length error
-            # a gap at DWD, which no other request can close: the not-found kind, not the caller's mistake
+            # a gap at DWD, which no other request can close: the upstream kind, not the caller's mistake
             msg = (
                 f"No {language} field description found for dataset {dataset.name} "
                 f"and period {period_enum.name} at {url}"

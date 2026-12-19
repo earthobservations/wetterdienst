@@ -95,8 +95,11 @@ Types of changes:
   `filter_by_icao_id`, `filter_by_region`, `to_csv(with_metadata=True)` without `file`,
   `describe_fields` (a period the dataset lacks, a language other than `en` or `de`) and
   `DwdRadarValues`. It is a `ValueError` still, so `except ValueError` keeps catching it, and REST
-  and the command line tell it as a request error. `describe_fields` of a dataset DWD publishes no
-  description of raises `MetaFileNotFoundError` (an upstream gap, `fields` exits 1) (GH-4896)
+  and the command line tell it as a request error (GH-4896)
+- **Breaking**: `describe_fields` of a dataset DWD publishes no description of raises
+  `MetaFileNotFoundError` (an upstream gap; the `fields` command prints one line and exits 1), no
+  longer a bare `ValueError`, which it is not a subclass of: catch `MetaFileNotFoundError` (or
+  `FileNotFoundError`) instead of `ValueError` for it (GH-4896)
 - **Breaking**: `unit` is the unit's name (`degree_celsius`, as `unit_targets` takes it and
   `glossary` gives it) in every answer, with `unit_symbol` (`°C`) beside it: in
   `metadata.parameters` of `with_metadata` (JSON and the compact `parameters` table), in the series
