@@ -5,6 +5,7 @@ import type { PlaceInLink } from '~/utils/place-link'
 import type { SavedPlace } from '~/utils/saved-places'
 import { DateTime } from 'luxon'
 import SavedPlaces from '~/components/SavedPlaces.vue'
+import SavePlace from '~/components/SavePlace.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import { DEFAULT_PLACE, draftOfPlace, PLACE_NETWORK, placeOf, placeOfEntry, townPlace, townTooFar } from '~/composables/usePlace'
 import { queryOfChoice, queryOfPress, queryWith, readChoices, readExplicit } from '~/utils/ask/chip'
@@ -272,11 +273,12 @@ function onTown(match: PlaceMatch) {
 
 // ---- the saved places (GH-4618) ----------------------------------------------------------------------------------
 
-/** What of the place of the questions can be saved: not the station of the reader's own position, which is no entry */
-const saveCandidates = computed(() => {
-  const draft = draftOfPlace(place.value)
-  return draft ? [draft] : []
-})
+/**
+ * What of the place of the questions can be kept by the Save control (GH-4793): not the station of the reader's own position, which is no entry; not the app's own
+ * default (Kiel-Holtenau), which is where the page starts and nobody chose (the very object, never a Kiel the reader searched for: that is a copy); and not a place
+ * that is still being looked up, which the button already names but the questions are not about yet
+ */
+const saveDraft = computed(() => townPending.value || toRaw(place.value) === DEFAULT_PLACE ? null : draftOfPlace(place.value))
 
 /**
  * An entry of the saved places is chosen: a station of DWD's observations is the place as it is; a town, or a station of another network,
@@ -370,6 +372,7 @@ const stationLine = computed(() => {
         <UIcon name="i-ph-caret-down" class="size-4 shrink-0 text-muted" aria-hidden="true" />
       </button>
       <span v-if="place.town && place.region" class="text-sm text-muted" data-testid="place-region">{{ place.region }}</span>
+      <SavePlace :draft="saveDraft" :name="place.name" />
       <span v-if="placeFailed" class="text-sm text-error" role="status">{{ t('ask.placeNotFound') }}</span>
       <span v-if="townProblem" class="text-sm text-error" role="status" data-testid="town-problem">{{ t('ask.townNoStation', { place: townProblemName }) }}</span>
     </div>
@@ -379,7 +382,7 @@ const stationLine = computed(() => {
       {{ townPending ? '' : stationLine }}
     </p>
 
-    <SavedPlaces class="mt-3" :candidates="saveCandidates" @choose="onSavedChoose" />
+    <SavedPlaces class="mt-3" @choose="onSavedChoose" />
 
     <UseMyLocation class="mt-3" :resolving="locating" :status="locatedText" :problem="locateProblem" @position="onPosition" />
 

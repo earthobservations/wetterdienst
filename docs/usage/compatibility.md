@@ -85,6 +85,11 @@ are made in a minor release, each with a **Breaking** entry:
 - **An upstream source that has ended**: a provider, a network or a parameter whose source no longer exists, so that
   nothing is left to serve, is removed in a minor release. It is the one exception to "a removal is only in a major
   release" (see [Deprecation](#deprecation)).
+- **Following an upstream that restructures**: a provider that splits a dataset, moves a parameter, asks for a new
+  credential (as KNMI did) or replaces an endpoint (as NOAA did with `access/` of GHCN-daily) leaves nothing to keep
+  serving as it was, though the source has not ended. The release follows it in a minor, and its **Breaking** entry
+  says what the provider changed, which names a request used to work and what to ask now, and whether the old name
+  is kept as an alias (a rename is, see below) or is gone (a new key is configured in [Settings](settings.md)).
 - **Raising the floor of Python**, announced one minor release before (see
   [Dependencies and platforms](#dependencies-and-platforms)).
 
@@ -105,7 +110,23 @@ These may change in a minor or a patch release, with a changelog entry where a c
 - which parameters a provider offers in a dataset: a provider can gain one, and one whose upstream source has ended is
   removed in a minor release, announced as **Breaking** (see [Which release a break takes](#which-release-a-break-takes));
   any other removal is a break;
-- the values: a reading is what the provider published; a provider that revises its data revises the answer;
+- the values: by default a reading is what the provider published **less what the hard plausibility checks reject**.
+  `range` (the table of `model/plausibility_ranges.py`), `elevation`, `consistency`, `floor` and `limits` are `hard`
+  by default (`stuck`, `source`, `step` and `relations`, and every check of a forecast network but `floor` and
+  `limits`, are `soft`): a value a hard check finds implausible is null (`floor`: set to 0.0), the number the source wrote stays as
+  `rejected:<check>,raw:<number>` in `quality_flags`, and with `drop_nulls=True` (the default, long shape) the row of
+  a null is not returned (that of a `floor` is). `Options(plausibility="soft")` keeps the value, flagged `suspect:<check>` (see
+  [Settings](settings.md#options) and [plausibility checks](../data/plausibility.md)). Widening a range of that table,
+  because a record or a sensor was missed, is a fix; tightening one changes what a caller gets and follows the rule
+  for a correction of data (above). A provider that revises its data revises the answer;
+- the **station ids**: a `station_id` is the provider's own and what it is asked by. A provider may renumber, merge or
+  retire a station and the id follows it, so store the id with its `provider`, `network` and the date you read it, and
+  find a station again by its position or by `wmo_id`, `wigos_id` or `icao_id` (`station_ids`) rather than by an id you
+  kept; a change of a provider's ids is not a break of wetterdienst;
+- the keys of `fsspec_client_kwargs` (`WD_FSSPEC_CLIENT_KWARGS`): they are passed through to the HTTP client, today
+  aiohttp's (`headers`, `timeout`, `trust_env`, ...), and so they are an escape hatch, not a surface. That the setting
+  exists and that a dict given is merged over the defaults is frozen; which keys the client takes is not, so a change
+  of the HTTP client that changes them is not a break;
 - whether a `values` or `statistics` request that runs out of time is a 504 or an [answer in
   part](restapi.md#an-answer-in-part) (a 200 with the stations read and a `timeout-partial` warning): it depends on the
   timing of the stations, and a client must read `metadata.warnings` before it takes an answer for the whole one (the
@@ -132,7 +153,10 @@ The frozen surface is the one a script is written against:
 - **the results**, `StationsResult`, `ValuesResult`, `InterpolatedValuesResult`, `SummarizedValuesResult` and
   `HistoryResult`: their fields, their public methods and the signatures the [guide](python-api.md#results) shows.
   A result is frozen, built by keyword only, compares by what it holds and is unhashable; what the library keeps for
-  itself (`_df_all`, `_stations_filter`, `_rank`) is private. The `FormattableResult` protocol is frozen with them:
+  itself (`_df_all`, `_stations_filter`, `_rank`) is private. Its `warnings` (the list of `{"code", "message"}` the
+  request told, [Warning codes](warnings.md)) is a field and is not compared; the `metadata` block that
+  `with_metadata=True` adds to `to_dict`, `to_json` and `to_ogc_feature_collection` is the block of the REST API,
+  with the frozen members of [the `metadata` block](restapi.md#response-metadata). The `FormattableResult` protocol is frozen with them:
   `to_dict`, `to_json` and `to_format`, which each of the five satisfies. The alerts result of `dwd/alerts`
   (`DwdWeatherAlertResult`) satisfies the protocol today but, like the radar result (which does not), is outside the
   frozen results: its methods, its fields and what it writes may change in a minor release, announced in the changelog;
@@ -220,7 +244,9 @@ Frozen:
 - the **query parameters**: their names, their type, the members of an enum, whether a list is `form` and not
   exploded, which are required, and their defaults and bounds (below);
 - the **statuses** a route answers and the **kind of problem** each is (the table of
-  [Errors](restapi.md#errors)): the `type` of a problem is what a client branches on and a kind keeps its status;
+  [Errors](restapi.md#errors)): the `type` of a problem is what a client branches on and a kind keeps its status. Its
+  `code`, where it has one ([the `code` of a problem](restapi.md#the-code-of-a-problem)), names the kind of the
+  failure within the type and is not renamed or reused; a new `code` is an addition;
 - the **shape of the answers**: the members of the JSON, GeoJSON and NDJSON, their types and which of them are always
   there, in particular the [`metadata` block](restapi.md#response-metadata) of every answer and the members of its
   `provider.license`, `request`, `counts`, `crs` and `warnings`, and the headers the OpenAPI document declares. A GeoJSON

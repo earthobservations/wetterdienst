@@ -31,7 +31,6 @@ from wetterdienst import Options, Settings
 from wetterdienst.exceptions import ExportRefusedError, MissingDependencyError
 from wetterdienst.io.export import ExportMixin
 from wetterdienst.metadata.period import Period
-from wetterdienst.model.metadata import CC_BY_4_0
 from wetterdienst.model.processing_note import processing_note
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.result import (
@@ -112,21 +111,15 @@ def df_stations() -> pl.DataFrame:
 
 @pytest.fixture
 def stations_mock() -> TimeseriesRequest:
-    """Provide Stations mock."""
+    """Provide a request of the registry, which the block of `with_metadata` (that of REST) needs (GH-4895)."""
+    return DwdObservationRequest(
+        parameters=[("daily", "climate_summary", "temperature_air_max_2m")], settings=Settings(cache_disable=True)
+    )
 
-    class MetadataMock:
-        name_local = "Deutscher Wetterdienst"
-        name_english = "German Weather Service"
-        country = "Germany"
-        copyright = "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC)"
-        url = "https://opendata.dwd.de/climate_environment/CDC/"
-        license = CC_BY_4_0
-        attribution = "Source: Deutscher Wetterdienst"
 
-    class StationsMock:
-        metadata = MetadataMock
-
-    return StationsMock
+def _old_members(block: dict) -> dict:
+    """Give the members of the block that the provider, the producer, the date and the note have always been."""
+    return {key: block[key] for key in ("producer", "provider", "data_updated_at", "processing_note")}
 
 
 @pytest.fixture
@@ -311,7 +304,7 @@ def test_stations_to_dict_with_metadata(
         request=stations_mock,
     ).to_dict(with_metadata=True)
     assert data.keys() == {"stations", "metadata"}
-    assert data["metadata"] == metadata
+    assert _old_members(data["metadata"]) == metadata
 
 
 def test_stations_to_ogc_feature_collection(df_stations: pl.DataFrame) -> None:
@@ -354,7 +347,7 @@ def test_stations_to_ogc_feature_collection_with_metadata(
         request=stations_mock,
     ).to_ogc_feature_collection(with_metadata=True)
     assert data.keys() == {"type", "metadata", "features"}
-    assert data["metadata"] == metadata
+    assert _old_members(data["metadata"]) == metadata
 
 
 def test_stations_format_json(df_stations: pl.DataFrame) -> None:
@@ -433,7 +426,7 @@ def test_values_to_dict_with_metadata(
     """Test export of DataFrame of values to dictionary with metadata."""
     data = ValuesResult(stations=stations_result_mock, df=df_values[0, :]).to_dict(with_metadata=True)
     assert data.keys() == {"values", "metadata"}
-    assert data["metadata"] == metadata
+    assert _old_members(data["metadata"]) == metadata
 
 
 def test_values_to_ogc_feature_collection(df_values: pl.DataFrame, stations_result_mock: StationsResult) -> None:
@@ -478,7 +471,7 @@ def test_values_to_ogc_feature_collection_with_metadata(
         with_metadata=True,
     )
     assert data.keys() == {"type", "metadata", "features"}
-    assert data["metadata"] == metadata
+    assert _old_members(data["metadata"]) == metadata
 
 
 def test_values_format_json(df_values: pl.DataFrame) -> None:
@@ -562,7 +555,7 @@ def test_interpolated_values_to_dict_with_metadata(
     )
     assert data.keys() == {"values", "metadata"}
     # the values are calculated, which the note says (GH-2567)
-    assert data["metadata"] == {**metadata, "processing_note": processing_note(derived=True)}
+    assert _old_members(data["metadata"]) == {**metadata, "processing_note": processing_note(derived=True)}
 
 
 def test_interpolated_values_to_ogc_feature_collection(
@@ -624,7 +617,7 @@ def test_interpolated_values_to_ogc_feature_collection_with_metadata(
     ).to_ogc_feature_collection(with_metadata=True)
     assert data.keys() == {"type", "metadata", "features"}
     # the values are calculated, which the note says (GH-2567)
-    assert data["metadata"] == {**metadata, "processing_note": processing_note(derived=True)}
+    assert _old_members(data["metadata"]) == {**metadata, "processing_note": processing_note(derived=True)}
 
 
 def test_summarized_values_to_dict(df_summarized_values: pl.DataFrame) -> None:
@@ -667,7 +660,7 @@ def test_summarized_values_to_dict_with_metadata(
     ).to_dict(with_metadata=True)
     assert data.keys() == {"values", "metadata"}
     # the values are calculated, which the note says (GH-2567)
-    assert data["metadata"] == {**metadata, "processing_note": processing_note(derived=True)}
+    assert _old_members(data["metadata"]) == {**metadata, "processing_note": processing_note(derived=True)}
 
 
 def test_summarized_values_to_ogc_feature_collection(
@@ -727,7 +720,7 @@ def test_summarized_values_to_ogc_feature_collection_with_metadata(
     ).to_ogc_feature_collection(with_metadata=True)
     assert data.keys() == {"type", "metadata", "features"}
     # the values are calculated, which the note says (GH-2567)
-    assert data["metadata"] == {**metadata, "processing_note": processing_note(derived=True)}
+    assert _old_members(data["metadata"]) == {**metadata, "processing_note": processing_note(derived=True)}
 
 
 def test_the_metadata_of_a_result_has_the_date_the_source_states(

@@ -60,6 +60,16 @@ A link carries a place as `lat`, `lon`, `placeName` and `placeRegion` (the posit
 
 The places are used in [Forecast](forecast.md#places), [Ask the weather](ask-the-weather.md#places) and the [Explorer](explorer.md#places).
 
+## Saved places
+
+Up to ten places are kept in the browser (`localStorage` `wd-places`: in no link, and sent nowhere), as a town found by its name or a station, in the order you give them; the first, or the one you make the default, is where [Ask the weather](ask-the-weather.md) starts. A list that the browser will not keep (a private window blocks its storage) is the visit's, and the notice says so.
+
+A place is kept with the **Save place** button, a star with a word, which stands beside the name of what a tool shows: Ask the weather's place, the Forecast's place or station, the station of the climate stripes, each side of the Comparison, the station panel of the Map, and the place or DWD station that Heavy rainfall's point was searched by. A station that need not have the daily climate summary that Ask the weather reads (a precipitation station of Heavy rainfall or of the precipitation stripes, a station of another dataset on the Map) is kept as a place by its position, so that the tools that read it find the nearest station of their own. One press keeps it ("Saved") and the next takes it out; each says so in a notice with **Undo**, which puts the list back as it was, the order and the default too (the Undo of a removal is also offered where an entry is removed in the list's panel). A press on a full list keeps nothing and leads to **Manage**.
+
+The button does not offer a second entry for what the list has already: the same station or town, the nearest station a saved town was kept with, and the same site under another network's number (a station of another network within 1 km of a saved station, as the Forecast's point for the airport of a saved DWD station) show "Saved"; two stations of one network are two places. It is not offered for Ask the weather's start place, Kiel-Holtenau, until you choose it, nor for the station found for your own position while it is the position's (the Map keeps that station as the reader's own once the position is forgotten, and then offers it), nor for a point that has no name (a click on Heavy rainfall's map).
+
+The dropdown "Saved places" in the station searches (and in Ask the weather) only chooses an entry and manages the list (rename, reorder, default, remove); it is not there while nothing is saved.
+
 ## Settings and units
 
 What the Settings page (`/settings`) holds is kept in the browser: the language, light or dark, which four tools are in the tab bar of a phone (see [Arrange tools](index.md#arrange-tools)), plain-language labels for the parameters, and whether and in which units the values are converted. Where the browser refuses its storage the settings hold for the visit and are the defaults at the next.
