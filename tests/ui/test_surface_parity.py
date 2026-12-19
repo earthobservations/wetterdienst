@@ -396,7 +396,7 @@ def test_a_failure_is_still_an_exit_1(monkeypatch: pytest.MonkeyPatch) -> None:
     from wetterdienst.exceptions import MissingDependencyError  # noqa: PLC0415
 
     def refuse(**_kwargs: object) -> None:
-        msg = "pip install wetterdienst[bufr]"
+        msg = 'pip install "wetterdienst[bufr]"'
         raise MissingDependencyError(msg)
 
     monkeypatch.setattr(cli_module, "get_values", refuse)

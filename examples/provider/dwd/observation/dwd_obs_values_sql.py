@@ -5,7 +5,7 @@
 Setup
 -----
 
-    pip install wetterdienst[sql]
+    pip install "wetterdienst[sql]"
 """
 
 import logging

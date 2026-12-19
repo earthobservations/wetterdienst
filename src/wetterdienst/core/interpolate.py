@@ -55,6 +55,7 @@ from wetterdienst.model.plausibility import leave_out_suspect
 from wetterdienst.model.schema import INTERPOLATED_SCHEMA, select_schema
 from wetterdienst.util.cancellation import check as check_cancelled
 from wetterdienst.util.logging import TqdmToLogger
+from wetterdienst.util.polars_util import without_negative_zero
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -582,7 +583,7 @@ def calculate_interpolation(
                 ("resolution", "dataset", "parameter", "value", "distance_mean", "taken_station_ids"),
             ),
             orient="row",
-        ).with_columns(pl.col("value").round(param_data.decimals))
+        ).with_columns(without_negative_zero(pl.col("value").round(param_data.decimals)).alias("value"))
         param_df = pl.concat([param_df, results], how="horizontal_extend")
         data.append(param_df)
     df = pl.concat(data)

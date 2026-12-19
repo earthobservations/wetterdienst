@@ -136,6 +136,35 @@ Types of changes:
 
 ### Fixed
 
+- A negative zero is zero in every answer: SMHI writes `"-0.0"` (parameter 19, station 98230), and
+  a small negative value that is rounded becomes one, and `to_json()` and `to_csv()` wrote
+  `-0.0`, which reads as a value below zero. `values`, `statistics`, `interpolate` and `summarize`
+  give `0.0` (GH-4864)
+- The install hint of a missing extra is quoted for every shell: `pip install "wetterdienst[plotting]"`
+  where zsh, the default shell of macOS, answered `no matches found` to the unquoted form; the
+  hint of a DuckDB too old (`pip install --upgrade "duckdb>=1.5.3"`) is quoted with double quotes
+  as well (GH-4860)
+- A `--target` of `stations`, `values`, `interpolate` or `summarize` in a directory that does not
+  exist (`file://nodir/kl.csv`, a DuckDB or SQLite file too) is one line that names the directory
+  and exit 1, told before the request is downloaded, where it was thirty lines of frames and a
+  `FileNotFoundError` after it. `to_target` of the library raises an `ExportRefusedError` with the
+  same sentence (a Zarr store makes its own directories and is not refused) (GH-4860)
+- **Breaking**: a `duckdb://` target with two slashes names the file after them:
+  `duckdb://weather.duckdb?table=w` wrote to a file named `dwd` (exit 0, nothing said) and
+  `duckdb://dir/obs.duckdb` dropped `dir`; they write `weather.duckdb` and `dir/obs.duckdb` now. A
+  file named `dwd` that a two-slash target made is not read any more: use `duckdb:///dwd`
+  (GH-4856)
+- **Breaking**: the DuckDB export writes the table name as an identifier: `?table=my-table`,
+  `select`, `we ather` and `1abc` failed with a parser error where SQLite takes them, and the text
+  after a `;` ran as a statement of its own. A dot is part of the name now, as in SQLite:
+  `?table=archive.weather` is the table `"archive.weather"` of the current schema and no longer
+  `weather` of the schema `archive`, which the export then silently stops updating. The table is
+  found by the name DuckDB finds it by, without regard to case, and only in the current schema
+  (GH-4856)
+- `TimeseriesValues.to_target(..., if_exists="skip")` appended every station after the first to
+  the table it was to leave alone (OLD, b, c where OLD was to stay). The first station is written
+  as `fail` would write it, and the walk ends where the table is there; a table that is not there
+  is written with every station, as with the other words (GH-4856)
 - The compatibility page said a reading is what the provider published and left out what the
   plausibility checks do. It now states that a value a `hard` check rejects is null with
   `rejected:<check>,raw:<number>`, which checks are `hard` by default, that a provider that

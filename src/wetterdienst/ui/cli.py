@@ -1597,6 +1597,29 @@ def _refuse_database_metadata(target: str | None, *, with_metadata: bool) -> Non
         sys.exit(1)
 
 
+def _refuse_missing_directory(target: str | None) -> None:
+    """Refuse a `--target` whose directory is not there, before the fetch, in one line and exit 1 (GH-4860).
+
+    A file, a DuckDB file and a SQLite file are made in the directory they name and no writer makes it, so the whole
+    request was downloaded to meet a `FileNotFoundError` with thirty lines of frames. The check depends on the target
+    alone, as the refusal of `--with-metadata` for a database does.
+    """
+    if not target:
+        return
+    from wetterdienst.io.sinks import refuse_missing_directory
+
+    try:
+        connspec = ConnectionString(target)
+    except (ValueError, ExportRefusedError):
+        # a target `urlparse` cannot read, or that is no URL: the export tells it, as it always did
+        return
+    try:
+        refuse_missing_directory(connspec)
+    except ExportRefusedError as e:
+        log.error(str(e))  # noqa: TRY400
+        sys.exit(1)
+
+
 def _target_path(target: str) -> str:
     """Give the path a `--target` names, or tell it cannot name one: a NUL (`%00`) is in no file name, exit 1.
 
@@ -2312,6 +2335,7 @@ def stations(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
+    _refuse_missing_directory(target)
 
     api = get_timeseries_api(provider=provider, network=network)
 
@@ -2782,6 +2806,7 @@ def values(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
+    _refuse_missing_directory(target)
     if request.format == "ndjson" and (refusal := ndjson_refusal(request)) is not None:
         raise click.UsageError(refusal)
 
@@ -2934,6 +2959,7 @@ def interpolate(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
+    _refuse_missing_directory(target)
 
     api = get_timeseries_api(request.provider, request.network)
 
@@ -3084,6 +3110,7 @@ def summarize(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
+    _refuse_missing_directory(target)
 
     api = get_timeseries_api(request.provider, request.network)
 
