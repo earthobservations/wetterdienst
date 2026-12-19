@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
 import re
+import string
 import threading
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -44,7 +46,17 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+
 #: what `to_target` does with a target that already exists
+class TargetExistsError(ExportRefusedError):
+    """The target already holds data and `if_exists='fail'` said to stop (GH-4856).
+
+    An `ExportRefusedError` to every caller; its own class so that `TimeseriesValues.to_target` can tell a target
+    that is there from a refusal of another kind, which `if_exists='skip'` must not swallow. Not public: a caller
+    catches `ExportRefusedError`.
+    """
+
+
 IfExists = Literal["replace", "append", "fail", "skip"]
 
 #: the words of `IfExists`, which a sink is only handed after `refuse_unknown_if_exists` has read them
@@ -368,6 +380,9 @@ def _write_file(
     """
     refuse_unknown_if_exists(if_exists)
     filepath = connspec.path
+    if writers is FILE_WRITERS:
+        # the alerts and the storm cells say a directory that is not there themselves (`Could not write --target`)
+        refuse_missing_directory(connspec)
     if writers is not FILE_WRITERS:
         # a file type the result is not written as is refused first, whatever the file is there or `append` is asked:
         # `skip` would else return in silence for a `.parquet` that exists, and `fail` call it "already exists"
@@ -380,7 +395,7 @@ def _write_file(
     if Path(filepath).exists():
         if if_exists == "fail":
             msg = f"File '{filepath}' already exists, aborting write due to if_exists='fail'."
-            raise ExportRefusedError(msg)
+            raise TargetExistsError(msg)
         if if_exists == "skip":
             log.info(f"File '{filepath}' exists, skipping write due to if_exists='skip'.")
             return
@@ -454,6 +469,37 @@ def _duckdb_connection(duckdb: ModuleType, database: str) -> Iterator[DuckDBPyCo
             connection.close()
 
 
+def _quote_identifier(name: str) -> str:
+    """Write a name as an identifier of DuckDB's SQL: in double quotes, a double quote in it doubled (GH-4856).
+
+    The table is the caller's own word (`?table=`), and unquoted it was SQL: `my-table`, `select`, `we ather` and `1abc`
+    failed with a parser error where SQLite takes them, and what came after a `;` ran as a statement of its own.
+    """
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _ascii_lower(text: str) -> str:
+    """Lowercase A to Z only, as the catalog of DuckDB does: `Ä` and `ä` are two tables, `Weather` and `weather` one."""
+    return text.translate(str.maketrans(string.ascii_uppercase, string.ascii_lowercase))
+
+
+def _duckdb_table_exists(connection: DuckDBPyConnection, name: str) -> bool:
+    """Say whether the database of the connection holds a table (or a view) of this name in its current schema.
+
+    The name is compared here and is no part of the query, and in the way DuckDB finds a table: without regard to the
+    case of A to Z (a table created as `Weather` is found by `weather`, and `CREATE TABLE weather` then fails; SQL's
+    `lower()` would say `Ä` is `ä`, which the catalog does not). The schema is the current one:
+    `information_schema.tables` holds the system's own `tables` and `columns` as well, which `table=tables` is not.
+    Read to its end (`fetchall`): DuckDB 2 runs no other query on the connection before.
+    """
+    rows = connection.execute(
+        "SELECT table_name FROM information_schema.tables "
+        "WHERE table_schema = current_schema() AND table_catalog = current_database();"
+    ).fetchall()
+    wanted = _ascii_lower(name)
+    return any(_ascii_lower(row[0]) == wanted for row in rows)
+
+
 def _write_duckdb(result: ExportMixin, target: str, connspec: ConnectionString, if_exists: IfExists) -> None:  # noqa: ARG001
     """Write the frame to a DuckDB database."""
     database = connspec.database
@@ -487,19 +533,18 @@ def _write_duckdb(result: ExportMixin, target: str, connspec: ConnectionString, 
     # a later append of values into it fails; as text it takes any value later, as the INTEGER of DuckDB 1.x did
     df = df.with_columns(pl.col(name).cast(pl.String) for name, dtype in df.schema.items() if dtype == pl.Null)
 
+    # a name of its own, which no table of the caller's can be called: `table=origin` was the frame it reads
+    frame = "__wetterdienst_frame"
+    table = _quote_identifier(tablename)
     with _duckdb_connection(duckdb, database) as connection:
-        connection.register("origin", df)
+        connection.register(frame, df)
+        select = f"SELECT * FROM {_quote_identifier(frame)}"  # noqa: S608
         if if_exists == "replace":
-            connection.execute(f"DROP TABLE IF EXISTS {tablename};")
-            connection.execute(f"CREATE TABLE {tablename} AS SELECT * FROM origin;")  # noqa: S608
+            connection.execute(f"DROP TABLE IF EXISTS {table};")
+            connection.execute(f"CREATE TABLE {table} AS {select};")
         elif if_exists == "append":
-            # read to its end (`fetchall`): DuckDB 2 runs no other query on the connection before
-            rows = connection.execute(
-                f"SELECT COUNT(*) FROM information_schema.tables WHERE table_name='{tablename}';",  # noqa: S608
-            ).fetchall()
-            exists = bool(rows) and rows[0][0] > 0
-            if not exists:
-                connection.execute(f"CREATE TABLE {tablename} AS SELECT * FROM origin;")  # noqa: S608
+            if not _duckdb_table_exists(connection, tablename):
+                connection.execute(f"CREATE TABLE {table} AS {select};")
             else:
                 # `BY NAME`, because a plain `INSERT ... SELECT *` matches by position: two runs
                 # whose frames carry the same number of columns under different names were
@@ -509,23 +554,18 @@ def _write_duckdb(result: ExportMixin, target: str, connspec: ConnectionString, 
                 # by name refuses that with `Binder Error: Table "weather" does not have a
                 # column with name "precipitation_amount"`, and still accepts a frame whose
                 # columns are a subset, filling the rest with nulls
-                connection.execute(f"INSERT INTO {tablename} BY NAME SELECT * FROM origin;")  # noqa: S608
+                connection.execute(f"INSERT INTO {table} BY NAME {select};")
         elif if_exists == "fail":
-            # Will fail if table exists
-            try:
-                connection.execute(f"CREATE TABLE {tablename} AS SELECT * FROM origin;")  # noqa: S608
-            except duckdb.CatalogException as e:
+            # Will fail if table exists. Asked, and not read off a `CatalogException` of the `CREATE`: `skip` of
+            # `TimeseriesValues.to_target` takes this for "the table is there", which no other catalog error is
+            if _duckdb_table_exists(connection, tablename):
                 msg = f"Table '{tablename}' already exists in the database, aborting write due to if_exists='fail'."
-                raise ExportRefusedError(msg) from e
+                raise TargetExistsError(msg)
+            connection.execute(f"CREATE TABLE {table} AS {select};")
         elif if_exists == "skip":
             # Only create if not exists, skip if exists
-            # read to its end (`fetchall`): DuckDB 2 runs no other query on the connection before
-            rows = connection.execute(
-                f"SELECT COUNT(*) FROM information_schema.tables WHERE table_name='{tablename}';"  # noqa: S608
-            ).fetchall()
-            exists = bool(rows) and rows[0][0] > 0
-            if not exists:
-                connection.execute(f"CREATE TABLE {tablename} AS SELECT * FROM origin;")  # noqa: S608
+            if not _duckdb_table_exists(connection, tablename):
+                connection.execute(f"CREATE TABLE {table} AS {select};")
             else:
                 log.info(f"Table {tablename} exists, skipping write due to if_exists='skip'.")
     log.info("Writing to DuckDB finished")
@@ -805,7 +845,7 @@ def _write_cratedb(result: ExportMixin, target: str, connspec: ConnectionString,
 
     Install Python driver::
 
-        pip install wetterdienst[cratedb] crash
+        pip install "wetterdienst[cratedb]" crash
 
     Run database::
 
@@ -860,7 +900,7 @@ def _write_cratedb(result: ExportMixin, target: str, connspec: ConnectionString,
             # asked ourselves rather than letting pandas raise its own `ValueError`, so that
             # a refusal is one class wherever it comes from
             msg = f"Table '{tablename}' already exists in the database, aborting write due to if_exists='fail'."
-            raise ExportRefusedError(msg)
+            raise TargetExistsError(msg)
     df.to_pandas().to_sql(
         name=tablename,
         con=cratedb_target,
@@ -962,7 +1002,7 @@ def _write_sqlalchemy(result: ExportMixin, target: str, connspec: ConnectionStri
             # asked ourselves rather than letting pandas raise its own `ValueError`, so that
             # a refusal is one class wherever it comes from
             msg = f"Table '{tablename}' already exists in the database, aborting write due to if_exists='fail'."
-            raise ExportRefusedError(msg)
+            raise TargetExistsError(msg)
         # an Enum or a Categorical column, which a caller may have made of the frame's own, as plain text:
         # pandas would hand the dialect a Categorical (GH-3694)
         columns = [pl.col(pl.Enum, pl.Categorical).cast(pl.String)]
@@ -1020,6 +1060,44 @@ SINKS: dict[str, Sink] = {
 }
 
 
+def refuse_missing_directory(connspec: ConnectionString) -> None:
+    """Refuse a target whose file is to be made in a directory that is not there, in one line (GH-4860).
+
+    A file (`file://`), a DuckDB file and a SQLite file are made in the directory they name, which none of them makes:
+    a `FileNotFoundError` came out of the writer with thirty lines of frames. It depends on the target alone, so the
+    command line asks it before anything is downloaded. A Zarr store makes its own parents, and a `~` is the home
+    directory to the writers, as it is here. A directory that cannot be looked at (no right to, a name too long) is
+    left to the writer, which says what it met.
+
+    Raises:
+        ExportRefusedError: The directory of the file is not a directory that exists.
+
+    """
+    protocol = connspec.protocol
+    if protocol == "file":
+        path = connspec.path
+    elif protocol == "duckdb" or protocol.startswith("sqlite"):
+        path = connspec.database
+    else:
+        return
+    if not path or path == ":memory:" or path.lower().rstrip("/").endswith(".zarr"):
+        return
+    # a SQLite database that is a URI (`file:out/obs.sqlite?uri=true`) is not a path
+    if protocol.startswith("sqlite") and (
+        path.startswith("file:") or (connspec.get_query_param("uri") or "").lower() == "true"
+    ):
+        return
+    # `os.path.expanduser`, as the writers read it: `Path.expanduser` raises for a `~name` that is no user
+    directory = Path(os.path.expanduser(path)).parent  # noqa: PTH111
+    try:
+        found = directory.is_dir()
+    except OSError:
+        return
+    if not found:
+        msg = f"The directory '{directory}' of the target does not exist: create it first, or name another."
+        raise ExportRefusedError(msg)
+
+
 def refuse_unknown_if_exists(if_exists: str) -> None:
     """Refuse an `if_exists` that is none of the four words, before any sink reads it.
 
@@ -1053,6 +1131,7 @@ def write_to_target(
         return
     if with_metadata:
         refuse_metadata_without_file(target, connspec)
+    refuse_missing_directory(connspec)
     sink(result, target, connspec, if_exists)
 
 

@@ -54,5 +54,5 @@ def test_read_pdf_without_pypdf_names_the_extra(monkeypatch: pytest.MonkeyPatch)
         pdf.read_pdf("https://example.org/a.pdf")
 
     assert str(excinfo.value) == (
-        "Reading a PDF requires pypdf, which is not installed. Install it with: pip install wetterdienst[pdf]"
+        'Reading a PDF requires pypdf, which is not installed. Install it with: pip install "wetterdienst[pdf]"'
     )

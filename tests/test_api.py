@@ -255,7 +255,7 @@ def test_resolve_names_the_package_a_provider_is_missing(monkeypatch: pytest.Mon
     message = str(excinfo.value)
     assert "requires h5py" in message
     # and which extra brings it, read from the installed metadata rather than from a list in the code
-    assert "pip install wetterdienst[radar]" in message
+    assert 'pip install "wetterdienst[radar]"' in message
 
 
 def test_resolve_still_reports_a_module_that_is_really_absent(monkeypatch: pytest.MonkeyPatch) -> None:

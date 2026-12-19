@@ -129,8 +129,9 @@ class ConnectionString:
     opens `/home/me/my data/obs.duckdb`, and a literal `%` followed by two hex digits is written
     `%25`. The path ends at a `?` or `#`, which are written `%3F` and `%23` in it. The slash after
     `duckdb://` separates the host from the path, so `duckdb:///obs.duckdb` is relative and
-    `duckdb:////data/obs.duckdb` absolute. A file target's path is everything after `file://`,
-    percent-decoded (`file_target_path`), so `file://out/data.csv` is relative and
+    `duckdb:////data/obs.duckdb` absolute; with no slash there (`duckdb://obs.duckdb`, `duckdb://dir/obs.duckdb`)
+    everything after `duckdb://` is the relative file, as it is after `file://` (GH-4856). A file target's path is
+    everything after `file://`, percent-decoded (`file_target_path`), so `file://out/data.csv` is relative and
     `file:///data/out.csv` absolute.
 
     Raises:
@@ -168,11 +169,19 @@ class ConnectionString:
                 return
             parsed = urlparse(url)
             self._name = parsed.scheme
+            self._query = parsed.query
+            if parsed.netloc:
+                # `duckdb://weather.duckdb` and `duckdb://dir/obs.duckdb`: the file is everything after the two slashes,
+                # as for `file://`, where the host is no host. It was taken for one (`urlparse` ends it at the first
+                # `/`), so the `dir` of the second was dropped and the first fell back to a file named `dwd` (GH-4856)
+                self._path = unquote(parsed.netloc + parsed.path)
+                _refuse_nul(self._path)
+                self._database = self._path
+                return
             # the path is a URI path, percent-decoded as a `file://` one is
-            self._path = unquote(parsed.path or parsed.netloc)
+            self._path = unquote(parsed.path)
             _refuse_nul(self._path)
             self._database = self._path[1:] if parsed.path.startswith("/") else None
-            self._query = parsed.query
             return
         match = _URL_PATTERN.match(url)
         if match is None:
