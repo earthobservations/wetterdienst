@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
+from wetterdienst.exceptions import RequestError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.extension import Extension
 from wetterdienst.metadata.period import Period
@@ -62,12 +63,12 @@ def use_cache() -> int:  # pragma: no cover
 def create_fileindex_radar(
     parameter: DwdRadarParameter,
     settings: Settings,
+    *,
     site: DwdRadarSite | None = None,
     fmt: DwdRadarDataFormat | None = None,
     subset: DwdRadarDataSubset | None = None,
     resolution: Resolution | None = None,
     period: Period | None = None,
-    *,
     parse_datetime: bool = False,
 ) -> pl.DataFrame:
     """Create a file index of the DWD radar data, which is shipped as binary, ODIM HDF5 or XML files.
@@ -176,7 +177,7 @@ def _sweep_folder(parameter: DwdRadarParameter, subset: DwdRadarDataSubset | Non
     if subset is None:
         candidates = list(RADAR_DATA_SUBSETS[parameter])
         msg = f"Argument 'subset' is missing, use one of {candidates}"
-        raise ValueError(msg)
+        raise RequestError(msg)
     if subset == DwdRadarDataSubset.UNFILTERED:
         return "unfiltered"
     return f"hdf5/filter_{subset.value}"
@@ -184,6 +185,7 @@ def _sweep_folder(parameter: DwdRadarParameter, subset: DwdRadarDataSubset | Non
 
 def build_path_to_parameter(
     parameter: DwdRadarParameter,
+    *,
     site: DwdRadarSite | None = None,
     fmt: DwdRadarDataFormat | None = None,
     subset: DwdRadarDataSubset | None = None,
@@ -224,7 +226,7 @@ def build_path_to_parameter(
     if parameter == DwdRadarParameter.RADOLAN_CDC:
         if resolution is None or period is None:
             msg = "resolution and period must be provided for RADOLAN_CDC"
-            raise ValueError(msg)
+            raise RequestError(msg)
         if resolution == Resolution.MINUTE_5:
             # See also page 4 on
             # https://opendata.dwd.de/climate_environment/CDC/help/RADOLAN/Unterstuetzungsdokumente/
@@ -245,7 +247,7 @@ def build_path_to_parameter(
         # Sanity checks.
         if site is None:
             msg = "Argument 'site' is missing"
-            raise ValueError(msg)
+            raise RequestError(msg)
 
         # refuse a format the product is not served in, as the file index does
         radar_data_format(parameter, fmt)

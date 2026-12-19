@@ -224,7 +224,7 @@ class DwdPhenologyValues(TimeseriesValues):
     def _requested_station_ids(self) -> set[str]:
         """Give the stations of the request -- the only rows worth keeping out of a network-wide file."""
         if self._station_ids is None:
-            self._station_ids = set(self.sr.df.get_column("station_id").unique().to_list())
+            self._station_ids = set(self._sr.df.get_column("station_id").unique().to_list())
         return self._station_ids
 
     def _load(self, dataset: DatasetModel, period: Period) -> pl.DataFrame:
@@ -232,7 +232,7 @@ class DwdPhenologyValues(TimeseriesValues):
         key = (dataset.name, period)
         if key in self._files:
             return self._files[key]
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         url = _file_url(dataset, period, settings)
         df = pl.DataFrame()
         if url:
@@ -270,7 +270,7 @@ class DwdPhenologyValues(TimeseriesValues):
             if isinstance(parameter_or_dataset, DatasetModel)
             else parameter_or_dataset.dataset  # every phenology dataset is grouped
         )
-        stations = cast("DwdPhenologyRequest", self.sr.request)
+        stations = cast("DwdPhenologyRequest", self._sr.request)
         periods = _periods_for(cast("set[Period] | None", stations.periods), dataset)
         # oldest period first: where the periods overlap -- and recent reaches back into the years
         # the last historical release already covers -- `_note_files_with_rows` here and `_process_dataset` after it
@@ -291,7 +291,7 @@ class DwdPhenologyValues(TimeseriesValues):
         return self._note_files_with_rows(df, dataset)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class DwdPhenologyRequest(TimeseriesRequest):
     """Request class for DWD phenology data."""
 
@@ -311,7 +311,7 @@ class DwdPhenologyRequest(TimeseriesRequest):
         return series.cast(pl.String).str.pad_start(5, "0")
 
     @property
-    def interval(self) -> Interval | None:
+    def _interval(self) -> Interval | None:
         """Interval of the request, in the timezone of the provider."""
         if not self.start:
             return None
@@ -323,7 +323,7 @@ class DwdPhenologyRequest(TimeseriesRequest):
 
     def _get_periods(self) -> set[Period] | None:
         """Choose the periods that can hold the requested interval."""
-        interval = self.interval
+        interval = self._interval
         if interval is None:
             return None
         now_local = dt.datetime.now(ZoneInfo(self.metadata.timezone))

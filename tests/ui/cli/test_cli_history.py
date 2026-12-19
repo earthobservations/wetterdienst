@@ -186,7 +186,7 @@ def test_history_no_station_selection() -> None:
 class _NoHistories:
     """What `history()` of the stations hands out when no station has a history."""
 
-    sr = SimpleNamespace(warnings=[])
+    _sr = SimpleNamespace(warnings=[])
     to_dict = TimeseriesHistory.to_dict
 
     def query(self) -> list:

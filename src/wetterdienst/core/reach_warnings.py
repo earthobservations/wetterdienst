@@ -107,7 +107,7 @@ def _nearest_listed(
     df = df.filter(pl.col("latitude").is_not_null() & pl.col("longitude").is_not_null())
     if df.is_empty():
         return _NO_POSITION
-    if request.station_list_bounds_hold and {"start_timestamp", "end_timestamp"} <= set(df.columns):
+    if request._station_list_bounds_hold and {"start_timestamp", "end_timestamp"} <= set(df.columns):  # noqa: SLF001
         df = limit_to_window(
             df,
             cast("dt.datetime | None", request.start),
@@ -229,7 +229,7 @@ def warn_no_station_within_distance(
         warn_response(
             log,
             NO_STATION_WITHIN_DISTANCE,
-            _no_station_text(resolution, dataset, names, radius, option, nearest, kind),
+            _no_station_text(resolution, dataset, names, radius=radius, option=option, nearest=nearest, kind=kind),
             parameter=_parameter_of(resolution, dataset, names),
         )
 
@@ -238,6 +238,7 @@ def _no_station_text(
     resolution: str,
     dataset: str,
     names: list[str],
+    *,
     radius: float,
     option: DistanceOption,
     nearest: _Station | str,

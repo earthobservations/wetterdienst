@@ -26,13 +26,69 @@ from __future__ import annotations
 
 from typing import Any
 
-from tests.baselines.common import DIRECTORY, RELEASE, read, signature_breaks, write
+from tests.baselines.common import DIRECTORY, RELEASE, _parameters, read, signature_breaks, write
 from tests.public_surface import build_surface
 
 BASELINE = DIRECTORY / "surface.baseline.json"
 
+_KEYWORD_ONLY = "changed from positional_or_keyword to keyword_only"
+_GH_4896 = "GH-4896: decided by the maintainer before 1.0; "
+
+
+def _requests_by_keyword() -> dict[str, str]:
+    """Approve what GH-4896 makes of every request: each argument of its constructor is keyword-only.
+
+    Written from the baseline and the surface of this checkout, so that the entries are exactly the positional
+    parameters of the constructors the surface reads (a network whose extra is missing is left out, as the comparison
+    leaves it out), and none can go stale on its own.
+    """
+    baseline = read(BASELINE)
+    current = build_surface()
+    constructors = {"TimeseriesRequest.__init__": baseline["TimeseriesRequest"]["__init__"]}
+    constructors |= {f"requests.{network}": signature for network, signature in baseline["requests"].items()}
+    approved: dict[str, str] = {}
+    for where, signature in constructors.items():
+        if where.startswith("requests.") and where.removeprefix("requests.") not in current["requests"]:
+            continue
+        for name, kind, _ in _parameters(signature):
+            if kind == "POSITIONAL_OR_KEYWORD":
+                approved[f"{where}: parameter {name} {_KEYWORD_ONLY}"] = (
+                    f"{_GH_4896}`kw_only=True` on every request: a provider adds fields after the shared ones, which "
+                    "a positional order could not grow past 1.0; no call in the docs, examples or tests passed one"
+                )
+    return approved
+
+
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a caller
-ACCEPTED_BREAKS: dict[str, str] = {}
+ACCEPTED_BREAKS: dict[str, str] = {
+    **_requests_by_keyword(),
+    **{
+        f"TimeseriesRequest.{method}: parameter {name} {_KEYWORD_ONLY}": (
+            f"{_GH_4896}what the call is about stays positional, its options are keyword-only"
+        )
+        for method, names in {
+            "discover": ("resolutions", "datasets"),
+            "filter_by_bbox": ("left", "bottom", "right", "top"),
+            "filter_by_distance": ("unit",),
+            "filter_by_name": ("rank", "threshold"),
+            "interpolate": ("elevation",),
+            "interpolate_by_station_id": ("elevation",),
+            "summarize": ("elevation",),
+            "summarize_by_station_id": ("elevation",),
+        }.items()
+        for name in names
+    },
+    **{
+        f"TimeseriesRequest.{method}: parameter df_all was removed": (
+            f"{_GH_4896}`df_all` was a hand-over of the core's own station list that was public by accident; "
+            f"the core calls `_{method}`"
+        )
+        for method in ("filter_by_distance", "filter_by_name", "filter_by_rank")
+    },
+    "TimeseriesRequest: convert_timestamps was removed": (
+        f"{_GH_4896}a helper of the constructor that was public by accident, now `_convert_timestamps`"
+    ),
+}
 
 
 def read_baseline() -> dict[str, Any]:

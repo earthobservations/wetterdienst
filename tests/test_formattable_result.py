@@ -41,7 +41,12 @@ _SNAPSHOT = dt.datetime(2026, 7, 26, 8, 0, tzinfo=ZoneInfo("UTC"))
 def _alerts() -> DwdWeatherAlertResult:
     alerts = DwdWeatherAlertRequest._parse_archive(_make_zip(CAP_XML), _URL)  # noqa: SLF001
     df = DwdWeatherAlertRequest._build_dataframe(alerts)  # noqa: SLF001
-    return DwdWeatherAlertResult(df, DwdWeatherAlertGranularity.COMMUNITY, DwdWeatherAlertLanguage.ENGLISH, _SNAPSHOT)
+    return DwdWeatherAlertResult(
+        df,
+        granularity=DwdWeatherAlertGranularity.COMMUNITY,
+        language=DwdWeatherAlertLanguage.ENGLISH,
+        snapshot=_SNAPSHOT,
+    )
 
 
 def _results() -> dict[str, Any]:

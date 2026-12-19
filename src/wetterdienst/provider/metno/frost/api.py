@@ -965,6 +965,7 @@ def _tell_left_out(
     left_out: pl.DataFrame,
     kept: pl.DataFrame,
     names: dict[str, str],
+    *,
     start: datetime,
     end: datetime,
     resolution: str,
@@ -1010,10 +1011,10 @@ def _tell_not_returned(
     read: _Read,
     kept: pl.DataFrame,
     names: dict[str, str],
+    *,
     start: datetime,
     end: datetime,
     resolution: str,
-    *,
     estimate: bool,
 ) -> None:
     """Tell what a read of the observations left out of the answer or marked (`_tell_left_out`, `tell_open_window`).
@@ -1023,7 +1024,15 @@ def _tell_not_returned(
     """
     leaves_out = _leaves_open_out(resolution, estimate=estimate)
     # a value of a window not closed that is left out is no date left out for another series (GH-3856)
-    _tell_left_out(read.left_out, kept, names, start, end, resolution, read.open_window if leaves_out else None)
+    _tell_left_out(
+        read.left_out,
+        kept,
+        names,
+        start=start,
+        end=end,
+        resolution=resolution,
+        open_window=read.open_window if leaves_out else None,
+    )
     tell_open_window(read.open_window, names, start, end, returned=not leaves_out)
 
 
@@ -1267,15 +1276,15 @@ class MetnoFrostValues(TimeseriesValues):
             dataset = parameter_or_dataset.dataset
             parameters = [parameter_or_dataset]
 
-        start_date = self.sr.start
-        end_date = self.sr.end
+        start_date = self._sr.start
+        end_date = self._sr.end
         if not start_date or not end_date:
             # nothing is asked of Frost without a window. The library refuses such a request (every Frost dataset is
             # `date_required`), so this is reached only without its check, as a test does: no file is let go that
             # `file-skipped` could name, and `parameter-without-rows` says nothing of a dataset that needs a window
             return pl.DataFrame()
 
-        settings = self.sr.settings
+        settings = self._sr.settings
         client_kwargs = {**settings.fsspec_client_kwargs}
         if settings.auth.metno_frost:
             client_id, secret = settings.auth.metno_frost
@@ -1349,16 +1358,16 @@ class MetnoFrostValues(TimeseriesValues):
         # the batch holds the whole dataset: what is told is of the parameters asked for
         asked = {
             parameter.name_original: _full_name(parameter)
-            for parameter in self.sr.parameters
+            for parameter in self._sr.parameters
             if (parameter.dataset.resolution.name, parameter.dataset.name) == (dataset.resolution.name, dataset.name)
         }
         _tell_not_returned(
             read,
             read.frame,
             asked,
-            start_date,
-            end_date,
-            dataset.resolution.name,
+            start=start_date,
+            end=end_date,
+            resolution=dataset.resolution.name,
             estimate=self._left_out_of_estimate is not None,
         )
         return read.frame

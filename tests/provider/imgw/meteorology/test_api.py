@@ -1170,7 +1170,7 @@ def test_imgw_meteorology_raises_a_failed_download_and_drops_a_missing_file(monk
     missing = File(url="https://example.invalid/missing.zip", content=FileNotFoundError("missing.zip"), status=404)
     failed = File(url="https://example.invalid/a.zip", content=ConnectionError("503"), status=503)
     values = ImgwMeteorologyValues.__new__(ImgwMeteorologyValues)
-    values.sr = SimpleNamespace(request=SimpleNamespace(settings=Settings()))  # ty: ignore[invalid-assignment]
+    values._sr = SimpleNamespace(request=SimpleNamespace(settings=Settings()))  # ty: ignore[invalid-assignment]  # noqa: SLF001
     monkeypatch.setattr(values, "_get_archives", lambda _dataset, _station_id, *_: {"unused": CacheExpiry.FIVE_MINUTES})
     dataset = ImgwMeteorologyMetadata.daily.climate
     monkeypatch.setattr(imgw_fileindex, "download_files", lambda **_kwargs: [missing, failed])
@@ -1282,7 +1282,7 @@ def _meteorology_urls(
     from wetterdienst.provider.imgw.meteorology import api as imgw_meteorology_api  # noqa: PLC0415
 
     values = ImgwMeteorologyValues.__new__(ImgwMeteorologyValues)
-    values.sr = SimpleNamespace(start=start, end=end, settings=Settings())  # ty: ignore[invalid-assignment]
+    values._sr = SimpleNamespace(start=start, end=end, settings=Settings())  # ty: ignore[invalid-assignment]  # noqa: SLF001
     monkeypatch.setattr(imgw_meteorology_api, "list_files_for_interval", lambda *_args, **_kwargs: files)
     dataset = getattr(ImgwMeteorologyMetadata, resolution).climate
     return [url.rsplit("/", 1)[-1] for url in values._get_archives(dataset, "249180010")]  # noqa: SLF001
@@ -1449,7 +1449,7 @@ def test_imgw_meteorology_daily_synop_reads_the_year_under_way_from_its_monthly_
         (dt.datetime(2026, 9, 30, tzinfo=dt.UTC), 17.0),
         (dt.datetime(2026, 10, 1, tzinfo=dt.UTC), 18.2),
     ]
-    named = values._files_ahead("352200375", [values.sr.request.metadata["daily"]["synop"]])  # noqa: SLF001
+    named = values._files_ahead("352200375", [values._sr.request.metadata["daily"]["synop"]])  # noqa: SLF001
     assert list(named.urls) == downloaded
     assert {url: named.ttl_of(url) for url in named.urls} == expiries
 
@@ -1478,7 +1478,7 @@ def test_imgw_meteorology_daily_synop_reads_a_closed_year_from_the_per_station_f
     assert downloaded == ["https://x/2025_375_s.zip", "https://x/1996_2000_375_s.zip"]
     assert expiries == dict.fromkeys(downloaded, CacheExpiry.TWELVE_HOURS)
     assert df.select("timestamp", "value").rows() == [(dt.datetime(2025, 1, 1, tzinfo=dt.UTC), 6.5)]
-    named = values._files_ahead("352200375", [values.sr.request.metadata["daily"]["synop"]])  # noqa: SLF001
+    named = values._files_ahead("352200375", [values._sr.request.metadata["daily"]["synop"]])  # noqa: SLF001
     assert list(named.urls) == downloaded
 
 

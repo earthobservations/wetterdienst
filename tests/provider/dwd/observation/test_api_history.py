@@ -1426,7 +1426,7 @@ def test_dwd_obs_history_names_its_station(
     )
     monkeypatch.setattr(api, "download_file", lambda url, **_: File(url=url, content=_metadata_zip(files), status=200))
     stations = SimpleNamespace(request=SimpleNamespace(settings=Settings()))
-    collector = DwdObservationHistory(sr=cast("StationsResult", stations))
+    collector = DwdObservationHistory(cast("StationsResult", stations))
     histories = list(collector._collect_station_history("01048", [dataset]))  # noqa: SLF001
     assert [
         history.model_dump(include={"station_id", "parameter", "device", "geography"}) for history in histories
@@ -1459,7 +1459,7 @@ def test_dwd_obs_history_names_its_dataset(monkeypatch: pytest.MonkeyPatch) -> N
     )
     monkeypatch.setattr(api, "download_file", lambda url, **_: File(url=url, content=_metadata_zip(files), status=200))
     stations = SimpleNamespace(request=SimpleNamespace(settings=Settings()))
-    collector = DwdObservationHistory(sr=cast("StationsResult", stations))
+    collector = DwdObservationHistory(cast("StationsResult", stations))
     histories = list(collector._collect_station_history("01048", datasets))  # noqa: SLF001
     assert [history.model_dump(include={"station_id", "resolution", "dataset"}) for history in histories] == [
         {"station_id": "01048", "resolution": "daily", "dataset": "climate_summary"},
@@ -1748,7 +1748,7 @@ def _history_of(
         df=df, warnings=[], request=SimpleNamespace(settings=Settings(), metadata=DwdObservationMetadata)
     )
     begin_response()
-    histories = list(DwdObservationHistory(sr=cast("StationsResult", stations)).query())
+    histories = list(DwdObservationHistory(cast("StationsResult", stations)).query())
     return histories, list(recorded_warnings())
 
 
@@ -1820,7 +1820,7 @@ def test_dwd_obs_history_warns_for_each_dataset_whose_listing_failed(monkeypatch
     )
     begin_response()
 
-    assert list(DwdObservationHistory(sr=cast("StationsResult", stations)).query()) == []
+    assert list(DwdObservationHistory(cast("StationsResult", stations)).query()) == []
 
     told = {warning["message"].split(" came back")[0]: warning["stations"] for warning in recorded_warnings()}
     assert told == {
@@ -1866,7 +1866,7 @@ def test_dwd_obs_history_names_the_directory_that_was_listed(
     )
     begin_response()
 
-    assert list(DwdObservationHistory(sr=cast("StationsResult", stations)).query()) == []
+    assert list(DwdObservationHistory(cast("StationsResult", stations)).query()) == []
 
     (warning,) = recorded_warnings()
     assert warning["stations"] == ["01048"]

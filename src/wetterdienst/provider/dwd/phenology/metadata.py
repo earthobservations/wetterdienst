@@ -1427,6 +1427,7 @@ def _dataset(
     group: str,
     stem: str,
     plant: str,
+    *,
     object_id: int,
     periods: tuple[str, ...],
     phases: tuple[int, ...],
@@ -1470,7 +1471,9 @@ _DwdPhenologyMetadataSpec = {
             "name_original": "annual",
             "periods": ["historical", "recent"],
             "date_required": False,
-            "datasets": [_dataset(*plant) for plant in _PLANTS],
+            "datasets": [
+                _dataset(*plant[:4], object_id=plant[4], periods=plant[5], phases=plant[6]) for plant in _PLANTS
+            ],
         },
     ],
 }

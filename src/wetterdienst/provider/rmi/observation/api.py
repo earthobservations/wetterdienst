@@ -196,9 +196,9 @@ class RmiObservationValues(TimeseriesValues):
         else:
             return pl.DataFrame()
 
-        settings = cast("Settings", self.sr.request.settings)
-        start_date = self.sr.start
-        end_date = self.sr.end
+        settings = cast("Settings", self._sr.request.settings)
+        start_date = self._sr.start
+        end_date = self._sr.end
         if not start_date or not end_date:
             return pl.DataFrame()
 
@@ -240,7 +240,7 @@ class RmiObservationValues(TimeseriesValues):
         )
 
 
-@dataclass
+@dataclass(kw_only=True)
 class RmiObservationRequest(TimeseriesRequest):
     """Request class for RMI (Royal Meteorological Institute of Belgium) AWS observations.
 

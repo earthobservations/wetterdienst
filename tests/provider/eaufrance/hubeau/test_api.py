@@ -655,7 +655,7 @@ def test_nothing_left_out_is_no_warning(monkeypatch: pytest.MonkeyPatch) -> None
     request = HubeauRequest(parameters=ALL_PARAMETERS, settings=Settings())
     request.all()
     request.filter_by_rank((48.85, 2.35), 2)
-    request.filter_by_bbox(2.0, 48.0, 3.0, 49.0)
+    request.filter_by_bbox(left=2.0, bottom=48.0, right=3.0, top=49.0)
 
     assert _step_warnings() == []
 
@@ -686,7 +686,7 @@ def test_a_search_by_place_tells_the_stations_it_could_never_find() -> None:
     for search in (
         lambda request: request.filter_by_rank((48.85, 2.35), 2),
         lambda request: request.filter_by_distance((48.85, 2.35), 10),
-        lambda request: request.filter_by_bbox(2.0, 48.0, 3.0, 49.0),
+        lambda request: request.filter_by_bbox(left=2.0, bottom=48.0, right=3.0, top=49.0),
     ):
         begin_response()
 

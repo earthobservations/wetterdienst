@@ -338,7 +338,7 @@ def test_every_station_empty_is_the_warning_of_the_parameter_alone(monkeypatch: 
         pytest.param(lambda request: request.all(), id="all"),
         pytest.param(lambda request: request.filter_by_rank(_POINT, rank=6), id="rank"),
         pytest.param(lambda request: request.filter_by_distance(_POINT, distance=500), id="distance"),
-        pytest.param(lambda request: request.filter_by_bbox(13.0, 50.0, 14.0, 52.0), id="bbox"),
+        pytest.param(lambda request: request.filter_by_bbox(left=13.0, bottom=50.0, right=14.0, top=52.0), id="bbox"),
         pytest.param(lambda request: request.filter_by_name("Dresden", rank=6), id="name"),
     ],
 )

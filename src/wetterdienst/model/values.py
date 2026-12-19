@@ -391,8 +391,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     `_collect_station_parameter_or_dataset` is declared as the narrow signature the provider implements.
     """
 
-    sr: StationsResult
-    unit_converter: UnitConverter = field(default_factory=UnitConverter)
+    _sr: StationsResult
+    _unit_converter: UnitConverter = field(default_factory=UnitConverter)
     #: the dates a provider noted while it collected the station in hand (`_note_data_updated`)
     _data_updated: list[dt.datetime] = field(default_factory=list, init=False, repr=False, compare=False)
     #: whether `query` may have the files of the next stations fetched while one is read (GH-3454); a caller that stops
@@ -469,9 +469,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
     def __post_init__(self) -> None:
         """Post-initialization of the TimeseriesValues object."""
-        self.unit_converter.update_targets(self.sr.options.unit_targets)
+        self._unit_converter.update_targets(self._sr.options.unit_targets)
         # before the first station is read: a window-less request for such a dataset used to answer an empty frame
-        require_window(self.sr.parameters, self.sr.start, self.sr.end)
+        require_window(self._sr.parameters, self._sr.start, self._sr.end)
         self._check_limits()
 
     def _check_limits(self) -> None:
@@ -480,19 +480,19 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         Converted for every dataset the request reads, as it is for each station later (`limits_in_canonical`): a bound
         outside the domain of a unit (a negative Beaufort number as m/s) is the request's error, a 400 for REST.
         """
-        if not self.sr.options.limits:
+        if not self._sr.options.limits:
             return
-        for dataset, _ in group_parameters_by_dataset(cast("Iterable[ParameterModel]", self.sr.request.parameters)):
+        for dataset, _ in group_parameters_by_dataset(cast("Iterable[ParameterModel]", self._sr.request.parameters)):
             limits_in_canonical(
                 plan_for(self._network(), dataset),
                 dataset,
-                self.sr.options.limits,
-                self.unit_converter,
-                convert_units=self.sr.options.convert_units,
+                self._sr.options.limits,
+                self._unit_converter,
+                convert_units=self._sr.options.convert_units,
             )
 
     @classmethod
-    def from_stations(cls, stations: StationsResult) -> TimeseriesValues:
+    def _from_stations(cls, stations: StationsResult) -> TimeseriesValues:
         """Create a new instance of the class from a StationsResult object."""
         return cls(stations)
 
@@ -521,7 +521,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         """Name the network this values object reads as `provider/network`, as the registry of `Wetterdienst` has it."""
         from wetterdienst.api import Wetterdienst  # noqa: PLC0415
 
-        return Wetterdienst._network_of(type(getattr(self.sr, "request", None)))  # noqa: SLF001
+        return Wetterdienst._network_of(type(getattr(self._sr, "request", None)))  # noqa: SLF001
 
     def _judge_in_canonical_units(
         self,
@@ -529,6 +529,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         station_id: str,
         dataset: DatasetModel,
         plan: Plan,
+        *,
         rules: Sequence[Rule],
         limits: Mapping[str, tuple[float, float]],
     ) -> pl.DataFrame:
@@ -542,11 +543,19 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         if canonical is not None:
             df = df.with_columns(canonical.alias("value"))
         needs_elevation = plan.pressure or plan.daylight
-        elevation = self._station_elevation(station_id, dataset) if needs_elevation and hasattr(self.sr, "df") else None
-        position = self._station_position(station_id, dataset) if plan.daylight and hasattr(self.sr, "df") else None
-        return judge(df, plan, self.sr.options.plausibility, rules, elevation, limits, position).drop(
-            SOURCE_TEXT, strict=False
+        elevation = (
+            self._station_elevation(station_id, dataset) if needs_elevation and hasattr(self._sr, "df") else None
         )
+        position = self._station_position(station_id, dataset) if plan.daylight and hasattr(self._sr, "df") else None
+        return judge(
+            df,
+            plan,
+            self._sr.options.plausibility,
+            rules=rules,
+            elevation=elevation,
+            limits=limits,
+            position=position,
+        ).drop(SOURCE_TEXT, strict=False)
 
     def _to_requested_units(
         self, df: pl.DataFrame, dataset: DatasetModel, plan: Plan, *, canonical: bool
@@ -557,9 +566,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         where it was not. Nothing is converted where the options say so, and the numbers the source wrote are handed
         back (but for what a hard check mapped).
         """
-        if canonical and not self.sr.options.convert_units:
+        if canonical and not self._sr.options.convert_units:
             return df.with_columns(pl.col(SOURCE_COLUMN).alias("value")).drop(SOURCE_COLUMN)
-        if not self.sr.options.convert_units:
+        if not self._sr.options.convert_units:
             return df
         # a name is matched to the parameter that declares it in any casing, as it always was
         by_lower = {name.lower(): name for name in plan.parameters}
@@ -574,15 +583,15 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             present[name] = by_lower[name.lower()]
         # rounded to avoid long floats, by as many decimals as the target unit needs to keep the reading's precision
         # (`UnitConverter.decimals`)
-        convert = to_requested(plan, present, self.unit_converter, canonical=canonical)
+        convert = to_requested(plan, present, self._unit_converter, canonical=canonical)
         df = df.with_columns(convert)
         return df.drop(SOURCE_COLUMN) if canonical else df
 
     def _unit_of(self, parameter: ParameterModel) -> Unit:
         """Give the unit the values of a parameter come back in, with its name and its symbol."""
-        if self.sr.options.convert_units:
-            return self.unit_converter.targets[parameter.unit_type]
-        return self.unit_converter.get_unit(parameter.unit, parameter.unit_type)
+        if self._sr.options.convert_units:
+            return self._unit_converter.targets[parameter.unit_type]
+        return self._unit_converter.get_unit(parameter.unit, parameter.unit_type)
 
     def _unit_symbol(self, parameter: ParameterModel) -> str:
         """Give the symbol of the unit the values of a parameter come back in."""
@@ -590,7 +599,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
     def _row_names(self) -> ParameterNames:
         """Give the names of the parameters of the request that a `filter` or a `sort` may write, as answered."""
-        return ParameterNames.of(self.sr.parameters, humanize=self.sr.options.humanize)
+        return ParameterNames.of(self._sr.parameters, humanize=self._sr.options.humanize)
 
     def _row_selection(self, rows: RowOptions, *, whole: bool) -> RowSelection | None:
         """Read the options that choose the rows and check them against this request, None where none is given.
@@ -602,9 +611,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         selection = parse_row_selection(**rows, parameters=self._row_names())
         if selection is None:
             return None
-        if not self.sr.options.tidy:
+        if not self._sr.options.tidy:
             selection.refuse_wide()
-        selection.refuse_for(self.sr.parameters, self._unit_symbol)
+        selection.refuse_for(self._sr.parameters, self._unit_symbol)
         if not whole and not selection.per_station:
             msg = (
                 f"`by` without station_id groups across stations ({selection.echo()['by']}), which the stations of "
@@ -643,10 +652,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         """Walk the stations of the request, each reduced by `selection` or fed to `statistics` where there is one."""
         self._stations_read = 0
         self._names = None
-        ids = station_ids_read(self.sr) if self._window_rule_allowed else None
+        ids = station_ids_read(self._sr) if self._window_rule_allowed else None
         self._read_ids = None if ids is None else frozenset(ids)
-        told_left_out = warn_left_out(self.sr, ids, self._begins_after_window) if ids is not None else set()
-        groups = list(self.sr.df.group_by(["station_id"], maintain_order=True))
+        told_left_out = warn_left_out(self._sr, ids, self._begins_after_window) if ids is not None else set()
+        groups = list(self._sr.df.group_by(["station_id"], maintain_order=True))
         ahead = self._fetch_ahead(groups)
         try:
             yield from self._query_stations(groups, ahead, selection, statistics)
@@ -676,13 +685,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         # whose empty stations are told (`station-without-rows`, GH-3828, GH-4070)
         asked = (
             [cast("str", station_id) for (station_id,), _ in groups]
-            if self.sr._stations_filter in NAMED_BY_ID  # noqa: SLF001
+            if self._sr._stations_filter in NAMED_BY_ID  # noqa: SLF001
             else None
         )
         rows = ParameterRows(
-            self.sr.request,
-            self.sr.start,
-            self.sr.end,
+            self._sr.request,
+            self._sr.start,
+            self._sr.end,
             enabled=self._warn_without_rows,
             asked=asked,
             # the named stations the walk leaves out for a list that begins after the window: told by
@@ -693,13 +702,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 if asked is not None and self._begins_after_window(meta)
             ],
             # `skip_empty` tells a station with a reading, all null, by `station-skipped` (`_leave_out_emptied`)
-            nulls_dropped=self.sr.options.drop_nulls_effective and not self.sr.options.skip_empty,
+            nulls_dropped=self._sr.options.drop_nulls_effective and not self._sr.options.skip_empty,
             left_out=self._left_out_of_estimate,
         )
         # mapping of original to humanized parameter names is always the same
-        hpm = self._create_humanized_parameters_mapping() if self.sr.options.humanize else None
+        hpm = self._create_humanized_parameters_mapping() if self._sr.options.humanize else None
         for position, ((station_id,), df_station_meta) in enumerate(groups):
-            if stations_collected == self.sr._rank:  # noqa: SLF001
+            if stations_collected == self._sr._rank:  # noqa: SLF001
                 break
             # the request this walk is for may have had its answer given up (a timeout, a client that left): the work
             # ends here, between two stations, and not at the last of them (GH-4429)
@@ -741,9 +750,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 self._leave_out_emptied(station_id, rows, df_station_meta)
                 self._pass_over(rows, station_id)
                 continue
-            if self.sr.options.skip_empty:
+            if self._sr.options.skip_empty:
                 percentage = self._get_actual_percentage(df=df, spans=self._station_spans(), rows=self._station_rows())
-                if percentage < self.sr.options.skip_threshold:
+                if percentage < self._sr.options.skip_threshold:
                     # a parameter that holds nothing but nulls is a row the station has, with the nulls kept
                     self._note_nulls_dropped(rows)
                     self._warn_station_skipped(station_id, percentage, rows)
@@ -763,7 +772,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 if selection is not None or statistics is not None
                 else None
             )
-            if not self.sr.options.tidy:
+            if not self._sr.options.tidy:
                 # a parameter the cut left no row of keeps its columns, null, as it did when the cut came after
                 df = self._widen_df(df=df, uncut=uncut if self._cut_station_rows is not None else None)
             # sorted by resolution first in either shape: two resolutions are two series, and
@@ -772,7 +781,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             # `_widen_df` leaves the wide rows in no particular order to begin with.
             sort_columns = (
                 ["resolution", "dataset", "parameter", "timestamp"]
-                if self.sr.options.tidy
+                if self._sr.options.tidy
                 else ["resolution", "dataset", "timestamp"]
             )
             df = df.sort(sort_columns)
@@ -784,17 +793,17 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             else:
                 df, search = self._choose_rows(selection, searched, df)
             yield ValuesResult(
-                stations=self.sr,
+                stations=self._sr,
                 df=df,
                 data_updated_at=newest(self._data_updated),
                 search=search,
-                warnings=list(self.sr.warnings),
+                warnings=list(self._sr.warnings),
             )
         # the answer of the request may have been given up while the last station was read: what is made of the stations
         # (the rows, the picture) is not made for nobody (GH-4429)
         check_cancelled()
         # only a walk read to its end says what it found: a failure raised before it, and one that is stopped is silent
-        rows.warn(rank_filled=stations_collected == self.sr._rank)  # noqa: SLF001
+        rows.warn(rank_filled=stations_collected == self._sr._rank)  # noqa: SLF001
 
     def _warn_timeout_partial(
         self,
@@ -814,8 +823,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             for (station_id,), meta in left
             if not self._skips_station(cast("str", station_id), meta)
         ]
-        if self.sr._rank:  # noqa: SLF001
-            unread = unread[: self.sr._rank - stations_collected]  # noqa: SLF001
+        if self._sr._rank:  # noqa: SLF001
+            unread = unread[: self._sr._rank - stations_collected]  # noqa: SLF001
         # rows chosen across stations are the best of those read; so is the `sort` of a cut (`max_rows`), but a `first`
         # of each station is the station's own
         chosen = selection is not None and (
@@ -828,9 +837,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             limit_seconds=limit,
             chosen=chosen,
             ranked_groups=ranked_groups,
-            replaces=replaced_selection(self.sr._stations_filter),  # noqa: SLF001
+            replaces=replaced_selection(self._sr._stations_filter),  # noqa: SLF001
             # only a point's `rank` asks for the N nearest stations with values; a `name` caps its matches by it
-            rank=(self.sr._rank or None) if self.sr._stations_filter == StationsFilter.BY_RANK else None,  # noqa: SLF001
+            rank=(self._sr._rank or None) if self._sr._stations_filter == StationsFilter.BY_RANK else None,  # noqa: SLF001
             collected=stations_collected,
         )
 
@@ -843,17 +852,17 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         if self._stations_read or not self._warn_without_rows:
             return
         late = [cast("str", station_id) for (station_id,), meta in groups if self._begins_after_window(meta)]
-        warn_no_station_read(self.sr, late, selected=len(groups), covered=told_left_out)
+        warn_no_station_read(self._sr, late, selected=len(groups), covered=told_left_out)
 
     def _searched_of(self, df: pl.DataFrame, *, stamped_on_the_day: bool = False) -> pl.DataFrame:
         """Count what the rows of a station hold for the report, with the window, the station's name and the kind."""
         if self._names is None:
-            self._names = station_names(self.sr.df)
+            self._names = station_names(self._sr.df)
         return searched_of(
             df,
-            (self.sr.start, self.sr.end),
+            (self._sr.start, self._sr.end),
             names=self._names,
-            forecast=self.sr.request.metadata.kind == "forecast",
+            forecast=self._sr.request.metadata.kind == "forecast",
             stamped_on_the_day=stamped_on_the_day,
         )
 
@@ -868,7 +877,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         if selection is None or searched is None:
             return df, None
         df = selection.reduce_station(df)
-        search = Searched(series=searched, selection=selection, window=(self.sr.start, self.sr.end)).with_matched(df)
+        search = Searched(series=searched, selection=selection, window=(self._sr.start, self._sr.end)).with_matched(df)
         if selection.per_station:
             # a station holds no more than the answer can: the count of what matched is taken before
             df = selection.cap_station(df, held=self._finishing_rows)
@@ -882,7 +891,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         it, which `file-skipped` tells if its file was let go (GH-3552). Whether the replacement filled the rank is
         known at the end of the walk (`ParameterRows.warn`).
         """
-        if self.sr._stations_filter == StationsFilter.BY_RANK:  # noqa: SLF001
+        if self._sr._stations_filter == StationsFilter.BY_RANK:  # noqa: SLF001
             rows.passed_over(station_id)
 
     def _warn_station_skipped(self, station_id: str, percentage: float, rows: ParameterRows) -> None:
@@ -892,7 +901,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             log,
             "station-skipped",
             f"station {station_id} is skipped as percentage of actual values ({percentage}) "
-            f"is below threshold ({self.sr.options.skip_threshold}).",
+            f"is below threshold ({self._sr.options.skip_threshold}).",
             level=logging.INFO,
         )
 
@@ -972,7 +981,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         reading, as it does with the nulls kept, and a rank walk (`filter_by_rank`) walks past it. A pick by name
         takes the stations the name matches, and none takes the place of an emptied one.
         """
-        if emptied and (self.sr.options.skip_empty or self.sr._stations_filter == StationsFilter.BY_RANK):  # noqa: SLF001
+        if emptied and (self._sr.options.skip_empty or self._sr._stations_filter == StationsFilter.BY_RANK):  # noqa: SLF001
             return
         if self._count_missing_value_markers:
             name = self._name_of(df_station_meta)
@@ -1034,7 +1043,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         """Have the files of the stations after ``position`` fetched, and wait for those of ``position``."""
         if ahead is None:
             return
-        rank = self.sr._rank  # noqa: SLF001
+        rank = self._sr._rank  # noqa: SLF001
         ahead.advance(position, None if rank is None else rank - stations_collected)
 
     def _files_ahead(
@@ -1074,7 +1083,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         """Make the fetch-ahead of the walk over ``groups``, None where it has nothing to do or is not allowed to."""
         if type(self)._files_ahead is TimeseriesValues._files_ahead or len(groups) < 2:  # noqa: SLF001
             return None
-        settings = self.sr.settings
+        settings = self._sr.settings
         # where nothing is cached nothing that is fetched ahead is found again by the provider's own download
         if not settings.fetch_ahead or settings.cache_disable or not self._fetch_ahead_allowed:
             return None
@@ -1097,7 +1106,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         """Give the datasets `_collect_station_data` collects for a station that has these, in its order."""
         return [
             dataset
-            for dataset, _ in group_parameters_by_dataset(cast("Iterable[ParameterModel]", self.sr.request.parameters))
+            for dataset, _ in group_parameters_by_dataset(cast("Iterable[ParameterModel]", self._sr.request.parameters))
             if dataset in available_datasets
         ]
 
@@ -1133,13 +1142,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         if another dataset begins after the window. ``min()`` skips nulls, so asking it alone let
         the published bound speak for the unpublished one.
         """
-        if not self.sr.end or "start_timestamp" not in df_station_meta.columns:
+        if not self._sr.end or "start_timestamp" not in df_station_meta.columns:
             return False
         start_timestamps = df_station_meta.get_column("start_timestamp")
         if start_timestamps.null_count():
             return False
         # null-free and never empty, as `group_by` yields no empty group, so `min()` has a value
-        return cast("dt.datetime", start_timestamps.min()) > self.sr.end
+        return cast("dt.datetime", start_timestamps.min()) > self._sr.end
 
     def _filter_by_window(self, df: pl.DataFrame) -> pl.DataFrame:
         """Cut a station's frame down to the window the request asked for, if it named one.
@@ -1147,12 +1156,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         A frame with nothing in it is handed back untouched: a station that delivered no data at
         all comes back as a bare frame with no ``timestamp`` column to filter on.
         """
-        if not self.sr.start or df.is_empty():
+        if not self._sr.start or df.is_empty():
             return df
         return df.filter(
             pl.col("timestamp").is_between(
-                self.sr.start,
-                self.sr.end,
+                self._sr.start,
+                self._sr.end,
                 closed="both",
             ),
         )
@@ -1190,7 +1199,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         dropped and the frame is long (a column `value` names), only a row with a value counts, and where it is wide
         (the `columns` that are requested), only a row with a value in one of them.
         """
-        if self.sr.options.drop_nulls_effective:
+        if self._sr.options.drop_nulls_effective:
             if value is not None and value in df.columns:
                 df = df.filter(pl.col(value).is_not_null())
             elif columns is not None:
@@ -1199,9 +1208,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         if df.is_empty():
             return False
         stamp = self._window_stamp(df, column)
-        if not self.sr.start or stamp is None:
+        if not self._sr.start or stamp is None:
             return True
-        return not df.filter(stamp.is_between(self.sr.start, self.sr.end, closed="both")).is_empty()
+        return not df.filter(stamp.is_between(self._sr.start, self._sr.end, closed="both")).is_empty()
 
     def _note_written_of_periods_with_rows(
         self,
@@ -1220,7 +1229,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         """
         requested = [
             parameter.name_original
-            for parameter in self.sr.parameters
+            for parameter in self._sr.parameters
             if parameter.dataset.resolution.name == dataset.resolution.name and parameter.dataset.name == dataset.name
         ]
         for period, dates in written.items():
@@ -1245,7 +1254,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         """
         requested = {
             parameter.name_original
-            for parameter in self.sr.parameters
+            for parameter in self._sr.parameters
             if parameter.dataset.resolution.name == dataset.resolution.name and parameter.dataset.name == dataset.name
         }
         # the core makes one row of the rows of one reading (a period overlap, a file that is read twice), the first one
@@ -1260,9 +1269,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         df = merge_duplicate_readings(df, ["parameter", "timestamp"])
         kept = pl.col("parameter").is_in(requested)
         stamp = self._window_stamp(df)
-        if self.sr.start and stamp is not None:
-            kept &= stamp.is_between(self.sr.start, self.sr.end, closed="both")
-        if self.sr.options.drop_nulls_effective:
+        if self._sr.start and stamp is not None:
+            kept &= stamp.is_between(self._sr.start, self._sr.end, closed="both")
+        if self._sr.options.drop_nulls_effective:
             kept &= pl.col("value").is_not_null()
         for updated in df.filter(kept).get_column(UPDATED).drop_nulls().unique():
             self._note_data_updated(updated)
@@ -1283,7 +1292,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         Built from `LONG_SCHEMA`, so its columns are the ones a populated frame has, down to the dtypes.
         """
         df = pl.DataFrame(schema=LONG_SCHEMA)
-        if not self.sr.options.tidy:
+        if not self._sr.options.tidy:
             df = self._widen_df(df=df)
         return df
 
@@ -1293,10 +1302,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         A list that has a row per resolution and dataset (as the DWD and Météo-France ones do) may hold another
         elevation for each; with ``dataset`` the row of that resolution and dataset is the one read.
         """
-        columns = self.sr.df.columns
+        columns = self._sr.df.columns
         if "elevation" not in columns:
             return None
-        rows = self.sr.df.filter(pl.col("station_id").eq(station_id))
+        rows = self._sr.df.filter(pl.col("station_id").eq(station_id))
         if dataset is not None and "resolution" in columns and "dataset" in columns:
             rows = rows.filter(pl.col("resolution").eq(dataset.resolution.name) & pl.col("dataset").eq(dataset.name))
         elevations = rows.get_column("elevation").cast(pl.Float64, strict=False).drop_nulls().drop_nans()
@@ -1308,10 +1317,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         The row of the resolution and dataset is the one read, where the list has a row for each, as for the elevation
         (`_station_elevation`).
         """
-        columns = self.sr.df.columns
+        columns = self._sr.df.columns
         if "latitude" not in columns or "longitude" not in columns:
             return None
-        rows = self.sr.df.filter(pl.col("station_id").eq(station_id))
+        rows = self._sr.df.filter(pl.col("station_id").eq(station_id))
         if dataset is not None and "resolution" in columns and "dataset" in columns:
             rows = rows.filter(pl.col("resolution").eq(dataset.resolution.name) & pl.col("dataset").eq(dataset.name))
         rows = rows.select(
@@ -1324,18 +1333,18 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         resolution_dataset_pairs = (
             df.select(["resolution", "dataset"]).unique().sort(["resolution", "dataset"]).rows(named=True)
         )
-        return [self.sr.request.metadata[pair["resolution"]][pair["dataset"]] for pair in resolution_dataset_pairs]
+        return [self._sr.request.metadata[pair["resolution"]][pair["dataset"]] for pair in resolution_dataset_pairs]
 
     def _collect_station_data(self, station_id: str, available_datasets: list[DatasetModel]) -> pl.DataFrame:
         """Collect and process data for a single station."""
         if not available_datasets:
             return pl.DataFrame(schema=LONG_SCHEMA)
         data = []
-        # self.sr.request.parameters is parsed at runtime to a list[ParameterModel],
+        # self._sr.request.parameters is parsed at runtime to a list[ParameterModel],
         # but the static type of the attribute is a union of input forms. Cast here so
         # the typechecker understands we iterate ParameterModel instances.
         for dataset, parameters in group_parameters_by_dataset(
-            cast("Iterable[ParameterModel]", self.sr.request.parameters),
+            cast("Iterable[ParameterModel]", self._sr.request.parameters),
         ):
             if dataset not in available_datasets:
                 continue
@@ -1358,9 +1367,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         limits = limits_in_canonical(
             plan,
             dataset,
-            self.sr.options.limits,
-            self.unit_converter,
-            convert_units=self.sr.options.convert_units,
+            self._sr.options.limits,
+            self._unit_converter,
+            convert_units=self._sr.options.convert_units,
         )
         judged = plan.judges or bool(rules) or bool(limits)
         if dataset.grouped:
@@ -1391,7 +1400,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         # the historical archive before the recent one), before any check looks at it
         if judged:
             df = self._judge_in_canonical_units(
-                merge_duplicate_readings(df, ["parameter", "timestamp"]), station_id, dataset, plan, rules, limits
+                merge_duplicate_readings(df, ["parameter", "timestamp"]),
+                station_id,
+                dataset,
+                plan,
+                rules=rules,
+                limits=limits,
             )
         if dataset.grouped:
             df = df.filter(pl.col("parameter").is_in(parameter_names))
@@ -1423,7 +1437,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             self._calm_in_window += calms
             self._markers_in_window += written.height - calms
             self._count_rejected(nulled.filter(rejected))
-        if self.sr.options.skip_empty:
+        if self._sr.options.skip_empty:
             # the span the nulls make with them kept, and the readings they are, which the coverage is measured
             # against where there is no window or no grid to count readings by, whether the nulls are dropped or not
             # (`_get_actual_percentage`)
@@ -1435,8 +1449,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             self._window_rows.append(
                 in_window.group_by("resolution", "dataset", "parameter").agg(pl.len().alias("rows"))
             )
-        if self.sr.options.drop_nulls_effective:
-            if self.sr.options.skip_empty:
+        if self._sr.options.drop_nulls_effective:
+            if self._sr.options.skip_empty:
                 # what the station has with the nulls kept, were `skip_empty` to leave it out (`_query_stations`)
                 self._window_parameters.append(in_window.select("resolution", "dataset", "parameter").unique())
             df = df.drop_nulls(subset=["value"])
@@ -1547,7 +1561,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         the request spans several. A station's frame has the columns of the parameters it delivers only, so a stream
         that writes its header with the first station asks this for the header of all (GH-4432).
         """
-        return wide_schema(_requested_wide_columns(self.sr.parameters, humanize=self.sr.options.humanize))
+        return wide_schema(_requested_wide_columns(self._sr.parameters, humanize=self._sr.options.humanize))
 
     def _widen_df(self, df: pl.DataFrame, uncut: pl.DataFrame | None = None) -> pl.DataFrame:
         """Widen a dataframe with each row having one timestamp, parameter, value and quality flags.
@@ -1581,7 +1595,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         # if there is more than one dataset, we need to prefix parameter names with dataset names to avoid
         # column name conflicts
         datasets_by_resolution: dict[str, set[str]] = defaultdict(set)
-        for parameter in self.sr.parameters:
+        for parameter in self._sr.parameters:
             datasets_by_resolution[parameter.dataset.resolution.name].add(parameter.dataset.name.lower())
         datasets = {name for names in datasets_by_resolution.values() for name in names}
         if len(datasets) > 1:
@@ -1627,7 +1641,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
         # the columns of the parameters in the order the request names them, as the empty frame has them,
         # and not in the order the source happened to deliver its rows in
-        requested = _requested_wide_columns(self.sr.parameters, humanize=self.sr.options.humanize)
+        requested = _requested_wide_columns(self._sr.parameters, humanize=self._sr.options.humanize)
 
         if not df.is_empty():
             delivered = {
@@ -1671,7 +1685,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
         return df_wide
 
-    @records_warnings(lambda values: values.sr.warnings)
+    @records_warnings(lambda values: values._sr.warnings)  # noqa: SLF001
     def all(self, **rows: Unpack[RowOptions]) -> ValuesResult:
         """Collect all data for all stations and parameters and return a single DataFrame.
 
@@ -1701,7 +1715,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         held_rows = held_cells = 0
         try:
             walk = self.query(**rows) if selection is not None else self.query()
-            for result in tqdm(walk, total=len(self.sr.station_id), file=tqdm_out):
+            for result in tqdm(walk, total=len(self._sr.station_id), file=tqdm_out):
                 frame = result.df if keep is None else result.df.head(max(keep - held_rows, 0))
                 data.append(frame)
                 held_rows += frame.height
@@ -1716,7 +1730,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         finally:
             self._finishing_rows = False
 
-        window = (self.sr.start, self.sr.end)
+        window = (self._sr.start, self._sr.end)
         if not data:
             # an ordinary outcome -- no station covered the requested window -- rather than an
             # error, so it is logged as one and does not print a traceback. The frame still carries
@@ -1728,11 +1742,11 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             search = None
             if selection is not None:
                 search = Searched.nothing(selection, window, self._stations_read)
-            return ValuesResult(stations=self.sr, df=empty, search=search)
+            return ValuesResult(stations=self._sr, df=empty, search=search)
 
         if selection is None:
             df = pl.concat(data, how="diagonal")
-            return ValuesResult(stations=self.sr, df=df, data_updated_at=newest(updated))
+            return ValuesResult(stations=self._sr, df=df, data_updated_at=newest(updated))
         matching = selection.finish(data)
         search = Searched(
             series=pl.concat(parts),
@@ -1749,9 +1763,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         search = search.with_returned(df)
         search.warn_if_capped()
         warn_flagged_rows(df, selection, self._network())
-        return ValuesResult(stations=self.sr, df=df, data_updated_at=newest(updated), search=search)
+        return ValuesResult(stations=self._sr, df=df, data_updated_at=newest(updated), search=search)
 
-    @records_warnings(lambda values: values.sr.warnings)
+    @records_warnings(lambda values: values._sr.warnings)  # noqa: SLF001
     def statistics(
         self,
         aggregate: str | Sequence[str],
@@ -1800,13 +1814,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             per=per,
             max_rows=max_rows,
         )
-        run = StatisticsRun.for_stations(self.sr, plan, unit_of=self._unit_of, held_groups_limit=self._held_rows_limit)
+        run = StatisticsRun.for_stations(self._sr, plan, unit_of=self._unit_of, held_groups_limit=self._held_rows_limit)
         updated: list[dt.datetime] = []
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
-        for result in tqdm(self._walk(None, run), total=len(self.sr.station_id), file=tqdm_out):
+        for result in tqdm(self._walk(None, run), total=len(self._sr.station_id), file=tqdm_out):
             if result.data_updated_at is not None:
                 updated.append(result.data_updated_at)
-        return run.finish(self.sr, stations_read=self._stations_read, data_updated_at=newest(updated))
+        return run.finish(self._sr, stations_read=self._stations_read, data_updated_at=newest(updated))
 
     #: the cells of the rows chosen that `all` lets pile up before it makes the first rows of the groups that span
     #: stations of them, or fewer where the limit it was given is lower
@@ -1855,7 +1869,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             return compact.height, held, [compact]
         return rows, cells, data
 
-    def to_target(self, target: str, if_exists: Literal["replace", "append", "fail", "skip"] = "fail") -> None:
+    def to_target(self, target: str, *, if_exists: Literal["replace", "append", "fail", "skip"] = "fail") -> None:
         """Wrap to_target of all queried results.
 
         `if_exists` is for the first station and defaults to 'fail', where a result's `to_target` defaults to
@@ -1872,7 +1886,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         refuse_unknown_if_exists(if_exists)
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
         redacted = redact_password(target)
-        for i, result in tqdm(enumerate(self.query()), total=len(self.sr.station_id), file=tqdm_out):
+        for i, result in tqdm(enumerate(self.query()), total=len(self._sr.station_id), file=tqdm_out):
             result.to_target(target, if_exists=if_exists if i == 0 else "append")
             log.info(f"Exported data for station {result.df.get_column('station_id').unique()[0]} to {redacted}.")
 
@@ -1897,7 +1911,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         The columns are the identity columns a frame carries when it is humanized (`resolution` by name, `dataset`
         by lowercased name, as `_long_form` writes them), `parameter` as the source names it, and `humanized`.
         """
-        parameters = cast("Iterable[ParameterModel]", self.sr.parameters)
+        parameters = cast("Iterable[ParameterModel]", self._sr.parameters)
         return pl.DataFrame(
             {
                 "resolution": [parameter.dataset.resolution.name for parameter in parameters],
@@ -2029,7 +2043,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         df = leave_out_suspect(df)
         # None for a parameter that is not measured (`_share_of_given_steps`)
         percentages: list[float | None] = []
-        for parameter in cast("Iterable[ParameterModel]", self.sr.parameters):
+        for parameter in cast("Iterable[ParameterModel]", self._sr.parameters):
             resolution = parameter.dataset.resolution
             # the dataset frame carries the fallback window below. Read per dataset rather than
             # over the whole frame, which spans every resolution asked for: a request pairing a
@@ -2046,7 +2060,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 # (`shape_provider_frame` writes the declared name already, so this is the same name)
                 pl.col("parameter").str.to_lowercase().eq(parameter.name_original.lower()),
             )
-            start_date, end_date = self.sr.start, self.sr.end
+            start_date, end_date = self._sr.start, self._sr.end
             if start_date is None or end_date is None:
                 start_date, end_date = self._series_span(df_dataset, spans, resolution.name, parameter.dataset.name)
             interval = reading_interval(resolution.value)
@@ -2078,11 +2092,11 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             # station has nothing in the window and is skipped, as it is with the nulls dropped (an empty frame) and
             # as it was before the steps were named. Not measured only means a parameter has no say beside the others
             return 0.0
-        if self.sr.options.skip_criteria == "min":
+        if self._sr.options.skip_criteria == "min":
             return min(measured)
-        if self.sr.options.skip_criteria == "mean":
+        if self._sr.options.skip_criteria == "mean":
             return sum(measured) / len(measured)
-        if self.sr.options.skip_criteria == "max":
+        if self._sr.options.skip_criteria == "max":
             return max(measured)
         msg = "skip_criteria must be one of min, mean, max"
         raise KeyError(msg)

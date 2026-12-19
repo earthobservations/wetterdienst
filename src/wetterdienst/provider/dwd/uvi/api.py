@@ -144,7 +144,7 @@ class DwdUviValues(TimeseriesValues):
         """
         if self._file is not None:
             return self._file
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         file = download_file(
             url=URL,
             cache_dir=settings.cache_dir,
@@ -227,7 +227,7 @@ class DwdUviValues(TimeseriesValues):
         return self._note_files_with_rows(df, dataset)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class DwdUviRequest(TimeseriesRequest):
     """Request class for DWD UV index forecast."""
 

@@ -28,7 +28,7 @@ def _values(parameters: list[tuple[str, str, str]]) -> TimeseriesValues:
     # WSV is read by a window (`date_required`), and the reader refuses a request without one (GH-3562)
     request = WsvPegelRequest(parameters=parameters, start="2020-01-01", end="2020-01-02")
     return WsvPegelValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),
@@ -124,7 +124,7 @@ def test_widen_df_gives_each_parameter_its_own_quality_flags_column() -> None:
 def test_a_provider_that_publishes_no_flag_still_returns_the_column() -> None:
     """Test that a frame handed over without `quality_flags` leaves the core with a String null."""
     values = _dwd_values([("daily", "climate_summary")])
-    dataset = values.sr.parameters[0].dataset
+    dataset = values._sr.parameters[0].dataset  # noqa: SLF001
     df = pl.DataFrame(
         {
             "parameter": ["tmk"],
@@ -144,7 +144,7 @@ def _dwd_values(parameters: list[tuple[str, str]]) -> TimeseriesValues:
     """Build a DWD values object for the given datasets without touching the network."""
     request = DwdObservationRequest(parameters=parameters)
     return DwdObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),
@@ -210,7 +210,7 @@ def _hourly_values(start_date: dt.datetime, end_date: dt.datetime) -> Timeseries
         end=end_date,
     )
     return DwdObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),
@@ -241,7 +241,7 @@ def _hourly_long(dates: list[dt.datetime]) -> pl.DataFrame:
 
 def _percentage(values: TimeseriesValues, df: pl.DataFrame, criteria: str = "min") -> float:
     """Read the coverage of a frame the way `query` does, under the given skip criteria."""
-    values.sr.request.options = values.sr.request.options.replace(skip_criteria=criteria)
+    values._sr.request.options = values._sr.request.options.replace(skip_criteria=criteria)  # noqa: SLF001
     return values._get_actual_percentage(df=df)  # noqa: SLF001
 
 
@@ -394,7 +394,7 @@ def test_actual_percentage_leaves_a_parameter_given_at_no_step_of_the_window_out
         end=end_date,
     )
     values = DwdObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request, df=pl.DataFrame(), _df_all=pl.DataFrame(), _stations_filter=StationsFilter.ALL
         ),
     )
@@ -414,7 +414,7 @@ def test_given_timestamps_names_nothing_unless_a_provider_implements_it() -> Non
     values = _hourly_values(
         dt.datetime(2026, 1, 1, 0, tzinfo=ZoneInfo("UTC")), dt.datetime(2026, 1, 1, 3, tzinfo=ZoneInfo("UTC"))
     )
-    parameter = values.sr.parameters[0]
+    parameter = values._sr.parameters[0]  # noqa: SLF001
 
     assert values._given_timestamps(parameter) is None  # noqa: SLF001
 
@@ -488,7 +488,7 @@ def test_actual_percentage_is_zero_for_a_parameter_that_came_back_with_nothing()
         end=end_date,
     )
     values = DwdObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),
@@ -518,7 +518,7 @@ def test_actual_percentage_falls_back_to_the_span_of_the_series() -> None:
     )
     request = DwdObservationRequest(parameters=[("hourly", "temperature_air", "temperature_air_2m")])
     values = DwdObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),
@@ -561,7 +561,7 @@ def test_actual_percentage_reads_the_fallback_window_off_the_dataset_it_measures
         ],
     )
     values = DwdObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),
@@ -612,7 +612,7 @@ def test_actual_percentage_matches_a_parameter_name_in_the_provider_own_casing()
         end=end_date,
     )
     values = WsvPegelValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),
@@ -735,7 +735,7 @@ def _climate_values() -> DwdObservationValues:
     """Build the values of a daily DWD dataset without touching the network."""
     request = DwdObservationRequest(parameters=[("daily", "climate_summary", "temperature_air_mean_2m")])
     return DwdObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request, df=pl.DataFrame(), _df_all=pl.DataFrame(), _stations_filter=StationsFilter.ALL
         ),
     )
@@ -754,7 +754,7 @@ def test_a_file_whose_only_rows_are_in_another_casing_still_dates_the_answer() -
         },
     )
 
-    result = values._note_files_with_rows(df, values.sr.parameters[0].dataset)  # noqa: SLF001
+    result = values._note_files_with_rows(df, values._sr.parameters[0].dataset)  # noqa: SLF001
 
     assert values._data_updated == [updated]  # noqa: SLF001
     assert result.get_column("parameter").to_list() == ["tmk"]
@@ -785,7 +785,7 @@ def test_a_non_grouped_call_with_an_undeclared_name_is_a_contract_error(monkeypa
     """Test that the unit conversion names the parameter and the dataset instead of raising a bare `KeyError`."""
     _stub_dwd_daily(station_ids=["00001"], data_year_by_station={"00001": 1990}, monkeypatch=monkeypatch)
     values = _climate_values()
-    dataset = values.sr.parameters[0].dataset
+    dataset = values._sr.parameters[0].dataset  # noqa: SLF001
     df = pl.DataFrame(
         {
             "station_id": ["00001"],
@@ -963,7 +963,7 @@ def test_convert_units_keeps_a_reading_a_much_larger_target_holds_little_of() ->
         options={"unit_targets": {"length_short": "mile"}},
     )
     values = DwdObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),
@@ -989,14 +989,14 @@ def test_convert_units_keeps_the_value_column_whatever_the_conversion_starts_wit
     """
     request = DwdObservationRequest(parameters=[("daily", "climate_summary", "snow_depth")])
     values = DwdObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),
             _stations_filter=StationsFilter.ALL,
         ),
     )
-    monkeypatch.setattr(values.unit_converter, "lambda_between", lambda *_: lambda x: 9 / 5 * x)
+    monkeypatch.setattr(values._unit_converter, "lambda_between", lambda *_: lambda x: 9 / 5 * x)  # noqa: SLF001
     df = _long([("daily", "climate_summary", "shk_tag", 0, 5.0), ("daily", "climate_summary", "shk_tag", 1, 10.0)])
 
     result = values._to_requested_units(  # noqa: SLF001
@@ -1968,7 +1968,7 @@ def test_an_estimate_carries_no_missing_value_marker_warning(
         return StationsResult(request=self, df=stations, _df_all=stations, _stations_filter=StationsFilter.BY_DISTANCE)
 
     monkeypatch.setattr(DwdObservationRequest, "all", all_)
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", filter_by_distance)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", filter_by_distance)
     # a marker in each station, and three valid readings left of the four days
     _stub_marked_readings(monkeypatch, markers_of=dict.fromkeys(offsets, 1), marker=marker)
     begin_response()
@@ -2534,7 +2534,7 @@ def test_the_readings_a_station_has_are_matched_to_a_parameter_in_the_providers_
     """
     request = DwdObservationRequest(parameters=[("subdaily", "temperature_air", "temperature_air_2m")])
     values = DwdObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),
@@ -2565,7 +2565,7 @@ def test_the_readings_a_station_has_are_matched_to_a_parameter_in_the_providers_
 def _values_with_stations(df: pl.DataFrame) -> DwdObservationValues:
     """Give a values object whose station list is `df`, without a request behind it."""
     values = DwdObservationValues.__new__(DwdObservationValues)
-    values.sr = SimpleNamespace(df=df)  # ty: ignore[invalid-assignment]
+    values._sr = SimpleNamespace(df=df)  # ty: ignore[invalid-assignment]  # noqa: SLF001
     return values
 
 
@@ -2607,7 +2607,7 @@ def test_a_parameter_name_in_another_casing_than_the_declared_one_is_converted_a
         options={"unit_targets": {"temperature": "degree_kelvin"}},
     )
     values = DwdObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request, df=pl.DataFrame(), _df_all=pl.DataFrame(), _stations_filter=StationsFilter.ALL
         ),
     )

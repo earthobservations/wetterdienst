@@ -1053,7 +1053,7 @@ class MeteoFranceObservationValues(TimeseriesValues):
     ) -> pl.DataFrame:
         dataset = cast("DatasetModel", parameter_or_dataset)
         resolution_name = dataset.resolution.name
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         department = _department_from_station_id(station_id)
         resources = _get_climate_resources(resolution_name, settings)
         prefix = _CLIMATE_RESOURCE_PREFIXES[resolution_name].format(department=department)
@@ -1065,7 +1065,7 @@ class MeteoFranceObservationValues(TimeseriesValues):
         matches = [
             resource
             for resource in matches
-            if _resource_overlaps_request(resource, self.sr.start, self.sr.end, fu_hours)
+            if _resource_overlaps_request(resource, self._sr.start, self._sr.end, fu_hours)
         ]
         if not matches:
             return pl.DataFrame()
@@ -1157,7 +1157,7 @@ def _codes(resolution_name: str) -> list[Sentinel]:
     return []
 
 
-@dataclass
+@dataclass(kw_only=True)
 class MeteoFranceObservationRequest(TimeseriesRequest):
     """Request class for Météo-France observation data."""
 

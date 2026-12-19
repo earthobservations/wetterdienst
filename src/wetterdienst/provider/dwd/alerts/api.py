@@ -143,11 +143,12 @@ class DwdWeatherAlertResult:
     def __init__(
         self,
         df: pl.DataFrame,
+        *,
         granularity: DwdWeatherAlertGranularity,
         language: DwdWeatherAlertLanguage,
         snapshot: dt.datetime | None = None,
         snapshot_updated_at: dt.datetime | None = None,
-        name_matched: bool | None = None,  # noqa: FBT001
+        name_matched: bool | None = None,
         latitude: float | None = None,
         longitude: float | None = None,
         name: str | None = None,
@@ -340,8 +341,8 @@ class DwdWeatherAlertResult:
     def to_target(
         self,
         target: str,
-        if_exists: Literal["replace", "append", "fail", "skip"] = "replace",
         *,
+        if_exists: Literal["replace", "append", "fail", "skip"] = "replace",
         with_metadata: bool = False,
         pretty: bool = False,
     ) -> None:
@@ -416,6 +417,7 @@ class DwdWeatherAlertRequest:
 
     def __init__(
         self,
+        *,
         granularity: str | DwdWeatherAlertGranularity = DwdWeatherAlertGranularity.COMMUNITY,
         language: str | DwdWeatherAlertLanguage = DwdWeatherAlertLanguage.ENGLISH,
         timestamp: str | dt.datetime | None = None,

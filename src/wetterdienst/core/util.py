@@ -288,7 +288,7 @@ def hold_stations_in_reach(request: TimeseriesRequest, stations_ranked: Stations
     it, and which would otherwise be ranked, counted against the distance, and told as the station "within reach" that
     none was (GH-4557). The warnings that read the ranking (`reach_warnings`) and the count of what each parameter has
     in its radius read this list too, so they agree wherever the request is made. A network whose list bounds are no
-    statement of its data (`station_list_bounds_hold = False`, ECCC) is not cut.
+    statement of its data (`_station_list_bounds_hold = False`, ECCC) is not cut.
 
     Where the request has a check of the number (`_check_reach`: the REST API and MCP set one, to hold a request to the
     limit of the server, `ui.limits`), it is handed the number of these stations before the first is read. The library
@@ -297,9 +297,9 @@ def hold_stations_in_reach(request: TimeseriesRequest, stations_ranked: Stations
     from wetterdienst.model.request import limit_to_window  # noqa: PLC0415
 
     df = stations_ranked.df
-    # a network whose list start is not its first value (`station_list_bounds_hold = False`: ECCC) is not cut by it,
+    # a network whose list start is not its first value (`_station_list_bounds_hold = False`: ECCC) is not cut by it,
     # as no other rule of the window cuts it: its list cannot say who has data in the window
-    if request.station_list_bounds_hold and {"start_timestamp", "end_timestamp"} <= set(df.columns):
+    if request._station_list_bounds_hold and {"start_timestamp", "end_timestamp"} <= set(df.columns):  # noqa: SLF001
         df = limit_to_window(
             df,
             cast("dt.datetime | None", request.start),

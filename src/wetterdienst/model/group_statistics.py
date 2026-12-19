@@ -417,6 +417,7 @@ def _unknown(
     scanner: _Scanner,
     word: str,
     allowed: Sequence[str],
+    *,
     start: int,
     example: str,
     hints: Mapping[str, str] | None = None,
@@ -441,7 +442,7 @@ def _resolver(
     """Give the function that refuses a word that is none of `allowed`, for the grammar to call."""
 
     def resolve(scanner: _Scanner, word: str, start: int) -> str:
-        raise _unknown(scanner, word, allowed, start, example, hints)
+        raise _unknown(scanner, word, allowed, start=start, example=example, hints=hints)
 
     return resolve
 
@@ -517,7 +518,7 @@ def _filter_resolver() -> Callable[[_Scanner, str, int], str]:
     def resolve(scanner: _Scanner, word: str, start: int) -> str:
         lower = word.lower()
         if lower in RESERVED_WORDS or not _name_like(word):
-            raise _unknown(scanner, word, columns, start, _FILTER_EXAMPLE, _filter_hints())
+            raise _unknown(scanner, word, columns, start=start, example=_FILTER_EXAMPLE, hints=_filter_hints())
         return lower
 
     return resolve
@@ -1229,7 +1230,7 @@ def reduce_series(  # noqa: C901
     known = row["expected"] is not None
     expected = None
     if known and (first_ts is not None or w0 is not None):
-        period = _period(plan, series.resolution, (w0, w1), first_ts, last_ts, now)
+        period = _period(plan, series.resolution, (w0, w1), first_ts=first_ts, last_ts=last_ts, now=now)
         if period is not None:
             cells = _cells(series.resolution, period[0], period[1], own_stamp=period[2])
             cells = keep(_keyed(cells, plan.year_start, calendar), plan.time_conditions)
@@ -1435,6 +1436,7 @@ def _period(
     plan: StatisticsPlan,
     resolution: str,
     window: tuple[dt.datetime | None, dt.datetime | None],
+    *,
     first_ts: dt.datetime | None,
     last_ts: dt.datetime | None,
     now: dt.datetime,

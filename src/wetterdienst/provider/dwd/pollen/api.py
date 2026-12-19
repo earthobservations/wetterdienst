@@ -197,7 +197,7 @@ class DwdPollenValues(TimeseriesValues):
         """
         if self._file is not None:
             return self._file
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         file = download_file(
             url=URL,
             cache_dir=settings.cache_dir,
@@ -294,14 +294,14 @@ class DwdPollenValues(TimeseriesValues):
         return self._note_files_with_rows(df, dataset)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class DwdPollenRequest(TimeseriesRequest):
     """Request class for DWD pollen forecast."""
 
     metadata = DwdPollenMetadata
     _values = DwdPollenValues
     # DWD ships no shape and no position of the regions: a search by place says so (`positions-unavailable`)
-    stations_have_positions = False
+    _stations_have_positions = False
 
     def _all(self) -> pl.LazyFrame:
         """Return the 27 regions of the forecast: the table of `regions.py`, which needs no request and no position."""

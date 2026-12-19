@@ -325,7 +325,7 @@ def test_a_distance_a_name_ids_a_region_and_a_box_are_selections_of_their_own(dw
         "by_name": request.filter_by_name("Aachen"),
         "by_station_id": request.filter_by_station_id(["00003", "00011"]),
         "by_region": request.filter_by_region("Sachsen"),
-        "by_bbox": request.filter_by_bbox(5.0, 47.0, 10.0, 52.0),
+        "by_bbox": request.filter_by_bbox(left=5.0, bottom=47.0, right=10.0, top=52.0),
     }
     for selection, result in cases.items():
         parsed, _ = hold_to_json(result)

@@ -228,6 +228,7 @@ class ChmiObservationValues(TimeseriesValues):
         element: str,
         element_config: tuple,
         config: dict,
+        *,
         settings: Settings,
         last_year: int | None = None,
     ) -> list[pl.DataFrame]:
@@ -269,7 +270,7 @@ class ChmiObservationValues(TimeseriesValues):
             return [f"{_BASE_URL}/data/{config['path']}/{category}/{config['prefix']}-{station_id}-{element}.csv"]
         urls = []
         # the month files are named by UTC calendar month, which is the zone of the request's bounds
-        for year, month in _months(cast("dt.datetime", self.sr.start), cast("dt.datetime", self.sr.end)):
+        for year, month in _months(cast("dt.datetime", self._sr.start), cast("dt.datetime", self._sr.end)):
             # the source publishes none of the years after the last one of an element that it stopped publishing
             if last_year is not None and year > last_year:
                 break
@@ -286,7 +287,7 @@ class ChmiObservationValues(TimeseriesValues):
         station without readings. The hourly ``P`` ended with 2024 (GH-3413); the ``hint`` of its entry in
         ``LAST_YEAR`` says what the source publishes instead.
         """
-        end = cast("dt.datetime", self.sr.end)
+        end = cast("dt.datetime", self._sr.end)
         if end.year <= last_year or (parameter.name_original, last_year) in self._ended_reported:
             return
         self._ended_reported.add((parameter.name_original, last_year))
@@ -309,7 +310,7 @@ class ChmiObservationValues(TimeseriesValues):
         """
         requested = {
             parameter.name_original
-            for parameter in cast("list[ParameterModel]", self.sr.request.parameters)
+            for parameter in cast("list[ParameterModel]", self._sr.request.parameters)
             if parameter.dataset == dataset
         }
         for parameter in parameters:
@@ -324,7 +325,7 @@ class ChmiObservationValues(TimeseriesValues):
         for dataset in datasets:
             config = _RESOLUTION_CONFIG[dataset.resolution.value]
             # the sub-daily files are partitioned by month, so a date range is required to address them
-            if config["layout"] == "subdaily" and (not self.sr.start or not self.sr.end):
+            if config["layout"] == "subdaily" and (not self._sr.start or not self._sr.end):
                 continue
             for parameter, element_config in self._elements_read(dataset, list(dataset.parameters), config):
                 last_year = None
@@ -347,10 +348,10 @@ class ChmiObservationValues(TimeseriesValues):
         else:
             return pl.DataFrame()
 
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         config = _RESOLUTION_CONFIG[dataset.resolution.value]
         # the sub-daily files are partitioned by month, so a date range is required to address them
-        if config["layout"] == "subdaily" and (not self.sr.start or not self.sr.end):
+        if config["layout"] == "subdaily" and (not self._sr.start or not self._sr.end):
             return pl.DataFrame()
 
         frames: list[pl.DataFrame] = []
@@ -360,7 +361,9 @@ class ChmiObservationValues(TimeseriesValues):
                 last_year, hint = ended
                 self._warn_if_ended(parameter, last_year, hint)
             frames.extend(
-                self._collect_element(station_id, parameter.name_original, element_config, config, settings, last_year)
+                self._collect_element(
+                    station_id, parameter.name_original, element_config, config, settings=settings, last_year=last_year
+                )
             )
         if not frames:
             return pl.DataFrame()
@@ -369,7 +372,7 @@ class ChmiObservationValues(TimeseriesValues):
         return self._note_files_with_rows(pl.concat(frames), dataset)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class ChmiObservationRequest(TimeseriesRequest):
     """Request class for CHMI (Czech Hydrometeorological Institute) observation data."""
 

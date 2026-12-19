@@ -227,7 +227,7 @@ def _estimate(
             )
             yield SimpleNamespace(df=df, data_updated_at=None)
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", _filter_by_distance)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", _filter_by_distance)
     monkeypatch.setattr(DwdObservationRequest, "all", _all)
     monkeypatch.setattr(DwdObservationValues, "query", _query)
     request = DwdObservationRequest(
@@ -455,14 +455,13 @@ def test_an_options_object_is_used_as_it_is() -> None:
 
 
 @pytest.mark.parametrize("request_class", [DwdObservationRequest, DwdMosmixRequest, DwdDmoRequest, DwdSwsmosRequest])
-def test_options_are_keyword_only(request_class: type[TimeseriesRequest]) -> None:
-    """`options` moves none of the arguments a request takes positionally, `issue` of the forecasts included."""
+def test_every_argument_of_a_request_is_keyword_only(request_class: type[TimeseriesRequest]) -> None:
+    """A provider adds fields after the shared ones, so no argument of a request is positional (GH-4896)."""
     fields = {field.name: field for field in dataclasses.fields(request_class) if field.init}
-    assert fields["options"].kw_only
-    positional = [name for name, field in fields.items() if not field.kw_only]
-    assert "options" not in positional
-    if "issue" in fields:
-        assert positional.index("issue") == positional.index("periods") + 1
+    assert {"parameters", "start", "end", "settings", "periods", "options"} <= set(fields)
+    assert [name for name, field in fields.items() if not field.kw_only] == []
+    with pytest.raises(TypeError, match="positional"):
+        request_class("daily/kl", "2020-01-01")  # ty: ignore[too-many-positional-arguments]
 
 
 def test_a_request_copied_with_replace_keeps_its_options() -> None:
@@ -557,7 +556,7 @@ def test_stations_result_has_the_options_of_its_request() -> None:
     )
 
     assert stations.options is request.options
-    assert stations.values().sr.options.humanize is False
+    assert stations.values()._sr.options.humanize is False  # noqa: SLF001
 
 
 def test_the_settings_of_a_request_are_the_hosts_alone_for_options() -> None:

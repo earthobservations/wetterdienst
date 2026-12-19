@@ -253,7 +253,7 @@ def test_the_window_is_applied_to_a_df_all_that_is_passed_as_well(monkeypatch: p
     assert cut.height == 2
     expected = request.filter_by_name("Dusseldorf", rank=10).df
     for df_all in (everything, cut):
-        assert request.filter_by_name("Dusseldorf", rank=10, df_all=df_all).df.equals(expected)
+        assert request._filter_by_name("Dusseldorf", rank=10, df_all=df_all).df.equals(expected)  # noqa: SLF001
 
 
 def test_filter_by_station_id_returns_the_stations_in_the_order_of_the_catalogue(

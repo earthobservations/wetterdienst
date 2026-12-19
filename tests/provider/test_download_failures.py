@@ -48,7 +48,7 @@ def _settings() -> Settings:
 def _values(values_class: type, **sr: object) -> Any:  # noqa: ANN401
     """Build a values object that holds only what the site under test reads off its `sr`."""
     values = object.__new__(values_class)
-    values.sr = SimpleNamespace(request=SimpleNamespace(settings=_settings()), **sr)
+    values._sr = SimpleNamespace(request=SimpleNamespace(settings=_settings()), **sr)  # noqa: SLF001
     return values
 
 
@@ -77,10 +77,10 @@ def _fmi(module: Any) -> object:  # noqa: ANN401
         "100971",
         "tday",
         "fmi::observations::weather::daily::timevaluepair",
-        None,
-        start,
-        start + dt.timedelta(days=1),
-        _settings(),
+        timestep=None,
+        start=start,
+        end=start + dt.timedelta(days=1),
+        settings=_settings(),
     )
 
 

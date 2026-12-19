@@ -18,7 +18,8 @@ A search by one of them (`TimeseriesRequest.filter_by_wmo_id` and the two others
 ``icao_id`` parameters of the command line, the REST API and MCP) normalises what it is given the same way before it
 compares. It is lenient where the person typing is: ``1001`` and ``1001`` as a number find ``01001``, ``eddh`` finds
 ``EDDH``, ``0-056-101-01002`` finds ``0-56-101-01002``. A text that cannot be an id of the column is refused
-with a `ValueError` that names the notation, as a latitude beyond 90 is, and not answered as no station.
+with a `RequestError` (a `ValueError`) that names the notation, as a latitude beyond 90 is, and not answered as no
+station.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ import re
 from typing import TYPE_CHECKING
 
 import polars as pl
+
+from wetterdienst.exceptions import RequestError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -95,11 +98,11 @@ def _search_ids(
         normalised = read(item)
         if normalised is None:
             msg = f"{item!r} is no {column}; use {notation}"
-            raise ValueError(msg)
+            raise RequestError(msg)
         found.append(normalised)
     if not found:
         msg = f"{column} names no id; use {notation}"
-        raise ValueError(msg)
+        raise RequestError(msg)
     return list(dict.fromkeys(found))
 
 
@@ -107,7 +110,7 @@ def search_wmo_id(ids: str | int | Sequence[str | int]) -> list[str]:
     """Read the WMO numbers of a search: a number or a text of one to five digits is padded to five, as `01001`.
 
     Raises:
-        ValueError: an id is no WMO number (not digits, or more than five).
+        RequestError: an id is no WMO number (not digits, or more than five).
         TypeError: an id is neither a text nor a number.
 
     """
@@ -123,7 +126,7 @@ def search_wigos_id(ids: str | int | Sequence[str | int]) -> list[str]:
     """Read the WIGOS identifiers of a search in the notation of the column (issuer zeros dropped).
 
     Raises:
-        ValueError: an id is no WIGOS station identifier.
+        RequestError: an id is no WIGOS station identifier.
         TypeError: an id is neither a text nor a number.
 
     """
@@ -134,7 +137,7 @@ def search_icao_id(ids: str | int | Sequence[str | int]) -> list[str]:
     """Read the ICAO codes of a search in upper case, whatever case they were typed in.
 
     Raises:
-        ValueError: an id is no ICAO code.
+        RequestError: an id is no ICAO code.
         TypeError: an id is neither a text nor a number.
 
     """

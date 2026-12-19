@@ -172,7 +172,7 @@ def _check_request(request: Any, query: dict[str, Any]) -> None:  # noqa: ANN401
         parts = timestamp_parts(query["timestamp"])
         start, _ = parse_date_window(parts[0])
         _, end = parse_date_window(parts[-1])
-        assert (request.start, request.end) == type(request).convert_timestamps(start, end), query["timestamp"]
+        assert (request.start, request.end) == type(request)._convert_timestamps(start, end), query["timestamp"]  # noqa: SLF001
     if "periods" in query:
         assert {period.value for period in request.periods} == set(query["periods"].split(",")), "periods"
     if "lead_time" in query:

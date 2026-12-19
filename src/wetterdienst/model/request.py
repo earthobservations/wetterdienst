@@ -437,7 +437,7 @@ def answer_cut_to_window() -> Iterator[None]:
         ANSWER_WINDOW.reset(token)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class TimeseriesRequest:
     """Core class for timeseries information of a source."""
 
@@ -459,15 +459,12 @@ class TimeseriesRequest:
     # How the values come back and how the stations are chosen, as opposed to `settings`, which is
     # the host's. None takes the options of the environment; a dict is taken as the options it names.
     # Resolved in __post_init__ to an `Options`, which is read from there on.
-    # Keyword-only, so that it moves none of the arguments a subclass adds after `periods` (`issue` of
-    # the forecasts)
-    options: Options | dict[str, Any] | None = field(default=None, kw_only=True)
+    options: Options | dict[str, Any] | None = None
     # What to do with a parameter the provider does not have or that is not shaped like one:
     # "raise" refuses the request with an `InvalidParameterError` naming each, "warn" logs them
     # and goes on with the parameters that did resolve. On the request rather than in `Options`,
-    # which is about how values come back and not about how the request is read, and keyword-only
-    # like it.
-    on_unknown: Literal["raise", "warn"] = field(default="raise", kw_only=True)
+    # which is about how values come back and not about how the request is read.
+    on_unknown: Literal["raise", "warn"] = "raise"
     # Not an argument: what the REST API and MCP hold `interpolate` and `summarize` to. Given the number of stations
     # with a record in the window within reach of the point once they are ranked, before the first value is
     # downloaded, it refuses the request by raising. The library sets none; the cut of the ranking to the window is
@@ -512,7 +509,7 @@ class TimeseriesRequest:
             self.settings = Settings.model_validate(self.settings)
         self.options = resolve_options(self.options)
         # Convert timestamps
-        self.start, self.end = self.convert_timestamps(self.start, self.end)
+        self.start, self.end = self._convert_timestamps(self.start, self.end)
         # Parse parameters
         requested = self.parameters
         if isinstance(requested, Iterator):
@@ -557,20 +554,20 @@ class TimeseriesRequest:
     # Whether the source gives the stations a position. A network that declares False (`dwd/pollen`: DWD ships no shape
     # of its regions) lists every station with a null latitude and longitude, so a search by place finds none of them
     # and says so (`_warn_no_positions`, the code `positions-unavailable`) instead of answering empty without a reason
-    stations_have_positions: ClassVar[bool] = True
+    _stations_have_positions: ClassVar[bool] = True
     # The datasets of a network that has positions that have none, as `"resolution/dataset"` (`dwd/derived`'s
     # `monthly/climate_correction_factor`, whose stations are the 100000 postal codes): a search by place says so when
     # the request holds one of them, and still finds the stations of the others
-    datasets_without_positions: ClassVar[frozenset[str]] = frozenset()
+    _datasets_without_positions: ClassVar[frozenset[str]] = frozenset()
     # Those of them whose stations have no name either, so a search by name finds none of them and the warning names the
     # id alone as the way to find them (the postal codes of `dwd/derived`'s correction factor)
-    datasets_without_names: ClassVar[frozenset[str]] = frozenset()
+    _datasets_without_names: ClassVar[frozenset[str]] = frozenset()
     # Whether the start and end of the station list bound a station's data, which the one rule of the stations a window
     # reads relies on (`wetterdienst.model.station_window`, GH-4426). A network whose list start is not the first value
-    # declares False and says why in `station_list_bounds_note`: its stations are all counted, and the walk reads them
+    # declares False and says why in `_station_list_bounds_note`: its stations are all counted, and the walk reads them
     # as before (`_begins_after_window`). A list that publishes no bounds needs no opt-out: every station passes
-    station_list_bounds_hold: ClassVar[bool] = True
-    station_list_bounds_note: ClassVar[str | None] = None
+    _station_list_bounds_hold: ClassVar[bool] = True
+    _station_list_bounds_note: ClassVar[str | None] = None
 
     # The parameters that may be interpolated, and those that may be summarized, which are a property of the
     # measured quantity rather than of a request -- see `CanonicalParameter.interpolation` and `.summary`. A
@@ -743,7 +740,7 @@ class TimeseriesRequest:
         return first, last
 
     @staticmethod
-    def convert_timestamps(
+    def _convert_timestamps(
         start: _DATETIME_TYPE,
         end: _DATETIME_TYPE,
     ) -> tuple[None, None] | tuple[dt.datetime, dt.datetime]:
@@ -818,6 +815,7 @@ class TimeseriesRequest:
     @classmethod
     def discover(  # noqa: C901
         cls,
+        *,
         resolutions: str | Resolution | ResolutionModel | Sequence[str | Resolution | ResolutionModel] | None = None,
         datasets: str | DatasetModel | Sequence[str | DatasetModel] | None = None,
     ) -> dict[str, CoverageResolution]:
@@ -1017,28 +1015,28 @@ class TimeseriesRequest:
         """Say whether a search by place finds no station of this request for want of positions.
 
         None where it can: the network has positions, and none of the datasets asked for is one of
-        `datasets_without_positions`. An empty list where the network as a whole has none, else the datasets asked for
+        `_datasets_without_positions`. An empty list where the network as a whole has none, else the datasets asked for
         that have none, sorted. The one condition of `positions-unavailable` (`_warn_no_positions`) and of the walk,
         which does not tell an empty selection (`no-station-read`) that this explains, recorded or not (GH-4510).
         """
-        if not self.stations_have_positions:
+        if not self._stations_have_positions:
             return []
         asked = [
             f"{parameter.dataset.resolution.name}/{parameter.dataset.name}"
             for parameter in self.parameters
             if isinstance(parameter, ParameterModel)
         ]
-        without = sorted({name for name in asked if name in self.datasets_without_positions})
+        without = sorted({name for name in asked if name in self._datasets_without_positions})
         return without or None
 
     def _warn_no_positions(self) -> None:
         """Tell, for a search by place, that the stations of this network or of a dataset of it have no position.
 
         Called by `filter_by_rank` (and so by `filter_by_distance`, `interpolate` and `summarize`) and `filter_by_bbox`,
-        for a network that declares `stations_have_positions` False, and for a request that holds a dataset of
-        `datasets_without_positions`, which the warning names, as the stations of the other datasets are found.
+        for a network that declares `_stations_have_positions` False, and for a request that holds a dataset of
+        `_datasets_without_positions`, which the warning names, as the stations of the other datasets are found.
         The way it names to find them is the name or the id, the id alone where the dataset's stations have no name
-        (`datasets_without_names`). Nothing is told for any other request, and for a search by name or id, which finds
+        (`_datasets_without_names`). Nothing is told for any other request, and for a search by name or id, which finds
         the stations.
         """
         from wetterdienst.api import Wetterdienst  # noqa: PLC0415
@@ -1050,7 +1048,7 @@ class TimeseriesRequest:
             return
         if without:
             what = f"{network} {', '.join(without)}"
-            by_name = any(name not in self.datasets_without_names for name in without)
+            by_name = any(name not in self._datasets_without_names for name in without)
         else:
             what = network
         way = (
@@ -1250,7 +1248,7 @@ class TimeseriesRequest:
             StationsResult: The stations that have a number, in catalogue order.
 
         Raises:
-            ValueError: a number is no WMO number (not digits, or more than five).
+            RequestError: a number is no WMO number (not digits, or more than five).
             TypeError: a number is neither a text nor a number.
 
         """
@@ -1271,7 +1269,7 @@ class TimeseriesRequest:
             StationsResult: The stations that have an identifier, in catalogue order.
 
         Raises:
-            ValueError: an identifier is no WIGOS station identifier.
+            RequestError: an identifier is no WIGOS station identifier.
             TypeError: an identifier is not a text.
 
         """
@@ -1291,7 +1289,7 @@ class TimeseriesRequest:
             StationsResult: The stations that have a code, in catalogue order.
 
         Raises:
-            ValueError: a code is not four letters.
+            RequestError: a code is not four letters.
             TypeError: a code is not a text.
 
         """
@@ -1358,7 +1356,7 @@ class TimeseriesRequest:
                 and the lookup of the stations went without a listing that may hold it (`dwd/observation`,
                 `dwd/derived`; a directory whose files name stations that are all in the list cannot), so it is not
                 known to be unknown: an `UpstreamError`, as for a station asked for by its id.
-            ValueError: no region is named, or one is blank.
+            RequestError: no region is named, or one is blank.
             TypeError: a region is not a text.
 
         """
@@ -1412,8 +1410,48 @@ class TimeseriesRequest:
             _stations_filter=StationsFilter.BY_REGION,
         )
 
-    @records_warnings()
     def filter_by_name(
+        self,
+        name: str,
+        *,
+        rank: int = DEFAULT_NAME_RANK,
+        threshold: float = 0.8,
+    ) -> StationsResult:
+        """Filter stations by name.
+
+        Args:
+            name: Name of the station.
+            rank: Maximum number of stations to return (default `DEFAULT_NAME_RANK`, the best match), by keyword.
+                The `stations` listing of the command line and the REST API takes the best
+                `DEFAULT_NAME_RANK_LISTING` (5) instead: pass `rank=5` for the same. A station is one
+                match however many datasets (rows) it has, and two stations that share a name are two.
+                The rows come back best match first: a name that holds the whole query as a run of whole
+                words first (matching at any threshold below 1), then the others; within each, equal scores the closer
+                whole name first, a tie on both ordered by `station_id`.
+            threshold: Threshold for the fuzzy search, by keyword. The name and the station names are compared
+                without regard to case and diacritics, an umlaut written out counting as the umlaut:
+                "koeln", "Koln" and "Köln" all find "Köln" (`wetterdienst.util.names`).
+
+        The window of the request (`start` and `end`) is applied to the stations first, by the rule of
+        `limit_to_window`: a station whose record ends before the window or begins after it is not matched, so that
+        the best match is a station that can have a reading in it and not one that closed long ago (GH-3026). The end
+        a catalogue publishes lags a station that is still reporting, so a station is kept until the end is that far
+        before the window: two days, 62 for monthly and 732 for annual, or the `station_window_end_buffer` option
+        (days, 0 for the exact end) for every resolution. The start is compared exactly. The other filters
+        (`filter_by_station_id`, `filter_by_rank`, `filter_by_distance`, `filter_by_bbox`, `filter_by_sql`) select
+        among the whole list, whatever the window.
+
+        Returns:
+            StationsResult: Filtered stations.
+
+        Raises:
+            RequestError: ``rank`` is below 1 or ``threshold`` is outside 0 to 1.
+
+        """
+        return self._filter_by_name(name, rank, threshold)
+
+    @records_warnings()
+    def _filter_by_name(
         self,
         name: str,
         rank: int = DEFAULT_NAME_RANK,
@@ -1421,32 +1459,14 @@ class TimeseriesRequest:
         *,
         df_all: pl.DataFrame | None = None,
     ) -> StationsResult:
-        """Filter stations by name.
+        """Filter stations by name; `filter_by_name` of this module and of the other surfaces.
 
         Args:
             name: Name of the station.
-            rank: Maximum number of stations to return (default `DEFAULT_NAME_RANK`, the best match).
-                The `stations` listing of the command line and the REST API takes the best
-                `DEFAULT_NAME_RANK_LISTING` (5) instead: pass `rank=5` for the same. A station is one
-                match however many datasets (rows) it has, and two stations that share a name are two.
-                The rows come back best match first: a name that holds the whole query as a run of whole
-                words first (matching at any threshold below 1), then the others; within each, equal scores the closer
-                whole name first, a tie on both ordered by `station_id`.
-            threshold: Threshold for the fuzzy search. The name and the station names are compared
-                without regard to case and diacritics, an umlaut written out counting as the umlaut:
-                "koeln", "Koln" and "Köln" all find "Köln" (`wetterdienst.util.names`).
-            df_all: The stations to match the name against, where not every station of the request.
-                Default: all of them. Whichever the frame, the window of the request (`start` and `end`) is
-                applied to it first, by the rule of `limit_to_window`: a station whose record ends before the
-                window or begins after it is not matched, so that the best match is a station that can have
-                a reading in it and not one that closed long ago (GH-3026). The end a catalogue publishes
-                lags a station that is still reporting, so a station is kept until the end is that far
-                before the window: two days, 62 for monthly and 732 for annual, or the
-                `station_window_end_buffer` option (days, 0 for the exact end) for every resolution. The
-                start is compared exactly. A frame that has been through the window already is left as it
-                is by a second pass. The other filters (`filter_by_station_id`,
-                `filter_by_rank`, `filter_by_distance`, `filter_by_bbox`, `filter_by_sql`) select among the
-                whole list, whatever the window.
+            rank: Maximum number of stations to return.
+            threshold: Threshold for the fuzzy search.
+            df_all: The stations to match the name against, where not every station of the request. Default: all of
+                them. Whichever the frame, the window of the request is applied to it first, as `filter_by_name` says.
 
         Returns:
             StationsResult: Filtered stations.
@@ -1461,18 +1481,18 @@ class TimeseriesRequest:
         rank = int(rank)
         if rank <= 0:
             msg = "'rank' has to be at least 1."
-            raise ValueError(msg)
+            raise RequestError(msg)
 
         threshold = float(threshold)
         if threshold < 0 or threshold > 1:
             msg = "threshold must be between 0.0 and 1.0"
-            raise ValueError(msg)
+            raise RequestError(msg)
 
         # only the stations with a record in the window of the request are matched: a station that closed
         # before it is not the best match for a name while a current station of that name has the
         # readings. Applied to a passed `df_all` as well, so that the result does not depend on how the
         # frame was obtained (a frame the window has been applied to already is left as it is)
-        # (`start` and `end` are datetimes once the request is built: `convert_timestamps`)
+        # (`start` and `end` are datetimes once the request is built: `_convert_timestamps`)
         df_all = limit_to_window(
             self._stations_to_select_among() if df_all is None else df_all,
             cast("dt.datetime | None", self.start),
@@ -1531,14 +1551,7 @@ class TimeseriesRequest:
             _matched=len(found),
         )
 
-    @records_warnings()
-    def filter_by_rank(
-        self,
-        latlon: tuple[float, float],
-        rank: int,
-        *,
-        df_all: pl.DataFrame | None = None,
-    ) -> StationsResult:
+    def filter_by_rank(self, latlon: tuple[float, float], rank: int) -> StationsResult:
         """Filter stations by rank.
 
         Rank is defined by distance to the requested point. The resulting
@@ -1560,14 +1573,35 @@ class TimeseriesRequest:
         Args:
             latlon: Latitude and longitude for the requested point, within -90..90 and -180..180 degrees.
             rank: Number of stations requested.
-            df_all: This request's own ``all().df``, for a caller that has it already; built here
-                where left out.
 
         Returns:
             StationsResult: Stations sorted by distance (see note above on ``rank``).
 
         Raises:
             LocationOutOfRangeError: Where the latitude or the longitude is outside that range, or is NaN.
+            RequestError: ``rank`` is below 1.
+
+        """
+        return self._filter_by_rank(latlon, rank)
+
+    @records_warnings()
+    def _filter_by_rank(
+        self,
+        latlon: tuple[float, float],
+        rank: int,
+        *,
+        df_all: pl.DataFrame | None = None,
+    ) -> StationsResult:
+        """Filter stations by rank; `filter_by_rank` for the callers that hold the station list already.
+
+        Args:
+            latlon: Latitude and longitude for the requested point.
+            rank: Number of stations requested.
+            df_all: This request's own ``all().df``, for a caller that has it already; built here
+                where left out.
+
+        Returns:
+            StationsResult: Stations sorted by distance.
 
         """
         from wetterdienst.util.geo import derive_nearest_neighbours  # noqa: PLC0415
@@ -1575,7 +1609,7 @@ class TimeseriesRequest:
         rank = int(rank)
         if rank <= 0:
             msg = "'rank' has to be at least 1."
-            raise ValueError(msg)
+            raise RequestError(msg)
         # setup spatial parameters; a point off the globe is refused before the station list is built, as
         # `summarize` does, and not ranked by the distances its wrapped coordinates have (GH-3717)
         q_lat, q_lon = float(latlon[0]), float(latlon[1])
@@ -1609,23 +1643,13 @@ class TimeseriesRequest:
             _rank=rank,
         )
 
-    @records_warnings()
-    def filter_by_distance(
-        self,
-        latlon: tuple[float, float],
-        distance: float,
-        unit: str = "km",
-        *,
-        df_all: pl.DataFrame | None = None,
-    ) -> StationsResult:
+    def filter_by_distance(self, latlon: tuple[float, float], distance: float, *, unit: str = "km") -> StationsResult:
         """Filter stations by distance.
 
         Args:
             latlon: Latitude and longitude for the requested point, within -90..90 and -180..180 degrees.
             distance: Maximum distance to the requested point.
-            unit: Unit of the distance.
-            df_all: This request's own ``all().df``, for a caller that has it already; built here
-                where left out.
+            unit: Unit of the distance, by keyword.
 
         Returns:
             StationsResult: Filtered stations.
@@ -1633,6 +1657,30 @@ class TimeseriesRequest:
         Raises:
             LocationOutOfRangeError: Where the latitude or the longitude is outside that range, or is NaN, or the
                 distance is NaN, infinite or negative.
+
+        """
+        return self._filter_by_distance(latlon, distance, unit)
+
+    @records_warnings()
+    def _filter_by_distance(
+        self,
+        latlon: tuple[float, float],
+        distance: float,
+        unit: str = "km",
+        *,
+        df_all: pl.DataFrame | None = None,
+    ) -> StationsResult:
+        """Filter stations by distance; `filter_by_distance` for the callers that hold the station list already.
+
+        Args:
+            latlon: Latitude and longitude for the requested point.
+            distance: Maximum distance to the requested point.
+            unit: Unit of the distance.
+            df_all: This request's own ``all().df``, for a caller that has it already; built here
+                where left out.
+
+        Returns:
+            StationsResult: Filtered stations.
 
         """
         distance = float(distance)
@@ -1655,7 +1703,7 @@ class TimeseriesRequest:
 
         # the rank only limits value collection later on: `df` holds every located station whatever
         # it is, so asking for one spares building the station index again just to count it
-        ranked = self.filter_by_rank(latlon, rank=1, df_all=df_all)
+        ranked = self._filter_by_rank(latlon, 1, df_all=df_all)
 
         df = ranked.df.filter(pl.col("distance").le(distance_in_km))
 
@@ -1670,7 +1718,7 @@ class TimeseriesRequest:
         )
 
     @records_warnings()
-    def filter_by_bbox(self, left: float, bottom: float, right: float, top: float) -> StationsResult:
+    def filter_by_bbox(self, *, left: float, bottom: float, right: float, top: float) -> StationsResult:
         """Filter stations by bounding box.
 
         Args:
@@ -1739,7 +1787,7 @@ class TimeseriesRequest:
         return StationsResult(request=self, df=df, _df_all=df_all, _stations_filter=StationsFilter.BY_SQL)
 
     @records_warnings()
-    def interpolate(self, latlon: tuple[float, float], elevation: float | None = None) -> InterpolatedValuesResult:
+    def interpolate(self, latlon: tuple[float, float], *, elevation: float | None = None) -> InterpolatedValuesResult:
         """Interpolate values across multiple stations.
 
         Interpolation means we interpolate the values of the closest available stations to the requested point.
@@ -1858,7 +1906,7 @@ class TimeseriesRequest:
         )
 
     @records_warnings()
-    def interpolate_by_station_id(self, station_id: str, elevation: float | None = None) -> InterpolatedValuesResult:
+    def interpolate_by_station_id(self, station_id: str, *, elevation: float | None = None) -> InterpolatedValuesResult:
         """Use .interpolate with station_id instead of latlon.
 
         Answers at the station's own altitude unless told another: naming a point by a station
@@ -1885,7 +1933,7 @@ class TimeseriesRequest:
         )
 
     @records_warnings()
-    def summarize(self, latlon: tuple[float, float], elevation: float | None = None) -> SummarizedValuesResult:
+    def summarize(self, latlon: tuple[float, float], *, elevation: float | None = None) -> SummarizedValuesResult:
         """Summarize values across multiple stations.
 
         Summarize means we take any available data of the closest station as representative for the timestamp.
@@ -2000,7 +2048,7 @@ class TimeseriesRequest:
         )
 
     @records_warnings()
-    def summarize_by_station_id(self, station_id: str, elevation: float | None = None) -> SummarizedValuesResult:
+    def summarize_by_station_id(self, station_id: str, *, elevation: float | None = None) -> SummarizedValuesResult:
         """Use .summarize with station_id instead of latlon.
 
         Answers at the station's own altitude unless told another, as `interpolate_by_station_id`

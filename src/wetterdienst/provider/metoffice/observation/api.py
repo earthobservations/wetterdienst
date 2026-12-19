@@ -128,6 +128,7 @@ def _station_path_url(
     county: str,
     station_id: str,
     slug: str,
+    *,
     qc_version: int,
     year: int,
 ) -> str:
@@ -203,7 +204,7 @@ class MetOfficeObservationValues(TimeseriesValues):
 
         Re-downloads (cache-hit after the first call) the same ``station-metadata.csv`` used in
         ``_all()`` -- ``_base_columns`` only keeps the framework's fixed station columns, so
-        provider-specific fields like the MIDAS path components don't survive into ``self.sr.df``.
+        provider-specific fields like the MIDAS path components don't survive into ``self._sr.df``.
         """
         content = self._download(_station_metadata_url(midas_dataset, version), settings, token, missing_ok=False)
         if content is None:
@@ -223,6 +224,7 @@ class MetOfficeObservationValues(TimeseriesValues):
         county: str,
         station_id: str,
         slug: str,
+        *,
         year: int,
         config: dict,
         columns: list[str],
@@ -232,7 +234,7 @@ class MetOfficeObservationValues(TimeseriesValues):
     ) -> pl.DataFrame | None:
         content = None
         for qc_version in (1, 0):  # prefer the QC'd version, fall back to the raw one
-            url = _station_path_url(midas_dataset, version, county, station_id, slug, qc_version, year)
+            url = _station_path_url(midas_dataset, version, county, station_id, slug, qc_version=qc_version, year=year)
             # the file of a station and a year of a dataset version and a QC version is addressed by all three: it is
             # final by name, so a week (GH-3929). The station metadata of the version stays at twelve hours
             content = self._download(url, settings, token, ttl=_STATION_YEAR_EXPIRY)
@@ -264,7 +266,7 @@ class MetOfficeObservationValues(TimeseriesValues):
         midas_dataset = dataset.name_original
         config = _DATASET_CONFIG[midas_dataset]
 
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         token = self._token(settings)
         version = latest_release_version(settings, token)
         if version is None:
@@ -275,13 +277,13 @@ class MetOfficeObservationValues(TimeseriesValues):
         county, slug = located
 
         # one row for each (resolution, dataset, station): the bounds are those of this dataset's catalogue
-        station_row = self.sr.df.filter(
+        station_row = self._sr.df.filter(
             (pl.col("station_id") == station_id)
             & (pl.col("resolution") == dataset.resolution.name)
             & (pl.col("dataset") == dataset.name)
         )
-        start = self.sr.start or station_row.item(0, "start_timestamp")
-        end = self.sr.end or station_row.item(0, "end_timestamp")
+        start = self._sr.start or station_row.item(0, "start_timestamp")
+        end = self._sr.end or station_row.item(0, "end_timestamp")
         if start is None or end is None:
             return pl.DataFrame()
 
@@ -309,12 +311,12 @@ class MetOfficeObservationValues(TimeseriesValues):
                     county,
                     station_id,
                     slug,
-                    year,
-                    config,
-                    columns,
-                    granularity,
-                    settings,
-                    token,
+                    year=year,
+                    config=config,
+                    columns=columns,
+                    granularity=granularity,
+                    settings=settings,
+                    token=token,
                 )
             )
             is not None
@@ -334,7 +336,7 @@ class MetOfficeObservationValues(TimeseriesValues):
             )
             asked = {
                 p.name_original: f"{dataset.resolution.name}/{dataset.name}/{p.name}"
-                for p in self.sr.parameters
+                for p in self._sr.parameters
                 if (p.dataset.resolution.name, p.dataset.name) == (dataset.resolution.name, dataset.name)
             }
             self._tell_left_out(left_out, asked, start, end)
@@ -383,7 +385,7 @@ class MetOfficeObservationValues(TimeseriesValues):
                 )
 
 
-@dataclass
+@dataclass(kw_only=True)
 class MetOfficeObservationRequest(TimeseriesRequest):
     """Request class for Met Office (MIDAS Open) observation data."""
 

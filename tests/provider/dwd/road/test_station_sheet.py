@@ -469,7 +469,7 @@ def test_values_read_the_directory_of_a_group_that_is_no_member_of_the_enum(monk
         return [url + "/swis2-ISXD70_DWZZ_061700-2612061700-ZZ---bin"]
 
     monkeypatch.setattr(road_api, "list_remote_files_fsspec", listing)
-    values = SimpleNamespace(sr=SimpleNamespace(settings=Settings(cache_disable=True)))
+    values = SimpleNamespace(_sr=SimpleNamespace(settings=Settings(cache_disable=True)))
     index = road_api.DwdRoadValues._create_file_index_for_dwd_road_weather_station  # noqa: SLF001
     for name in ("SD", "ZZ"):
         files = index(values, road_api.DwdRoadStationGroup(name))

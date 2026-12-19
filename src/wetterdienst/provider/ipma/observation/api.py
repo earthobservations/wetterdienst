@@ -57,7 +57,7 @@ class IpmaObservationValues(TimeseriesValues):
         cached = getattr(self, "_feed_cache", None)
         if cached is not None:
             return cached
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         # one all-stations feed serves every station; a five-minute cache means the concurrent
         # per-station queries in a rank loop download it once.
         file = download_file(
@@ -98,7 +98,7 @@ class IpmaObservationValues(TimeseriesValues):
         return self._note_files_with_rows(dated, dataset)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class IpmaObservationRequest(TimeseriesRequest):
     """Request class for IPMA (Instituto Português do Mar e da Atmosfera) observation data."""
 

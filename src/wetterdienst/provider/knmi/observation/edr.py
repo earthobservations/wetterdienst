@@ -391,7 +391,7 @@ def _requests(plan: Sequence[tuple[Chunk, int]], stations: int) -> int:
 
 
 def plan_requests(
-    stations: int, first: dt.datetime, last: dt.datetime, resolution: Resolution, now: dt.datetime, parameters: int
+    stations: int, first: dt.datetime, last: dt.datetime, *, resolution: Resolution, now: dt.datetime, parameters: int
 ) -> list[tuple[Chunk, int]]:
     """Plan the requests for a range of some stations: the chunks, and how many stations go in a request for each.
 
@@ -423,10 +423,10 @@ def estimate_requests(
     stations: int,
     first: dt.datetime,
     last: dt.datetime,
+    *,
     resolution: Resolution,
     now: dt.datetime,
     parameters: int,
-    *,
     batch: int | None = None,
 ) -> int:
     """Count the requests that reading `stations` for the stamps from `first` to `last` takes, as the walk makes them.
@@ -439,7 +439,9 @@ def estimate_requests(
     total = 0
     for start in range(0, stations, size):
         group = min(size, stations - start)
-        total += _requests(plan_requests(group, first, last, resolution, now, parameters), group)
+        total += _requests(
+            plan_requests(group, first, last, resolution=resolution, now=now, parameters=parameters), group
+        )
     return total
 
 

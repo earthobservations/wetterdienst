@@ -673,7 +673,7 @@ def test_the_stations_worked_through_for_one_parameter_are_not_taken_for_another
     def walk(*parameters: str) -> tuple[set[str], dict[Any, Any]]:
         read.clear()
         request = _request(*parameters)
-        _, param_dict, _, _ = request_stations(request, *INSIDE, *_utm(INSIDE))
+        _, param_dict, _, _ = request_stations(request, *INSIDE, **_utm(INSIDE))
         return set(read), {key[2]: set(data.values.columns) - {"timestamp"} for key, data in param_dict.items()}
 
     read_for_humidity, taken_for_humidity_alone = walk(HUMIDITY)
@@ -879,7 +879,7 @@ def test_the_walk_that_finished_every_parameter_on_the_same_stations_stops_where
     downloaded = _downloaded(monkeypatch)
 
     request = _request(TEMPERATURE, HUMIDITY, PRECIPITATION)
-    request_stations(request, *INSIDE, *_utm(INSIDE))
+    request_stations(request, *INSIDE, **_utm(INSIDE))
 
     assert set(read) == set(eight)
     # the station the walk stopped at is downloaded, as the one that tells it is done
@@ -924,7 +924,7 @@ def test_a_parameter_that_no_station_within_its_radius_holds_does_not_keep_the_w
 
 
 #: ECCC lists a station from the day of its first value of the whole list, not of the parameter: 27174 lists 2013 and
-#: holds precipitation from 2007, so its list says nothing of the window (`station_list_bounds_hold = False`)
+#: holds precipitation from 2007, so its list says nothing of the window (`_station_list_bounds_hold = False`)
 ECCC = "hourly/data/precipitation_amount"
 ECCC_WINDOW = (dt.datetime(2010, 6, 1, tzinfo=UTC), dt.datetime(2010, 6, 2, tzinfo=UTC))
 
@@ -966,7 +966,7 @@ def test_a_network_whose_list_bounds_state_nothing_is_not_cut_to_the_window(monk
     _eccc_list(monkeypatch, dt.datetime(2013, 12, 10, tzinfo=UTC), dt.datetime(1950, 1, 1, tzinfo=UTC))
     request = _eccc_request()
     ranked = request.filter_by_distance(latlon=(49.0, -123.0), distance=40)
-    assert request.station_list_bounds_hold is False
+    assert request._station_list_bounds_hold is False  # noqa: SLF001
 
     library = hold_stations_in_reach(request, ranked)
     counted: list[int] = []
@@ -1047,7 +1047,7 @@ def test_a_parameter_the_walk_finished_whose_own_stations_surround_the_point_is_
     request = _request(TEMPERATURE, end=NEXT_DAY)
     begin_response()
 
-    _, param_dict, _, _ = request_stations(request, *INSIDE, *_utm(INSIDE))
+    _, param_dict, _, _ = request_stations(request, *INSIDE, **_utm(INSIDE))
     result = request.interpolate(INSIDE)
 
     # the walk did finish the parameter, which is what the warning used to skip
@@ -1057,10 +1057,11 @@ def test_a_parameter_the_walk_finished_whose_own_stations_surround_the_point_is_
     assert recorded_warnings() == []
 
 
-def _utm(point: tuple[float, float]) -> tuple[float, float]:
+def _utm(point: tuple[float, float]) -> dict[str, float]:
     import utm  # noqa: PLC0415
 
-    return utm.from_latlon(*point)[:2]
+    utm_x, utm_y = utm.from_latlon(*point)[:2]
+    return {"utm_x": utm_x, "utm_y": utm_y}
 
 
 @pytest.mark.parametrize("estimate", ESTIMATES)
@@ -1406,7 +1407,7 @@ def test_a_request_of_only_uncovered_parameters_ranks_no_station_and_reads_no_va
         raise AssertionError(msg)
 
     monkeypatch.setattr(DwdObservationRequest, "_all", never)
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", never)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", never)
     monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", never)
     reached: list[int] = []
     begin_response()
@@ -1434,7 +1435,7 @@ def test_a_station_named_by_id_is_still_looked_up_but_no_station_is_ranked_or_re
         msg = "reached the stations"
         raise AssertionError(msg)
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", never)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", never)
     monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", never)
     begin_response()
 
@@ -1551,7 +1552,7 @@ def test_the_warning_is_told_before_the_ranking_can_refuse_the_request(monkeypat
         msg = "too many stations"
         raise RuntimeError(msg)
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", refuse)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", refuse)
     begin_response()
     with pytest.raises(RuntimeError, match="too many"):
         _request(FORM, TEMPERATURE).interpolate(INSIDE)

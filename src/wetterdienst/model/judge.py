@@ -583,6 +583,7 @@ def judge(  # noqa: C901
     df: pl.DataFrame,
     plan: Plan,
     modes: Plausibility,
+    *,
     rules: Sequence[Rule] = (),
     elevation: float | None = None,
     limits: Mapping[str, tuple[float, float]] | None = None,
@@ -682,10 +683,10 @@ def judge(  # noqa: C901
             _related(
                 df,
                 plan,
-                position,
-                elevation,
-                [expr for items in exprs.values() for expr in items],
-                [s for items in series.values() for s in items],
+                position=position,
+                elevation=elevation,
+                elsewhere=[expr for items in exprs.values() for expr in items],
+                found=[s for items in series.values() for s in items],
             )
         )
     if plan.steps:
@@ -934,6 +935,7 @@ def _jumps(df: pl.DataFrame, plan: Plan, elsewhere: Sequence[pl.Expr], found: Se
 def _related(
     df: pl.DataFrame,
     plan: Plan,
+    *,
     position: tuple[float, float] | None,
     elevation: float | None,
     elsewhere: Sequence[pl.Expr],

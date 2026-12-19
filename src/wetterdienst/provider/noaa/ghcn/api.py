@@ -490,7 +490,7 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
     def _collect_station_parameter_for_hourly(self, station_id: str, dataset: DatasetModel) -> pl.DataFrame:
         from typing import cast  # noqa: PLC0415
 
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         url = f"https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-station/GHCNh_{station_id}_por.psv"
         file = url.format(station_id=station_id)
         file = download_file(
@@ -651,7 +651,7 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
         """Collect station parameter for daily resolution."""
         from typing import cast  # noqa: PLC0415
 
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         read = self._read_daily_file(station_id, settings)
         if read is None:
             return pl.DataFrame()
@@ -940,7 +940,7 @@ def _starts_to_timestamps(df: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-@dataclass
+@dataclass(kw_only=True)
 class NoaaGhcnRequest(TimeseriesRequest):
     """Request class for NOAA GHCN data provider."""
 

@@ -671,6 +671,7 @@ def _suggestion_and_ranking(
     kind: str,
     item: str,
     models: Iterable[_NamedModel],
+    *,
     dataset: DatasetModel | None = None,
     parameter: str | None = None,
     hints: int = _HINTS_SHOWN,
@@ -884,12 +885,12 @@ def _hint_and_names(
     kind: str,
     item: str,
     models: Iterable[_NamedModel],
+    *,
     dataset: DatasetModel | None = None,
     parameter: str | None = None,
     budget: int = _NAMES_BUDGET,
     hints: int = _HINTS_SHOWN,
     elsewhere: Iterable[ResolutionModel] = (),
-    *,
     as_request: bool = False,
 ) -> tuple[str, str]:
     """Write what follows the name in the message of a name that no model matched: a hint, and the names.
@@ -907,7 +908,9 @@ def _hint_and_names(
         suggestion, ranked, names_kind, form = cache[key]
     else:
         ranked: list[Any]
-        suggestion, ranked = _suggestion_and_ranking(kind, item, models, dataset, parameter, hints, elsewhere)
+        suggestion, ranked = _suggestion_and_ranking(
+            kind, item, models, dataset=dataset, parameter=parameter, hints=hints, elsewhere=elsewhere
+        )
         names_kind = kind
         # where there is no whole string to give, the list says how to write one
         form = "" if suggestion else _one_dataset_prefix(kind, dataset)
@@ -933,12 +936,12 @@ def _not_found(
     kind: str,
     item: str,
     models: Iterable[_NamedModel],
+    *,
     dataset: DatasetModel | None = None,
     parameter: str | None = None,
     budget: int = _NAMES_BUDGET,
     hints: int = _HINTS_SHOWN,
     elsewhere: Iterable[ResolutionModel] = (),
-    *,
     as_request: bool = False,
 ) -> str:
     """Build the message for a name that no model matched: the name, a hint, and the names closest to it.
@@ -948,7 +951,15 @@ def _not_found(
     a dataset that is not found may be one of. `as_request` says the name was asked for in a request, not looked up.
     """
     suggestion, names = _hint_and_names(
-        kind, item, models, dataset, parameter, budget, hints, elsewhere, as_request=as_request
+        kind,
+        item,
+        models,
+        dataset=dataset,
+        parameter=parameter,
+        budget=budget,
+        hints=hints,
+        elsewhere=elsewhere,
+        as_request=as_request,
     )
     return f"'{item}'.{suggestion}{names}"
 
@@ -958,6 +969,7 @@ def unknown_name_message(
     item: str,
     where: str,
     models: Iterable[_NamedModel],
+    *,
     budget: int = _NAMES_BUDGET,
     elsewhere: Iterable[ResolutionModel] = (),
 ) -> str:
@@ -1240,7 +1252,7 @@ class DatasetModel(BaseModel):  # noqa: PLW1641
             parameter = self._aliased(item)
         if parameter is None:
             # the parameters of the dataset are those it iterates over, which the message lists (GH-2641)
-            raise KeyError(_not_found("parameters", item, self, self))
+            raise KeyError(_not_found("parameters", item, self, dataset=self))
         return parameter
 
     def __getattr__(self, item: str) -> ParameterModel:
@@ -1249,7 +1261,7 @@ class DatasetModel(BaseModel):  # noqa: PLW1641
         if parameter is None:
             parameter = self._aliased(item)
         if parameter is None:
-            raise AttributeError(_not_found("parameters", item, self, self))
+            raise AttributeError(_not_found("parameters", item, self, dataset=self))
         return parameter
 
     def _aliased(self, item: str) -> ParameterModel | None:
@@ -1637,7 +1649,9 @@ class MetadataModel(BaseModel):
             parameter = dataset._aliased(parameter_search.parameter)  # noqa: SLF001
         if parameter is None:
             raise KeyError(
-                _not_found("parameters", parameter_search.parameter, dataset, dataset, budget=budget, hints=hints)
+                _not_found(
+                    "parameters", parameter_search.parameter, dataset, dataset=dataset, budget=budget, hints=hints
+                )
             )
         if is_quality_flag(parameter):
             msg = (

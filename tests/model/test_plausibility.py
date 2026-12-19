@@ -308,7 +308,7 @@ def test_interpolate_and_summarize_leave_out_a_suspect_value_whatever_the_mode(
                 )
             yield SimpleNamespace(df=pl.DataFrame(rows), data_updated_at=None)
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", _filter_by_distance)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", _filter_by_distance)
     monkeypatch.setattr(DwdObservationValues, "query", _query)
     request = DwdObservationRequest(
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],

@@ -206,7 +206,7 @@ def test_the_fetch_ahead_lists_a_gone_folder_without_a_word(server: NginxLike, t
     server.directories[DIRECTORY] = ["2023/"]
     server.missing.add(f"{DIRECTORY}2023/")
     values = ImgwMeteorologyValues.__new__(ImgwMeteorologyValues)
-    values.sr = type("SR", (), {"start": None, "end": None, "settings": Settings(cache_dir=str(tmp_path))})()  # ty: ignore[invalid-assignment]
+    values._sr = type("SR", (), {"start": None, "end": None, "settings": Settings(cache_dir=str(tmp_path))})()  # ty: ignore[invalid-assignment]  # noqa: SLF001
     begin_response()
     told_to_the_walk: list[SkipCause] = []
 

@@ -57,7 +57,7 @@ that say how `df` was selected. Every filter (`filter_by_station_id`, `filter_by
 `filter_by_distance`, `filter_by_bbox`, `filter_by_sql`) starts from `all().df` and returns a new `StationsResult`; the
 `StationsFilter` enum names which one it was. A provider never implements a filter.
 
-**Values.** `StationsResult.values()` builds a fresh reader with `request._values.from_stations(self)`.
+**Values.** `StationsResult.values()` builds a fresh reader with `request._values._from_stations(self)`.
 `TimeseriesValues.query()` walks the selected stations one at a time and yields a `ValuesResult` per station;
 `all()` concatenates them. For one station the core does the following, and the provider takes part in the second step only:
 

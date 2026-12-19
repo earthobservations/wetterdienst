@@ -72,6 +72,35 @@ Types of changes:
   QGIS, geopandas and Leaflet refused the output; `to_ogc_feature_collection()` and
   `to_geojson()` returned `{"data": {...}}`. Read `features` from the top level (no `data`); a
   feature's `properties.id` is `properties.station_id` as in JSON and CSV (GH-4891)
+- **Breaking**: every argument of a request is keyword-only (`parameters`, `start`, `end`,
+  `settings`, `periods`, `issue`, `station_group`, `lead_time`, ...), so a provider can add a field
+  without moving another; a positional call is a `TypeError`: write `DwdObservationRequest(
+  parameters=..., start=...)`. In the public methods what the call is about stays positional and
+  the options are keyword-only: `filter_by_name(name, *, rank, threshold)`, `filter_by_distance(
+  latlon, distance, *, unit)`, `filter_by_bbox(*, left, bottom, right, top)`, `interpolate(latlon,
+  *, elevation)` (and `summarize`, the `_by_station_id` methods), `to_target(target, *, if_exists)`,
+  `describe_fields(..., *, language)`, `available_issues(..., *, dataset)`, `discover(*,
+  resolutions, datasets)`. `DwdWeatherAlertRequest` and `DwdRadarValues` are keyword-only as a
+  whole; `DwdWeatherAlertResult`, `DwdStormCellsResult` and `DwdKostraResult` keep their data
+  positional and take their other arguments by keyword (GH-4896)
+- **Breaking**: what was public by accident is private: `df_all=` of the three `filter_by_*` that
+  had it, `TimeseriesRequest.convert_timestamps`, the request attributes `stations_have_positions`,
+  `datasets_without_positions`, `datasets_without_names`, `station_list_bounds_hold`,
+  `station_list_bounds_note` and `interval` (each with a leading underscore now), and the
+  constructor, `sr`, `unit_converter` and `from_stations` of the reader of `stations.values()` and
+  `stations.history()`. Write `stations.values().all()`; its `all`, `query`, `statistics` and
+  `to_target` are the frozen surface (GH-4896)
+- A request or an export refused for what the caller gave raises a `RequestError`, no longer a
+  bare `ValueError`: `filter_by_name`, `filter_by_rank`, `filter_by_wmo_id`, `filter_by_wigos_id`,
+  `filter_by_icao_id`, `filter_by_region`, `to_csv(with_metadata=True)` without `file`,
+  `describe_fields` (a period the dataset lacks, a language other than `en` or `de`) and
+  `DwdRadarValues`. It is a `ValueError` still, so `except ValueError` keeps catching it, and REST
+  and the command line tell it as a request error (GH-4896)
+- **Breaking**: `describe_fields` of a dataset DWD publishes no description of raises
+  `MetaFileNotFoundError` (an upstream gap; the `fields` command prints one line and exits 1), no
+  longer a bare `ValueError`, which it is not a subclass of: catch
+  `wetterdienst.exceptions.MetaFileNotFoundError` (or `FileNotFoundError`) instead of `ValueError`
+  for it (GH-4896)
 - **Breaking**: `unit` is the unit's name (`degree_celsius`, as `unit_targets` takes it and
   `glossary` gives it) in every answer, with `unit_symbol` (`°C`) beside it: in
   `metadata.parameters` of `with_metadata` (JSON and the compact `parameters` table), in the series

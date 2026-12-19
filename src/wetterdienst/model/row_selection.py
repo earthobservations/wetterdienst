@@ -328,6 +328,7 @@ def _unknown_column(
     scanner: _Scanner,
     word: str,
     allowed: Sequence[str],
+    *,
     start: int,
     example: str,
     names: ParameterNames | None = None,
@@ -360,6 +361,7 @@ def _name_column(
     scanner: _Scanner,
     word: str,
     allowed: Sequence[str],
+    *,
     start: int,
     example: str,
     names: ParameterNames | None,
@@ -373,14 +375,14 @@ def _name_column(
     """
     lower = word.lower()
     if lower in RESERVED_WORDS or not _name_like(word):
-        raise _unknown_column(scanner, word, allowed, start, example, names)
+        raise _unknown_column(scanner, word, allowed, start=start, example=example, names=names)
     if names is None:
         return lower
     hits = names.lookup.get(lower, ())
     if len(hits) == 1:
         return hits[0][0]
     if not hits:
-        raise _unknown_column(scanner, word, allowed, start, example, names)
+        raise _unknown_column(scanner, word, allowed, start=start, example=example, names=names)
     if len(names.resolutions) > 1:
         # the same name at two resolutions is the lesser fault: a request of two resolutions has no names at all
         raise _resolutions_refusal(names)
@@ -420,7 +422,9 @@ def parse_filter(text: str, names: ParameterNames | None = None) -> tuple[Condit
         text,
         FILTER_COLUMNS,
         _FILTER_EXAMPLE,
-        lambda scanner, word, start: _name_column(scanner, word, FILTER_COLUMNS, start, _FILTER_EXAMPLE, names),
+        lambda scanner, word, start: _name_column(
+            scanner, word, FILTER_COLUMNS, start=start, example=_FILTER_EXAMPLE, names=names
+        ),
     )
 
 
@@ -438,7 +442,9 @@ def parse_sort(text: str, names: ParameterNames | None = None) -> tuple[SortKey,
         word = stripped[1:].strip(" \t") if descending else stripped
         column = word.lower()
         if column not in SORT_COLUMNS:
-            column = _name_column(scanner, word, SORT_COLUMNS, offset + (1 if descending else 0), _SORT_EXAMPLE, names)
+            column = _name_column(
+                scanner, word, SORT_COLUMNS, start=offset + (1 if descending else 0), example=_SORT_EXAMPLE, names=names
+            )
         if any(key.column == column for key in keys):
             raise scanner.fail(
                 f"`{column}` is named twice",
@@ -468,7 +474,7 @@ def parse_by(text: str) -> tuple[str, ...]:
                 )
             return ()
         if column not in BY_COLUMNS:
-            raise _unknown_column(scanner, word, (*BY_COLUMNS, "none"), offset, _BY_EXAMPLE)
+            raise _unknown_column(scanner, word, (*BY_COLUMNS, "none"), start=offset, example=_BY_EXAMPLE)
         if column in columns:
             raise scanner.fail(f"`{column}` is named twice", expected="each column once", hint=_BY_EXAMPLE, at=offset)
         columns.append(column)
@@ -883,6 +889,7 @@ class RowSelection:
 
 
 def parse_row_selection(
+    *,
     filter: str | None = None,  # noqa: A002
     sort: str | None = None,
     first: int | str | None = None,

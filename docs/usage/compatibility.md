@@ -146,7 +146,16 @@ The frozen surface is the one a script is written against:
   `UpstreamError` and `ExportRefusedError`, `__appname__` and `__version__`;
 - **`Wetterdienst`** and its methods (`resolve`, `resolve_standalone`, `discover`, `get_provider_names`,
   `get_network_names`, `is_standalone`, `is_configured`, `is_valid`), the request class each network resolves to, and
-  its constructor arguments, and `TimeseriesRequest` and its public methods;
+  its constructor arguments, and `TimeseriesRequest` and its public methods. Every argument of a request is
+  keyword-only (`parameters`, `start`, `end` and the fields a provider adds, such as `issue`), so that a provider can
+  add a field without moving one; a call that passes one by position is a `TypeError`. In a public method what the
+  call is about is positional and its options are keyword-only: `filter_by_station_id("01048")`,
+  `filter_by_name("Dresden", rank=3)`, `filter_by_rank((51.0, 13.7), 5)`, `filter_by_distance((51.0, 13.7), 20,
+  unit="km")`, `filter_by_bbox(left=..., bottom=..., right=..., top=...)`, `interpolate((51.0, 13.7), elevation=120)`,
+  `to_target("sqlite:///x.db", if_exists="append")`. A name that starts with an underscore is private, whatever the
+  class: `_filter_by_name`, `_convert_timestamps` and the class attributes a provider sets (`_stations_have_positions`,
+  `_datasets_without_positions`, `_datasets_without_names`, `_station_list_bounds_hold`,
+  `_station_list_bounds_note`) are the library's own;
 - **the import path of a request class**: the package of its network exports it under its name
   (`from wetterdienst.provider.dwd.observation import DwdObservationRequest`), which `Wetterdienst.resolve` is the
   other way to. The `api.py`, `values.py` and the other modules behind it are not frozen;
@@ -186,7 +195,9 @@ name of its network only.
 
 Not yet held by a test: against the last release, the results, the exceptions and the output schemas (each is held as
 it is now, by the tests above, and not compared with what the release had); the methods of the reader that
-`stations.values()` returns; and the defaults and the allowed values of the settings and the options, of which the
+`stations.values()` returns (`all`, `query`, `statistics`, `to_target`, which the guide shows: they are frozen; what
+builds the reader is not, so its constructor, its fields `_sr` and `_unit_converter` and `_from_stations` are private,
+and `stations.values()` is the way to get one); and the defaults and the allowed values of the settings and the options, of which the
 baseline has the names.
 
 ## Command line

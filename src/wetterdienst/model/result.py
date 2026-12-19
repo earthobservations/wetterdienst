@@ -517,7 +517,7 @@ def _mercator_y(latitude: float) -> float:
 
 
 def _fit_map_view(
-    min_lon: float, max_lon: float, min_lat: float, max_lat: float, width: int, height: int
+    min_lon: float, max_lon: float, min_lat: float, max_lat: float, *, width: int, height: int
 ) -> tuple[dict[str, float], float]:
     """Centre and zoom that show a box of longitudes and latitudes in a map of `width` x `height` pixels.
 
@@ -609,7 +609,7 @@ class StationsResult(_EqualByFields, ExportMixin):
 
         A new one on every call, so that two readers never share the state of a walk over the stations.
         """
-        return self.request._values.from_stations(self)  # noqa: SLF001
+        return self.request._values._from_stations(self)  # noqa: SLF001
 
     @_factory_method
     def history(self) -> TimeseriesHistory:
@@ -628,7 +628,7 @@ class StationsResult(_EqualByFields, ExportMixin):
             cls_name = self.request.__class__.__name__
             msg = "History not implemented for " + cls_name
             raise NotImplementedError(msg)
-        return history.from_stations(self)
+        return history._from_stations(self)  # noqa: SLF001
 
     @property
     def start(self) -> datetime | None:
@@ -818,13 +818,14 @@ class StationsResult(_EqualByFields, ExportMixin):
             cast("float", placed["longitude"].max()),
             cast("float", placed["latitude"].min()),
             cast("float", placed["latitude"].max()),
-            max(1, width - _MAP_MARGIN["l"] - _MAP_MARGIN["r"]),
-            max(1, height - _MAP_MARGIN["t"] - _MAP_MARGIN["b"]),
+            width=max(1, width - _MAP_MARGIN["l"] - _MAP_MARGIN["r"]),
+            height=max(1, height - _MAP_MARGIN["t"] - _MAP_MARGIN["b"]),
         )
 
     def _to_image(
         self,
         fmt: Literal["html", "png", "jpg", "svg", "pdf"],
+        *,
         width: int | None = None,
         height: int | None = None,
         scale: float | None = None,
@@ -1489,6 +1490,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
     def _to_image(
         self,
         fmt: Literal["html", "png", "jpg", "svg", "pdf"],
+        *,
         width: int | None = None,
         height: int | None = None,
         scale: float | None = None,
@@ -2058,6 +2060,7 @@ class InterpolatedValuesResult(_ValuesResult[list[_InterpolatedValuesItemDict], 
     def _to_image(
         self,
         fmt: Literal["html", "png", "jpg", "svg", "pdf"],
+        *,
         width: int | None = None,
         height: int | None = None,
         scale: float | None = None,
@@ -2216,6 +2219,7 @@ class SummarizedValuesResult(_ValuesResult[list[_SummarizedValuesItemDict], _Sum
     def _to_image(
         self,
         fmt: Literal["html", "png", "jpg", "svg", "pdf"],
+        *,
         width: int | None = None,
         height: int | None = None,
         scale: float | None = None,

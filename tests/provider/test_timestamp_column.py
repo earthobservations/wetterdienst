@@ -118,7 +118,7 @@ def test_interpolated_and_summarized_timestamps_are_utc_microseconds(
             )
             yield SimpleNamespace(df=df)
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", _filter_by_distance)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", _filter_by_distance)
     monkeypatch.setattr(DwdObservationValues, "query", _query)
     request = DwdObservationRequest(
         parameters=[("hourly", "temperature_air", "temperature_air_2m")],

@@ -247,7 +247,7 @@ def physical_range_findings(request: pytest.FixtureRequest) -> Generator[list[st
         parameters: Sequence[ParameterModel],
     ) -> pl.DataFrame:
         df = process_dataset(self, station_id, dataset, parameters)
-        options = self.sr.options
+        options = self._sr.options
         if df.is_empty() or not options.convert_units:
             return df
         # the column holds the source's own name for the parameter, in the case the provider wrote it in; those

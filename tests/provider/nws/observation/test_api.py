@@ -43,7 +43,7 @@ NOT_AMERICAN = ["SPIM", "MGGT", "TQPF", "TUPJ"]
 def _values(request: NwsObservationRequest) -> NwsObservationValues:
     """Bind a values object to a request without going near the network."""
     return NwsObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),
@@ -360,7 +360,7 @@ def test_nws_values_carry_the_madis_quality_control_flag_of_each_quantity(monkey
     serve(monkeypatch, nws_api, {"/observations": json.dumps({"features": features}).encode()})
     request = _request(Settings(cache_disable=True), Options(drop_nulls=False))
     sr = stations_result(request, "hourly", "data", "KDEN")
-    df = NwsObservationValues(sr=sr).all().df
+    df = NwsObservationValues(sr).all().df
     temperature = df.filter(pl.col("parameter") == "temperature_air_2m").sort("timestamp")
     assert temperature.select("value", "quality_flags").rows() == [(16.0, "V"), (15.0, "S"), (None, "Z")]
     assert "quality" not in df.columns
@@ -393,7 +393,7 @@ def test_nws_values_are_judged_by_the_check_source_on_x_q_and_b_alone(
     serve(monkeypatch, nws_api, {"/observations": json.dumps({"features": features}).encode()})
     request = _request(Settings(cache_disable=True), Options(drop_nulls=False, plausibility={"source": mode}))
     sr = stations_result(request, "hourly", "data", "KDEN")
-    df = NwsObservationValues(sr=sr).all().df
+    df = NwsObservationValues(sr).all().df
     rows = df.filter(pl.col("parameter") == "temperature_air_2m").sort("timestamp")
     texts = rows.get_column("quality_flags").to_list()
     values = rows.get_column("value").to_list()
@@ -442,7 +442,7 @@ def test_nws_values_null_the_wind_direction_of_a_calm_and_keep_north(monkeypatch
         options=Options(drop_nulls=False),
     )
     sr = stations_result(request, "hourly", "data", "KBOS")
-    df = NwsObservationValues(sr=sr).all().df
+    df = NwsObservationValues(sr).all().df
     direction = df.filter(pl.col("parameter") == "wind_direction_mean_last_2min").sort("timestamp")
     assert direction.select("value", "quality_flags").rows() == [(360.0, "V"), (None, "V,raw:0"), (None, "Z")]
     wind_speed = df.filter(pl.col("parameter") == "wind_speed_mean_last_2min").sort("timestamp")
@@ -485,7 +485,7 @@ def test_nws_values_keep_the_fractions_of_the_quantities_that_carry_them(monkeyp
         options=Options(drop_nulls=False),
     )
     sr = stations_result(request, "hourly", "data", "KBOS")
-    df = NwsObservationValues(sr=sr).all().df
+    df = NwsObservationValues(sr).all().df
     values = dict(df.select("parameter", "value").rows())
     assert values["wind_direction_mean_last_2min"] == 60.0
     # the gust arrives in km/h and is returned in m/s, the pressures arrive in Pa and are returned in hPa
@@ -656,7 +656,7 @@ def _hourly(
         options=options,
     )
     sr = stations_result(request, "hourly", "data", "KDEN")
-    return NwsObservationValues(sr=sr).all().df
+    return NwsObservationValues(sr).all().df
 
 
 def test_nws_hourly_keeps_one_report_an_hour(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1331,7 +1331,7 @@ def test_nws_hourly_without_dates_reads_the_pages_to_the_end_of_the_week(monkeyp
         settings=Settings(cache_disable=True),
     )
 
-    df = NwsObservationValues(sr=stations_result(request, "hourly", "data", "KDEN")).all().df
+    df = NwsObservationValues(stations_result(request, "hourly", "data", "KDEN")).all().df
 
     # the 72 hours and 00:00 of the day after, the hour of the METAR of 23:53
     assert df.height == 73

@@ -222,7 +222,7 @@ def test_collect_reshapes_wide_features_to_long_utc_values() -> None:
     ).with_columns([pl.lit(float(index)).alias(name) for index, name in enumerate(names)])
 
     values = object.__new__(rmi_api.RmiObservationValues)
-    values.sr = SimpleNamespace(
+    values._sr = SimpleNamespace(  # noqa: SLF001
         request=SimpleNamespace(settings=Settings(cache_disable=True)),
         start=dt.datetime(2023, 6, 1, tzinfo=UTC),
         end=dt.datetime(2023, 6, 1, 1, tzinfo=UTC),
@@ -264,7 +264,7 @@ def _collect_wide(
         schema={"timestamp": pl.String, **dict.fromkeys(names, pl.Float64), "qc_flags": pl.String},
     )
     values = object.__new__(rmi_api.RmiObservationValues)
-    values.sr = SimpleNamespace(
+    values._sr = SimpleNamespace(  # noqa: SLF001
         request=SimpleNamespace(settings=Settings(cache_disable=True)),
         start=dt.datetime(2003, 8, 6, tzinfo=UTC),
         end=dt.datetime(2003, 10, 9, tzinfo=UTC),
@@ -422,7 +422,7 @@ def test_collect_filters_a_zero_length_window_without_a_during_period() -> None:
         end=stamp,
         settings=Settings(cache_disable=True),
     )
-    values = rmi_api.RmiObservationValues(sr=stations_result(request, "hourly", "data", UCCLE))
+    values = rmi_api.RmiObservationValues(stations_result(request, "hourly", "data", UCCLE))
     filters: list[str] = []
 
     def fake_pages(_layer: str, cql_filter: str, *_args: object, **_kwargs: object) -> list[pl.DataFrame]:

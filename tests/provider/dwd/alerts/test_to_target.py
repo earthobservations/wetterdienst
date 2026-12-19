@@ -79,7 +79,12 @@ def _result(*documents: bytes, snapshot: dt.datetime | None = SNAPSHOT) -> DwdWe
     """Parse the CAP documents as `query` does and wrap them in the result of a community, English request."""
     alerts = DwdWeatherAlertRequest._parse_archive(_make_zip(*documents), _URL)  # noqa: SLF001
     df = DwdWeatherAlertRequest._build_dataframe(alerts)  # noqa: SLF001
-    return DwdWeatherAlertResult(df, DwdWeatherAlertGranularity.COMMUNITY, DwdWeatherAlertLanguage.ENGLISH, snapshot)
+    return DwdWeatherAlertResult(
+        df,
+        granularity=DwdWeatherAlertGranularity.COMMUNITY,
+        language=DwdWeatherAlertLanguage.ENGLISH,
+        snapshot=snapshot,
+    )
 
 
 def _empty() -> DwdWeatherAlertResult:
@@ -89,7 +94,12 @@ def _empty() -> DwdWeatherAlertResult:
     buffer.seek(0)
     alerts = DwdWeatherAlertRequest._parse_archive(buffer, _URL)  # noqa: SLF001
     df = DwdWeatherAlertRequest._build_dataframe(alerts)  # noqa: SLF001
-    return DwdWeatherAlertResult(df, DwdWeatherAlertGranularity.COMMUNITY, DwdWeatherAlertLanguage.ENGLISH, SNAPSHOT)
+    return DwdWeatherAlertResult(
+        df,
+        granularity=DwdWeatherAlertGranularity.COMMUNITY,
+        language=DwdWeatherAlertLanguage.ENGLISH,
+        snapshot=SNAPSHOT,
+    )
 
 
 def _read_csv(path: Path) -> pl.DataFrame:

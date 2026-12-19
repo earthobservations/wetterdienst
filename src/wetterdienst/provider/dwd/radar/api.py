@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 import polars as pl
 
-from wetterdienst.exceptions import InvalidEnumerationError, MissingDependencyError
+from wetterdienst.exceptions import InvalidEnumerationError, MissingDependencyError, RequestError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.extension import Extension
 from wetterdienst.metadata.period import Period
@@ -168,6 +168,7 @@ class DwdRadarValues:  # noqa: PLW1641
 
     def __init__(  # noqa: C901
         self,
+        *,
         parameter: str | DwdRadarParameter,
         site: DwdRadarSite | None = None,
         fmt: DwdRadarDataFormat | None = None,
@@ -232,16 +233,16 @@ class DwdRadarValues:  # noqa: PLW1641
             Resolution.DAILY,
         ):
             msg = "RADOLAN_CDC only supports daily and hourly resolutions"
-            raise ValueError(msg)
+            raise RequestError(msg)
 
         if self.elevation is not None and self.parameter not in RADAR_PARAMETERS_SWEEPS_VOLUME:
             msg = f"Argument 'elevation' only valid for parameter={RADAR_PARAMETERS_SWEEPS_VOLUME}"
-            raise ValueError(msg)
+            raise RequestError(msg)
 
         if start == DwdRadarDate.LATEST:
             if self.parameter == DwdRadarParameter.RADOLAN_CDC:
                 msg = "RADOLAN_CDC data has no '-latest-' files"
-                raise ValueError(msg)
+                raise RequestError(msg)
 
             # The folders of a filter have no latest file, the composites and the other site products do. The unfiltered
             # folders have one for each sweep: the precipitation scan one (two for the reflectivity, TH and TV), the
@@ -255,18 +256,18 @@ class DwdRadarValues:  # noqa: PLW1641
                     and self.parameter not in RADAR_PARAMETERS_SWEEPS_VOLUME
                 ):
                     msg += " (the unfiltered folder has them: subset=UNFILTERED)"
-                raise ValueError(msg)
+                raise RequestError(msg)
             if self.parameter in RADAR_PARAMETERS_SWEEPS_VOLUME:
                 msg = (
                     "HDF5 sweep data has no '-latest-' files of a whole volume (the unfiltered folders have one for "
                     "each elevation, replaced one by one, so they can be of two volumes): ask for a time instead"
                 )
-                raise ValueError(msg)
+                raise RequestError(msg)
 
             # nor has KONRAD3D, as the mesocyclones have
             if self.parameter == DwdRadarParameter.KONRAD3D_CONVECTIVE_CELLS:
                 msg = "KONRAD3D data has no 'latest' file"
-                raise ValueError(msg)
+                raise RequestError(msg)
 
         if start == DwdRadarDate.CURRENT and not self.period:
             self.period = Period.RECENT
@@ -308,7 +309,7 @@ class DwdRadarValues:  # noqa: PLW1641
                 f"{self.parameter.name} in its binary form: ask for a time, for start=CURRENT, or for fmt=HDF5 where "
                 "the composite has it"
             )
-            raise ValueError(msg)
+            raise RequestError(msg)
 
         # Evaluate "RadarDate.CURRENT" for "start".
         if start == DwdRadarDate.CURRENT:

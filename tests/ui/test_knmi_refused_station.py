@@ -118,7 +118,7 @@ def test_a_station_that_the_api_answers_with_no_data_is_still_a_station_without_
     monkeypatch.setattr(
         edr,
         "plan_requests",
-        lambda _n, first, last, resolution, now, _parameters: [
+        lambda _n, first, last, *, resolution, now, **_: [
             (chunk, 1)
             for chunk in edr._aligned(first, last, resolution, now)  # noqa: SLF001
         ],
