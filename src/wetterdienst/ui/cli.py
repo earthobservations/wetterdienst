@@ -26,6 +26,7 @@ from wetterdienst.exceptions import (
     ExportRefusedError,
     InvalidTimeIntervalError,
     MetadataNotFoundError,
+    MetaFileNotFoundError,
     MissingDependencyError,
     NoInternetError,
     NoStationPositionsError,
@@ -2163,6 +2164,11 @@ def fields(
         # a period the dataset lacks, a language that is not offered, a dataset with no description: the
         # command line's to change, as for any refusal (GH-4896)
         raise click.UsageError(str(e)) from e
+    except MetaFileNotFoundError as e:
+        # DWD publishes no description of this dataset: the gap is upstream's, so one line and exit 1 as for any
+        # provider that cannot answer, and no usage error (GH-4896)
+        log.error(str(e))  # noqa: TRY400
+        sys.exit(1)
     except ImportError:
         msg = "Could not retrieve fields."
         log.exception(msg)

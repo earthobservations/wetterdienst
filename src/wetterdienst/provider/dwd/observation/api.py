@@ -1026,7 +1026,13 @@ class DwdObservationRequest(TimeseriesRequest):
         *,
         language: Literal["en", "de"] = "en",
     ) -> dict:
-        """Describe fields of a dataset."""
+        """Describe fields of a dataset.
+
+        Raises:
+            RequestError: the period is not one of the dataset's, or the language is not `en` or `de`.
+            MetaFileNotFoundError: DWD publishes no description of the dataset in that language.
+
+        """
         from wetterdienst.provider.dwd.observation.fields import read_description  # noqa: PLC0415
 
         # Prefer checking DatasetModel first to avoid accidental Iterable matches
@@ -1069,11 +1075,12 @@ class DwdObservationRequest(TimeseriesRequest):
         if file_index.is_empty():
             # DWD publishes no description PDF at all for e.g. the 10 minute climate_urban datasets,
             # which otherwise surfaced as an opaque `.item()` length error
+            # a gap at DWD, which no other request can close: the not-found kind, not the caller's mistake
             msg = (
                 f"No {language} field description found for dataset {dataset.name} "
                 f"and period {period_enum.name} at {url}"
             )
-            raise RequestError(msg)
+            raise MetaFileNotFoundError(msg)
         description_file_url = str(file_index.get_column("url").item())
         log.info(f"Acquiring field information from {description_file_url}")
         return read_description(description_file_url, language=language)

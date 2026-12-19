@@ -2,8 +2,10 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Tests for DWD observation metadata."""
 
+import polars as pl
 import pytest
 
+from wetterdienst.exceptions import MetaFileNotFoundError, RequestError
 from wetterdienst.provider.dwd.observation import (
     DwdObservationRequest,
 )
@@ -224,3 +226,45 @@ def test_dwd_observation_a_parameter_of_the_historical_files_says_so(
     parameter = next(p for p in DwdObservationMetadata[resolution][dataset].parameters if p.name_original == original)
     assert "Only the historical files carry a value" in parameter.description
     assert f"up to {until}" in parameter.description
+
+
+class _Index:
+    """Stand in for the lazy listing of a DWD directory, served from memory."""
+
+    def __init__(self, filenames: list[str]) -> None:
+        self._frame = pl.DataFrame({"filename": filenames, "url": [f"https://example.invalid/{f}" for f in filenames]})
+
+    def collect(self, *, background: bool) -> pl.DataFrame:  # noqa: ARG002
+        return self._frame
+
+
+def _serve_listing(monkeypatch: pytest.MonkeyPatch, filenames: list[str]) -> None:
+    monkeypatch.setattr(
+        "wetterdienst.provider.dwd.observation.api._create_file_index_for_dwd_server",
+        lambda **_kwargs: _Index(filenames),
+    )
+
+
+def test_describe_fields_without_a_published_description_is_the_upstream_gap(monkeypatch: pytest.MonkeyPatch) -> None:
+    """DWD publishes no description PDF of the dataset: a gap at DWD, which no other request closes (GH-4896)."""
+    _serve_listing(monkeypatch, ["readme.txt"])
+
+    with pytest.raises(MetaFileNotFoundError, match="No en field description found"):
+        DwdObservationRequest.describe_fields(("daily", "climate_summary"), "recent")
+
+
+def test_describe_fields_with_a_period_the_dataset_lacks_is_a_request_error() -> None:
+    """The caller's own mistake is a `RequestError`, a `ValueError` still, and no gap at DWD (GH-4896)."""
+    with pytest.raises(RequestError, match="not available for dataset") as raised:
+        DwdObservationRequest.describe_fields(("hourly", "cloud_type"), "now")
+
+    assert not isinstance(raised.value, MetaFileNotFoundError)
+    assert isinstance(raised.value, ValueError)
+
+
+def test_describe_fields_in_a_language_that_is_not_offered_is_a_request_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only English and German descriptions exist: another language is the caller's mistake."""
+    _serve_listing(monkeypatch, ["DESCRIPTION_x.pdf"])
+
+    with pytest.raises(RequestError, match="Only language 'en' or 'de'"):
+        DwdObservationRequest.describe_fields(("daily", "climate_summary"), "recent", language="fr")  # ty: ignore[invalid-argument-type]

@@ -77,8 +77,10 @@ Types of changes:
 - A request or an export refused for what the caller gave raises a `RequestError`, no longer a
   bare `ValueError`: `filter_by_name`, `filter_by_rank`, `filter_by_wmo_id`, `filter_by_wigos_id`,
   `filter_by_icao_id`, `filter_by_region`, `to_csv(with_metadata=True)` without `file`,
-  `describe_fields` and `DwdRadarValues`. It is a `ValueError` still, so `except ValueError` keeps
-  catching it, and REST and the command line tell it as a request error (GH-4896)
+  `describe_fields` (a period the dataset lacks, a language other than `en` or `de`) and
+  `DwdRadarValues`. It is a `ValueError` still, so `except ValueError` keeps catching it, and REST
+  and the command line tell it as a request error. `describe_fields` of a dataset DWD publishes no
+  description of raises `MetaFileNotFoundError` (an upstream gap, `fields` exits 1) (GH-4896)
 - **Breaking**: `unit` is the unit's name (`degree_celsius`, as `unit_targets` takes it and
   `glossary` gives it) in every answer, with `unit_symbol` (`°C`) beside it: in
   `metadata.parameters` of `with_metadata` (JSON and the compact `parameters` table), in the series

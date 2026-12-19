@@ -19,7 +19,12 @@ from pydantic import ValidationError
 
 from tests.conftest import is_no_such_option
 from wetterdienst import Settings, Wetterdienst
-from wetterdienst.exceptions import InvalidEnumerationError, RequestError, StationNotFoundError
+from wetterdienst.exceptions import (
+    InvalidEnumerationError,
+    MetaFileNotFoundError,
+    RequestError,
+    StationNotFoundError,
+)
 from wetterdienst.model.metadata import parse_parameters
 from wetterdienst.options import Options
 from wetterdienst.provider.eumetnet.opera.sites import OPERA_CREDIT_LINE
@@ -231,6 +236,23 @@ def test_cli_fields_tells_a_refused_request_as_a_usage_error(monkeypatch: pytest
     result = runner.invoke(cli, [*_FIELDS, "--provider=dwd", "--network=observation"])
     assert result.exit_code == 2, result.output
     assert "Error: Period Period.RECENT not available for dataset daily" in result.output
+
+
+def test_cli_fields_tells_a_dataset_without_a_description_as_the_upstream_gap_it_is(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """DWD publishes no description: one line in the log and exit 1, no usage error and no traceback (GH-4896)."""
+
+    def gap(**_kwargs: object) -> dict:
+        msg = "No en field description found for dataset climate_urban"
+        raise MetaFileNotFoundError(msg)
+
+    monkeypatch.setattr("wetterdienst.provider.dwd.observation.DwdObservationRequest.describe_fields", gap)
+    runner = CliRunner()
+    result = runner.invoke(cli, [*_FIELDS, "--provider=dwd", "--network=observation"])
+    assert result.exit_code == 1, result.output
+    assert "Traceback" not in result.output
+    assert "No en field description found for dataset climate_urban" in caplog.text + result.output
 
 
 @pytest.fixture
