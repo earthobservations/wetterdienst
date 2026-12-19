@@ -4,6 +4,7 @@ import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
@@ -185,7 +186,7 @@ def test_history_no_station_selection() -> None:
 class _NoHistories:
     """What `history()` of the stations hands out when no station has a history."""
 
-    _sr = None
+    _sr = SimpleNamespace(warnings=[])
     to_dict = TimeseriesHistory.to_dict
 
     def query(self) -> list:

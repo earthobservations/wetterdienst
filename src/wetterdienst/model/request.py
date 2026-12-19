@@ -88,7 +88,7 @@ from wetterdienst.util.geo import require_finite, require_location_in_range
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.names import match_names
 from wetterdienst.util.python import to_list
-from wetterdienst.util.response_warnings import POSITIONS_UNAVAILABLE, warn_response
+from wetterdienst.util.response_warnings import POSITIONS_UNAVAILABLE, records_warnings, warn_response
 
 if TYPE_CHECKING:
     from wetterdienst.core.util import StationPlacement
@@ -1078,6 +1078,7 @@ class TimeseriesRequest:
             cast("Options", self.options).station_window_end_buffer,
         )
 
+    @records_warnings()
     def all(self) -> StationsResult:
         """Get all stations.
 
@@ -1185,6 +1186,7 @@ class TimeseriesRequest:
         """
         return df_all
 
+    @records_warnings()
     def filter_by_station_id(self, station_id: str | tuple[str, ...] | list[str]) -> StationsResult:
         """Filter stations by station_id.
 
@@ -1226,6 +1228,7 @@ class TimeseriesRequest:
             _stations_filter=StationsFilter.BY_STATION_ID,
         )
 
+    @records_warnings()
     def filter_by_wmo_id(self, wmo_id: str | int | Sequence[str | int]) -> StationsResult:
         """Filter stations by the WMO number they report under (the ``wmo_id`` column).
 
@@ -1251,6 +1254,7 @@ class TimeseriesRequest:
         """
         return self._filter_by_identifier("wmo_id", search_wmo_id(wmo_id), StationsFilter.BY_WMO_ID)
 
+    @records_warnings()
     def filter_by_wigos_id(self, wigos_id: str | Sequence[str]) -> StationsResult:
         """Filter stations by their WIGOS station identifier (the ``wigos_id`` column).
 
@@ -1271,6 +1275,7 @@ class TimeseriesRequest:
         """
         return self._filter_by_identifier("wigos_id", search_wigos_id(wigos_id), StationsFilter.BY_WIGOS_ID)
 
+    @records_warnings()
     def filter_by_icao_id(self, icao_id: str | Sequence[str]) -> StationsResult:
         """Filter stations by their ICAO location indicator (the ``icao_id`` column).
 
@@ -1318,6 +1323,7 @@ class TimeseriesRequest:
             _stations_filter=selection,
         )
 
+    @records_warnings()
     def filter_by_region(self, region: str | Sequence[str]) -> StationsResult:
         """Filter stations by the ``region`` their provider lists them under (GH-4418).
 
@@ -1444,6 +1450,7 @@ class TimeseriesRequest:
         """
         return self._filter_by_name(name, rank, threshold)
 
+    @records_warnings()
     def _filter_by_name(
         self,
         name: str,
@@ -1577,6 +1584,7 @@ class TimeseriesRequest:
         """
         return self._filter_by_rank(latlon, rank)
 
+    @records_warnings()
     def _filter_by_rank(
         self,
         latlon: tuple[float, float],
@@ -1653,6 +1661,7 @@ class TimeseriesRequest:
         """
         return self._filter_by_distance(latlon, distance, unit)
 
+    @records_warnings()
     def _filter_by_distance(
         self,
         latlon: tuple[float, float],
@@ -1708,6 +1717,7 @@ class TimeseriesRequest:
             _stations_filter=StationsFilter.BY_DISTANCE,
         )
 
+    @records_warnings()
     def filter_by_bbox(self, *, left: float, bottom: float, right: float, top: float) -> StationsResult:
         """Filter stations by bounding box.
 
@@ -1752,6 +1762,7 @@ class TimeseriesRequest:
 
         return StationsResult(request=self, df=df, _df_all=df_all, _stations_filter=StationsFilter.BY_BBOX)
 
+    @records_warnings()
     def filter_by_sql(self, sql: str) -> StationsResult:
         """Filter stations by SQL query.
 
@@ -1775,6 +1786,7 @@ class TimeseriesRequest:
         self._warn_unplaced(df, named=True)
         return StationsResult(request=self, df=df, _df_all=df_all, _stations_filter=StationsFilter.BY_SQL)
 
+    @records_warnings()
     def interpolate(self, latlon: tuple[float, float], *, elevation: float | None = None) -> InterpolatedValuesResult:
         """Interpolate values across multiple stations.
 
@@ -1893,6 +1905,7 @@ class TimeseriesRequest:
             elevation=elevation,
         )
 
+    @records_warnings()
     def interpolate_by_station_id(self, station_id: str, *, elevation: float | None = None) -> InterpolatedValuesResult:
         """Use .interpolate with station_id instead of latlon.
 
@@ -1919,6 +1932,7 @@ class TimeseriesRequest:
             df_all=df_all,
         )
 
+    @records_warnings()
     def summarize(self, latlon: tuple[float, float], *, elevation: float | None = None) -> SummarizedValuesResult:
         """Summarize values across multiple stations.
 
@@ -2033,6 +2047,7 @@ class TimeseriesRequest:
             elevation=elevation,
         )
 
+    @records_warnings()
     def summarize_by_station_id(self, station_id: str, *, elevation: float | None = None) -> SummarizedValuesResult:
         """Use .summarize with station_id instead of latlon.
 

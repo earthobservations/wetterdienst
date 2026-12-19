@@ -71,6 +71,7 @@ from wetterdienst.util.response_warnings import (
     REJECTED_BY_PLAUSIBILITY,
     REJECTED_BY_PLAUSIBILITY_MESSAGE,
     count_response_warning,
+    records_warnings,
     warn_response,
 )
 from wetterdienst.util.url import redact_password
@@ -791,7 +792,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 df, search = df.head(0), None
             else:
                 df, search = self._choose_rows(selection, searched, df)
-            yield ValuesResult(stations=self._sr, df=df, data_updated_at=newest(self._data_updated), search=search)
+            yield ValuesResult(
+                stations=self._sr,
+                df=df,
+                data_updated_at=newest(self._data_updated),
+                search=search,
+                warnings=list(self._sr.warnings),
+            )
         # the answer of the request may have been given up while the last station was read: what is made of the stations
         # (the rows, the picture) is not made for nobody (GH-4429)
         check_cancelled()
@@ -1678,6 +1685,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
         return df_wide
 
+    @records_warnings(lambda values: values._sr.warnings)  # noqa: SLF001
     def all(self, **rows: Unpack[RowOptions]) -> ValuesResult:
         """Collect all data for all stations and parameters and return a single DataFrame.
 
@@ -1757,6 +1765,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         warn_flagged_rows(df, selection, self._network())
         return ValuesResult(stations=self._sr, df=df, data_updated_at=newest(updated), search=search)
 
+    @records_warnings(lambda values: values._sr.warnings)  # noqa: SLF001
     def statistics(
         self,
         aggregate: str | Sequence[str],

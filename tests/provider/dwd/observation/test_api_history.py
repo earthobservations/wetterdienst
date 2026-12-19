@@ -1744,7 +1744,9 @@ def _history_of(
     df = pl.DataFrame(
         {"station_id": station_ids, "resolution": ["daily"] * count, "dataset": ["climate_summary"] * count}
     )
-    stations = SimpleNamespace(df=df, request=SimpleNamespace(settings=Settings(), metadata=DwdObservationMetadata))
+    stations = SimpleNamespace(
+        df=df, warnings=[], request=SimpleNamespace(settings=Settings(), metadata=DwdObservationMetadata)
+    )
     begin_response()
     histories = list(DwdObservationHistory(cast("StationsResult", stations)).query())
     return histories, list(recorded_warnings())
@@ -1813,7 +1815,9 @@ def test_dwd_obs_history_warns_for_each_dataset_whose_listing_failed(monkeypatch
             "dataset": ["climate_summary", "temperature_air", "climate_summary"],
         }
     )
-    stations = SimpleNamespace(df=df, request=SimpleNamespace(settings=Settings(), metadata=DwdObservationMetadata))
+    stations = SimpleNamespace(
+        df=df, warnings=[], request=SimpleNamespace(settings=Settings(), metadata=DwdObservationMetadata)
+    )
     begin_response()
 
     assert list(DwdObservationHistory(cast("StationsResult", stations)).query()) == []
@@ -1857,7 +1861,9 @@ def test_dwd_obs_history_names_the_directory_that_was_listed(
     monkeypatch.setattr(api, "create_file_index_for_climate_observations", listing)
     monkeypatch.setattr(api, "_create_file_index_for_1minute_or_5minute_historical_precipitation_metadata", listing)
     df = pl.DataFrame({"station_id": ["01048"], "resolution": [resolution], "dataset": [dataset]})
-    stations = SimpleNamespace(df=df, request=SimpleNamespace(settings=Settings(), metadata=DwdObservationMetadata))
+    stations = SimpleNamespace(
+        df=df, warnings=[], request=SimpleNamespace(settings=Settings(), metadata=DwdObservationMetadata)
+    )
     begin_response()
 
     assert list(DwdObservationHistory(cast("StationsResult", stations)).query()) == []

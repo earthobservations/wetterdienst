@@ -3775,7 +3775,7 @@ class _HistoryFails:
         if self.step == "history":
             self.fail()
         # what of the real class the endpoint calls, which reads its results from the `query` that fails
-        history = SimpleNamespace(_sr=None, query=self.fail)
+        history = SimpleNamespace(_sr=SimpleNamespace(warnings=[]), query=self.fail)
         history.to_dict = lambda **kwargs: TimeseriesHistory.to_dict(history, **kwargs)
         return history
 

@@ -11,7 +11,8 @@ The block is the one `ui.response_metadata` builds for the REST API, the command
 the provider and the network out of a result and writes it.
 
 The block describes the file as it is written: `retrieved_at` is the time of the write, and `warnings` are those
-recorded since the command or request began (`begin_response`); a library call records none, so they are empty there.
+recorded since the command or request began (`begin_response`), and for a library call those its result holds
+(`result.warnings`, GH-4895). It is also the `metadata` block of `to_dict(with_metadata=True)`.
 """
 
 from __future__ import annotations
@@ -22,9 +23,12 @@ from typing import TYPE_CHECKING, Any
 
 from wetterdienst.exceptions import ExportRefusedError
 from wetterdienst.util.json_util import dumps_json
+from wetterdienst.util.response_warnings import warnings_of
 
 if TYPE_CHECKING:
     from wetterdienst.io.export import ExportMixin
+    from wetterdienst.model.group_statistics import StatisticsResult
+    from wetterdienst.model.result import HistoryResult
     from wetterdienst.provider.dwd.alerts.api import DwdWeatherAlertResult
     from wetterdienst.provider.dwd.storm_cells.api import DwdStormCellsResult
 
@@ -38,7 +42,9 @@ SIDECAR_SUFFIX = ".metadata.json"
 
 
 def metadata_block(
-    result: ExportMixin | DwdWeatherAlertResult | DwdStormCellsResult, *, heavy: bool
+    result: ExportMixin | DwdWeatherAlertResult | DwdStormCellsResult | StatisticsResult | HistoryResult,
+    *,
+    heavy: bool,
 ) -> dict[str, Any] | None:
     """Build the `metadata` block of the REST API for a result, as the JSON of an answer has it.
 
@@ -52,13 +58,15 @@ def metadata_block(
     """
     # the module imports the results, which import `ExportMixin`; and the block is the REST API's, built once there
     from wetterdienst.api import Wetterdienst  # noqa: PLC0415
-    from wetterdienst.model.result import StationsResult, _ValuesResult  # noqa: PLC0415
+    from wetterdienst.model.group_statistics import StatisticsResult  # noqa: PLC0415
+    from wetterdienst.model.result import HistoryResult, StationsResult, _ValuesResult  # noqa: PLC0415
     from wetterdienst.provider.dwd.alerts.api import DwdWeatherAlertRequest, DwdWeatherAlertResult  # noqa: PLC0415
     from wetterdienst.provider.dwd.storm_cells.api import DwdStormCellsRequest, DwdStormCellsResult  # noqa: PLC0415
     from wetterdienst.ui.response_metadata import (  # noqa: PLC0415
         alerts_metadata,
         metadata_to_dict,
         result_metadata,
+        statistics_metadata,
         storm_cells_metadata,
     )
 
@@ -69,16 +77,30 @@ def metadata_block(
     if isinstance(result, DwdStormCellsResult):
         # the block of `/api/storm-cells`, built the same way
         return metadata_to_dict(storm_cells_metadata(DwdStormCellsRequest, result.df.height, result.data_updated_at))
-    if not isinstance(result, StationsResult | _ValuesResult):
+    if not isinstance(result, StationsResult | _ValuesResult | StatisticsResult | HistoryResult):
         return None
     stations = result if isinstance(result, StationsResult) else result.stations
     provider, _, network = Wetterdienst._network_of(type(stations.request)).partition("/")  # noqa: SLF001
     if not network:
         return None
+    # the warnings the response says, or those the result holds where none is going on (a library call, GH-4895)
+    warnings = warnings_of(result.warnings)
+    if isinstance(result, StatisticsResult):
+        return metadata_to_dict(statistics_metadata(result, provider=provider, network=network, warnings=warnings))
+    if isinstance(result, HistoryResult):
+        # a history's `counts` give the histories, which a `HistoryResult` holds one of
+        return metadata_to_dict(
+            result_metadata(stations, provider=provider, network=network, heavy=heavy, rows=1, warnings=warnings)
+        )
     # a list of stations says how many stations matched, which a `rank` may have left more of than it lists
     return metadata_to_dict(
         result_metadata(
-            result, provider=provider, network=network, heavy=heavy, matched=isinstance(result, StationsResult)
+            result,
+            provider=provider,
+            network=network,
+            heavy=heavy,
+            matched=isinstance(result, StationsResult),
+            warnings=warnings,
         )
     )
 

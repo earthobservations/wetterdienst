@@ -58,7 +58,7 @@ from wetterdienst.util.network import File, download_file, download_files, drop_
 if TYPE_CHECKING:
     import datetime as dt
 
-    from wetterdienst.model.result import ResultMetadata
+    from wetterdienst.model.result import ProviderMetadata
     from wetterdienst.provider.dwd.kostra.grid import Cell
 
 log = logging.getLogger(__name__)
@@ -143,7 +143,7 @@ class DwdKostraResult:
             "corners": [[round(lat, 6), round(lon, 6)] for lat, lon in self.cell.corners],
         }
 
-    def _metadata(self) -> ResultMetadata:
+    def _metadata(self) -> ProviderMetadata:
         """Give the `metadata` block that `with_metadata` adds: the provider, this library and the date of the data."""
         return describe_provider(
             DwdKostraRequest.terms_of(self.declaration), self.data_updated_at, calculated=self.declaration.note

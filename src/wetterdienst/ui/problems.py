@@ -11,6 +11,14 @@ which name a kind and are not addresses to fetch.
 `X-Request-ID` header of every response, the client's own where it sends one that is plain text, else made here.
 `request_id` repeats the id as a member for a client that does not want to parse the URN.
 
+`code` names the finer kind of a problem: an unknown parameter, a reversed window and a point out of range are all a
+`request-refused`, and their `code`s are `invalid-parameter`, `reversed-time-interval` and `location-out-of-range`
+(GH-4897). It is the `code` of the exception the library raised (`wetterdienst.exceptions`), or one of
+`REST_CODES` where the API itself refuses; a problem that is a kind of its own (`limit-exceeded`, `charts-disabled`,
+`server-busy`) has none, and a `request-refused` or a `not-found` that has no finer kind has the one that
+`FALLBACK_CODES` gives. The page `docs/usage/restapi.md` lists every code and `tests/ui/test_problem_codes.py` holds
+the page, and every exception class, to them.
+
 `ProblemError` is an `HTTPException` that says the kind and the members beyond the standard ones, so that the
 handlers which already raise one keep working; one that names no kind has the kind its status stands for.
 """
@@ -181,6 +189,24 @@ PROBLEMS: dict[ProblemKind, ProblemSpec] = {
     ProblemKind.INTERNAL_ERROR: ProblemSpec(500, "The server's own error, a defect. The cause is in the server log."),
 }
 
+#: the codes of what is refused where no exception of `wetterdienst.exceptions` says which kind it is: a refusal the API
+#: makes itself, a `NotImplementedError` and an `OverflowError`. The codes of the exceptions are on their classes
+REST_CODES: tuple[str, ...] = (
+    "network-required",
+    "invalid-option",
+    "ndjson-refused",
+    "date-out-of-range",
+    "not-implemented",
+)
+
+#: the code of a problem of a kind that has no finer kind to name, where the error that was raised names none: a
+#: Starlette's own 404 or 405, a refusal made in a handler
+FALLBACK_CODES: dict[ProblemKind, str] = {
+    ProblemKind.REQUEST_REFUSED: "invalid-request",
+    ProblemKind.NOT_FOUND: "not-found",
+    ProblemKind.NOT_IMPLEMENTED: "not-implemented",
+}
+
 _BY_STATUS: dict[int, ProblemKind] = {
     400: ProblemKind.REQUEST_REFUSED,
     403: ProblemKind.REQUEST_REFUSED,
@@ -216,7 +242,7 @@ def status_phrase(status_code: int) -> str:
 
 
 class ProblemError(HTTPException):
-    """An `HTTPException` that says which kind of problem it is, and the members beyond the standard ones."""
+    """An `HTTPException` that says which kind of problem it is, its `code` and the members beyond the standard ones."""
 
     def __init__(
         self,
@@ -227,8 +253,11 @@ class ProblemError(HTTPException):
         extra: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
         tool_detail: str | None = None,
+        code: str | None = None,
     ) -> None:
         """Raise a problem of `kind` (the one `status_code` stands for if none), with `extra` as members.
+
+        `code` is the finer kind, see the module's text; None for a kind that has none.
 
         `tool_detail` is the `detail` for an MCP tool's request, where the advice of `detail` does not hold: the text
         an assistant is told, which is all of the problem it gets.
@@ -237,11 +266,18 @@ class ProblemError(HTTPException):
         self.kind = kind or default_kind(status_code)
         self.extra = dict(extra or {})
         self.tool_detail = tool_detail
+        self.code = code
 
 
 def kind_of(exc: StarletteHTTPException) -> ProblemKind:
     """Give the kind of an `HTTPException`: its own where it is a `ProblemError`, else the one its status stands for."""
     return exc.kind if isinstance(exc, ProblemError) else default_kind(exc.status_code)
+
+
+def code_of(exc: StarletteHTTPException) -> str | None:
+    """Give the `code` of an `HTTPException`: its own where it is a `ProblemError` that has one, else its kind's."""
+    code = exc.code if isinstance(exc, ProblemError) else None
+    return code or FALLBACK_CODES.get(kind_of(exc))
 
 
 def new_request_id() -> str:
@@ -274,8 +310,9 @@ def problem_body(
     *,
     errors: list[Any] | None = None,
     extra: Mapping[str, Any] | None = None,
+    code: str | None = None,
 ) -> dict[str, Any]:
-    """Build the body of a problem: the members of RFC 9457, `request_id`, then `errors` and the kind's own members."""
+    """Build the body of a problem: the members of RFC 9457, `request_id`, `code`, `errors` and the kind's own."""
     problem: dict[str, Any] = {
         "type": problem_type(kind),
         "title": status_phrase(status_code),
@@ -284,6 +321,8 @@ def problem_body(
         "instance": f"urn:wetterdienst:request:{request_id}",
         "request_id": request_id,
     }
+    if code:
+        problem["code"] = code
     if errors:
         problem["errors"] = errors
     if extra:
@@ -321,6 +360,7 @@ def problem_response(
     errors: list[Any] | None = None,
     extra: Mapping[str, Any] | None = None,
     headers: Mapping[str, str] | None = None,
+    code: str | None = None,
 ) -> Response:
     """Answer a failure with the problem of this API, for the request whose ASGI `scope` this is.
 
@@ -342,6 +382,12 @@ def problem_response(
         # the id is in the problem a REST client gets (`request_id`) and in the log; a tool's text has no field for it,
         # so a 500, whose cause only the log has, ends with it, for the user to quote to the operator (GH-4469)
         text = f"{detail} Request id: {request_id}" if status_code == 500 else detail
+        if code := code or FALLBACK_CODES.get(kind or default_kind(status_code)):
+            # the tool's error is this text alone, so the code is its last words (GH-4897)
+            text = f"{text} (code: {code})"
         return PlainTextResponse(text, status_code=status_code, headers=given)
-    body = problem_body(status_code, detail, kind or default_kind(status_code), request_id, errors=errors, extra=extra)
+    kind = kind or default_kind(status_code)
+    body = problem_body(
+        status_code, detail, kind, request_id, errors=errors, extra=extra, code=code or FALLBACK_CODES.get(kind)
+    )
     return JSONResponse(body, status_code=status_code, headers=given, media_type=PROBLEM_MEDIA_TYPE)
