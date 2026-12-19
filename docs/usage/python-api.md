@@ -899,7 +899,10 @@ What a request answers is a result, and the results are what a caller reads:
   `to_csv`, `to_ndjson`, `to_format`, `to_target`, `to_plot` and `to_image`; the history one has `to_dict`, `to_json`,
   `to_compact` and `to_format`, which has JSON and the compact text and no other format. `StationsResult`, `ValuesResult`,
   `InterpolatedValuesResult` and `SummarizedValuesResult` have `to_compact` besides, the [compact format](compact.md).
-  They are documented below.
+  `to_ogc_feature_collection` returns one GeoJSON `FeatureCollection`, `{"type": "FeatureCollection", "features": [...]}`
+  (with `with_metadata=True`, `"metadata"` between the two), and `to_geojson` writes it, as `alerts` and `storm_cells`
+  do; the id of a station is `station_id` in the `properties` of a feature, as in the JSON and the frames. They are
+  documented below.
 - **`FormattableResult` is what all of them can do**: a `typing.Protocol` of `to_dict`, `to_json` and `to_format`,
   importable from `wetterdienst.model.result`. The five results satisfy it, and so does the alerts result of
   `dwd/alerts`, without inheriting from it, so a function that writes whatever a request answered annotates its

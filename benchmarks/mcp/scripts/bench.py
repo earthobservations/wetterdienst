@@ -110,8 +110,8 @@ TRUNCATED_RE = re.compile(
 #: the same warning in the header of a compact answer, a line of its own (matched on the text of the answer, not on its
 #: JSON string, where the lines are `\n`)
 TRUNCATED_COMPACT_RE = re.compile(r"^# warning answer-truncated: ", re.MULTILINE)
-#: the note of a cut answer: a JSON string that starts with this sentence (in a warning with rows, or at the head of the
-#: first resolution's `description` of a `coverage` answer), up to the closing quote
+#: the note of a cut answer: a JSON string that starts with this sentence (in a warning with rows, or in the
+#: `warnings` of the `metadata` block of a `coverage` or `glossary` answer), up to the closing quote
 TRUNCATED_NOTE_RE = re.compile(
     r"(?:The answer was cut (?:to stay within|as far as it goes and is still over) [\d,]+ characters"
     r"|The `with_metadata` block \([\d,]+ characters\) was left out to stay within [\d,]+ characters)"

@@ -1,4 +1,4 @@
-import type { GlossaryEntry } from '#shared/types/api'
+import type { GlossaryEntry, GlossaryResponse } from '#shared/types/api'
 import type { Chip } from '~/utils/ask/chip'
 import type { Hit, SearchIndex } from '~/utils/search-index'
 import { DOCS_SEARCH_URL, docsIndex, searchDocs } from '~/utils/docs-search'
@@ -17,7 +17,7 @@ import { bestPerTarget, buildIndex, searchIndex } from '~/utils/search-index'
 let glossaryAnswer: Promise<GlossaryEntry[]> | null = null
 
 function glossaryEntries(): Promise<GlossaryEntry[]> {
-  glossaryAnswer ??= $fetch<GlossaryEntry[]>('/api/glossary', API_ANSWER).catch((error) => {
+  glossaryAnswer ??= $fetch<GlossaryResponse>('/api/glossary', API_ANSWER).then(answer => answer.parameters).catch((error) => {
     // forgotten, so that the next opening asks again
     glossaryAnswer = null
     throw error

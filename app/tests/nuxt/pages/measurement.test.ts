@@ -5,6 +5,7 @@ import { clearNuxtData } from '#app'
 import GlossaryPage from '~/pages/glossary.vue'
 import MeasurementPage from '~/pages/measurement.vue'
 import { TOPICS } from '~/utils/measurement'
+import { glossaryAnswer } from '../fixtures/coverage'
 
 // "How weather is measured" (GH-3787): the page, its anchors and the table of contents, the language of its texts, and
 // the glossary's links to it.
@@ -211,7 +212,7 @@ describe('the glossary', () => {
     { name: 'flow_speed', unit_type: 'speed', unit: 'meter_per_second', unit_symbol: 'm/s', description: 'Speed at which the water is flowing past the gauge.' },
     { name: 'road_surface_condition_forecast', unit_type: 'dimensionless', unit: 'dimensionless', unit_symbol: '', description: 'Coded condition of the road surface as a road weather model forecasts it.' },
   ]
-  registerEndpoint('/api/glossary', () => entries)
+  registerEndpoint('/api/glossary', () => glossaryAnswer(entries))
 
   async function mountGlossary(route = '/glossary') {
     clearNuxtData()

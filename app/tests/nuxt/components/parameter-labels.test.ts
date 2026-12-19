@@ -4,6 +4,7 @@ import { defineComponent, h } from 'vue'
 import { clearNuxtData } from '#app'
 import { ParameterSelection } from '#components'
 import GlossaryPage from '~/pages/glossary.vue'
+import { coverageAnswer, glossaryAnswer } from '../fixtures/coverage'
 import { networksAnswer } from '../fixtures/providers'
 
 // Where the app names a parameter, a resolution or a dataset outside the data viewer, drawn in
@@ -69,7 +70,7 @@ describe('parameterSelection names ids in the active locale', () => {
 
   async function mountSelection() {
     registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: { url: 'https://opendata.dwd.de/' } } }))
-    registerEndpoint('/api/coverage', () => ({
+    registerEndpoint('/api/coverage', () => coverageAnswer({
       [ids.resolution]: {
         description: null,
         datasets: {
@@ -112,7 +113,7 @@ describe('glossary page names ids in the active locale', () => {
     unit_symbol: '°',
     description: 'Mean direction the wind blows from over the last 10 minutes.',
   }]
-  registerEndpoint('/api/glossary', () => entries)
+  registerEndpoint('/api/glossary', () => glossaryAnswer(entries))
 
   it.each(locales)('labels the parameter in %s', async (locale) => {
     await setLocale(locale)

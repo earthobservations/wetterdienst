@@ -19,6 +19,14 @@ and a glossary; its page says what is in it and how to run it.
 
 ## What every endpoint shares
 
+`format=geojson` is one RFC 7946 `FeatureCollection` on every endpoint that has it (`stations`, `values`,
+`interpolate`, `summarize`, `alerts` and `storm_cells`): `{"type": "FeatureCollection", "metadata": {...},
+"features": [...]}`, `type` first, so that QGIS, geopandas and Leaflet open the body as it is; `metadata` (and
+`settings` with `with_metadata=true`) are foreign members next to `features`, which the RFC allows (6.1). The station
+of a feature is `properties.station_id`, as in the JSON and CSV, and its `values` (and, for an estimate, its `stations`)
+are members of the feature next to `properties`. Releases up to 0.205.0 nested the collection in a `data` member
+and named the station `properties.id` (see [migrating](migrating.md)).
+
 The JSON and GeoJSON of the `stations`, `values`, `interpolate`, `summarize` and `history` endpoints
 carry a `metadata` block next to the data, always: see [Response metadata](#response-metadata). Add
 `with_metadata=true` for its heavier parts, and (for the endpoints of values and `history`)
@@ -172,8 +180,8 @@ for an endpoint, `mark_deprecated(...)` in the handler that reads a parameter.
 ## Response metadata
 
 The JSON answer of `stations`, `values`, `interpolate`, `summarize`, `history`, `issues` and `alerts` has a `metadata` member (`station-ids` has one too, with a `providers` list in place of the
-one `provider`, as its answer holds several providers' stations, see [Find a station by id](station_ids.md)), and so does the GeoJSON of the first four (next to its
-`data`) and of `alerts` (a foreign member of the collection, next to its `snapshot`). It is always there, and
+one `provider`, as its answer holds several providers' stations, see [Find a station by id](station_ids.md)), and so does the GeoJSON of the first four (a foreign member of the collection, next to its
+`features`) and of `alerts` (a foreign member of the collection, next to its `snapshot`). It is always there, and
 it says where the data comes from and may be used, what was asked for as the library resolved it, and
 what the answer is missing:
 
@@ -969,9 +977,11 @@ ask the same question and give the same answer.
 
 The detail of one network: its resolutions, their datasets and the parameters of each. `provider` and `network` are
 required (a request without them is a 400 that names [`providers`](#providers)); narrow the answer with `resolutions`
-and `datasets`. Nothing is downloaded, so it answers at once. The answer is keyed by resolution, then `datasets`, then
-each dataset's `parameters`, and every one of those three levels carries a `description` saying what the source
-means by it. A standalone network (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`) has none: a 404.
+and `datasets`. Nothing is downloaded, so it answers at once. The answer is `{"metadata": {...}, "resolutions": {...}}`:
+the block says which network it is of, what was asked, what it counts (`resolutions`, `datasets`, `parameters`) and
+its warnings (a tool's answer that was cut to the budget has `answer-truncated` there); `resolutions` is keyed by
+resolution, then `datasets`, then each dataset's `parameters`, and every one of those three levels carries a
+`description` saying what the source means by it. A standalone network (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`) has none: a 404.
 
 ```bash
 http localhost:7890/api/coverage provider==dwd network==observation
@@ -994,8 +1004,8 @@ request that gives none gets, and `unit` follows them, as `values` does. Only th
 `get_glossary(options=...)` takes `unit_targets`: the `glossary` endpoint, tool and command do not. Up to 0.178.0
 `unit` was the unit the provider publishes, which is now `unit_source`.
 
-The OpenAPI document describes the answer as one object keyed by resolution, so a client generated from it has one
-type for it.
+The OpenAPI document describes `resolutions` as one object keyed by resolution, so a client generated from it has
+one type for it. Up to 0.205.0 the answer was that object alone, with no `metadata` block (GH-4890).
 
 ### Extent
 
@@ -1029,8 +1039,11 @@ lists what the network has.
 Coverage says which parameters a provider offers; the glossary says what any of them means and
 which unit it comes back in. Each entry has the `aggregation` its name states (`mean`, `max`, `sum`, ...), `null` for a
 plain name; it is the canonical value, and `coverage` has the one of each provider and the `timestamp_position`, which
-the glossary does not know. `format=compact` answers [a text](compact.md#glossary) of a header (the warnings) and one table of
-the parameters, a row for each, a fifth to two fifths smaller than the JSON for a dozen entries or more (larger for one),
+the glossary does not know. The JSON is `{"metadata": {...}, "parameters": [...]}`: the block says what was asked
+(`parameter`, `unit_type`, `limit`), how many entries there are and the warnings of the request, among them the
+`deprecated-parameter` of a name that was renamed and searched by its old name (up to 0.205.0 the answer was the bare
+list, which had no place for either, GH-4890). `format=compact` answers [a text](compact.md#glossary) of a header (the warnings) and one table of
+the parameters, a row for each, a quarter to three fifths smaller than the JSON,
 with the cache headers of the JSON and an `ETag` of its own; the MCP tool answers it where a call gives no `format` and
 cuts its answer to the budget after whole entries in both formats, a route is never cut.
 

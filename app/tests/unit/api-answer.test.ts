@@ -29,8 +29,8 @@ describe('unexpectedAnswerReason', () => {
     expect(unexpectedAnswerReason('/_ghcn/annual', { status: 200, contentType: json, data: { values: [] } })).toBeNull()
     expect(unexpectedAnswerReason('/_ghcn/stations', { status: 200, contentType: json, data: { stations: [] } })).toBeNull()
     expect(unexpectedAnswerReason('/api/providers', { status: 200, contentType: json, data: { providers: [] } })).toBeNull()
-    expect(unexpectedAnswerReason('/api/glossary', { status: 200, contentType: json, data: [] })).toBeNull()
-    expect(unexpectedAnswerReason('/api/coverage', { status: 200, contentType: json, data: {} })).toBeNull()
+    expect(unexpectedAnswerReason('/api/glossary', { status: 200, contentType: json, data: { metadata: {}, parameters: [] } })).toBeNull()
+    expect(unexpectedAnswerReason('/api/coverage', { status: 200, contentType: json, data: { metadata: {}, resolutions: {} } })).toBeNull()
     expect(unexpectedAnswerReason('/api/history', { status: 200, contentType: json, data: { histories: [] } })).toBeNull()
     // the thunderstorm cells and the radar's frames (GH-4208, GH-3788): a scan with no cell is an empty list, not a failure
     expect(unexpectedAnswerReason('/api/storm-cells', { status: 200, contentType: json, data: { cells: [] } })).toBeNull()
@@ -46,8 +46,12 @@ describe('unexpectedAnswerReason', () => {
     expect(unexpectedAnswerReason('/api/stations', { status: 200, contentType: json, data: { stations: {} } })).toContain('no list of `stations`')
     expect(unexpectedAnswerReason('/api/stations', { status: 200, contentType: json, data: null })).toContain('no list of `stations`')
     expect(unexpectedAnswerReason('/api/values', { status: 200, contentType: json, data: [] })).toContain('no list of `values`')
-    expect(unexpectedAnswerReason('/api/glossary', { status: 200, contentType: json, data: { entries: [] } })).toContain('no list')
-    expect(unexpectedAnswerReason('/api/coverage', { status: 200, contentType: json, data: [] })).toContain('no object')
+    expect(unexpectedAnswerReason('/api/glossary', { status: 200, contentType: json, data: { entries: [] } })).toContain('no list of `parameters`')
+    // the bare list of the releases before GH-4890 is not the answer of this one
+    expect(unexpectedAnswerReason('/api/glossary', { status: 200, contentType: json, data: [] })).toContain('no list of `parameters`')
+    expect(unexpectedAnswerReason('/api/coverage', { status: 200, contentType: json, data: [] })).toContain('no object of `resolutions`')
+    // the object keyed by resolution of the releases before GH-4890 is not the answer of this one
+    expect(unexpectedAnswerReason('/api/coverage', { status: 200, contentType: json, data: { daily: { datasets: {} } } })).toContain('no object of `resolutions`')
     expect(unexpectedAnswerReason('/api/stations', { status: 200, contentType: 'text/plain', data: 'nope' })).toContain('text/plain, not JSON')
     // the history's list is `histories`; an object without it shows nothing
     expect(unexpectedAnswerReason('/api/history', { status: 200, contentType: json, data: {} })).toContain('no list of `histories`')

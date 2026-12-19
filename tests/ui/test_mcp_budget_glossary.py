@@ -4,8 +4,8 @@
 
 `fit_glossary` is held to the budget at the character: an answer of exactly the budget is whole, one character more is
 cut, in the compact text (measured on `{"result": text}`, the note a header warning) and in the JSON (measured on
-`{"result": [...]}`, the note the start of the first `description`, the bare list having no other place for it). A whole
-answer keeps no room for the note of a cut of it. The tool is cut and the route, the command and Python are not.
+`{"result": {"metadata": ..., "parameters": [...]}}`, the note a warning of the block, GH-4890). A whole answer keeps no
+room for the note of a cut of it. The tool is cut and the route, the command and Python are not.
 """
 
 from __future__ import annotations
@@ -26,7 +26,9 @@ from wetterdienst.ui.budget import ANSWER_BUDGET, _glossary_note, fit_glossary
 from wetterdienst.ui.cli import cli
 from wetterdienst.ui.core import get_glossary
 from wetterdienst.ui.mcp import structured_size
+from wetterdienst.ui.response_metadata import glossary_answer
 from wetterdienst.ui.restapi import app
+from wetterdienst.util.response_warnings import ANSWER_TRUNCATED
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -55,7 +57,14 @@ def _entries(count: int, pad: int = 0) -> list[dict[str, Any]]:
 def _size(entries: Sequence[Any], fmt: str, warnings: Sequence[Any] = ()) -> int:
     if fmt == "compact":
         return structured_size(COMPACT_MEDIA_TYPE, compact.glossary_text(entries, warnings), {})
-    return len(json.dumps(list(entries), separators=(",", ":"), ensure_ascii=False)) + len('{"result":}')
+    answer = glossary_answer(entries, warnings=list(warnings))
+    return len(json.dumps(answer, separators=(",", ":"), ensure_ascii=False)) + len('{"result":}')
+
+
+def _note_of(answer: dict[str, Any]) -> str:
+    """Read the note out of the `answer-truncated` warning of the block of a JSON answer."""
+    [note] = [w["message"] for w in answer["metadata"]["warnings"] if w["code"] == ANSWER_TRUNCATED]
+    return note
 
 
 def _exactly(count: int, size: int, fmt: str) -> list[dict[str, Any]]:
@@ -92,32 +101,18 @@ def test_an_answer_one_character_over_is_cut_after_whole_entries_with_its_note(f
     assert 0 < shown < len(entries)
     fits_as_text = fmt == "json" and _size(entries, "compact") <= ANSWER_BUDGET
     note = _glossary_note(shown=shown, total=len(entries), compact_fits=fits_as_text)
-    if fmt == "compact":
-        assert kept == entries[:shown]
-        assert [(w["code"], w["message"]) for w in warnings] == [("answer-truncated", note)]
-        assert _size(kept, fmt, warnings) <= ANSWER_BUDGET
-        # the next entry would not fit with its note
-        again = [
-            {
-                "code": "answer-truncated",
-                "message": _glossary_note(shown=shown + 1, total=len(entries), compact_fits=fits_as_text),
-            }
-        ]
-        assert _size(entries[: shown + 1], fmt, again) > ANSWER_BUDGET
-    else:
-        assert [e["name"] for e in kept] == [e["name"] for e in entries[:shown]]
-        assert kept[0]["description"] == f"{note}\n\n{entries[0]['description']}"
-        assert kept[1:] == entries[1:shown]
-        assert warnings == []
-        assert _size(kept, fmt) <= ANSWER_BUDGET
-        noted = [
-            {
-                **entries[0],
-                "description": f"{_glossary_note(shown=shown + 1, total=len(entries), compact_fits=fits_as_text)}\n\n",
-            }
-        ]
-        noted[0]["description"] += entries[0]["description"]
-        assert _size([*noted, *entries[1 : shown + 1]], fmt) > ANSWER_BUDGET
+    # the entries are kept whole, in either format, and the note is a warning of the answer (GH-4890)
+    assert kept == entries[:shown]
+    assert [(w["code"], w["message"]) for w in warnings] == [("answer-truncated", note)]
+    assert _size(kept, fmt, warnings) <= ANSWER_BUDGET
+    # the next entry would not fit with its note
+    again = [
+        {
+            "code": "answer-truncated",
+            "message": _glossary_note(shown=shown + 1, total=len(entries), compact_fits=fits_as_text),
+        }
+    ]
+    assert _size(entries[: shown + 1], fmt, again) > ANSWER_BUDGET
 
 
 def test_the_note_says_how_many_are_left_out_and_how_to_narrow_the_request() -> None:
@@ -140,8 +135,8 @@ def test_the_note_points_a_json_answer_to_the_compact_text_where_the_text_is_who
     entries = _exactly(120, ANSWER_BUDGET + 1, "json")
     assert _size(entries, "compact") <= ANSWER_BUDGET
 
-    kept, _ = fit_glossary(entries, "json", [], unit_type="temperature")
-    note = kept[0]["description"].split("\n\n")[0]
+    kept, warnings = fit_glossary(entries, "json", [], unit_type="temperature")
+    note = warnings[-1]["message"]
 
     assert note == _glossary_note(shown=len(kept), total=120, compact_fits=True, unit_type_given=True)
     assert "the same request is whole with `format=compact`, which is smaller (120 entries)." in note
@@ -156,10 +151,10 @@ def test_the_note_does_not_advise_the_unit_type_a_request_already_has() -> None:
     """Where the text is over the budget too, a request with a `unit_type` is told to narrow by `parameter` alone."""
     entries = _exactly(60, ANSWER_BUDGET + 1, "compact")
 
-    plain, _ = fit_glossary(entries, "json", [])
-    typed, _ = fit_glossary(entries, "json", [], unit_type="temperature")
-    first = plain[0]["description"].split("\n\n")[0]
-    second = typed[0]["description"].split("\n\n")[0]
+    _, plain_warnings = fit_glossary(entries, "json", [])
+    typed, typed_warnings = fit_glossary(entries, "json", [], unit_type="temperature")
+    first = plain_warnings[-1]["message"]
+    second = typed_warnings[-1]["message"]
 
     assert "format=compact" not in first + second
     assert "`parameter`" in first
@@ -174,12 +169,12 @@ def test_the_tool_advises_compact_where_the_same_call_is_whole_as_text() -> None
     for arguments in ({"unit_type": "temperature"}, {"parameter": "temperature"}):
         result = _call({**arguments, "format": "json"})
 
-        note = result.structured_content["result"][0]["description"].split("\n\n")[0]
+        note = _note_of(result.structured_content["result"])
         assert "the same request is whole with `format=compact`" in note, arguments
         assert _call(arguments).structured_content["result"].count("answer-truncated") == 0
-    typed = _call({"unit_type": "temperature", "format": "json"}).structured_content["result"][0]["description"]
-    assert "unit_type" not in typed.split("\n\n")[0]
-    whole = _call({"format": "json"}).structured_content["result"][0]["description"].split("\n\n")[0]
+    typed = _note_of(_call({"unit_type": "temperature", "format": "json"}).structured_content["result"])
+    assert "unit_type" not in typed
+    whole = _note_of(_call({"format": "json"}).structured_content["result"])
     assert "format=compact" not in whole
     assert "or `unit_type` (one quantity)" in whole
 
@@ -193,11 +188,7 @@ def test_an_entry_that_alone_is_over_the_budget_is_kept_and_the_note_says_it_is_
     kept, warnings = fit_glossary(entries, fmt, [])
 
     assert [e["name"] for e in kept] == ["parameter_0000"]
-    note = (
-        kept[0]["description"].split("\n\n")[0]
-        if fmt == "json"
-        else next(w["message"] for w in warnings if w["code"] == "answer-truncated")
-    )
+    note = next(w["message"] for w in warnings if w["code"] == "answer-truncated")
     assert note.startswith("The answer was cut as far as it goes and is still over 40,000 characters: ")
     # as the usual note, it says how many entries are returned and how many are left out
     assert "(1 of 3 entries returned, 2 left out)" in note
@@ -260,28 +251,28 @@ def test_the_tool_cuts_the_whole_table_in_the_compact_text_with_a_header_warning
     assert note == _glossary_note(shown=shown, total=len(whole))
 
 
-def test_the_tool_cuts_the_whole_table_in_the_json_with_the_note_in_the_first_description() -> None:
-    """The bare list has no `metadata` block: the note is the start of the first `description`, the rest as it was."""
+def test_the_tool_cuts_the_whole_table_in_the_json_with_the_note_a_warning_of_the_block() -> None:
+    """The note is the `answer-truncated` warning of the `metadata` block; the entries are whole, as they were."""
     whole = list(get_glossary())
 
     result = _call({"format": "json"})
 
     assert not result.is_error, result.content
     assert _client_size(result) <= ANSWER_BUDGET
-    entries = result.structured_content["result"]
+    answer = result.structured_content["result"]
+    entries = answer["parameters"]
     shown = len(entries)
     assert 0 < shown < len(whole)
-    note = _glossary_note(shown=shown, total=len(whole))
-    assert entries[0]["description"] == f"{note}\n\n{whole[0]['description']}"
-    assert entries[0] | {"description": None} == whole[0] | {"description": None}
-    assert entries[1:] == whole[1:shown]
-    assert json.loads(result.content[0].text) == {"result": entries}
+    assert _note_of(answer) == _glossary_note(shown=shown, total=len(whole))
+    assert answer["metadata"]["counts"] == {"parameters": shown}
+    assert entries == whole[:shown]
+    assert json.loads(result.content[0].text) == {"result": answer}
 
 
 def test_the_text_keeps_more_entries_than_the_json_of_the_same_call() -> None:
     """The text is smaller, so the same budget holds more of the table, in whole entries."""
     compact_kept = len(glossary(parse(_call({}).structured_content["result"]))["entries"])
-    json_kept = len(_call({"format": "json"}).structured_content["result"])
+    json_kept = len(_call({"format": "json"}).structured_content["result"]["parameters"])
 
     assert compact_kept > json_kept
 
@@ -299,7 +290,7 @@ def test_a_request_that_fits_is_not_cut_and_says_nothing() -> None:
     assert parse(small.structured_content["result"]).get("warnings") == "none"
     assert "answer was cut" not in json.dumps(small_json.structured_content)
     cut = _call({"parameter": "temperature", "format": "json"})
-    assert "answer was cut" in cut.structured_content["result"][0]["description"]
+    assert "answer was cut" in _note_of(cut.structured_content["result"])
 
 
 def test_the_route_the_command_and_python_are_never_cut() -> None:
@@ -311,7 +302,8 @@ def test_the_route_the_command_and_python_are_never_cut() -> None:
     as_text = client.get("/api/v1/glossary", params={"format": "compact"})
     via_cli = CliRunner().invoke(cli, ["glossary", "--format=compact"])
 
-    assert as_json == whole
+    assert as_json["parameters"] == whole
+    assert as_json["metadata"]["warnings"] == []
     assert "answer was cut" not in json.dumps(as_json)
     assert glossary(parse(as_text.text))["entries"] == whole
     assert parse(as_text.text).get("warnings") == "none"

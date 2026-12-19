@@ -80,15 +80,15 @@ def test_rest_answers_the_union(client: TestClient, path: str) -> None:
     """The glossary has one entry per offered parameter on the alias and on v1, and the filters still work."""
     response = client.get(path)
     assert response.status_code == 200
-    assert set(_names(response.json())) == _offered()
+    assert set(_names(response.json()["parameters"])) == _offered()
 
-    radiation = client.get(path, params={"parameter": "radiation"}).json()
+    radiation = client.get(path, params={"parameter": "radiation"}).json()["parameters"]
     assert radiation
     assert all("radiation" in name for name in _names(radiation))
-    temperature = client.get(path, params={"unit_type": "temperature"}).json()
+    temperature = client.get(path, params={"unit_type": "temperature"}).json()["parameters"]
     assert temperature
     assert {entry["unit_type"] for entry in temperature} == {"temperature"}
-    assert len(client.get(path, params={"limit": 3}).json()) == 3
+    assert len(client.get(path, params={"limit": 3}).json()["parameters"]) == 3
 
 
 @pytest.mark.parametrize("name", sorted(QUALITY_NAMES))
@@ -96,14 +96,14 @@ def test_a_quality_name_is_found_like_any_unknown_name(client: TestClient, name:
     """Asked for by its name, a quality flag is a 200 with nothing in it, as for `not_a_parameter`."""
     response = client.get("/api/glossary", params={"parameter": name})
     assert response.status_code == 200
-    assert response.json() == []
+    assert response.json()["parameters"] == []
 
 
 def test_cli_answers_the_union() -> None:
     """`wetterdienst glossary` lists the same names."""
     result = CliRunner().invoke(cli, ["glossary"])
     assert result.exit_code == 0
-    assert set(_names(json.loads(result.stdout))) == _offered()
+    assert set(_names(json.loads(result.stdout)["parameters"])) == _offered()
 
 
 def test_mcp_answers_the_union() -> None:

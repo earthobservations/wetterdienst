@@ -155,7 +155,7 @@ of 100 of them the 40,000 characters keep the 20 most severe as text and 9 as JS
 A client that parses the answer of `values`, `stations`, `statistics`, `station_ids`, `kostra`, `alerts`, `history`, `issues`, `glossary`, `storm_cells`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
 `format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `statistics`,
 `station_ids`, `kostra`, `alerts`, `storm_cells`, `interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, and since GH-4622 for `history` and `issues`, whose structured content was the
-object itself; `glossary` gives `{"result": [...]}`, the list of entries it always gave.
+object itself; `glossary` too since GH-4890, whose structured content was `{"result": [...]}`, the bare list of entries.
 
 ### What a tool does not take
 
@@ -343,10 +343,8 @@ An answer over the budget is cut, not refused, and says so:
   were left out as `resolution/dataset` and says how to ask for one: `datasets=<name>` with `resolutions=<resolution>`
   gives its full detail. Where a dataset alone is over the budget with its descriptions (noaa/ghcn `daily/data`, 210
   parameters), no request can give them, so the note does not offer one and names `glossary` for what a parameter
-  means. The answer keeps its shape. The JSON has no `metadata` block and takes no key beside the resolutions, so its
-  note is the start of the `description` of the first resolution, a JSON answer reaching a client as its body alone, so
-  no header carries it; the compact text has the note as the warning `answer-truncated` of its header, where the other
-  tools have it. `providers` is not cut: it is 12,000 characters (compact, the default) or 20,000 (`json`) for all providers together. **`glossary`** is cut after whole entries, in the compact text and in the JSON: the whole table of 656 parameters is 149,838 characters of JSON or 97,392 of compact text, so a call without a filter returns the first 171 of them as JSON or the first 256 as text; `parameter=temperature` (209 parameters) is 45,552 or 28,803, so it is cut as JSON (181 entries) and whole as text. A whole answer keeps no room for the note. The note is the warning `answer-truncated` (a header line of the text; the JSON is a bare list, so it is the start of the first entry's `description`): how many of how many entries are returned, in the order of the glossary, and how to get the rest: for a JSON answer whose request is whole as text (`unit_type=temperature`, `parameter=temperature`), to ask for `format=compact`; otherwise to narrow with `parameter` (a text the name holds) and, where the request has none, `unit_type` (one quantity), since `limit` keeps only the first entries.
+  means. The answer keeps its shape. The note is the warning `answer-truncated` of the `metadata` block of the JSON
+  (`{"metadata": ..., "resolutions": ...}`, GH-4890) and of the header of the compact text, where the other tools have it. `providers` is not cut: it is 12,000 characters (compact, the default) or 20,000 (`json`) for all providers together. **`glossary`** is cut after whole entries, in the compact text and in the JSON: the whole table of 656 parameters is 150,313 characters of JSON or 97,392 of compact text, so a call without a filter returns the first 169 of them as JSON or the first 256 as text; `parameter=temperature` (209 parameters) is 45,983 or 28,803, so it is cut as JSON (179 entries) and whole as text. A whole answer keeps no room for the note. The note is the warning `answer-truncated` (a header line of the text, a warning of the `metadata` block of the JSON): how many of how many entries are returned, in the order of the glossary, and how to get the rest: for a JSON answer whose request is whole as text (`unit_type=temperature`, `parameter=temperature`), to ask for `format=compact`; otherwise to narrow with `parameter` (a text the name holds) and, where the request has none, `unit_type` (one quantity), since `limit` keeps only the first entries.
 
 - **`history`**, in the compact text it answers by default and in `format=json`, is cut a section at a time (GH-4622): a
   station with 400 missing periods is 27,000 characters of text and 115,000 of JSON, and three of them 80,000 and

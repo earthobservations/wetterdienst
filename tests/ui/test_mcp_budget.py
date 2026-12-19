@@ -317,11 +317,7 @@ def test_every_data_format_is_held_to_the_budget(monkeypatch: pytest.MonkeyPatch
         body = response.json()
         assert _note_of(body) == note
         assert _compact(response.text) <= ANSWER_BUDGET
-        rows = (
-            len(body["values"])
-            if fmt == "json"
-            else sum(len(feature["values"]) for feature in body["data"]["features"])
-        )
+        rows = len(body["values"]) if fmt == "json" else sum(len(feature["values"]) for feature in body["features"])
         assert body["metadata"]["counts"]["rows"] == rows
         return
     if fmt == "csv":
@@ -429,7 +425,7 @@ def test_every_station_of_a_bounding_box_or_all_is_cut_to_the_first_that_fit(
             assert len(json.dumps(body, separators=(",", ":"), ensure_ascii=False)) <= ANSWER_BUDGET
         elif fmt == "geojson":
             body = response.json()
-            assert 0 < len(body["data"]["features"]) < 700
+            assert 0 < len(body["features"]) < 700
             assert _note_of(body) == note
         elif fmt == "csv":
             assert "answer was cut" not in response.text

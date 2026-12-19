@@ -135,7 +135,10 @@ registerEndpoint('/api/values', async (event) => {
 })
 function coverage() {
   return {
-    hourly: { description: null, datasets: { temperature_air: { description: null, parameters: [{ name: 'temperature_air_mean_2m', name_original: 'tt_tu', unit_type: 'temperature', unit: 'degree_celsius', description: '' }] } } },
+    metadata: { api_version: '1', schema_version: '1', warnings: [] },
+    resolutions: {
+      hourly: { description: null, datasets: { temperature_air: { description: null, parameters: [{ name: 'temperature_air_mean_2m', name_original: 'tt_tu', unit_type: 'temperature', unit: 'degree_celsius', description: '' }] } } },
+    },
   }
 }
 // the networks that have no hourly resolution answer the 404 of a resolution the network lacks

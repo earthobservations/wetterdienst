@@ -243,10 +243,10 @@ def _write_jsonl(result: ExportMixin, filepath: str) -> None:
 
 def _write_geojson(result: ExportMixin, filepath: str) -> None:
     """Write the frame as GeoJSON: the feature collection, written as `to_geojson` writes it."""
-    # the collection itself and not the `{"data": ...}` that `to_geojson` wraps it in: a `.geojson` file is read by
-    # tools that expect a `FeatureCollection` at the top, as a `.json` file holds the records and not the envelope
+    # a `.geojson` file is read by tools that expect a `FeatureCollection` at the top, which is what
+    # `to_ogc_feature_collection` returns (GH-4891); a `.json` file holds the records and not the envelope
     log.info(f"Writing to GeoJSON file '{filepath}'")
-    collection = result.to_ogc_feature_collection()["data"]
+    collection = result.to_ogc_feature_collection()
     # bytes, as `ensure_ascii=False` writes UTF-8 and a text file would translate the newlines on Windows
     Path(filepath).write_bytes(dumps_json(collection, indent=4, ensure_ascii=False).encode("utf-8"))
 

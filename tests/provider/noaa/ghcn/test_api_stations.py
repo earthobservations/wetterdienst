@@ -1413,7 +1413,7 @@ def test_noaa_ghcn_hourly_stations_without_position_fetched_by_id(
     )
     stations = request.filter_by_station_id(station_id)
     assert stations.df.select("station_id", "latitude", "longitude").rows() == [(station_id, None, None)]
-    (feature,) = stations.to_ogc_feature_collection()["data"]["features"]
+    (feature,) = stations.to_ogc_feature_collection()["features"]
     assert feature["geometry"] is None
     values = stations.values().all().df
     assert values.select("station_id", "timestamp", "value").rows() == [

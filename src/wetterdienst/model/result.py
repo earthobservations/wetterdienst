@@ -214,7 +214,7 @@ class _OgcFeatureProperties(TypedDict):
     resolution: str
     # null on a values feature of a resolution the wide shape merged several datasets into
     dataset: str | None
-    id: str
+    station_id: str
     name: str | None
     region: str | None
     start_timestamp: Timestamp | None
@@ -242,17 +242,11 @@ class _StationsOgcFeature(TypedDict):
     geometry: _OgcFeatureGeometry | None
 
 
-class _StationsOgcFeatureCollectionData(TypedDict):
-    """Type definition for OGC feature collection data of stations."""
+class _StationsOgcFeatureCollectionBody(TypedDict):
+    """The members of `_StationsOgcFeatureCollection` but `metadata` (RFC 7946)."""
 
     type: Literal["FeatureCollection"]
     features: list[_StationsOgcFeature]
-
-
-class _StationsOgcFeatureCollectionBody(TypedDict):
-    """The members of `_StationsOgcFeatureCollection` other than `metadata`."""
-
-    data: _StationsOgcFeatureCollectionData
 
 
 class _StationsOgcFeatureCollection(_StationsOgcFeatureCollectionBody):
@@ -746,7 +740,7 @@ class StationsResult(_EqualByFields, ExportMixin):
             "properties": {
                 "resolution": station["resolution"],
                 "dataset": station["dataset"],
-                "id": station["station_id"],
+                "station_id": station["station_id"],
                 "name": station["name"],
                 "region": station["region"],
                 "start_timestamp": station["start_timestamp"],
@@ -776,10 +770,9 @@ class StationsResult(_EqualByFields, ExportMixin):
         features = []
         for station in timestamps_to_string(self.df, ["start_timestamp", "end_timestamp"]).iter_rows(named=True):
             features.append(self._to_ogc_feature(station, extra_columns))
-        collection: _StationsOgcFeatureCollectionData = {"type": "FeatureCollection", "features": features}
         if with_metadata:
-            return {"metadata": _result_block(self), "data": collection}
-        return {"data": collection}
+            return {"type": "FeatureCollection", "metadata": _result_block(self), "features": features}
+        return {"type": "FeatureCollection", "features": features}
 
     def to_plot(self) -> alt.TopLevelMixin:
         """Create an Altair chart of the stations: points on the borders of the countries, a colour for each dataset.
@@ -1135,17 +1128,11 @@ class _ValuesOgcFeature(TypedDict):
     values: list[_ValuesOgcItemDict] | list[_ValuesWideOgcItemDict]
 
 
-class _ValuesOgcFeatureCollectionData(TypedDict):
-    """Type definition for OGC feature collection data of values."""
+class _ValuesOgcFeatureCollectionBody(TypedDict):
+    """The members of `_ValuesOgcFeatureCollection` but `metadata` (RFC 7946)."""
 
     type: Literal["FeatureCollection"]
     features: list[_ValuesOgcFeature]
-
-
-class _ValuesOgcFeatureCollectionBody(TypedDict):
-    """The members of `_ValuesOgcFeatureCollection` other than `metadata`."""
-
-    data: _ValuesOgcFeatureCollectionData
 
 
 class _ValuesOgcFeatureCollection(_ValuesOgcFeatureCollectionBody):
@@ -1409,10 +1396,13 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
                     "values": values,
                 }
             )
-        collection: _ValuesOgcFeatureCollectionData = {"type": "FeatureCollection", "features": features}
         if with_metadata:
-            return {"metadata": _result_block(self), "data": collection}
-        return {"data": collection}
+            return {
+                "type": "FeatureCollection",
+                "metadata": _result_block(self),
+                "features": features,
+            }
+        return {"type": "FeatureCollection", "features": features}
 
     def to_plot(self) -> alt.TopLevelMixin:
         """Create an Altair chart of the values: lines and markers, a row for each parameter, a colour for a station."""
@@ -1920,7 +1910,7 @@ def _estimate_to_compact(result: InterpolatedValuesResult | SummarizedValuesResu
 class _InterpolatedOrSummarizedOgcFeatureProperties(TypedDict):
     """Type definition for OGC feature properties of interpolated or summarized values."""
 
-    id: str
+    station_id: str
     name: str
 
 
@@ -1960,17 +1950,11 @@ class _InterpolatedValuesOgcFeature(TypedDict):
     values: list[_InterpolatedValuesItemDict]
 
 
-class _InterpolatedValuesOgcFeatureCollectionData(TypedDict):
-    """Type definition for OGC feature collection data of interpolated values."""
+class _InterpolatedValuesOgcFeatureCollectionBody(TypedDict):
+    """The members of `_InterpolatedValuesOgcFeatureCollection` but `metadata` (RFC 7946)."""
 
     type: Literal["FeatureCollection"]
     features: list[_InterpolatedValuesOgcFeature]
-
-
-class _InterpolatedValuesOgcFeatureCollectionBody(TypedDict):
-    """The members of `_InterpolatedValuesOgcFeatureCollection` other than `metadata`."""
-
-    data: _InterpolatedValuesOgcFeatureCollectionData
 
 
 class _InterpolatedValuesOgcFeatureCollection(_InterpolatedValuesOgcFeatureCollectionBody):
@@ -2036,7 +2020,7 @@ class InterpolatedValuesResult(_ValuesResult[list[_InterpolatedValuesItemDict], 
             "properties": {
                 # the id of the point, which is this name hashed -- read out of the frame, it took
                 # a result that came back with no rows down with an out-of-bounds gather
-                "id": create_station_id_from_string(name),
+                "station_id": create_station_id_from_string(name),
                 "name": name,
             },
             "geometry": {
@@ -2054,10 +2038,13 @@ class InterpolatedValuesResult(_ValuesResult[list[_InterpolatedValuesItemDict], 
             "stations": cast("list[_EstimateStation]", self.stations.to_dict(with_metadata=False)["stations"]),
             "values": self.to_dict(with_metadata=False, with_stations=False)["values"],
         }
-        collection: _InterpolatedValuesOgcFeatureCollectionData = {"type": "FeatureCollection", "features": [feature]}
         if with_metadata:
-            return {"metadata": _result_block(self), "data": collection}
-        return {"data": collection}
+            return {
+                "type": "FeatureCollection",
+                "metadata": _result_block(self),
+                "features": [feature],
+            }
+        return {"type": "FeatureCollection", "features": [feature]}
 
     def to_plot(self) -> alt.TopLevelMixin:
         """Create an Altair chart of the interpolated values: the stations taken are in the tooltip of a marker."""
@@ -2122,17 +2109,11 @@ class _SummarizedValuesOgcFeature(TypedDict):
     values: list[_SummarizedValuesItemDict]
 
 
-class _SummarizedValuesOgcFeatureCollectionData(TypedDict):
-    """Format summarized values as OGC feature collection data."""
+class _SummarizedValuesOgcFeatureCollectionBody(TypedDict):
+    """The members of `_SummarizedValuesOgcFeatureCollection` but `metadata` (RFC 7946)."""
 
     type: Literal["FeatureCollection"]
     features: list[_SummarizedValuesOgcFeature]
-
-
-class _SummarizedValuesOgcFeatureCollectionBody(TypedDict):
-    """The members of `_SummarizedValuesOgcFeatureCollection` other than `metadata`."""
-
-    data: _SummarizedValuesOgcFeatureCollectionData
 
 
 class _SummarizedValuesOgcFeatureCollection(_SummarizedValuesOgcFeatureCollectionBody):
@@ -2198,7 +2179,7 @@ class SummarizedValuesResult(_ValuesResult[list[_SummarizedValuesItemDict], _Sum
             "properties": {
                 # the id of the point, which is this name hashed -- read out of the frame, it took
                 # a result that came back with no rows down with an out-of-bounds gather
-                "id": create_station_id_from_string(name),
+                "station_id": create_station_id_from_string(name),
                 "name": name,
             },
             "geometry": {
@@ -2216,10 +2197,13 @@ class SummarizedValuesResult(_ValuesResult[list[_SummarizedValuesItemDict], _Sum
             "stations": cast("list[_EstimateStation]", self.stations.to_dict(with_metadata=False)["stations"]),
             "values": self.to_dict(with_metadata=False, with_stations=False)["values"],
         }
-        collection: _SummarizedValuesOgcFeatureCollectionData = {"type": "FeatureCollection", "features": [feature]}
         if with_metadata:
-            return {"metadata": _result_block(self), "data": collection}
-        return {"data": collection}
+            return {
+                "type": "FeatureCollection",
+                "metadata": _result_block(self),
+                "features": [feature],
+            }
+        return {"type": "FeatureCollection", "features": [feature]}
 
     def to_plot(self) -> alt.TopLevelMixin:
         """Create an Altair chart of the summarized values: the station taken is in the tooltip of a marker."""

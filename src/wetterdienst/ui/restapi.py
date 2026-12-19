@@ -93,6 +93,7 @@ from wetterdienst.ui.budget import (
     fit_statistics,
     fit_storm_cells,
     fit_values,
+    json_coverage_measure,
 )
 from wetterdienst.ui.caching import (
     CATALOGUE_CACHE_CONTROL,
@@ -219,13 +220,17 @@ from wetterdienst.ui.render import (
 )
 from wetterdienst.ui.response_metadata import (
     API_VERSION,
+    CoverageMetadata,
     EstimateMetadata,
+    GlossaryMetadata,
     KostraMetadata,
     ResponseMetadata,
     Search,
     StationIdsMetadata,
     StatisticsMetadata,
     catalogue_headers,
+    coverage_answer,
+    glossary_answer,
     issues_metadata,
     radar_metadata,
     response_headers,
@@ -1823,11 +1828,6 @@ def _revalidatable(*, last_modified: bool) -> dict[int | str, dict[str, Any]]:
     }
 
 
-def _catalogue_answer(request: Request, content: str) -> Response:
-    """Answer with a catalogue document, to be kept and asked about again, or with the 304 where it is held."""
-    return cached_json(request, content, cache_control=CATALOGUE_CACHE_CONTROL, last_modified=settings_changed_at())
-
-
 def _resolve_listed_network(provider: str, network: str, what: str) -> type[TimeseriesRequest] | StandaloneRequest:
     """Resolve the network `/api/auth` and `/api/coverage` are asked about, telling why one does not resolve.
 
@@ -1905,8 +1905,15 @@ class CoverageResolution(TypedDict):
     datasets: dict[str, CoverageDataset]
 
 
-# the answer: the resolutions the network has, which a filter that matches none of leaves out
+# the resolutions the network has, which a filter that matches none of leaves out
 CoverageResolutions = dict[Resolution, CoverageResolution]
+
+
+class CoverageAnswer(TypedDict):
+    """The answer of `/api/coverage`: the `metadata` block and the resolutions of the network (GH-4890)."""
+
+    metadata: CoverageMetadata
+    resolutions: CoverageResolutions
 
 
 #: `/api/coverage` answers JSON, and with `format=compact` the compact text (GH-4513)
@@ -1927,7 +1934,7 @@ _COVERAGE_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 @router.get(
     "/coverage",
-    response_model=CoverageResolutions,
+    response_model=CoverageAnswer,
     tags=[TAG_CATALOGUE],
     responses=_COVERAGE_RESPONSES,
 )
@@ -1940,8 +1947,9 @@ def coverage(
     `provider` and `network` are required (e.g. provider="dwd", network="observation"); `providers` lists the
     providers and their networks, with whether each needs credentials and has them (`configured`). Narrow the
     answer with resolutions=... or datasets=... (e.g. datasets="climate_summary") to discover parameter names. It
-    is keyed by resolution, then `datasets`, then each dataset's `parameters`. Nothing is downloaded, so it answers
-    at once. A standalone network (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`) has none: a 404.
+    is `{"metadata": ..., "resolutions": ...}`: the block, then the resolutions, each with its `datasets`, then each
+    dataset's `parameters`. Nothing is downloaded, so it answers at once. A standalone network (`dwd/radar`,
+    `dwd/alerts`, `dwd/storm_cells`) has none: a 404.
 
     Each dataset has its `extent` (where its stations are: `scope`, `continents`, `bbox`, and `country_codes` for a
     regional one): the dataset's own where it is narrower than its network's, else the network's. Whether the
@@ -1984,13 +1992,14 @@ def coverage(
             detail=f"Coverage is not available for provider '{provider}' and network '{network}'.",
         )
 
+    begin_response()
     cov = api.discover(
         resolutions=request.resolutions,
         datasets=request.datasets,
     )
+    name = f"{provider.strip().lower()}/{network.strip().lower()}"
 
     if request.format == "compact":
-        name = f"{provider.strip().lower()}/{network.strip().lower()}"
         note = None
         if is_tool_request(http_request.scope):
             # cut to the budget as the JSON is, the note a warning of the header (GH-4024, GH-4513)
@@ -2004,11 +2013,22 @@ def coverage(
             last_modified=settings_changed_at(),
             media_type=COMPACT_MEDIA_TYPE,
         )
+    asked = {"provider": provider, "network": network, "resolutions": request.resolutions, "datasets": request.datasets}
+    note = None
     if is_tool_request(http_request.scope):
-        # an assistant reads the answer in its context: cut to the budget, with a note in its first `description`
-        # (GH-4024); a JSON answer reaches the client as its body alone, so no header would
-        cov, _ = fit_coverage(cov)
-    return _catalogue_answer(http_request, json.dumps(cov, indent=4 if request.pretty else None))
+        # an assistant reads the answer in its context: cut to the budget, the note a warning of the block (GH-4024,
+        # GH-4890); a JSON answer reaches the client as its body alone, so no header would
+        cov, note = fit_coverage(cov, measure=json_coverage_measure(**asked))
+    answer = coverage_answer(cov, note=note, **asked)
+    # the time the answer was made is the one thing that differs between two asks: it is left out of the tag
+    return cached_json(
+        http_request,
+        json.dumps(answer, indent=4 if request.pretty else None),
+        cache_control=CATALOGUE_CACHE_CONTROL,
+        last_modified=settings_changed_at(),
+        ignoring=[answer["metadata"]["retrieved_at"]],
+        headers=catalogue_headers(CoverageMetadata.model_validate(answer["metadata"])),
+    )
 
 
 #: `/api/providers` answers JSON, and with `format=compact` the compact text (GH-4513)
@@ -2086,6 +2106,13 @@ def providers(
     )
 
 
+class GlossaryAnswer(TypedDict):
+    """The answer of `/api/glossary`: the `metadata` block and the entries (GH-4890)."""
+
+    metadata: GlossaryMetadata
+    parameters: list[GlossaryEntry]
+
+
 #: `/api/glossary` answers JSON, and with `format=compact` the compact text (GH-4622)
 _GLOSSARY_RESPONSES: dict[int | str, dict[str, Any]] = {
     **_revalidatable(last_modified=True),
@@ -2104,15 +2131,14 @@ _GLOSSARY_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 @router.get(
     "/glossary",
-    response_model=list[GlossaryEntry],
+    response_model=GlossaryAnswer,
     tags=[TAG_CATALOGUE],
     responses=_GLOSSARY_RESPONSES,
 )
 def glossary(
     request: Annotated[GlossaryRequest, Query()],
     http_request: Request,
-    response: Response,
-) -> Response | list[GlossaryEntry]:
+) -> Response:
     """Look up what a parameter measures and which unit it is returned in.
 
     Filter with parameter="radiation" to match names containing that text, or
@@ -2138,7 +2164,10 @@ def glossary(
     in every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,
     and a column that is null in every row is left out. A tool answers compact when a call gives no `format`, and
     cuts its answer to 40,000 characters after whole entries (in either format, with an `answer-truncated` warning:
-    a header line of the text, the start of the first `description` of the JSON); this route is never cut.
+    a header line of the text, a warning of the `metadata` block of the JSON); this route is never cut.
+
+    The JSON is `{"metadata": ..., "parameters": [...]}`: the block says what was asked, how many entries there are and
+    the warnings of the request, such as `deprecated-parameter` for a name that was renamed.
     """
     if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
         # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4622)
@@ -2151,8 +2180,15 @@ def glossary(
     warnings = recorded_warnings()
     if is_tool_request(http_request.scope):
         # an assistant reads the answer in its context: cut to the budget after whole entries, the note a warning of
-        # the text's header and, in the JSON, the start of the first `description` (GH-4622)
-        entries, warnings = fit_glossary(entries, request.format, warnings, unit_type=request.unit_type)
+        # the text's header and of the JSON's block (GH-4622, GH-4890)
+        entries, warnings = fit_glossary(
+            entries,
+            request.format,
+            warnings,
+            unit_type=request.unit_type,
+            parameter=request.parameter,
+            limit=request.limit,
+        )
     if request.format == "compact":
         return cached_json(
             http_request,
@@ -2161,16 +2197,18 @@ def glossary(
             last_modified=settings_changed_at(),
             media_type=COMPACT_MEDIA_TYPE,
         )
-    checked = validators(
+    answer = glossary_answer(
+        entries, parameter=request.parameter, unit_type=request.unit_type, limit=request.limit, warnings=warnings
+    )
+    # the time the answer was made is the one thing that differs between two asks: it is left out of the tag
+    return cached_json(
         http_request,
-        json.dumps(jsonable_encoder(entries)),
+        json.dumps(jsonable_encoder(answer)),
         cache_control=CATALOGUE_CACHE_CONTROL,
         last_modified=settings_changed_at(),
+        ignoring=[answer["metadata"]["retrieved_at"]],
+        headers=catalogue_headers(GlossaryMetadata.model_validate(answer["metadata"])),
     )
-    if checked.matched:
-        return checked.not_modified()
-    response.headers.update(checked.headers)
-    return entries
 
 
 def _get_timeseries_api(provider: str, network: str, *, history: bool = False) -> type[TimeseriesRequest]:

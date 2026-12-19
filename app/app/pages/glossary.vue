@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { GlossaryEntry } from '#shared/types/api'
+import type { GlossaryEntry, GlossaryResponse } from '#shared/types/api'
 import { isTopic, measurementPath, parameterPatterns, topicLabelKey, topicOfParameter } from '~/utils/measurement'
 import { matchesQuery } from '~/utils/search-index'
 
@@ -23,7 +23,7 @@ const collator = computed(() => new Intl.Collator(formatLanguage.value, { numeri
 // Not awaited: a top-level `await` makes this page's setup async, which suspends a page change
 // in the browser behind the request, so the loading state below could never be seen. The server waits for
 // the answer all the same (the page is drawn from it, GH-4668).
-const asked = useFetch<GlossaryEntry[]>('/api/glossary', API_ANSWER_FOR_PAGE)
+const asked = useFetch('/api/glossary', { transform: (answer: GlossaryResponse): GlossaryEntry[] => answer.parameters, ...API_ANSWER_FOR_PAGE })
 const { data: glossary, pending, error, refresh } = asked
 const failure = computed(() => error.value && !glossary.value ? describeFetchError(error.value) : '')
 // a glossary that the server could not get (the backend was down, or slow) is asked for again by the browser, and not kept as an empty one

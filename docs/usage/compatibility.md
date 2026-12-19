@@ -249,7 +249,10 @@ Frozen:
   failure within the type and is not renamed or reused; a new `code` is an addition;
 - the **shape of the answers**: the members of the JSON, GeoJSON and NDJSON, their types and which of them are always
   there, in particular the [`metadata` block](restapi.md#response-metadata) of every answer and the members of its
-  `provider.license`, `request`, `counts`, `crs` and `warnings`, and the headers the OpenAPI document declares;
+  `provider.license`, `request`, `counts`, `crs` and `warnings`, and the headers the OpenAPI document declares. A GeoJSON
+  answer is one `FeatureCollection` of RFC 7946, its `type` first, the `metadata` block a foreign member next to
+  `features`, on every surface and in `to_geojson()`; `coverage` and `glossary` answer `{"metadata": ..., "resolutions":
+  ...}` and `{"metadata": ..., "parameters": [...]}`, as the other data answers have their rows beside the block;
 - the **timestamp**: ISO 8601 in UTC, to the microsecond, with its offset, and `format: date-time` on every timestamp
   member of the document (so that a generated client reads a date), in `statistics` as in `values`: its
   `first_timestamp`, `last_timestamp` and `<aggregate>_at` are full stamps. The compact text may write a stamp shorter,
