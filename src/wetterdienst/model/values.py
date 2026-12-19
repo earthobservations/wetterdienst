@@ -63,6 +63,7 @@ from wetterdienst.util.cancellation import answer_is_due
 from wetterdienst.util.cancellation import check as check_cancelled
 from wetterdienst.util.datetime import is_plausible_update, newest
 from wetterdienst.util.logging import TqdmToLogger
+from wetterdienst.util.polars_util import without_negative_zero
 from wetterdienst.util.response_warnings import (
     CALM_WIND_DIRECTION,
     CALM_WIND_DIRECTION_MESSAGE,
@@ -558,9 +559,11 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         back (but for what a hard check mapped).
         """
         if canonical and not self.sr.options.convert_units:
-            return df.with_columns(pl.col(SOURCE_COLUMN).alias("value")).drop(SOURCE_COLUMN)
+            return self._without_negative_zero(
+                df.with_columns(pl.col(SOURCE_COLUMN).alias("value")).drop(SOURCE_COLUMN)
+            )
         if not self.sr.options.convert_units:
-            return df
+            return self._without_negative_zero(df)
         # a name is matched to the parameter that declares it in any casing, as it always was
         by_lower = {name.lower(): name for name in plan.parameters}
         present: dict[str, str] = {}
@@ -576,7 +579,18 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         # (`UnitConverter.decimals`)
         convert = to_requested(plan, present, self.unit_converter, canonical=canonical)
         df = df.with_columns(convert)
-        return df.drop(SOURCE_COLUMN) if canonical else df
+        return self._without_negative_zero(df.drop(SOURCE_COLUMN) if canonical else df)
+
+    @staticmethod
+    def _without_negative_zero(df: pl.DataFrame) -> pl.DataFrame:
+        """Give the frame with no `-0.0` in its values, whichever way they came: written by the source or rounded to it.
+
+        Once, here, for every provider and for every unit option (GH-4864): the values go to JSON, CSV and the other
+        outputs as `-0.0` otherwise, which is read as a reading below zero.
+        """
+        if "value" not in df.columns or df.schema["value"] != pl.Float64:
+            return df
+        return df.with_columns(without_negative_zero(pl.col("value")).alias("value"))
 
     def _unit_of(self, parameter: ParameterModel) -> Unit:
         """Give the unit the values of a parameter come back in, with its name and its symbol."""

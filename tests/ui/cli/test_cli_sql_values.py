@@ -220,5 +220,5 @@ def test_a_duckdb_older_than_the_floor_is_one_line_with_what_to_install(
     assert result.exit_code == 1, result.output
     (message,) = [record.getMessage() for record in caplog.records if record.levelno >= logging.ERROR]
     assert message.startswith("Filtering with SQL needs DuckDB 1.5.3 or newer, found 1.5.2.")
-    assert "pip install --upgrade 'duckdb>=1.5.3'" in message
+    assert 'pip install --upgrade "duckdb>=1.5.3"' in message
     assert all(record.exc_info is None for record in caplog.records)

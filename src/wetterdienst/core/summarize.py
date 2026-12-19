@@ -39,6 +39,7 @@ from wetterdienst.model.parameter_rows import EstimateLeftOut
 from wetterdienst.model.plausibility import leave_out_suspect
 from wetterdienst.model.schema import SUMMARIZED_SCHEMA, select_schema
 from wetterdienst.util.logging import TqdmToLogger
+from wetterdienst.util.polars_util import without_negative_zero
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -352,7 +353,7 @@ def calculate_summary(stations_dict: dict, param_dict: dict) -> pl.DataFrame:
                 SUMMARIZED_SCHEMA, ("resolution", "dataset", "parameter", "value", "distance", "taken_station_id")
             ),
             orient="row",
-        ).with_columns(pl.col("value").round(param_data.decimals))
+        ).with_columns(without_negative_zero(pl.col("value").round(param_data.decimals)).alias("value"))
         param_df = pl.concat([param_df, results], how="horizontal_extend")
         data.append(param_df)
     df = pl.concat(data)

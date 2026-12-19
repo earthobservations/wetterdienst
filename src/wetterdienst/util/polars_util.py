@@ -9,6 +9,22 @@ from typing import Any
 import polars as pl
 
 
+def without_negative_zero(value: pl.Expr) -> pl.Expr:
+    """Turn a negative zero into zero, and leave every other number and a null as it is (GH-4864).
+
+    A source writes `-0.0` (SMHI's parameter 19 does, 2 of 131 values of a day at station 98230), and a small negative
+    number that is rounded becomes one (`round(-0.04, 1)`). `-0.0` equals `0.0` but is written `-0.0` by JSON, CSV and
+    every other output, which a reader takes for a reading below zero. Not `value + 0.0`, which polars does not
+    evaluate: `when` is what turns it.
+    """
+    return pl.when(value == 0).then(pl.lit(0.0, dtype=pl.Float64)).otherwise(value)
+
+
+def number_without_negative_zero(value: float) -> float:
+    """Give `value` as it is, a negative zero as zero (`without_negative_zero`, for a number that is no column)."""
+    return 0.0 if value == 0 else value
+
+
 def read_csv_without_header(source: Any, **kwargs: Any) -> pl.DataFrame:  # noqa: ANN401
     """Read a headerless CSV into columns named ``column_1``, ``column_2``, ... by position.
 
