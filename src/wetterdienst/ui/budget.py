@@ -62,6 +62,8 @@ from wetterdienst.ui.mcp import structured_size
 from wetterdienst.ui.response_metadata import (
     MAX_LISTED_STATION_IDS,
     Counts,
+    coverage_answer,
+    glossary_answer,
     listed_stations,
     response_headers,
     response_metadata,
@@ -73,7 +75,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
     #: counts what a client receives of a `coverage` answer and its note (`fit_coverage`)
-    CoverageMeasure = Callable[[Mapping[str, Any], "str | None"], int]
+    CoverageMeasure = Callable[..., int]
 
     from wetterdienst.core.station_search import StationIdSearchResult
     from wetterdienst.model.group_statistics import SeriesStatistics, StatisticsPlan, StatisticsResult
@@ -1600,14 +1602,38 @@ def fit_storm_cells(
 # --- coverage -----------------------------------------------------------------------------------------------------
 
 
-def coverage_size(coverage: Mapping[str, Any]) -> int:
+def coverage_size(answer: Mapping[str, Any]) -> int:
     """Count the characters a client receives of a `coverage` answer: its compact JSON, the structured content."""
-    return len(json.dumps(coverage, separators=(",", ":"), ensure_ascii=False))
+    return len(json.dumps(answer, separators=(",", ":"), ensure_ascii=False))
 
 
-def _json_measure(coverage: Mapping[str, Any], note: str | None) -> int:
-    """Count the characters of the JSON answer, whose note, where there is one, is in the first `description`."""
-    return coverage_size(coverage if note is None else _noted_coverage(coverage, note))
+def json_coverage_measure(
+    provider: str = "provider",
+    network: str = "network",
+    *,
+    resolutions: Sequence[str] | None = None,
+    datasets: Sequence[str] | None = None,
+) -> CoverageMeasure:
+    """Give the measure of the JSON answer of a network: the envelope, its `metadata` block with the note a warning.
+
+    The answer is `{"metadata": ..., "resolutions": ...}` (`coverage_answer`, GH-4890), so what a client receives holds
+    the block, and the note of a cut is a warning of it, as for every other answer. The names say what the block says
+    of the request, which the size of the answer depends on a little.
+    """
+
+    def measure(coverage: Mapping[str, Any], note: str | None, asked: tuple[str, str] | None = None) -> int:
+        answer = coverage_answer(
+            coverage,
+            provider=provider,
+            network=network,
+            resolutions=[asked[0]] if asked else resolutions,
+            datasets=[asked[1]] if asked else datasets,
+            note=note,
+        )
+        # the tool's structured content is `{"result": answer}`: the schema of its answer admits a text as well
+        return coverage_size(answer) + _RESULT_WRAPPER
+
+    return measure
 
 
 def compact_coverage_measure(network: str) -> CoverageMeasure:
@@ -1618,7 +1644,7 @@ def compact_coverage_measure(network: str) -> CoverageMeasure:
     """
     from wetterdienst.io.compact import coverage_text  # noqa: PLC0415
 
-    def measure(coverage: Mapping[str, Any], note: str | None) -> int:
+    def measure(coverage: Mapping[str, Any], note: str | None, asked: tuple[str, str] | None = None) -> int:  # noqa: ARG001
         return structured_size(COMPACT_MEDIA_TYPE, coverage_text(coverage, network=network, note=note), {})
 
     return measure
@@ -1655,17 +1681,6 @@ def _first_datasets(coverage: Mapping[str, Any], keep: list[tuple[str, str]]) ->
     }
 
 
-def _noted_coverage(coverage: Mapping[str, Any], note: str) -> dict[str, Any]:
-    """Put the note in the `description` of the first resolution, the one place the shape of the answer has for text.
-
-    The answer is keyed by resolution, has no `metadata` block, and its schema forbids a key beside the resolutions,
-    so the note cannot go where it goes in the other tools' answers. The note is in what is counted.
-    """
-    first = next(iter(coverage))
-    original = coverage[first]["description"]
-    return {**coverage, first: {**coverage[first], "description": f"{note}\n\n{original}" if original else note}}
-
-
 def _too_big_alone(coverage: Mapping[str, Any], measure: CoverageMeasure | None = None) -> list[tuple[str, str]]:
     """List the datasets whose answer for `datasets=<name>` and `resolutions=<resolution>` is over the budget.
 
@@ -1676,7 +1691,10 @@ def _too_big_alone(coverage: Mapping[str, Any], measure: CoverageMeasure | None 
         (resolution, name)
         for resolution, body in coverage.items()
         for name, dataset in body["datasets"].items()
-        if (measure or _json_measure)({resolution: {**body, "datasets": {name: dataset}}}, None) > ANSWER_BUDGET
+        if (measure or json_coverage_measure())(
+            {resolution: {**body, "datasets": {name: dataset}}}, None, asked=(resolution, name)
+        )
+        > ANSWER_BUDGET
     ]
 
 
@@ -1751,17 +1769,15 @@ def fit_coverage(
     note names those left out and how to ask for them. 4. Where the first dataset alone is more than the budget, the
     first of its parameters that fit, and the note says how many and that the others are not available. The shape is
     that of the REST answer: the keys are the same, a `description` is null, a resolution may have no datasets.
-    Returns the answer and its note, None where nothing was cut; the note is in the first resolution's `description`
-    and counts toward the size.
+    Returns the resolutions as they are cut and the note, None where nothing was cut. The note is not put in the
+    answer: the caller writes it as the `answer-truncated` warning of the block, or of the header of the text, and it
+    counts toward the size.
 
-    `measure` counts what a client receives of a coverage and the note that goes with it (`compact_coverage_measure`
-    for the compact text); without it the answer is the JSON. With it the note is not put in a `description`: the
-    answer is returned as it is cut and the note beside it, for the header of the text to carry.
+    `measure` counts what a client receives of a coverage and the note that goes with it (`json_coverage_measure` of
+    the network asked about for the JSON, `compact_coverage_measure` for the compact text); without it the answer is
+    measured as the JSON of an unnamed network.
     """
-    measured = measure or _json_measure
-
-    def noted(cut: Mapping[str, Any], note: str) -> Mapping[str, Any]:
-        return cut if measure else _noted_coverage(cut, note)
+    measured = measure or json_coverage_measure()
 
     size = measured(coverage, None)
     if size <= ANSWER_BUDGET or not coverage:
@@ -1773,13 +1789,13 @@ def fit_coverage(
     only = len(lean[datasets[0][0]]["datasets"][datasets[0][1]]["parameters"]) if total == 1 else 0
     note = _coverage_note(left=[], total=total, big=big, parameters=only)
     if measured(lean, note) <= ANSWER_BUDGET:
-        return noted(lean, note), note
+        return lean, note
     cut: dict[int, tuple[Mapping[str, Any], str]] = {}
 
     def fits(count: int) -> bool:
         text = _coverage_note(left=datasets[count:], total=total, big=big)
         first = _first_datasets(lean, datasets[:count])
-        cut[count] = (noted(first, text), text)
+        cut[count] = (first, text)
         return measured(first, text) <= ANSWER_BUDGET
 
     best = _largest(1, total - 1, fits, max(1, total * ANSWER_BUDGET // size)) if total > 1 else None
@@ -1800,7 +1816,7 @@ def fit_coverage(
         )
         first = _first_datasets(lean, datasets[:1])
         first[resolution]["datasets"][name] = {**first[resolution]["datasets"][name], "parameters": parameters[:count]}
-        partial[count] = (noted(first, text), text)
+        partial[count] = (first, text)
         return measured(first, text) <= ANSWER_BUDGET
 
     kept = _largest(1, max(1, len(parameters) - 1), fits_parameters, max(1, len(parameters) * ANSWER_BUDGET // size))
@@ -1843,51 +1859,49 @@ def _glossary_note(
     )
 
 
-def _noted_glossary(entries: Sequence[Any], note: str) -> list[Any]:
-    """Put the note in the `description` of the first entry, the one place the bare list of the JSON has for text.
-
-    The JSON answer is a list of entries with no `metadata` block (the compact text has the note as a warning of its
-    header), so, as for `coverage`, the note is the start of the first `description`, and is in what is counted.
-    """
-    first, *rest = entries
-    original = first["description"]
-    return [{**first, "description": f"{note}\n\n{original}" if original else note}, *map(dict, rest)]
-
-
 def fit_glossary(
-    entries: Sequence[Any], fmt: str, warnings: Sequence[Mapping[str, Any]] = (), *, unit_type: str | None = None
+    entries: Sequence[Any],
+    fmt: str,
+    warnings: Sequence[Mapping[str, Any]] = (),
+    *,
+    unit_type: str | None = None,
+    parameter: str | None = None,
+    limit: int | None = None,
 ) -> tuple[list[Any], list[Mapping[str, Any]]]:
     """Cut the answer of a `glossary` tool call to the budget after whole entries, with a note (GH-4622).
 
     The entries are the table in its own order, and the answer is unchanged where it fits. Otherwise the first entries
     that fit with the note are kept, the most there are: the answer is whole where it fits, with no room kept for the
     note of a cut of it (a longer list is a larger request, which a longer cut answers; nothing is promised between
-    the two). The note is the `answer-truncated` warning of the compact text's header; the JSON is a bare list with no
-    `metadata` block, so there it is the start of the first entry's `description`. It says how many of how many entries
-    are returned and how to get the rest: for a JSON answer whose request is whole as the compact text,
+    the two). The note is the `answer-truncated` warning, a line of the compact text's header and a warning of the
+    `metadata` block of the JSON (`{"metadata": ..., "parameters": [...]}`, GH-4890). It says how many of how many
+    entries are returned and how to get the rest: for a JSON answer whose request is whole as the compact text,
     `format=compact`; else narrowing with `parameter`, or `unit_type` where the request (`unit_type`) has none. Where
     not even the first entry fits with its note it is kept and the note says the answer is still over the budget, with
     the counts.
 
-    The measure is what a client receives: `{"result": [...]}` for the JSON as the structured content has it, or
-    `{"result": text}` for the compact text, the note in it (`_size_in`, `structured_size`). `warnings` are those of the
-    request (`recorded_warnings()`), which the text carries as header lines.
+    The measure is what a client receives: `{"result": answer}` for the JSON of the answer, the block included, as the
+    structured content has it, or `{"result": text}` for the compact text, the note in it (`_size_in`,
+    `structured_size`). `warnings` are those of the request (`recorded_warnings()`); `parameter`, `unit_type` and
+    `limit` are what the block says it was asked.
 
-    Returns the entries and the warnings to write: the compact text writes both, the JSON the entries alone.
+    Returns the entries and the warnings to write, the note among them.
     """
     from wetterdienst.io.compact import glossary_text  # noqa: PLC0415
 
     total = len(entries)
-    noted_warnings: list[Mapping[str, Any]] = list(warnings)
 
     def measured(cut: Sequence[Any], extra: Sequence[Mapping[str, Any]]) -> int:
         if fmt == "compact":
             return structured_size(COMPACT_MEDIA_TYPE, glossary_text(cut, [*warnings, *extra]), {})
-        return len(json.dumps(list(cut), separators=(",", ":"), ensure_ascii=False)) + _RESULT_WRAPPER
+        answer = glossary_answer(
+            cut, parameter=parameter, unit_type=unit_type, limit=limit, warnings=[*warnings, *extra]
+        )
+        return len(json.dumps(answer, separators=(",", ":"), ensure_ascii=False)) + _RESULT_WRAPPER
 
     size = measured(entries, [])
     if size <= ANSWER_BUDGET or not entries:
-        return list(entries), noted_warnings
+        return list(entries), list(warnings)
     compact_fits = fmt == "json" and (
         structured_size(COMPACT_MEDIA_TYPE, glossary_text(entries, warnings), {}) <= ANSWER_BUDGET
     )
@@ -1898,8 +1912,7 @@ def fit_glossary(
             shown=count, total=total, honest=honest, compact_fits=compact_fits, unit_type_given=unit_type is not None
         )
         extra = [ResponseWarning(code=ANSWER_TRUNCATED, message=note)]
-        kept = list(entries[:count]) if fmt == "compact" else _noted_glossary(entries[:count], note)
-        made[count] = (kept, [*warnings, *extra] if fmt == "compact" else noted_warnings, measured(kept, extra))
+        made[count] = (list(entries[:count]), [*warnings, *extra], measured(entries[:count], extra))
         return made[count]
 
     def fits(count: int) -> bool:

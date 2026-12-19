@@ -174,7 +174,9 @@ def test_the_number_of_parameters_of_a_network_is_what_the_coverage_of_it_lists(
     observation = next(n for n in providers["dwd"]["networks"] if n["network"] == "observation")
     metadata = Wetterdienst.resolve("dwd", "observation").metadata
     # the quality flags are no parameters: the counts are those of the iteration, as `/api/coverage` lists them
-    listed_by_coverage = client.get("/api/coverage", params={"provider": "dwd", "network": "observation"}).json()
+    listed_by_coverage = client.get("/api/coverage", params={"provider": "dwd", "network": "observation"}).json()[
+        "resolutions"
+    ]
     in_coverage = {
         (resolution, dataset): len(body["parameters"])
         for resolution, datasets in listed_by_coverage.items()
@@ -381,7 +383,7 @@ def test_the_coverage_of_a_network_has_the_full_extent_of_each_dataset(client: T
     providers = client.get("/api/providers", params={"provider": "dwd"}).json()["providers"][0]["networks"]
     network = next(n for n in providers if n["network"] == "mosmix")["extent"]
 
-    coverage = client.get("/api/coverage", params={"provider": "dwd", "network": "mosmix"}).json()
+    coverage = client.get("/api/coverage", params={"provider": "dwd", "network": "mosmix"}).json()["resolutions"]
 
     for resolution in coverage.values():
         for name, dataset in resolution["datasets"].items():
@@ -401,7 +403,7 @@ def test_the_command_line_says_where_the_stations_are(client: TestClient) -> Non
 
     result = CliRunner().invoke(cli, ["coverage", "--provider=dwd", "--network=dmo"])
     assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout)["hourly"]["datasets"]["icon_eu"]["extent"]["scope"] == "regional"
+    assert json.loads(result.stdout)["resolutions"]["hourly"]["datasets"]["icon_eu"]["extent"]["scope"] == "regional"
 
 
 def test_the_mcp_tool_has_the_extent() -> None:
@@ -426,7 +428,7 @@ def test_the_mcp_tool_has_the_extent() -> None:
 
 def test_a_dataset_narrower_than_its_network_has_an_extent_of_its_own(client: TestClient) -> None:
     """`dwd/dmo` is global and its `icon_eu` dataset is Europe's; the others of the network have the network's."""
-    coverage = client.get("/api/coverage", params={"provider": "dwd", "network": "dmo"}).json()
+    coverage = client.get("/api/coverage", params={"provider": "dwd", "network": "dmo"}).json()["resolutions"]
     network = next(
         n
         for n in client.get("/api/providers", params={"provider": "dwd"}).json()["providers"][0]["networks"]
@@ -446,7 +448,7 @@ def test_a_dataset_narrower_than_its_network_has_an_extent_of_its_own(client: Te
 
 def test_the_coverage_of_a_dataset_says_where_it_is_narrower_than_its_network(client: TestClient) -> None:
     """`/api/coverage` of a network gives each dataset its own extent where it has one, else its network's."""
-    coverage = client.get("/api/coverage", params={"provider": "dwd", "network": "dmo"}).json()
+    coverage = client.get("/api/coverage", params={"provider": "dwd", "network": "dmo"}).json()["resolutions"]
 
     assert coverage["hourly"]["datasets"]["icon_eu"]["extent"]["bbox"] == [-13, 13, 50, 71]
     assert coverage["hourly"]["datasets"]["icon_eu"]["extent"]["scope"] == "regional"
@@ -455,7 +457,7 @@ def test_the_coverage_of_a_dataset_says_where_it_is_narrower_than_its_network(cl
 
 def test_the_coverage_of_the_snow_forecast_is_the_alps_and_the_rest_of_mosmix_the_world(client: TestClient) -> None:
     """GH-4111: MOSMIX-SNOW lists Bavarian stations, `small` and `large` the world's; `providers` has the network's."""
-    coverage = client.get("/api/coverage", params={"provider": "dwd", "network": "mosmix"}).json()
+    coverage = client.get("/api/coverage", params={"provider": "dwd", "network": "mosmix"}).json()["resolutions"]
     datasets = coverage["hourly"]["datasets"]
 
     assert datasets["snow"]["extent"] == {
@@ -486,7 +488,7 @@ def test_the_mcp_coverage_tool_has_the_extent_of_each_dataset_of_one_network() -
         async with Client(build_mcp_server(restapi.app)) as client:
             return (await client.call_tool("coverage", {**arguments, "format": "json"})).structured_content["result"]
 
-    one = asyncio.run(call({"provider": "dwd", "network": "dmo"}))
+    one = asyncio.run(call({"provider": "dwd", "network": "dmo"}))["resolutions"]
     assert one["hourly"]["datasets"]["icon"]["extent"]["scope"] == "global"
     assert one["hourly"]["datasets"]["icon_eu"]["extent"]["scope"] == "regional"
 

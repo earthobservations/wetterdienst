@@ -315,6 +315,8 @@ class RowsOverLimitError(RequestError):
     station reads can take them back. `rows` is how many were chosen so far, `maximum` the limit.
     """
 
+    code = "rows-over-limit"
+
     def __init__(self, rows: int, maximum: int) -> None:
         """Name the rows chosen so far and the limit."""
         self.rows = rows

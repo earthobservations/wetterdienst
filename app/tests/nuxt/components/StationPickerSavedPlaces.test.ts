@@ -58,6 +58,7 @@ const babelsberg = { kind: 'town' as const, name: 'Babelsberg', region: 'Branden
 
 beforeEach(() => {
   clearNuxtState('saved-places')
+  clearNuxtState('saved-places-hosts')
   requests.length = 0
   nearest = [potsdam]
   byId = {}
@@ -112,11 +113,6 @@ async function choose(wrapper: VueWrapper, name: string) {
   items().find(entry => entry.textContent?.includes(name))!.click()
   // the menu closes as an entry is chosen: the next choice opens it again
   await vi.waitFor(() => expect(items()).toHaveLength(0))
-}
-async function save(wrapper: VueWrapper, label: string) {
-  await dropdown(wrapper).trigger('keydown', { key: 'Enter' })
-  await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
-  items().find(entry => entry.textContent?.includes(label))!.click()
 }
 
 describe('the dropdown in the picker', () => {
@@ -262,42 +258,19 @@ describe('a town, or a station of another network', () => {
   })
 })
 
-describe('saving what the picker shows', () => {
-  it('offers the station picked, as a station of the picker\'s network, and saves it', async () => {
-    const { wrapper, list } = await mountPage({ selected: [potsdam] })
-    await save(wrapper, 'Save Potsdam')
-    await vi.waitFor(() => expect(list.places.value).toHaveLength(1))
-    expect(list.places.value[0]).toMatchObject({ kind: 'station', name: 'Potsdam', region: 'Brandenburg', latitude: 52.38, longitude: 13.06, station: { provider: 'dwd', network: 'observation', id: '03987' } })
-    expect(result(wrapper)).toBe('')
-    expect(wrapper.find('[data-testid="saved-places-status"]').text()).toBe('Saved: Potsdam.')
-  })
-
-  it('offers every station picked where the picker takes several', async () => {
-    const { wrapper } = await mountPage({ multiple: true, selected: [berlin, potsdam] })
-    await dropdown(wrapper).trigger('keydown', { key: 'Enter' })
-    await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
-    const labels = items().map(entry => entry.textContent?.trim())
-    expect(labels.filter(label => label?.startsWith('Save '))).toEqual(['Save Berlin-Tempelhof', 'Save Potsdam'])
-  })
-
-  it('offers the town the page shows, saved as a town', async () => {
-    const { wrapper, list } = await mountPage({ places: true, place: { name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.76104, longitude: 11.55961 } })
-    await save(wrapper, 'Save Bad Tölz')
-    await vi.waitFor(() => expect(list.places.value).toHaveLength(1))
-    // the position as a link keeps it, to four decimals
-    expect(list.places.value[0]).toMatchObject({ kind: 'town', name: 'Bad Tölz', latitude: 47.761, longitude: 11.5596 })
-  })
-
-  it('offers no station where the picker is told no network: a station of no network is none', async () => {
-    const { wrapper } = await mountPage({ network: undefined, selected: [potsdam] })
+describe('what the picker no longer does (GH-4793)', () => {
+  it('offers nothing to save in the dropdown: a place is kept with the page\'s own Save control', async () => {
+    const { wrapper } = await mountPage({ selected: [potsdam] }, [savedStation(berlin)])
     await dropdown(wrapper).trigger('keydown', { key: 'Enter' })
     await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
     expect(items().some(entry => entry.textContent?.startsWith('Save '))).toBe(false)
+    expect(wrapper.find('[data-testid="save-place"]').exists()).toBe(false)
   })
 
-  it('shares the list with the other picker on the page', async () => {
-    const { wrapper } = await mountPage({ selected: [potsdam] })
-    await save(wrapper, 'Save Potsdam')
+  it('is not shown a dropdown while nothing is saved, and has it as soon as a place is, in every picker of the page', async () => {
+    const { wrapper, list } = await mountPage({ selected: [potsdam] })
+    expect(dropdown(wrapper).exists()).toBe(false)
+    list.save(savedStation(potsdam))
     await vi.waitFor(() => expect(dropdown(wrapper).text()).toBe('Saved places (1)'))
     const second = await mountPage({ tool: 'forecast' })
     expect(dropdown(second.wrapper).text()).toBe('Saved places (1)')
@@ -362,21 +335,5 @@ describe('the name a place has in the page\'s link', () => {
     await choose(wrapper, 'My town')
     await vi.waitFor(() => expect(places).toHaveLength(1))
     expect(places[0]).toMatchObject({ name: 'Babelsberg' })
-  })
-
-  it('is the same place as an entry that was renamed: the town the page shows is not offered to be saved again', async () => {
-    const renamed = { ...babelsberg, name: 'My town', origin: 'Babelsberg' }
-    const { wrapper } = await mountPage({ places: true, place: { name: 'Babelsberg', region: 'Brandenburg', latitude: 52.39, longitude: 13.09 } }, [renamed])
-    await dropdown(wrapper).trigger('keydown', { key: 'Enter' })
-    await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
-    expect(items().some(entry => entry.textContent?.startsWith('Save '))).toBe(false)
-  })
-
-  it('is kept with a saved place as its own name', async () => {
-    const { wrapper, list } = await mountPage({ selected: [potsdam] })
-    await save(wrapper, 'Save Potsdam')
-    await vi.waitFor(() => expect(list.places.value).toHaveLength(1))
-    list.rename(list.places.value[0]!.id, 'Work')
-    expect(list.places.value[0]).toMatchObject({ name: 'Work', origin: 'Potsdam' })
   })
 })

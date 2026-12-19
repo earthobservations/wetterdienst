@@ -66,10 +66,12 @@ _DATE_TIME = "GH-4892, decided on 2026-12-18 before 1.0: every timestamp member 
 _AGGREGATION_MEMBERS = "GH-4894, decided on 2026-12-18 before 1.0: `quantile`, `median` and `std` join the `aggregation` enum before it is closed at 1.0.0, so that the closed enum is complete; no parameter has one yet"
 _UNIT_TYPE = "GH-4893, decided on 2026-12-18 before 1.0: `quantity` of a parameter in the `metadata` block is `unit_type`, as `coverage` and `glossary` name it, and `unit` is the unit's name with `unit_symbol` beside it"
 _SERIES_DATES = "GH-4892, decided on 2026-12-18 before 1.0: the dates of a series searched are `first_timestamp` and `last_timestamp` in `values` and in `statistics` alike, one name pair"
-_CHANGED_ALTERNATIVE = "a consequence of the accepted changes of the member it contains (a `date-time`, the name of a member): a schema that changed inside is another alternative to the differ, one gone and one added, with nothing else different"
+_CHANGED_ALTERNATIVE = "a consequence of the accepted changes of the member it contains (a `date-time`, the name of a member, and for a GeoJSON collection the `type` and `features` at its top where a `data` member held them, GH-4891): a schema that changed inside is another alternative to the differ, one gone and one added, with nothing else different"
+_GLOSSARY_ENVELOPE = "GH-4890, decided on 2026-12-18 before 1.0: the glossary answers the envelope of every data answer, a `metadata` block and `parameters`, no longer the bare list; a **Breaking** entry of the changelog"
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
 ACCEPTED_BREAKS: dict[str, str] = {
+    "GET /api/v1/glossary 200 application/json: type changed from array to object": _GLOSSARY_ENVELOPE,
     "GET /api/v1/history 200 application/json.histories[].device[].valid_from: format changed from none to date-time": _DATE_TIME,
     "GET /api/v1/history 200 application/json.histories[].device[].valid_to: format changed from none to date-time": _DATE_TIME,
     "GET /api/v1/history 200 application/json.histories[].geography[].valid_from: format changed from none to date-time": _DATE_TIME,
@@ -124,8 +126,6 @@ ACCEPTED_BREAKS: dict[str, str] = {
     "GET /api/v1/statistics 200 application/json.metadata.search.window.start: format changed from none to date-time": _DATE_TIME,
     "GET /api/v1/statistics 200 application/json.series[].first_timestamp: format changed from none to date-time": _DATE_TIME,
     "GET /api/v1/statistics 200 application/json.series[].last_timestamp: format changed from none to date-time": _DATE_TIME,
-    'GET /api/v1/coverage 200 application/json{}.datasets{}.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
-    'GET /api/v1/glossary 200 application/json[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
     'GET /api/v1/history 200 application/json.metadata.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
     'GET /api/v1/issues 200 application/json.metadata.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
     'GET /api/v1/kostra 200 application/json.metadata.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,

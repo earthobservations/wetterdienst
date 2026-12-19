@@ -2,7 +2,7 @@ import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { clearNuxtData, useRouter } from '#imports'
+import { clearNuxtData, clearNuxtState, useRouter } from '#imports'
 import CompareSide from '~/components/CompareSide.vue'
 import ComparePage from '~/pages/compare.vue'
 import { COMPARE_MEASURES } from '~/utils/compare-measures'
@@ -182,6 +182,24 @@ describe('a place', () => {
     expect(zugspitze).not.toBeCloseTo(munich, 0)
     expect(place.find('[role="status"]').text()).toBe(`Bad Tölz: station Zugspitze (05792), ${formatDistance(zugspitze, 'en')} away.`)
     expect(byId(wrapper, 'compare-honesty').text()).toContain(`B: Bad Tölz, represented by the station Zugspitze (05792), ${formatDistance(zugspitze, 'en')} away`)
+  })
+})
+
+describe('the Save control of a side (GH-4793)', () => {
+  it('is beside the station of a side, and beside the place where the side has one: the place is what is kept', async () => {
+    clearNuxtState('saved-places')
+    const wrapper = await mountCompare('?side=dwd/observation/01975')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-side-a').find('[data-testid="save-place"]').exists()).toBe(true))
+    const a = byId(wrapper, 'compare-side-a')
+    expect(a.find('[data-testid="save-place"]').attributes('aria-label')).toMatch(/^Save place: /)
+    await a.find('[data-testid="save-place"]').trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'station', station: { provider: 'dwd', network: 'observation', id: '01975' } })
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)).toHaveLength(2))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await shown(wrapper)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').find('[data-testid="save-place"]').exists()).toBe(true))
+    await byId(wrapper, 'compare-place-b').find('[data-testid="save-place"]').trigger('click')
+    expect(useSavedPlaces().places.value[1]).toMatchObject({ kind: 'town', name: 'Bad Tölz' })
   })
 })
 

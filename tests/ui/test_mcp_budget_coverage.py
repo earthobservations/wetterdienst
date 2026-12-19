@@ -6,9 +6,9 @@
 are far over what a client takes: dwd/phenology 139,000 characters, dwd/observation 89,000, noaa/ghcn 59,000. The tool
 answers, each step only where the one before is still over the budget: the answer as it is; the `description` of every
 parameter null; whole datasets in the order of the network, the note naming those left out; the first of the parameters
-of a dataset that alone is over the budget. The shape is that of the REST answer, so the note is in the `description`
-of its first resolution (it has no `metadata` block, and its schema takes no other key). The REST API, the command line
-and the library answer all of it.
+of a dataset that alone is over the budget. The shape is that of the REST answer, `{"metadata": ..., "resolutions":
+...}` (GH-4890), so the note is the `answer-truncated` warning of its block, as for every other tool. The REST API, the
+command line and the library answer all of it.
 
 Offline: the metadata of the providers is the library's own, so the networks are the real ones.
 """
@@ -30,13 +30,14 @@ from wetterdienst.ui.budget import (
     _coverage_note,
     _datasets_of,
     _first_datasets,
-    _noted_coverage,
     _too_big_alone,
     _without_descriptions,
     coverage_size,
     fit_coverage,
+    json_coverage_measure,
 )
 from wetterdienst.ui.core import resolve_network
+from wetterdienst.util.response_warnings import ANSWER_TRUNCATED
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
@@ -81,11 +82,24 @@ def _shape(coverage: dict[str, Any]) -> Any:  # noqa: ANN401
     }
 
 
-def _note_of(coverage: dict[str, Any]) -> str:
-    """Read the note out of the first resolution's `description`, where the answer carries it."""
-    description = coverage[next(iter(coverage))]["description"]
-    assert description.startswith("The answer was cut to stay within 40,000 characters: ")
-    return description.split("\n\n")[0]
+def _note_of(answer: dict[str, Any]) -> str:
+    """Read the note out of the `answer-truncated` warning of the block, where the answer carries it."""
+    [note] = [w["message"] for w in answer["metadata"]["warnings"] if w["code"] == ANSWER_TRUNCATED]
+    assert note.startswith("The answer was cut to stay within 40,000 characters: ")
+    return note
+
+
+def _measure(selection: dict[str, str]) -> Any:  # noqa: ANN401
+    """Give the measure of the JSON answer of the network a selection names, as the route holds it."""
+    return json_coverage_measure(selection["provider"], selection["network"])
+
+
+def _the_same_but_for_the_time(left: dict[str, Any], right: dict[str, Any]) -> bool:
+    """Tell whether two answers are the same but for the time each was made."""
+    return {**left, "metadata": {**left["metadata"], "retrieved_at": ""}} == {
+        **right,
+        "metadata": {**right["metadata"], "retrieved_at": ""},
+    }
 
 
 def _descriptions(coverage: dict[str, Any]) -> list[str | None]:
@@ -114,9 +128,10 @@ def test_an_answer_within_the_budget_is_the_rest_answer(selection: dict[str, str
     rest = _rest_client().get("/api/coverage", params=selection)
 
     assert tool.status_code == 200
-    assert tool.text == rest.text
+    assert _the_same_but_for_the_time(tool.json(), rest.json())
+    assert tool.json()["metadata"]["warnings"] == []
     assert len(tool.text) <= ANSWER_BUDGET
-    assert any(description is not None for description in _descriptions(tool.json()))
+    assert any(description is not None for description in _descriptions(tool.json()["resolutions"]))
 
 
 # --- step 2: the description of each parameter is left out --------------------------------------------------------
@@ -134,8 +149,9 @@ def test_the_descriptions_of_the_parameters_are_left_out_first(selection: dict[s
     response = _tool_client().get("/api/coverage", params=selection)
 
     assert response.status_code == 200
-    cut = response.json()
-    assert coverage_size(cut) <= ANSWER_BUDGET
+    answer = response.json()
+    cut = answer["resolutions"]
+    assert coverage_size(answer) <= ANSWER_BUDGET
     # the shape and every name, unit and aggregation as they were; the descriptions are null, the datasets all there
     assert _shape(cut) == _shape(whole)
     assert _datasets(cut) == _datasets(whole)
@@ -148,10 +164,10 @@ def test_the_descriptions_of_the_parameters_are_left_out_first(selection: dict[s
         for name, dataset in body["datasets"].items():
             assert cut[resolution]["datasets"][name]["description"] == dataset["description"]
             assert cut[resolution]["datasets"][name]["extent"] == dataset["extent"]
-    note = _note_of(cut)
+    note = _note_of(answer)
     assert "the `description` of each parameter is left out (null)" in note
     assert "left out are" not in note
-    big = [f"{r}/{n}" for r, n in _too_big_alone(whole)]
+    big = [f"{r}/{n}" for r, n in _too_big_alone(whole, _measure(selection))]
     if len(_datasets(whole)) == 1:
         assert "datasets=" not in note
     else:
@@ -171,11 +187,12 @@ def test_a_single_dataset_over_the_budget_is_not_told_to_ask_for_itself() -> Non
     note = _note_of(first)
     assert "datasets=" not in note
     assert "resolutions=" not in note
-    parameters = len(first["daily"]["datasets"]["data"]["parameters"])
+    parameters = len(first["resolutions"]["daily"]["datasets"]["data"]["parameters"])
     assert f"the descriptions of its {parameters:,} parameters together are more than that" in note
     assert "`glossary` says what a parameter means." in note
     # the loop the note would have started: the same answer again, with the same note
-    assert again == first
+    assert again["resolutions"] == first["resolutions"]
+    assert _note_of(again) == note
 
 
 # --- step 3: whole datasets, in order ----------------------------------------------------------------------------
@@ -189,8 +206,9 @@ def test_whole_datasets_are_kept_in_order_and_the_note_names_the_rest(selection:
     whole = _discover(**selection)
     response = _tool_client().get("/api/coverage", params=selection)
 
-    cut = response.json()
-    assert coverage_size(cut) <= ANSWER_BUDGET
+    answer = response.json()
+    cut = answer["resolutions"]
+    assert coverage_size(answer) <= ANSWER_BUDGET
     # every resolution is there, as the network has them
     assert list(cut) == list(whole)
     kept = _datasets(cut)
@@ -203,7 +221,7 @@ def test_whole_datasets_are_kept_in_order_and_the_note_names_the_rest(selection:
             assert [p["name"] for p in dataset["parameters"]] == [
                 p["name"] for p in whole[resolution]["datasets"][name]["parameters"]
             ]
-    note = _note_of(cut)
+    note = _note_of(answer)
     left = everything[len(kept) :]
     is_are = "is" if len(kept) == 1 else "are"
     assert (
@@ -216,28 +234,28 @@ def test_whole_datasets_are_kept_in_order_and_the_note_names_the_rest(selection:
     # as many datasets as fit are kept: one more, with its own (shorter) note, is over the budget
     lean = _without_descriptions(whole)
     pairs = _datasets_of(lean)
-    one_more = _noted_coverage(
+    one_more = _measure(selection)(
         _first_datasets(lean, pairs[: len(kept) + 1]),
-        _coverage_note(left=pairs[len(kept) + 1 :], total=len(pairs), big=_too_big_alone(whole)),
+        _coverage_note(left=pairs[len(kept) + 1 :], total=len(pairs), big=_too_big_alone(whole, _measure(selection))),
     )
-    assert coverage_size(one_more) > ANSWER_BUDGET
+    assert one_more > ANSWER_BUDGET
     # what the note says to do gives the dataset: in full where it fits, else as the note of that answer says
     resolution, name = left[0].split("/")
     detail = (
         _tool_client().get("/api/coverage", params={**selection, "resolutions": resolution, "datasets": name}).json()
     )
-    assert _datasets(detail) == [left[0]]
+    assert _datasets(detail["resolutions"]) == [left[0]]
     assert coverage_size(detail) <= ANSWER_BUDGET
-    if left[0] not in [f"{r}/{n}" for r, n in _too_big_alone(whole)]:
-        assert detail == _discover(**selection, resolutions=resolution, datasets=name)
+    if left[0] not in [f"{r}/{n}" for r, n in _too_big_alone(whole, _measure(selection))]:
+        assert detail["resolutions"] == _discover(**selection, resolutions=resolution, datasets=name)
 
 
-def test_the_size_counts_the_note() -> None:
-    """The budget holds for what is sent, the note in the description of the first resolution included."""
-    cut = _tool_client().get("/api/coverage", params=_params("dwd", "phenology")).json()
+def test_the_size_counts_the_block_and_the_note() -> None:
+    """The budget holds for what is sent, the `metadata` block and the note, a warning of it, included."""
+    answer = _tool_client().get("/api/coverage", params=_params("dwd", "phenology")).json()
 
-    assert ANSWER_BUDGET - 3_000 < coverage_size(cut) <= ANSWER_BUDGET
-    assert _note_of(cut) in cut[next(iter(cut))]["description"]
+    assert ANSWER_BUDGET - 3_000 < coverage_size(answer) <= ANSWER_BUDGET
+    assert _note_of(answer)
 
 
 # --- step 4: the parameters of one dataset --------------------------------------------------------------------------
@@ -307,6 +325,7 @@ def test_the_tool_cuts_the_parameters_of_a_huge_dataset(monkeypatch: pytest.Monk
 
     assert not result.is_error, result.content
     assert len(json.dumps(result.structured_content, separators=(",", ":"), ensure_ascii=False)) <= ANSWER_BUDGET
+    assert _note_of(result.structured_content["result"])
 
 
 def test_a_dataset_that_cannot_be_cut_to_the_budget_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -340,8 +359,7 @@ def test_what_a_client_receives_of_coverage_is_within_the_budget(selection: dict
     assert not result.is_error, result.content
     assert len(json.dumps(result.structured_content, separators=(",", ":"), ensure_ascii=False)) <= ANSWER_BUDGET
     assert result.structured_content == json.loads(result.content[0].text)
-    cut = result.structured_content["result"]
-    assert "answer was cut" in cut[next(iter(cut))]["description"]
+    assert "answer was cut" in _note_of(result.structured_content["result"])
 
 
 @pytest.mark.parametrize(
@@ -362,7 +380,8 @@ def test_the_rest_api_answers_all_of_coverage(monkeypatch: pytest.MonkeyPatch, s
     assert len(response.text) > ANSWER_BUDGET
     assert "x-wetterdienst-truncated" not in response.headers
     assert "answer was cut" not in response.text
-    assert response.json() == _discover(**selection)
+    assert response.json()["metadata"]["warnings"] == []
+    assert response.json()["resolutions"] == _discover(**selection)
 
 
 def test_python_answers_all_of_coverage() -> None:

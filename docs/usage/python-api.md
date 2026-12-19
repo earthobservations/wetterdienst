@@ -899,7 +899,10 @@ What a request answers is a result, and the results are what a caller reads:
   `to_csv`, `to_ndjson`, `to_format`, `to_target`, `to_plot` and `to_image`; the history one has `to_dict`, `to_json`,
   `to_compact` and `to_format`, which has JSON and the compact text and no other format. `StationsResult`, `ValuesResult`,
   `InterpolatedValuesResult` and `SummarizedValuesResult` have `to_compact` besides, the [compact format](compact.md).
-  They are documented below.
+  `to_ogc_feature_collection` returns one GeoJSON `FeatureCollection`, `{"type": "FeatureCollection", "features": [...]}`
+  (with `with_metadata=True`, `"metadata"` between the two), and `to_geojson` writes it, as `alerts` and `storm_cells`
+  do; the id of a station is `station_id` in the `properties` of a feature, as in the JSON and the frames. They are
+  documented below.
 - **`FormattableResult` is what all of them can do**: a `typing.Protocol` of `to_dict`, `to_json` and `to_format`,
   importable from `wetterdienst.model.result`. The five results satisfy it, and so does the alerts result of
   `dwd/alerts`, without inheriting from it, so a function that writes whatever a request answered annotates its
@@ -969,9 +972,14 @@ tables](compact.md#providers)). `Request.discover()`, which is `coverage`, retur
 `to_dict` and `to_ogc_feature_collection` return dictionaries typed as `StationsDict`, `ValuesDict`,
 `InterpolatedValuesDict`, `SummarizedValuesDict` and `HistoryDict`, and the `...OgcFeatureCollection` of each, which
 are importable from `wetterdienst.model.result` to annotate a function that takes or returns one. The block that
-`with_metadata` adds is a `ResultMetadata`: the `provider`, the `producer`, the `processing_note` and `data_updated_at`, the date the source
-states for the data (UTC, `null` where it states none, for a list of stations and for a history; a result cut down by
-`filtered_by_date` or `filtered_by_sql` keeps it, and has none where no row is left). `to_target` writes to a file or a
+`with_metadata` adds is a `ResultMetadata`: the `metadata` block of the REST API for the same request
+([Response metadata](restapi.md#response-metadata)), with the `provider`, the `producer`, the `processing_note`, `data_updated_at`
+(the date the source states for the data, UTC, `null` where it states none, for a list of stations and for a history; a result
+cut down by `filtered_by_date` or `filtered_by_sql` keeps it, and has none where no row is left), the `request`, the
+`counts`, the `crs`, the `warnings`, the `parameters` and the `quality` legend; only the `retrieved_at` of each call differs
+from what REST writes. A result of a request that `Wetterdienst` does not name has no provider and network to describe and
+raises an `ExportRefusedError` for `with_metadata`. `ProviderMetadata` is the small block of the provider, the producer, the date
+and the note that the alerts, storm cells and KOSTRA results write. `to_target` writes to a file or a
 database, see [Export](#export).
 
 #### To Dict
@@ -1134,7 +1142,7 @@ for the options, the twelve rules of the completeness and the answer. The reader
 its values arrive and lets its rows go, so that what is held is the groups; `ValuesResult.statistics(...)` does the same
 to a result you hold, by the same function. They return a `StatisticsResult`: `df` is one row per group with the identity
 of its series in front, `series` the report of each series with the statistics over its groups (`over_groups`), and
-`to_dict()`, `to_json()`, `to_csv()` and `to_ndjson()` write the answer as the REST API does, without its `metadata` block, and
+`to_dict()`, `to_json()`, `to_csv()` and `to_ndjson()` write the answer as the REST API does, `to_dict(with_metadata=True)` and `to_json(with_metadata=True)` with its `metadata` block, and
 `to_compact()` writes it as [the compact text](compact.md#statistics) (the header with the provider, the licence, the options and
 the warnings recorded since the request began, a table of groups for each parameter, the series and `over_groups`; about half
 the characters of the JSON), for the stations of a request that the registry of `Wetterdienst` names.

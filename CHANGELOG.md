@@ -18,6 +18,16 @@ Types of changes:
 
 ### Added
 
+- A problem has a `code` member that names the kind of failure within its `type`
+  (`reversed-time-interval`, `invalid-parameter`, `network-required`, ...), the same on REST,
+  in the text of an MCP tool error (`... (code: network-required)`) and on the exception
+  (`error.code`); a kind that names itself in its `type` has none. The codes are listed in
+  the restapi page beside the problem types. A client may branch on `code`; a new one is an
+  addition (GH-4897)
+- Every result has `warnings`, the list of `{"code", "message"}` that the call told (an unknown
+  station id, a file skipped, a window left out), so a Python caller reads what REST puts in
+  `metadata.warnings` without a log handler; `StatisticsResult` and `HistoryResult` have it too,
+  and `StatisticsResult.to_dict`, `to_json` take `with_metadata` (GH-4895)
 - `nws/observation` now lists the stations of the Marshall Islands (`PKMJ`, `PKMR`, `PKWA`),
   Micronesia (`PTKK`, `PTPN`, `PTSA`, `PTYA`, `PTTP`, `TT02`) and Palau (`PTRO`, `PTKR`), which the
   NWS serves and MADIS files under `MH`, `KA`, `FM` and `PW`: asking for them by id was
@@ -39,6 +49,29 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: `to_dict(with_metadata=True)`, `to_json` and `to_ogc_feature_collection` of a
+  result write the `metadata` block of the REST API for the same request (`request`, `counts`,
+  `crs`, `warnings`, `parameters`, `quality`, ...), no longer the four members `provider`,
+  `producer`, `data_updated_at` and `processing_note`; they are in it under the same names, so
+  read them by name and not by position. `ResultMetadata` is the new block, `ProviderMetadata`
+  the small one that the alerts, storm cells and KOSTRA results keep. A result of a request that
+  the registry does not name raises `ExportRefusedError` for `with_metadata` (GH-4895)
+- **Breaking**: `coverage` and `glossary` answer in the envelope of every other data answer, with a
+  `metadata` block (versions, time, producer, what was asked, counts, `warnings`): `{"metadata":
+  {...}, "resolutions": {...}}` for `coverage` (`GET /api/coverage`, `wetterdienst coverage`, the
+  MCP tool with `format=json`) and `{"metadata": {...}, "parameters": [...]}` for `glossary`, where
+  they were the object keyed by resolution and the bare list. Read the resolutions from
+  `resolutions` and the entries from `parameters`; a tool's `answer-truncated` note (the start of
+  the first `description` before) and the `deprecated-parameter` of a renamed name (a header only
+  before) are in `metadata.warnings`. `TimeseriesRequest.discover()` and `get_glossary()` are
+  unchanged (GH-4890)
+- **Breaking**: `format=geojson` is one `FeatureCollection` everywhere, as `alerts` and
+  `storm_cells` already had it: `{"type": "FeatureCollection", "metadata": {...}, "features":
+  [...]}`. `stations`, `values`, `interpolate` and `summarize` (REST, MCP, `--format=geojson`)
+  answered `{"metadata": ..., "data": {"type": ..., "features": ...}}` with no `type` at the top, so
+  QGIS, geopandas and Leaflet refused the output; `to_ogc_feature_collection()` and
+  `to_geojson()` returned `{"data": {...}}`. Read `features` from the top level (no `data`); a
+  feature's `properties.id` is `properties.station_id` as in JSON and CSV (GH-4891)
 - **Breaking**: `unit` is the unit's name (`degree_celsius`, as `unit_targets` takes it and
   `glossary` gives it) in every answer, with `unit_symbol` (`°C`) beside it: in
   `metadata.parameters` of `with_metadata` (JSON and the compact `parameters` table), in the series
@@ -81,6 +114,20 @@ Types of changes:
   no time of day is now not read, and one `unreadable-timestamp` warning counts them. A file in
   which more than half of the rows, or of the last thousand, are such is a 502, as a changed format must not read as a
   station without data (GH-4859)
+- The compatibility page said a reading is what the provider published and left out what the
+  plausibility checks do. It now states that a value a `hard` check rejects is null with
+  `rejected:<check>,raw:<number>`, which checks are `hard` by default, that a provider that
+  restructures is followed in a minor release with a Breaking entry, that station ids are the
+  provider's own, and what `fsspec_client_kwargs` promises (GH-4898)
+- The download cache no longer fails a server that runs for weeks. A metadata file that is empty
+  or cut short (a crash or a power loss can leave one) failed every download of its TTL, in every
+  process, until it was deleted: it is read as empty now, one warning says so, and the next save
+  replaces it. Expired files were swept once per process, so a name that changes with every run
+  (MOSMIX and DMO runs, alerts, KONRAD3D, KNMI) was kept until a restart: a directory is swept
+  again after its TTL or an hour. A volume that cannot take the body of a download (full, over its
+  quota or a size limit, read-only) failed a request the server had answered with a bare `OSError`:
+  the file is read without the cache, one warning says so, and the directory is tried again after a
+  minute (GH-4855)
 - `wsv/pegel` read the 10 days Pegelonline serves by default, so a window of days 11 to 31 back
   and a gauge silent for 10 days had no values although the descriptions promise 31. The reader now
   asks for the days the window reaches back (`start=P<n>D`, 31 at most; no window: 31), so a

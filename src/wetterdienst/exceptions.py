@@ -21,7 +21,7 @@ it still does.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -34,7 +34,14 @@ class WetterdienstError(Exception):
     Not raised itself. An error the library did not name -- a defect, a failure of a library
     underneath that is not mapped to one of these -- is not a `WetterdienstError`, and the REST API
     answers one that is a subclass of this and of none of the below with a 500, the server's error.
+
+    `code` names the kind of an error, the same on every surface (`invalid-parameter`, `reversed-time-interval`,
+    `location-out-of-range`): a class has its own, so that one that is added to the hierarchy has to name its kind, and
+    the REST API, the MCP tools and the problem a caller stores say it as `code` (GH-4897). It is promised as a name is:
+    a code is never reused for another kind, and a class that is split keeps its code on the part that is still it.
     """
+
+    code: ClassVar[str] = "wetterdienst-error"
 
 
 class RequestError(WetterdienstError, ValueError):
@@ -44,12 +51,16 @@ class RequestError(WetterdienstError, ValueError):
     the command line with a usage error, exit 2.
     """
 
+    code = "invalid-request"
+
 
 class NotFoundError(WetterdienstError, LookupError):
     """Raised when something the request names does not exist: a provider, a network, a station, an issue.
 
     A `LookupError`. The REST API answers it with a 404 and the command line with a usage error.
     """
+
+    code = "not-found"
 
 
 class ConfigurationError(WetterdienstError):
@@ -59,6 +70,8 @@ class ConfigurationError(WetterdienstError):
     process has to act. The REST API answers it with a 501 and does not repeat the message, which
     names a setting or a package of the server.
     """
+
+    code = "not-configured"
 
 
 class UpstreamError(WetterdienstError):
@@ -70,9 +83,13 @@ class UpstreamError(WetterdienstError):
     traceback.
     """
 
+    code = "upstream-error"
+
 
 class InvalidEnumerationError(RequestError):
     """Raised when an invalid enumeration is provided."""
+
+    code = "invalid-enumeration"
 
 
 class InvalidParameterError(RequestError):
@@ -86,35 +103,51 @@ class InvalidParameterError(RequestError):
     `on_unknown="warn"` would have gone on with something.
     """
 
+    code = "invalid-parameter"
+
     resolved: bool = False
 
 
 class NoParametersFoundError(RequestError):
     """Raised when no parameters are found."""
 
+    code = "no-parameters-found"
+
 
 class NoPeriodsFoundError(RequestError):
     """Raised when none of the requested periods is published for the requested datasets."""
+
+    code = "no-periods-found"
 
 
 class MetaFileNotFoundError(UpstreamError, FileNotFoundError):
     """Raised when a meta file is not found."""
 
+    code = "meta-file-not-found"
+
 
 class MetaFileFormatError(UpstreamError, ValueError):
     """Raised when a meta file does not match the expected format."""
+
+    code = "meta-file-format"
 
 
 class ProductFileNotFoundError(UpstreamError, FileNotFoundError):
     """Raised when a product file is not found."""
 
+    code = "product-file-not-found"
+
 
 class StartDateEndDateError(RequestError):
     """Raised when the start date is after the end date."""
 
+    code = "invalid-start-end"
+
 
 class InvalidTimeIntervalError(RequestError):
     """Raised when an invalid time interval is provided."""
+
+    code = "invalid-time-interval"
 
 
 class ReversedTimeIntervalError(StartDateEndDateError):
@@ -126,12 +159,16 @@ class ReversedTimeIntervalError(StartDateEndDateError):
     request's message.
     """
 
+    code = "reversed-time-interval"
+
 
 class MissingTimeIntervalError(InvalidTimeIntervalError):
     """Raised when a computation that needs a window of time is given none.
 
     Told apart from its parent for the same reason as `ReversedTimeIntervalError`.
     """
+
+    code = "missing-time-interval"
 
 
 class DateRequiredError(MissingTimeIntervalError, StartDateEndDateError):
@@ -142,17 +179,25 @@ class DateRequiredError(MissingTimeIntervalError, StartDateEndDateError):
     still catches it.
     """
 
+    code = "date-required"
+
 
 class InvalidBoundingBoxError(RequestError):
     """Raised when a bounding box's borders are given the wrong way round."""
+
+    code = "invalid-bounding-box"
 
 
 class LocationOutOfRangeError(RequestError):
     """Raised when a location lies outside the range a computation covers."""
 
+    code = "location-out-of-range"
+
 
 class IssueNotFoundError(NotFoundError, IndexError):
     """Raised when a forecast run is asked for by an issue time the source does not list."""
+
+    code = "issue-not-found"
 
 
 class ProductOutOfSeasonError(IssueNotFoundError):
@@ -163,13 +208,19 @@ class ProductOutOfSeasonError(IssueNotFoundError):
     tell the season from an issue that does not exist catches this one.
     """
 
+    code = "product-out-of-season"
+
 
 class ProviderNotFoundError(NotFoundError):
     """Raised when a provider is not found in the provider list."""
 
+    code = "provider-not-found"
+
 
 class StationNotFoundError(NotFoundError):
     """Raised when a station is not found in the station list."""
+
+    code = "station-not-found"
 
 
 class StationLacksParametersError(RequestError):
@@ -185,6 +236,8 @@ class StationLacksParametersError(RequestError):
     `station_id` is the id asked for, `parameters` the requested ones as `resolution/dataset/parameter`
     (`resolution/dataset` where every parameter of the dataset was asked for).
     """
+
+    code = "station-lacks-parameters"
 
     def __init__(self, station_id: str, parameters: list[str]) -> None:
         """Keep the id and the parameters, and name them in the message."""
@@ -209,6 +262,8 @@ class UnknownRegionError(RequestError):
     `unknown` are the regions asked for that the list does not have, `known` the regions it has, as it writes them,
     and `hints` the closest of those to each region asked for, where any is close.
     """
+
+    code = "unknown-region"
 
     def __init__(
         self,
@@ -236,6 +291,8 @@ class NoRegionsError(UnknownRegionError):
     Told apart from `UnknownRegionError` for the reason it gives, which is not a misspelled region.
     """
 
+    code = "no-regions"
+
 
 def _rebuild_unknown_region(
     cls: type[UnknownRegionError],
@@ -251,9 +308,13 @@ def _rebuild_unknown_region(
 class ApiNotFoundError(NotFoundError):
     """Raised when an API is not found in the API list."""
 
+    code = "network-not-found"
+
 
 class MetadataNotFoundError(NotFoundError):
     """Raised when a resolution or dataset is asked about that the provider does not have."""
+
+    code = "metadata-not-found"
 
 
 class NoInternetError(UpstreamError, OSError):
@@ -276,6 +337,8 @@ class NoInternetError(UpstreamError, OSError):
     The REST API answers it with a 503, and the command line prints it as one line, exit 1.
     """
 
+    code = "no-internet"
+
 
 class DownloadError(UpstreamError):
     """Raised when a download failed, saying which file it was and why.
@@ -287,6 +350,8 @@ class DownloadError(UpstreamError):
     `url` is the address without its query, fragment or user information, which can carry a key or
     a password; it is what the message shows. Held in `args`, so the error pickles.
     """
+
+    code = "download-failed"
 
     def __init__(self, url: str, reason: str) -> None:
         """Initialize the error with the address that failed and why."""
@@ -314,6 +379,8 @@ class ProviderRateLimitError(DownloadError):
     `X-RateLimit-Reset`), a minute for a 429 that says none, None where a quota gives no wait.
     """
 
+    code = "provider-rate-limit"
+
     def __init__(self, url: str, reason: str, retry_after: int | None = None) -> None:
         """Keep the address, the sentence and the wait the provider asks for."""
         super().__init__(url, reason)
@@ -338,6 +405,8 @@ class StationListingIncompleteError(UpstreamError):
     `StationNotFoundError`: it is the provider's side that failed, and the same request can succeed once DWD has
     filled the directory again. Raised only where a station is not found and a directory was skipped.
     """
+
+    code = "station-listing-incomplete"
 
     def __init__(self, station_id: str, gaps: dict[str, str]) -> None:
         """Keep the id and the directories, and name them in the message."""
@@ -366,6 +435,8 @@ class RegionListingIncompleteError(StationListingIncompleteError):
     `regions` are the regions asked for that were not found (none where the list came back empty), `gaps` the
     directories the lookup went without, each with the reason; `station_id` is the text of the regions.
     """
+
+    code = "region-listing-incomplete"
 
     def __init__(self, regions: Sequence[str], gaps: dict[str, str]) -> None:
         """Keep the regions and the directories, and name them in the message."""
@@ -404,6 +475,8 @@ class MissingDependencyError(ConfigurationError, ImportError):
     `wetterdienst.util.extras.import_optional`.
     """
 
+    code = "missing-dependency"
+
 
 class UnsupportedDependencyError(MissingDependencyError):
     """Raised when an optional dependency is installed but is older than the release the feature needs.
@@ -412,6 +485,8 @@ class UnsupportedDependencyError(MissingDependencyError):
     names the release found and the oldest that is accepted.
     """
 
+    code = "unsupported-dependency"
+
 
 class BufrReaderMissingError(MissingDependencyError):
     """Raised when data published as BUFR is asked for and the reader to decode it is unavailable.
@@ -419,6 +494,8 @@ class BufrReaderMissingError(MissingDependencyError):
     The eccodes and pdbufr pair is one reader, so it is one dependency to the caller. Its own
     type, as its message names a compiled library as well as the extra.
     """
+
+    code = "bufr-reader-missing"
 
 
 class CredentialMissingError(ConfigurationError, ValueError):
@@ -430,6 +507,8 @@ class CredentialMissingError(ConfigurationError, ValueError):
     line user are that person and get it as it is, while the REST API and the MCP tools, whose
     callers administer nothing of the server, answer with a fixed sentence and log the message.
     """
+
+    code = "credential-missing"
 
 
 class CredentialRejectedError(ConfigurationError, PermissionError):
@@ -443,9 +522,13 @@ class CredentialRejectedError(ConfigurationError, PermissionError):
     API and the MCP tools answer with a fixed sentence (a 501, as for a missing credential) and log it.
     """
 
+    code = "credential-rejected"
+
 
 class NoStationsWithElevationError(RequestError):
     """Raised when an elevation is asked about and no station in reach reports one of its own."""
+
+    code = "no-stations-with-elevation"
 
 
 class NoStationPositionsError(RequestError):
@@ -455,6 +538,8 @@ class NoStationPositionsError(RequestError):
     is one these stations cannot be given in. The ones that can are json, csv and geojson. Stations of which only
     some have a position are drawn without the others, which is no error.
     """
+
+    code = "no-station-positions"
 
     def __init__(
         self,
@@ -467,6 +552,8 @@ class NoStationPositionsError(RequestError):
 class ParameterNotCarriedError(RequestError):
     """Raised when a parameter is asked for by name of a forecast run that never carries it."""
 
+    code = "parameter-not-carried"
+
 
 class ImageTooLargeError(RequestError):
     """Raised when a chart would be rendered larger than the caller allows (`max_side`), in pixels on a side.
@@ -476,6 +563,8 @@ class ImageTooLargeError(RequestError):
     is the smallest that holds them: the size is the one the picture is drawn at, `scale` applied. This is raised
     after the values were collected and before anything is drawn.
     """
+
+    code = "image-too-large"
 
     def __init__(self, width: float, height: float, max_side: int) -> None:
         """Keep the size the image would have and the limit it exceeds, in pixels."""
@@ -500,6 +589,8 @@ class ImageTooManyPointsError(RequestError):
     the command line set none. Counted from the data of the chart once it is built, before it is drawn.
     """
 
+    code = "image-too-many-points"
+
     def __init__(self, points: int, max_points: int) -> None:
         """Keep the points the chart would draw and the limit it exceeds."""
         self.points = points
@@ -520,6 +611,8 @@ class UnknownFormatError(RequestError, KeyError):
     that `to_format` and the charts raised before this class, so both `except KeyError` and `except ValueError`
     still catch it. The alerts result raised a `ValueError`.
     """
+
+    code = "unknown-format"
 
     def __init__(self, fmt: str, supported: Sequence[str]) -> None:
         """Keep the format that was asked for and the ones that are supported."""
@@ -555,6 +648,8 @@ class ExportRefusedError(WetterdienstError):
     `KeyError` printed its own argument and nothing else.
     """
 
+    code = "export-refused"
+
 
 class ProviderContractError(WetterdienstError):
     """Raised when the frame a provider hands the core cannot be made to fit the long form (GH-2627).
@@ -567,3 +662,5 @@ class ProviderContractError(WetterdienstError):
     Not part of the documented public surface: it is for the people who write a provider, and a caller meets it
     as the REST API's 500, the server's error.
     """
+
+    code = "provider-contract"

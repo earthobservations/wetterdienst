@@ -42,6 +42,7 @@ from wetterdienst.exceptions import (
     RequestError,
     StartDateEndDateError,
     UpstreamError,
+    WetterdienstError,
 )
 from wetterdienst.metadata.aliases import PARAMETER_ALIASES, use_alias
 from wetterdienst.metadata.parameter_table import Aggregation  # noqa: TC001, needed at runtime by FastAPI
@@ -365,7 +366,7 @@ _GlossaryFormatField = Annotated[
     Literal["json", "compact"],
     Field(
         description="Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): "
-        "a fifth to two fifths smaller than the JSON for a dozen entries or more, larger for a single one."
+        "a quarter to three fifths smaller than the JSON."
     ),
 ]
 # of the history request, whose answer has two formats: the JSON and the compact text (GH-4622)
@@ -2809,6 +2810,23 @@ def failure_status(e: BaseException) -> int:
     return 500
 
 
+def failure_code(e: BaseException) -> str | None:
+    """Tell the `code` a failure is answered with, the finer kind of the problem it is (GH-4897), else None.
+
+    The `code` of the exception's class where it is one of the library's (`wetterdienst.exceptions`), and the codes of
+    the two Python errors that are refusals (`failure_status`): `date-out-of-range` for an `OverflowError` and
+    `not-implemented` for a `NotImplementedError`. A 500 has none: what is not classified is a defect, and its text is
+    a fixed sentence.
+    """
+    if isinstance(e, OverflowError):
+        return "date-out-of-range"
+    if isinstance(e, NotImplementedError):
+        return "not-implemented"
+    if isinstance(e, WetterdienstError) and failure_status(e) != 500:
+        return e.code
+    return None
+
+
 def timed_out(e: BaseException) -> bool:
     """Tell whether a failure was a timeout, itself or by the failure it was raised from.
 
@@ -3055,8 +3073,8 @@ def compact_glossary(entries: Sequence[GlossaryEntry], warnings: Sequence[Mappin
 
     The warnings are an argument, never taken from the ambient record of whatever was served last: a name that was
     renamed, searched by its new name, is told as `deprecated-parameter`, which a tool's answer has nowhere else (the
-    JSON has it in a header). The REST route and the command line pass `recorded_warnings()` of their own response;
-    `get_glossary_compact` is the call of a Python caller that wants the text of a request.
+    JSON has it in `metadata.warnings`). The REST route and the command line pass `recorded_warnings()` of their own
+    response; `get_glossary_compact` is the call of a Python caller that wants the text of a request.
     """
     from wetterdienst.io.compact import glossary_text  # noqa: PLC0415
 
@@ -3071,15 +3089,15 @@ def get_glossary_compact(
 ) -> str:
     """Look up the canonical parameters as the compact text of the `glossary` tool, as the route writes it (GH-4622).
 
-    It takes the arguments of `get_glossary` and begins a response of its own (`begin_response`, which forgets the
-    warnings recorded for an earlier one), so that the text tells what this call did: an old name of a renamed
-    parameter is the warning `deprecated-parameter` of its header.
+    It takes the arguments of `get_glossary` and begins a response of its own (`fresh_response`, which forgets the
+    warnings recorded for an earlier one and puts them back after), so that the text tells what this call did: an
+    old name of a renamed parameter is the warning `deprecated-parameter` of its header.
     """
-    from wetterdienst.util.response_warnings import begin_response, recorded_warnings  # noqa: PLC0415
+    from wetterdienst.util.response_warnings import fresh_response, recorded_warnings  # noqa: PLC0415
 
-    begin_response()
-    entries = get_glossary(parameter=parameter, unit_type=unit_type, limit=limit, options=options)
-    return compact_glossary(entries, recorded_warnings())
+    with fresh_response():
+        entries = get_glossary(parameter=parameter, unit_type=unit_type, limit=limit, options=options)
+        return compact_glossary(entries, recorded_warnings())
 
 
 #: The products `issues` lists for DWD MOSMIX, the datasets of the network; the other values of `IssuesRequest.dataset`
@@ -3151,7 +3169,7 @@ def get_issues_compact(api: type, request: IssuesRequest, settings: Settings) ->
     The same text as `GET /api/issues?format=compact` and `wetterdienst issues --format=compact`: a header (the terms of
     the provider, the station, the counts, what wetterdienst did and the warnings that came up while the runs were
     listed) and the table `issues`. A warning recorded for an earlier answer of the process is not in it, as the
-    response is begun here (`begin_response`), as `find_stations_by_id` does. The grammar is in
+    response is begun here (`fresh_response`, put back at the end) and not the process's. The grammar is in
     `docs/usage/compact.md`.
 
     Raises:
@@ -3161,11 +3179,11 @@ def get_issues_compact(api: type, request: IssuesRequest, settings: Settings) ->
     """
     from wetterdienst.ui.render import render_issues  # noqa: PLC0415
     from wetterdienst.ui.response_metadata import issues_metadata  # noqa: PLC0415
-    from wetterdienst.util.response_warnings import begin_response  # noqa: PLC0415
+    from wetterdienst.util.response_warnings import fresh_response  # noqa: PLC0415
 
-    begin_response()
-    issues = get_issues(api=api, request=request, settings=settings)
-    return render_issues(issues, issues_metadata(api, request, issues), fmt="compact")
+    with fresh_response():
+        issues = get_issues(api=api, request=request, settings=settings)
+        return render_issues(issues, issues_metadata(api, request, issues), fmt="compact")
 
 
 def resolve_network(provider: str, network: str) -> type[TimeseriesRequest] | StandaloneRequest:

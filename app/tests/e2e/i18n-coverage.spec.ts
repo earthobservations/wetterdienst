@@ -54,7 +54,7 @@ test.describe.configure({ timeout: 150_000 })
 async function glossary(request: { get: (url: string, options?: object) => Promise<{ ok: () => boolean, json: () => Promise<unknown> }> }) {
   const response = await request.get(`${BACKEND_URL}/api/glossary`, SLOW)
   expect(response.ok(), 'the backend did not serve /api/glossary').toBeTruthy()
-  return await response.json() as GlossaryEntry[]
+  return (await response.json() as { parameters: GlossaryEntry[] }).parameters
 }
 
 test.describe('the app can name what the backend serves', () => {
@@ -94,7 +94,7 @@ test.describe('the app can name what the backend serves', () => {
         if (response.status() === 404)
           continue
         expect(response.ok(), `the backend did not serve the coverage of ${provider}/${network}`).toBeTruthy()
-        const coverage = await response.json() as Record<string, { datasets: Record<string, unknown> }>
+        const { resolutions: coverage } = await response.json() as { resolutions: Record<string, { datasets: Record<string, unknown> }> }
         for (const [resolution, { datasets: named }] of Object.entries(coverage)) {
           resolutions.set(resolution, [...resolutions.get(resolution) ?? [], `${provider}/${network}`])
           for (const dataset of Object.keys(named))

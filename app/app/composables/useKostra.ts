@@ -3,7 +3,7 @@ import type { KostraTable, KostraVersion } from '~/utils/kostra'
 import type { Point } from '~/utils/map-tool'
 import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
-import { KOSTRA_CURRENT_VERSION, parseKostra } from '~/utils/kostra'
+import { KOSTRA_CURRENT_VERSION, kostraQuery, parseKostra } from '~/utils/kostra'
 
 /** Where the table is: not asked for yet, on its way, in hand, the point is outside DWD's grid, or the request failed */
 export type KostraStatus = 'idle' | 'pending' | 'success' | 'outside' | 'error'
@@ -28,7 +28,7 @@ export function useKostra(point: Ref<Point | null>, version: Ref<KostraVersion> 
   const detail = ref('')
 
   const load = options.load ?? ((at: Point, signal: AbortSignal, asked: KostraVersion) => $fetch<unknown>('/api/kostra', {
-    query: { latitude: at.latitude, longitude: at.longitude, ...(asked === KOSTRA_CURRENT_VERSION ? {} : { version: asked }) },
+    query: kostraQuery(at, asked),
     signal,
     ...API_FETCH,
   }))

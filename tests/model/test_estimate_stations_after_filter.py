@@ -147,7 +147,7 @@ def test_a_result_cut_to_nothing_lists_no_station(make, whole: list[str], first_
     assert _listed(cut) == []
     assert cut.df_stations.is_empty()
     # the formats still render
-    assert cut.to_ogc_feature_collection()["data"]["features"][0]["stations"] == []
+    assert cut.to_ogc_feature_collection()["features"][0]["stations"] == []
 
 
 @pytest.mark.parametrize(("make", "whole", "first_day"), _kinds())

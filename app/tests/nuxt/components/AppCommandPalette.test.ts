@@ -8,6 +8,7 @@ import { DEFAULT_PLACE } from '~/composables/usePlace'
 import { SEARCH_STATIONS_DEFAULTS, useSettings } from '~/composables/useSettings'
 import { forgetDocsIndex } from '~/utils/docs-search'
 import { buildIndex } from '~/utils/search-index'
+import { glossaryAnswer } from '../fixtures/coverage'
 import { providersAnswer } from '../fixtures/providers'
 
 // The command palette of the search (GH-3518): the ARIA combobox with a listbox, its keys, and what it finds.
@@ -21,7 +22,7 @@ registerEndpoint('/api/providers', () => providersAnswer())
 let glossaryRequests = 0
 registerEndpoint('/api/glossary', () => {
   glossaryRequests++
-  return [
+  return glossaryAnswer([
     { name: 'temperature_dew_point_mean_2m', unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description: 'The temperature at which the air is saturated with water vapour' },
     { name: 'temperature_air_mean_2m', unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description: 'Mean temperature of the air two metres above the ground' },
     { name: 'temperature_air_max_2m', unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description: 'Highest temperature of the air two metres above the ground' },
@@ -29,7 +30,7 @@ registerEndpoint('/api/glossary', () => {
     { name: 'temperature_soil_mean_0_05m', unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description: 'Mean temperature of the soil at five centimetres' },
     { name: 'temperature_wet_mean_2m', unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description: 'Wet-bulb temperature two metres above the ground' },
     { name: 'wind_speed', unit_type: 'speed', unit: 'meter_per_second', unit_symbol: 'm/s', description: 'Mean speed of the wind' },
-  ]
+  ])
 })
 // the index of the documentation's sections, which the docs build writes (GH-3419), counted like the glossary; a file that is not an index is what the app's shell answers a missing one with
 let docsIndexRequests = 0

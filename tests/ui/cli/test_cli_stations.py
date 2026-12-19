@@ -276,13 +276,11 @@ def test_cli_stations_geojson(
         fmt="geojson",
     )
     response = json.loads(result.output)
-    assert response.keys() == {"metadata", "data"}
-    first = response["data"]["features"][0]
+    assert response.keys() == {"type", "metadata", "features"}
+    first = response["features"][0]
     first_prop = first["properties"]
     first_prop.pop("end_timestamp")
-    expected_dict_geo = expected_dict.copy()
-    expected_dict_geo["id"] = expected_dict_geo.pop("station_id")
-    assert first_prop.items() <= expected_dict_geo.items()
+    assert first_prop.items() <= expected_dict.items()
     assert first["geometry"]["coordinates"] == coordinates
 
 
@@ -298,7 +296,7 @@ def test_cli_stations_geojson_with_metadata(metadata: dict) -> None:
         additional=["--with-metadata=true"],
     )
     response = json.loads(result.output)
-    assert response.keys() == {"data", "metadata"}
+    assert response.keys() == {"type", "metadata", "features"}
     assert_response_metadata(response["metadata"], metadata, with_metadata=True)
 
 

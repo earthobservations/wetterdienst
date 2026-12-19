@@ -48,7 +48,7 @@ from wetterdienst.util.response_warnings import RESPONSE_WARNING_RECORD, record_
 from wetterdienst.util.url import ConnectionString, redact_password
 
 if TYPE_CHECKING:
-    from wetterdienst.model.result import ResultMetadata
+    from wetterdienst.model.result import ProviderMetadata
 
 log = logging.getLogger(__name__)
 
@@ -180,7 +180,7 @@ class DwdStormCellsResult:
             cells.append(cell)
         return cells
 
-    def _metadata(self) -> ResultMetadata:
+    def _metadata(self) -> ProviderMetadata:
         """Give the `metadata` block that `with_metadata` adds: the provider, this library and the date of the data."""
         return describe_provider(DwdStormCellsRequest.terms, self.data_updated_at, calculated=STORM_CELLS_NOTE)
 

@@ -77,8 +77,12 @@ def _tool_error(tool: str, arguments: dict[str, Any], app: FastAPI | None = None
     return asyncio.run(_text_of_error(app or restapi.app, tool, arguments))
 
 
-def _frame(tool: str, status: int, detail: str) -> str:
-    return f"Error calling tool '{tool}': HTTP error {status}: {httpx2.codes.get_reason_phrase(status)} - {detail}"
+def _frame(tool: str, status: int, detail: str, code: str | None = None) -> str:
+    """Write what FastMCP makes of a failed call; the `code` of the problem, if it has one, ends the text (GH-4897)."""
+    tail = f" (code: {code})" if code else ""
+    return (
+        f"Error calling tool '{tool}': HTTP error {status}: {httpx2.codes.get_reason_phrase(status)} - {detail}{tail}"
+    )
 
 
 @pytest.mark.parametrize(
@@ -99,7 +103,7 @@ def _frame(tool: str, status: int, detail: str) -> str:
 def test_a_tool_error_is_the_detail_of_the_rest_answer_in_the_frame_of_fastmcp(
     monkeypatch: pytest.MonkeyPatch, error: Exception, status: int
 ) -> None:
-    """What follows `HTTP error <status>: <phrase> - ` is the `detail` the REST API answers, byte for byte."""
+    """What follows `HTTP error <status>: <phrase> - ` is the REST API's `detail` byte for byte, then its `code`."""
     monkeypatch.setattr("wetterdienst.ui.restapi.get_glossary", _raising(error))
 
     rest = TestClient(restapi.app, raise_server_exceptions=False).get("/api/v1/glossary")
@@ -108,7 +112,7 @@ def test_a_tool_error_is_the_detail_of_the_rest_answer_in_the_frame_of_fastmcp(
 
     message = _tool_error("glossary", {})
 
-    assert message == _frame("glossary", status, detail)
+    assert message == _frame("glossary", status, detail, rest.json()["code"])
     # not a JSON string: no quote around it, no escape in it
     assert not message.endswith('"')
     assert "\\n" not in message
@@ -324,7 +328,8 @@ def test_the_rest_app_answers_a_tool_request_with_text_and_any_other_with_the_pr
     other = problem_response({"type": "http"}, 400, detail)
 
     assert tool.media_type == "text/plain"
-    assert tool.body == detail.encode()
+    # the code of the problem ends the text, which has no member for it (GH-4897)
+    assert tool.body == f"{detail} (code: invalid-request)".encode()
     assert other.media_type == PROBLEM_MEDIA_TYPE
     assert b'"detail"' in other.body
 
@@ -333,9 +338,14 @@ def test_only_the_text_of_a_500_to_a_tool_has_the_request_id_in_it() -> None:
     """The problem of any other request has it in `request_id` and the header; a tool's other failures need none."""
     scope = {"type": "http", "state": {"request_id": "abc123"}}
     tool = problem_response({**scope, _TOOL_REQUEST_SCOPE_KEY: True}, 500, "Internal server error (X).")
-    assert tool.body == b"Internal server error (X). Request id: abc123"
+    assert tool.body == b"Internal server error (X). Request id: abc123"  # a 500 has no code
     other = problem_response(scope, 500, "Internal server error (X).")
     assert b"Request id" not in other.body
     assert b'"request_id":"abc123"' in other.body.replace(b" ", b"")
-    for status in (400, 404, 502, 503):
-        assert problem_response({**scope, _TOOL_REQUEST_SCOPE_KEY: True}, status, "text").body == b"text"
+    for status, text in (
+        (400, b"text (code: invalid-request)"),
+        (404, b"text (code: not-found)"),
+        (502, b"text"),
+        (503, b"text"),
+    ):
+        assert problem_response({**scope, _TOOL_REQUEST_SCOPE_KEY: True}, status, "text").body == text

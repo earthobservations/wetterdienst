@@ -69,8 +69,11 @@ from wetterdienst.model.unit import Unit
 from wetterdienst.util.response_warnings import (
     ANSWER_TRUNCATED,  # noqa: F401
     ROWS_CAPPED,
+    ResponseWarning,
     count_response_warning,
+    recorded_warnings,
     warn_response,
+    warnings_of,
 )
 
 if TYPE_CHECKING:
@@ -294,6 +297,8 @@ class GroupsOverLimitError(RequestError):
     the groups kept from the stations read are more than that. `groups` is how many were held so far, `maximum` the
     limit.
     """
+
+    code = "groups-over-limit"
 
     def __init__(self, groups: int, maximum: int) -> None:
         """Name the groups held so far and the limit."""
@@ -1840,6 +1845,8 @@ class StatisticsResult:
     capped: tuple[int, int] | None = None
     data_updated_at: dt.datetime | None = None
     warnings_made: bool = field(default=False, repr=False)
+    #: what the call that made this result said, those of its stations first, as `ValuesResult.warnings` (GH-4895)
+    warnings: list[ResponseWarning] = field(default_factory=list, repr=False)
 
     def head(self, groups: int, *, drop_empty: bool = False) -> StatisticsResult:
         """Keep the first `groups` groups of the answer: by rank under `per=none`, else in the order of the answer.
@@ -1988,6 +1995,7 @@ class StatisticsResult:
                 "the search totals count all that matched.",
                 level=logging.INFO,
             )
+        self.warnings = recorded_warnings()
 
     def _warn_flagged_extremes(self) -> None:
         """Tell the groups of the answer whose `min` or `max` is a reading that is flagged as doubtful (GH-4574).
@@ -2091,13 +2099,41 @@ class StatisticsResult:
             out.append(entry)
         return out
 
-    def to_dict(self) -> dict[str, Any]:
-        """Write the series of the answer, each with its groups: `{"series": [...]}`, without the `metadata` block."""
+    def to_dict(self, *, with_metadata: bool = False) -> dict[str, Any]:
+        """Write the series of the answer, each with its groups: `{"series": [...]}`.
+
+        `with_metadata` puts the `metadata` block of a REST answer first, which has what was searched as its `search`
+        and the `warnings` of the result (GH-4895).
+
+        Raises:
+            ExportRefusedError: With `with_metadata`, the stations of the result are those of a request that the
+                registry of Wetterdienst does not name, so there is no provider to describe.
+
+        """
+        if with_metadata:
+            return {"metadata": self._block(), "series": self.series_dicts()}
         return {"series": self.series_dicts()}
 
-    def to_json(self, *, pretty: bool = False) -> str:
-        """Write the answer as JSON: `to_dict` and what was searched (`search`: in `metadata` of a REST answer)."""
-        answer = {"search": self.search(), **self.to_dict()}
+    def _block(self) -> dict[str, Any]:
+        """Give the `metadata` block of the REST answer to this result."""
+        from wetterdienst.exceptions import ExportRefusedError  # noqa: PLC0415
+        from wetterdienst.io.file_metadata import metadata_block  # noqa: PLC0415
+
+        block = metadata_block(self, heavy=True)
+        if block is None:
+            msg = (
+                f"{type(self).__name__} has no provider to describe, so it has no `metadata` block; with_metadata "
+                "needs the result of a request that the registry of Wetterdienst names"
+            )
+            raise ExportRefusedError(msg)
+        return block
+
+    def to_json(self, *, pretty: bool = False, with_metadata: bool = False) -> str:
+        """Write the answer as JSON: `to_dict` and what was searched (`search`: in `metadata` of a REST answer).
+
+        With `with_metadata` it is the answer of the REST API, the `metadata` block (its `search`) and the series.
+        """
+        answer = self.to_dict(with_metadata=True) if with_metadata else {"search": self.search(), **self.to_dict()}
         return json.dumps(
             answer, indent=2 if pretty else None, separators=None if pretty else (",", ":"), ensure_ascii=False
         )
@@ -2131,7 +2167,8 @@ class StatisticsResult:
                 "it needs the result of a request that the registry of Wetterdienst names"
             )
             raise ExportRefusedError(msg)
-        return compact_statistics(self, metadata_to_dict(statistics_metadata(self, provider=provider, network=network)))
+        block = statistics_metadata(self, provider=provider, network=network, warnings=warnings_of(self.warnings))
+        return compact_statistics(self, metadata_to_dict(block))
 
     def to_csv(self, *, include_header: bool = True) -> str:
         """Write the groups as CSV, one row per group, the identity of its series first; no names, no statistics."""

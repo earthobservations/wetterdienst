@@ -79,6 +79,8 @@ class RowSelectionError(RequestError):
     is known: the REST API answers that one as a 422 too, located at the option.
     """
 
+    code = "invalid-row-selection"
+
     def __init__(
         self,
         option: str,
@@ -128,6 +130,8 @@ class RowSelectionRefusedError(RequestError):
     wide shape, a grouping `query` cannot give. A `RequestError`, answered as a 400 (the options are fine, the request
     as a whole is not).
     """
+
+    code = "row-selection-refused"
 
 
 def _show(text: str, position: int) -> str:

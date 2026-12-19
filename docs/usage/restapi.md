@@ -19,6 +19,14 @@ and a glossary; its page says what is in it and how to run it.
 
 ## What every endpoint shares
 
+`format=geojson` is one RFC 7946 `FeatureCollection` on every endpoint that has it (`stations`, `values`,
+`interpolate`, `summarize`, `alerts` and `storm_cells`): `{"type": "FeatureCollection", "metadata": {...},
+"features": [...]}`, `type` first, so that QGIS, geopandas and Leaflet open the body as it is; `metadata` (and
+`settings` with `with_metadata=true`) are foreign members next to `features`, which the RFC allows (6.1). The station
+of a feature is `properties.station_id`, as in the JSON and CSV, and its `values` (and, for an estimate, its `stations`)
+are members of the feature next to `properties`. Releases up to 0.205.0 nested the collection in a `data` member
+and named the station `properties.id` (see [migrating](migrating.md)).
+
 The JSON and GeoJSON of the `stations`, `values`, `interpolate`, `summarize` and `history` endpoints
 carry a `metadata` block next to the data, always: see [Response metadata](#response-metadata). Add
 `with_metadata=true` for its heavier parts, and (for the endpoints of values and `history`)
@@ -172,8 +180,8 @@ for an endpoint, `mark_deprecated(...)` in the handler that reads a parameter.
 ## Response metadata
 
 The JSON answer of `stations`, `values`, `interpolate`, `summarize`, `history`, `issues` and `alerts` has a `metadata` member (`station-ids` has one too, with a `providers` list in place of the
-one `provider`, as its answer holds several providers' stations, see [Find a station by id](station_ids.md)), and so does the GeoJSON of the first four (next to its
-`data`) and of `alerts` (a foreign member of the collection, next to its `snapshot`). It is always there, and
+one `provider`, as its answer holds several providers' stations, see [Find a station by id](station_ids.md)), and so does the GeoJSON of the first four (a foreign member of the collection, next to its
+`features`) and of `alerts` (a foreign member of the collection, next to its `snapshot`). It is always there, and
 it says where the data comes from and may be used, what was asked for as the library resolved it, and
 what the answer is missing:
 
@@ -971,9 +979,11 @@ ask the same question and give the same answer.
 
 The detail of one network: its resolutions, their datasets and the parameters of each. `provider` and `network` are
 required (a request without them is a 400 that names [`providers`](#providers)); narrow the answer with `resolutions`
-and `datasets`. Nothing is downloaded, so it answers at once. The answer is keyed by resolution, then `datasets`, then
-each dataset's `parameters`, and every one of those three levels carries a `description` saying what the source
-means by it. A standalone network (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`) has none: a 404.
+and `datasets`. Nothing is downloaded, so it answers at once. The answer is `{"metadata": {...}, "resolutions": {...}}`:
+the block says which network it is of, what was asked, what it counts (`resolutions`, `datasets`, `parameters`) and
+its warnings (a tool's answer that was cut to the budget has `answer-truncated` there); `resolutions` is keyed by
+resolution, then `datasets`, then each dataset's `parameters`, and every one of those three levels carries a
+`description` saying what the source means by it. A standalone network (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`) has none: a 404.
 
 ```bash
 http localhost:7890/api/coverage provider==dwd network==observation
@@ -996,8 +1006,8 @@ request that gives none gets, and `unit` follows them, as `values` does. Only th
 `get_glossary(options=...)` takes `unit_targets`: the `glossary` endpoint, tool and command do not. Up to 0.178.0
 `unit` was the unit the provider publishes, which is now `unit_source`.
 
-The OpenAPI document describes the answer as one object keyed by resolution, so a client generated from it has one
-type for it.
+The OpenAPI document describes `resolutions` as one object keyed by resolution, so a client generated from it has
+one type for it. Up to 0.205.0 the answer was that object alone, with no `metadata` block (GH-4890).
 
 ### Extent
 
@@ -1031,8 +1041,11 @@ lists what the network has.
 Coverage says which parameters a provider offers; the glossary says what any of them means and
 which unit it comes back in. Each entry has the `aggregation` its name states (`mean`, `max`, `sum`, ...), `null` for a
 plain name; it is the canonical value, and `coverage` has the one of each provider and the `timestamp_position`, which
-the glossary does not know. `format=compact` answers [a text](compact.md#glossary) of a header (the warnings) and one table of
-the parameters, a row for each, a fifth to two fifths smaller than the JSON for a dozen entries or more (larger for one),
+the glossary does not know. The JSON is `{"metadata": {...}, "parameters": [...]}`: the block says what was asked
+(`parameter`, `unit_type`, `limit`), how many entries there are and the warnings of the request, among them the
+`deprecated-parameter` of a name that was renamed and searched by its old name (up to 0.205.0 the answer was the bare
+list, which had no place for either, GH-4890). `format=compact` answers [a text](compact.md#glossary) of a header (the warnings) and one table of
+the parameters, a row for each, a quarter to three fifths smaller than the JSON,
 with the cache headers of the JSON and an `ETag` of its own; the MCP tool answers it where a call gives no `format` and
 cuts its answer to the budget after whole entries in both formats, a route is never cut.
 
@@ -2448,6 +2461,90 @@ are these, and a kind keeps its status:
 | `urn:wetterdienst:problem:request-timeout` | 504 | The server did not answer within its request timeout. Narrow the request, or retry it: what the server had fetched is cached. |
 | `urn:wetterdienst:problem:internal-error` | 500 | The server's own error, a defect. The cause is in the server log. |
 
+### The `code` of a problem
+
+`type` is the kind a client branches on; it is coarse on purpose. An unknown parameter, a window that ends before it
+starts and a point out of range are all a `request-refused`, as the library raises three exceptions for them
+(`InvalidParameterError`, `ReversedTimeIntervalError`, `LocationOutOfRangeError`). `code` is the finer kind, the same
+on the REST API, in the text of an MCP tool's error (`... (code: reversed-time-interval)`) and on the `code` of the
+exception in Python, so that a client that needs to tell two refusals apart does not read `detail`:
+
+```json
+{
+  "type": "urn:wetterdienst:problem:request-refused",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "the interval in timestamp ends before it starts",
+  "instance": "urn:wetterdienst:request:4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
+  "request_id": "4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
+  "code": "reversed-time-interval"
+}
+```
+
+`code` is on a problem that comes from an exception of the library or from a refusal the API makes itself, and is
+absent from a kind that names itself (`limit-exceeded`, `image-too-large`, `charts-disabled`, `server-busy`, ...),
+from the 422 of a query parameter that fails validation (its entries in `errors` say which) and from the 500, a defect.
+A `request-refused`, `not-found` or `not-implemented` with no finer kind has the code `invalid-request`, `not-found`
+or `not-implemented`. A code is a name: it is never reused for another kind, and a new one is an addition. The
+command line has no problem body; its error is the text on stderr, and `wetterdienst.exceptions` has the `code` for
+the Python caller (`except WetterdienstError as e: e.code`).
+
+| Code | Type | When |
+| --- | --- | --- |
+| `invalid-request` | `request-refused` | a request that cannot be served as phrased, no finer kind named |
+| `invalid-parameter` | `request-refused` | a parameter that the provider does not have, or that is not shaped like one; `detail` names each with its close match |
+| `invalid-enumeration` | `request-refused` | a value that is none of the members of an enumeration (a resolution, a period) |
+| `no-parameters-found` | `request-refused` | no parameter of the request is found |
+| `no-periods-found` | `request-refused` | none of the periods asked for is published for the datasets |
+| `invalid-start-end` | `request-refused` | the start and the end of a window do not fit |
+| `reversed-time-interval` | `request-refused` | a window that ends before it starts |
+| `invalid-time-interval` | `request-refused` | a time interval that cannot be used |
+| `missing-time-interval` | `request-refused` | a computation that needs a window is given none |
+| `date-required` | `request-refused` | a dataset that is queried by a window is asked without one |
+| `invalid-bounding-box` | `request-refused` | a bounding box with its borders the wrong way round |
+| `location-out-of-range` | `request-refused` | a point outside what the computation covers |
+| `station-lacks-parameters` | `request-refused` | a station known by id that has none of the requested parameters |
+| `unknown-region` | `request-refused` | a region that is none of the regions the station list has |
+| `no-regions` | `request-refused` | stations selected by region from a network whose stations have none |
+| `no-stations-with-elevation` | `request-refused` | an elevation is asked about and no station in reach reports one |
+| `parameter-not-carried` | `request-refused` | a parameter named of a forecast run that never carries it |
+| `unknown-format` | `request-refused` | an output format that nothing here renders |
+| `row-selection-refused` | `request-refused` | a well-written `filter`, `sort`, `first` or `by` that this request cannot apply |
+| `date-out-of-range` | `request-refused` | a date at the edge of what a datetime holds, once converted to the provider's zone |
+| `network-required` | `request-refused` | `coverage` without both `provider` and `network` |
+| `invalid-option` | `request-refused` | a value of an option of the request (`unit_targets`, `limits`, `plausibility`, ...) that is refused |
+| `ndjson-refused` | `request-refused` | `format=ndjson` together with `with_stations` |
+| `invalid-row-selection` | `invalid-parameters` | a `filter`, `sort`, `first` or `by` that the request's parameters refuse (a name that is none of them, or is several); `errors` locates it |
+| `no-station-positions` | `invalid-parameters` | a map (`html`, `png`, `jpg`, `svg`, `pdf`) of stations none of which has a position |
+| `not-found` | `not-found` | what the request names does not exist, no finer kind named |
+| `provider-not-found` | `not-found` | a provider that is not in the list (no route raises it today: an unknown provider is `network-not-found`) |
+| `network-not-found` | `unknown-network` or `not-found` | a provider and network that are not served |
+| `station-not-found` | `not-found` | a station that is not in the station list |
+| `metadata-not-found` | `not-found` | a resolution or dataset the provider does not have |
+| `issue-not-found` | `not-found` | a forecast run that the source does not list |
+| `product-out-of-season` | `not-found` | a product published in one season only (MOSMIX-SNOW) has no run listed |
+| `radar-frame-not-found` | `not-found` | DWD holds no radar frame at the time asked for |
+| `not-implemented` | `not-implemented` | what the server does not do for the network, such as its station history |
+| `not-configured` | `not-configured` | the server is not set up to serve the request |
+| `missing-dependency` | `dependency-missing` | an optional package the request needs is not installed |
+| `unsupported-dependency` | `dependency-missing` | one is installed but older than the feature needs |
+| `bufr-reader-missing` | `dependency-missing` | the eccodes and pdbufr readers for a BUFR network are not there |
+| `credential-missing` | `credential-missing` | the provider needs a credential and the server has none |
+| `credential-rejected` | `credential-rejected` | the provider rejected the credential of the server |
+| `upstream-error` | `upstream-failed` | the provider failed or sent what the parser does not expect, no finer kind named |
+| `meta-file-not-found` | `upstream-failed` | a description file the provider should list is not there |
+| `meta-file-format` | `upstream-failed` | a description file is not in the layout expected |
+| `product-file-not-found` | `upstream-failed` | a product file the provider lists is not there |
+| `download-failed` | `upstream-failed` or `upstream-timeout` | a download failed, or timed out |
+| `station-listing-incomplete` | `upstream-failed` | a station is not found while the lookup went without a listing; it may exist |
+| `region-listing-incomplete` | `upstream-failed` | the same, for a region |
+| `no-internet` | `upstream-unreachable` | no connection to the provider could be made |
+| `provider-rate-limit` | `upstream-quota-exhausted` | the provider limits how fast the server may ask, or its quota is used up |
+
+The exceptions of the library that answer as `limit-exceeded` or `image-too-large` (`rows-over-limit`,
+`groups-over-limit`, `image-too-many-points`, `image-too-large`) and those that are a 500 (`wetterdienst-error`,
+`export-refused`, `provider-contract`) have a `code` in Python and none in a problem.
+
 Every problem has `instance`, `urn:wetterdienst:request:<id>`, and `request_id`, the id of the request. The id
 is also the `X-Request-ID` header of every response, error or not: the client's own where it sends one (letters,
 digits and `._~-`, up to 128 characters), else one the server makes. Quote it when reporting a failure; the server
@@ -2476,8 +2573,10 @@ tools ask the same table. A client may retry a 502, 503 or 504; a 4xx it has to 
 for, a 501 whoever runs the server has to act on, and a 500 is a defect.
 
 The MCP tools put the same text into the tool error of an error the API answers, as `HTTP error
-422: Unprocessable Content - limit: Input should be greater than or equal to 1`, and an exception
-that no endpoint handled is the 500 sentence there too, not its own message.
+422: Unprocessable Content - limit: Input should be greater than or equal to 1`, with the `code` of the problem as
+its last words where it has one (`HTTP error 400: Bad Request - the interval in timestamp ends before it starts
+(code: reversed-time-interval)`), and an exception that no endpoint handled is the 500 sentence there too, not its own
+message.
 
 ## MCP endpoint
 

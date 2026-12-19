@@ -107,7 +107,7 @@ def test_rest_lists_the_stations_the_geojson_and_the_metadata_name(
     geojson = client.get("/api/values", params={**_VALUES, "format": "geojson"}).json()
 
     in_geojson = [
-        (feature["properties"]["id"], feature["properties"]["dataset"]) for feature in geojson["data"]["features"]
+        (feature["properties"]["station_id"], feature["properties"]["dataset"]) for feature in geojson["features"]
     ]
     assert sorted(_station_ids(block["stations"])) == sorted(in_geojson) == pairs("00001", "00002")
     assert block["metadata"]["request"]["stations"]["ids"] == ["00001", "00002"]
@@ -186,7 +186,7 @@ def test_rest_lists_a_station_for_the_datasets_that_have_rows(
     geojson = client.get("/api/values", params={**_VALUES, "format": "geojson"}).json()
 
     in_geojson = [
-        (feature["properties"]["id"], feature["properties"]["dataset"]) for feature in geojson["data"]["features"]
+        (feature["properties"]["station_id"], feature["properties"]["dataset"]) for feature in geojson["features"]
     ]
     assert _station_ids(block["stations"]) == [("00001", "climate_summary"), *pairs("00002")]
     assert sorted(_station_ids(block["stations"])) == sorted(in_geojson)

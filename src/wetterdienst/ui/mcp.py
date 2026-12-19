@@ -121,8 +121,7 @@ ALERTS_TOOL_FORMAT = "compact"
 KOSTRA_TOOL_FORMAT = "compact"
 
 #: the same for the `glossary` tool (GH-4622): a table of parameters, a row each, which the compact text holds in a
-#: fifth to two fifths fewer characters than the JSON for a dozen entries or more (a single entry in more: 11 to 36 %
-#: more), every name and unit a call copies included
+#: quarter to three fifths fewer characters than the JSON, every name and unit a call copies included
 GLOSSARY_TOOL_FORMAT = "compact"
 
 #: the same for the `storm_cells` tool (GH-4622): a table of the cells and one of their tracks, which the compact text
@@ -649,7 +648,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "format",
         "glossary",
-        "7a656dabcfab",
+        "a60a7a0d34ab",
         "`compact` is a table of the parameters.",
     ),
     _short(
@@ -1277,7 +1276,7 @@ station has the id, not an error. An answer over 40,000 characters is cut (`answ
     ),
     _ToolDescription(
         "coverage",
-        "eb269080b55b",
+        "75a0482e9c69",
         """\
 List the resolutions, datasets and parameters of one network.
 
@@ -1285,8 +1284,8 @@ List the resolutions, datasets and parameters of one network.
 datasets=... (e.g. datasets="climate_summary") to discover parameter names. Nothing is downloaded: it answers at \
 once. A standalone network (see `providers`) has none: a 404.
 
-Compact text (the JSON is keyed by resolution, then `datasets`, then each \
-dataset's `parameters`): a table `dataset <resolution>/<dataset>` per dataset, a row per parameter, written \
+Compact text (the JSON has `metadata` and `resolutions`, whose `datasets` hold the \
+`parameters`): a table `dataset <resolution>/<dataset>` per dataset, a row per parameter, written \
 `<resolution>/<dataset>/<name>` in `parameters`. Under a heading `# about:` is the dataset's description, \
 `# extent:` where its stations are (one header line where all datasets share it) and `# column: value` that \
 column's value in every row. A column that is missing is null in every row.
@@ -1324,7 +1323,7 @@ Compact text: tables of providers, licenses, networks and credentials.""",
     ),
     _ToolDescription(
         "glossary",
-        "815b3b5a7d21",
+        "c284a8e472c3",
         """\
 Look up what a parameter measures and which unit it is returned in.
 
@@ -1930,7 +1929,8 @@ def _require_a_network_for_coverage() -> Middleware:
             if context.message.name == "coverage":
                 arguments = context.message.arguments or {}
                 if not arguments.get("provider") or not arguments.get("network"):
-                    raise ToolError(coverage_needs_a_network("the tool `providers`"))
+                    refusal = f"{coverage_needs_a_network('the tool `providers`')} (code: network-required)"
+                    raise ToolError(refusal)
             return await call_next(context)
 
     return RequireANetworkForCoverage()
