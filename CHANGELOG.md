@@ -107,6 +107,13 @@ Types of changes:
 
 ### Fixed
 
+- `noaa/ghcn` `hourly` of Tokyo (`JAI0000RJTD`) failed with an `InvalidOperationError` (a 500 over
+  REST and MCP) for every window: its file has a row dated `T24:00:00` on the third of each month
+  from April to December 2026, which is not the next midnight (the rows of 23:00 and of the next
+  00:00 have their own values, and this one reads 0.7 degC beside 15 in April). A row whose date is
+  no time of day is now not read, and one `unreadable-timestamp` warning counts them. A file in
+  which more than half of the rows, or of the last thousand, are such is a 502, as a changed format must not read as a
+  station without data (GH-4859)
 - A negative zero is zero in every answer: SMHI writes `"-0.0"` (parameter 19, station 98230), and
   a small negative value that is rounded becomes one, and `to_json()` and `to_csv()` wrote
   `-0.0`, which reads as a value below zero. `values`, `statistics`, `interpolate` and `summarize`

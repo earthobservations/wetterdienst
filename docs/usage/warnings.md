@@ -35,7 +35,7 @@ let the others pass.
   the first told, and `recorded_warnings()` has them all. What is told while a request object is built
   (`period-not-published`, `deprecated-parameter`) is in `recorded_warnings()` and the block, not in a result's
   `warnings`. The warnings that count something over the request (`missing-value-marker`,
-  `calm-wind-direction`, `rejected-by-plausibility` and the counted ones of `statistics`) are not logged by the library:
+  `calm-wind-direction`, `rejected-by-plausibility`, `unreadable-timestamp` and the counted ones of `statistics`) are not logged by the library:
   they are in `warnings` and `recorded_warnings()` only. The result of a `values().query()` generator carries the
   warnings of its stations (the walk's own are in the `all()` result and, in a response, in the block).
 - **Command line**: the same log lines on stderr, and a line for each counted warning when the values are in;
