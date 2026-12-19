@@ -98,8 +98,9 @@ Types of changes:
   and the command line tell it as a request error (GH-4896)
 - **Breaking**: `describe_fields` of a dataset DWD publishes no description of raises
   `MetaFileNotFoundError` (an upstream gap; the `fields` command prints one line and exits 1), no
-  longer a bare `ValueError`, which it is not a subclass of: catch `MetaFileNotFoundError` (or
-  `FileNotFoundError`) instead of `ValueError` for it (GH-4896)
+  longer a bare `ValueError`, which it is not a subclass of: catch
+  `wetterdienst.exceptions.MetaFileNotFoundError` (or `FileNotFoundError`) instead of `ValueError`
+  for it (GH-4896)
 - **Breaking**: `unit` is the unit's name (`degree_celsius`, as `unit_targets` takes it and
   `glossary` gives it) in every answer, with `unit_symbol` (`°C`) beside it: in
   `metadata.parameters` of `with_metadata` (JSON and the compact `parameters` table), in the series

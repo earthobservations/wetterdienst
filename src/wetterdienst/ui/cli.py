@@ -2172,8 +2172,7 @@ def fields(
         # prints as the one line it is, not under "Could not retrieve fields." and a traceback
         raise
     except RequestError as e:
-        # a period the dataset lacks or a language that is not offered: the
-        # command line's to change, as for any refusal (GH-4896)
+        # a period the dataset lacks (click refuses another language): the command line's to change (GH-4896)
         raise click.UsageError(str(e)) from e
     except MetaFileNotFoundError as e:
         # DWD publishes no description of this dataset: the gap is upstream's, so one line and exit 1 as for any
