@@ -309,9 +309,9 @@ Types of changes:
   in the streaming unpacker, GHSA-j8c6-9vc5-hj6x) and `pdf` needs `pypdf>=7.4.2` (six
   memory-exhaustion advisories, among them the decoded streams and the ASCII85Decode filter that
   `extract_text()` reads). `fastmcp` is capped below 4.2.10, which changes what a tool result
-  carries (GH-4923). `restapi` needs `starlette>=1.11.1`: 1.10.0 matches
-  `/mcp%0A` as `/mcp` (GHSA-r9ph-x68w-rx5r), which the Origin check of the allowed hosts does not
-  see (the other three advisories of 1.10.0, among them a multipart charset denial of service,
+  carries (GH-4923). `restapi` needs `starlette>=1.11.1`: a release
+  before 1.11.1 matches `/mcp%0A` as `/mcp` (GHSA-r9ph-x68w-rx5r), which the Origin check of the
+  allowed hosts does not see (the other three advisories of 1.10.0, among them a multipart charset denial of service,
   reach no route here). An existing installation upgrades all of them itself (GH-4907)
 
 ## [0.205.0] - 2026-12-09
