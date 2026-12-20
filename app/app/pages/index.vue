@@ -51,7 +51,8 @@ const providersFailure = computed(() => providersError.value ? describeFetchErro
 // providers of `REQUEST_CLASSES`, which `tests/ui/test_app_get_this_data.py` holds to the registry, so a new
 // provider needs no number written here
 const providersLoading = computed(() => providersPending.value && !providerList.value)
-// The widths (px) are those of the chips of the providers in the order they are listed (flag, name, padding at 14px),
+// The widths (px at the default font size, set in rem as the chips' padding and text are, so that they follow a
+// reader's) are those of the chips of the providers in the order they are listed (flag, name, padding at 14px),
 // so the placeholders wrap into the rows the chips will: at 375px two chips more or less than the row holds are a whole row
 // (42px) of the card, and widths that merely average the same wrapped one row short once a provider was added. They are
 // an average to follow, not a list to keep: more providers repeat the sequence.
@@ -198,7 +199,7 @@ const dataKinds = computed(() => [
           :actions="[{ label: t('common.retry'), onClick: () => refreshProviders() }]"
         />
         <div v-else-if="providersLoading" class="flex flex-wrap gap-2" role="status" :aria-label="t('common.loading')" aria-busy="true">
-          <div v-for="(width, index) in placeholders" :key="index" class="h-[2.125rem] rounded-full bg-elevated animate-pulse" :style="{ width: `${width}px` }" aria-hidden="true" />
+          <div v-for="(width, index) in placeholders" :key="index" class="h-[2.125rem] rounded-full bg-elevated animate-pulse" :style="{ width: `${width / 16}rem` }" aria-hidden="true" />
         </div>
         <p v-else-if="!providers.length" class="text-sm text-muted">
           {{ t('home.providersEmpty') }}
