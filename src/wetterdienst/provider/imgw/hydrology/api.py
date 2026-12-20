@@ -258,7 +258,7 @@ class ImgwHydrologyValues(TimeseriesValues[DatasetModel]):
         """Collect hydrological data for a single station and dataset."""
         from typing import cast  # noqa: PLC0415
 
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         # an archive of a period that has ended is kept 12 hours, that of the period under way 5 minutes (GH-3931)
         folders_gone: list[str] = []
         files = download_archives(self._get_archives(parameter_or_dataset, folders_gone), settings)
@@ -393,16 +393,16 @@ class ImgwHydrologyValues(TimeseriesValues[DatasetModel]):
         url = self._endpoint.format(resolution=dataset.resolution.name_original, dataset=dataset.name_original)
         interval = None
         folder_interval = None
-        if self.sr.start and self.sr.end:
-            interval = portion.closed(self.sr.start, self.sr.end)
+        if self._sr.start and self._sr.end:
+            interval = portion.closed(self._sr.start, self._sr.end)
             # widen by 2 months on each side when pruning folders: IMGW files use "hydrological years"
             # (shifted by 2 months, see __parse_file below) internally, so e.g. a file living in the "2023"
             # folder can contain data as early as 2022-11. The exact per-file filtering below is unaffected.
             folder_interval = portion.closed(
-                add_months(self.sr.start, -2),
-                add_months(self.sr.end, 2),
+                add_months(self._sr.start, -2),
+                add_months(self._sr.end, 2),
             )
-        files = list_files_for_interval(url, self.sr.settings, folder_interval, skipped=skipped)
+        files = list_files_for_interval(url, self._sr.settings, folder_interval, skipped=skipped)
         df_files = pl.DataFrame({"url": files}, schema={"url": pl.String})
         df_files = df_files.with_columns(pl.col("url").str.split("/").list.last().alias("file"))
         df_files = df_files.filter(pl.col("file").str.ends_with(".zip") & ~pl.col("file").str.starts_with("zjaw"))
@@ -434,7 +434,7 @@ class ImgwHydrologyValues(TimeseriesValues[DatasetModel]):
         return archive_expiries(df_files, end)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class ImgwHydrologyRequest(TimeseriesRequest):
     """Request class for hydrological data from IMGW."""
 

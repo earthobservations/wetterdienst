@@ -44,7 +44,7 @@ def _hydrology(
     """Give the expiry of each file name of a listing, as `_get_archives` of the hydrology values has it."""
     files = [f"https://example.invalid/{name}" for name in names]
     values = ImgwHydrologyValues.__new__(ImgwHydrologyValues)
-    values.sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
         start=window[0] if window else None,
         end=window[1] if window else None,
         settings=Settings(cache_disable=True),
@@ -64,7 +64,7 @@ def _meteorology(
     """Give the expiry of each file name of a listing, as `_get_archives` of the meteorology values has it."""
     files = [f"https://example.invalid/{name}" for name in names]
     values = ImgwMeteorologyValues.__new__(ImgwMeteorologyValues)
-    values.sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
         start=window[0] if window else None,
         end=window[1] if window else None,
         settings=Settings(cache_disable=True),
@@ -248,7 +248,7 @@ def test_hydrology_downloads_each_archive_with_the_expiry_of_its_period(monkeypa
     monkeypatch.setattr(hydrology_api, "list_files_for_interval", lambda *_, **__: [f"https://x/{n}" for n in names])
     values = ImgwHydrologyValues.__new__(ImgwHydrologyValues)
     settings = Settings(cache_disable=True)
-    values.sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
         start=WINDOW[0], end=WINDOW[1], settings=settings, request=SimpleNamespace(settings=settings)
     )
 
@@ -263,7 +263,7 @@ def test_meteorology_downloads_each_archive_with_the_expiry_of_its_period(monkey
     monkeypatch.setattr(meteorology_api, "list_files_for_interval", lambda *_, **__: [f"https://x/{n}" for n in names])
     values = ImgwMeteorologyValues.__new__(ImgwMeteorologyValues)
     settings = Settings(cache_disable=True)
-    values.sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
         start=WINDOW[0], end=WINDOW[1], settings=settings, request=SimpleNamespace(settings=settings)
     )
 

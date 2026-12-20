@@ -955,7 +955,7 @@ def test_period_precedence_on_overlapping_timestamps(
         _df_all=pl.DataFrame(),
         _stations_filter=StationsFilter.ALL,
     )
-    values = DwdObservationValues.from_stations(stations_result)
+    values = DwdObservationValues._from_stations(stations_result)  # noqa: SLF001
     given_df = values._collect_station_parameter_or_dataset("00011", dataset)  # noqa: SLF001
     # the provider hands over the text of the file, which the core reads as the number it writes
     given_df = shape_provider_frame(given_df, station_id="00011", dataset=dataset)
@@ -1015,7 +1015,7 @@ def test_a_value_that_is_no_number_is_null_and_counted_not_an_error(
         _df_all=pl.DataFrame(),
         _stations_filter=StationsFilter.ALL,
     )
-    handed_over = DwdObservationValues.from_stations(result)._collect_station_parameter_or_dataset("00011", dataset)  # noqa: SLF001
+    handed_over = DwdObservationValues._from_stations(result)._collect_station_parameter_or_dataset("00011", dataset)  # noqa: SLF001
     assert handed_over["value"].dtype == pl.String
     with caplog.at_level(logging.DEBUG, logger="wetterdienst.model.values"):
         df = shape_provider_frame(handed_over, station_id="00011", dataset=dataset, provider="DwdObservationValues")
@@ -1663,7 +1663,7 @@ def test_create_humanized_column_names_mapping() -> None:
         _df_all=pl.DataFrame(),
         _stations_filter=StationsFilter.ALL,
     )
-    hcnm = DwdObservationValues.from_stations(stations_result)._create_humanized_parameters_mapping()  # noqa: SLF001
+    hcnm = DwdObservationValues._from_stations(stations_result)._create_humanized_parameters_mapping()  # noqa: SLF001
 
     # per resolution and dataset (GH-3605): the rows of daily/climate_summary hold the names above
     daily = hcnm.filter(pl.col("resolution").eq("daily"), pl.col("dataset").eq("climate_summary"))

@@ -58,6 +58,7 @@ def check_bbox(left: float | None, bottom: float | None, right: float | None, to
 
 
 def check_place(
+    *,
     latitude: float | None,
     longitude: float | None,
     distance: float | None,
@@ -137,14 +138,14 @@ def is_for_box(
         # the boxes of outline and box meet. The outline reaches into the box if one of its edges has a part in it (a
         # vertex in the box is the end of two), or, with no edge in it, if it goes around the box: then any corner of
         # the box is inside it
-        if any(_crosses_box(a, b, left, bottom, right, top) for a, b in pairwise(exterior)):
+        if any(_crosses_box(a, b, left=left, bottom=bottom, right=right, top=top) for a, b in pairwise(exterior)):
             return True
         if locate(exterior, left, bottom) != OUTSIDE:
             return True
     return False
 
 
-def _crosses_box(a: list[float], b: list[float], left: float, bottom: float, right: float, top: float) -> bool:
+def _crosses_box(a: list[float], b: list[float], *, left: float, bottom: float, right: float, top: float) -> bool:
     """Tell whether the segment from `a` to `b` crosses an edge of the box (Liang-Barsky clipping)."""
     x1, y1 = a
     x2, y2 = b

@@ -632,7 +632,7 @@ def test_request_refuses_a_reversed_window_in_its_own_terms() -> None:
     apart by the subclass, which stays a `StartDateEndDateError`.
     """
     with pytest.raises(ReversedTimeIntervalError, match="'start' must be smaller or equal to 'end'") as raised:
-        TimeseriesRequest.convert_timestamps("2020-06-30", "2020-06-01")
+        TimeseriesRequest._convert_timestamps("2020-06-30", "2020-06-01")  # noqa: SLF001
     assert isinstance(raised.value, StartDateEndDateError)
     # no "Error: " of its own: the command line prefixes one to every usage error (GH-2513)
     assert str(raised.value) == "'start' must be smaller or equal to 'end'."
@@ -706,7 +706,7 @@ def test_request_refuses_a_date_that_is_neither_a_string_nor_a_datetime(argument
     with pytest.raises(TypeError, match=rf"{argument} must be a str, a date or a datetime, got {type(bound).__name__}"):
         DwdObservationRequest(parameters="daily/kl", **{argument: bound})  # ty: ignore[invalid-argument-type]
     with pytest.raises(TypeError, match=argument):
-        TimeseriesRequest.convert_timestamps(**{"start": None, "end": None, argument: bound})  # ty: ignore[invalid-argument-type]
+        TimeseriesRequest._convert_timestamps(**{"start": None, "end": None, argument: bound})  # ty: ignore[invalid-argument-type]  # noqa: SLF001
 
 
 def test_request_end_alone_is_the_whole_window() -> None:
@@ -957,7 +957,7 @@ def test_convert_timestamps_gives_utc_whatever_zone_the_bounds_came_in(
     end: str | dt.datetime,
 ) -> None:
     """A bound in any zone becomes the same instant in UTC, so the UTC values can be compared with it (GH-2682)."""
-    converted_start, converted_end = TimeseriesRequest.convert_timestamps(start, end)
+    converted_start, converted_end = TimeseriesRequest._convert_timestamps(start, end)  # noqa: SLF001
     assert (converted_start, converted_end) == (_VILNIUS_DAY_START, _VILNIUS_DAY_END)
     assert converted_start.tzinfo == _UTC
     assert converted_end.tzinfo == _UTC
@@ -968,9 +968,9 @@ def test_convert_timestamps_gives_utc_whatever_zone_the_bounds_came_in(
 def test_convert_timestamps_with_one_bound_gives_it_to_both_in_utc() -> None:
     """The bound that was left out takes the other one, already converted (GH-2682)."""
     bound = dt.datetime(2025, 3, 30, 0, tzinfo=_VILNIUS)
-    assert TimeseriesRequest.convert_timestamps(bound, None) == (_VILNIUS_DAY_START, _VILNIUS_DAY_START)
-    assert TimeseriesRequest.convert_timestamps(None, bound) == (_VILNIUS_DAY_START, _VILNIUS_DAY_START)
-    assert TimeseriesRequest.convert_timestamps(None, None) == (None, None)
+    assert TimeseriesRequest._convert_timestamps(bound, None) == (_VILNIUS_DAY_START, _VILNIUS_DAY_START)  # noqa: SLF001
+    assert TimeseriesRequest._convert_timestamps(None, bound) == (_VILNIUS_DAY_START, _VILNIUS_DAY_START)  # noqa: SLF001
+    assert TimeseriesRequest._convert_timestamps(None, None) == (None, None)  # noqa: SLF001
 
 
 def test_convert_timestamps_orders_bounds_by_instant_not_by_wall_clock() -> None:
@@ -979,9 +979,9 @@ def test_convert_timestamps_orders_bounds_by_instant_not_by_wall_clock() -> None
     start = dt.datetime(2025, 3, 30, 2, tzinfo=_UTC)
     end = dt.datetime(2025, 3, 30, 4, tzinfo=_VILNIUS)
     with pytest.raises(ReversedTimeIntervalError):
-        TimeseriesRequest.convert_timestamps(start, end)
+        TimeseriesRequest._convert_timestamps(start, end)  # noqa: SLF001
     # the same wall clocks the other way round are a window of one hour
-    assert TimeseriesRequest.convert_timestamps(end, start) == (
+    assert TimeseriesRequest._convert_timestamps(end, start) == (  # noqa: SLF001
         dt.datetime(2025, 3, 30, 1, tzinfo=_UTC),
         dt.datetime(2025, 3, 30, 2, tzinfo=_UTC),
     )

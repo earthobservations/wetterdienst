@@ -212,7 +212,7 @@ def test_the_reader_of_values_refuses_an_unknown_if_exists_before_it_downloads_a
 
     values = mock.MagicMock()
     values.query.return_value = iter([])
-    values.sr.station_id = []
+    values._sr.station_id = []  # noqa: SLF001
 
     with pytest.raises(ExportRefusedError, match="not 'bogus'"):
         TimeseriesValues.to_target(values, "file://x.csv", if_exists="bogus")  # ty: ignore[invalid-argument-type]

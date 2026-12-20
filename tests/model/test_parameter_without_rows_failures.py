@@ -580,7 +580,7 @@ def test_wsv_values_say_nothing_of_a_series_with_no_unit_or_an_unhandled_one(
 
     monkeypatch.setattr(wsv_api, "download_file", download_file)
     values = SimpleNamespace(
-        sr=SimpleNamespace(request=SimpleNamespace(settings=Settings(cache_disable=True)), start=None, end=None),
+        _sr=SimpleNamespace(request=SimpleNamespace(settings=Settings(cache_disable=True)), start=None, end=None),
         _timeseries_meta=lambda _settings: {("0001", "W"): meta},
         _endpoint=wsv_api.WsvPegelValues._endpoint,  # noqa: SLF001
     )
@@ -628,7 +628,7 @@ def test_wsv_values_tell_of_a_series_that_pegelonline_says_does_not_exist(monkey
 
     monkeypatch.setattr(wsv_api, "download_file", download_file)
     values = SimpleNamespace(
-        sr=SimpleNamespace(request=SimpleNamespace(settings=Settings(cache_disable=True)), start=None, end=None),
+        _sr=SimpleNamespace(request=SimpleNamespace(settings=Settings(cache_disable=True)), start=None, end=None),
         _timeseries_meta=lambda _settings: {("0001", "W"): meta},
         _endpoint=wsv_api.WsvPegelValues._endpoint,  # noqa: SLF001
     )
@@ -680,7 +680,7 @@ def test_frost_values_say_nothing_when_frost_was_not_asked() -> None:
     from wetterdienst.util.response_warnings import collecting  # noqa: PLC0415
 
     parameter = next(iter(MetnoFrostRequest.metadata["hourly"]["data"]))
-    values = SimpleNamespace(sr=SimpleNamespace(start=None, end=None))
+    values = SimpleNamespace(_sr=SimpleNamespace(start=None, end=None))
     letting_go: list[SkipCause] = []
 
     with collecting(lambda _whole_request, cause: letting_go.append(cause)):

@@ -135,16 +135,16 @@ def get_interpolated_df(
         request,
         latitude,
         longitude,
-        utm_x,
-        utm_y,
-        elevation,
+        utm_x=utm_x,
+        utm_y=utm_y,
+        elevation=elevation,
         zone=(zone_number, zone_letter),
         df_all=df_all,
         data_updated=data_updated,
         placements=placements,
     )
     df = calculate_interpolation(utm_x, utm_y, stations_dict, param_dict, options.geo_use_nearby_station_distance)
-    warn_unsurrounded(df, param_dict, stations_dict, dropped_for_elevation, utm_x, utm_y, options)
+    warn_unsurrounded(df, param_dict, stations_dict, dropped_for_elevation, utm_x=utm_x, utm_y=utm_y, options=options)
     # after the frame is built, not before: a parameter the exclusions left with three stations
     # holds columns and still interpolates to nothing, and only the frame knows that
     report_elevation_exclusions(
@@ -164,6 +164,7 @@ def warn_unsurrounded(
     param_dict: dict,
     stations_dict: dict,
     dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation],
+    *,
     utm_x: float,
     utm_y: float,
     options: Options,
@@ -203,10 +204,10 @@ def request_stations(  # noqa: C901
     request: TimeseriesRequest,
     latitude: float,
     longitude: float,
+    *,
     utm_x: float,
     utm_y: float,
     elevation: float | None = None,
-    *,
     zone: tuple[int, str] | None = None,
     df_all: pl.DataFrame | None = None,
     data_updated: dict[str, dt.datetime] | None = None,
@@ -250,8 +251,8 @@ def request_stations(  # noqa: C901
         zone = cast("tuple[int, str]", utm.from_latlon(latitude, longitude)[2:])
     options = cast("Options", request.options)
     max_interp_distance = widest_station_distance(request, request.interpolatable_parameters)
-    stations_ranked = request.filter_by_distance(
-        latlon=(latitude, longitude), distance=max_interp_distance, df_all=df_all
+    stations_ranked = request._filter_by_distance(  # noqa: SLF001
+        (latitude, longitude), max_interp_distance, df_all=df_all
     )
     stations_ranked = hold_stations_in_reach(request, stations_ranked)
     df_stations_ranked = stations_ranked.df
@@ -432,7 +433,7 @@ def apply_station_values_per_parameter(
     options = stations_ranked.options
     # once, not once per parameter per station: `values()` builds a `TimeseriesValues` and with it a
     # `UnitConverter`, whose tables run to a couple of hundred entries
-    unit_converter = stations_ranked.values().unit_converter
+    unit_converter = stations_ranked.values()._unit_converter  # noqa: SLF001
     for parameter in stations_ranked.request.parameters:
         if not isinstance(parameter, ParameterModel):
             continue
@@ -567,12 +568,12 @@ def calculate_interpolation(
                     row,
                     stations_dict,
                     valid_station_groups,
-                    resolution,
-                    dataset,
-                    parameter,
-                    utm_x,
-                    utm_y,
-                    nearby_stations,
+                    resolution=resolution,
+                    dataset=dataset,
+                    parameter=parameter,
+                    utm_x=utm_x,
+                    utm_y=utm_y,
+                    nearby_stations=nearby_stations,
                 ),
             )
         results = pl.DataFrame(
@@ -721,6 +722,7 @@ def apply_interpolation(
     row: dict,
     stations_dict: dict,
     valid_station_groups: Queue,
+    *,
     resolution: str,
     dataset: str,
     parameter: str,

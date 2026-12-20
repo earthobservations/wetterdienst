@@ -15,8 +15,8 @@ walk of `TimeseriesValues` and its fetch-ahead (`_files_ahead`) all ask it, so t
   A station asked for several datasets has a row for each, and is read if any one row passes (it is then read for all
   its datasets): the count is of stations, not of datasets read.
 - **No bounds, no cut.** A list that publishes none (`imgw`) has every station counted and read.
-- **Opted out.** A network whose list start is not the first value declares `station_list_bounds_hold = False` and why
-  (`TimeseriesRequest.station_list_bounds_note`): ECCC's list start is after the first value for most stations, so the
+- **Opted out.** A network whose list start is not the first value declares `_station_list_bounds_hold = False` and why
+  (`TimeseriesRequest._station_list_bounds_note`): ECCC's list start is after the first value for most stations, so the
   list cannot say who has data. Its stations are all counted, and the walk reads what it read before (its own
   `_begins_after_window`).
 - **Not cut.** A station *named by id* (`stations`, a WMO, WIGOS or ICAO id) is exempt from the end of the rule alone:
@@ -76,7 +76,7 @@ def rule_applies(stations: StationsResult) -> bool:
     if stations._stations_filter in NAMED_BY_ID or stations._stations_filter in NOT_RULED:  # noqa: SLF001
         return False
     request = getattr(stations, "request", None)
-    if not getattr(request, "station_list_bounds_hold", True) or getattr(request, "end", None) is None:
+    if not getattr(request, "_station_list_bounds_hold", True) or getattr(request, "end", None) is None:
         return False
     # a result built by hand may lack the column (`shape_stations_frame` adds it to every list a request makes): the
     # rule, and the limit's count with it, cut nothing then, where `can_have_data_in_window` would raise

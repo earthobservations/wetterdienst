@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, is_dataclass, replace
 from enum import Enum
 from functools import wraps
 from itertools import islice
-from typing import TYPE_CHECKING, NotRequired
+from typing import TYPE_CHECKING, NotRequired, Protocol
 
 from typing_extensions import TypedDict
 
@@ -359,11 +359,19 @@ _SKIPPING: ContextVar[Callable[[bool, SkipCause], None] | None] = ContextVar("we
 #: what a provider tells when it leaves the rows of another window out of the station being collected
 #: (`note_left_out`), set like `_SKIPPING`
 _LEFT_OUT: ContextVar[Callable[[str, int, str, bool], None] | None] = ContextVar("wetterdienst_left_out", default=None)
+
+
+class _OpenWindowNote(Protocol):
+    """What `ParameterRows` takes for the values of a window that had not closed: the flags go by keyword."""
+
+    def __call__(
+        self, parameter: str, count: int, closes: datetime | None, *, returned: bool, completed_by: str | None
+    ) -> None: ...
+
+
 #: what a provider tells when the station being collected has values of a window that had not closed
 #: (`note_open_window`), set like `_SKIPPING`
-_OPEN_WINDOW: ContextVar[Callable[[str, int, datetime | None, bool, str | None], None] | None] = ContextVar(
-    "wetterdienst_open_window", default=None
-)
+_OPEN_WINDOW: ContextVar[_OpenWindowNote | None] = ContextVar("wetterdienst_open_window", default=None)
 
 
 @contextmanager
@@ -371,7 +379,7 @@ def collecting(
     note: Callable[[bool, SkipCause], None],
     named: set[str] | None = None,
     left_out: Callable[[str, int, str, bool], None] | None = None,
-    open_window: Callable[[str, int, datetime | None, bool, str | None], None] | None = None,
+    open_window: _OpenWindowNote | None = None,
     fell_back: Callable[[SkipCause, str, str], None] | None = None,
 ) -> Iterator[None]:
     """Have `note` told what a provider lets go while the block runs, which is the collection of one station.
@@ -454,7 +462,7 @@ def note_open_window(
         raise ValueError(msg)
     note = _OPEN_WINDOW.get()
     if note is not None and count > 0:
-        note(parameter, count, closes, returned, completed_by)
+        note(parameter, count, closes, returned=returned, completed_by=completed_by)
 
 
 def source_fallback_message(

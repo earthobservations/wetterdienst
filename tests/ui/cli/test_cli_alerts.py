@@ -19,7 +19,9 @@ from wetterdienst.ui.cli import cli
 def _no_alerts() -> DwdWeatherAlertResult:
     """Make the result of a snapshot that holds no warning."""
     return DwdWeatherAlertResult(
-        pl.DataFrame(schema=_SCHEMA), DwdWeatherAlertGranularity.COMMUNITY, DwdWeatherAlertLanguage.ENGLISH
+        pl.DataFrame(schema=_SCHEMA),
+        granularity=DwdWeatherAlertGranularity.COMMUNITY,
+        language=DwdWeatherAlertLanguage.ENGLISH,
     )
 
 

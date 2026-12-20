@@ -246,7 +246,7 @@ def _catalogue() -> pl.DataFrame:
 
 def _named(rank: int) -> StationsResult:
     request = DwdObservationRequest(parameters=_DAILY)
-    return request.filter_by_name("Kiel", rank=rank, df_all=_catalogue())
+    return request._filter_by_name("Kiel", rank, df_all=_catalogue())  # noqa: SLF001
 
 
 def test_a_name_says_how_many_stations_matched_of_which_the_best_are_kept() -> None:

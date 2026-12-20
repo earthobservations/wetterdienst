@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 from rapidfuzz import fuzz, process
 from rapidfuzz import utils as fuzz_utils
 
-from wetterdienst.exceptions import NoRegionsError, UnknownRegionError
+from wetterdienst.exceptions import NoRegionsError, RequestError, UnknownRegionError
 from wetterdienst.util.names import fold_name
 from wetterdienst.util.ui import shown_text
 
@@ -70,7 +70,7 @@ def search_regions(regions: str | Sequence[str]) -> list[str]:
 
     Raises:
         TypeError: a region is not a text.
-        ValueError: no region is named, or one is blank.
+        RequestError: no region is named, or one is blank.
 
     """
     if not isinstance(regions, str) and not isinstance(regions, Sequence):
@@ -85,11 +85,11 @@ def search_regions(regions: str | Sequence[str]) -> list[str]:
         text = item.strip()
         if not text:
             msg = "a region is blank; name the region as the `region` column of the stations writes it"
-            raise ValueError(msg)
+            raise RequestError(msg)
         found.append(text)
     if not found:
         msg = "region names no region"
-        raise ValueError(msg)
+        raise RequestError(msg)
     return list(dict.fromkeys(found))
 
 

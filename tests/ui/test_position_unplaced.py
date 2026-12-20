@@ -121,7 +121,7 @@ def _library(request: HubeauRequest, selection: dict[str, str]) -> None:
     elif point:
         request.filter_by_distance(point, float(selection["distance"]))
     else:
-        request.filter_by_bbox(*(float(selection[key]) for key in ("left", "bottom", "right", "top")))
+        request.filter_by_bbox(**{key: float(selection[key]) for key in ("left", "bottom", "right", "top")})
 
 
 def _rest(**query: str) -> list[dict[str, str]]:
@@ -207,7 +207,7 @@ def test_the_copy_an_estimate_reads_through_tells_the_stations_the_request_liste
     all_ = hubeau.all()
     begin_response()
 
-    copy.copy(hubeau).filter_by_distance((48.84, 2.37), 50, df_all=all_.df)
+    copy.copy(hubeau)._filter_by_distance((48.84, 2.37), 50, df_all=all_.df)  # noqa: SLF001
 
     assert [warning["code"] for warning in recorded_warnings()] == [CODE]
 

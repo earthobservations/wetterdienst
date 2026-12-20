@@ -1682,7 +1682,7 @@ def test_dmo_a_parameter_the_run_carries_is_not_refused(
 
     values = _dmo_stations_for(parameters, lead_time).values()
 
-    assert values.sr.parameters == parse_parameters(parameters, DwdDmoRequest.metadata)
+    assert values._sr.parameters == parse_parameters(parameters, DwdDmoRequest.metadata)  # noqa: SLF001
 
 
 def test_dmo_the_lead_times_the_refusal_knows_are_the_ones_each_run_carries() -> None:

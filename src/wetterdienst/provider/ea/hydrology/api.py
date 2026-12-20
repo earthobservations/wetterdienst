@@ -187,10 +187,10 @@ class EAHydrologyValues(TimeseriesValues[ParameterModel]):
     def _readings_url(self, measure_url: str, parameter: ParameterModel) -> str:
         """Give the readings URL of a measure, bounded by the window the request asks for."""
         url = f"{measure_url}/readings.json"
-        if not self.sr.start or not self.sr.end:
+        if not self._sr.start or not self._sr.end:
             return url
-        start_date = self.sr.start - _READINGS_MARGIN
-        end_date = self.sr.end + _READINGS_MARGIN
+        start_date = self._sr.start - _READINGS_MARGIN
+        end_date = self._sr.end + _READINGS_MARGIN
         daily = parameter.dataset.resolution.value == Resolution.DAILY
         if daily:
             end_date += _DAILY_DAY_START
@@ -214,7 +214,7 @@ class EAHydrologyValues(TimeseriesValues[ParameterModel]):
         """Collect data for a station, parameter or dataset."""
         from typing import cast  # noqa: PLC0415
 
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         url = self._url.format(station_id=station_id)
         file = download_file(
             url=url,
@@ -374,7 +374,7 @@ def _station_row(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-@dataclass
+@dataclass(kw_only=True)
 class EAHydrologyRequest(TimeseriesRequest):
     """Request class for Environment Agency hydrology data."""
 

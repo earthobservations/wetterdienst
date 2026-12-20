@@ -263,7 +263,12 @@ def test_result_formats_round_trip() -> None:
     alerts = DwdWeatherAlertRequest._parse_archive(_make_zip(CAP_XML), _URL)  # noqa: SLF001
     df = DwdWeatherAlertRequest._build_dataframe(alerts)  # noqa: SLF001
     snapshot = dt.datetime(2026, 7, 26, 8, 0, tzinfo=UTC)
-    result = DwdWeatherAlertResult(df, DwdWeatherAlertGranularity.COMMUNITY, DwdWeatherAlertLanguage.ENGLISH, snapshot)
+    result = DwdWeatherAlertResult(
+        df,
+        granularity=DwdWeatherAlertGranularity.COMMUNITY,
+        language=DwdWeatherAlertLanguage.ENGLISH,
+        snapshot=snapshot,
+    )
 
     data = result.to_dict()
     assert data["snapshot"] == "2026-07-26T08:00:00.000000+00:00"
@@ -299,8 +304,8 @@ def test_to_format_invalid_raises() -> None:
     """Verify an unsupported output format is rejected."""
     result = DwdWeatherAlertResult(
         pl.DataFrame(schema=_SCHEMA),
-        DwdWeatherAlertGranularity.COMMUNITY,
-        DwdWeatherAlertLanguage.ENGLISH,
+        granularity=DwdWeatherAlertGranularity.COMMUNITY,
+        language=DwdWeatherAlertLanguage.ENGLISH,
     )
     with pytest.raises(ValueError, match="format"):
         result.to_format("xml")
@@ -388,7 +393,9 @@ def _result_of_alerts_sent(*sent: str) -> DwdWeatherAlertResult:
     df = DwdWeatherAlertRequest._build_dataframe(  # noqa: SLF001
         DwdWeatherAlertRequest._parse_archive(_make_zip(*messages), _URL)  # noqa: SLF001
     )
-    return DwdWeatherAlertResult(df, DwdWeatherAlertGranularity.COMMUNITY, DwdWeatherAlertLanguage.ENGLISH)
+    return DwdWeatherAlertResult(
+        df, granularity=DwdWeatherAlertGranularity.COMMUNITY, language=DwdWeatherAlertLanguage.ENGLISH
+    )
 
 
 def test_the_alerts_are_dated_by_the_newest_sent_of_them() -> None:

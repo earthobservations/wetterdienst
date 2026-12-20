@@ -698,6 +698,7 @@ def _log_dropped_sensors(
     df: pl.DataFrame,
     ranked: dict[str, dict[int, str]],
     replicated: dict[str, dict[int, str]],
+    *,
     ranks: list[int],
     chosen: pl.Expr,
     source: str,
@@ -756,7 +757,7 @@ class DwdRoadValues(TimeseriesValues[DatasetModel]):
 
     def _plausibility_rules(self, station_id: str, dataset: DatasetModel) -> tuple[Rule, ...]:  # noqa: ARG002
         """Give the relation of the road surface to the air at night, where the station has a position."""
-        stations = getattr(self.sr, "df", None)
+        stations = getattr(self._sr, "df", None)
         if stations is None:
             return ()
         station = stations.filter(pl.col("station_id").eq(station_id))
@@ -770,7 +771,7 @@ class DwdRoadValues(TimeseriesValues[DatasetModel]):
         parameter_or_dataset: DatasetModel,
     ) -> pl.DataFrame:
         """Collect data from DWD Road Weather stations."""
-        station = self.sr.df.filter(pl.col("station_id").eq(station_id))
+        station = self._sr.df.filter(pl.col("station_id").eq(station_id))
         station_group = DwdRoadStationGroup(station.get_column("station_group").item())
         # the dataset is `grouped`: it is collected whole, the air temperature with the road surface, and the core
         # leaves out what was not asked for
@@ -809,7 +810,7 @@ class DwdRoadValues(TimeseriesValues[DatasetModel]):
                     road_weather_station_group.value,
                 ],
             ),
-            settings=self.sr.settings,
+            settings=self._sr.settings,
         )
         df = (
             pl.DataFrame({"filename": files}, schema={"filename": pl.String})
@@ -898,18 +899,18 @@ class DwdRoadValues(TimeseriesValues[DatasetModel]):
     ) -> pl.DataFrame:
         """Read every file the group published for the window."""
         df_files = self._create_file_index_for_dwd_road_weather_station(road_weather_station_group)
-        if self.sr.start:
+        if self._sr.start:
             df_files = df_files.filter(
-                pl.col("timestamp").is_between(self.sr.start, self.sr.end),
+                pl.col("timestamp").is_between(self._sr.start, self._sr.end),
             )
         remote_files = df_files.get_column("filename").to_list()
         files = download_files(
             urls=remote_files,
-            cache_dir=self.sr.settings.cache_dir,
+            cache_dir=self._sr.settings.cache_dir,
             ttl=CacheExpiry.TWELVE_HOURS,
-            client_kwargs=self.sr.settings.fsspec_client_kwargs,
-            cache_disable=self.sr.settings.cache_disable,
-            use_certifi=self.sr.settings.use_certifi,
+            client_kwargs=self._sr.settings.fsspec_client_kwargs,
+            cache_disable=self._sr.settings.cache_disable,
+            use_certifi=self._sr.settings.use_certifi,
         )
         # a failed download carries its exception and no bytes, so the size filter below would drop it
         # as it drops an empty file, and a group whose every download failed -- a 403, a timeout --
@@ -1067,7 +1068,7 @@ class DwdRoadValues(TimeseriesValues[DatasetModel]):
             df = df.with_columns(_chosen=chosen)
             chosen = pl.col("_chosen")
         if replicated and log.isEnabledFor(logging.DEBUG):
-            _log_dropped_sensors(df, ranked, replicated, ranks, chosen, file.url)
+            _log_dropped_sensors(df, ranked, replicated, ranks=ranks, chosen=chosen, source=file.url)
         rows = (
             df.select(
                 # stripped, as the station list has it: `FN` pads an id of four characters to the left (`' V164'`)
@@ -1132,7 +1133,7 @@ class DwdRoadValues(TimeseriesValues[DatasetModel]):
         )
 
 
-@dataclass
+@dataclass(kw_only=True)
 class DwdRoadRequest(TimeseriesRequest):
     """Request class for DWD road weather data."""
 

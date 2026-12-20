@@ -156,31 +156,31 @@ class NrcsSnotelValues(TimeseriesValues):
         dataset = (
             parameter_or_dataset if isinstance(parameter_or_dataset, DatasetModel) else parameter_or_dataset.dataset
         )
-        if not self.sr.start or not self.sr.end:
+        if not self._sr.start or not self._sr.end:
             return pl.DataFrame()
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         hourly = dataset.resolution.name == "hourly"
         elements = [parameter.name_original for parameter in dataset.parameters]
         if hourly:
             # a station that is not in the list, or that has no offset in it, is read at the offset of nearly all (-8)
             shift = dt.timedelta(hours=self._offsets(settings).get(station_id, DEFAULT_OFFSET))
             # the window in the station's own standard time, which the API asks for and writes its hours in
-            start, end = self.sr.start + shift, self.sr.end + shift
+            start, end = self._sr.start + shift, self._sr.end + shift
             windows = _chunks(start.replace(minute=0, second=0, microsecond=0), end, _HOURLY_CHUNK)
             fmt = "%Y-%m-%d %H:%M"
         else:
             shift = dt.timedelta()
-            windows = _chunks(_floor_to_day(self.sr.start), _floor_to_day(self.sr.end), _DAILY_CHUNK)
+            windows = _chunks(_floor_to_day(self._sr.start), _floor_to_day(self._sr.end), _DAILY_CHUNK)
             fmt = "%Y-%m-%d"
         frames = []
         for begin, finish in windows:
             content = self._download(
                 station_id,
-                elements,
-                "HOURLY" if hourly else "DAILY",
-                begin.strftime(fmt),
-                finish.strftime(fmt),
-                settings,
+                elements=elements,
+                duration="HOURLY" if hourly else "DAILY",
+                begin=begin.strftime(fmt),
+                end=finish.strftime(fmt),
+                settings=settings,
             )
             if content is None:
                 continue
@@ -192,6 +192,7 @@ class NrcsSnotelValues(TimeseriesValues):
     def _download(
         self,
         station_id: str,
+        *,
         elements: list[str],
         duration: str,
         begin: str,

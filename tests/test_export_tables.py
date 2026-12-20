@@ -49,7 +49,7 @@ class _Walk:
 
     def __init__(self, stations: list[str]) -> None:
         self.read: list[str] = []
-        self.sr = type("Stations", (), {"station_id": stations})()
+        self._sr = type("Stations", (), {"station_id": stations})()
         self._stations = stations
 
     def query(self) -> Iterator[ExportMixin]:

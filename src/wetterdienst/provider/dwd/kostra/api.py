@@ -102,8 +102,8 @@ class DwdKostraResult:
         self,
         df: pl.DataFrame,
         cell: Cell,
-        data_updated_at: dt.datetime | None = None,
         *,
+        data_updated_at: dt.datetime | None = None,
         kostra_version: KostraVersion | None = None,
     ) -> None:
         """Initialize the result.

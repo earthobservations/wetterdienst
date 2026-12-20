@@ -180,7 +180,7 @@ def _values_of_a_dataset() -> tuple[DwdObservationValues, DatasetModel]:
     request = DwdObservationRequest(parameters=[("daily", "precipitation_more")])
     dataset = request.parameters[0].dataset
     values = DwdObservationValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request, df=pl.DataFrame(), _df_all=pl.DataFrame(), _stations_filter=StationsFilter.ALL
         ),
     )

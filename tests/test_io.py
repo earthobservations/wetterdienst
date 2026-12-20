@@ -2941,7 +2941,7 @@ def test_timeseries_values_to_target_logs_the_target_without_its_password(caplog
     result.df = pl.DataFrame({"station_id": ["01048"]})
     values = mock.MagicMock()
     values.query.return_value = iter([result])
-    values.sr.station_id = ["01048"]
+    values._sr.station_id = ["01048"]  # noqa: SLF001
 
     with caplog.at_level(logging.INFO, logger="wetterdienst"):
         TimeseriesValues.to_target(values, target)
@@ -4979,7 +4979,9 @@ def test_the_alerts_json_writes_null_for_what_is_not_a_finite_number() -> None:
     alerts = DwdWeatherAlertRequest._parse_archive(_make_zip(CAP_XML), _URL)  # noqa: SLF001
     df = DwdWeatherAlertRequest._build_dataframe(alerts)  # noqa: SLF001
     df = df.with_columns(pl.lit('{"type": "Point", "coordinates": [NaN, Infinity]}').alias("geometry"))
-    result = DwdWeatherAlertResult(df, DwdWeatherAlertGranularity.COMMUNITY, DwdWeatherAlertLanguage.ENGLISH, None)
+    result = DwdWeatherAlertResult(
+        df, granularity=DwdWeatherAlertGranularity.COMMUNITY, language=DwdWeatherAlertLanguage.ENGLISH, snapshot=None
+    )
     assert _read_strictly(result.to_json())["alerts"][0]["geometry"]["coordinates"] == [None, None]
     feature = _read_strictly(result.to_geojson())["features"][0]
     assert feature["geometry"]["coordinates"] == [None, None]

@@ -121,19 +121,19 @@ def test_a_cell_without_an_outline_is_never_for_a_box() -> None:
 def test_a_place_that_is_half_a_point_is_refused() -> None:
     """A point is a latitude and a longitude."""
     with pytest.raises(RequestError, match="given together"):
-        check_place(50.0, None, None, None, None, None, None)
+        check_place(latitude=50.0, longitude=None, distance=None, left=None, bottom=None, right=None, top=None)
 
 
 def test_a_distance_without_a_point_is_refused() -> None:
     """A distance is the radius around a point."""
     with pytest.raises(RequestError, match="distance"):
-        check_place(None, None, 25.0, None, None, None, None)
+        check_place(latitude=None, longitude=None, distance=25.0, left=None, bottom=None, right=None, top=None)
 
 
 def test_a_point_and_a_box_together_are_refused() -> None:
     """The place is one of them."""
     with pytest.raises(RequestError, match="not both"):
-        check_place(50.0, 10.0, 5.0, 9.0, 49.0, 11.0, 51.0)
+        check_place(latitude=50.0, longitude=10.0, distance=5.0, left=9.0, bottom=49.0, right=11.0, top=51.0)
 
 
 @pytest.mark.parametrize(

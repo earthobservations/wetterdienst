@@ -148,13 +148,13 @@ class GeosphereObservationValues(TimeseriesValues[DatasetModel]):
         # its parameters, so a request for one parameter stays a request for one parameter
         parameters = [
             parameter.name_original
-            for parameter in cast("Iterable[ParameterModel]", self.sr.request.parameters)
+            for parameter in cast("Iterable[ParameterModel]", self._sr.request.parameters)
             if parameter.dataset.resolution.name == dataset.resolution.name and parameter.dataset.name == dataset.name
         ]
-        start_date = self.sr.start or self._default_start_dates[resolution]
+        start_date = self._sr.start or self._default_start_dates[resolution]
         # floored to the hour, so a repeat of an open-ended request builds the same URL (the cache key)
         # unless an hour boundary falls between them; the one-day buffer below still reaches past now
-        end_date = self.sr.end or round_minutes(datetime.now(ZoneInfo("UTC")), 60)
+        end_date = self._sr.end or round_minutes(datetime.now(ZoneInfo("UTC")), 60)
         # add buffers; the bounds are UTC, where a day is 24 hours, whatever zone the request was made in
         start_date -= timedelta(days=1)
         end_date += timedelta(days=1)
@@ -187,14 +187,14 @@ class GeosphereObservationValues(TimeseriesValues[DatasetModel]):
             start_date=start_date.strftime("%Y-%m-%dT%H:%M"),
             end_date=end_date.strftime("%Y-%m-%dT%H:%M"),
         )
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         file = download_file(
             url=url,
             cache_dir=settings.cache_dir,
             ttl=CacheExpiry.FIVE_MINUTES,
-            client_kwargs=self.sr.settings.fsspec_client_kwargs,
-            cache_disable=self.sr.settings.cache_disable,
-            use_certifi=self.sr.settings.use_certifi,
+            client_kwargs=self._sr.settings.fsspec_client_kwargs,
+            cache_disable=self._sr.settings.cache_disable,
+            use_certifi=self._sr.settings.use_certifi,
         )
         file.raise_if_exception()
         if isinstance(file.content, Exception):
@@ -306,7 +306,7 @@ def _read_response(url: str, content: BinaryIO, parameters: list[str]) -> pl.Dat
     return pl.concat(frames)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class GeosphereObservationRequest(TimeseriesRequest):
     """Request class for geosphere observation data."""
 

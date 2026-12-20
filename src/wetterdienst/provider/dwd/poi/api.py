@@ -117,7 +117,7 @@ class DwdPoiValues(TimeseriesValues):
             dataset = parameter_or_dataset
         else:
             return pl.DataFrame()
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         file = download_file(
             url=_station_file_url(station_id),
             cache_dir=settings.cache_dir,
@@ -184,7 +184,7 @@ class DwdPoiValues(TimeseriesValues):
         return self._note_files_with_rows(df, dataset)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class DwdPoiRequest(TimeseriesRequest):
     """Request class for DWD POI weather reports."""
 

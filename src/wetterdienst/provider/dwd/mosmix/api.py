@@ -176,9 +176,9 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         # one parsed file per dataset of the request, so that small + large (+ snow) parse each file once and not
         # the other dataset's again at every station (GH-4093)
         self.kml = KMLReader(
-            station_ids=self.sr.station_id.to_list(),
-            settings=cast("Settings", self.sr.request.settings),
-            keep_parsed=len(self.sr.request._requested_datasets),  # noqa: SLF001
+            station_ids=self._sr.station_id.to_list(),
+            settings=cast("Settings", self._sr.request.settings),
+            keep_parsed=len(self._sr.request._requested_datasets),  # noqa: SLF001
         )
         # the file each dataset was read from for the station in hand (`_collect_station_data` starts it afresh)
         self._file_urls: dict[str, str] = {}
@@ -205,9 +205,9 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         """Name the elements of a dataset whose steps `skip_empty` needs from the file, or None for none."""
         from typing import cast  # noqa: PLC0415
 
-        if not self.sr.options.skip_empty:
+        if not self._sr.options.skip_empty:
             return None
-        return [p.name_original for p in cast("Iterable[ParameterModel]", self.sr.parameters) if p.dataset == dataset]
+        return [p.name_original for p in cast("Iterable[ParameterModel]", self._sr.parameters) if p.dataset == dataset]
 
     def _given_timestamps(self, parameter: ParameterModel) -> pl.Series | None:
         """Name the steps at which some station of the file the station was read from has a value of the element.
@@ -231,7 +231,7 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
     @property
     def metadata(self) -> pl.DataFrame:
         """Get metadata DataFrame for the MOSMIX data."""
-        return self.sr.df
+        return self._sr.df
 
     @staticmethod
     def adjust_datetime(datetime_: dt.datetime) -> dt.datetime:
@@ -255,7 +255,7 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         """Collect MOSMIX data for a given station and parameter or dataset."""
         from typing import cast  # noqa: PLC0415
 
-        stations = cast("DwdMosmixRequest", self.sr.request)
+        stations = cast("DwdMosmixRequest", self._sr.request)
         # Shift issue date to 3, 9, 15, 21 hour format
         # After __post_init__, issue is always dt.datetime | DwdForecastDate (str is resolved)
         issue = cast("dt.datetime | DwdForecastDate", stations.issue)
@@ -312,7 +312,7 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         """Read single MOSMIX-L file for all stations or multiple files for single stations."""
         from typing import cast  # noqa: PLC0415
 
-        all_stations = cast("DwdMosmixRequest", self.sr.request).station_group == DwdMosmixStationGroup.ALL_STATIONS
+        all_stations = cast("DwdMosmixRequest", self._sr.request).station_group == DwdMosmixStationGroup.ALL_STATIONS
         if all_stations:
             url = urljoin("https://opendata.dwd.de", DWD_MOSMIX_L_PATH)
         else:
@@ -370,7 +370,7 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         """
         from typing import cast  # noqa: PLC0415
 
-        urls = list_remote_files_fsspec(url, cast("Settings", self.sr.request.settings), CacheExpiry.NO_CACHE)
+        urls = list_remote_files_fsspec(url, cast("Settings", self._sr.request.settings), CacheExpiry.NO_CACHE)
         if not urls:
             # answered before either branch reads the listing: an empty one fails differently in
             # each, and both in a way that names neither the directory nor what was looked for.
@@ -456,7 +456,7 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         return cast("str", df.get_column("url").sort().last())
 
 
-@dataclass
+@dataclass(kw_only=True)
 class DwdMosmixRequest(TimeseriesRequest):
     """Request MOSMIX data from the DWD server."""
 
@@ -472,7 +472,7 @@ class DwdMosmixRequest(TimeseriesRequest):
     _snow_stations: set[str] | None = dataclasses.field(default=None, init=False, repr=False, compare=False)
 
     @classmethod
-    def available_issues(cls, station_id: str, settings: Settings, dataset: str = "large") -> list[dt.datetime]:
+    def available_issues(cls, station_id: str, settings: Settings, *, dataset: str = "large") -> list[dt.datetime]:
         """Return datetimes for which the files of a MOSMIX product exist on DWD's server.
 
         `dataset` names the product, as the datasets of the network do: `large` (MOSMIX-L, the default), `small`

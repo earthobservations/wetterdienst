@@ -133,7 +133,7 @@ class SmhiObservationValues(TimeseriesValues):
         urls: dict[str, None] = {}
         ttls: dict[str, CacheExpiry] = {}
         for dataset, parameters in group_parameters_by_dataset(
-            cast("Iterable[ParameterModel]", self.sr.request.parameters)
+            cast("Iterable[ParameterModel]", self._sr.request.parameters)
         ):
             if dataset not in datasets:
                 continue
@@ -156,7 +156,7 @@ class SmhiObservationValues(TimeseriesValues):
         else:
             return pl.DataFrame()
 
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         data = []
         for parameter in parameters:
             df = self._collect_parameter(station_id, parameter, settings)
@@ -250,7 +250,7 @@ class SmhiObservationValues(TimeseriesValues):
         return df.unique(subset="timestamp", keep="first", maintain_order=True)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class SmhiObservationRequest(TimeseriesRequest):
     """Request class for SMHI observation data."""
 

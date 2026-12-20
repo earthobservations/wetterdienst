@@ -308,7 +308,7 @@ def test_metno_frost_values_404_and_412_are_no_data_and_asked_nothing_more(
     """
     values, seen = _values(monkeypatch, lambda url: _failed(url, status), requested)
     # the ids hold what they say: the dataset has several parameters, or one
-    n_parameters = len(values.sr.parameters[0].dataset.parameters)
+    n_parameters = len(values._sr.parameters[0].dataset.parameters)  # noqa: SLF001
     assert n_parameters > 1 if many else n_parameters == 1
     with caplog.at_level("WARNING", logger=LOGGER):
         df = values.all().df
@@ -436,8 +436,8 @@ def test_metno_frost_values_bounds_are_sent_as_utc(monkeypatch: pytest.MonkeyPat
     """Test that the bounds of a request in local time reach Frost as the UTC instants they stand for (GH-2681)."""
     values, seen = _oslo_values(monkeypatch, lambda url: _failed(url, 412))
     # the request holds the bounds in UTC (GH-2682), which is all the send relies on
-    assert values.sr.start == dt.datetime(2025, 3, 29, 23, tzinfo=dt.UTC)
-    assert values.sr.end == dt.datetime(2025, 3, 30, 21, tzinfo=dt.UTC)
+    assert values._sr.start == dt.datetime(2025, 3, 29, 23, tzinfo=dt.UTC)  # noqa: SLF001
+    assert values._sr.end == dt.datetime(2025, 3, 30, 21, tzinfo=dt.UTC)  # noqa: SLF001
     assert values.all().df.is_empty()
     [url] = _observation_requests(seen)
     assert REFERENCE_TIME in url

@@ -252,15 +252,15 @@ class EcccObservationValues(TimeseriesValues):
         rows before it), is the bound the walk had before the dates of the collections were read (GH-2747, GH-2864).
         A station that the list gives no first date, or a result of stations built by hand, is kept.
         """
-        bounds = cast("EcccObservationRequest", self.sr.request)._collection_bounds  # noqa: SLF001
-        if not self.sr.end or bounds is None:
+        bounds = cast("EcccObservationRequest", self._sr.request)._collection_bounds  # noqa: SLF001
+        if not self._sr.end or bounds is None:
             return False
         first_dates = df_station_meta.select("station_id", "resolution", "dataset").join(
             bounds, on=["station_id", "resolution", "dataset"], how="left"
         )["first_date"]
         if first_dates.null_count():
             return False
-        return cast("dt.datetime", first_dates.min()) > self.sr.end
+        return cast("dt.datetime", first_dates.min()) > self._sr.end
 
     def _edge_year(
         self, station_id: str, dataset: DatasetModel, *, date_field: str, descending: bool = False
@@ -274,7 +274,7 @@ class EcccObservationValues(TimeseriesValues):
         1956-01-06; 6813 has HLY_FIRST_DATE 1995-02-16 and wind from 1994 (GH-2864). It is no guess in the other
         direction either: White Rock (925), FIRST_DATE 1929, has its first hourly row in 1994 (GH-2820).
         """
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         file = download_file(
             url=(
                 f"{self._endpoint}/collections/{self._resolution_to_dataset_mapping[dataset.resolution.value]}/"
@@ -308,9 +308,9 @@ class EcccObservationValues(TimeseriesValues):
         A hourly or daily station without a first date in the station list is not listed for the resolution, so it is
         never asked for here (``_LISTED_BY_FIRST_DATE``, GH-2867).
         """
-        if self.sr.start and self.sr.end:
-            return range(self.sr.start.year, self.sr.end.year + 1)
-        bounds = cast("EcccObservationRequest", self.sr.request)._collection_bounds  # noqa: SLF001
+        if self._sr.start and self._sr.end:
+            return range(self._sr.start.year, self._sr.end.year + 1)
+        bounds = cast("EcccObservationRequest", self._sr.request)._collection_bounds  # noqa: SLF001
         row = None
         if bounds is not None:
             rows = bounds.filter(
@@ -336,7 +336,7 @@ class EcccObservationValues(TimeseriesValues):
         parameter_or_dataset: ParameterModel | DatasetModel,
     ) -> pl.DataFrame:
         """Collect station dataset."""
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         # Normalize parameter_or_dataset to a DatasetModel for uniform access below.
         from wetterdienst.model.metadata import DatasetModel as _DatasetModel  # noqa: PLC0415
 
@@ -345,7 +345,7 @@ class EcccObservationValues(TimeseriesValues):
         else:
             dataset = parameter_or_dataset.dataset
         # The row of this resolution and dataset, whose dates are those of its collection (GH-2730, GH-2747)
-        station_meta = self.sr.df.filter(
+        station_meta = self._sr.df.filter(
             (pl.col("station_id") == station_id)
             & (pl.col("resolution") == dataset.resolution.name)
             & (pl.col("dataset") == dataset.name)
@@ -465,7 +465,7 @@ class EcccObservationValues(TimeseriesValues):
         return pl.concat(data).collect(engine="in-memory") if data else pl.DataFrame()
 
 
-@dataclass
+@dataclass(kw_only=True)
 class EcccObservationRequest(TimeseriesRequest):
     """Download weather data from Environment and Climate Change Canada (ECCC).
 
@@ -483,8 +483,8 @@ class EcccObservationRequest(TimeseriesRequest):
     # after the station's first value for 996 of 1,685 hourly stations (read 2026-11-27), and 27174 has hourly
     # precipitation from 2007 and HLY_FIRST_DATE 2013-12-10. So the list cannot say who has data in a window: every
     # station is counted, and the walk skips by FIRST_DATE (`EcccObservationValues._begins_after_window`) as before
-    station_list_bounds_hold = False
-    station_list_bounds_note = (
+    _station_list_bounds_hold = False
+    _station_list_bounds_note = (
         "the list start of a collection is after the first value of most stations (FIRST_DATE is the better bound)"
     )
 

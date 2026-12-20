@@ -134,7 +134,7 @@ def request_stations(
     # only the heterogeneous 20 km ones -- and so capped the search at 20 km for every parameter,
     # including the ones the setting gives 40 km
     distance = widest_station_distance(request, request.summarizable_parameters)
-    stations_ranked = request.filter_by_distance(latlon=(latitude, longitude), distance=distance, df_all=df_all)
+    stations_ranked = request._filter_by_distance((latitude, longitude), distance, df_all=df_all)  # noqa: SLF001
     stations_ranked = hold_stations_in_reach(request, stations_ranked)
     df_stations_ranked = stations_ranked.df
     # looked up by station id rather than zipped against the ranked frame positionally: `query()`
@@ -251,7 +251,7 @@ def apply_station_values_per_parameter(
     options = stations_ranked.options
     # once, not once per parameter per station: `values()` builds a `TimeseriesValues` and with it a
     # `UnitConverter`, whose tables run to a couple of hundred entries
-    unit_converter = stations_ranked.values().unit_converter
+    unit_converter = stations_ranked.values()._unit_converter  # noqa: SLF001
     contributed = False
     for parameter in stations_ranked.request.parameters:
         if not isinstance(parameter, ParameterModel):

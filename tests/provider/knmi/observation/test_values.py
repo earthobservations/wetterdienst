@@ -461,12 +461,14 @@ def test_the_cheaper_of_the_blocks_and_the_exact_range_is_taken_for_a_list_of_st
     """The blocks where they cost the same (a cache hit is worth that), the exact range where it costs fewer."""
     first, last = _at(2020, 1, 2), _at(2020, 6, 30)
     # daily: a year of one station is 4,758 points, so three stations are one request of the block, or of the range
-    plan = edr.plan_requests(3, first, last, Resolution.DAILY, NOW, 13)
+    plan = edr.plan_requests(3, first, last, resolution=Resolution.DAILY, now=NOW, parameters=13)
     assert [(chunk.first.year, chunk.last.year, size >= 3) for chunk, size in plan] == [(2020, 2020, True)]
     assert plan[0][0].first == _at(2020, 1, 1)
     assert plan[0][0].last == _at(2020, 12, 31)
     # hourly: a day of six stations is one request, where the year takes three
-    plan = edr.plan_requests(6, _at(2020, 1, 1, 1), _at(2020, 1, 2), Resolution.HOURLY, NOW, 12)
+    plan = edr.plan_requests(
+        6, _at(2020, 1, 1, 1), _at(2020, 1, 2), resolution=Resolution.HOURLY, now=NOW, parameters=12
+    )
     assert [(chunk.first, chunk.last, size) for chunk, size in plan] == [(_at(2020, 1, 1, 1), _at(2020, 1, 2), 6)]
 
 
@@ -494,7 +496,7 @@ def test_a_request_holds_at_most_300000_points_and_the_requests_tile_the_range(
     first, last = bounds
     parameters = len(PARAMETERS[resolution])
 
-    plan = edr.plan_requests(stations, first, last, resolution, NOW, parameters)
+    plan = edr.plan_requests(stations, first, last, resolution=resolution, now=NOW, parameters=parameters)
 
     ordered = sorted(plan, key=lambda item: item[0].first)
     assert ordered[0][0].first <= first
@@ -521,7 +523,7 @@ def test_every_station_for_a_few_stamps_is_one_request_at_any_resolution(resolut
     first = _at(2020, 1, 1, 1) if resolution == Resolution.HOURLY else _at(2020, 1, 1)
     last = advance(first, resolution, 2)
 
-    plan = edr.plan_requests(77, first, last, resolution, NOW, len(PARAMETERS[resolution]))
+    plan = edr.plan_requests(77, first, last, resolution=resolution, now=NOW, parameters=len(PARAMETERS[resolution]))
 
     assert edr._requests(plan, 77) == 1  # noqa: SLF001
 
@@ -869,7 +871,7 @@ def test_the_key_goes_in_a_header_and_is_in_no_url_no_log_no_repr_and_no_file_of
         values = reader.values([("hourly", "data")], _at(2020, 1, 1, 1), _at(2020, 2, 10))
         values.all()
         shown = " ".join(
-            [repr(settings), str(settings), repr(values), repr(values.sr.request), settings.model_dump_json()]
+            [repr(settings), str(settings), repr(values), repr(values._sr.request), settings.model_dump_json()]  # noqa: SLF001
         )
 
     assert edr_server.requests
@@ -912,16 +914,16 @@ def test_a_calendar_year_of_hourly_values_and_a_month_of_10_minutes_are_one_requ
     """The stamps mark the end of their interval: the blocks are (start, next start], so a year is one request."""
     hourly = edr.stamp_bounds(_at(2020, 1, 1, 1), _at(2021, 1, 1), Resolution.HOURLY, NOW)
     assert hourly is not None
-    plan = edr.plan_requests(1, *hourly, Resolution.HOURLY, NOW, 12)
+    plan = edr.plan_requests(1, *hourly, resolution=Resolution.HOURLY, now=NOW, parameters=12)
     assert [(chunk.first, chunk.last) for chunk, _ in plan] == [(_at(2020, 1, 1, 1), _at(2021, 1, 1))]
     minutes = edr.stamp_bounds(_at(2020, 2, 1, 0, 10), _at(2020, 3, 1), Resolution.MINUTE_10, NOW)
     assert minutes is not None
-    plan = edr.plan_requests(1, *minutes, Resolution.MINUTE_10, NOW, 16)
+    plan = edr.plan_requests(1, *minutes, resolution=Resolution.MINUTE_10, now=NOW, parameters=16)
     assert [(chunk.first, chunk.last) for chunk, _ in plan] == [(_at(2020, 2, 1, 0, 10), _at(2020, 3, 1))]
     # a range over the turn of the year is two blocks, the stamp of midnight in the year that ends (whole blocks)
     over = edr.stamp_bounds(_at(2019, 12, 31, 23), _at(2020, 1, 1, 2), Resolution.HOURLY, NOW)
     assert over is not None
-    plan = edr.plan_requests(1, *over, Resolution.HOURLY, NOW, 12)
+    plan = edr.plan_requests(1, *over, resolution=Resolution.HOURLY, now=NOW, parameters=12)
     assert [(chunk.first.year, chunk.first.hour, chunk.last) for chunk, _ in plan] == [
         (2019, 1, _at(2020, 1, 1, 0)),
         (2020, 1, _at(2021, 1, 1, 0)),
@@ -929,7 +931,7 @@ def test_a_calendar_year_of_hourly_values_and_a_month_of_10_minutes_are_one_requ
     # the days, the months and the years are stamped with their start, and their blocks are as before
     daily = edr.stamp_bounds(_at(2020, 1, 1), _at(2020, 12, 31), Resolution.DAILY, NOW)
     assert daily is not None
-    plan = edr.plan_requests(1, *daily, Resolution.DAILY, NOW, 13)
+    plan = edr.plan_requests(1, *daily, resolution=Resolution.DAILY, now=NOW, parameters=13)
     assert [(chunk.first, chunk.last) for chunk, _ in plan] == [(_at(2020, 1, 1), _at(2020, 12, 31))]
 
 
@@ -940,7 +942,9 @@ def test_a_query_that_takes_more_requests_than_the_quota_is_refused_before_anyth
     stations = list(catalogue.LOCATIONS)
     start, end = _at(2016, 1, 1), _at(2025, 12, 31)
     first, last = edr.stamp_bounds(start, end, Resolution.MINUTE_10, NOW)
-    expected = edr.estimate_requests(len(stations), first, last, Resolution.MINUTE_10, NOW, 16)
+    expected = edr.estimate_requests(
+        len(stations), first, last, resolution=Resolution.MINUTE_10, now=NOW, parameters=16
+    )
     assert expected > edr.MAX_REQUESTS
 
     with pytest.raises(RequestError) as raised:
@@ -971,7 +975,7 @@ def test_the_requests_of_a_walk_are_counted_as_it_makes_them(edr_server: EdrStub
     stations = [DE_BILT, SCHIPHOL]
     _serve(edr_server, _hourly(24 * 400, stations))
     first, last = edr.stamp_bounds(_at(2020, 1, 1, 1), _at(2021, 1, 20), Resolution.HOURLY, NOW)
-    expected = edr.estimate_requests(2, first, last, Resolution.HOURLY, NOW, 12)
+    expected = edr.estimate_requests(2, first, last, resolution=Resolution.HOURLY, now=NOW, parameters=12)
 
     reader.read([("hourly", "data")], _at(2020, 1, 1, 1), _at(2021, 1, 20), stations)
 

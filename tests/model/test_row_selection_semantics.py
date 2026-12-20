@@ -774,7 +774,7 @@ def test_the_reader_tells_the_report_when_its_network_is_a_forecast(monkeypatch:
     frame = _series_frame("daily", [s for s in _days(dt.date(2020, 1, 1), dt.date(2020, 1, 20)) if s.day != 5])
     frame = frame.with_columns(station_id=pl.lit("00001"))
     assert reader._searched_of(frame).row(0, named=True)["gaps"] == 1  # noqa: SLF001
-    monkeypatch.setattr(type(reader.sr.request), "metadata", SimpleNamespace(kind="forecast"))
+    monkeypatch.setattr(type(reader._sr.request), "metadata", SimpleNamespace(kind="forecast"))  # noqa: SLF001
     row = reader._searched_of(frame).row(0, named=True)  # noqa: SLF001
     assert (row["expected"], row["gaps"]) == (None, None)
 

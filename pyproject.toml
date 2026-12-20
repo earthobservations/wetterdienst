@@ -476,7 +476,6 @@ ignore = [
     "PLR0912",
     "PLR0913",
     "PLR0915",
-    "PLR0917",
     "PLR2004",
     "PLW2901",
     # flake8-copyright (project does not use per-file copyright headers)
@@ -492,8 +491,11 @@ unfixable = ["ERA", "F401", "F841", "T20", "ERA001"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/__init__.py" = ["F401", "D104"]
-"tests/*" = ["S101"]
-"benchmarks/*" = ["T20", "INP001"]
+# pytest hands fixtures and parametrized values to a test by name, so a test with many of them takes them as
+# positional parameters by design, and the helpers of a test file are called by the tests that sit beside them (GH-4915)
+"tests/*" = ["S101", "PLR0917"]
+# a benchmark script is a flat sequence of steps whose helpers are called once, by the script itself (GH-4915)
+"benchmarks/*" = ["T20", "INP001", "PLR0917"]
 # a command-line script that prints its answers, with figures written in the Unicode the models write them in
 "benchmarks/mcp/**/*.py" = ["T20", "EXE001", "RUF001"]
 "examples/*" = ["T20", "INP001"]

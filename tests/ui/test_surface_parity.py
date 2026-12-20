@@ -2258,7 +2258,7 @@ def _withdrawing(monkeypatch: pytest.MonkeyPatch, *stations: str) -> None:
     def collect(self: DwdObservationValues, station_id: str, parameter_or_dataset: Any) -> pl.DataFrame:  # noqa: ANN401
         if station_id in stations:
             url = f"https://opendata.dwd.de/climate_environment/CDC/observations_germany/{station_id}.zip"
-            download.download_climate_observations_data(pl.Series([url]), self.sr.request.settings)
+            download.download_climate_observations_data(pl.Series([url]), self._sr.request.settings)
             return pl.DataFrame()
         return original(self, station_id, parameter_or_dataset)
 
@@ -2394,7 +2394,7 @@ def _partly_let_go(monkeypatch: pytest.MonkeyPatch, *stations: str) -> None:
         if station_id not in stations:
             return df
         url = f"https://opendata.dwd.de/climate_environment/CDC/observations_germany/{station_id}.zip"
-        download.download_climate_observations_data(pl.Series([url]), self.sr.request.settings)
+        download.download_climate_observations_data(pl.Series([url]), self._sr.request.settings)
         return df.filter(pl.col("timestamp") == dt.datetime(2020, 5, 1, tzinfo=UTC))
 
     def withdrawn(urls: list[str], **_: object) -> list[File]:

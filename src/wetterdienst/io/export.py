@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self
 
 import polars as pl
 
-from wetterdienst.exceptions import ImageTooLargeError, ImageTooManyPointsError, UnknownFormatError
+from wetterdienst.exceptions import ImageTooLargeError, ImageTooManyPointsError, RequestError, UnknownFormatError
 from wetterdienst.io import charts
 from wetterdienst.io.file_metadata import require_block, write_sidecar
 from wetterdienst.io.formats import FORMATS, IMAGE_FORMATS, find_format, refuse_unknown_arguments
@@ -252,13 +252,13 @@ class ExportMixin(RefusesRenamedMembers):
             CSV string
 
         Raises:
-            ValueError: `with_metadata` without `file` being the path of a file.
+            RequestError: `with_metadata` without `file` being the path of a file.
             ExportRefusedError: `with_metadata` for a result that has no provider to describe.
 
         """
         if with_metadata and not isinstance(kwargs.get("file"), str | os.PathLike):
             msg = "with_metadata writes the metadata beside the CSV file: give the path of the file as `file`"
-            raise ValueError(msg)
+            raise RequestError(msg)
         # built first, so that a result with nothing to describe is refused with no file written
         block = require_block(self, heavy=True, beside=kwargs["file"]) if with_metadata else None
         csv = self._flatten().write_csv(**kwargs)
@@ -288,6 +288,7 @@ class ExportMixin(RefusesRenamedMembers):
     def _to_image(
         self,
         fmt: Literal["html", "png", "jpg", "svg", "pdf"],
+        *,
         width: int | None = None,
         height: int | None = None,
         scale: float | None = None,
@@ -350,8 +351,8 @@ class ExportMixin(RefusesRenamedMembers):
     def to_target(
         self,
         target: str,
-        if_exists: Literal["replace", "append", "fail", "skip"] = "replace",
         *,
+        if_exists: Literal["replace", "append", "fail", "skip"] = "replace",
         with_metadata: bool = False,
     ) -> None:
         """Emit data to a target.

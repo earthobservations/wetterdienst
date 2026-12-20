@@ -196,7 +196,7 @@ class DwdDerivedValues(TimeseriesValues):
         )
         available_file_urls = list_remote_files_fsspec(
             url=file_url,
-            settings=self.sr.settings,
+            settings=self._sr.settings,
         )
         # None values are artifacts from files that contain no dates, like
         # station TXT files or description PDFs, and are filtered out here.
@@ -246,11 +246,11 @@ class DwdDerivedValues(TimeseriesValues):
         :return: List of dates for which data should be fetched
         """
         utc = ZoneInfo("UTC")
-        if self.sr.start is None:
+        if self._sr.start is None:
             start = self._default_start_dates[parameter.dataset.resolution.value]
         else:
-            start = self.sr.start
-        end = datetime.now(utc) if self.sr.end is None else self.sr.end
+            start = self._sr.start
+        end = datetime.now(utc) if self._sr.end is None else self._sr.end
 
         start_date_of_range = self._first_day_of_month_in_utc(start)
         end_date_of_range = self._first_day_of_month_in_utc(end)
@@ -537,7 +537,7 @@ class DwdDerivedValues(TimeseriesValues):
             parameter,
         )
 
-        station_periods = cast("set[Period]", cast("DwdDerivedRequest", self.sr.request).periods) or set()
+        station_periods = cast("set[Period]", cast("DwdDerivedRequest", self._sr.request).periods) or set()
         # oldest period first, as the other reads of the periods do: the set gives them in the order of the hash seed of
         # the process, and where two periods hold a stamp the first row with a value wins (GH-3551)
         for period in sorted(station_periods):
@@ -557,11 +557,11 @@ class DwdDerivedValues(TimeseriesValues):
                 )
                 downloaded_file = download_file(
                     url=url,
-                    cache_dir=cast("Settings", self.sr.request.settings).cache_dir,
+                    cache_dir=cast("Settings", self._sr.request.settings).cache_dir,
                     ttl=file_expiry(period),
-                    client_kwargs=self.sr.settings.fsspec_client_kwargs,
-                    cache_disable=self.sr.settings.cache_disable,
-                    use_certifi=self.sr.settings.use_certifi,
+                    client_kwargs=self._sr.settings.fsspec_client_kwargs,
+                    cache_disable=self._sr.settings.cache_disable,
+                    use_certifi=self._sr.settings.use_certifi,
                 )
 
                 if downloaded_file.status == 404:
@@ -613,7 +613,7 @@ class DwdDerivedValues(TimeseriesValues):
         """
         from typing import cast  # noqa: PLC0415
 
-        stations = cast("DwdDerivedRequest", self.sr.request)
+        stations = cast("DwdDerivedRequest", self._sr.request)
         settings = cast("Settings", stations.settings)
         urls: list[str] = []
         ttls: dict[str, CacheExpiry] = {}
@@ -650,7 +650,7 @@ class DwdDerivedValues(TimeseriesValues):
             return self._collect_station_param_technical_dataset(station_id, parameter_or_dataset)
 
         dataset = cast("DatasetModel", parameter_or_dataset)
-        stations = cast("DwdDerivedRequest", self.sr.request)
+        stations = cast("DwdDerivedRequest", self._sr.request)
         parameter_data = []
         # when DWD wrote the files each period read, by the rank of the period: noted for the periods that have rows in
         # the answer (GH-2567)
@@ -734,7 +734,7 @@ class DwdDerivedValues(TimeseriesValues):
         return long.with_columns(flags.alias("quality_flags")).drop("raw")
 
 
-@dataclass
+@dataclass(kw_only=True)
 class DwdDerivedRequest(TimeseriesRequest):
     """Request class for dwd derived data.
 
@@ -748,9 +748,9 @@ class DwdDerivedRequest(TimeseriesRequest):
     _selects_by_period = True
     # its stations are the 100000 postal codes, ids and no position (`_get_raw_station_data_from_plz_generator`): a
     # search by place says so (`positions-unavailable`); the other datasets' stations have one
-    datasets_without_positions = frozenset({"monthly/climate_correction_factor"})
+    _datasets_without_positions = frozenset({"monthly/climate_correction_factor"})
     # and no name either: they are found by their id alone
-    datasets_without_names = frozenset({"monthly/climate_correction_factor"})
+    _datasets_without_names = frozenset({"monthly/climate_correction_factor"})
 
     def _recent_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:
         """Give no span for the monthly datasets, whose recent directories hold years.

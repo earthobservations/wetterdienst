@@ -3,12 +3,12 @@
 """The warning `positions-unavailable` is in the answer of a search by place on a network without positions (GH-4088).
 
 DWD gives the 27 regions of its pollen forecast no position (`dwd/pollen`, which declares
-`stations_have_positions = False`), so a search by `rank`, `distance` or a bounding box, and an estimate by a point,
+`_stations_have_positions = False`), so a search by `rank`, `distance` or a bounding box, and an estimate by a point,
 answers empty. The warning says why and names the way to find them, by name or id; a search by name or id, by SQL and
 the whole list carry none. A network whose stations have a position never has it.
 
 A dataset of a network that has positions can have none: `dwd/derived`'s `monthly/climate_correction_factor`, whose
-stations are the postal codes (`datasets_without_positions`, GH-4206).
+stations are the postal codes (`_datasets_without_positions`, GH-4206).
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ def _library(request: DwdPollenRequest, selection: dict[str, str]) -> None:
     elif "distance" in selection:
         request.filter_by_distance(POINT, float(selection["distance"]))
     else:
-        request.filter_by_bbox(*(float(selection[key]) for key in ("left", "bottom", "right", "top")))
+        request.filter_by_bbox(**{key: float(selection[key]) for key in ("left", "bottom", "right", "top")})
 
 
 def _rest(path: str = "/api/stations", **query: str) -> dict[str, Any]:
@@ -153,8 +153,8 @@ def test_rest_tells_an_estimate_by_a_point_that_the_stations_have_no_position(pa
 )
 def test_a_network_whose_stations_have_a_position_never_has_the_flag_down(provider: str, network: str) -> None:
     """The flag is down for a network that declares it and for none other."""
-    assert Wetterdienst.resolve(provider, network).stations_have_positions is True
-    assert DwdPollenRequest.stations_have_positions is False
+    assert Wetterdienst.resolve(provider, network)._stations_have_positions is True  # noqa: SLF001
+    assert DwdPollenRequest._stations_have_positions is False  # noqa: SLF001
 
 
 @pytest.mark.parametrize("estimate", ["interpolate", "summarize"])
@@ -286,11 +286,11 @@ def test_the_stations_of_the_other_datasets_are_found_by_place() -> None:
 
 def test_the_datasets_without_positions_are_declared_by_derived_alone() -> None:
     """The flag of the network stays up for `dwd/derived`, and no other network declares a dataset without positions."""
-    assert DwdDerivedRequest.stations_have_positions is True
-    assert DwdDerivedRequest.datasets_without_positions == {"monthly/climate_correction_factor"}
-    assert DwdDerivedRequest.datasets_without_names == {"monthly/climate_correction_factor"}
+    assert DwdDerivedRequest._stations_have_positions is True  # noqa: SLF001
+    assert DwdDerivedRequest._datasets_without_positions == {"monthly/climate_correction_factor"}  # noqa: SLF001
+    assert DwdDerivedRequest._datasets_without_names == {"monthly/climate_correction_factor"}  # noqa: SLF001
     for provider, network in [("dwd", "observation"), ("dwd", "mosmix"), ("dwd", "poi"), ("eaufrance", "hubeau")]:
-        assert Wetterdienst.resolve(provider, network).datasets_without_positions == frozenset()
+        assert Wetterdienst.resolve(provider, network)._datasets_without_positions == frozenset()  # noqa: SLF001
 
 
 @pytest.mark.usefixtures("_derived_listing")

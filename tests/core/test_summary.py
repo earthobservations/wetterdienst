@@ -169,7 +169,7 @@ def test_summary_at_an_elevation_none_of_the_stations_can_answer(
         end=dt.datetime(2022, 1, 5, tzinfo=ZoneInfo("UTC")),
         settings=default_settings,
     )
-    original = DwdObservationRequest.filter_by_distance
+    original = DwdObservationRequest._filter_by_distance  # noqa: SLF001
 
     def without_elevations(self: DwdObservationRequest, *args: object, **kwargs: object) -> object:
         stations_ranked = original(self, *args, **kwargs)
@@ -177,7 +177,7 @@ def test_summary_at_an_elevation_none_of_the_stations_can_answer(
             stations_ranked, df=stations_ranked.df.with_columns(pl.lit(None, dtype=pl.Float64).alias("elevation"))
         )
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", without_elevations)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", without_elevations)
     with pytest.raises(
         NoStationsWithElevationError,
         match=r"nothing can be brought to 200\.0 m for daily/climate_summary/temperature_air_mean_2m",

@@ -265,7 +265,9 @@ def _no_alerts(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
     result = DwdWeatherAlertResult(
-        pl.DataFrame(schema=_SCHEMA), DwdWeatherAlertGranularity.COMMUNITY, DwdWeatherAlertLanguage.ENGLISH
+        pl.DataFrame(schema=_SCHEMA),
+        granularity=DwdWeatherAlertGranularity.COMMUNITY,
+        language=DwdWeatherAlertLanguage.ENGLISH,
     )
     monkeypatch.setattr(DwdWeatherAlertRequest, "query", lambda _self: result)
 

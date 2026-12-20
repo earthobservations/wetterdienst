@@ -266,6 +266,7 @@ class DmiObservationValues(TimeseriesValues):
         self,
         station_id: str,
         time_resolution: str,
+        *,
         start: str,
         end: str,
         settings: Settings,
@@ -319,6 +320,7 @@ class DmiObservationValues(TimeseriesValues):
         self,
         station_id: str,
         time_resolution: str,
+        *,
         start: dt.datetime,
         end: dt.datetime,
         settings: Settings,
@@ -338,10 +340,10 @@ class DmiObservationValues(TimeseriesValues):
                 self._iter_station_value_pages(
                     station_id,
                     time_resolution,
-                    start.strftime(_DATETIME_FORMAT),
-                    end.strftime(_DATETIME_FORMAT),
-                    settings,
-                    files,
+                    start=start.strftime(_DATETIME_FORMAT),
+                    end=end.strftime(_DATETIME_FORMAT),
+                    settings=settings,
+                    files=files,
                 )
             )
         except _OffsetCapReachedError as error:
@@ -350,8 +352,12 @@ class DmiObservationValues(TimeseriesValues):
             if middle <= start:
                 url = f"{_BASE_URL}/stationValue/items"
                 raise DownloadError(url, str(error)) from error
-            self._fetch_station_value_pages(station_id, time_resolution, start, middle, settings, records, files)
-            self._fetch_station_value_pages(station_id, time_resolution, middle, end, settings, records, files)
+            self._fetch_station_value_pages(
+                station_id, time_resolution, start=start, end=middle, settings=settings, records=records, files=files
+            )
+            self._fetch_station_value_pages(
+                station_id, time_resolution, start=middle, end=end, settings=settings, records=records, files=files
+            )
 
     def _stamped_by_the_end(self, station_id: str) -> pl.Expr:
         """Select the hourly records of a station dated by their ``to``: the window ones, and some by the country.
@@ -360,8 +366,8 @@ class DmiObservationValues(TimeseriesValues):
         does not hold, or gives none, has none of the country ones.
         """
         countries = (
-            self.sr.df.filter(pl.col("station_id") == station_id).get_column("country")
-            if "country" in self.sr.df.columns
+            self._sr.df.filter(pl.col("station_id") == station_id).get_column("country")
+            if "country" in self._sr.df.columns
             else pl.Series(dtype=pl.String)
         )
         country = countries[0] if len(countries) else None
@@ -383,9 +389,9 @@ class DmiObservationValues(TimeseriesValues):
         else:
             return pl.DataFrame()
 
-        settings = cast("Settings", self.sr.request.settings)
-        start_date = self.sr.start
-        end_date = self.sr.end
+        settings = cast("Settings", self._sr.request.settings)
+        start_date = self._sr.start
+        end_date = self._sr.end
         if not start_date or not end_date:
             return pl.DataFrame()
         resolution = dataset.resolution.value
@@ -421,7 +427,13 @@ class DmiObservationValues(TimeseriesValues):
         while True:
             window_end = min(window_start + span, end) if span else end
             self._fetch_station_value_pages(
-                station_id, time_resolution, window_start, window_end, settings, records, files
+                station_id,
+                time_resolution,
+                start=window_start,
+                end=window_end,
+                settings=settings,
+                records=records,
+                files=files,
             )
             if window_end >= end:
                 break
@@ -442,7 +454,7 @@ class DmiObservationValues(TimeseriesValues):
             # the answer is of the time its oldest copy was made (a cached page of 17:57 is no final value of a period
             # that ends at 18:00)
             served = min((served_at(file, asked_at) for file in files), default=asked_at)
-            df = self._mark_running_periods(df, dataset, resolution, served, start_date, end_date)
+            df = self._mark_running_periods(df, dataset, resolution, served=served, start=start_date, end=end_date)
         # the 0 of a calm wind, the -0.1 of a trace and the 999 of a missing snow depth are mapped before anything is
         # made of the value, and stay as `raw:0` (GH-2794), `raw:-0.1` (GH-3621) and `raw:999`; a value outside the
         # range of its parameter is the core's to judge (`model/judge.py`)
@@ -467,6 +479,7 @@ class DmiObservationValues(TimeseriesValues):
         df: pl.DataFrame,
         dataset: DatasetModel,
         resolution: Resolution,
+        *,
         served: dt.datetime,
         start: dt.datetime,
         end: dt.datetime,
@@ -491,7 +504,7 @@ class DmiObservationValues(TimeseriesValues):
         if not running.is_empty():
             names = {
                 parameter.name_original: f"{dataset.resolution.name}/{dataset.name}/{parameter.name}"
-                for parameter in self.sr.parameters
+                for parameter in self._sr.parameters
                 if (parameter.dataset.resolution.name, parameter.dataset.name)
                 == (dataset.resolution.name, dataset.name)
             }
@@ -535,7 +548,7 @@ def _quality_flags(raw: pl.Expr, running: pl.Expr | None = None) -> pl.Expr:
     )
 
 
-@dataclass
+@dataclass(kw_only=True)
 class DmiObservationRequest(TimeseriesRequest):
     """Request class for DMI (Danish Meteorological Institute) climate data observations.
 

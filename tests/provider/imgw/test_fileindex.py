@@ -176,12 +176,12 @@ def test_the_outage_page_reaches_the_values_of_both_providers(
     monkeypatch.setattr(ImgwMeteorologyValues, "_endpoint", f"{server.base}/data/")
 
     hydrology = ImgwHydrologyValues.__new__(ImgwHydrologyValues)
-    hydrology.sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]
+    hydrology._sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]  # noqa: SLF001
     with pytest.raises(DownloadError, match="not the index page of a directory"):
         hydrology._get_archives(ImgwHydrologyMetadata.daily.hydrology)  # noqa: SLF001
 
     meteorology = ImgwMeteorologyValues.__new__(ImgwMeteorologyValues)
-    meteorology.sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]
+    meteorology._sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]  # noqa: SLF001
     with pytest.raises(DownloadError, match="not the index page of a directory"):
         meteorology._get_archives(ImgwMeteorologyMetadata.daily.synop, "249180100")  # noqa: SLF001
 
@@ -219,11 +219,11 @@ def test_a_dataset_directory_that_is_gone_reaches_the_values_of_both_providers(
 
     if network == "hydrology":
         values = ImgwHydrologyValues.__new__(ImgwHydrologyValues)
-        values.sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]
+        values._sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]  # noqa: SLF001
         call = lambda: values._get_archives(ImgwHydrologyMetadata.daily.hydrology)  # noqa: E731, SLF001
     else:
         values = ImgwMeteorologyValues.__new__(ImgwMeteorologyValues)
-        values.sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]
+        values._sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]  # noqa: SLF001
         call = lambda: values._get_archives(ImgwMeteorologyMetadata.daily.synop, "249180100")  # noqa: E731, SLF001
     with pytest.raises(MetaFileNotFoundError, match="no IMGW directory at") as raised:
         call()

@@ -401,7 +401,7 @@ class WsvPegelValues(TimeseriesValues[ParameterModel]):
         REST-API at https://pegelonline.wsv.de/webservices/rest-api/v2/stations/.
 
         """
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         name_original = parameter_or_dataset.name_original
         meta = self._timeseries_meta(settings).get((station_id, name_original))
         requested_resolution = parameter_or_dataset.dataset.resolution.name
@@ -419,13 +419,13 @@ class WsvPegelValues(TimeseriesValues[ParameterModel]):
             # the second the interval is unknown, and stamping the series with whatever resolution
             # happened to be asked for is the mislabelling this guard exists to prevent.
             return pl.DataFrame()
-        if _is_beyond_reach(self.sr.end):
+        if _is_beyond_reach(self._sr.end):
             # the window ended before the 31 days that are read: nothing to download, and the
             # request says so (`WsvPegelRequest._narrowed_by`, in `parameter-without-rows`)
             return pl.DataFrame()
         url = (
             f"{self._endpoint.format(station_id=station_id, parameter=name_original)}"
-            f"?start=P{_days_to_ask_for(self.sr.start)}D"
+            f"?start=P{_days_to_ask_for(self._sr.start)}D"
         )
         file = download_file(
             url=url,
@@ -490,7 +490,7 @@ class WsvPegelValues(TimeseriesValues[ParameterModel]):
         )
 
 
-@dataclass
+@dataclass(kw_only=True)
 class WsvPegelRequest(TimeseriesRequest):
     """Request class for WSV Pegelonline.
 

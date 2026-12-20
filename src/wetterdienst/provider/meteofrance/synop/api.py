@@ -320,9 +320,9 @@ class MeteoFranceSynopValues(TimeseriesValues):
     ) -> pl.DataFrame:
         dataset = cast("DatasetModel", parameter_or_dataset)
         current_year = _now().year
-        start_date = self.sr.start or datetime(_SYNOP_ARCHIVE_START_YEAR, 1, 1, tzinfo=ZoneInfo("UTC"))
-        end_date = self.sr.end or _now()
-        settings = cast("Settings", self.sr.request.settings)
+        start_date = self._sr.start or datetime(_SYNOP_ARCHIVE_START_YEAR, 1, 1, tzinfo=ZoneInfo("UTC"))
+        end_date = self._sr.end or _now()
+        settings = cast("Settings", self._sr.request.settings)
         parameter_columns = [parameter.name_original for parameter in dataset]
         read_columns = ["geo_id_wmo", "validity_time", *dict.fromkeys(parameter_columns)]
         dfs = []
@@ -383,7 +383,7 @@ class MeteoFranceSynopValues(TimeseriesValues):
         return self._note_files_with_rows(df, dataset)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class MeteoFranceSynopRequest(TimeseriesRequest):
     """Request class for Météo-France SYNOP data."""
 

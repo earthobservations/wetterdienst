@@ -302,7 +302,7 @@ def test_imgw_hydrology_raises_a_failed_download_and_drops_a_missing_file(monkey
     missing = File(url="https://example.invalid/missing.zip", content=FileNotFoundError("missing.zip"), status=404)
     failed = File(url="https://example.invalid/a.zip", content=ConnectionError("503"), status=503)
     values = ImgwHydrologyValues.__new__(ImgwHydrologyValues)
-    values.sr = SimpleNamespace(request=SimpleNamespace(settings=Settings()))  # ty: ignore[invalid-assignment]
+    values._sr = SimpleNamespace(request=SimpleNamespace(settings=Settings()))  # ty: ignore[invalid-assignment]  # noqa: SLF001
     monkeypatch.setattr(values, "_get_archives", lambda _dataset, *_: {"unused": CacheExpiry.FIVE_MINUTES})
     dataset = ImgwHydrologyMetadata.daily.hydrology
     monkeypatch.setattr(imgw_fileindex, "download_files", lambda **_kwargs: [missing, failed])
@@ -331,7 +331,7 @@ def test_imgw_hydrology_reads_a_headerless_daily_file_by_column_position(monkeyp
         archive.writestr("codz_2023_03.csv", csv)
     buffer.seek(0)
     values = ImgwHydrologyValues.__new__(ImgwHydrologyValues)
-    values.sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
         request=SimpleNamespace(settings=Settings()),
         start=None,
         parameters=[],
@@ -368,7 +368,7 @@ def _hydrology_urls(
     from wetterdienst.provider.imgw.hydrology.api import ImgwHydrologyMetadata, ImgwHydrologyValues  # noqa: PLC0415
 
     values = ImgwHydrologyValues.__new__(ImgwHydrologyValues)
-    values.sr = SimpleNamespace(start=start, end=end, settings=Settings())  # ty: ignore[invalid-assignment]
+    values._sr = SimpleNamespace(start=start, end=end, settings=Settings())  # ty: ignore[invalid-assignment]  # noqa: SLF001
     monkeypatch.setattr(imgw_hydrology_api, "list_files_for_interval", lambda *_args, **_kwargs: files)
     dataset = getattr(ImgwHydrologyMetadata, dataset_resolution).hydrology
     return list(values._get_archives(dataset))  # noqa: SLF001

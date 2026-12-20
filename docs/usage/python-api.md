@@ -485,8 +485,7 @@ request, as the command line, the REST API and MCP do with a `timestamp`: a stat
 the window, or began after it, is not the best match for a name while one of that name has the readings. A
 station is left out when it started after the window, or ended before it by more than the buffer; a
 station whose start or end is not published is kept. A request without a window matches among all of
-them. The window is applied to a `df_all` you pass as well, so that the result does not depend on how
-you got the stations. The other filters (`filter_by_station_id`, `filter_by_rank`, `filter_by_distance`,
+them. The other filters (`filter_by_station_id`, `filter_by_rank`, `filter_by_distance`,
 `filter_by_region`, `filter_by_bbox`, `filter_by_sql`) select among the whole list, whatever the window.
 
 Reading the values, `values().all()` and `query()` read the stations the window can have data in: of a selection by
@@ -633,13 +632,13 @@ mystnb:
 import datetime as dt
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
-bbox = (8.9, 50.0, 8.91, 50.01)
+bbox = {"left": 8.9, "bottom": 50.0, "right": 8.91, "top": 50.01}
 request = DwdObservationRequest(
     parameters=("hourly", "temperature_air"),
     start=dt.datetime(2020, 1, 1),
     end=dt.datetime(2020, 1, 20)
 )
-stations = request.filter_by_bbox(*bbox)
+stations = request.filter_by_bbox(**bbox)
 df = stations.df
 df
 ```
@@ -1302,7 +1301,7 @@ below it say what kind of failure it is:
 | `RequestError` | the request cannot be served as phrased and can be rephrased: an invalid parameter (`InvalidParameterError`), period, date, window or point, a region the station list does not have (`UnknownRegionError`; `NoRegionsError` for a network that has none), an output format nothing renders (`UnknownFormatError`, also a `KeyError`), or a station asked for by id that exists and has none of the requested parameters (`StationLacksParametersError`, `noaa/ghcn` daily) | `ValueError` |
 | `NotFoundError` | what the request names does not exist: a provider, network, resolution or dataset (`MetadataNotFoundError`), station or forecast run | `LookupError` |
 | `ConfigurationError` | this installation cannot serve it: a missing credential or optional package | |
-| `UpstreamError` | the provider's side failed or sent what the parser does not expect: `DownloadError` (`ProviderRateLimitError`: the provider answered 429 or the quota of the key is used up, retry later after `retry_after` seconds), `NoInternetError`, `StationListingIncompleteError` (a station is not found, and the lookup of the stations of `dwd/observation` or `dwd/derived` went without a directory it may be in; `RegionListingIncompleteError` for a region, or a list without regions, that a skipped directory may hold) | |
+| `UpstreamError` | the provider's side failed or sent what the parser does not expect: `MetaFileNotFoundError` (a description or meta file the provider does not publish; also a `FileNotFoundError`), `DownloadError` (`ProviderRateLimitError`: the provider answered 429 or the quota of the key is used up, retry later after `retry_after` seconds), `NoInternetError`, `StationListingIncompleteError` (a station is not found, and the lookup of the stations of `dwd/observation` or `dwd/derived` went without a directory it may be in; `RegionListingIncompleteError` for a region, or a list without regions, that a skipped directory may hold) | |
 | `ExportRefusedError` | a sink will not perform the export, for a reason the caller can act on | |
 
 ```python

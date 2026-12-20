@@ -16,7 +16,7 @@ import polars as pl
 import portion
 from portion import Interval
 
-from wetterdienst.exceptions import MetaFileNotFoundError
+from wetterdienst.exceptions import MetaFileNotFoundError, RequestError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.period import Period
 from wetterdienst.metadata.resolution import Resolution
@@ -179,7 +179,7 @@ class DwdObservationValues(TimeseriesValues):
         Oldest first, so that the rank taken from this order is the precedence the overlaps are settled on. Iterating
         the set directly left the order to the set's own, which varies from one interpreter run to the next.
         """
-        stations = cast("DwdObservationRequest", self.sr.request)
+        stations = cast("DwdObservationRequest", self._sr.request)
         periods_and_date_ranges: list[tuple[Period, list[str] | None]] = []
         for period in sorted(cast("set[Period]", stations.periods)):
             if dataset.resolution.value in HIGH_RESOLUTIONS and period == Period.HISTORICAL:
@@ -202,7 +202,7 @@ class DwdObservationValues(TimeseriesValues):
 
     def _files_ahead(self, station_id: str, datasets: Sequence[DatasetModel]) -> FilesAhead:
         """Name the archives of the station, which `download_climate_observations_data` downloads (GH-3454)."""
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         urls: list[str] = []
         ttls: dict[str, CacheExpiry] = {}
         for dataset in datasets:
@@ -243,7 +243,7 @@ class DwdObservationValues(TimeseriesValues):
         self, station_id: str, dataset: DatasetModel, read: Collection[str] | None = None
     ) -> pl.DataFrame:
         """Collect the rows of a dataset, of the parameters ``read`` only if they are named, else of every one."""
-        stations = cast("DwdObservationRequest", self.sr.request)
+        stations = cast("DwdObservationRequest", self._sr.request)
         settings = cast("Settings", stations.settings)
         periods_and_date_ranges = self._periods_and_date_ranges(station_id, dataset, settings)
         parameter_data = []
@@ -276,7 +276,7 @@ class DwdObservationValues(TimeseriesValues):
             if not filenames_and_files:
                 log.info(f"No data downloaded for {dataset_identifier}. Skipping period.")
                 continue
-            interval = stations.interval
+            interval = stations._interval  # noqa: SLF001
             period_df = parse_climate_observations_data(
                 filenames_and_files, dataset, period, (interval.lower, interval.upper) if interval else None
             )
@@ -452,7 +452,7 @@ class DwdObservationValues(TimeseriesValues):
         # In this case the interval should overlap with all files
         from typing import cast  # noqa: PLC0415
 
-        interval = cast("DwdObservationRequest", self.sr.request).interval
+        interval = cast("DwdObservationRequest", self._sr.request)._interval  # noqa: SLF001
         start_date_min, end_date_max = (interval and (interval.lower, interval.upper)) or (None, None)
         if start_date_min and end_date_max:
             # the interval is in the zone of the network, the bounds of the files are UTC
@@ -533,7 +533,7 @@ class DwdObservationHistory(TimeseriesHistory):
     def _collect_station_history(self, station_id: str, available_datasets: list[DatasetModel]) -> Iterator[History]:
         from typing import cast  # noqa: PLC0415
 
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         for dataset in available_datasets:
             dataset_identifier = f"{dataset.resolution.value.name}/{dataset.name}/{station_id}"
             log.info(f"Acquiring station history for {dataset_identifier}.")
@@ -892,7 +892,7 @@ class DwdObservationHistory(TimeseriesHistory):
         return _MissingDataHistory.model_validate({"summary": summary_records, "periods": period_records})
 
 
-@dataclass
+@dataclass(kw_only=True)
 class DwdObservationRequest(TimeseriesRequest):
     """Request class for DWD observation data."""
 
@@ -944,7 +944,7 @@ class DwdObservationRequest(TimeseriesRequest):
         return super()._now_span_of(dataset)
 
     @property
-    def interval(self) -> Interval | None:
+    def _interval(self) -> Interval | None:
         """Interval of the request."""
         if self.start:
             from typing import cast  # noqa: PLC0415
@@ -994,7 +994,7 @@ class DwdObservationRequest(TimeseriesRequest):
     def _get_periods(self) -> set[Period] | None:
         """Get periods based on the interval of the request."""
         periods = set()
-        interval = self.interval
+        interval = self._interval
         if interval is None:
             return None
         if interval.overlaps(self._historical_interval):
@@ -1023,9 +1023,17 @@ class DwdObservationRequest(TimeseriesRequest):
         cls,
         dataset: str | Sequence[str] | ParameterSearch | DatasetModel,
         period: str | Period,
+        *,
         language: Literal["en", "de"] = "en",
     ) -> dict:
-        """Describe fields of a dataset."""
+        """Describe fields of a dataset.
+
+        Raises:
+            RequestError: the period is not one of the dataset's, or the language is not `en` or `de`.
+            MetaFileNotFoundError: DWD publishes no description of the dataset in that language.
+            FileNotFoundError: the dataset's directory is missing or empty at DWD (`EmptyListingError`).
+
+        """
         from wetterdienst.provider.dwd.observation.fields import read_description  # noqa: PLC0415
 
         # Prefer checking DatasetModel first to avoid accidental Iterable matches
@@ -1045,7 +1053,7 @@ class DwdObservationRequest(TimeseriesRequest):
         period_enum = parse_enumeration_from_template(period, Period)
         if period_enum not in dataset.periods:
             msg = f"Period {period_enum} not available for dataset {dataset}"
-            raise ValueError(msg)
+            raise RequestError(msg)
         url = _build_url_from_dataset_and_period(dataset, period_enum)
         # Description PDFs moved from period subdirectory to dataset directory
         url = url.removesuffix(f"{period_enum.value}/")
@@ -1063,16 +1071,17 @@ class DwdObservationRequest(TimeseriesRequest):
             file_prefix = "BESCHREIBUNG_"
         else:
             msg = "Only language 'en' or 'de' supported"
-            raise ValueError(msg)
+            raise RequestError(msg)
         file_index = file_index.filter(pl.col("filename").str.contains(file_prefix))
         if file_index.is_empty():
             # DWD publishes no description PDF at all for e.g. the 10 minute climate_urban datasets,
             # which otherwise surfaced as an opaque `.item()` length error
+            # a gap at DWD, which no other request can close: the upstream kind, not the caller's mistake
             msg = (
                 f"No {language} field description found for dataset {dataset.name} "
                 f"and period {period_enum.name} at {url}"
             )
-            raise ValueError(msg)
+            raise MetaFileNotFoundError(msg)
         description_file_url = str(file_index.get_column("url").item())
         log.info(f"Acquiring field information from {description_file_url}")
         return read_description(description_file_url, language=language)
