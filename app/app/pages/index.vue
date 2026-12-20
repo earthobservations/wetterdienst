@@ -51,8 +51,12 @@ const providersFailure = computed(() => providersError.value ? describeFetchErro
 // providers of `REQUEST_CLASSES`, which `tests/ui/test_app_get_this_data.py` holds to the registry, so a new
 // provider needs no number written here
 const providersLoading = computed(() => providersPending.value && !providerList.value)
-const PLACEHOLDER_WIDTHS = ['w-20', 'w-28', 'w-24', 'w-32', 'w-20', 'w-28', 'w-24']
-const placeholders = Array.from({ length: new Set(Object.keys(REQUEST_CLASSES).map(network => network.split('/')[0])).size }, (_, index) => PLACEHOLDER_WIDTHS[index % PLACEHOLDER_WIDTHS.length])
+// The widths (px) are those of the chips of the providers in the order they are listed (flag, name, padding at 14px),
+// so the placeholders wrap into the rows the chips will: at 375px two chips more or less than the row holds are a whole row
+// (42px) of the card, and widths that merely average the same wrapped one row short once a provider was added. They are
+// an average to follow, not a list to keep: more providers repeat the sequence.
+const PLACEHOLDER_WIDTHS = [101, 92, 82, 86, 72, 119, 90, 80, 124, 95, 91, 92, 93, 144, 132, 135, 119, 94, 92, 86, 82, 91, 85]
+const placeholders = Array.from({ length: new Set(Object.keys(REQUEST_CLASSES).map(network => network.split('/')[0])).size }, (_, index) => PLACEHOLDER_WIDTHS[index % PLACEHOLDER_WIDTHS.length]!)
 
 // Headline numbers: the providers and the parameters are the backend's counts (`GET /api/providers`, the
 // `metadata.counts`), so neither is written out here to drift from the library; a number that has not come
@@ -194,7 +198,7 @@ const dataKinds = computed(() => [
           :actions="[{ label: t('common.retry'), onClick: () => refreshProviders() }]"
         />
         <div v-else-if="providersLoading" class="flex flex-wrap gap-2" role="status" :aria-label="t('common.loading')" aria-busy="true">
-          <div v-for="(width, index) in placeholders" :key="index" class="h-[2.125rem] rounded-full bg-elevated animate-pulse" :class="width" aria-hidden="true" />
+          <div v-for="(width, index) in placeholders" :key="index" class="h-[2.125rem] rounded-full bg-elevated animate-pulse" :style="{ width: `${width}px` }" aria-hidden="true" />
         </div>
         <p v-else-if="!providers.length" class="text-sm text-muted">
           {{ t('home.providersEmpty') }}
