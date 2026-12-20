@@ -98,13 +98,31 @@ def test_a_progress_token_given_under_its_python_name_does_not_replace_the_valid
 
 
 @pytest.mark.parametrize("path", [MCP_PREFIX, MCP_ALIAS_PREFIX])
-def test_a_progress_token_that_is_no_token_is_refused_under_either_name(
+def test_a_progress_token_that_is_no_token_is_refused_under_its_alias(
     app: FastAPI, seen: list[dict[str, Any] | None], path: str
 ) -> None:
-    """A token that is neither a string nor an integer is an invalid request, whichever name carries it."""
+    """A token that is neither a string nor an integer is an invalid request where the wire format names it."""
     with TestClient(app) as client:
-        for meta in ({"progressToken": {"not": "a token"}}, {"progress_token": {"not": "a token"}}):
-            answer = _call_glossary(client, path, meta)
-            assert "validation error" in answer.lower() or "invalid" in answer.lower()
+        answer = _call_glossary(client, path, {"progressToken": {"not": "a token"}})
 
+    assert "validation error" in answer.lower() or "invalid" in answer.lower()
     assert seen == []
+
+
+@pytest.mark.parametrize("path", [MCP_PREFIX, MCP_ALIAS_PREFIX])
+def test_a_progress_token_given_under_its_python_name_alone_is_no_field_and_is_dropped(
+    app: FastAPI, seen: list[dict[str, Any] | None], path: str
+) -> None:
+    """The python name is not the wire format's: with no alias beside it the key is unknown and never read (GH-4923).
+
+    FastMCP before 4.2.10 validated a call's `_meta` by python name as well (`Context.input_responses`), so an object
+    there was an invalid request; from 4.2.10 it validates by alias only, as the MCP SDK does, and the key is left out
+    of the `_meta` the server holds. What GH-4378 guards is held: the object does not reach the server, and beside the
+    alias it never replaces the validated token (the test above).
+    """
+    with TestClient(app) as client:
+        answer = _call_glossary(client, path, {"progress_token": {"not": "a token"}})
+
+    assert "isError" in answer
+    assert "smuggled" not in answer
+    assert seen == [{}]
