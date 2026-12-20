@@ -294,6 +294,10 @@ Types of changes:
   fixed release, 3.13.0 included. An existing installation must upgrade it itself
   (`pip install -U "crate>=2.5.0"`); pip does not remove orjson, so `pip uninstall orjson` if
   nothing else needs it. No API of wetterdienst changed (GH-4820)
+- The `mcp` extra requires `fastmcp>=4.2.10` (was `>=4.2.7`), which fixes four advisories
+  (GHSA-39xr-fv37-m88f, GHSA-cvh9-vvj6-7pf6, GHSA-6755-568w-5m9m, GHSA-jqv4-p99g-86r2). What a
+  client receives is unchanged: the server keeps the output schema of every tool and the structured
+  content of its answers, which 4.2.10 would otherwise have dropped (GH-4923)
 
 ## [0.205.0] - 2026-12-09
 

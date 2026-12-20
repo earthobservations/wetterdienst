@@ -263,8 +263,9 @@ mcp = [
     # >=4: the OpenAPIProvider takes an httpx2 client there, where 3.x took an httpx one;
     # >=4.2.4 for GHSA-vqqp-x5qm-5qp4 and GHSA-7xgj-8392-5q4r (4.1.2) and GHSA-78c8-3jhx-5mg7 (4.2.4, the first fix);
     # >=4.2.7 for GHSA-53cj-f5h2-r9x2 (GH-4659);
+    # >=4.2.10 for GHSA-39xr-fv37-m88f, GHSA-cvh9-vvj6-7pf6, GHSA-6755-568w-5m9m and GHSA-jqv4-p99g-86r2 (GH-4923);
     # also from 4.1.5 the upstream error of a tool is bounded and written with json.dumps (GH-4384)
-    "fastmcp>=4.2.7,<5",
+    "fastmcp>=4.2.10,<5",
     # a floor only: fastmcp brings it and the MCP server ships it, wetterdienst never imports it. >=1.9.11 for
     # GHSA-vg67-6p2g-mfhc, GHSA-j9px-qhmf-w8c3, GHSA-7j7q-pr24-2r3f (high) and GHSA-2c3j-qwxw-7hg9 (medium; GH-4659)
     "authlib>=1.9.11,<2",
