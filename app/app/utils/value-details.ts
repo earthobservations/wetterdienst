@@ -95,6 +95,9 @@ export function windowMinutes(name: string): number | null {
  * cannot be told not to overlap, and are taken to.
  */
 export function windowsOverlap(name: string, resolution: string | null | undefined): boolean {
+  // the total of the water year is a running total: each row holds the rows before it, whatever the resolution
+  if (/_water_year(?:_|$)/.test(name))
+    return true
   const window = windowMinutes(name)
   if (window === null)
     return false

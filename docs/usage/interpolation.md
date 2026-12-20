@@ -273,6 +273,9 @@ however near that station is:
 - values computed from the station's position or kept for the record (`sun_zenith_angle`,
   `true_local_time_offset`, `count_days_valid_*`, `count_days_in_month`, `count_hours_in_month`, the
   `*_measurement_method` codes, `climate_correction_factor`);
+- a running total since a date of the source's own (`precipitation_amount_water_year`, the total
+  since 1 October), which is read by its differences: a summary takes the next station's total
+  wherever the nearest one has a gap, so the series would jump between two stations' totals;
 - the soil temperatures of an unrecorded cover (`temperature_soil_*_unknown_*`), the wetness of
   leaves and the optical density of a cloud, which are left out as an interpolation leaves them: a
   name can be added to a list later, and one that is taken away is a break.

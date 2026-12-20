@@ -88,6 +88,8 @@ from wetterdienst.provider.metoffice.observation import MetOfficeObservationRequ
 from wetterdienst.provider.metoffice.observation import api as metoffice_api
 from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest
 from wetterdienst.provider.noaa.ghcn import api as ghcn_api
+from wetterdienst.provider.nrcs.snotel import NrcsSnotelRequest
+from wetterdienst.provider.nrcs.snotel import api as nrcs_api
 from wetterdienst.provider.nws.observation import NwsObservationRequest
 from wetterdienst.provider.nws.observation import api as nws_api
 from wetterdienst.provider.rmi.observation import RmiObservationRequest
@@ -360,6 +362,46 @@ def _ipma(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFr
         options=_options(drop_nulls),
     )
     return request.filter_by_station_id("1200579").values().all().df
+
+
+def _nrcs_snotel(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
+    # the AWDB API writes no sentinel: a value it has none of is an entry with the flag `M` and no `value`, as the
+    # TOBS of 301:CA:SNTL on 2025-01-01 (flag M, origQcFlag M), and a day with no entry at all is no reading. The
+    # values are as the daily data of Red Mountain Pass of 2026-12-12 are written (14.7 degF, qcFlag V, qaFlag P)
+    stations = [
+        {
+            "stationTriplet": "713:CO:SNTL",
+            "stationId": "713",
+            "stateCode": "CO",
+            "name": "Red Mountain Pass",
+            "elevation": 11060.0,
+            "latitude": 37.89,
+            "longitude": -107.71,
+            "dataTimeZone": -8.0,
+            "beginDate": "1979-10-01 00:00",
+            "endDate": "2100-01-01 00:00",
+        }
+    ]
+    element = {"elementCode": "TOBS", "ordinal": 1, "durationName": "DAILY", "storedUnitCode": "degF"}
+    values = [
+        {"date": "2026-10-10", "value": 50.0, "qcFlag": "V", "qaFlag": "P", "origValue": 50.0, "origQcFlag": "V"},
+        {"date": "2026-10-11", "qcFlag": "M", "qaFlag": "P", "origQcFlag": "M"},
+        {"date": "2026-10-12", "value": 59.0, "qcFlag": "V", "qaFlag": "A", "origValue": 59.0, "origQcFlag": "V"},
+    ]
+    answer = [{"stationTriplet": "713:CO:SNTL", "data": [{"stationElement": element, "values": values}]}]
+    serve(
+        monkeypatch,
+        nrcs_api,
+        {"/stations": json.dumps(stations).encode("utf8"), "/data": json.dumps(answer).encode("utf8")},
+    )
+    request = NrcsSnotelRequest(
+        parameters=[("daily", "temperature_air", "temperature_air")],
+        start=_day(2026, 10, 10),
+        end=_day(2026, 10, 13),
+        settings=_settings(),
+        options=_options(drop_nulls),
+    )
+    return request.filter_by_station_id("713").values().all().df
 
 
 def _dwd_observation(
@@ -3046,6 +3088,16 @@ def _imgw_hydrology(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) ->
 
 
 STUBS = [
+    ValueStub(
+        "nrcs/snotel daily/temperature_air",
+        _nrcs_snotel,
+        reading=("temperature_air", 10.0),
+        flagged=(
+            ("temperature_air", 10.0, "V,qa:P"),
+            ("temperature_air", None, "M,qa:P"),
+            ("temperature_air", 15.0, "V,qa:A"),
+        ),
+    ),
     ValueStub(
         "ipma/observation hourly/data",
         _ipma,

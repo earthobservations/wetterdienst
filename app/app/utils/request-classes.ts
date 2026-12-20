@@ -3,7 +3,7 @@
  * (`from wetterdienst.provider.dwd.observation import DwdObservationRequest`). The import path of a request class is frozen by `docs/usage/compatibility.md`.
  *
  * The backend does not serve the path (`GET /api/providers` has no class), and the registry is Python's (`Wetterdienst.registry` in `src/wetterdienst/api.py`), so this is a
- * table of the app's own, kept in the lazy chunk of the dialog (nothing imports it but `data-request.ts`). `tests/ui/test_app_get_this_data.py` holds it to the registry in
+ * table of the app's own, kept in the lazy chunk of the dialog (nothing imports it but `data-request.ts` and the home page, which counts its providers from it for the placeholders of the chips). `tests/ui/test_app_get_this_data.py` holds it to the registry in
  * both directions: a network without an entry, an entry of a network that is gone and a path that differs all fail there. The standalone networks (`dwd/radar`, `dwd/alerts`,
  * `dwd/storm_cells`) have no stations or values and are not here.
  */
@@ -29,6 +29,7 @@ export const REQUEST_CLASSES: Readonly<Record<string, string>> = {
   'knmi/observation': 'wetterdienst.provider.knmi.observation.KnmiObservationRequest',
   'lhmt/observation': 'wetterdienst.provider.lhmt.observation.LhmtObservationRequest',
   'noaa/ghcn': 'wetterdienst.provider.noaa.ghcn.NoaaGhcnRequest',
+  'nrcs/snotel': 'wetterdienst.provider.nrcs.snotel.NrcsSnotelRequest',
   'rmi/observation': 'wetterdienst.provider.rmi.observation.RmiObservationRequest',
   'wsv/pegel': 'wetterdienst.provider.wsv.pegel.WsvPegelRequest',
   'ea/hydrology': 'wetterdienst.provider.ea.hydrology.EAHydrologyRequest',

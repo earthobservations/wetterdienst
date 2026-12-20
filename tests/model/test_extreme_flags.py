@@ -59,6 +59,14 @@ def _reasons(network: str, resolution: str, flags: str | None) -> str | None:
         # another network's code is no code here
         ("dwd/observation", "daily", "Estimated", None),
         ("dwd/observation", "daily", "30", None),
+        # the estimates of the NWCC (GH-4806): an estimate, a back estimate and an external one, and not an edit, a
+        # correction or a valid value, which are no estimate; the second flag (`qa:`) is no code of the first
+        ("nrcs/snotel", "daily", "K,qa:P", "estimated"),
+        ("nrcs/snotel", "daily", "B,qa:A", "estimated"),
+        ("nrcs/snotel", "hourly", "X,qa:R", "estimated"),
+        ("nrcs/snotel", "daily", "E,qa:P", None),
+        ("nrcs/snotel", "daily", "C,qa:P", None),
+        ("nrcs/snotel", "daily", "V,qa:K", None),
         # several reasons are told in the order of REASONS
         ("ea/hydrology", "daily", "Estimated,completeness:Incomplete,suspect:step", "incomplete, suspect, estimated"),
     ],

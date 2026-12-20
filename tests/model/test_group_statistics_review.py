@@ -423,6 +423,10 @@ _CODE = next(
         ("evapotranspiration_last_24h", "hourly", "sum", False),
         ("evaporation_amount_multiday", "daily", "sum", False),
         ("precipitation_amount_since_last_routine_report", "hourly", "sum", False),
+        # the running total since 1 October holds the rows before it, at every resolution (GH-4806)
+        ("precipitation_amount_water_year", "daily", "sum", False),
+        ("precipitation_amount_water_year", "hourly", "sum", False),
+        ("precipitation_amount_water_year", "daily", "max", True),
         ("temperature_air_2m", "10_minutes", "sum", False),
         ("temperature_air_2m", "6_hours", "sum", False),
         ("temperature_air_2m", "hourly", "sum", True),

@@ -78,6 +78,13 @@ LEFT_OUT = (
     ),
     ("the method of a measurement", r"_measurement_method$"),
     (
+        (
+            "a running total since a date of the source's own (the water year's 1 October), read by its differences: "
+            "a summary takes the next station's total where the nearest has a gap, so the series jumps between two"
+        ),
+        r"^precipitation_amount_water_year$",
+    ),
+    (
         "a soil temperature of an unrecorded cover, and the wetness of leaves",
         r"^(temperature_soil_(max|min)_unknown_|leaf_wetness_duration)",
     ),

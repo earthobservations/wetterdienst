@@ -610,7 +610,7 @@ def test_cli_interpolate_unknown_station_distance_parameter() -> None:
             "--parameters=daily/kl/temperature_air_mean_2m",
             "--station=00071",
             "--timestamp=1986-10-31",
-            '--interpolation-station-distance={"temperature_air_mean": 10}',
+            '--interpolation-station-distance={"temperature_air_median": 10}',
         ],
     )
     assert result.exit_code != 0

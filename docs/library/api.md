@@ -267,6 +267,15 @@ render_plugin = "myst"
 no_index = true
 ```
 
+## NRCS
+
+### SNOTEL
+
+```{autodoc2-object} wetterdienst.provider.nrcs.snotel.api.NrcsSnotelRequest
+render_plugin = "myst"
+no_index = true
+```
+
 ## National Weather Service
 
 ### Observation
