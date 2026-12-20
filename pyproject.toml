@@ -218,9 +218,9 @@ pdf = [
     # (GHSA-5chg-c4f3-fw2p, -p3v2-r3fx-qpm6, -59jv-x5x2-gg4c, -7f8r-xhw3-553h, -cqpq-3wwr-f5p2); GH-4130, GH-4350;
     # 7.2.0 fixes the memory advisories GHSA-q8xc-gmv4-62h9 (indexed colour tables), -8228-3pmm-p2wh (embedded
     # files) and -vxwm-8m4v-3m2w (cmaps), the last reached by `extract_text()`;
-    # 7.4.1 fixes the memory advisories of 8 to 14 December (GHSA-q6rc-4jr6-xr5p, -qhwx-25gm-r8w7, -cqgj-xrgp-fjxw,
-    # -897p-rv66-3vvf, -rvrg-hgq3-7xhv); 7.4.2 (GHSA-rv89-cpj4-746j, ASCII85Decode) is inside the cooldown
-    "pypdf>=7.4.1,<8",
+    # 7.4.2 fixes the memory advisories of 8 to 17 December (GHSA-q6rc-4jr6-xr5p, -qhwx-25gm-r8w7, -cqgj-xrgp-fjxw,
+    # -897p-rv66-3vvf, -rvrg-hgq3-7xhv, -rv89-cpj4-746j for ASCII85Decode)
+    "pypdf>=7.4.2,<8",
 ]
 plotting = [
     # 6.3 keeps the offset of a timezone-aware timestamp when it takes a polars frame (through narwhals, no pandas)
@@ -610,3 +610,9 @@ omit = [
 # Cooldown: ignore releases younger than this, so freshly published (and possibly
 # yanked or broken) versions never enter the lockfile.
 exclude-newer = "3 days"
+# Two releases inside the cooldown that the lock takes anyway, each with the time just after it was uploaded: pypdf 7.4.2
+# (2026-12-19T09:25Z, GHSA-rv89-cpj4-746j, reached by `extract_text()`) and starlette 1.11.2 (2026-12-19T14:19Z; 1.10.0
+# has GHSA-g2cf-gvmv-xqv6 and three more, none of which reaches a route here: no path parameter, form or StaticFiles).
+# Delete both lines once the three days have passed (from 2026-12-22T09:26Z and 2026-12-22T14:20Z): left in, they hold
+# the two packages at these cutoffs and no newer release enters the lock.
+exclude-newer-package = { pypdf = "2026-12-19T09:26:00Z", starlette = "2026-12-19T14:20:00Z" }

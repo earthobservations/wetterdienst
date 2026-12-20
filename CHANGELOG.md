@@ -306,10 +306,12 @@ Types of changes:
   `fastmcp>=4.2.9` (the OpenAPI tools expanded an object argument for a string parameter into
   extra query and cookie values, GHSA-6gh9-rqmj-453h, and others of 12 December in features this
   server does not use) and `authlib>=1.9.12`, `influxdb` needs `msgpack>=1.2.4` (nested containers
-  in the streaming unpacker, GHSA-j8c6-9vc5-hj6x) and `pdf` needs `pypdf>=7.4.1` (five
-  memory-exhaustion advisories, among them the decoded streams `extract_text()` reads; the
-  ASCII85Decode one, GHSA-rv89-cpj4-746j, is fixed in 7.4.2, which the next release takes).
-  `fastmcp` is capped below 4.2.10, which changes what a tool result carries (GH-4923). An
+  in the streaming unpacker, GHSA-j8c6-9vc5-hj6x) and `pdf` needs `pypdf>=7.4.2` (six
+  memory-exhaustion advisories, among them the decoded streams and the ASCII85Decode filter that
+  `extract_text()` reads). `fastmcp` is capped below 4.2.10, which changes what a tool result
+  carries (GH-4923). The Docker image and the lock take starlette 1.11.2 (1.10.0 has
+  GHSA-g2cf-gvmv-xqv6, a multipart charset denial of service, and three more; no route of the REST
+  API reads a form or has a path parameter, so none is reached, and the floor stays 1.3.1). An
   existing installation upgrades them itself (GH-4907)
 
 ## [0.205.0] - 2026-12-09
