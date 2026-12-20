@@ -124,5 +124,5 @@ def test_a_progress_token_given_under_its_python_name_alone_is_no_field_and_is_d
         answer = _call_glossary(client, path, {"progress_token": {"not": "a token"}})
 
     assert "isError" in answer
-    assert "smuggled" not in answer
+    assert "a token" not in answer
     assert seen == [{}]
