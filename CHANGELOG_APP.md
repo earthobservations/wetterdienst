@@ -18,6 +18,11 @@ Types of changes:
 
 ### Added
 
+- `[Providers]` The labels of the parameters `temperature_air_max`, `temperature_air_min`,
+  `temperature_air_mean` and `precipitation_amount_water_year` and of the dataset `snowpack`, in
+  all eleven languages, for the new NRCS SNOTEL data; "Get this data" gives the Python request of
+  `nrcs/snotel`, and the details of a value show the water-year total as a window that overlaps
+  the one asked for at every resolution (GH-4806)
 - `[Share]` Forecast, Explorer, Climate stripes, History, Map, Heavy rainfall and Compare have a
   **Share** button in the head of the page, beside About where there is one (an icon in the row
   of the title on a phone): it copies the link of the view as the address holds it, opens the

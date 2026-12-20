@@ -1,8 +1,11 @@
+import type { ProvidersResponse } from '../../shared/types/api'
 import { expect, test } from '@playwright/test'
 import { gotoWaitsForHydration } from './hydration'
 
 // the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
 gotoWaitsForHydration(test)
+
+const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:7890'
 
 test.describe('Home Page', () => {
   test('should load the homepage', async ({ page }) => {
@@ -163,18 +166,21 @@ test.describe('Providers Page', () => {
     await expect(page).toHaveURL(/\/providers$/)
   })
 
-  test('should list the providers the backend serves, and narrow them by a search', async ({ page }) => {
+  test('should list the providers the backend serves, and narrow them by a search', async ({ page, request }) => {
+    // the number the backend serves, not one written here that the next provider makes wrong
+    const { metadata } = await (await request.get(`${BACKEND_URL}/api/providers`)).json() as ProvidersResponse
+    const count = metadata.counts.providers
     await page.goto('/providers')
 
     // what the backend says each is, not a list written into the app
     await expect(page.getByRole('heading', { name: 'German Weather Service' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Norwegian Meteorological Institute' })).toBeVisible()
-    await expect(page.getByText(/Showing 22 of 22/)).toBeVisible()
+    await expect(page.getByText(new RegExp(`Showing ${count} of ${count}`))).toBeVisible()
 
     await page.getByPlaceholder(/Search name, country or code/).fill('norway')
     await expect(page.getByRole('heading', { name: 'Norwegian Meteorological Institute' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'German Weather Service' })).toHaveCount(0)
-    await expect(page.getByText(/Showing 1 of 22/)).toBeVisible()
+    await expect(page.getByText(new RegExp(`Showing 1 of ${count}`))).toBeVisible()
   })
 
   test('should open the page of a provider with its licence and credit line', async ({ page }) => {

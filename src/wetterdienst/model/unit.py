@@ -45,6 +45,9 @@ class UnitConverter:
             Unit("kilometer", "km"),
             Unit("mile", "mi"),
             Unit("nautical_mile", "nmi"),
+            # what the NRCS publishes snow depth, water equivalent and precipitation in (US customary): source
+            # only, see `source_only_units`. Last, as the target of each type is picked by its position below
+            Unit("inch", "in"),
         ]
         # mass per volume, used for both concentration and mass_per_volume, which differ only in their
         # default target: dissolved substances in water are conventionally given in mg/l, water vapour
@@ -115,6 +118,8 @@ class UnitConverter:
             "precipitation": [
                 Unit("millimeter", "mm"),
                 Unit("liter_per_square_meter", "l/m²"),
+                # what the NRCS publishes precipitation and snow water equivalent in; source only
+                Unit("inch", "in"),
             ],
             "precipitation_intensity": [
                 Unit("millimeter_per_hour", "mm/h"),
@@ -236,7 +241,15 @@ class UnitConverter:
         # unit unaskable for every type carrying it, and say "is what a source publishes in" of a
         # type where it is an ordinary target
         self.source_only_units: frozenset[tuple[str, str]] = frozenset(
-            {("precipitation_intensity", "millimeter_per_second")},
+            {
+                ("precipitation_intensity", "millimeter_per_second"),
+                # the inch is what the NRCS publishes in (GH-4806), and the metric units are the targets
+                ("length_tiny", "inch"),
+                ("length_short", "inch"),
+                ("length_medium", "inch"),
+                ("length_long", "inch"),
+                ("precipitation", "inch"),
+            },
         )
         # dict of lambdas for conversion between units (described by names)
         self.lambdas: dict[tuple[str, str], Callable[[Any], Any]] = {
@@ -334,6 +347,21 @@ class UnitConverter:
             ("mile", "meter"): lambda x: x * 1609.344,
             ("mile", "kilometer"): lambda x: x * _KILOMETERS_PER_MILE,
             ("mile", "nautical_mile"): lambda x: x / _MILES_PER_NAUTICAL_MILE,
+            # inch (source only): exactly 25.4 mm
+            ("inch", "millimeter"): lambda x: x * 25.4,
+            ("inch", "centimeter"): lambda x: x * 2.54,
+            ("inch", "meter"): lambda x: x * 0.0254,
+            ("inch", "kilometer"): lambda x: x * 0.0000254,
+            ("inch", "mile"): lambda x: x / 63360,
+            ("inch", "nautical_mile"): lambda x: x * 0.0254 / 1852,
+            ("inch", "liter_per_square_meter"): lambda x: x * 25.4,
+            ("millimeter", "inch"): lambda x: x / 25.4,
+            ("centimeter", "inch"): lambda x: x / 2.54,
+            ("meter", "inch"): lambda x: x / 0.0254,
+            ("kilometer", "inch"): lambda x: x / 0.0000254,
+            ("mile", "inch"): lambda x: x * 63360,
+            ("nautical_mile", "inch"): lambda x: x * 1852 / 0.0254,
+            ("liter_per_square_meter", "inch"): lambda x: x / 25.4,
             # precipitation
             ("millimeter", "liter_per_square_meter"): lambda x: x,
             ("liter_per_square_meter", "millimeter"): lambda x: x,

@@ -80,6 +80,9 @@ class Wetterdienst:
         "noaa": {
             "ghcn": "wetterdienst.provider.noaa.ghcn.NoaaGhcnRequest",
         },
+        "nrcs": {
+            "snotel": "wetterdienst.provider.nrcs.snotel.NrcsSnotelRequest",
+        },
         "rmi": {
             "observation": "wetterdienst.provider.rmi.observation.RmiObservationRequest",
         },

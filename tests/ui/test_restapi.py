@@ -317,6 +317,7 @@ def test_providers_lists_every_provider_and_its_networks(client: TestClient) -> 
         "metno",
         "metoffice",
         "noaa",
+        "nrcs",
         "nws",
         "rmi",
         "smhi",
@@ -1248,7 +1249,7 @@ def test_interpolate_unknown_station_distance_parameter(client: TestClient) -> N
             "parameters": "daily/kl/temperature_air_mean_2m",
             "station": "00071",
             "timestamp": "1986-10-31",
-            "interpolation_station_distance": '{"temperature_air_mean": 10}',
+            "interpolation_station_distance": '{"temperature_air_median": 10}',
         },
     )
     assert response.status_code == 400
@@ -3961,7 +3962,7 @@ def test_values_a_setting_the_server_environment_got_wrong_is_not_the_callers(
                 **_OBSERVATION,
                 "station": "01048",
                 "timestamp": "2020-06-30",
-                "interpolation_station_distance": '{"temperature_air_mean": 10}',
+                "interpolation_station_distance": '{"temperature_air_median": 10}',
             },
             id="interpolate-beside-a-refusal",
         ),
@@ -4615,10 +4616,10 @@ def test_geo_leaves_a_setting_the_request_does_not_give_to_the_server(
             {
                 "station": "01048",
                 "timestamp": "2020-06-30",
-                "interpolation_station_distance": '{"temperature_air_mean": 10}',
+                "interpolation_station_distance": '{"temperature_air_median": 10}',
             },
             "Invalid value for 'interpolation_station_distance': Invalid parameters in geo_station_distance: "
-            "['temperature_air_mean'] not in the canonical parameters (got {\"temperature_air_mean\": 10.0})",
+            "['temperature_air_median'] not in the canonical parameters (got {\"temperature_air_median\": 10.0})",
             id="interpolate-station-distance",
         ),
     ],

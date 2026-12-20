@@ -559,6 +559,43 @@ LEGENDS: dict[str, list[QualityKind]] = {
         REJECTED,
         RAW,
     ],
+    "nrcs/snotel": [
+        _plain(
+            "The quality control flag (qcFlag) of the NWCC's database, verbatim: how the value came to be. The API "
+            "leaves out the values it flags `S` (suspect) unless it is asked for them, which this reader does not "
+            "do; a missing value has `M` and no number.",
+            codes=_codes(
+                V="Valid: validated data",
+                N="No profile: no profile for automated validation",
+                E="Edit: edit, minor adjustment for sensor noise",
+                K="Estimate: estimate",
+                C="Correction: a different equation has been applied to the original sensor voltage",
+                B="Back estimate: regression-based estimate for homogenizing collocated snow course and snow pillow "
+                "data sets",
+                X="External estimate: external estimate",
+                S="Suspect: suspect data",
+                M="Missing: value is missing",
+            ),
+            documentation="https://wcc.sc.egov.usda.gov/reportGenerator/",
+        ),
+        _kind(
+            "qa",
+            "<code>",
+            "The quality assurance flag (qaFlag): how far the review of the value has gone. The NWCC says its data "
+            '"are subject to revision regardless of indicated Quality Assurance level", and the flag of a value '
+            "rises from `R` to `P` to `A` as it is reviewed. Absent where the source gives none (most values of the "
+            "readings of past years have none).",
+            codes=_codes(
+                U="Unknown: unknown",
+                R="Raw: no human review",
+                P="Provisional: preliminary human review",
+                A="Approved: processing and final review completed",
+            ),
+        ),
+        SUSPECT,
+        REJECTED,
+        RAW,
+    ],
     "nws/observation": [
         _plain(
             "The MADIS quality-control flag of the quantity, verbatim: the checks the value passed. Level 1 is "

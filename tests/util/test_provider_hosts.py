@@ -43,7 +43,9 @@ NOT_FETCHED = {
     "www.govdata.de": "the licence of the WSV",
     "www.ipma.pt": "the home page of IPMA",
     "www.meteoswiss.admin.ch": "the home page of MeteoSwiss",
+    "www.nrcs.usda.gov": "the home page of the NRCS SNOTEL network, in its metadata",
     "www.smhi.se": "the home page of SMHI",
+    "www.usa.gov": "the licence label of the NRCS SNOTEL data",
     "www.weather.gov": "the documentation of NWS",
     "www.zamg.ac.at": "the home page of GeoSphere Austria",
 }

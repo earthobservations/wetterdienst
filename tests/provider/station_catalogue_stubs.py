@@ -100,6 +100,8 @@ from wetterdienst.provider.metoffice.observation import MetOfficeObservationRequ
 from wetterdienst.provider.metoffice.observation import api as metoffice_api
 from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest
 from wetterdienst.provider.noaa.ghcn import api as ghcn_api
+from wetterdienst.provider.nrcs.snotel import NrcsSnotelRequest
+from wetterdienst.provider.nrcs.snotel import api as nrcs_api
 from wetterdienst.provider.nws.observation import NwsObservationRequest
 from wetterdienst.provider.nws.observation import api as nws_api
 from wetterdienst.provider.rmi.observation import RmiObservationRequest
@@ -486,6 +488,70 @@ def _ipma(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
     }
     _serve(monkeypatch, ipma_api, bodies)
     return _stations(IpmaObservationRequest, ("hourly", "data"))
+
+
+def _nrcs_snotel(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
+    # three of the 919 stations of `/services/v1/stations?stationTriplets=*:*:SNTL` (read 2026-12-17), as the API
+    # writes them: the first of California by id, Red Mountain Pass and the first of Alaska, whose clock is UTC-9. The
+    # elevation is in feet, the dates are the station's own standard time, and 2100-01-01 is "still in service"
+    catalogue = [
+        {
+            "stationTriplet": "301:CA:SNTL",
+            "stationId": "301",
+            "stateCode": "CA",
+            "networkCode": "SNTL",
+            "name": "Adin Mtn",
+            "dcoCode": "OR",
+            "countyName": "Modoc",
+            "huc": "180200021403",
+            "elevation": 6170.0,
+            "latitude": 41.23583,
+            "longitude": -120.79192,
+            "dataTimeZone": -8.0,
+            "shefId": "ADMC1",
+            "operator": "NRCS",
+            "beginDate": "1983-10-01 00:00",
+            "endDate": "2100-01-01 00:00",
+        },
+        {
+            "stationTriplet": "713:CO:SNTL",
+            "stationId": "713",
+            "stateCode": "CO",
+            "networkCode": "SNTL",
+            "name": "Red Mountain Pass",
+            "dcoCode": "CO",
+            "countyName": "San Juan",
+            "huc": "140801040103",
+            "elevation": 11060.0,
+            "latitude": 37.89168,
+            "longitude": -107.71389,
+            "dataTimeZone": -8.0,
+            "shefId": "RMPC2",
+            "operator": "NRCS",
+            "beginDate": "1979-10-01 00:00",
+            "endDate": "2100-01-01 00:00",
+        },
+        {
+            "stationTriplet": "1267:AK:SNTL",
+            "stationId": "1267",
+            "stateCode": "AK",
+            "networkCode": "SNTL",
+            "name": "Alexander Lake",
+            "dcoCode": "AK",
+            "countyName": "Matanuska-Susitna",
+            "huc": "190205051106",
+            "elevation": 170.0,
+            "latitude": 61.7493,
+            "longitude": -150.89199,
+            "dataTimeZone": -9.0,
+            "shefId": "ALXA2",
+            "operator": "NRCS",
+            "beginDate": "2014-08-28 00:00",
+            "endDate": "2100-01-01 00:00",
+        },
+    ]
+    _serve(monkeypatch, nrcs_api, {"/stations": json.dumps(catalogue).encode("utf8")})
+    return _stations(NrcsSnotelRequest, ("daily", "snowpack"))
 
 
 def _lhmt(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
@@ -2132,6 +2198,20 @@ STUBS = [
     Stub("dwd/phenology annual/annual_apple", _dwd_phenology),
     Stub("ipma/observation hourly/data", _ipma),
     Stub("lhmt/observation hourly/data", _lhmt),
+    Stub(
+        "nrcs/snotel daily/snowpack",
+        _nrcs_snotel,
+        expected={
+            # 6,170 feet, and the begin of the station in its standard time (UTC-8, Alaska UTC-9) as the UTC instant,
+            # less the six years a first value can precede the begin of the list
+            "301": {"region": "CA", "elevation": pytest.approx(1880.616, abs=1e-3), "end_timestamp": None},
+            "713": {"start_timestamp": dt.datetime(1979, 10, 1, 8, tzinfo=dt.UTC) - dt.timedelta(days=6 * 366)},
+            "1267": {
+                "start_timestamp": dt.datetime(2014, 8, 28, 9, tzinfo=dt.UTC) - dt.timedelta(days=6 * 366),
+                "region": "AK",
+            },
+        },
+    ),
     Stub("knmi/observation daily/data", _knmi, expected=KNMI_EXPECTED),
     Stub("metno/frost hourly/data", _metno_frost, (FROST_NO_POSITION,), expected=FROST_EXPECTED),
     Stub("metoffice/observation daily/rain", _metoffice),
