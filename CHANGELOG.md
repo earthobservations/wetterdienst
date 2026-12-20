@@ -302,6 +302,13 @@ Types of changes:
   fixed release, 3.13.0 included. An existing installation must upgrade it itself
   (`pip install -U "crate>=2.5.0"`); pip does not remove orjson, so `pip uninstall orjson` if
   nothing else needs it. No API of wetterdienst changed (GH-4820)
+- The floors of three extras are raised for advisories published since the last release: `mcp` needs
+  `fastmcp>=4.2.9` (the OpenAPI tools expanded an object argument for a string parameter into extra
+  query and cookie values, GHSA-6gh9-rqmj-453h, and others of 12 December in features this server
+  does not use) and `authlib>=1.9.12`, `influxdb` needs `msgpack>=1.2.4` (nested containers
+  in the streaming unpacker, GHSA-j8c6-9vc5-hj6x) and `pdf` needs `pypdf>=7.4.1` (six
+  memory-exhaustion advisories, among them the decoded streams `extract_text()` reads). An
+  existing installation upgrades them itself (GH-4907)
 
 ## [0.205.0] - 2026-12-09
 
