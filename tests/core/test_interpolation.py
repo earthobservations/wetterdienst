@@ -787,7 +787,7 @@ def _blank_station_elevations(monkeypatch: pytest.MonkeyPatch, keeps_its_elevati
     same path without a second provider's outages deciding whether this test passes. The frame is
     ranked by distance, so the expression picks by how near the station is.
     """
-    original = DwdObservationRequest.filter_by_distance
+    original = DwdObservationRequest._filter_by_distance  # noqa: SLF001
 
     def without_elevations(self: DwdObservationRequest, *args: object, **kwargs: object) -> object:
         stations_ranked = original(self, *args, **kwargs)

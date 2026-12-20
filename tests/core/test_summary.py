@@ -169,7 +169,7 @@ def test_summary_at_an_elevation_none_of_the_stations_can_answer(
         end=dt.datetime(2022, 1, 5, tzinfo=ZoneInfo("UTC")),
         settings=default_settings,
     )
-    original = DwdObservationRequest.filter_by_distance
+    original = DwdObservationRequest._filter_by_distance  # noqa: SLF001
 
     def without_elevations(self: DwdObservationRequest, *args: object, **kwargs: object) -> object:
         stations_ranked = original(self, *args, **kwargs)
