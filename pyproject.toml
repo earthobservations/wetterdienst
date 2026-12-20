@@ -615,7 +615,7 @@ omit = [
 exclude-newer = "3 days"
 # Two releases inside the cooldown that the lock takes anyway, each with the time just after it was uploaded: pypdf 7.4.2
 # (2026-12-19T09:25Z, GHSA-rv89-cpj4-746j, reached by `extract_text()`) and starlette 1.11.2 (2026-12-19T14:19Z; 1.10.0
-# has GHSA-g2cf-gvmv-xqv6 and three more; only GHSA-r9ph-x68w-rx5r reaches this server, see the floor below).
-# Delete this line once the three days have passed (from 2026-12-22T09:26Z and 2026-12-22T14:20Z): left in, they hold
-# the two packages at these cutoffs and no newer release enters the lock.
+# has GHSA-g2cf-gvmv-xqv6 and three more; only GHSA-r9ph-x68w-rx5r reaches this server, see the floor in the `restapi` extra).
+# Delete this line once the three days have passed (from 2026-12-22T09:26Z and 2026-12-22T14:20Z): left in, its two
+# entries hold the packages at these cutoffs and no newer release enters the lock.
 exclude-newer-package = { pypdf = "2026-12-19T09:26:00Z", starlette = "2026-12-19T14:20:00Z" }
