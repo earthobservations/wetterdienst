@@ -602,7 +602,3 @@ omit = [
 # Cooldown: ignore releases younger than this, so freshly published (and possibly
 # yanked or broken) versions never enter the lockfile.
 exclude-newer = "3 days"
-# crate 2.5.0 (orjson's four advisories, GH-4820; uploaded 2026-12-16T07:57Z) is inside the cooldown. This line lets
-# the lock take it. Delete it from 2026-12-19T08:00Z, when it is three days old: left in, it holds crate at the
-# cutoff below and no newer release enters the lock.
-exclude-newer-package = { crate = "2026-12-16T08:00:00Z" }
