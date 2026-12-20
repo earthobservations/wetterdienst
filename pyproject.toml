@@ -218,7 +218,7 @@ pdf = [
     # (GHSA-5chg-c4f3-fw2p, -p3v2-r3fx-qpm6, -59jv-x5x2-gg4c, -7f8r-xhw3-553h, -cqpq-3wwr-f5p2); GH-4130, GH-4350;
     # 7.2.0 fixes the memory advisories GHSA-q8xc-gmv4-62h9 (indexed colour tables), -8228-3pmm-p2wh (embedded
     # files) and -vxwm-8m4v-3m2w (cmaps), the last reached by `extract_text()`;
-    # 7.4.1 fixes the memory advisories of 8 to 17 December (GHSA-q6rc-4jr6-xr5p, -qhwx-25gm-r8w7, -cqgj-xrgp-fjxw,
+    # 7.4.1 fixes the memory advisories of 8 to 14 December (GHSA-q6rc-4jr6-xr5p, -qhwx-25gm-r8w7, -cqgj-xrgp-fjxw,
     # -897p-rv66-3vvf, -rvrg-hgq3-7xhv); 7.4.2 (GHSA-rv89-cpj4-746j, ASCII85Decode) is inside the cooldown
     "pypdf>=7.4.1,<8",
 ]
@@ -268,9 +268,10 @@ mcp = [
     # >=4.2.7 for GHSA-53cj-f5h2-r9x2 (GH-4659);
     # >=4.2.9 for the advisories of 12 December, among them the OpenAPIProvider this server is made of expanding an object
     # argument for a string parameter into extra query and cookie values (GHSA-6gh9-rqmj-453h). 4.2.10 changes the
-    # structured content of a tool result and fails the MCP tests, so the lock stays at 4.2.9 until GH-4923;
+    # structured content of a tool result and fails the MCP tests, so the range stops below it until GH-4923 (an upper bound,
+    # the one exception to the rule of floors; its four advisories are not reachable here, see there);
     # also from 4.1.5 the upstream error of a tool is bounded and written with json.dumps (GH-4384)
-    "fastmcp>=4.2.9,<5",
+    "fastmcp>=4.2.9,<4.2.10",
     # a floor only: fastmcp brings it and the MCP server ships it, wetterdienst never imports it. >=1.9.11 for
     # GHSA-vg67-6p2g-mfhc, GHSA-j9px-qhmf-w8c3, GHSA-7j7q-pr24-2r3f (high) and GHSA-2c3j-qwxw-7hg9 (medium; GH-4659),
     # >=1.9.12 for GHSA-2mw8-rwrm-44hv (OAuth 1 signatures, which no tool here uses)
