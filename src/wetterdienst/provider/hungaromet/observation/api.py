@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, NamedTuple, cast
 
 import polars as pl
 
-from wetterdienst.exceptions import DownloadError
+from wetterdienst.exceptions import DownloadError, ProviderRateLimitError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.period import Period
 from wetterdienst.model.fetch_ahead import FilesAhead
@@ -100,6 +100,9 @@ _WINDOW_MARGIN = {
     "daily": dt.timedelta(days=400),
     "monthly": dt.timedelta(days=31),
 }
+#: the first day any archive of the repository holds (none begins before 2002): a station that opened earlier starts
+#: here
+_FIRST_ARCHIVE_DAY = dt.datetime(2002, 1, 1, tzinfo=dt.UTC)
 #: the recent release begins on 1 January of the year; in the first quarter the year before may not yet be in the
 #: historical one (written once a year, the date is not stated), so it is read as well
 _RECENT_GRACE_UNTIL_MONTH = 3
@@ -305,7 +308,9 @@ class HungaroMetObservationValues(TimeseriesValues):
                 periods = sorted({*periods, Period.RECENT})
         return periods
 
-    def _download(self, archive: _Archive, period: Period, settings: Settings) -> bytes | None:
+    def _download(
+        self, archive: _Archive, period: Period, settings: Settings, *, margin_only: bool = False
+    ) -> bytes | None:
         file = download_file(
             url=archive.url,
             cache_dir=settings.cache_dir,
@@ -317,6 +322,13 @@ class HungaroMetObservationValues(TimeseriesValues):
         # an archive that was listed and is gone is a release that moved on (the `now` archive of a station is rewritten
         # every 10 minutes, the historical ones once a year), which is routine; any other failure is an outage, which
         # swallowed would read as a station without values
+        if margin_only and isinstance(file.content, Exception):
+            # an archive read only for the rows beside the window is no reason to fail or to tell of a partial answer,
+            # but a refusal of the server (429) is told as everywhere
+            if isinstance(file.content, ProviderRateLimitError):
+                file.raise_if_exception()
+            log.debug(f"The archive {archive.url} beside the window is not read: {file.content}")
+            return None
         if file.status != 404:
             file.raise_if_exception()
         if isinstance(file.content, Exception):
@@ -373,7 +385,15 @@ class HungaroMetObservationValues(TimeseriesValues):
         # the oldest period first: the core keeps the first of the rows of one stamp that has a value, which is the
         # historical archive's, the one with the final checks
         for period, archive in self._archives_of(station_id, dataset):
-            content = self._download(archive, period, settings)
+            # an archive that holds no day of the window is read for the margin only
+            margin_only = bool(
+                archive.first
+                and archive.last
+                and self._sr.start
+                and self._sr.end
+                and (archive.last < self._sr.start or archive.first > self._sr.end)
+            )
+            content = self._download(archive, period, settings, margin_only=margin_only)
             if content is None:
                 continue
             try:
@@ -509,6 +529,8 @@ class HungaroMetObservationRequest(TimeseriesRequest):
             stations = _with_the_stations_of_other_lists(lists[product.stations], ids, lists, settings)
             frames.append(
                 stations.filter(pl.col("station_id").is_in(ids)).with_columns(
+                    # the lists give the day a station opened, often decades before the first archive begins
+                    pl.col("start_timestamp").clip(lower_bound=_FIRST_ARCHIVE_DAY),
                     pl.lit(dataset.resolution.name, dtype=pl.String).alias("resolution"),
                     pl.lit(dataset.name, dtype=pl.String).alias("dataset"),
                 )
