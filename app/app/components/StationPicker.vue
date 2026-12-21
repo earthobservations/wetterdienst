@@ -256,20 +256,24 @@ const searchAnnounced = refDebounced(computed(() => {
   return `${t('shell.resultsCount', resultCount.value)}${placesFailed.value ? `. ${t('shell.placesFailed')}` : ''}`
 }), 600)
 
-// The search's model: the picked stations as items, an array for several and one item (or none) for one
+// The search's model: the picked stations as items, an array for several and one item (or none) for one. A pick is judged by the answers of the text it was made in, so
+// the text is cleared here, once the pick is read, and not by the menu (`reset-search-term-on-select` is off on it): Nuxt UI 4.13 clears it before it hands the pick on
+interface PickedItem { label: string, value: string }
 const selectedItems = computed({
   get: () => {
     const picked = props.selected.map(station => ({ label: stationLabel(station), value: station.station_id }))
     return props.multiple ? picked : picked[0]
   },
-  set: (value: { label: string, value: string } | { label: string, value: string }[] | undefined) => {
+  set: (value: PickedItem | PickedItem[] | undefined) => {
     const chosen = Array.isArray(value) ? value : value ? [value] : []
     // a place is no pick of a station: it is handed over, and the pick stays as it was
     const place = chosen.find(item => item.value.startsWith(PLACE_PREFIX))
     if (place) {
       const match = !placesCurrent.value ? undefined : placesFound.value.find(found => `${PLACE_PREFIX}${found.id}` === place.value)
-      if (match)
+      if (match) {
         emit('update:place', match)
+        searchTerm.value = ''
+      }
       return
     }
     // the stations picked before are looked up too: the list may not be in yet where the pick was restored from a link
@@ -278,6 +282,7 @@ const selectedItems = computed({
       .map(item => known.find(station => station.station_id === item.value))
       .filter((station): station is S => station !== undefined)
     pick(props.multiple ? stations : stations.slice(0, 1))
+    searchTerm.value = ''
   },
 })
 
@@ -547,6 +552,7 @@ async function clearAll() {
         v-model:search-term="searchTerm"
         :items="items"
         :ignore-filter="places"
+        :reset-search-term-on-select="false"
         :multiple="multiple"
         :loading="loading"
         searchable
