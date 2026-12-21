@@ -197,7 +197,7 @@ from wetterdienst.ui.problems import (
 )
 from wetterdienst.ui.providers import ProvidersAnswer, get_providers
 from wetterdienst.ui.radar import RadarFramesWithMetadataDict, render_radar_frames
-from wetterdienst.ui.readiness import CHECKS, failed_checks
+from wetterdienst.ui.readiness import CHECKS, degraded_checks, failed_checks
 from wetterdienst.ui.render import (
     InterpolationSettings,
     StationsSettings,
@@ -1216,11 +1216,20 @@ def health() -> Health:
 class Ready(BaseModel):
     """The answer of the readiness probe."""
 
-    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"status": "ready"}]})
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"status": "ready"}, {"status": "ready", "degraded": ["cache-full"]}]},
+    )
 
     status: Literal["ready"] = Field(
         description="Always `ready`: the server can serve a data request. Where it cannot the answer is a 503 problem "
         "of the kind `not-ready`, with the `checks` that failed."
+    )
+    degraded: list[Literal["cache-full"]] | None = Field(
+        default=None,
+        description="Present only where something is wrong that does not stop the server serving: `cache-full`, the "
+        "disk under the cache directory is full, so files are read from the sources without being kept, which is "
+        "slower. The server stays ready for it.",
     )
 
 
@@ -1234,7 +1243,8 @@ def ready() -> Response:
     """Readiness check, for a probe that decides whether to send traffic to the server.
 
     Can it serve a data request? `ready` where the settings are valid and the cache directory is one the server can
-    write to or make. A 503 problem of the kind `not-ready` where not, its `checks` naming `settings` or `cache`. No
+    write to or make. A 503 problem of the kind `not-ready` where not, its `checks` naming `settings` or `cache`. A
+    full disk under the cache is no such failure: the answer is `ready` with `degraded` naming `cache-full`. No
     provider is asked, so one that is down does not make the server not ready, and no credential is needed. `/health`
     is the liveness probe: it answers while the process does, and says nothing of this.
     """
@@ -1247,7 +1257,9 @@ def ready() -> Response:
             extra={"checks": failed},
             headers=_NO_STORE,
         )
-    return JSONResponse(Ready(status="ready").model_dump(), headers=_NO_STORE)
+    degraded = degraded_checks()
+    answer = Ready(status="ready", degraded=degraded or None)  # ty: ignore[invalid-argument-type]
+    return JSONResponse(answer.model_dump(exclude_none=True), headers=_NO_STORE)
 
 
 def _head_of(answer: Response) -> Response:

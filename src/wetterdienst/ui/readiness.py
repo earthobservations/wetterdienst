@@ -13,8 +13,15 @@ elsewhere. It checks what every data request needs of this server and nothing it
   to) is no reason: the library caches in a temporary directory instead, warns once and goes on (`_fallback_cache_dir`
   of `util.network`, GH-2860), and the requests are served. What stops a download is that fallback failing as well, so
   `cache` fails where neither the cache directory nor the temporary directory can be written to (and the cache is not
-  disabled). A full disk is not found out: that takes a write, which a probe that runs every few seconds should not
-  make.
+  disabled).
+
+A full disk under the cache is **not** a failure (GH-4904): the library answers from the server without keeping the file
+(`_read_without_cache` of `util.network`), so a server that cannot cache still answers, only more slowly, and a single
+replica that went not ready for it would take the site down. `/ready` stays a 200 and says so (`degraded`,
+`cache-full`), with one line in the log. That takes a write, a file of a byte that is flushed, which `cache_is_full`
+makes at most once in `PROBE_KEPT_SECONDS` however often `/ready` is asked. Only the errors of a volume that is full or
+over its quota count (`ENOSPC`, `EDQUOT`, `EFBIG`): a directory that is read-only or not permitted is as it was, and
+says nothing here.
 
 It asks no provider, so a provider that is down does not make the server not ready: those requests fail with the 5xx
 that says so (`upstream-failed`, `upstream-unreachable`, `upstream-timeout`) and the rest are served. It needs no
@@ -25,9 +32,12 @@ that works on as many requests as it allows answers those that count with a 503 
 from __future__ import annotations
 
 import contextlib
+import errno
 import logging
 import os
 import tempfile
+import threading
+import time
 from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -120,6 +130,91 @@ def _cache_problem() -> str | None:
     if settings.cache_disable or _writable_or_makeable(Path(settings.cache_dir)) or _temporary_dir_writable():
         return None
     return "neither the cache directory nor the temporary directory is a directory the server can write to or make"
+
+
+#: How long the result of the write probe is kept (seconds): `/ready` is asked every few seconds by each of the probes
+#: that watch the server, and each answer is a write
+PROBE_KEPT_SECONDS = 30.0
+
+#: The error numbers of a volume that is full, over its quota or past the size a file may be
+_FULL_ERRNOS = frozenset(
+    code for code in (errno.ENOSPC, getattr(errno, "EDQUOT", None), errno.EFBIG) if code is not None
+)
+
+_probe_lock = threading.Lock()
+#: the directory the last probe wrote to, when (`time.monotonic()`), and whether it was full
+_probed: tuple[Path, float, bool] | None = None
+
+
+def _probe_directory(directory: Path) -> Path | None:
+    """Give the nearest directory at or above the cache directory that exists and can be written to, or none."""
+    for candidate in (directory, *directory.parents):
+        try:
+            if candidate.exists():
+                return candidate if candidate.is_dir() and os.access(candidate, os.W_OK | os.X_OK) else None
+        except OSError:
+            return None
+    return None
+
+
+def _write_probe(directory: Path) -> bool:
+    """Write a byte into a file of the directory and flush it, and say whether the volume refused it as a full one."""
+    try:
+        descriptor, name = tempfile.mkstemp(dir=directory, prefix=".ready-")
+    except OSError as error:
+        return error.errno in _FULL_ERRNOS
+    try:
+        try:
+            os.write(descriptor, b"0")
+            os.fsync(descriptor)
+        except OSError as error:
+            return error.errno in _FULL_ERRNOS
+        finally:
+            os.close(descriptor)
+        return False
+    finally:
+        with contextlib.suppress(OSError):
+            Path(name).unlink()
+
+
+def cache_is_full(directory: Path, *, now: float | None = None) -> bool:
+    """Tell whether the volume under the cache directory is full, by writing a byte to it (GH-4904).
+
+    The answer is kept for `PROBE_KEPT_SECONDS`. A directory that cannot be written to at all (read-only, not
+    permitted, none up the path that exists) is not full: that is as it always was, and the library goes on without it.
+    One line is logged when the volume is found full, and the next one when it was found not to be and is again.
+    """
+    global _probed  # noqa: PLW0603
+    now = time.monotonic() if now is None else now
+    with _probe_lock:
+        if _probed is not None and _probed[0] == directory and now - _probed[1] < PROBE_KEPT_SECONDS:
+            return _probed[2]
+        target = _probe_directory(directory)
+        full = target is not None and _write_probe(target)
+        was_full = _probed is not None and _probed[0] == directory and _probed[2]
+        _probed = (directory, now, full)
+    if full and not was_full:
+        log.warning(
+            f"The disk under the cache directory {directory} is full: the server stays ready and answers from the "
+            "sources without keeping the files, which is slower. Free room, or set WD_CACHE_MAX_BYTES below the room "
+            "the disk has"
+        )
+    return full
+
+
+def degraded_checks() -> list[str]:
+    """Name what is wrong with a server that is ready, which it answers all the same: `cache-full`, or nothing."""
+    from wetterdienst.util.network import _effective_cache_dir  # noqa: PLC0415
+
+    try:
+        with _quiet():
+            settings = Settings()
+        if settings.cache_disable:
+            return []
+        return ["cache-full"] if cache_is_full(_effective_cache_dir(Path(settings.cache_dir))) else []
+    except Exception:
+        log.debug("The cache could not be probed", exc_info=True)
+        return []
 
 
 def failed_checks() -> list[str]:

@@ -5,11 +5,13 @@
 from __future__ import annotations
 
 import datetime as dt
+import errno
 import http.server
 import itertools
 import logging
 import os
 import shutil
+import sys
 import tempfile
 import threading
 from email.utils import format_datetime
@@ -38,6 +40,7 @@ from wetterdienst.util import network
 from wetterdienst.util.response_warnings import warn_response
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
 #: the routes whose answer is sent to be kept, with a request each and whether they have a `Last-Modified`
@@ -882,3 +885,149 @@ def test_readiness_is_a_problem_kind_with_its_status_and_a_probe_not_a_tool() ->
     }
     assert operation["responses"]["503"] == {"$ref": "#/components/responses/Unavailable"}
     assert "ready" not in {name for name in document["paths"] if name.startswith("/api")}
+
+
+# -- a full cache disk (GH-4904)
+
+
+@pytest.fixture
+def _no_probe_kept() -> Iterator[None]:
+    """Let each test meet a server that has not probed its disk yet."""
+    from wetterdienst.ui import readiness  # noqa: PLC0415
+
+    readiness._probed = None  # noqa: SLF001
+    yield
+    readiness._probed = None  # noqa: SLF001
+
+
+def _full_disk(monkeypatch: pytest.MonkeyPatch, code: int = errno.ENOSPC) -> list[int]:
+    """Make the flush of the probe fail as a full volume does, and count the probes."""
+    probes: list[int] = []
+
+    def fsync(descriptor: int) -> None:
+        probes.append(descriptor)
+        raise OSError(code, os.strerror(code))
+
+    monkeypatch.setattr("wetterdienst.ui.readiness.os.fsync", fsync)
+    return probes
+
+
+@pytest.mark.usefixtures("_no_probe_kept")
+@pytest.mark.parametrize("code", [errno.ENOSPC, errno.EFBIG] + ([errno.EDQUOT] if hasattr(errno, "EDQUOT") else []))
+def test_a_full_cache_disk_is_still_ready_and_says_so(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture, code: int
+) -> None:
+    """The server answers from the sources without keeping the files: not ready would take a single replica down."""
+    monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path / "cache"))
+    (tmp_path / "cache").mkdir()
+    _full_disk(monkeypatch, code)
+
+    with caplog.at_level(logging.WARNING, logger="wetterdienst.ui.readiness"):
+        answers = [client.get("/ready") for _ in range(3)]
+        head = client.head("/ready")
+
+    assert [answer.status_code for answer in answers] == [200, 200, 200]
+    assert answers[0].json() == {"status": "ready", "degraded": ["cache-full"]}
+    assert answers[0].headers["cache-control"] == "no-store"
+    assert head.status_code == 200
+    assert len([record for record in caplog.records if "is full" in record.getMessage()]) == 1
+    # and what it left in the directory is nothing
+    assert list((tmp_path / "cache").iterdir()) == []
+
+
+@pytest.mark.usefixtures("_no_probe_kept")
+def test_a_cache_disk_with_room_says_nothing(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A cache disk with room says nothing."""
+    monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path / "cache"))
+    (tmp_path / "cache").mkdir()
+
+    assert client.get("/ready").json() == {"status": "ready"}
+    assert list((tmp_path / "cache").iterdir()) == []
+
+
+@pytest.mark.usefixtures("_no_probe_kept")
+@pytest.mark.parametrize("code", [errno.EROFS, errno.EACCES, errno.EPERM, errno.EIO])
+def test_a_cache_disk_that_refuses_for_another_reason_is_as_it_was(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, code: int
+) -> None:
+    """Read-only or not permitted is the case the library handles without a word to `/ready`."""
+    monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path / "cache"))
+    (tmp_path / "cache").mkdir()
+    _full_disk(monkeypatch, code)
+
+    assert client.get("/ready").json() == {"status": "ready"}
+
+
+@pytest.mark.usefixtures("_no_probe_kept")
+@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0, reason="a mode that keeps the owner out")
+def test_a_directory_that_is_read_only_is_not_written_to_by_the_probe(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A directory that is read only is not written to by the probe."""
+    probes = _full_disk(monkeypatch)
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    cache.chmod(0o500)
+    monkeypatch.setenv("WD_CACHE_DIR", str(cache))
+    try:
+        answer = client.get("/ready")
+    finally:
+        cache.chmod(0o700)
+
+    # the library caches in a temporary directory then, and the server is ready as it always was
+    assert answer.json() == {"status": "ready"}
+    assert probes == []
+
+
+@pytest.mark.usefixtures("_no_probe_kept")
+def test_a_disabled_cache_is_not_probed(client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A disabled cache is not probed."""
+    probes = _full_disk(monkeypatch)
+    monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("WD_CACHE_DISABLE", "true")
+    (tmp_path / "cache").mkdir()
+
+    assert client.get("/ready").json() == {"status": "ready"}
+    assert probes == []
+
+
+@pytest.mark.usefixtures("_no_probe_kept")
+def test_the_probe_is_kept_for_a_short_time_and_asked_again_after(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The probe is kept for a short time and asked again after."""
+    from wetterdienst.ui import readiness  # noqa: PLC0415
+
+    monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path / "cache"))
+    (tmp_path / "cache").mkdir()
+    probes = _full_disk(monkeypatch)
+    now = [1000.0]
+    monkeypatch.setattr("wetterdienst.ui.readiness.time.monotonic", lambda: now[0])
+
+    for _ in range(5):
+        assert client.get("/ready").json()["degraded"] == ["cache-full"]
+    assert len(probes) == 1
+    now[0] += readiness.PROBE_KEPT_SECONDS - 1
+    client.get("/ready")
+    assert len(probes) == 1
+    now[0] += 1
+    # the disk has room again: said once the probe is asked again, and not before
+    monkeypatch.undo()
+    monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setattr("wetterdienst.ui.readiness.time.monotonic", lambda: now[0])
+    assert client.get("/ready").json() == {"status": "ready"}
+
+
+@pytest.mark.usefixtures("_no_probe_kept")
+def test_a_directory_that_does_not_exist_yet_is_probed_where_it_will_be_made(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A directory that does not exist yet is probed where it will be made."""
+    monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path / "not" / "yet"))
+    probes = _full_disk(monkeypatch)
+
+    assert client.get("/ready").json() == {"status": "ready", "degraded": ["cache-full"]}
+    assert len(probes) == 1
+    assert not (tmp_path / "not").exists()
