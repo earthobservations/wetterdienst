@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import logging
 import zipfile
 
 import polars as pl
@@ -20,8 +21,9 @@ from wetterdienst import Options, Settings
 from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.period import Period
 from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest, api
-from wetterdienst.provider.hungaromet.observation.parser import parse_stations, parse_values
+from wetterdienst.provider.hungaromet.observation.parser import UnreadableArchiveError, parse_stations, parse_values
 from wetterdienst.util.network import File
+from wetterdienst.util.response_warnings import begin_response, recorded_warnings
 
 UTC = dt.UTC
 
@@ -161,7 +163,11 @@ def test_a_rain_gauge_the_rain_list_lacks_is_a_station_of_the_automatic_list() -
     rows = {row["station_id"]: row for row in df.iter_rows(named=True)}
     assert sorted(rows) == ["13600", "13601", "13710", "23201", "56300"]
     assert rows["23201"]["name"] == "Mosonmagyaróvár"
-    assert rows["56300"]["end_timestamp"] == dt.datetime(2020, 7, 30, tzinfo=UTC)
+    # the dates of the automatic station are not those of its rain gauge (23201 reads 2008 to 2018, 56300 ends in 2004)
+    assert rows["23201"]["start_timestamp"] is None
+    assert rows["23201"]["end_timestamp"] is None
+    assert rows["56300"]["end_timestamp"] is None
+    assert rows["13600"]["start_timestamp"] is not None
     assert set(df.get_column("resolution").to_list()) == {"daily"}
 
 
@@ -483,11 +489,13 @@ def test_an_archive_that_is_out_of_the_window_is_not_downloaded(served: list[str
     assert served == ["daily/historical/HABP_1D_13704_20050727_20251231_hist.zip"]
 
 
-def test_a_value_of_a_parameter_the_file_does_not_write_is_not_returned() -> None:
-    """The partial last day of the first archive (2004-03-17) has no temperature: no row, not a null."""
-    df = _values([("daily", "data", "temperature_air_mean")], "2004-03-17", "2004-03-17", "13704")
+def test_a_value_the_file_has_none_of_is_a_null_with_its_text_and_not_a_missing_row(served: list[str]) -> None:
+    """The partial last day of the first archive (2004-03-17) writes -999 for the temperature: a null with its text."""
+    df = _values([("daily", "data", "temperature_air_mean")], "2004-03-17", "2004-03-17", "13704", drop_nulls=False)
 
-    assert df.is_empty() or df.get_column("value").drop_nulls().is_empty()
+    assert served == ["daily/historical/HABP_1D_13704_20020101_20040317_hist.zip"]
+    assert df.get_column("value").to_list() == [None]
+    assert df.get_column("quality_flags").to_list()[0].endswith("raw:-999")
 
 
 def test_the_files_ahead_are_the_archives_of_the_station() -> None:
@@ -521,11 +529,14 @@ def test_a_failed_download_is_an_outage(monkeypatch: pytest.MonkeyPatch) -> None
         request.filter_by_station_id("13711").values().all()
 
 
-def test_an_archive_that_is_gone_is_a_release_that_moved_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A 404 for a listed archive (the `now` file rewritten while the listing was kept) is no error and no rows."""
+def test_an_archive_that_is_gone_is_told_and_its_listing_is_dropped(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A 404 for a listed archive (the historical ones are renamed yearly) is no error, but is told, never silent."""
     request = _request([("daily", "data", "temperature_air_mean")], "2026-12-01", "2026-12-05")
 
     served = api.download_file
+    dropped: list[str] = []
 
     def gone(**kwargs: object) -> object:
         if "/meta/" in str(kwargs["url"]):
@@ -533,22 +544,101 @@ def test_an_archive_that_is_gone_is_a_release_that_moved_on(monkeypatch: pytest.
         return File(url=str(kwargs["url"]), content=FileNotFoundError("gone"), status=404)
 
     monkeypatch.setattr(api, "download_file", gone)
+    monkeypatch.setattr(api, "forget_remote_listing", lambda url, *_args: dropped.append(url))
+    begin_response()
 
-    assert request.filter_by_station_id("13711").values().all().df.is_empty()
+    with caplog.at_level(logging.WARNING, logger=api.__name__):
+        df = request.filter_by_station_id("13711").values().all().df
+
+    assert df.is_empty()
+    assert any("HABP_1D_13711_akt.zip" in record.getMessage() for record in caplog.records)
+    assert dropped == [f"{fixtures.BASE}/daily/recent/", f"{fixtures.BASE}/daily/recent"]
+    (skipped,) = [warning for warning in recorded_warnings() if warning["code"] == "file-skipped"]
+    assert skipped["stations"] == ["13711"]
+    assert "the file was gone" in skipped["message"]
 
 
-def test_a_file_that_is_no_zip_has_no_rows() -> None:
-    """A body that is no archive (an error page with a 200) is no data, and no crash of the parser."""
-    assert parse_values(b"<html>busy</html>", ["t"], resolution="hourly").is_empty()
+def test_a_body_that_is_no_archive_is_told_and_is_no_station_without_values(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An error page answered with a 200 is left out with a `file-skipped` warning, not read as no data."""
+    request = _request([("daily", "data", "temperature_air_mean")], "2026-12-01", "2026-12-05")
+
+    served = api.download_file
+
+    def page(**kwargs: object) -> object:
+        if "/meta/" in str(kwargs["url"]):
+            return served(**kwargs)
+        return File(url=str(kwargs["url"]), content=io.BytesIO(b"<html>busy</html>"), status=200)
+
+    monkeypatch.setattr(api, "download_file", page)
+    begin_response()
+
+    with caplog.at_level(logging.WARNING, logger=api.__name__):
+        df = request.filter_by_station_id("13711").values().all().df
+
+    assert df.is_empty()
+    assert any("no readable zip archive" in record.getMessage() for record in caplog.records)
+    (skipped,) = [warning for warning in recorded_warnings() if warning["code"] == "file-skipped"]
+    assert "error page" in skipped["message"]
 
 
-def test_an_archive_without_a_csv_has_no_rows() -> None:
+def test_a_station_list_that_is_a_page_is_an_outage(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 200 that holds no list is not a network without stations (the archives are listed)."""
+    served = api.download_file
+
+    def page(**kwargs: object) -> object:
+        if "/meta/" in str(kwargs["url"]):
+            return File(url=str(kwargs["url"]), content=io.BytesIO(b"<html>busy</html>"), status=200)
+        return served(**kwargs)
+
+    monkeypatch.setattr(api, "download_file", page)
+
+    with pytest.raises(DownloadError, match=r"station_meta_auto\.csv holds no station"):
+        _request([("daily", "data")], "2026-12-01", "2026-12-05").all()
+
+
+def test_an_empty_directory_of_one_period_is_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the historical directory empty and the recent one listed, a long window is cut short and says so."""
+    listed = api.list_remote_files_fsspec
+
+    def listing(url: str, *args: object, **kwargs: object) -> list[str]:
+        return [] if "/historical/" in url else listed(url, *args, **kwargs)
+
+    monkeypatch.setattr(api, "list_remote_files_fsspec", listing)
+    begin_response()
+
+    df = _values([("daily", "data", "temperature_air_mean")], "2015-01-01", "2026-12-05", "13711")
+
+    assert not df.is_empty()
+    (skipped,) = [warning for warning in recorded_warnings() if warning["code"] == "file-skipped"]
+    assert "directory was found empty" in skipped["message"]
+
+
+def test_a_file_that_is_no_zip_is_unreadable() -> None:
+    """A body that is no archive (an error page with a 200) is an error of the parser, which the values class tells."""
+    with pytest.raises(UnreadableArchiveError, match="no readable zip archive"):
+        parse_values(b"<html>busy</html>", ["t"], resolution="hourly")
+
+
+def test_an_archive_without_a_csv_is_unreadable() -> None:
     """A zip that holds the description of the product and no CSV."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as zipped:
         zipped.writestr("Leiras.pdf", b"%PDF")
 
-    assert parse_values(buffer.getvalue(), ["t"], resolution="hourly").is_empty()
+    with pytest.raises(UnreadableArchiveError, match="no CSV"):
+        parse_values(buffer.getvalue(), ["t"], resolution="hourly")
+
+
+def test_a_csv_without_a_header_is_unreadable() -> None:
+    """A zip of a CSV that is a page of text, not a table of the repository."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zipped:
+        zipped.writestr("x.csv", b"no table here\r\n")
+
+    with pytest.raises(UnreadableArchiveError, match="Time"):
+        parse_values(buffer.getvalue(), ["t"], resolution="hourly")
 
 
 def test_the_time_of_each_resolution_is_read_as_utc() -> None:

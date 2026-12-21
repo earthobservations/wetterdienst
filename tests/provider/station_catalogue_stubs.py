@@ -2228,14 +2228,14 @@ STUBS = [
     Stub("hungaromet/observation hourly/data", _hungaromet("hourly")),
     Stub("hungaromet/observation daily/data", _hungaromet("daily")),
     # the rain list has no row for 23201 and 56300, which have archives of the gauge: they are the stations of the
-    # list of the automatic ones, with their start and end
+    # list of the automatic ones, with no start and end (those of the list are the automatic station's)
     Stub(
         "hungaromet/observation daily/rain",
         _hungaromet("daily", "rain"),
         expected={
             "13601": {"start_timestamp": dt.datetime(1935, 1, 1, tzinfo=dt.UTC)},
             "23201": {"name": "Mosonmagyaróvár"},
-            "56300": {"end_timestamp": dt.datetime(2020, 7, 30, tzinfo=dt.UTC)},
+            "56300": {"start_timestamp": None, "end_timestamp": None},
         },
     ),
     Stub("hungaromet/observation monthly/data", _hungaromet("monthly")),
