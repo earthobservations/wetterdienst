@@ -138,6 +138,37 @@ def _window(start: dt.datetime | None, end: dt.datetime | None) -> str:
     return f" from {start:%Y-%m-%d %H:%M} to {end:%Y-%m-%d %H:%M} UTC"
 
 
+#: what a month and a year are called and how a window of one is written (`2023-06`, `2023`), by resolution: a value of
+#: either is dated on the first moment of its period, whichever provider it comes from (`tests/provider/timestamps.py`)
+_PERIODS = {"monthly": ("a monthly", "month", "%Y-%m"), "annual": ("an annual", "year", "%Y")}
+
+
+def _period_without_a_stamp(
+    resolution: str, start: dt.datetime | None, end: dt.datetime | None
+) -> tuple[str, str, str] | None:
+    """Name the month or year a window lies in, if it holds no date a value of the resolution can have (GH-4910).
+
+    A monthly or annual value is dated on the first moment of its period, and the core keeps it only if that date is
+    in the window. A window that touches two periods holds the first moment of the later one, so one that holds none
+    lies inside one period, and that period, asked for as the `timestamp`, returns its value. Gives the value as the
+    message names it (`a monthly`), what the period is called (`month`) and how it is written as a window (`2023-06`),
+    or None for another resolution, a window that holds a date, a request without a window and a period that has not
+    begun (the source cannot hold a value of it).
+    """
+    period = _PERIODS.get(resolution)
+    if period is None or start is None or end is None:
+        return None
+    start, end = start.astimezone(dt.UTC), end.astimezone(dt.UTC)
+    first = dt.datetime(start.year, start.month if resolution == "monthly" else 1, 1, tzinfo=dt.UTC)
+    if first >= start or first > dt.datetime.now(dt.UTC):
+        return None
+    year, month = (start.year, start.month + 1) if resolution == "monthly" else (start.year + 1, 1)
+    following = dt.datetime(year + (month - 1) // 12, (month - 1) % 12 + 1, 1, tzinfo=dt.UTC)
+    if following <= end:
+        return None
+    return period[0], period[1], f"{first:{period[2]}}"
+
+
 def _end_text(end: dt.datetime) -> str:
     """Write the end of the window as a day where it is the end of one, else with its minutes."""
     end = end.astimezone(dt.UTC)
@@ -673,6 +704,19 @@ class ParameterRows:
         """Say that the source has no values for `subject` at `stations`, in the window and as the request narrows."""
         listed = stations[:MAX_STATIONS_LISTED]
         where = self._where(stations)
+        if (period := _period_without_a_stamp(dataset.resolution.name, self._start, self._end)) is not None:
+            # the source is not blamed: the window holds no date a value of this resolution can have, so no value is
+            # returned of it whatever the source holds (GH-4910)
+            value, what, window = period
+            warn_response(
+                log,
+                PARAMETER_WITHOUT_ROWS,
+                f"No value of {subject} at {where}{_window(self._start, self._end)}: {value} value "
+                f"is dated on the first day of its {what}, and the window holds none. Ask for the {what} `{window}`.",
+                parameter=parameter,
+                stations=listed,
+            )
+            return
         narrowed = self._request._narrowed_by(dataset)  # noqa: SLF001
         narrow = f" in {' and in '.join(phrase for phrase, _ in narrowed)}" if narrowed else ""
         hints = [hint for _, hint in narrowed if hint]
