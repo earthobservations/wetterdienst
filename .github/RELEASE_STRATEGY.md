@@ -417,18 +417,18 @@ app's container health check asks `/robots.txt`, not `/` (see `docs/web-app/run-
 What a run of the image workflows does depends on its event (`.github/workflows/README.md`, "Docker images", has the
 table): only the **push of a release tag** builds the two platforms, pushes, tags, signs and deploys. A pull request,
 and a manual run (`workflow_dispatch`) on a branch or on a tag, only build and smoke-test the image, so a manual run on
-a release cut after GH-4905 cannot be republished by it, nor `latest` moved back to it, nor it redeployed. The condition
-is in the workflow file of the tag the run is on: a manual run on a tag cut before that change still runs the older
-file, which has no such condition, and nothing but a setting of the repository (a required reviewer on `production`,
-which every release would then wait for) closes that. Never "Re-run all jobs" of the run of an old release either: it
+a manual run on the tag of a release cut after GH-4905 cannot republish it, move `latest` back to it or redeploy it. The
+condition is in the workflow file of the tag the run is on: a manual run on a tag cut before that change still runs the
+older file, which has no such condition. A required reviewer on `production` (which every release would then wait for)
+would hold back only the redeploy of such a run: its pushes and the move of `latest` name no environment. Never "Re-run all jobs" of the run of an old release either: it
 is still a push of its tag and republishes it; re-run the failed jobs only, and only of the newest release. The release builds use no shared build cache (`no-cache`), as the wheel build does not.
 
-**The `deploy` job waits for the attestation.** The deploy hook is not called for an image whose provenance was not signed.
-The price is that a failure of the attestation holds the release back for any reason, one that has nothing to do with the
-image included (Sigstore or the GitHub attestations API down, a token that could not be minted): the images are pushed
-and tagged by then (`docker pull` of `:latest` already gets the new one), `deploy` is skipped, and the site keeps running
-the previous release. Do not redeploy by hand in Coolify meanwhile: if it pulls a moving tag it would take the unattested
-image. Run the failed job again, which runs `deploy` after it:
+**The `deploy` job waits for the attestation.** The deploy hook is not called for an image whose provenance was not
+signed. The price is that a failure of the attestation holds the release back for any reason, one that has nothing to do
+with the image included (Sigstore or the GitHub attestations API down, a token that could not be minted): the images are
+pushed and tagged by then (`docker pull` of `:latest` already gets the new one), `deploy` is skipped, and the site keeps
+running the previous release. Do not redeploy by hand in Coolify meanwhile: if it pulls a moving tag it would take the
+unattested image. Run the failed job again, which runs `deploy` after it:
 
 ```bash
 gh run list --workflow docker-publish.yml --limit 3     # or docker-publish-app.yml; take the run of the tag
