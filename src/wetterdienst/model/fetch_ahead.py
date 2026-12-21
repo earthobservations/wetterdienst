@@ -19,6 +19,7 @@ stations, a bounded number of connections to one host, and nothing started that 
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import queue
 import threading
@@ -31,6 +32,7 @@ from urllib.parse import urlsplit
 from wetterdienst.exceptions import ProviderRateLimitError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.settings import FETCH_AHEAD_MAX
+from wetterdienst.util.cancellation import cancellable
 from wetterdienst.util.cancellation import current as current_cancellation
 from wetterdienst.util.network import _without_url_secrets, download_file, rate_limited
 
@@ -335,14 +337,19 @@ class FetchAhead:
                     log.debug("Fetch-ahead: %d connections are open to the host already", HOST_CONNECTIONS)
                     continue
                 try:
-                    file = download_file(
-                        url=url,
-                        cache_dir=self._settings.cache_dir,
-                        ttl=job.ttls[url],
-                        client_kwargs=self._settings.fsspec_client_kwargs,
-                        cache_disable=self._settings.cache_disable,
-                        use_certifi=self._settings.use_certifi,
-                    )
+                    # the thread of the pool runs in no copy of the context of the request: the download is given its
+                    # cancellation, to look at before a retry
+                    with (
+                        cancellable(self._cancellation) if self._cancellation is not None else contextlib.nullcontext()
+                    ):
+                        file = download_file(
+                            url=url,
+                            cache_dir=self._settings.cache_dir,
+                            ttl=job.ttls[url],
+                            client_kwargs=self._settings.fsspec_client_kwargs,
+                            cache_disable=self._settings.cache_disable,
+                            use_certifi=self._settings.use_certifi,
+                        )
                 finally:
                     slot.release()
                 if file.is_rate_limited:

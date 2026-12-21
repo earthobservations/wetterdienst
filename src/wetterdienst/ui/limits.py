@@ -68,6 +68,11 @@ class Limits(BaseModel):
     max_groups: int = Field(
         description="The most groups of an answer of `statistics`, held as the stations are read and sent as one body.",
     )
+    max_rows_in_flight: int = Field(
+        description="The most rows (estimated) that the answers being built hold together, over every request: one "
+        "that would pass it waits for the others, up to half the timeout, else a 503 with `Retry-After`; a request "
+        "of more rows than this is served alone; 0 for none.",
+    )
     timeout: float = Field(
         description="The seconds a request may take until its answer begins, and a streamed answer between "
         "two chunks, else a 504. A `values` or `statistics` request that has read a station by then, a margin "
@@ -86,6 +91,7 @@ def limits_of(settings: Settings) -> Limits:
         max_rows=settings.restapi_max_rows,
         max_stream_rows=settings.restapi_max_stream_rows,
         max_groups=settings.restapi_max_groups,
+        max_rows_in_flight=settings.restapi_max_rows_in_flight,
         timeout=settings.restapi_timeout,
         max_concurrent=settings.restapi_max_concurrent,
     )
@@ -392,11 +398,34 @@ def _station_ids_read(stations: StationsResult) -> pl.Series:
     return ids
 
 
-def estimate_rows(stations: StationsResult) -> int:
-    """Estimate, as an upper bound, the rows `values` returns for the stations selected, see this module's docstring."""
+#: what a cell of a wide row weighs next to a row of the long shape, measured once (GH-4899): a wide row of 14
+#: parameters, with every quality flag, built as dicts and their JSON, took about 5.4 KB, a long row about 1 KB
+WIDE_CELL_WEIGHT = 0.4
+
+
+def estimate_rows(stations: StationsResult, *, held: bool = False) -> int:
+    """Estimate, as an upper bound, the rows `values` returns for the stations selected, see this module's docstring.
+
+    With `held` the rows are the weight of what the answer holds while it is built (`ui.row_budget`), where a wide row
+    holds a cell for each parameter: it is no limit of the rows an answer may have.
+    """
+    return sum(_rows_by_station(stations, held=held).values())
+
+
+def estimate_largest_station_rows(stations: StationsResult, *, held: bool = False) -> int:
+    """Estimate, as an upper bound, the rows of the largest station: what a read one station at a time holds at once.
+
+    A stream, `first`, `filter` and `statistics` read so; `estimate_rows` is what an answer of one body holds.
+    `held` weighs a wide row by its cells as `estimate_rows` does.
+    """
+    return max(_rows_by_station(stations, held=held).values(), default=0)
+
+
+def _rows_by_station(stations: StationsResult, *, held: bool = False) -> dict[str, int]:
+    """Estimate the rows of each station the request reads, all its datasets together: `estimate_rows` is their sum."""
     df = stations.df
     if df.is_empty() or not stations.parameters:
-        return 0
+        return {}
     df = df.filter(df.get_column("station_id").is_in(_station_ids_read(stations).implode()))
     parameters_of: dict[tuple[str, str], list[ParameterModel]] = {}
     for parameter in stations.parameters:
@@ -409,9 +438,9 @@ def estimate_rows(stations: StationsResult) -> int:
     # resolved to the set of periods the request reads, by its __post_init__
     requested_periods = set(cast("set[Period]", request.periods)) if request._selects_by_period else set()  # noqa: SLF001
     has_bounds = {"start_timestamp", "end_timestamp"} <= set(df.columns)
-    rows = 0
+    rows: dict[str, int] = {}
     for row in df.select(
-        "resolution", "dataset", *(["start_timestamp", "end_timestamp"] if has_bounds else [])
+        "station_id", "resolution", "dataset", *(["start_timestamp", "end_timestamp"] if has_bounds else [])
     ).iter_rows(named=True):
         parameters = parameters_of.get((row["resolution"], row["dataset"]))
         if not parameters:
@@ -437,7 +466,8 @@ def estimate_rows(stations: StationsResult) -> int:
         if not starts:
             continue
         readings = count_readings(parameters[0].dataset.resolution.value, max(starts), end)
-        rows += (readings or 0) * (len(parameters) if tidy else 1)
+        per_reading = len(parameters) if tidy else (max(1, round(len(parameters) * WIDE_CELL_WEIGHT)) if held else 1)
+        rows[row["station_id"]] = rows.get(row["station_id"], 0) + (readings or 0) * per_reading
     return rows
 
 

@@ -214,8 +214,15 @@ answered. The cache is a directory of files, not a service: `Settings.cache_dir`
 retry a refused or dropped connection, a body that stopped arriving, a timeout and a 5xx, and a download also retries a
 404 once, because a file index can be read minutes before the files it names. A TLS handshake the peer answers wrongly
 (`WRONG_VERSION_NUMBER`, `INVALID_SESSION_ID`) is retried as well; a certificate that does not verify never is, whatever
-else it says. A 4xx (a 429 included), a handshake the two cannot agree on and a size or time cap (`MAX_DOWNLOAD_BYTES`,
+else it says. A 4xx (a 429 included), a handshake the two cannot agree on and a size or time cap (`Settings.max_download_bytes`,
 `MAX_DOWNLOAD_SECONDS`) are not retried.
+
+**Size.** `download_file` counts the bytes of a body as they arrive, after a `Content-Encoding` is undone, and holds
+them to `util.limits.download_ceiling`: the `Settings.max_download_bytes` of the cache directory (256 MiB), or the
+ceiling of a file that is larger and no mistake (`util/limits.py`, each with the measurement it stands on), or the
+`max_bytes` a caller gives. The settings reach it through the cache directory they name, since every caller passes
+that and none passes the settings. A response of the filesystem's session is read under the default whoever reads
+it (`_CappedResponse`), a listing's page included.
 
 **Failures.** The errors are told apart by what they mean to a caller, and every provider must keep them apart:
 

@@ -386,17 +386,20 @@ The [Python API](python-api.md#values) page has the requests.
 ## Run your own server
 
 The limits are the settings of the host, so a server of your own sets them for its users:
-`WD_RESTAPI_MAX_STATIONS`, `WD_RESTAPI_MAX_ROWS`, `WD_RESTAPI_MAX_STREAM_ROWS` and `WD_RESTAPI_TIMEOUT`, `0` for none,
+`WD_RESTAPI_MAX_STATIONS`, `WD_RESTAPI_MAX_ROWS`, `WD_RESTAPI_MAX_STREAM_ROWS`, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` and
+`WD_RESTAPI_TIMEOUT`, `0` for none,
 see the [table of the limits](restapi.md#limits) and [Settings](settings.md). The instance reports what it was started
 with at `GET /api/version`, which is where a client such as the loops above reads it.
 
 ```bash
-WD_RESTAPI_MAX_ROWS=2000000 WD_RESTAPI_MAX_STATIONS=500 WD_RESTAPI_TIMEOUT=300 wetterdienst restapi --listen 0.0.0.0:7890
+WD_RESTAPI_MAX_ROWS=2000000 WD_RESTAPI_MAX_ROWS_IN_FLIGHT=4000000 WD_RESTAPI_MAX_STATIONS=500 WD_RESTAPI_TIMEOUT=300 \
+    wetterdienst restapi --listen 0.0.0.0:7890
 ```
 
 The limits are what keeps a request from taking the server with it: an answer sent as one body is built in memory
-(a row of the long JSON is about 200 bytes, so half a million rows is about 100 MB, per request, with 32 at once by
-default), a request holds a thread until its work is done (one that timed out, until the station in hand is read: the
+(a row of the long JSON is about 200 bytes, and takes about 1 KB while it is built, so 500,000 rows are about 0.5 GB
+per request, with 20 requests at once and 500,000 rows of answers in all by default, see
+[Rows in flight](restapi.md#rows-in-flight)), a request holds a thread until its work is done (one that timed out, until the station in hand is read: the
 work stops at the timeout, see [Timeout](restapi.md#timeout)), and a reverse proxy in front has a timeout of its own, 60
 seconds usually, that a longer `WD_RESTAPI_TIMEOUT` does not move. A server that others reach should raise one limit
 at a time and put a gateway in front that limits each client; [Running it for others](restapi.md#running-it-for-others)

@@ -101,19 +101,24 @@ const items = computed(() => !props.stations
       ]
     : [])
 
-// the field shows nothing chosen: the place chosen is shown by the tool, under it
+// the field shows nothing chosen: the place chosen is shown by the tool, under it. A pick is judged by the answers of the text it was made in, so the text is cleared
+// here, once the pick is read, and not by the menu (`reset-search-term-on-select` is off): Nuxt UI 4.13 clears it before it hands the pick on
 const model = computed({
   get: () => undefined as typeof placeItems.value[number] | undefined,
   set: (item: typeof placeItems.value[number] | undefined) => {
     if (item?.value.startsWith(STATION_PREFIX)) {
       const station = stationsCurrent.value ? stationsFound.value.find(found => `${STATION_PREFIX}${found.station_id}` === item.value) : undefined
-      if (station)
+      if (station) {
         emit('pickStation', station)
+        term.value = ''
+      }
       return
     }
     const match = placesCurrent.value ? places.value.find(place => place.id === item?.value) : undefined
-    if (match)
+    if (match) {
       emit('pick', match)
+      term.value = ''
+    }
   },
 })
 
@@ -192,6 +197,7 @@ watch(choices, (now) => {
       v-model:open="open"
       :items="items"
       :ignore-filter="true"
+      :reset-search-term-on-select="false"
       :search-input="{ placeholder }"
       :placeholder="placeholder"
       :ui="menuUi"

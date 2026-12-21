@@ -22,7 +22,7 @@ const strings = {
   'nl': { first: 'Eerste pagina', last: 'Laatste pagina', next: 'Volgende pagina', prev: 'Vorige pagina', page: 'Pagina 2', increment: 'Verhogen', viewport: 'Meldingen' },
   'cs': { first: 'První stránka', last: 'Poslední stránka', next: 'Další stránka', prev: 'Předchozí stránka', page: 'Stránka 2', increment: 'Zvýšit', viewport: 'Oznámení' },
   'da': { first: 'Første side', last: 'Sidste side', next: 'Næste side', prev: 'Forrige side', page: 'Side 2', increment: 'Øg', viewport: 'Notifikationer' },
-  'lb': { first: 'Éischt Säit', last: 'Lescht Säit', next: 'Nächst Säit', prev: 'Vireg Säit', page: 'Säit 2', increment: 'Inkrementéieren', viewport: 'Notifikatiounen' },
+  'lb': { first: 'Éischt Säit', last: 'Lescht Säit', next: 'Nächst Säit', prev: 'Vireg Säit', page: 'Säit 2', increment: 'Erhéijen', viewport: 'Notifikatiounen' },
 } as const
 type Code = keyof typeof strings
 const codes = Object.keys(strings) as Code[]

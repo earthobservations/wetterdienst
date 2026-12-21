@@ -1,0 +1,290 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""The rows the answers of the REST API hold at once, over every request (GH-4899).
+
+`WD_RESTAPI_MAX_ROWS` bounds one answer and `WD_RESTAPI_MAX_CONCURRENT` the requests, but together they allowed
+`max_concurrent` times `max_rows` rows at once, and a row is about 1 KB while it is built (measured: a dozen
+answers near the limit of 500,000 rows took 3.4 GB). The budget (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) is what the server may
+hold in all, however many requests there are: a request that would pass it waits for the others to be sent.
+
+- **A request reserves once, where it knows its rows.** `hold_rows` is called by the limit checks of `values`,
+  `statistics`, `interpolate`, `summarize` and the listing of `stations` as one body (`ui.restapi`) with the rows the
+  request holds at its peak, the estimate
+  of `ui.limits` (an upper bound, made before anything is downloaded): all the rows of an answer of one body, the rows
+  of the largest station where the answer is read or streamed one station at a time (`statistics`, a stream), and where
+  a `first` or a `filter` chooses rows, those of the largest station and the most rows it may keep (`first` rows a
+  series where that is exact, else up to the limit of one body). A route that holds little (`providers`,
+  `glossary`, a streamed listing) reserves nothing, and neither does an answer of at most
+  `UNCOUNTED_ROWS`: a small request is never queued, and what is not counted is bounded by the cap.
+- **The reservation is the request's, and ends with it.** The middleware (`ui.middleware`) gives each request a
+  `RowTicket` in a context variable, as it gives it a `Cancellation`, and takes the rows back when the task of the
+  request is done, whatever ended it: an answer, an error, the client that left, a stream that was cut, a cancellation,
+  and a timeout (the work of a request that was given up holds its rows until its thread has ended, as it holds its
+  place of the cap; a stream that was cut by the timeout of its chunk ends with its response, and its thread may go on
+  for the station in hand). Python and the command line have no ticket: nothing is reserved there.
+- **A request that does not fit waits its turn.** Those that wait are served in order, so that a large one is not passed
+  for ever by the ones behind it, and a request of more rows than the whole budget is served alone, when nothing else
+  holds rows, instead of waiting for what cannot be. The wait ends with the work of the request (the timeout, a client
+  that left: `util.cancellation`) and, at the latest, `WAIT_SHARE` of the timeout after the request began, with the
+  answer of a busy server: a 503 `server-busy` with `Retry-After`, nothing started. The wait is part of the timeout,
+  which it does not extend.
+- **A request that waits does not count against the cap**, so that small requests are served while large ones wait,
+  but no more wait than the cap lets work (`WD_RESTAPI_MAX_CONCURRENT`): one more is told the server is busy at once.
+  Each of them holds a thread of the pool, so at most `waiters_allowed` of them wait: as many as work up to a
+  cap of 16, fewer above it (12 at the default cap of 20, none from 32 up), so that 8 threads of the pool of 40 are
+  left for the routes that are not counted and the chunks of the streams.
+- **A client that leaves** is heard for the whole of its request (`ui.middleware`), which sets its `Cancellation`: the
+  wait for rows looks at it every `POLL_SECONDS` and leaves the queue, and the work that holds rows ends at its next
+  check. The rows are given back when the task of the request is done, which is when its thread is: a client that
+  left, a timeout and a cancelled call alike are told to stop and hold their rows until they have (GH-4936). A
+  stream is the exception, as above: it gives them back with its response, and the thread of the chunk in hand may
+  outlast it (on Python 3.11 also for a client that left, where `asyncio.wait_for` of the stream detaches the thread).
+"""
+
+from __future__ import annotations
+
+import contextvars
+import threading
+import time
+from collections import deque
+from contextlib import contextmanager
+from typing import TYPE_CHECKING
+
+from wetterdienst.ui.problems import ProblemError, ProblemKind, current_request_id
+from wetterdienst.util import cancellation as cancellation_module
+from wetterdienst.util.logging import get_one_line_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from wetterdienst.ui.limits import Limits
+    from wetterdienst.util.cancellation import Cancellation
+
+log = get_one_line_logger(__name__)
+
+#: the rows an answer may have and not be counted: about 10 MB while it is built, and bounded by the cap
+UNCOUNTED_ROWS = 10_000
+#: the share of the request timeout a request may wait for the rows of others, counted from the start of the request;
+#: the rest is for the work it waited to do
+WAIT_SHARE = 0.5
+#: seconds a request may wait where the server has no timeout
+WAIT_WITHOUT_TIMEOUT = 30.0
+#: the threads of the pool a handler runs in (anyio's default, which the server does not change), and the threads of it
+#: that the requests that wait leave to the routes that are not counted, and to the chunks of a stream
+POOL_THREADS = 40
+POOL_RESERVE = 8
+#: the wait that is told in the log, in seconds
+_LOGGED_WAIT = 0.05
+#: how often a waiting request looks at whether its work was ended (the timeout, a client that left)
+POLL_SECONDS = 0.1
+
+
+def waiters_allowed(cap: int) -> int:
+    """Give how many requests may wait for rows at once under a cap of requests.
+
+    Each holds a thread of the pool, as those that work do: as many wait as the cap lets work, as long as the pool keeps
+    `POOL_RESERVE` threads for the others. From a cap of 32 of the 40 up none wait: a request that does not fit is a 503
+    at once. With no cap (0) as many wait as the pool has room for.
+    """
+    room = max(POOL_THREADS - POOL_RESERVE - cap, 0)
+    return min(cap, room) if cap else POOL_THREADS - POOL_RESERVE
+
+
+def uncounted_rows(total: int) -> int:
+    """Give the rows below which a request reserves nothing: `UNCOUNTED_ROWS`, a tenth of the budget at most."""
+    return min(UNCOUNTED_ROWS, total // 10)
+
+
+class _Waiter:
+    """A request in the queue for rows."""
+
+    __slots__ = ("rows", "ticket")
+
+    def __init__(self, ticket: RowTicket, rows: int) -> None:
+        self.ticket = ticket
+        self.rows = rows
+
+
+class RowBudget:
+    """The rows held by the requests of one server, and the queue of those that wait for rows.
+
+    The size of the budget is not its own: each request gives it, as the settings are read for each request, so that a
+    setting that is changed holds from the next request.
+    """
+
+    def __init__(self) -> None:
+        """Make a budget that holds nothing."""
+        self._condition = threading.Condition()
+        self._held = 0
+        self._queue: deque[_Waiter] = deque()
+
+    @property
+    def held(self) -> int:
+        """Give the rows held now."""
+        return self._held
+
+    @property
+    def waiting(self) -> int:
+        """Give the requests that wait for rows now."""
+        return len(self._queue)
+
+    def take(
+        self,
+        ticket: RowTicket,
+        rows: int,
+        *,
+        total: int,
+        seconds: float,
+        max_waiting: int,
+        cancellation: Cancellation | None,
+    ) -> float:
+        """Reserve `rows` for the ticket, waiting up to `seconds` for them, and give the seconds it waited.
+
+        Raises the 503 of a busy server where they are not there in time or too many requests wait already, and
+        `WorkAbandoned` (`util.cancellation`) where the work of the request was ended while it waited.
+        """
+        rows = min(rows, total)
+        started = time.monotonic()
+        waiter = _Waiter(ticket, rows)
+        with self._condition:
+            # a request whose work was told to stop is not given rows, whatever room there is: it holds its ticket until
+            # its thread has ended (GH-4936), so the ticket is no longer closed by then
+            if ticket.closed or (cancellation is not None and cancellation.is_set()):
+                self._abandon(cancellation, "closed")
+            # nobody ahead and room: no wait
+            if not self._queue and self._held + rows <= total:
+                self._admit(waiter)
+                return 0.0
+            if len(self._queue) >= max_waiting:
+                raise _busy(rows, total, waiting=len(self._queue))
+            self._queue.append(waiter)
+        # the middleware sets the cancellation of the request when its client leaves, which is looked at as often as
+        # the wait is woken
+        with self._condition:
+            while True:
+                if ticket.closed or (cancellation is not None and cancellation.is_set()):
+                    self._leave(waiter)
+                    self._abandon(cancellation, "closed")
+                if self._queue[0] is waiter and self._held + rows <= total:
+                    self._queue.popleft()
+                    self._admit(waiter)
+                    # the next one in line may fit as well
+                    self._condition.notify_all()
+                    return time.monotonic() - started
+                remaining = seconds - (time.monotonic() - started)
+                if remaining <= 0:
+                    self._leave(waiter)
+                    raise _busy(rows, total, waited=seconds)
+                self._condition.wait(min(remaining, POLL_SECONDS))
+
+    def give_back(self, ticket: RowTicket) -> None:
+        """Release what the ticket holds and take it out of the queue, which wakes the requests that wait."""
+        with self._condition:
+            ticket.closed = True
+            self._queue = deque(waiter for waiter in self._queue if waiter.ticket is not ticket)
+            self._held -= ticket.held
+            ticket.held = 0
+            self._condition.notify_all()
+
+    def _admit(self, waiter: _Waiter) -> None:
+        # called with the lock held
+        waiter.ticket.held = waiter.rows
+        self._held += waiter.rows
+
+    def _leave(self, waiter: _Waiter) -> None:
+        # called with the lock held: the request gives up its place, and those behind it are looked at again
+        if waiter in self._queue:
+            self._queue.remove(waiter)
+        self._condition.notify_all()
+
+    @staticmethod
+    def _abandon(cancellation: Cancellation | None, reason: str) -> None:
+        """End the work of a request whose answer is gone, as the walk of its stations ends it."""
+        if cancellation is not None:
+            cancellation.check()
+        raise cancellation_module.WorkAbandoned(reason)
+
+
+def _busy(rows: int, total: int, *, waited: float | None = None, waiting: int | None = None) -> ProblemError:
+    """Give the 503 of a request the others leave no room for: the problem of the cap, with `Retry-After`."""
+    if waiting == 0:
+        why = "this server lets no request wait for them at its cap of requests, and the rows are held"
+    elif waiting is not None:
+        why = f"{waiting} requests are waiting for them already"
+    else:
+        why = f"it waited {waited or 0.0:.1f} seconds for them"
+    detail = (
+        f"The server is holding the rows of the answers it is building, as many as it allows at once "
+        f"(`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`, {total:,}), and this request would hold about {rows:,}: {why}. "
+        "This one was not started: retry it after the time `Retry-After` gives, or ask for fewer rows (a shorter "
+        "`timestamp` window, fewer parameters or stations)."
+    )
+    return ProblemError(503, detail, ProblemKind.SERVER_BUSY)
+
+
+class RowTicket:
+    """What one request holds of the budget and how it waits for more; made by the middleware, one for each request."""
+
+    __slots__ = ("_budget", "_cancellation", "_reserved", "closed", "held")
+
+    def __init__(self, budget: RowBudget, cancellation: Cancellation | None) -> None:
+        """Make a ticket of `budget`; the wait ends where `cancellation` is set."""
+        self._budget = budget
+        self._cancellation = cancellation
+        #: whether the request has reserved: it does so once, the first reservation holds for the request
+        self._reserved = False
+        #: whether the request is over and holds nothing more
+        self.closed = False
+        #: the rows held
+        self.held = 0
+
+    def reserve(self, rows: int, limits: Limits) -> None:
+        """Hold `rows` for this request until it is over, waiting for the room if need be; see the module's text."""
+        total = limits.max_rows_in_flight
+        if self._reserved or not total or rows <= uncounted_rows(total):
+            return
+        self._reserved = True
+        timeout = limits.timeout or None
+        seconds = timeout * WAIT_SHARE if timeout else WAIT_WITHOUT_TIMEOUT
+        cancellation = self._cancellation
+        # from the start of the request, which the wait is part of
+        if cancellation is not None and timeout:
+            seconds = max(seconds - (time.monotonic() - cancellation.started), 0.0)
+        waited = self._budget.take(
+            self,
+            rows,
+            total=total,
+            seconds=seconds,
+            max_waiting=waiters_allowed(limits.max_concurrent),
+            cancellation=cancellation,
+        )
+        if waited >= _LOGGED_WAIT:
+            log.info(f"Request {current_request_id()} waited {waited:.1f} seconds for {min(rows, total):,} rows.")
+
+    def release(self) -> None:
+        """Give the rows back, and refuse any reservation after; once, whatever ended the request."""
+        self._budget.give_back(self)
+
+
+_TICKET: contextvars.ContextVar[RowTicket | None] = contextvars.ContextVar("wetterdienst_row_ticket", default=None)
+
+
+def hold_rows(rows: int, limits: Limits) -> None:
+    """Reserve the rows the request being served holds at its peak, waiting for room; nothing where it has no ticket.
+
+    The limit checks of the routes call it with the estimate of what the request holds, after the stations are
+    selected and before anything is downloaded, see the module's text.
+    """
+    ticket = _TICKET.get()
+    if ticket is not None:
+        ticket.reserve(rows, limits)
+
+
+@contextmanager
+def ticketed(ticket: RowTicket) -> Iterator[RowTicket]:
+    """Run what is started inside, and its threads that copy the context, with `ticket` as the request's."""
+    token = _TICKET.set(ticket)
+    try:
+        yield ticket
+    finally:
+        _TICKET.reset(token)

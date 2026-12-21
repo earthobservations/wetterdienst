@@ -426,7 +426,15 @@ def test_the_refusal_of_the_rows_chosen_names_a_stream_over_rest_only_and_what_t
     assert "add `first` to keep the first rows of each station" in sorted_
     assert "add `sort`" not in sorted_
     # the stream is not offered where the limit of a stream is no more than `rows`
-    limits = Limits(max_stations=0, max_rows=1000, max_stream_rows=1000, max_groups=0, timeout=0, max_concurrent=0)
+    limits = Limits(
+        max_stations=0,
+        max_rows=1000,
+        max_stream_rows=1000,
+        max_groups=0,
+        max_rows_in_flight=0,
+        timeout=0,
+        max_concurrent=0,
+    )
     with pytest.raises(ProblemError) as error:
         check_chosen_rows(2000, limits, first=False)
     assert "stream" not in str(error.value)

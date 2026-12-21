@@ -217,6 +217,7 @@ def test_a_body_that_is_compressed_under_a_name_that_says_so_is_taken(server: st
     assert gzip.decompress(file.content.read()) == BODY  # ty: ignore[unresolved-attribute]
 
 
-def test_the_settings_are_untouched_by_the_ceilings() -> None:
-    """The ceilings are constants of the network module, not settings (nothing has asked to move them)."""
-    assert not {"max_download_bytes", "max_download_seconds"} & set(Settings.model_fields)
+def test_the_time_ceiling_is_no_setting() -> None:
+    """The size of a download is a setting (GH-4903), the time it may take is a constant of the network module."""
+    assert "max_download_bytes" in Settings.model_fields
+    assert "max_download_seconds" not in Settings.model_fields

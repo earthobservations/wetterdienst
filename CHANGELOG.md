@@ -18,6 +18,59 @@ Types of changes:
 
 ### Added
 
+- A budget of rows in flight, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` (`restapi_max_rows_in_flight`,
+  500,000 rows by default, 0 for none): the answers that `values`, `statistics`, `interpolate`
+  and `summarize` (and the MCP tools) are building hold at most this many rows together, over
+  every request, where only the cap on requests and the limit of one answer held before, which
+  together allowed a dozen answers at their largest at once (about 3.4 GB; now 2.3 GB, built one
+  after the other). A request that would pass it waits for the others to be sent, and one that
+  waits half of its timeout is a 503 `server-busy` with `Retry-After`, as one past the cap is;
+  one larger than the whole budget is served alone. An answer of up to 10,000 rows, a streamed
+  listing, `/health` and the other routes do not wait (a listing of stations as one body is
+  counted by twice its rows), nor does a request that waits count against the cap meanwhile.
+  `GET /api/version` reports `limits.max_rows_in_flight`. The docs say what the defaults need (a
+  backend of about 2.5 GB) and give the values for a host of 2 GB (GH-4899)
+- A setting `max_download_bytes` (`WD_MAX_DOWNLOAD_BYTES`; a number or a size such as `512MiB`) is
+  the most a single download may be, counted on the bytes as they arrive after a
+  `Content-Encoding` is undone (GH-4903)
+
+### Changed
+
+- The default of `WD_RESTAPI_MAX_CONCURRENT`, the requests the REST API and the MCP tools work
+  on at once, is 20, not 32: a request at work holds the file it reads (about 35 MB for a long
+  station), so 32 of them took 1.1 GB over an idle server, and with 32 no request could wait for
+  the rows budget. A 21st request at once is a 503 `server-busy`. With a cap of 32 or more no
+  request waits for the budget: a large one that does not fit is a 503 at once, so a host that
+  sets 32 or more also raises the budget or sets `WD_RESTAPI_MAX_ROWS_IN_FLIGHT=0` for the old
+  behaviour (GH-4899)
+- A download is held to 256 MiB, where it was held to 2 GiB: a body that is larger, or inflates
+  past it, is cut there and is a `DownloadError` (REST 502) with nothing of it left in the cache.
+  Four kinds of file keep a ceiling of their own: NOAA's hourly record of one station (3 GiB; the
+  largest measured is 1.44 GB), a month of DWD's RADOLAN grids (2 GiB), the readings of one
+  `ea/hydrology` measure (1 GiB) and a page of `rmi/observation` (320 MiB). Set
+  `WD_MAX_DOWNLOAD_BYTES` to raise it. The page of a directory and the answer of a post are held
+  to the default, which they were not (GH-4903)
+
+### Fixed
+
+- A REST request whose client has left (a closed connection, or the app's proxy that aborts its
+  request) no longer keeps its place under `WD_RESTAPI_MAX_CONCURRENT` and its rows of the budget
+  until its work is done: the server hears the client leave while the request reads, waits or is
+  built, tells its work to stop, and gives the place and the rows back when it has stopped, at its
+  next station, file or listing, not before. A download in hand, the parse of a file, the readings
+  of one station and the building of the answer are finished first. A tool call that the MCP
+  client cancels now gives its place and rows back then as well, not at once, so the cap and the
+  budget count what its thread still holds. A retry of a download is not begun for a request
+  whose client has left (GH-4936)
+
+### Security
+
+- The check of the `Origin` of a request to the MCP endpoint (`WD_RESTAPI_ALLOWED_HOSTS`) is now
+  made by the routes of the endpoint themselves and not by comparing the path with `/mcp`, so no
+  spelling of the path that the router takes for them skips it (`/mcp%0A` reached the endpoint
+  unchecked on a Starlette before 1.11.1, and so did any path under a `--root-path` prefix). The
+  cap, the timeout and the probes now go by the path the router matches as well, so a server
+  served under a `--root-path` prefix counts its `/api` requests (GH-4927)
 - A new provider, `hungaromet/observation`: the automatic stations of HungaroMet, the Hungarian
   Meteorological Service (10 minutes, hourly, daily, monthly), its 24 wind stations (`wind`) and its
   rain gauges with the snow depth (`daily/rain`), from 2002 on, read key-less from its

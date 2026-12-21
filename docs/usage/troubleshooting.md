@@ -16,7 +16,7 @@ tables). Problems of one machine (a proxy, a certificate, an old Raspberry Pi) a
 | `DownloadError`, 502 `upstream-failed`, 504 `upstream-timeout` | the provider answered badly or too late | the same |
 | `ProviderRateLimitError`, 503 `upstream-quota-exhausted` | the provider answered 429, or the quota of the key the server holds is used up (the key is fine) | wait the `Retry-After`, see [Upstream outages](#upstream-outages) |
 | 400 `limit-exceeded`, 504 `request-timeout` | the REST API or MCP server holds a request to its limits | see [Limits](#limits-and-timeouts) |
-| 503 `server-busy` | the server works on as many requests as it is set to | wait the `Retry-After` and ask again, see [Limits](#limits-and-timeouts) |
+| 503 `server-busy` | the server works on as many requests as it is set to, or the answers it is building hold as many rows as it allows | wait the `Retry-After` and ask again, see [Limits](#limits-and-timeouts) |
 | 403 `charts-disabled` | the REST API server draws no charts: `format` is `html`, `png`, `jpg`, `svg` or `pdf` and `WD_RESTAPI_PLOTTING` is off, its default | ask for `json`, `geojson` or `csv`, or run your own server with `WD_RESTAPI_PLOTTING=true`, see [Charts](restapi.md#charts) |
 | 400 `host-not-allowed` or `origin-not-allowed` | the server answers only to the `Host` names it lists (`WD_RESTAPI_ALLOWED_HOSTS`) | reach it by a name it lists, or add yours, see [Allowed hosts](restapi.md#allowed-hosts) |
 | 429 `rate-limited` | the web app limits what a client may count against it | wait the `Retry-After`, see [Web app](../web-app/run-your-own.md#rate-limit) |
@@ -208,9 +208,11 @@ downloaded what it could, so the same request again is likely to succeed. For a 
 a time) or from Python. See [Limits](restapi.md#limits) and [Timeout](restapi.md#timeout), and
 [Getting more than the limit](large-requests.md) for the ways to the data, in the order to try them.
 
-A server also works on only so many requests at once (`WD_RESTAPI_MAX_CONCURRENT`, 32 by default, `limits.max_concurrent`
-in `/api/version`): one past it is a 503 `server-busy` with `Retry-After`, and asking again after that time is
-the answer, see [Concurrency](restapi.md#concurrency).
+A server also works on only so many requests at once (`WD_RESTAPI_MAX_CONCURRENT`, 20 by default, `limits.max_concurrent`
+in `/api/version`) and holds only so many rows of answers at once (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`,
+`limits.max_rows_in_flight`): one past the cap, or a large request that waited half of the timeout for the rows of
+others, is a 503 `server-busy` with `Retry-After`, and asking again after that time is the answer, see
+[Concurrency](restapi.md#concurrency) and [Rows in flight](restapi.md#rows-in-flight).
 
 ## Other things that go wrong
 

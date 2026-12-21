@@ -59,6 +59,72 @@ The app is released on its own, with its own [changelog](https://github.com/eart
 as a pair with the backend: run versions of the two that were released together, as an app that is older than its
 backend can fail on a request the backend has since changed.
 
+## Sizing the backend
+
+The backend holds an answer in memory while it builds it, and what a host can take is set by four settings of the
+backend (`WD_RESTAPI_*`, see [Settings](../usage/settings.md)). Measured on a local server with the answer of one
+station (446,824 rows of `daily/kl`, cached, so that the provider was asked once):
+
+| Answer | Body | Memory while it is built | Per row |
+| --- | --- | --- | --- |
+| `format=json` | 89.6 MB | 434 MB | 1,018 bytes |
+| `format=ndjson` | 83.4 MB | 404 MB | 948 bytes |
+| `format=csv` | 39.6 MB | 110 MB | 258 bytes |
+
+So **a row takes about 1 KB** (a row of the JSON body is 200 bytes), a quarter of it as `csv`. A server with no other
+bound takes, at its peak, the cap times the rows of an answer times 1 KB: the old defaults, 32 requests of 500,000
+rows, were 16 GB of rows asked for at once, and a dozen of them took about 3.4 GB. Four settings bound it now:
+
+| Setting | Default | What it bounds | At 1 KB a row |
+| --- | --- | --- | --- |
+| `WD_RESTAPI_MAX_ROWS` | 500,000 | the rows of one answer sent as one body | about 0.5 GB for one |
+| `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 500,000 | the rows the answers being built hold together; the others wait their turn, see [Rows in flight](../usage/restapi.md#rows-in-flight) | about 0.5 GB at the peak |
+| `WD_RESTAPI_MAX_CONCURRENT` | 20 | the requests worked on at once (and up to 12 more wait for rows), so the threads | the files the requests read, whatever they answer: about 35 MB each for a station of 446,824 rows, 0.7 GB for 20 |
+| `WD_RESTAPI_TIMEOUT` | 60 | the seconds a request may take, and, a half of it, the wait for the budget | |
+
+**What the defaults need: a backend of about 2.5 GB.** The budget serves an answer larger than itself alone and the
+others in turn, so large answers do not add up, but the process keeps part of what each of them gave back. Measured
+with the answer of one station (446,824 rows, 434 MB while it is built, 1.05 GB of the process): four of them at once
+peaked at 1.4 GB, twelve at once at **2.3 GB** (all answered, one after the other, in 13 s). Twelve answers of 89,000
+rows at once, with small requests sent meanwhile, peaked at 1.0 GB, twenty-four at 1.2 GB. A host that cannot give the
+backend 2.5 GB sets the limits lower, as below. An answer larger than the budget is served alone, when nothing else
+holds rows, not refused: the limit of its rows is `WD_RESTAPI_MAX_ROWS`; the budget is as large as one answer may be, so
+the largest answer fits an idle server.
+
+**For a host of 2 GB** (the backend can have about 1 GB, beside the app and the system), set:
+
+```bash
+WD_RESTAPI_MAX_ROWS=40000 WD_RESTAPI_MAX_ROWS_IN_FLIGHT=160000 WD_RESTAPI_MAX_CONCURRENT=8
+```
+
+Twelve and twenty-four answers of 36,000 rows at once peaked at 0.76 and 0.80 GB of the process (0.38 GB idle), with
+seven served and the others a 503 `server-busy` at the cap of 8, and `/health` still answered in 54 ms (p95). A request
+of more rows is a 400 `limit-exceeded` that says what to narrow; `format=ndjson` and `csv` still stream (a stream
+holds its largest station: one of 446,824 rows is served alone and takes about 0.4 GB).
+
+These values cost parts of the web app: a station list or a record above 40,000 rows is a 400 `limit-exceeded`, so the
+list of `noaa/ghcn` (133,000 stations) as one JSON body in the Explorer and the GHCN climate stripes of a station with
+more than about 36 years of record (three daily parameters from 1700 on) fail; and a cap of 8 is below the 10 requests
+of two visitors opening the Forecast at once, so one of them can meet a 503 `server-busy`. Set the app's
+`NUXT_RATE_LIMIT_IN_FLIGHT` to at most the cap (for example 6), so that one client cannot fill the backend alone.
+
+To size another host, take the memory the backend may have, subtract the server itself (about 0.5 GB with the lists of
+stations in its cache) and the requests at work, `restapi_max_concurrent` times about 35 MB, and take three quarters of
+the rest as rows at 1 KB: a quarter is for the memory that the allocator keeps after large answers (measured on a Mac:
+half to four fifths of the peak stayed in the process, and a following round of the same load reused it, the memory did not grow; the
+answers' own Python objects were all freed, so it is not held by a reference). That is `restapi_max_rows_in_flight`,
+and `restapi_max_rows` a quarter of it or less, so that four large answers can be built together. For the 1 GB of a
+host of 2 GB and a cap of 8 (0.28 GB) that is 165,000 rows in flight and 40,000 of one answer, for 4 GB and the default
+cap 2,100,000 and 500,000.
+
+The requests at work are the cap's: a request reads the whole file of its station, so 32 requests for a week of one
+parameter of a station of 446,824 rows (a few hundred bytes of answer) took 1.1 GB over an idle server, about 35 MB
+each, and 20 took 0.7 GB; where the requests that waited for rows are admitted too, at the default 20 and 12, about
+1.1 GB. More than the cores that can build answers (one at a time, as the interpreter lock lets one thread work) does
+not make the answers faster, it makes more of them wait. A request that is refused for its rows is a 400
+`limit-exceeded` that says what to narrow, and one that waited too long for the rows of others is a 503 `server-busy`
+with `Retry-After`.
+
 ## What the server draws
 
 The server sends the pages as finished HTML, not an empty shell: the home page, About, Methods, Glossary,
@@ -158,23 +224,31 @@ separately.
 
 ### Requests under way at once
 
-The backend serves a limited number of requests at the same time for everyone (`WD_RESTAPI_MAX_CONCURRENT`, 32 by default), and a
+The backend serves a limited number of requests at the same time for everyone (`WD_RESTAPI_MAX_CONCURRENT`, 20 by default), and a
 request that is slow by nature (a hundred stations on a cold cache, a provider that is slow that day) holds one of those places
 for as long as it is under way, a minute or more. A client within its 300 requests could take them all with slow data requests (the Radar's frame images are not counted below). So the server also caps
 the requests of one client that are under way at once, and answers the one past the cap with the same `429 Too Many Requests`
 and the same problem kind, `urn:wetterdienst:problem:rate-limited`, whose `detail` says that the client has as many requests
 under way as it may, and with `Retry-After: 5`. A request that is refused for it is not counted against the 300. A place is given back when the answer is done, when the backend fails, or when the
-client goes away, and the app then closes its request to the backend. The backend, for its part, finishes a request
-whose client has gone before it gives its place back, so the cap bounds what a client holds, not what it can abandon and
-ask again (GH-4936).
+client goes away, and the app then closes its request to the backend. The backend, for its part, hears the client go and
+tells the work of the request to stop; it ends at the next station, file or listing it would begin and gives its place
+back then, not at once (a download or a station in hand is finished first, so up to the time of one of them: seconds for
+a cold listing, longer for a very large station). The cap bounds the threads of the backend, so what a client can abandon
+and ask again holds a place only until the work has stopped (GH-4936).
+
+The pages of the app ask a failed read of stations, values, history and the like once more where the failure may pass, and say so where it will not (GH-4960): a `429` or a
+`503` that asks for 1 to 10 seconds in `Retry-After` is waited for, and asked once more; one that asks for more (this limit's
+window, the backend's `server-busy`, which says 30) and a `504` (the source was too slow, and a second request is as slow) are
+shown at once, with the `detail` of the answer and without a second request, which would only add load to what is busy. A `502`,
+and a `503` or `429` without `Retry-After`, are asked once more at once. The catalogue reads (providers, coverage, glossary, version) keep one immediate second try, and the radar's frames have a loop of their own (2 s and 6 s).
 
 What counts is what waits for the backend: the routes under `/api` that are counted above but for the radar's frame images, the
 `/_ghcn/*` routes, and the `POST` and `DELETE` requests of `/mcp` (they are answered and end). Not counted are the `GET` of
 `/mcp`, which opens the stream the server writes to for as long as the client stays and would use up a place for good, the frame
 images of the Radar (a bucket of their own, small pictures that the backend keeps), `/_search/*` (it asks the backend for nothing)
 and the catalogue routes. The default is 12: no page of the app has more than 5 requests of this kind under way at once (the
-Forecast, with its station lists and values), two tabs opened at the same moment have 10 and three have 12, so a reader who loads the pages never meets
-the cap, and a client that holds all of its own leaves the backend 20 of its 32 places to the others. Where a whole network reaches the
+Forecast, with its station lists and values), two tabs opened at the same moment have 10, so a reader who loads the pages meets the cap only with a third tab opened in the same moment
+(its 429 is waited for and asked once more), and a client that holds all of its own leaves the backend 8 of its 20 places to the others. Where a whole network reaches the
 app as one address (see [Who the client is](#who-the-client-is)), those readers share one cap, and a number that fits the size
 of that group is the operator's to choose.
 

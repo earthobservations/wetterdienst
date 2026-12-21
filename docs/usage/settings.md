@@ -66,14 +66,16 @@ The following settings are available:
 | cache_dir            | set the directory where the cache is stored; where no home directory resolves, the default is a temporary directory per process, removed at exit; a directory that cannot be written is replaced the same way, with one warning | platform specific / "wetterdienst" |
 | fsspec_client_kwargs | pass arguments to fsspec, especially for querying data behind a proxy | User-Agent header, timeout 30      |
 | use_certifi          | use certifi certificate bundle instead of system certificates         | False                              |
+| max_download_bytes   | the most a single download may be, counted as the bytes arrive after a `Content-Encoding` is undone: a larger one, or a small one that inflates past it, is a `DownloadError` (REST 502) and nothing of it stays in the cache. A number or a size such as `512MiB` or `1GB`. See [Large files](#large-files) | 256 MiB |
 | fetch_ahead          | the stations after the one a read is at whose files are fetched into the cache while it is parsed, for `dwd/observation`, `dwd/derived`, `chmi`, `hungaromet`, `imgw/meteorology` and `smhi`, at most 8: up to that many more connections to the host beside those of the station in hand, and no more than 8 per host for all the reads of a process together (the downloads of the stations in hand are not counted). 0 fetches one station after the other; the cache must be on, and `interpolate` and `summarize` do not fetch ahead. A missing or failed file is asked for twice, ahead and at its turn, and an outage can show up later, by up to twice the client timeout | 4 |
 | auth                 | credentials of the providers that need them, each from its own variable, `WD_AUTH__AEMET`, `WD_AUTH__KNMI_EDR` (the key of KNMI's EDR API, not of its Open Data API, which is refused), `WD_AUTH__METNO_FROST` or `WD_AUTH__CEDA`; held as secrets and not printed (see the provider pages) | none |
 | restapi_max_stations | the most stations one `values` or `history` request of the REST API and the MCP tools may read, counted per station and, with a window, only those that can have data in it (for `interpolate` and `summarize`, the most with a record in the window within the radius of the request), else a 400; 0 for no limit, see [Limits](restapi.md#limits) | 100 |
-| restapi_max_rows     | the most rows (estimated) of an answer the REST API sends as one body, and the most rows a `filter` or `first` holds, else a 400; 0 for no limit | 500000 |
+| restapi_max_rows     | the most rows (estimated) of an answer the REST API sends as one body, and the most rows a `filter` or `first` holds, else a 400; 0 for no limit. A row is about 1 KB of memory while the answer is built, see [Sizing a server](../web-app/run-your-own.md#sizing-the-backend) | 500000 |
+| restapi_max_rows_in_flight | the most rows (estimated) that the answers being built hold together, over every request: a request that would pass it waits for the others, else a 503 with `Retry-After`; one of more rows than this is served alone; 0 for no budget, see [Rows in flight](restapi.md#rows-in-flight) | 500000 |
 | restapi_max_stream_rows | the most rows (estimated) of a streamed answer (`format=ndjson`, `format=csv`), and of what a `filter` or `first` reads where it is the larger of this and `restapi_max_rows`, else a 400; 0 for no limit | 10000000 |
 | restapi_max_groups   | the most groups of an answer of `statistics`, held as the stations are read, else a 400; 0 for no limit, see [Statistics](restapi.md#statistics) | 50000 |
 | restapi_timeout      | seconds a REST API request may take until its answer begins (a stream: between two chunks), else a 504; 0 for none, see [Timeout](restapi.md#timeout) | 60 |
-| restapi_max_concurrent | the most requests under `/api` the server works on at once, counted until their work is done, else a 503 with `Retry-After`; 0 for no limit, see [Concurrency](restapi.md#concurrency) | 32 |
+| restapi_max_concurrent | the most requests under `/api` the server works on at once, counted until their work is done, else a 503 with `Retry-After`; 0 for no limit, see [Concurrency](restapi.md#concurrency) | 20 |
 | restapi_allowed_hosts | comma-separated `Host` names the REST API and the MCP endpoint answer to, else a 400; empty for any. `wetterdienst restapi` on a loopback `--listen` sets the loopback names for its process, see [Allowed hosts](restapi.md#allowed-hosts) | none |
 | restapi_plotting     | whether the REST API answers the chart formats (`html`, `png`, `jpg`, `svg`, `pdf`) of `stations`, `values`, `interpolate` and `summarize`; off, such a request is a 403 `charts-disabled` before anything is read. A chart is drawn in the server's process by vl-convert, one after another (about 11 s and 1.3 GB for a chart of 100,000 points, while `/health` was still answered, see [Charts](restapi.md#charts)); the library, the command line and the MCP tools are not affected, see [Charts](restapi.md#charts) | False |
 
@@ -136,10 +138,20 @@ already exists is merged the same way.
 A number given as `timeout` in `fsspec_client_kwargs` (30 by default) is how many seconds a request
 may wait before it fails: for a connection (including a free one from the pool), for the first byte
 of the answer, or between two bytes of it. It does not limit the request as a whole, so a download
-that keeps arriving is not cut off for being slow. A download as a whole is held to 2 GiB and
-one hour, whatever the timeout, and fails with a `DownloadError` past either. Eaufrance Hub'Eau
-ignores whatever `timeout` is given and uses 120 seconds, as its service can take longer than 30
+that keeps arriving is not cut off for being slow. A download as a whole is held to
+`max_download_bytes` (256 MiB) and one hour, whatever the timeout, and fails with a `DownloadError` past either.
+Eaufrance Hub'Eau ignores whatever `timeout` is given and uses 120 seconds, as its service can take longer than 30
 seconds to answer.
+
+### Large files
+
+The default of 256 MiB is 1.6 times the largest file an ordinary request downloads. Raise it with
+`WD_MAX_DOWNLOAD_BYTES` (or `Settings(max_download_bytes=...)`) if a provider's file is refused; the message names the
+size it was held to. Four kinds of files are larger and keep a ceiling of their own, which the setting can raise but not
+lower: the hourly record of one NOAA GHCN station (3 GiB), a month of DWD RADOLAN grids (2 GiB), the readings of one
+`ea/hydrology` measure (1 GiB) and a page of `rmi/observation` (320 MiB). The setting is kept for the cache directory
+(see `wetterdienst.util.limits`), and the page of a directory, the answer of a post and the KML runs of `dwd/mosmix` and
+`dwd/dmo` are held to the default whatever it says.
 
 If you're experiencing SSL certificate verification issues, especially in corporate environments or
 when system certificates are outdated, you can enable the certifi certificate bundle:

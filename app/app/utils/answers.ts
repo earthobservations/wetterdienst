@@ -543,7 +543,7 @@ export function hourlyNetworks(providers: Provider[]): Array<{ provider: Provide
     .map(network => ({ provider, network: network.network })))
 }
 
-/** How many coverages the download question asks for at once: the server serves 32 requests at a time, for every client */
+/** How many coverages the download question asks for at once: the backend serves 20 requests at a time, for every client (GH-4938) */
 export const COVERAGE_REQUESTS_AT_ONCE = 4
 
 /** The results of `work` for each item, in order, with at most `limit` of them under way at once */

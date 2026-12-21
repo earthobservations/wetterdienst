@@ -60,7 +60,7 @@ describe('the forecast page\'s UV & pollen panel', () => {
   /** What each `/api/stations` request was for, by network, with its query */
   let stationRequests: { network: string, query: Record<string, unknown> }[]
   /** What each `/api/values` request was for: `uv`, `pollen` or `forecast`, with its query */
-  let valueRequests: { kind: 'uv' | 'pollen' | 'forecast', params: URLSearchParams }[]
+  let valueRequests: { kind: 'uv' | 'pollen' | 'forecast', params: URLSearchParams, signal?: AbortSignal }[]
   let uvStationsAnswer: (event: H3Event) => unknown
   let stateAnswer: (event: H3Event) => unknown
   let regionsAnswer: () => unknown
@@ -103,15 +103,15 @@ describe('the forecast page\'s UV & pollen panel', () => {
         return regionsAnswer()
       return { stations: [] }
     }))
-    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const params = new URL(String(input), 'http://localhost').searchParams
       const parameters = params.get('parameters') ?? ''
       if (parameters.startsWith('daily/data/uv_index_max')) {
-        valueRequests.push({ kind: 'uv', params })
+        valueRequests.push({ kind: 'uv', params, signal: init?.signal ?? undefined })
         return uvAnswer(params)
       }
       if (parameters.startsWith('daily/data/pollen_load_')) {
-        valueRequests.push({ kind: 'pollen', params })
+        valueRequests.push({ kind: 'pollen', params, signal: init?.signal ?? undefined })
         return pollenAnswer(params)
       }
       valueRequests.push({ kind: 'forecast', params })
@@ -517,6 +517,45 @@ describe('the forecast page\'s UV & pollen panel', () => {
     await flushPromises()
     await flushPromises()
     expect(panel().exists()).toBe(false)
+  })
+
+  it('gives up the UV and pollen requests of a station that was left while they were on the way, and keeps those of the station now shown', async () => {
+    uvAnswer = () => new Promise<Response>(() => {})
+    pollenAnswer = () => new Promise<Response>(() => {})
+    await pick(HOSTERWITZ)
+    await until(() => expect(requestsFor('uv')).toHaveLength(1))
+    await until(() => expect(requestsFor('pollen')).toHaveLength(1))
+    expect(requestsFor('uv')[0]!.signal!.aborted).toBe(false)
+    await pick(MOSMIX_DRESDEN)
+    await until(() => expect(requestsFor('uv')).toHaveLength(2))
+    await until(() => expect(requestsFor('pollen')).toHaveLength(2))
+    expect(requestsFor('uv')[0]!.signal!.aborted).toBe(true)
+    expect(requestsFor('pollen')[0]!.signal!.aborted).toBe(true)
+    expect(requestsFor('uv')[1]!.signal!.aborted).toBe(false)
+    expect(requestsFor('pollen')[1]!.signal!.aborted).toBe(false)
+    // and they are given up with the page
+    wrapper!.unmount()
+    wrapper = undefined
+    expect(requestsFor('uv')[1]!.signal!.aborted).toBe(true)
+    expect(requestsFor('pollen')[1]!.signal!.aborted).toBe(true)
+  })
+
+  it('asks once more for the UV and the pollen that are refused with a 429, and shows them', async () => {
+    const calls = { uv: 0, pollen: 0 }
+    uvAnswer = async params => ++calls.uv === 1 ? json({ detail: 'busy' }, 429) : json({ values: uvValues(params.get('stations')!, [5, 3, 8]) })
+    pollenAnswer = async params => ++calls.pollen === 1 ? json({ detail: 'busy' }, 429) : json({ values: pollenValues(params.get('stations')!.split(','), SPRING_LEVELS) })
+    await pick(HOSTERWITZ)
+    await until(() => expect(uvPart().exists()).toBe(true))
+    await until(() => expect(pollenPart().exists()).toBe(true))
+    expect(calls).toEqual({ uv: 2, pollen: 2 })
+  })
+
+  it('leaves the part out where the second request is refused too, after two requests and no more', async () => {
+    uvAnswer = async () => json({ detail: 'busy' }, 429)
+    await pick(HOSTERWITZ)
+    await until(() => expect(pollenPart().exists()).toBe(true))
+    expect(requestsFor('uv')).toHaveLength(2)
+    expect(uvPart().exists()).toBe(false)
   })
 
   it('asks for the list of the pollen regions once, for as many stations as are shown', async () => {

@@ -112,8 +112,9 @@ What the server enforces itself (`docs/usage/restapi.md`, `ui/middleware.py`; `t
 - **Limits, refused before any download:** 100 stations, 500,000 rows (10,000,000 streamed), a chart side of 8192 px
   (`WD_RESTAPI_MAX_*`; `0` switches one off), as a 400 that says how to narrow the request. For `interpolate` and
   `summarize` the stations are those with a record in the window within the radius, which is bounded (`ui/core.py`, `tests/ui/test_geo_bounds.py`).
-- **Timeout and concurrency:** 60 s (`WD_RESTAPI_TIMEOUT`, a 504), 32 requests at once (`WD_RESTAPI_MAX_CONCURRENT`, a
-  503). A timed-out request's thread runs on but keeps its slot, so the cap bounds the threads. There is **no
+- **Timeout and concurrency:** 60 s (`WD_RESTAPI_TIMEOUT`, a 504), 20 requests at once (`WD_RESTAPI_MAX_CONCURRENT`, a
+  503) and 500,000 rows of answers being built at once (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`: a request that does not fit waits,
+  then a 503). A timed-out request's thread runs on but keeps its slot, so the cap bounds the threads. There is **no
   per-client rate limit**; that is the proxy's job (the app has one, `docs/web-app/run-your-own.md`).
 - **No charts unless switched on.** A chart is drawn by vl-convert in the server's process, one at a time, and costs it time and memory
   (about 11 s and 1.3 GB for 100,000 points), so the REST API refuses the
@@ -262,8 +263,15 @@ without that proxy (`docs/web-app/run-your-own.md`, `app/tests/unit/rate-limit.t
 
 ### Supply chain
 
-`uv.lock` pins every dependency with hashes; a release younger than 3 days is not taken (`exclude-newer`). `uv audit`
-runs when the lock changes and weekly (`vulnerable.yml`), `dependency-review.yml` on pull requests, CodeQL and zizmor on
+`uv.lock` pins every Python dependency that is installed from it with hashes, and a release younger than 3 days is
+not taken (`exclude-newer`). A pull request that changes `pyproject.toml` or `uv.lock` fails where the lock does not
+match the manifest (`uv lock --check` in `vulnerable.yml`; the other jobs run `uv sync`, which resolves a stale lock
+again on the runner). What the lock does not pin: the build requirements of the packages the Docker image compiles
+(h5py, numcodecs and pyyaml have no wheel for its Python yet), which `build-constraint-dependencies` of
+`pyproject.toml` fixes to a version each, without hashes and out of reach of `uv audit` and Dependabot, and the
+Debian packages the image installs with `apt-get` (its compiler, the HDF5 and ecCodes libraries) and the app image's
+`curl` (`apk`), which are the base image's release at the build, not a version of ours; the base images, `uv` and the
+SBOM scanner are pinned by digest. `uv audit` runs when the lock changes and weekly (`vulnerable.yml`), `dependency-review.yml` on pull requests, CodeQL and zizmor on
 code and workflows (zizmor with its online audits, also weekly: an advisory against a pinned action, a pin that is
 not the action's commit); Dependabot proposes uv, npm, Docker and Actions updates weekly. Actions are pinned to a commit SHA
 and base images to a digest (`.github/workflows/README.md`); workflows default to `permissions: {}` (read-only at most). A release builds
