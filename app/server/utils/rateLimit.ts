@@ -8,8 +8,18 @@
  * `NUXT_RATE_LIMIT_WINDOW_SECONDS` (`runtimeConfig.rateLimit` in `nuxt.config.ts` reads these). The images of the radar's
  * frames (`radar/frame`, GH-3788) have a bucket of their own, `frameTokens` in the same window: one page of the Radar tool asks for
  * 49 of them, which the browser then keeps for an hour, and a loop that was refused its frames would be broken.
+ *
+ * `inFlight` is how many requests that wait for the backend one client may have under way at once (GH-4901, `NUXT_RATE_LIMIT_IN_FLIGHT`).
+ * The backend has 32 places for them, for everyone, and a request holds one for as long as it is under way: a minute, where a provider is slow.
+ * The number is what the app's own pages ask for at once when they are loaded, as measured by loading each: no page has more than 5 counted requests under way
+ * (the Forecast: five lists of stations at the start, then three `values`, the issues and the alerts), two tabs of the Forecast opened at the same
+ * moment 10 and three tabs 12. 12 is a reader with three tabs that all load at once, and leaves the backend to at least three clients.
+ * The radar's frame images, the search of the header and the stream of `/mcp` are not counted (`holdsSlot`).
  */
-export const RATE_LIMIT_DEFAULTS = { tokens: 300, windowSeconds: 300, frameTokens: 1000 } as const
+export const RATE_LIMIT_DEFAULTS = { tokens: 300, windowSeconds: 300, frameTokens: 1000, inFlight: 12 } as const
+
+/** What a client that is refused for having too many requests under way is told to wait, in seconds: most requests end within one or two */
+export const IN_FLIGHT_RETRY_AFTER_SECONDS = 5
 
 /**
  * What the app serves from the catalogue of the backend: small, the same for every caller, and asked for
@@ -133,6 +143,12 @@ export function createRateLimiter() {
       bucket.used += 1
       return { allowed: true, remaining: tokens - bucket.used, resetAt: bucket.resetAt }
     },
+    /** Gives back the request `take` counted for `key`, in the window it was counted in (a request that was refused for another reason) */
+    refund(key: string, now = Date.now()): void {
+      const bucket = buckets.get(key)
+      if (bucket && bucket.resetAt > now && bucket.used > 0)
+        bucket.used -= 1
+    },
     get size() {
       return buckets.size
     },
@@ -162,4 +178,67 @@ export function bucketOf(path: string): LimitBucket | null {
   const [, first, ...rest] = pathname.split('/')
   const route = first === 'api' && rest[0] === 'v1' ? rest.slice(1) : rest
   return first === 'api' && route.length === 2 && route[0] === 'radar' && route[1] === 'frame' ? 'frames' : 'shared'
+}
+
+/**
+ * Whether a request holds one of the backend's places for as long as it is under way, which is what the cap on a client's requests in
+ * flight counts (GH-4901). That is every counted route of `/api` but the radar's frame images (a bucket of their own, small
+ * pictures that the backend keeps, which one page asks for 5 of at a time), the routes of `/_ghcn`, which read the backend, and the
+ * requests of `/mcp` that are answered and end (`POST`, `DELETE`). Not `GET /mcp`, which opens the stream that the server writes to when
+ * it has something to say, and stays open as long as the client does: a client with a stream open would have a place of its
+ * cap for ever. Not `/_search` either, which reads the lists the server keeps and asks Photon, and asks nothing of the backend, nor a catalogue
+ * route or a page.
+ *
+ * @param method The request's method
+ * @param path The request's path and query, as `event.path`
+ * @returns True if the request counts against the client's cap on requests in flight
+ */
+export function holdsSlot(method: string, path: string): boolean {
+  if (bucketOf(path) !== 'shared')
+    return false
+  const first = path.split('?')[0]!.split('/')[1]
+  return first === 'api' || first === '_ghcn' || (first === 'mcp' && method !== 'GET')
+}
+
+/**
+ * Counts the requests of each client that are under way, in memory (one process, as the limiter above).
+ *
+ * @returns A counter whose `acquire` takes a place or says there is none
+ */
+export function createInFlightCounter() {
+  const counts = new Map<string, number>()
+  return {
+    /**
+     * Takes a place for `key`, if it has fewer than `cap` under way.
+     *
+     * @param key The client
+     * @param cap The most requests the client may have under way
+     * @returns The function that gives the place back, or null if the client has `cap` under way. It gives it back once: another call does nothing.
+     */
+    acquire(key: string, cap: number): (() => void) | null {
+      const held = counts.get(key) ?? 0
+      if (held >= cap)
+        return null
+      counts.set(key, held + 1)
+      let released = false
+      return () => {
+        if (released)
+          return
+        released = true
+        const left = (counts.get(key) ?? 1) - 1
+        if (left > 0)
+          counts.set(key, left)
+        else
+          counts.delete(key)
+      }
+    },
+    /** How many requests of `key` are under way */
+    held(key: string): number {
+      return counts.get(key) ?? 0
+    },
+    /** How many clients have a request under way: the table does not keep the ones that have none */
+    get size() {
+      return counts.size
+    },
+  }
 }
