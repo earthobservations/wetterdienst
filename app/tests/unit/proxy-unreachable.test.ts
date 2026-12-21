@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+const proxied = vi.hoisted(() => vi.fn())
+vi.mock('../../server/utils/streamProxy', () => ({ streamProxy: proxied }))
+
 // The catch-all at `server/api/[...].get.ts` uses Nitro's auto-imports, which a plain node project
 // does not have: stub the ones it calls, and import it afterwards.
 const BACKEND = 'http://wetterdienst-backend.internal:7890/api'
@@ -7,18 +10,18 @@ const BACKEND = 'http://wetterdienst-backend.internal:7890/api'
 async function proxyOutcome(failure: unknown, requestId?: string) {
   const setResponseStatus = vi.fn()
   const setResponseHeader = vi.fn()
-  const sendProxy = vi.fn().mockRejectedValue(failure)
+  const sendProxy = proxied.mockReset().mockRejectedValue(failure)
   vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
   vi.stubGlobal('useRuntimeConfig', () => ({ apiBase: BACKEND }))
   vi.stubGlobal('getQuery', () => ({}))
   vi.stubGlobal('getRequestHeader', (_event: unknown, name: string) => name === 'x-request-id' ? requestId : undefined)
-  vi.stubGlobal('sendProxy', sendProxy)
   vi.stubGlobal('setResponseStatus', setResponseStatus)
   vi.stubGlobal('setResponseHeader', setResponseHeader)
   const { default: handler } = await import('../../server/api/[...].get')
   const event = { path: '/api/stations', handled: false, node: { res: {} } }
   const body = await (handler as unknown as (event: unknown) => Promise<unknown>)(event)
-  return { body, setResponseStatus, setResponseHeader, sendProxy }
+  // the mock is shared by every call of the file: what it was asked is kept per outcome
+  return { body, setResponseStatus, setResponseHeader, sendProxy: { mock: { calls: [...sendProxy.mock.calls] } } }
 }
 
 afterEach(() => {

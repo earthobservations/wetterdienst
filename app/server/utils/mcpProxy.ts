@@ -3,13 +3,14 @@ import { Buffer } from 'node:buffer'
 import { useApiBase } from './apiBase'
 import { answerInternalError, answerNotFound, answerPayloadTooLarge, urlUnder } from './proxyPath'
 import { requestIdOf } from './requestId'
+import { streamProxy } from './streamProxy'
 
 // Shared handler that proxies the app's `/mcp` and `/mcp/v1` (and any sub-path) through to the backend's MCP
 // endpoint so it is reachable on the app origin (e.g. https://wetterdienst.eobs.org/mcp/v1).
 //
 // Unlike the JSON `/api/**` proxy, MCP uses the streamable-HTTP transport (POST for requests, GET for
 // the SSE stream, DELETE to end a session, plus the `mcp-session-id` header), so this forwards the
-// raw request/response with all methods and streaming intact via `sendProxy` rather than
+// raw request/response with all methods and streaming intact via `streamProxy` rather than
 // re-issuing a `$fetch`.
 
 // The MCP streamable-HTTP transport requires this exact pair and does a literal check on the header.
@@ -122,14 +123,6 @@ export function mcpProxyHandler() {
       console.error(`Request ${requestId} to ${event.path}: a middleware read the body before the /mcp proxy, which cannot forward it.`)
       return answerInternalError(event, requestId)
     }
-    return sendProxy(event, target, {
-      fetchOptions: { method: event.method, body, headers },
-      onResponse() {
-        // These describe the backend, not this origin, and are the backend's to own (as for the `/api` proxy)
-        event.node.res.removeHeader('set-cookie')
-        event.node.res.removeHeader('alt-svc')
-        event.node.res.removeHeader('server')
-      },
-    })
+    return streamProxy(event, target, { fetchOptions: { method: event.method, body, headers }, label: `Request ${event.method} ${new URL(target).pathname}` })
   })
 }
