@@ -54,6 +54,7 @@ from wetterdienst.provider.eaufrance.hubeau import HubeauMetadata, HubeauRequest
 from wetterdienst.provider.eccc.observation import EcccObservationMetadata, EcccObservationRequest
 from wetterdienst.provider.fmi.observation import FmiObservationMetadata, FmiObservationRequest
 from wetterdienst.provider.geosphere.observation import GeosphereObservationMetadata, GeosphereObservationRequest
+from wetterdienst.provider.hungaromet.observation import HungaroMetObservationMetadata
 from wetterdienst.provider.imgw.hydrology import ImgwHydrologyMetadata, ImgwHydrologyRequest
 from wetterdienst.provider.imgw.meteorology import ImgwMeteorologyMetadata, ImgwMeteorologyRequest
 from wetterdienst.provider.ipma.observation import IpmaObservationMetadata
@@ -93,6 +94,7 @@ ALL_METADATA = [
     FmiObservationMetadata,
     GeosphereObservationMetadata,
     HubeauMetadata,
+    HungaroMetObservationMetadata,
     ImgwHydrologyMetadata,
     ImgwMeteorologyMetadata,
     IpmaObservationMetadata,

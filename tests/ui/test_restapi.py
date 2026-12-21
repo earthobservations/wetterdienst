@@ -308,6 +308,7 @@ def test_providers_lists_every_provider_and_its_networks(client: TestClient) -> 
         "eccc",
         "fmi",
         "geosphere",
+        "hungaromet",
         "imgw",
         "ipma",
         "knmi",

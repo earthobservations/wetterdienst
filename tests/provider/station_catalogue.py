@@ -61,6 +61,7 @@ COUNTRY_BBOX: dict[str, Bbox | tuple[Bbox, ...]] = {
     "ea/hydrology": (49.8, 55.9, -6.0, 2.0),
     "fmi/observation": (59.0, 70.2, 19.0, 32.0),
     "geosphere/observation": (46.3, 49.1, 9.4, 17.3),
+    "hungaromet/observation": (45.7, 48.7, 16.0, 23.0),
     "imgw/hydrology": (49.0, 54.9, 14.1, 24.2),
     "imgw/meteorology": imgw_meteorology_api._POLAND,  # noqa: SLF001
     "ipma/observation": (30.0, 42.2, -31.5, -6.1),  # with Madeira and the Azores

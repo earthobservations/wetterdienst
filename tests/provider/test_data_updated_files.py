@@ -781,6 +781,21 @@ def _read_imgw_meteorology(monkeypatch: pytest.MonkeyPatch) -> object:
     return stations_result(request, "daily", "climate", "250190390").values().all()
 
 
+def _read_hungaromet(monkeypatch: pytest.MonkeyPatch) -> object:
+    """Read the archive of the days of a station, which the server last wrote on 2026-12-21."""
+    from tests.provider.hungaromet.observation import fixtures  # noqa: PLC0415
+    from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest  # noqa: PLC0415
+
+    fixtures.serve(monkeypatch)
+    request = HungaroMetObservationRequest(
+        parameters=[("daily", "data", "temperature_air_mean")],
+        start=dt.datetime(2026, 12, 1, tzinfo=UTC),
+        end=dt.datetime(2026, 12, 5, tzinfo=UTC),
+        settings=Settings(cache_disable=True),
+    )
+    return request.filter_by_station_id("13711").values().all()
+
+
 def _read_ipma(monkeypatch: pytest.MonkeyPatch) -> object:
     """Read a station of the feed."""
     return _ipma_values(monkeypatch, feed_written=OLD)
@@ -881,6 +896,7 @@ READERS = {
     ("dwd", "road"): _read_dwd_road,
     ("dwd", "swsmos"): _read_dwd_swsmos,
     ("dwd", "uvi"): _read_dwd_uvi,
+    ("hungaromet", "observation"): _read_hungaromet,
     ("imgw", "hydrology"): _read_imgw_hydrology,
     ("imgw", "meteorology"): _read_imgw_meteorology,
     ("ipma", "observation"): _read_ipma,
