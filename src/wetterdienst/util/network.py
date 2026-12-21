@@ -1184,7 +1184,7 @@ class FileDirCache(MutableMapping):
                 self._open_store_in(_fallback_cache_dir(root, error))
                 return
             if limit := cache_limit(root):
-                cache_eviction.evict_when_asked(_effective_cache_dir(root) / "fsspec", limit)
+                _ask_for_a_pass(_effective_cache_dir(root) / "fsspec", limit)
             try:
                 self._open_store_in(_effective_cache_dir(root))
             except _CACHE_DIR_ERRORS as again:
@@ -1206,6 +1206,19 @@ class FileDirCache(MutableMapping):
                 _note_listing_not_stored(self._cache_root, error)
         return self._store
 
+    def _drop_the_store(self, store: ListingStore, error: Exception) -> None:
+        """Go without the store for `_CACHE_UNWRITABLE_SECONDS`: one that failed once is not asked at each directory.
+
+        A database that stays locked fails after the busy timeout of SQLite (60 s), and the walk of a tree asks for
+        the listing of each directory, on the thread of the event loop of fsspec, where every download waits.
+        """
+        _note_listing_not_stored(self.cache_location, error)
+        if self._store is store:
+            self._store = None
+            self._retry_open_at = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
+        with contextlib.suppress(Exception):
+            store.close()
+
     def __getitem__(self, item: str) -> list[dict]:
         """Draw item from cache."""
         value = self.get(item)
@@ -1224,7 +1237,7 @@ class FileDirCache(MutableMapping):
         except _CACHE_DIR_ERRORS as error:
             # a database that cannot be opened or read is a listing that is not held, and the request asks the server
             # (GH-4904): the write has always been best effort, and a read that fails has the same answer
-            _note_listing_not_stored(self.cache_location, error)
+            self._drop_the_store(store, error)
             return default
         # an empty listing is no answer to keep (see `__setitem__`): one that an older version stored is a miss too
         return value or default
@@ -1268,7 +1281,7 @@ class FileDirCache(MutableMapping):
         except (sqlite3.OperationalError, OSError) as error:
             # a volume that is full (or over its quota), a store that stays locked or cannot be written to: the listing
             # is the request's answer all the same, and the next one asks the server again (GH-4904)
-            _note_listing_not_stored(self.cache_location, error)
+            self._drop_the_store(store, error)
 
     def __delitem__(self, key: str) -> None:
         """Remove item from cache."""
@@ -2598,7 +2611,8 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
         cached = super()._check_file(path) if checked else self._check_file(path, refetch_before)
         if cached:
             # a copy that is to be replaced is still the one a caller falls back to where the new one does not arrive
-            # (`refetch_before`, `refetch_undated`): it is in use for the time of the fetch, or a pass could take it
+            # (`refetch_before`, `refetch_undated`): it is in use for about `YOUNG_SECONDS` from now, which a pass does
+            # not take, and a fetch that takes longer than that is a copy a pass may take
             _note_use(Path(cached[1]))
         if cached and refetch_before is not None and cached[0]["time"] < refetch_before:
             cached = False
@@ -2897,10 +2911,16 @@ def _take_the_room_the_limit_gives(cache_dir: Path, real_cache_dir: Path) -> Non
     try:
         _check_cache_dir_writable(real_cache_dir)
     except _CACHE_DIR_ERRORS as error:
-        if not _volume_is_full(error) or time.monotonic() < _full_pass_asked_until.get(real_cache_dir, 0.0):
-            return
-        _full_pass_asked_until[real_cache_dir] = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
-        cache_eviction.evict_when_asked(real_cache_dir.parent, limit)
+        if _volume_is_full(error):
+            _ask_for_a_pass(real_cache_dir.parent, limit)
+
+
+def _ask_for_a_pass(root: Path, limit: int) -> None:
+    """Make the pass a cache with no room asks for, once a minute for `root` (`cache_dir/fsspec`), not each thread's."""
+    if time.monotonic() < _full_pass_asked_until.get(root, 0.0):
+        return
+    _full_pass_asked_until[root] = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
+    cache_eviction.evict_when_asked(root, limit)
 
 
 class NetworkFilesystemManager:
@@ -4096,7 +4116,12 @@ def cached_file_time(
             return None
         _refresh_metadata(filesystem)
         held = _held_in_view(filesystem, url)
-        return float(held[0]["time"]) if held else None
+        if not held:
+            return None
+        # the caller depends on the copy from here (`meteofrance/observation` serves it where the new one does not
+        # arrive), and a cache held to a size takes what was used least recently
+        _note_use(Path(held[1]))
+        return float(held[0]["time"])
     except Exception:  # noqa: BLE001 -- best effort: no copy known is no date from it
         log.debug("Could not read the time of the copy of %s", _without_url_secrets(url), exc_info=False)
         return None

@@ -1109,3 +1109,25 @@ def test_a_probe_that_could_not_be_started_is_made_by_the_next_check(
         readiness.cache_is_full(tmp_path)
 
     assert readiness.cache_is_full(tmp_path) is True
+
+
+@pytest.mark.usefixtures("_no_probe_kept")
+def test_a_download_that_failed_for_want_of_room_in_the_stand_in_directory_says_cache_full_too(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A process that was moved to a temporary directory writes there, and it is that volume that is full."""
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    stand_in = tmp_path / "stand-in"
+    monkeypatch.setenv("WD_CACHE_DIR", str(cache))
+    network._cache_dirs_full_until.clear()  # noqa: SLF001
+    monkeypatch.setitem(network._cache_dir_fallbacks, cache, stand_in)  # noqa: SLF001
+
+    network._note_cache_unwritable(  # noqa: SLF001
+        stand_in / "fsspec" / "v2-ttl-ONE_HOUR", OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+    )
+    try:
+        assert client.get("/ready").json() == {"status": "ready", "degraded": ["cache-full"]}
+    finally:
+        network._cache_dirs_full_until.clear()  # noqa: SLF001
+        network._cache_dirs_unwritable_until.clear()  # noqa: SLF001

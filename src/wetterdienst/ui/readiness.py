@@ -238,7 +238,7 @@ def _probe_and_keep(directory: Path, now: float, kept: tuple[Path, float, bool] 
 
 def degraded_checks() -> list[str]:
     """Name what is wrong with a server that is ready, which it answers all the same: `cache-full`, or nothing."""
-    from wetterdienst.util.network import cache_volume_is_full  # noqa: PLC0415
+    from wetterdienst.util.network import _effective_cache_dir, cache_volume_is_full  # noqa: PLC0415
 
     try:
         with _quiet():
@@ -248,7 +248,12 @@ def degraded_checks() -> list[str]:
         directory = Path(settings.cache_dir)
         # the byte of the probe fits on a volume that has a few megabytes left and not the file, which is found by the
         # write that failed (`cache_volume_is_full`)
-        full = cache_is_full(directory) or cache_volume_is_full(directory)
+        # a process that was moved to a stand-in directory (a cache directory it could not use) writes there
+        full = (
+            cache_is_full(directory)
+            or cache_volume_is_full(directory)
+            or cache_volume_is_full(_effective_cache_dir(directory))
+        )
     except Exception:
         log.debug("The cache could not be probed", exc_info=True)
         return []

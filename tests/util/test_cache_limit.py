@@ -1242,3 +1242,62 @@ def test_a_copy_that_a_provider_asks_whether_it_holds_is_in_use_from_then_on(
 
     assert _evict(tmp_path, limit=10) == 0
     assert blob.exists()
+
+
+def test_a_store_that_failed_is_not_asked_again_at_each_directory_for_a_minute(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A database that stays locked fails after 60 s each time, on the thread where every download waits."""
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "cache")
+    store = cache._store  # noqa: SLF001
+    assert store is not None
+    asked: list[object] = []
+
+    def locked(key: object, *_args: object) -> None:
+        asked.append(key)
+        message = "database is locked"
+        raise sqlite3.OperationalError(message)
+
+    monkeypatch.setattr(store, "set", locked)
+    monkeypatch.setattr(store, "get", locked)
+
+    for index in range(5):
+        cache[f"http://example.invalid/{index}/"] = [{"name": "x", "type": "file", "size": 1}]
+    assert len(asked) == 1
+    assert cache._retry_open_at is not None  # noqa: SLF001
+
+    # and the same for a store that is read before it is written
+    other = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "other")
+    store = other._store  # noqa: SLF001
+    assert store is not None
+    asked.clear()
+    monkeypatch.setattr(store, "get", locked)
+    for index in range(5):
+        assert other.get(f"http://example.invalid/{index}/") is None
+    assert len(asked) == 1
+
+
+def test_the_time_of_a_copy_a_provider_asks_for_is_a_use_of_it(source: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """`meteofrance/observation` serves the copy it was told is held where the new one does not arrive."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    _age(blob, HOUR)
+
+    assert network.cached_file_time(_url(source, "a"), tmp_path, TTL) is not None
+
+    assert _evict(tmp_path, limit=10) == 0
+    assert blob.exists()
+
+
+def test_the_listings_store_and_the_registration_of_a_full_directory_ask_for_one_pass_a_minute(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A thread each (and a directory of each expiry) would scan the whole cache again on a server that is degraded."""
+    passes: list[Path] = []
+    monkeypatch.setattr(cache_eviction, "evict_when_asked", lambda root, _limit: passes.append(root))
+
+    for _ in range(3):
+        network._ask_for_a_pass(tmp_path / "fsspec", 10)  # noqa: SLF001
+
+    assert passes == [tmp_path / "fsspec"]

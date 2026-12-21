@@ -185,9 +185,9 @@ and each use of it after that downloads it again; the log says so once an hour. 
 directory; a pass takes one directory at a time and leaves one that another process is working in to the next pass.
 
 A cache directory whose disk is full does not fail a request: the library answers from the source without keeping the
-file, says so once in the log, and tries again after a minute; a process that starts on a full disk first removes what the
+file, says so once an hour in the log, and tries again after a minute; a process that starts on a full disk first removes what the
 limit lets go. The leftovers of downloads that were killed, more than an hour old, count and go like a file. The directory
-listings are the same (one line in the log, and the listing is asked of the source each time), and `GET /ready` says `cache-full` and stays ready, see
+listings are the same (one line an hour in the log, and the listing is asked of the source for a minute), and `GET /ready` says `cache-full` and stays ready, see
 [Health and readiness](restapi.md#health-and-readiness).
 
 If you're experiencing SSL certificate verification issues, especially in corporate environments or
