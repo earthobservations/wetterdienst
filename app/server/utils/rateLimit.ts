@@ -10,11 +10,13 @@
  * 49 of them, which the browser then keeps for an hour, and a loop that was refused its frames would be broken.
  *
  * `inFlight` is how many requests that wait for the backend one client may have under way at once (GH-4901, `NUXT_RATE_LIMIT_IN_FLIGHT`).
- * The backend has 32 places for them, for everyone, and a request holds one for as long as it is under way: a minute, where a provider is slow.
- * The number is what the app's own pages ask for at once when they are loaded, as measured by loading each: no page has more than 5 counted requests under way
- * (the Forecast: five lists of stations at the start, then three `values`, the issues and the alerts), two tabs of the Forecast opened at the same
- * moment 10 and three tabs 12. 12 is a reader with three tabs that all load at once, and leaves the backend to at least three clients.
- * The radar's frame images, the search of the header and the stream of `/mcp` are not counted (`holdsSlot`).
+ * The backend has 20 places for them (`WD_RESTAPI_MAX_CONCURRENT`), for everyone, and a request holds one for as long as it is under way: a minute, where a provider is slow.
+ * The number is what the app's own pages ask for at once when they are loaded, as measured by loading each against a backend that answers every request after
+ * 400 ms (GH-4938): no page has more than 5 counted requests under way (the Forecast with its UV and pollen: the lists of stations, the issues, the `values` of the
+ * forecast and the snow), and two tabs of the Forecast opened at the same moment 10. 12 holds two such tabs with a few requests besides, and leaves the backend 8 of
+ * its 20 places for the others: a client that holds all of its 12 leaves room for one more client, not for two (their requests past the 20 are refused by the backend
+ * with a 503). A third tab opened in the same moment can meet the cap, whose 429 the reads wait out and ask once more (`fetch-retry.ts`).
+ * The radar's frame images, the search of the header and the stream of `/mcp` are not counted (`holdsSlot`); the frames are 3 at a time (`PRELOAD_CONCURRENCY`).
  */
 export const RATE_LIMIT_DEFAULTS = { tokens: 300, windowSeconds: 300, frameTokens: 1000, inFlight: 12 } as const
 

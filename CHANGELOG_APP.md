@@ -26,18 +26,33 @@ Types of changes:
   minimatch, seroval, js-yaml, undici and others. Nuxt UI 4.13 words the Luxembourgish label of
   the number field's buttons differently (GH-4925).
 - `[Server]` The server caps the requests one client has under way at once at 12
-  (`NUXT_RATE_LIMIT_IN_FLIGHT`), so that a client cannot fill the backend's 32 places with slow data
+  (`NUXT_RATE_LIMIT_IN_FLIGHT`), so that a client cannot fill the backend's 20 places with slow data
   requests: the next one is answered with the 429 `urn:wetterdienst:problem:rate-limited` of the
   rate limit, whose `detail` says so, and `Retry-After: 5`, which the requests of `API_FETCH` wait
-  for before their one more try (the Forecast's, the widget's and the map forecast's `values` show
-  the error at once, GH-4943). A refused request does not count against the window's 300. The app's
-  own pages ask for at most 5 at once when they load (two tabs opened together 10, three 12). The
-  radar's frame images, the search, the catalogue routes and `GET /mcp` are not counted. A request
-  the client abandoned keeps its place in the backend until the backend has finished it (GH-4901,
-  GH-4936)
+  for before their one more try (so do the `values` of the Forecast, its snow, the map forecast,
+  the widget, the UV index and the pollen, GH-4943). A refused request does not count against the
+  window's 300. The app's own pages ask for at most 5 at once when they load (two tabs opened
+  together 10). The radar's frame images, the search, the catalogue routes and `GET /mcp` are not
+  counted. A request the client abandoned keeps its place in the backend until the backend has
+  finished it (GH-4901, GH-4936)
 
 ### Fixed
 
+- `[Forecast]` A station picked while the one before is still loading ends the requests of the
+  one before (the forecast, its snow, the UV index and the pollen) instead of leaving them under
+  way: about seven quick changes on a cold backend no longer reach the server's cap of 12
+  requests per client. The `values` of the Forecast, its snow, the map's forecast, the widget, the
+  UV index and the pollen ask once more for a 429, 503 or the other answers that the rest of the
+  app asks once more for, and wait the seconds a 429 asks for, instead of failing (or, for the
+  snow, UV and pollen, going missing) at once (GH-4943)
+- `[Radar]` The loop loads its frames 3 at a time instead of 5, so that readers who open the radar
+  together no longer take all of the backend's 20 places: with 5 readers at 5 at a time half of
+  the frame requests were refused (a 503); at 3 at a time six readers get all of them. A loop
+  takes about 0.8 s longer to be in hand at a round trip of 80 ms, and the frame it opens on shows
+  at once as before (GH-4938)
+- `[Query]` The editor asks for the coverages and station lists of the networks and datasets a
+  query names 4 at a time instead of all at once, so that a query over many datasets is no longer
+  partly refused by the server's cap of 12 requests per client (GH-4938)
 - `[Server]` The `/api`, `/mcp` and `/openapi.json` proxies hand the backend's answer on no faster
   than the client reads it, and close the request to the backend when the client leaves. Three
   clients that asked for a 90 MB `values` and did not read it took the server from 101 MB to 452 MB;
