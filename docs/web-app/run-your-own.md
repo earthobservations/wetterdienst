@@ -263,9 +263,11 @@ for as long as it is under way, a minute or more. A client within its 300 reques
 the requests of one client that are under way at once, and answers the one past the cap with the same `429 Too Many Requests`
 and the same problem kind, `urn:wetterdienst:problem:rate-limited`, whose `detail` says that the client has as many requests
 under way as it may, and with `Retry-After: 5`. A request that is refused for it is not counted against the 300. A place is given back when the answer is done, when the backend fails, or when the
-client goes away, and the app then closes its request to the backend. The backend, for its part, finishes a request
-whose client has gone before it gives its place back, so the cap bounds what a client holds, not what it can abandon and
-ask again (GH-4936).
+client goes away, and the app then closes its request to the backend. The backend, for its part, hears the client go and
+tells the work of the request to stop; it ends at the next station, file or listing it would begin and gives its place
+back then, not at once (a download or a station in hand is finished first, so up to the time of one of them: seconds for
+a cold listing, longer for a very large station). The cap bounds the threads of the backend, so what a client can abandon
+and ask again holds a place only until the work has stopped (GH-4936).
 
 What counts is what waits for the backend: the routes under `/api` that are counted above but for the radar's frame images, the
 `/_ghcn/*` routes, and the `POST` and `DELETE` requests of `/mcp` (they are answered and end). Not counted are the `GET` of
