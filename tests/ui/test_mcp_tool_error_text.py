@@ -39,7 +39,13 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
 _LIMITS = limits_module.Limits(
-    max_stations=10, max_rows=100_000, max_stream_rows=1_000_000, max_groups=1, timeout=1, max_concurrent=0
+    max_stations=10,
+    max_rows=100_000,
+    max_stream_rows=1_000_000,
+    max_groups=1,
+    max_rows_in_flight=0,
+    timeout=1,
+    max_concurrent=0,
 )
 
 

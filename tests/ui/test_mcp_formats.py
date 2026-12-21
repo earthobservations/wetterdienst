@@ -553,6 +553,8 @@ def test_a_timeout_while_collecting_is_a_tool_error_that_names_no_stream(monkeyp
 
     from wetterdienst.provider.dwd.observation import DwdObservationRequest  # noqa: PLC0415
 
+    # the two requests are of nearly as many rows as the budget has: the second would wait for the first, and be told so
+    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS_IN_FLIGHT", "0")
     _stub_stream(monkeypatch, [_values_result_of_shape("long")])
     monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
 

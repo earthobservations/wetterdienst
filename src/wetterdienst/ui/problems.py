@@ -161,8 +161,9 @@ PROBLEMS: dict[ProblemKind, ProblemSpec] = {
     ),
     ProblemKind.SERVER_BUSY: ProblemSpec(
         503,
-        "The server is working on as many requests as it allows at once (`WD_RESTAPI_MAX_CONCURRENT`). The request "
-        "was not started; retry it after `Retry-After`.",
+        "The server is working on as many requests as it allows at once (`WD_RESTAPI_MAX_CONCURRENT`), or the answers "
+        "it is building hold as many rows as it allows (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) and there was no room for "
+        "this request in time. The request was not started; retry it after `Retry-After`.",
     ),
     ProblemKind.NOT_READY: ProblemSpec(
         503,

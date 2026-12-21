@@ -51,12 +51,23 @@ log = logging.getLogger(__name__)
 #: The stations one `values` or `history` request may read: the number `request.stations.ids` of the `metadata`
 #: block lists
 RESTAPI_MAX_STATIONS = 100
-#: the rows one answer sent as a single body (json, geojson, an image) may have: a row of the long JSON is about
-#: 200 bytes, so about 100 MB, which the server builds in memory before it sends it. A century of daily readings
-#: is 36,500 rows a parameter
+#: the rows one answer sent as a single body (json, geojson, an image) may have. Measured (GH-4899): while it is built
+#: such an answer holds about 1 KB a row of json or ndjson (a quarter of that for csv), five times the 200 bytes of its
+#: body: 500,000 rows are a body of about 100 MB and 0.5 GB for one request (89.6 MB and 434 MB over an idle server
+#: for 446,824 rows), and 12 such answers at once, served one after the other by the rows budget below, peaked at
+#: 2.3 GB of the process because the allocator keeps what the answers before gave back. A host with less than about
+#: 2.5 GB for the backend sets it lower (`docs/web-app/run-your-own.md`). A century of daily readings is
+#: 36,500 rows a parameter
 RESTAPI_MAX_ROWS = 500_000
 #: the rows of an answer streamed (ndjson, csv), which is held one station at a time: bounded by the time it takes
 RESTAPI_MAX_STREAM_ROWS = 10_000_000
+#: the rows the answers being built hold all together, over every request (GH-4899): a request that would pass it
+#: waits for the others to be sent (`ui.row_budget`), and one of more rows than the whole budget is served alone. As
+#: many as one answer may have (`RESTAPI_MAX_ROWS`), so that the largest answer fits an idle server and then holds it
+#: alone; measured, a budget of 400,000 and one of 500,000 gave the same peaks. At about 1 KB a row that is 0.5 GB at
+#: the peak, and the allocator keeps half to four fifths of the peak after large answers, by the load (not a leak:
+#: the measured memory stops growing). Size it as the docs say (`docs/web-app/run-your-own.md`). 0 for none
+RESTAPI_MAX_ROWS_IN_FLIGHT = 500_000
 #: the groups of the answer of `statistics`, which is built and sent as one body and held as the stations are read:
 #: measured: 50,000 groups take 13 to 30 MB, by the aggregates asked for
 RESTAPI_MAX_GROUPS = 50_000
@@ -64,8 +75,12 @@ RESTAPI_MAX_GROUPS = 50_000
 RESTAPI_TIMEOUT = 60.0
 #: the requests under `/api` a server works on at once (GH-3089). Each holds a thread of the pool (40 by default)
 #: until its handler is done, also after a timeout answered it, so the cap bounds the threads; it leaves the
-#: rest of the pool to the routes it does not count, such as `/health`
-RESTAPI_MAX_CONCURRENT = 32
+#: rest of the pool to the routes it does not count, such as `/health`. A request that waits for the rows budget
+#: (`RESTAPI_MAX_ROWS_IN_FLIGHT`) is not counted, but no more of them wait than the cap lets work, and the pool
+#: keeps 8 threads for the others where the cap leaves room (GH-4899). 20, not 32: the rows budget bounds the large
+#: answers, but every request that works holds the file it reads (about 35 MB of a DWD station of 446,824 rows,
+#: measured), so the cap bounds the small ones; 20 keeps room for 12 waiters in the pool, where 32 would keep none
+RESTAPI_MAX_CONCURRENT = 20
 #: the stations beyond the one in hand whose files a read of many stations fetches meanwhile (GH-3454), so that this
 #: many connections to a host are open besides the one of the station in hand. Measured on a local upstream (100
 #: stations of one 43 kB file each, 15 ms of parsing each, cold cache): 17.5 s one station after the other, 4.3 s with
@@ -522,6 +537,9 @@ class Settings(BaseSettings):
     # The library and the CLI, whose caller is the host's own user, have none
     restapi_max_stations: int = Field(default=RESTAPI_MAX_STATIONS, ge=0)
     restapi_max_rows: int = Field(default=RESTAPI_MAX_ROWS, ge=0)
+    # the rows the answers being built hold together, over every request (GH-4899): one that would pass it waits for
+    # the others, up to a share of the timeout, else a 503 `server-busy`. 0 switches the budget off
+    restapi_max_rows_in_flight: int = Field(default=RESTAPI_MAX_ROWS_IN_FLIGHT, ge=0)
     restapi_max_stream_rows: int = Field(default=RESTAPI_MAX_STREAM_ROWS, ge=0)
     restapi_max_groups: int = Field(default=RESTAPI_MAX_GROUPS, ge=0)
     # seconds a request may take until its answer begins (and a streamed answer between two of its chunks),
@@ -586,6 +604,7 @@ class Settings(BaseSettings):
             fetch_ahead: int = ...,
             restapi_max_stations: int = ...,
             restapi_max_rows: int = ...,
+            restapi_max_rows_in_flight: int = ...,
             restapi_max_stream_rows: int = ...,
             restapi_max_groups: int = ...,
             restapi_timeout: float = ...,
