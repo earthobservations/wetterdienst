@@ -1,0 +1,611 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""The cache is held to a size, and what it takes from a reader is fetched again (GH-4904).
+
+`Settings.cache_max_bytes` is registered for the cache directory (`util/limits.py`) and acted on in
+`util/cache_eviction.py`. The server here serves a file of any size by its name, and the clock is the files' own:
+a blob is made old with `os.utime` and no test waits for time to pass.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import sqlite3
+import subprocess
+import sys
+import textwrap
+import threading
+import time
+from collections import Counter
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import pytest
+
+from wetterdienst import Settings
+from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.util import cache_eviction, limits, network
+from wetterdienst.util.listing_cache import ListingStore
+from wetterdienst.util.network import (
+    FileDirCache,
+    NetworkFilesystemManager,
+    _LockedWholeFileCacheFileSystem,
+    download_file,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+TTL = CacheExpiry.ONE_HOUR
+SIZE = 100_000
+HOUR = 3600.0
+
+
+class _Source(BaseHTTPRequestHandler):
+    """Answer `/<size>/<name>` with `size` bytes that are those of `name`."""
+
+    def do_GET(self) -> None:
+        self.server.hits[self.path] += 1  # ty: ignore[unresolved-attribute]
+        _, size, name = self.path.split("/", 2)
+        body = (name.encode() * (int(size) // len(name) + 1))[: int(size)]
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_args: object) -> None:
+        """Keep the test output free of the access log."""
+
+
+def _body(size: int, name: str) -> bytes:
+    return (name.encode() * (size // len(name) + 1))[:size]
+
+
+@pytest.fixture
+def source() -> Iterator[ThreadingHTTPServer]:
+    """Serve files of any size on a local port."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Source)
+    server.hits = Counter()  # ty: ignore[unresolved-attribute]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield server
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def _forget_state() -> None:
+    for table in (network._swept_dirs, network._cache_dirs_unwritable_until):  # noqa: SLF001
+        table.clear()
+    for names in (network._damaged_metadata_told, network._cache_unwritable_told, network._listing_not_stored_told):  # noqa: SLF001
+        names.clear()
+    network.HTTPFileSystem.clear_instance_cache()
+    _LockedWholeFileCacheFileSystem.clear_instance_cache()
+    NetworkFilesystemManager._get_filesystems().clear()  # noqa: SLF001
+    network._bypassed.__dict__.clear()  # noqa: SLF001
+    limits.forget()
+    cache_eviction.forget()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_state() -> Iterator[None]:
+    """Let each test meet a process that has registered, swept and evicted nothing yet."""
+    _forget_state()
+    yield
+    _forget_state()
+
+
+def _url(server: ThreadingHTTPServer, name: str, size: int = SIZE) -> str:
+    return f"http://127.0.0.1:{server.server_port}/{size}/{name}"
+
+
+def _storage(cache_dir: Path, ttl: CacheExpiry = TTL) -> Path:
+    filesystem = NetworkFilesystemManager.get(cache_dir=cache_dir, cache_expiry=ttl, cache_disable=False)
+    return Path(filesystem.storage[-1])
+
+
+def _rows(storage: Path) -> dict[str, dict]:
+    return json.loads((storage / "cache").read_text(encoding="utf-8"))
+
+
+def _blob_of(storage: Path, url: str) -> Path:
+    return storage / _rows(storage)[url]["fn"]
+
+
+def _blobs(storage: Path) -> set[str]:
+    """Name the blobs of a directory: not the metadata, the marker, the dates beside them or the files in flight."""
+    return {
+        path.name
+        for path in storage.iterdir()
+        if not path.name.startswith("cache") and path.name != ".last-used" and path.suffix not in {".lm", ".tmp"}
+    }
+
+
+def _age(blob: Path, seconds: float) -> None:
+    """Make a blob and the date beside it as old as a file fetched that long ago and not read since."""
+    then = time.time() - seconds
+    for path in (blob, network._sidecar_of(blob)):  # noqa: SLF001
+        if path.exists():
+            os.utime(path, (then, then))
+
+
+def _fetch(server: ThreadingHTTPServer, cache_dir: Path, name: str, size: int = SIZE) -> network.File:
+    file = download_file(_url(server, name, size), cache_dir, TTL, attempts=1)
+    assert file.status == 200
+    assert file.content.getvalue() == _body(size, name)
+    return file
+
+
+def _evict(cache_dir: Path, limit: int) -> int:
+    return cache_eviction.evict(_storage(cache_dir).parent, limit)
+
+
+# -- the setting
+
+
+def test_the_setting_is_registered_for_its_cache_directory_and_zero_is_no_limit(tmp_path: Path) -> None:
+    """The setting is registered for its cache directory and zero is no limit."""
+    assert limits.cache_limit(tmp_path) == 0
+    Settings(cache_dir=tmp_path, cache_max_bytes="5GiB")
+    assert limits.cache_limit(tmp_path) == 5 * 1024**3
+    # a setting that is given zero is a decision, and a settings object that is given none takes nothing back
+    Settings(cache_dir=tmp_path)
+    assert limits.cache_limit(tmp_path) == 5 * 1024**3
+    Settings(cache_dir=tmp_path, cache_max_bytes=0)
+    assert limits.cache_limit(tmp_path) == 0
+
+
+def test_the_environment_gives_the_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The environment gives the limit."""
+    monkeypatch.setenv("WD_CACHE_MAX_BYTES", "512MiB")
+    assert Settings(cache_dir=tmp_path).cache_max_bytes == 512 * 1024**2
+    assert limits.cache_limit(tmp_path) == 512 * 1024**2
+
+
+def test_a_negative_limit_is_refused(tmp_path: Path) -> None:
+    """A negative limit is refused."""
+    with pytest.raises(ValueError, match="cache_max_bytes"):
+        Settings(cache_dir=tmp_path, cache_max_bytes=-1)
+
+
+# -- what goes first
+
+
+def test_the_file_used_least_recently_goes_first_not_the_one_fetched_first(
+    source: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """A file that never expires and is read every day has a fetch time that is months old: it is in use."""
+    for name in ("a", "b", "c"):
+        _fetch(source, tmp_path, name)
+    storage = _storage(tmp_path)
+    for name, age in (("a", 3 * HOUR), ("b", 2 * HOUR), ("c", HOUR)):
+        _age(_blob_of(storage, _url(source, name)), age)
+    # `a` was fetched first, and is read now
+    assert download_file(_url(source, "a"), tmp_path, TTL).from_cache
+
+    freed = _evict(tmp_path, limit=250_000)
+
+    assert freed >= SIZE
+    assert _blobs(storage) == {_blob_of(storage, _url(source, "a")).name, _blob_of(storage, _url(source, "c")).name}
+    # the row of what went is gone with it, and so is the date beside it
+    assert _url(source, "b") not in _rows(storage)
+    assert sorted(path.name for path in storage.glob("*.lm")) == sorted(f"{name}.lm" for name in _blobs(storage))
+    # and it is fetched again, the others are not
+    hits = dict(source.hits)  # ty: ignore[unresolved-attribute]
+    _fetch(source, tmp_path, "b")
+    _fetch(source, tmp_path, "a")
+    assert source.hits["/100000/b"] == hits["/100000/b"] + 1  # ty: ignore[unresolved-attribute]
+    assert source.hits["/100000/a"] == hits["/100000/a"]  # ty: ignore[unresolved-attribute]
+
+
+def test_a_read_is_noted_once_a_minute_and_not_in_the_blob(source: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """The date beside the blob is touched, never the blob: its modification time is what the date is bound to."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    sidecar = network._sidecar_of(blob)  # noqa: SLF001
+    _age(blob, HOUR)
+    modified = blob.stat().st_mtime_ns
+
+    download_file(_url(source, "a"), tmp_path, TTL)
+    touched = sidecar.stat().st_mtime
+    assert time.time() - touched < 60
+    assert blob.stat().st_mtime_ns == modified
+
+    # a second read within the minute touches nothing
+    os.utime(sidecar, (touched - 30, touched - 30))
+    download_file(_url(source, "a"), tmp_path, TTL)
+    assert sidecar.stat().st_mtime == touched - 30
+
+
+def test_files_used_within_five_minutes_are_never_taken(source: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """The request that has just fetched a file reads it again: a limit below what it holds takes nothing from it."""
+    for name in ("a", "b", "c"):
+        _fetch(source, tmp_path, name)
+    storage = _storage(tmp_path)
+
+    assert _evict(tmp_path, limit=1000) == 0
+    assert len(_blobs(storage)) == 3
+
+
+def test_a_pass_stops_at_ninety_percent_of_the_limit(source: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """A pass stops at ninety percent of the limit."""
+    for index in range(10):
+        _fetch(source, tmp_path, f"f{index}")
+    storage = _storage(tmp_path)
+    for index, blob in enumerate(sorted(_blobs(storage))):
+        _age(storage / blob, HOUR + index)
+    limit = 600_000
+
+    _evict(tmp_path, limit)
+
+    left = sum(path.stat().st_size for path in storage.iterdir())
+    assert left <= limit * 0.9
+    assert left > limit * 0.9 - SIZE
+    assert len(_blobs(storage)) == 5
+
+
+def test_the_metadata_the_marker_and_a_fetch_in_flight_are_never_taken(
+    source: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """The metadata the marker and a fetch in flight are never taken."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    in_flight = storage / "0123.0123456789abcdef.tmp"
+    in_flight.write_bytes(b"0" * SIZE)
+    saving = storage / "cache-abcdef"
+    saving.write_bytes(b"{}")
+    for path in (in_flight, saving, storage / "cache", storage / ".last-used", _blob_of(storage, _url(source, "a"))):
+        _age(path, 10 * HOUR)
+
+    _evict(tmp_path, limit=10)
+
+    assert _blobs(storage) == set()
+    assert in_flight.exists()
+    assert saving.exists()
+    assert (storage / "cache").exists()
+    assert (storage / ".last-used").exists()
+    assert _rows(storage) == {}
+
+
+def test_a_file_that_was_replaced_since_it_was_looked_at_is_left(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another process fetches the file again between the scan and the removal: the new copy is not the old one."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    _age(blob, HOUR)
+    scan = cache_eviction._scan  # noqa: SLF001
+
+    def scan_then_replace(directory: Path) -> tuple[int, list[cache_eviction._Blob]]:
+        found = scan(directory)
+        blob.write_bytes(b"1" * SIZE)
+        return found
+
+    monkeypatch.setattr(cache_eviction, "_scan", scan_then_replace)
+
+    assert _evict(tmp_path, limit=10) == 0
+    assert blob.exists()
+
+
+# -- a file that is being read, or has been taken from a reader
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows refuses to remove a file that is open (next test)")
+def test_a_reader_that_has_the_file_open_reads_it_to_its_end(source: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """A reader that has the file open reads it to its end."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    _age(blob, HOUR)
+    with blob.open("rb") as reader:
+        reader.read(10)
+        assert _evict(tmp_path, limit=10) > 0
+        assert not blob.exists()
+        assert reader.read() == _body(SIZE, "a")[10:]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the platforms that remove an open file are the other test")
+def test_a_file_that_is_open_is_left_where_the_platform_refuses_to_remove_it(
+    source: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """A file that is open is left where the platform refuses to remove it."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    _age(blob, HOUR)
+    with blob.open("rb") as reader:
+        _evict(tmp_path, limit=10)
+        assert reader.read() == _body(SIZE, "a")
+
+
+def test_a_copy_taken_between_the_check_and_the_open_is_fetched_again_once(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The reader found the row and the blob, and a pass of another process removed the blob before the open."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    _age(blob, HOUR)
+    opened = network._open_blob  # noqa: SLF001
+    removed: list[bool] = []
+
+    def open_after_a_pass(path: Path, mode: str) -> object:
+        if not removed:
+            removed.append(True)
+            # the read has noted its use already, which keeps a pass from taking the file: this one is of a reader
+            # that is as slow as a pass is, so the file is as old as it was before the read
+            _age(blob, HOUR)
+            assert _evict(tmp_path, limit=10) > 0
+        return opened(path, mode)
+
+    monkeypatch.setattr(network, "_open_blob", open_after_a_pass)
+
+    file = download_file(_url(source, "a"), tmp_path, TTL, attempts=1)
+
+    assert (file.status, file.content.getvalue()) == (200, _body(SIZE, "a"))
+    assert source.hits["/100000/a"] == 2  # ty: ignore[unresolved-attribute]
+
+
+def test_a_copy_that_is_taken_again_is_not_fetched_a_third_time(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second ask is the last: a file that is gone twice is the 404 it would be, and no loop of fetching."""
+    _fetch(source, tmp_path, "a")
+    _age(_blob_of(_storage(tmp_path), _url(source, "a")), HOUR)
+
+    def never_there(path: Path, _mode: str) -> object:
+        # taken from the reader each time it is found, the fresh copy too
+        path.unlink(missing_ok=True)
+        raise FileNotFoundError(path)
+
+    monkeypatch.setattr(network, "_open_blob", never_there)
+
+    file = download_file(_url(source, "a"), tmp_path, TTL, attempts=1)
+
+    assert file.status == 404
+    assert source.hits["/100000/a"] == 2  # ty: ignore[unresolved-attribute]
+
+
+# -- when a pass is made
+
+
+def test_a_pass_is_made_when_the_directory_is_first_asked_for_and_not_again_until_it_has_grown(
+    tmp_path: Path,
+) -> None:
+    """A pass is made when the directory is first asked for and not again until it has grown."""
+    root = tmp_path / "fsspec"
+    limit = 100 * 1024**2
+    assert cache_eviction.pass_is_due(root, limit, now=100.0)
+    cache_eviction._accounts[root].running = False  # noqa: SLF001
+    # not while a pass is going on, and not before the files have grown
+    assert not cache_eviction.pass_is_due(root, limit, now=101.0)
+    cache_eviction._accounts[root].running = False  # noqa: SLF001
+    assert not cache_eviction.pass_is_due(root, limit, now=200.0)
+    cache_eviction.note_written(root, limit // 10 - 1)
+    assert not cache_eviction.pass_is_due(root, limit, now=200.0)
+    cache_eviction.note_written(root, 1)
+    # a tenth of the limit, but not twice within ten seconds
+    assert not cache_eviction.pass_is_due(root, limit, now=105.0)
+    assert cache_eviction.pass_is_due(root, limit, now=200.0)
+    cache_eviction._accounts[root].running = False  # noqa: SLF001
+    # and once an hour whatever was written
+    assert not cache_eviction.pass_is_due(root, limit, now=3000.0)
+    assert cache_eviction.pass_is_due(root, limit, now=200.0 + cache_eviction.PASS_INTERVAL_SECONDS)
+
+
+def test_a_download_makes_the_pass_that_is_due_and_a_directory_without_a_limit_makes_none(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A download makes the pass that is due and a directory without a limit makes none."""
+    monkeypatch.setattr(cache_eviction, "MIN_GROWTH_BYTES", 1)
+    monkeypatch.setattr(cache_eviction, "MIN_PASS_SECONDS", 0.0)
+    monkeypatch.setattr(cache_eviction, "YOUNG_SECONDS", 0.0)
+    passes: list[int] = []
+    real = cache_eviction.evict
+
+    def counting(root: Path, limit: int) -> int:
+        passes.append(limit)
+        return real(root, limit)
+
+    monkeypatch.setattr(cache_eviction, "evict", counting)
+
+    for index in range(3):
+        _fetch(source, tmp_path, f"free{index}")
+    assert passes == []
+
+    limits.register(tmp_path, cache_max_bytes=250_000)
+    for index in range(6):
+        _fetch(source, tmp_path, f"held{index}")
+    storage = _storage(tmp_path)
+
+    assert passes
+    # held to the limit by the downloads alone: at most what one file adds past the last pass
+    assert sum(path.stat().st_size for path in storage.iterdir()) <= 250_000 + 2 * SIZE
+
+
+def test_a_pass_that_fails_is_no_failure_of_the_download(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pass that fails is no failure of the download."""
+    limits.register(tmp_path, cache_max_bytes=10)
+
+    def broken(root: Path, limit: int) -> int:
+        raise RuntimeError(root, limit)
+
+    monkeypatch.setattr(cache_eviction, "evict", broken)
+
+    _fetch(source, tmp_path, "a")
+    assert cache_eviction._accounts[_storage(tmp_path).parent].running is False  # noqa: SLF001
+
+
+# -- a file larger than the limit
+
+
+def test_a_file_larger_than_the_limit_is_kept_while_it_is_young_and_taken_after_and_said_once(
+    source: ThreadingHTTPServer, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A file larger than the limit is kept while it is young and taken after and said once."""
+    limits.register(tmp_path, cache_max_bytes=SIZE // 2)
+    with caplog.at_level(logging.WARNING, logger="wetterdienst.util.cache_eviction"):
+        _fetch(source, tmp_path, "big")
+        again = download_file(_url(source, "big"), tmp_path, TTL)
+        # young: still the cache's, not fetched in a loop
+        assert again.from_cache
+        assert source.hits["/100000/big"] == 1  # ty: ignore[unresolved-attribute]
+        storage = _storage(tmp_path)
+        _age(_blob_of(storage, _url(source, "big")), HOUR)
+
+        _evict(tmp_path, SIZE // 2)
+        _evict(tmp_path, SIZE // 2)
+    assert _blobs(storage) == set()
+    assert len([record for record in caplog.records if "WD_CACHE_MAX_BYTES" in record.getMessage()]) == 1
+    # each use of it after that is one fetch, and no more
+    _fetch(source, tmp_path, "big")
+    assert source.hits["/100000/big"] == 2  # ty: ignore[unresolved-attribute]
+
+
+# -- several processes on one directory
+
+
+def _run(script: str, *arguments: object) -> subprocess.Popen[str]:
+    return subprocess.Popen(  # noqa: S603
+        [sys.executable, "-I", "-c", textwrap.dedent(script), *map(str, arguments)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+_DOWNLOADER = """
+    import sys
+    from pathlib import Path
+    from wetterdienst.metadata.cache import CacheExpiry
+    from wetterdienst.util import cache_eviction, limits
+    from wetterdienst.util.network import download_file
+    cache, base, first, count, size, limit = sys.argv[1:7]
+    cache_eviction.MIN_GROWTH_BYTES = 1
+    cache_eviction.MIN_PASS_SECONDS = 0.0
+    cache_eviction.YOUNG_SECONDS = 0.0
+    limits.register(Path(cache), cache_max_bytes=int(limit))
+    wrong = 0
+    for index in range(int(first), int(first) + int(count)):
+        name = f"f{index % 12}"
+        file = download_file(f"{base}/{size}/{name}", Path(cache), CacheExpiry.ONE_HOUR, attempts=1)
+        body = (name.encode() * (int(size) // len(name) + 1))[: int(size)]
+        if file.status != 200 or file.content.getvalue() != body:
+            wrong += 1
+    print(wrong)
+"""
+
+
+def test_two_processes_that_fetch_and_take_files_on_one_directory_are_never_answered_wrongly(
+    source: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """Each takes what it can of the files the other reads: twelve files, room for four, a pass on every download."""
+    base = f"http://127.0.0.1:{source.server_port}"
+    limit = 4 * 20_000
+    workers = [_run(_DOWNLOADER, tmp_path, base, 100 * number, 60, 20_000, limit) for number in range(2)]
+    outcomes = [(worker.communicate(timeout=300), worker.returncode) for worker in workers]
+
+    for (out, err), code in outcomes:
+        assert (code, out.strip()) == (0, "0"), err
+    storage = _storage(tmp_path)
+    assert isinstance(_rows(storage), dict)
+    left = sum(path.stat().st_size for path in storage.iterdir() if path.is_file())
+    assert left <= limit + 2 * 20_000
+
+
+def test_a_directory_another_process_holds_is_left_to_the_next_pass(
+    source: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """A directory another process holds is left to the next pass."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    _age(blob, HOUR)
+    holder = _run(
+        """
+        import sys
+        from pathlib import Path
+        from wetterdienst.util.network import _lock_file_of
+        from filelock import FileLock
+        with FileLock(str(_lock_file_of(Path(sys.argv[1]))), thread_local=False):
+            print("held", flush=True)
+            sys.stdin.readline()
+        """,
+        storage,
+    )
+    try:
+        assert holder.stdout.readline().strip() == "held"  # ty: ignore[possibly-unbound-attribute]
+        assert _evict(tmp_path, limit=10) == 0
+        assert blob.exists()
+    finally:
+        holder.communicate("\n", timeout=30)
+
+    assert _evict(tmp_path, limit=10) > 0
+    assert not blob.exists()
+
+
+# -- a disk that is full
+
+
+def test_a_volume_that_cannot_take_the_metadata_file_still_gives_room(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file is written whole beside the old one, which a full volume refuses: the blobs go all the same."""
+    import errno  # noqa: PLC0415
+
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    _age(blob, HOUR)
+
+    def full(_self: object, _metadata: dict, _fn: str) -> None:
+        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+
+    monkeypatch.setattr(network._OneWriteCacheMetadata, "_save", full)  # noqa: SLF001
+
+    assert _evict(tmp_path, limit=10) > 0
+    assert not blob.exists()
+    # the row that names nothing is a copy that is not held: it is fetched again
+    monkeypatch.undo()
+    _fetch(source, tmp_path, "a")
+
+
+def test_a_listing_that_cannot_be_kept_is_told_once_and_the_request_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A listing that cannot be kept is told once and the request goes on."""
+
+    def full(_self: object, _key: str, _value: list[dict], _expire: float | None) -> None:
+        message = "database or disk is full"
+        raise sqlite3.OperationalError(message)
+
+    monkeypatch.setattr(ListingStore, "set", full)
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path)
+
+    with caplog.at_level(logging.DEBUG, logger="wetterdienst.util.network"):
+        cache["http://example.invalid/a/"] = [{"name": "http://example.invalid/a/b", "type": "file", "size": 1}]
+        cache["http://example.invalid/c/"] = [{"name": "http://example.invalid/c/d", "type": "file", "size": 1}]
+
+    warnings = [
+        record for record in caplog.records if record.levelno == logging.WARNING and "listing" in record.message
+    ]
+    assert len(warnings) == 1
+    assert "disk is full" in warnings[0].getMessage()
+    assert "http://example.invalid/a/" not in cache
+
+
+def test_a_listing_error_that_is_no_volume_is_still_raised(tmp_path: Path) -> None:
+    """What a caller got wrong is not hidden with what a disk got wrong."""
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path)
+    with pytest.raises(TypeError):
+        cache[1] = [{"name": "x"}]  # ty: ignore[invalid-assignment]

@@ -63,10 +63,11 @@ from fsspec.utils import atomic_write, isfilelike
 
 from wetterdienst.exceptions import CredentialRejectedError, DownloadError, NoInternetError, ProviderRateLimitError
 from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.util import cache_eviction
 from wetterdienst.util.cancellation import check as check_cancelled
 from wetterdienst.util.cancellation import current as current_cancellation
 from wetterdienst.util.datetime import parse_http_date
-from wetterdienst.util.limits import DEFAULT_MAX_DOWNLOAD_BYTES, download_ceiling
+from wetterdienst.util.limits import DEFAULT_MAX_DOWNLOAD_BYTES, cache_limit, download_ceiling
 from wetterdienst.util.listing_cache import (
     STORE_FILENAME,
     ListingStore,
@@ -1160,7 +1161,12 @@ class FileDirCache(MutableMapping):
             # the next call for the whole `cache_expiry` (12 hours for the metadata), across restarts. What an empty
             # directory costs is one request
             return
-        store.set(key, value, self.listings_expiry_time)
+        try:
+            store.set(key, value, self.listings_expiry_time)
+        except (sqlite3.OperationalError, OSError) as error:
+            # a volume that is full (or over its quota), a store that stays locked or cannot be written to: the listing
+            # is the request's answer all the same, and the next one asks the server again (GH-4904)
+            _note_listing_not_stored(self.cache_location, error)
 
     def __delitem__(self, key: str) -> None:
         """Remove item from cache."""
@@ -1999,6 +2005,25 @@ def _read_sidecar(blob: Path) -> dt.datetime | None:
     return value.astimezone(dt.UTC) if value is not None and value.tzinfo is not None else None
 
 
+#: How often a read touches the date kept beside a blob (seconds), to say the blob was used (`_note_use`)
+_USE_NOTE_SECONDS = 60.0
+
+
+def _note_use(blob: Path) -> None:
+    """Say that a cached blob was read, by touching the date kept beside it, at most once a minute (GH-4904).
+
+    That is what a cache that is held to a size (`util/cache_eviction.py`) goes by to keep what is read: the blob's own
+    times are no use, its modification time is what the date is bound to (`_write_sidecar`) and the access time is not
+    kept by every file system. The date's file is replaced whole with the blob, so its modification time is never older
+    than the blob's, and a blob that has none is as old as its fetch. One `stat` of a hit and a touch once in a while;
+    never raises, and a volume that cannot be written to has nothing to say.
+    """
+    sidecar = _sidecar_of(blob)
+    with contextlib.suppress(OSError):
+        if time.time() - sidecar.stat().st_mtime > _USE_NOTE_SECONDS:
+            os.utime(sidecar)
+
+
 def _drop_orphaned_sidecars(directory: Path) -> None:
     """Remove the sidecars whose blob is gone, which is what the sweep of an expired entry leaves of them."""
     try:
@@ -2146,6 +2171,32 @@ def _warn_damaged_metadata(fn: str, error: Exception) -> None:
         f"The cache metadata {fn} cannot be read ({type(error).__name__}: {error}) and is taken as empty: the files "
         "cached under it are fetched again, and the next save replaces it"
     )
+
+
+#: The listings stores whose write failed and have been told about, and when (`time.monotonic()`)
+_listing_not_stored_told: dict[str, float] = {}
+
+
+def _note_listing_not_stored(location: Path | None, error: Exception) -> None:
+    """Say once for each listings store that a listing could not be written to it and goes without (GH-4904).
+
+    The write of the store is the only one of the cache that a full disk used to fail the request with
+    (`sqlite3.OperationalError`, a 500), where the blobs and the metadata file are answered from the server
+    (`_note_cache_unwritable`). Said again after `_TELL_AGAIN_SECONDS`, at debug in between.
+    """
+    key = str(location)
+    with _cache_dir_lock:
+        told = _listing_not_stored_told.get(key)
+        first = told is None or time.monotonic() - told >= _TELL_AGAIN_SECONDS
+        if first:
+            _listing_not_stored_told[key] = time.monotonic()
+    if first:
+        log.warning(
+            f"A directory listing could not be kept in {location} ({type(error).__name__}: {error}): listings are "
+            "asked of the server each time until it can be written to"
+        )
+    else:
+        log.debug(f"The listings in {location} still cannot be written to: {error}")
 
 
 class _OneWriteCacheMetadata(CacheMetadata):
@@ -2411,6 +2462,10 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
         if "r" not in mode or "+" in mode:
             # writing goes through fsspec's own temporary file; wetterdienst only ever reads
             return super()._open(path, mode=mode, **kwargs)
+        # what a read of a copy that a cache held to a size has taken from it since it was found is asked again with
+        # (GH-4904): `evicted` is that second ask, which is the last
+        evicted = kwargs.pop("evicted", False)
+        asked_with = dict(kwargs)
         # the ceiling `download_file` was given, for the fetch below; the filesystem holds the default
         fetch_kwargs = {"max_bytes": kwargs.pop("max_bytes")} if "max_bytes" in kwargs else {}
         # the time (as `time.time()` has it) before which a copy is no longer the file: a copy made earlier is fetched
@@ -2438,6 +2493,7 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
             _, blob = cached
             if registry is not None:
                 _remember_last_modified(registry, path, _read_sidecar(Path(blob)))
+            _note_use(Path(blob))
         else:
             # inline rather than a helper method: this class's `__getattribute__` hands any method
             # name fsspec does not list to the wrapped filesystem, which has no such method.
@@ -2514,12 +2570,21 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
                     # hold, so that the check of the blob and the replace of its sidecar are one step against the other
                     # processes too (GH-3634), and the row and the date are published together
                     _write_sidecar(Path(blob), last_modified, written)
+                cache_eviction.note_written(directory.parent, written.st_size)
             finally:
                 # best effort: an unlink that fails must not replace the bytes in hand or the error
                 # the download met, which is what the caller's status and retry go by
                 with contextlib.suppress(OSError):
                     Path(temp).unlink(missing_ok=True)
-        return _open_blob(Path(blob), mode)
+        try:
+            return _open_blob(Path(blob), mode)
+        except FileNotFoundError:
+            # a cache that is held to a size (GH-4904) has taken the copy since it was found: it is fetched again, once,
+            # and the second ask is the last, so that a copy that is gone is a 404 only where it was never there
+            if not cached or evicted:
+                raise
+            log.debug(f"{blob} was removed after it was found, fetching {path} again")
+            return self._open(path, mode, **asked_with, evicted=True)
 
 
 #: The urls this thread has read without the cache and `download_file` has not taken yet (`_took_bypass`)
@@ -2912,6 +2977,8 @@ class NetworkFilesystemManager:
         filesystem = cls._get_filesystems()[key]
         if isinstance(filesystem, _LockedWholeFileCacheFileSystem):
             _sweep_when_due(filesystem)
+            if limit := cache_limit(cache_dir):
+                cache_eviction.evict_when_due(Path(filesystem.storage[-1]).parent, limit)
         return filesystem
 
 
@@ -3764,6 +3831,7 @@ def read_cached_copy(
             return None
         with _open_blob(Path(held[1]), "rb") as blob:
             payload = blob.read()
+        _note_use(Path(held[1]))
     except Exception:  # noqa: BLE001 -- best effort: a copy not read is a download made
         log.debug("Could not read the cached copy of %s", _without_url_secrets(url), exc_info=False)
         return None
