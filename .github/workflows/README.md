@@ -111,7 +111,8 @@ It starts with `uv lock --check` (GH-4906), the one place that fails where `uv.l
 passes. It is a step of this job, which runs on every change of either file, and not `UV_LOCKED` in the `env` of every
 workflow, because `Minimum dependency versions` resolves again on purpose (`UV_RESOLUTION: lowest-direct`, which a locked
 sync refuses), and because the steps that hold the provider keys run after a `uv sync` that has already settled the
-lock (the keys are on the test steps alone, see "Credentials"), so they resolve nothing. The image's `uv sync --frozen` reads the lock as it is.
+lock (the keys are on the test steps alone, see "Credentials"), so they resolve nothing, bar the `always()` step of
+`coverage.yml` that runs after a failed install (GH-4949). The image's `uv sync --frozen` reads the lock as it is.
 
 ## Docs CI
 
@@ -164,11 +165,13 @@ publish workflow, runs only then. The jobs of the backend workflow (`build_and_t
 
 A re-run takes the workflow file of the commit of the tag, not of `main`, and so does a manual run on a tag: the
 gate protects the releases cut after GH-4905 (the first backend and the first app release that follow it), and a
-manual run on an older tag still runs the file that tag carries.
+manual run on an older tag still runs the file that tag carries. Nor does it help against a full re-run: "Re-run all
+jobs" of the run of an old release is still a push of its tag and republishes it, moves `latest` back and redeploys, so
+re-run only the failed jobs, and only of the newest release.
 
 The BuildKit layer cache of the Actions cache is read and written on pull requests and branches and never on a tag
-(`no-cache`, no `cache-from`, no `cache-to`): a job on `main` can write to it, and a release image is built from the
-pinned base image and the lock files alone, as the wheel of `release.yml` is. A tag reads the caches of the default
+(`no-cache`, no `cache-from`, no `cache-to`): a job on `main` can write to it, and a release image takes no layer from
+it, as the wheel of `release.yml` does not. A tag reads the caches of the default
 branch and its own only, and the default branch holds none of them (checked on 2026-12-21 with `gh cache list`), so the
 release builds were cold before as well, except for the backend's amd64 job, which found the layers its own
 `build_and_test` had written a few minutes earlier. That job now takes the 4.5 to 7 minutes of a cold build (1 to 1.5

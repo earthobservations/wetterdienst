@@ -267,8 +267,8 @@ not taken (`exclude-newer`). A pull request that changes `pyproject.toml` or `uv
 match the manifest (`uv lock --check` in `vulnerable.yml`; the other jobs run `uv sync`, which resolves a stale lock
 again on the runner). What the lock does not pin: the build requirements of the packages the Docker image compiles
 (h5py, numcodecs and pyyaml have no wheel for its Python yet), which `build-constraint-dependencies` of
-`pyproject.toml` fixes to a version each, without hashes, and the Debian packages the image installs with `apt-get`
-(its compiler, the HDF5 and ecCodes libraries), which are the base image's release at the build, not a version of ours;
+`pyproject.toml` fixes to a version each, without hashes and out of reach of `uv audit` and Dependabot, and the Debian packages the image installs with `apt-get`
+(its compiler, the HDF5 and ecCodes libraries; the app image's `curl`), which are the base image's release at the build, not a version of ours;
 the base images, `uv` and the SBOM scanner are pinned by digest. `uv audit`
 runs when the lock changes and weekly (`vulnerable.yml`), `dependency-review.yml` on pull requests, CodeQL and zizmor on
 code and workflows (zizmor with its online audits, also weekly: an advisory against a pinned action, a pin that is

@@ -627,11 +627,14 @@ omit = [
 # off the whole set again, build the stage with the pins taken out and read the lines `Installing build requirements:` of
 # `uv sync -v --frozen --no-install-project --extra ...` (the first RUN of the build stage). A requirement that a new release
 # adds is not noticed by anything: look at that list when h5py, numcodecs or pyyaml gets a new major or minor release.
+# `uv audit` reads the lock, so it does not see the pins that are no package of it (all but numpy and packaging): an
+# advisory against a build tool is for whoever reads the releases of these twelve. numpy has two pins as in the lock, 2.5.5 needs Python 3.12.
 # When all three have wheels for the Python of the image, nothing is built and this table can go.
 build-constraint-dependencies = [
     "setuptools==84.2.1",
     "cython==3.3.2",
-    "numpy==2.5.5",
+    "numpy==2.5.5 ; python_full_version >= '3.12'",
+    "numpy==2.4.6 ; python_full_version < '3.12'",
     "packaging==26.4",
     "pkgconfig==1.6.0",
     "meson==1.12.1",

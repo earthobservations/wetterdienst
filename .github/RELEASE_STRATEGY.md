@@ -20,7 +20,7 @@ This repository uses a **monorepo structure** with separate release workflows fo
   - `.github/workflows/app-release.yml` - Creates GitHub Release artifact
   - `.github/workflows/docker-publish-app.yml` - Publishes Docker image to GHCR
 - **Docker image**: `ghcr.io/earthobservations/wetterdienst-app:0.28.0`
-- **Deployment**: Coolify, on the release tag (`docker_app_deploy` of `docker-publish-app.yml` calls the Coolify deploy hook once the image is pushed)
+- **Deployment**: Coolify, on the release tag (`docker_app_deploy` of `docker-publish-app.yml` calls the Coolify deploy hook once the image is pushed and attested)
 - **Command**: `gh release create app-v0.28.0 --title "App v0.28.0" --notes "..."`
 
 > Releases up to and including 0.12.1 originally used the `frontend-` tag prefix and the
@@ -59,7 +59,7 @@ this repository does not hold as files (GH-3344):
 | Tag ruleset on `refs/tags/v*` and `refs/tags/app-v*` | creating, updating and deleting are restricted to the bypass team of the `default` branch ruleset | a tag by anyone with write access, and a tag moved to another commit |
 | Environment `pypi` | deployment tag pattern `v*` | the `publish` job of `release.yml` (the only job with `id-token: write`) running from a branch or an `app-v*` tag |
 | PyPI trusted publisher | bound to the environment `pypi` | a workflow run that does not name that environment publishing to PyPI |
-| Environment `production` | deployment tag patterns `v*` and `app-v*`, holding `COOLIFY_API_TOKEN`, `COOLIFY_BACKEND_UUID` and `COOLIFY_APP_UUID` | the two `deploy` jobs of `docker-publish*.yml` running from a branch, and a workflow that does not name the environment reading the Coolify secrets. A manual run on a release tag passes the pattern; what stops it is the `if: github.event_name == 'push'` of every job that publishes (see "Deployment") |
+| Environment `production` | deployment tag patterns `v*` and `app-v*`, holding `COOLIFY_API_TOKEN`, `COOLIFY_BACKEND_UUID` and `COOLIFY_APP_UUID` | the two `deploy` jobs of `docker-publish*.yml` running from a branch, and a workflow that does not name the environment reading the Coolify secrets. A manual run on a release tag passes the pattern; what stops it is the `if: github.event_name == 'push'` of every job that publishes, in the workflow file of a tag cut after GH-4905 (see "Deployment") |
 
 `gh release create vX.Y.Z --target <sha>` creates the tag under the account that runs it, so that account
 has to be in the bypass team. Neither release workflow creates a tag: `app-release.yml` only uploads a
@@ -409,7 +409,7 @@ Decided on 2026-11-08 and recorded on #2625 and #3137.
 
 The hosted instance (`https://wetterdienst.eobs.org`) runs on one self-hosted Coolify. Nothing deploys from `main`: a
 release tag does. The `deploy` job of `docker-publish.yml` (backend, `v*`) and the `docker_app_deploy` job of
-`docker-publish-app.yml` (app, `app-v*`) call Coolify's deploy hook after the image is pushed, in the environment
+`docker-publish-app.yml` (app, `app-v*`) call Coolify's deploy hook after the image is pushed and attested, in the environment
 `production` that holds the Coolify secrets and accepts only those tag patterns (see "Who can release"). So the
 app is deployed by pushing its tag, and a backend and an app released as a pair are deployed by their two tags. The
 app's container health check asks `/robots.txt`, not `/` (see `docs/web-app/run-your-own.md`).
@@ -417,15 +417,18 @@ app's container health check asks `/robots.txt`, not `/` (see `docs/web-app/run-
 What a run of the image workflows does depends on its event (`.github/workflows/README.md`, "Docker images", has the
 table): only the **push of a release tag** builds the two platforms, pushes, tags, signs and deploys. A pull request,
 and a manual run (`workflow_dispatch`) on a branch or on a tag, only build and smoke-test the image, so a manual run on
-an old release cannot republish it, move `latest` back to it or redeploy it (GH-4905). The condition is in the workflow
-file of the tag the run is on: a manual run on a tag cut before that change still runs the older file, which has no
-such condition. The release builds use no shared build cache (`no-cache`), as the wheel build does not.
+a release cut after GH-4905 cannot be republished by it, nor `latest` moved back to it, nor it redeployed. The condition
+is in the workflow file of the tag the run is on: a manual run on a tag cut before that change still runs the older
+file, which has no such condition, and nothing but a setting of the repository (a required reviewer on `production`,
+which every release would then wait for) closes that. Never "Re-run all jobs" of the run of an old release either: it
+is still a push of its tag and republishes it; re-run the failed jobs only, and only of the newest release. The release builds use no shared build cache (`no-cache`), as the wheel build does not.
 
-**The `deploy` job waits for the attestation.** The live site runs an image whose provenance is signed, or none. The
-price is that a failure of the attestation holds the release back for any reason, one that has nothing to do with the
+**The `deploy` job waits for the attestation.** The deploy hook is not called for an image whose provenance was not signed.
+The price is that a failure of the attestation holds the release back for any reason, one that has nothing to do with the
 image included (Sigstore or the GitHub attestations API down, a token that could not be minted): the images are pushed
-and tagged by then, `deploy` is skipped, and the site keeps running the previous release. Run the failed job again, which
-runs `deploy` after it:
+and tagged by then (`docker pull` of `:latest` already gets the new one), `deploy` is skipped, and the site keeps running
+the previous release. Do not redeploy by hand in Coolify meanwhile: if it pulls a moving tag it would take the unattested
+image. Run the failed job again, which runs `deploy` after it:
 
 ```bash
 gh run list --workflow docker-publish.yml --limit 3     # or docker-publish-app.yml; take the run of the tag

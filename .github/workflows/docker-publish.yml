@@ -179,7 +179,7 @@ jobs:
           file: docker/Dockerfile
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
-          # a release image is built from nothing but the pinned base image and the lock: no layer from the shared
+          # a release image takes no layer from the shared
           # build cache (see `build_and_test`). This job runs on a tag push only, so it never reads or writes it
           no-cache: true
           outputs: type=image,name=${{ env.REGISTRY_IMAGE }},push-by-digest=true,name-canonical=true,push=true
@@ -230,7 +230,7 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY_IMAGE }}
-          # `latest` follows the newest stable release: `auto` adds it for a tag that is a release version
+          # `latest` follows the last stable release tag that was built: `auto` adds it for a tag that is a release version
           # and not for a pre-release, which is what the action did before this line said so
           flavor: |
             latest=auto
@@ -306,10 +306,11 @@ jobs:
           create-storage-record: false
 
   # Holds the Coolify secrets and nothing else: no checkout, no registry login, no token. It waits for the
-  # attestation (which waits for the manifest list): the live site runs an image whose provenance is signed. When
+  # attestation (which waits for the manifest list): the deploy hook is not called for an image whose provenance was not
+  # signed. The tags have moved by then (`merge`), so only the hook is held back. When
   # the attestation fails for a reason that is not the image's (Sigstore or the attestations API down), this job is
   # skipped and the release is not deployed: run the failed job again (`gh run rerun <id> --failed`), which runs
-  # this one after it. A tag push only: the environment `production` accepts a dispatch on a release tag, so the
+  # this one after it, and do not redeploy by hand in Coolify before that. A tag push only: the environment `production` accepts a dispatch on a release tag, so the
   # condition here is what stops a manual run on an old release from deploying it.
   deploy:
     needs: [ merge, attest ]
