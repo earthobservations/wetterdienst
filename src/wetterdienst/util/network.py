@@ -2693,9 +2693,10 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
         try:
             return _open_blob(Path(blob), mode)
         except FileNotFoundError:
-            # a cache that is held to a size (GH-4904) has taken the copy since it was found: it is fetched again, once,
-            # and the second ask is the last, so that a copy that is gone is a 404 only where it was never there
-            if not cached or evicted:
+            # a cache that is held to a size (GH-4904) has taken the copy since it was found or fetched (a pass that
+            # checked it before it was replaced, where this process did not get the lock file): it is fetched again,
+            # once, and the second ask is the last. The 404 of the server is no error of this block (`get_file`)
+            if evicted:
                 raise
             log.debug(f"{blob} was removed after it was found, fetching {path} again")
             return self._open(path, mode, **asked_with, evicted=True)

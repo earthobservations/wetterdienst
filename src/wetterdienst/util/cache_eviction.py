@@ -25,10 +25,12 @@ made, between the batches. It is due the first time a process asks for the direc
 the bytes this process has fetched since the last pass reach a tenth of the limit (at least `MIN_GROWTH_BYTES`, and at
 most one pass in `MIN_PASS_SECONDS`), where a write failed for want of room (`pass_wanted`), when a cache directory has
 no room for the filesystem of a process that starts on a full disk (`evict_when_asked`), and an hour after the last
-pass. So the cache overshoots its limit by no more than a tenth of it, what the other processes sharing the directory
-add in that time, and what was young or in a directory another process held at the last pass: that stays, if less than a
-tenth of the limit is fetched meanwhile, until the pass of the hour. A pass takes no lock but for the directory it
-removes from, one at a time and only tried (`wait=0`): a directory another process holds is left to the next pass.
+pass. So the cache overshoots its limit by about a tenth of it (at least `MIN_GROWTH_BYTES`, and a pass is at least
+`MIN_PASS_SECONDS` after the last), what the other processes sharing the directory add in that time, and what was young
+or in a directory another process held at the last pass: that stays, if less than a tenth of the limit is fetched
+meanwhile, until the pass of the hour. A pass takes no lock but for the directory it removes from, one at a time and
+only tried (`wait=0`: a wait that ran out would mark the directory as held for a minute): a directory another process
+holds is left to the next pass, and a pass that has removed a batch tries again for a second.
 
 **A file larger than the limit** is kept while it is young, so that the request that fetched it can read it again, and
 goes with the next pass after that: the cache then holds nothing of it, and each use fetches it again. That is a
@@ -75,6 +77,9 @@ REMOVAL_BATCH = 500
 
 #: How long a pass waits, with no lock held, between two batches: more than a process that polls for the lock pauses
 PAUSE_BETWEEN_BATCHES_SECONDS = 0.02
+
+#: How long a pass that was started tries again for the lock of a directory that another process took between batches
+RETRY_FOR_SECONDS = 1.0
 
 #: How often the limit that a file is larger than is said (seconds)
 _TELL_AGAIN_SECONDS = 3600.0
@@ -281,18 +286,19 @@ def _say_if_a_file_is_larger(root: Path, limit: int, blobs: list[_Blob]) -> None
 def _unchanged_and_unused(directory: Path, group: list[_Blob]) -> list[_Blob]:
     """Name the blobs of a group that are the files that were scanned and have not been used since."""
     moment = time.time() - YOUNG_SECONDS
-    still: list[_Blob] = []
-    for blob in group:
-        try:
-            status = (directory / blob.name).stat()
-        except OSError:
-            continue
-        sidecar = None
-        with contextlib.suppress(OSError):
-            sidecar = (directory / (blob.name + _SIDECAR_SUFFIX)).stat()
-        if status.st_mtime_ns == blob.mtime_ns and _last_used(status, sidecar) <= moment:
-            still.append(blob)
-    return still
+    return [blob for blob in group if _is_unchanged_and_unused(directory, blob, moment)]
+
+
+def _is_unchanged_and_unused(directory: Path, blob: _Blob, moment: float) -> bool:
+    """Say whether the blob is the file that was scanned and was not used after `moment`."""
+    try:
+        status = (directory / blob.name).stat()
+    except OSError:
+        return False
+    sidecar = None
+    with contextlib.suppress(OSError):
+        sidecar = (directory / (blob.name + _SIDECAR_SUFFIX)).stat()
+    return status.st_mtime_ns == blob.mtime_ns and _last_used(status, sidecar) <= moment
 
 
 def _drop_rows(directory: Path, names: set[str]) -> bool:
@@ -332,18 +338,26 @@ def _remove(directory: Path, group: list[_Blob]) -> int:
     """
     freed = 0
     for start in range(0, len(group), REMOVAL_BATCH):
-        if start:
-            # a process that waits for the lock file polls every few milliseconds and would miss it if it were let go
-            # and taken again at once: it gets the pause, and this pass, which was started, a second to get it back
+        batch = group[start : start + REMOVAL_BATCH]
+        removed = _remove_batch(directory, batch)
+        if removed is None and start:
+            # this pass was started, so the lock is tried again for a second, with a pause and no lock held between the
+            # tries: a process that waits for the lock file polls every few milliseconds and would miss it if it were
+            # let go and taken again at once. A `wait` of the lock itself is not used: a wait that runs out marks the
+            # directory as one that is held for a minute, which is for a holder that is stuck
+            deadline = time.monotonic() + RETRY_FOR_SECONDS
+            while removed is None and time.monotonic() < deadline:
+                time.sleep(PAUSE_BETWEEN_BATCHES_SECONDS)
+                removed = _remove_batch(directory, batch)
+        elif start:
             time.sleep(PAUSE_BETWEEN_BATCHES_SECONDS)
-        removed = _remove_batch(directory, group[start : start + REMOVAL_BATCH], wait=1.0 if start else 0)
         if removed is None:
             break
         freed += removed
     return freed
 
 
-def _remove_batch(directory: Path, group: list[_Blob], *, wait: float = 0) -> int | None:
+def _remove_batch(directory: Path, group: list[_Blob]) -> int | None:
     """Remove blobs of one directory, their rows first, under the lock the processes sharing it take turns on.
 
     The lock is only tried: a directory that another process holds is left to the next pass (None). A blob is left that
@@ -354,14 +368,19 @@ def _remove_batch(directory: Path, group: list[_Blob], *, wait: float = 0) -> in
     from wetterdienst.util.network import _locked_across_processes  # noqa: PLC0415
 
     freed = 0
-    with _locked_across_processes(directory, otherwise="its files are left to the next pass", wait=wait) as free:
+    with _locked_across_processes(directory, otherwise="its files are left to the next pass", wait=0) as free:
         if not free:
             return None
         still = _unchanged_and_unused(directory, group)
         # the rows first: a reader that finds a row and no blob reads it as a copy that is not held
         if not still or not _drop_rows(directory, {blob.name for blob in still}):
             return 0
+        moment = time.time() - YOUNG_SECONDS
         for blob in still:
+            # looked at again, for the rows took time to write: a process that did not get the lock file (it was
+            # contended, or the file system has none) may have fetched the file again and replaced it since
+            if not _is_unchanged_and_unused(directory, blob, moment):
+                continue
             try:
                 (directory / blob.name).unlink()
             except OSError:

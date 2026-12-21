@@ -695,7 +695,7 @@ def test_a_store_that_cannot_be_read_for_want_of_room_is_a_listing_that_is_not_h
 def test_a_store_that_cannot_be_opened_for_want_of_room_is_no_store(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The stand-in directory is on the same full volume: no listings are kept, and none fail."""
+    """No room for a database: no listings are kept for a minute, and no request fails."""
     monkeypatch.setattr(network, "ListingStore", _full())
     with caplog.at_level(logging.WARNING, logger="wetterdienst.util.network"):
         cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "cache")
@@ -1006,6 +1006,7 @@ def test_a_removal_that_finds_the_directory_held_leaves_the_rest_to_the_next_pas
     for blob in _blobs(storage):
         _age(storage / blob, HOUR)
     monkeypatch.setattr(cache_eviction, "REMOVAL_BATCH", 2)
+    monkeypatch.setattr(cache_eviction, "RETRY_FOR_SECONDS", 0.05)
     calls: list[int] = []
     real = cache_eviction._remove_batch  # noqa: SLF001
 
@@ -1016,8 +1017,10 @@ def test_a_removal_that_finds_the_directory_held_leaves_the_rest_to_the_next_pas
     monkeypatch.setattr(cache_eviction, "_remove_batch", second_is_held)
 
     assert 2 * SIZE <= _evict(tmp_path, limit=10) < 3 * SIZE
-    assert calls == [2, 2]
+    assert calls[:2] == [2, 2]
+    assert set(calls[2:]) == {2}  # the tries for a second, which the pass makes and then gives up
     assert len(_blobs(storage)) == 3
+    assert network._cache_dirs_contended_until == {}  # noqa: SLF001
 
 
 def test_the_note_of_a_listing_that_was_not_kept_does_not_wait_for_the_lock_of_the_cache_directories() -> None:
@@ -1097,3 +1100,94 @@ def test_the_pass_a_full_directory_asks_for_is_made_without_the_lock_of_the_cach
     assert download_file(_url(source, "a"), tmp_path, TTL, attempts=1).status == 200
 
     assert got == [True]
+
+
+def test_a_holder_that_takes_the_lock_between_two_batches_is_waited_for_without_marking_the_directory(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A wait that runs out marks the directory as held for a minute, which is for a holder that is stuck."""
+    for name in "abcde":
+        _fetch(source, tmp_path, name)
+    storage = _storage(tmp_path)
+    for blob in _blobs(storage):
+        _age(storage / blob, HOUR)
+    monkeypatch.setattr(cache_eviction, "REMOVAL_BATCH", 2)
+    real = cache_eviction._remove_batch  # noqa: SLF001
+    release = threading.Event()
+    holding = threading.Event()
+    calls: list[int] = []
+
+    def holder() -> None:
+        with network._locked_across_processes(storage, otherwise="", wait=None):  # noqa: SLF001
+            holding.set()
+            release.wait(10)
+
+    def with_a_holder_after_the_first(directory: Path, group: list[object]) -> int | None:
+        calls.append(len(group))
+        if len(calls) == 2:
+            threading.Thread(target=holder, daemon=True).start()
+            assert holding.wait(5)
+            threading.Timer(0.15, release.set).start()
+        return real(directory, group)  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(cache_eviction, "_remove_batch", with_a_holder_after_the_first)
+    waits: list[float | None] = []
+    locked = network._locked_across_processes  # noqa: SLF001
+
+    def noting(directory: Path, *, otherwise: str, wait: float | None = None) -> object:
+        if threading.current_thread() is threading.main_thread():
+            waits.append(wait)
+        return locked(directory, otherwise=otherwise, wait=wait)
+
+    monkeypatch.setattr(network, "_locked_across_processes", noting)
+
+    assert _evict(tmp_path, limit=10) >= 5 * SIZE
+
+    assert _blobs(storage) == set()
+    assert network._cache_dirs_contended_until == {}  # noqa: SLF001
+    assert waits
+    assert set(waits) == {0}  # a wait that ran out is what marks a directory as held
+
+
+def test_a_blob_that_was_fetched_again_while_the_rows_were_written_is_not_removed(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A process that did not get the lock file replaces the blob after the check: the unlink looks again."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    _age(blob, HOUR)
+    real = cache_eviction._drop_rows  # noqa: SLF001
+
+    def and_then_the_blob_is_replaced(directory: Path, names: set[str]) -> bool:
+        result = real(directory, names)
+        replacement = blob.with_name(blob.name + ".new")
+        replacement.write_bytes(_body(SIZE, "a"))
+        replacement.replace(blob)
+        return result
+
+    monkeypatch.setattr(cache_eviction, "_drop_rows", and_then_the_blob_is_replaced)
+
+    assert _evict(tmp_path, limit=10) == 0
+    assert blob.exists()
+
+
+def test_a_blob_that_is_gone_the_moment_it_was_fetched_is_fetched_again_and_not_a_404(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The unlink of a pass that checked the file before it was replaced: the answer is the file, not a 404."""
+    real = network._open_blob  # noqa: SLF001
+    taken: list[int] = []
+
+    def gone_once(blob: Path, mode: str) -> object:
+        if not taken:
+            taken.append(1)
+            blob.unlink()
+        return real(blob, mode)
+
+    monkeypatch.setattr(network, "_open_blob", gone_once)
+
+    file = download_file(_url(source, "a"), tmp_path, TTL, attempts=1)
+
+    assert (file.status, file.content.getvalue()) == (200, _body(SIZE, "a"))
+    assert taken == [1]

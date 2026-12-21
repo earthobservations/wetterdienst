@@ -162,6 +162,10 @@ is 0, no limit, for the library and the command line, as it was; the official Do
 `<cache_dir>/fsspec`: the downloaded files, the date kept beside each, the metadata file and the files of downloads that
 are under way. The database of directory listings (`<cache_dir>/<expiry>/`, a few megabytes) is not counted.
 
+A value in the environment counts for every `Settings` that is built after yours, as for the other settings that a server
+holds (`WD_MAX_DOWNLOAD_BYTES`): in the image, `Settings(cache_max_bytes=0)` in a script is undone by the next plain
+`Settings()`. Set the variable (`docker run -e WD_CACHE_MAX_BYTES=0`) to change the limit there.
+
 Over the limit, the files **used least recently** go first, until what is left is about 90 % of it. A file is used when
 it is downloaded and when it is read from the cache, so a file that never expires and is read every day stays, however
 long ago it was downloaded. A file that was used within about the last 5 minutes is never taken, nor the metadata file, nor a
@@ -170,10 +174,10 @@ open cannot be removed, it is left). A reader that finds a file gone the moment 
 so that it is no 404 (that download can fail as any other can).
 
 There is no background thread: the download that finds a pass due makes it, which costs it 0.1 second to look at a cache of
-10,000 files, and 0.3 second to remove a tenth of them; the other downloads wait for the removal of 500 files at a time
-at the most. A pass is due when a process asks for the cache directory for the first time (so a limit that
-was lowered takes effect at the next start), after it has downloaded a tenth of the limit since the last pass, and every
-hour, and when a write failed for want of room. So the cache can pass its limit by about a tenth of it, what other
+10,000 files, and 0.3 second to remove a tenth of them; the lock of a directory is let go between batches of 500 files,
+so the other downloads wait for a batch (about a tenth of a second). A pass is due when a process asks for the cache directory for the first time (so a limit that
+was lowered takes effect at the next start), after it has downloaded a tenth of the limit (at least 8 MiB, and at most one pass in 10 seconds) since the last pass, and
+every hour, and when a write failed for want of room. So the cache can pass its limit by about a tenth of it, what other
 processes add in the meantime, and what was used within 5 minutes or sat in a directory another process held at the
 last pass, which stays until the next pass, an hour at the most. A file that is larger than the limit is kept for those
 5 minutes and then goes with the next pass,
