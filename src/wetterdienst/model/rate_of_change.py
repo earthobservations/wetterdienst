@@ -99,7 +99,7 @@ class StepRule(NamedTuple):
     unit: str
 
 
-_TEMPERATURE = ("temperature_air", "temperature_air_2m", "temperature_air_mean_2m")
+_TEMPERATURE = ("temperature_air", "temperature_air_2m", "temperature_air_mean", "temperature_air_mean_2m")
 _DEW_POINT = ("temperature_dew_point", "temperature_dew_point_2m", "temperature_dew_point_mean_2m")
 _TEMPERATURE_DAILY = (
     "temperature_air_2m",

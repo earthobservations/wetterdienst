@@ -9,6 +9,7 @@ beside each parameter are "reserved for development" and empty.
 
 from __future__ import annotations
 
+import datetime as dt
 import io
 import lzma
 import zipfile
@@ -17,10 +18,11 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.model.quality_flags import Sentinel, calm, clear_sentinels, join_quality_flags, unpivot_with_raw
+from wetterdienst.util.archive import check_zip, read_unpacked
 
 if TYPE_CHECKING:
-    import datetime as dt
     from collections.abc import Sequence
 
 #: the one value the files write for "no value"
@@ -30,8 +32,12 @@ MISSING = Sentinel("-999")
 SNOW_DEPTH_CODES = Sentinel("-1", "-2", "-3")
 
 #: the speed a wind direction is of, whose 0 beside a speed of 0 is a calm: the direction of the highest gust beside
-#: the gust, and that of the synoptic wind (and of the hourly wind, which is that reading) beside the synoptic speed
+#: the gust, and that of the synoptic wind (and, from 2020-12-01, of the hourly wind) beside the synoptic speed
 _SPEED_OF_DIRECTION = {"fxd": "fx", "fsd": "fs", "fd": "fs"}
+#: the stamp from which the hourly direction `fd` and the synoptic speed `fs` are one reading: before it `fs` and `fsd`
+#: are taken 20 minutes before the stamp and `fd` at the stamp (measured: they differ in 94 to 97 % of the hours), so a
+#: speed of 0 beside `fd` says nothing about it
+_FD_OF_THE_SPEED_FROM = dt.datetime(2020, 12, 1, tzinfo=dt.UTC)
 
 #: how the `Time` column of each resolution is written
 _TIME_FORMATS = {
@@ -164,10 +170,13 @@ def _csv_of(archive: bytes) -> bytes:
             if not members:
                 msg = "the archive holds no CSV"
                 raise UnreadableArchiveError(msg)
-            if members[0].file_size > _MAX_UNPACKED:
-                msg = "the CSV of the archive is larger than any file of the repository"
-                raise UnreadableArchiveError(msg)
-            return zipped.read(members[0])
+            # stored or deflated only, and read in chunks up to the bound: the size a member claims bounds nothing
+            check_zip(zipped, url="the archive", limit=_MAX_UNPACKED)
+            with zipped.open(members[0]) as member:
+                return read_unpacked(member, url="the archive", limit=_MAX_UNPACKED)
+    except DownloadError as error:
+        msg = f"the archive is not read: {error}"
+        raise UnreadableArchiveError(msg) from error
     except (
         zipfile.BadZipFile,
         zlib.error,
@@ -237,7 +246,8 @@ def parse_values(
     # a 0 beside a speed of 0 of the same reading is a calm and no direction (GH-3222), judged on the text of the file
     for direction, speed in _SPEED_OF_DIRECTION.items():
         if direction in present and speed in wide.columns:
-            wide = clear_sentinels(wide, [direction], calm(pl.col(speed)))
+            where = pl.col("timestamp") >= _FD_OF_THE_SPEED_FROM if direction == "fd" else None
+            wide = clear_sentinels(wide, [direction], calm(pl.col(speed), where=where))
     wide = clear_sentinels(wide, [column for column in present if column not in snow_depth_codes], MISSING)
     wide = clear_sentinels(
         wide, [column for column in present if column in snow_depth_codes], MISSING, SNOW_DEPTH_CODES

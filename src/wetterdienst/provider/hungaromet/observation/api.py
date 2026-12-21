@@ -91,12 +91,13 @@ _ARCHIVE_EXPIRY = {
 }
 #: how far a window is widened on both sides where the archive is read: the core judges the series (a run of one value,
 #: a jump) before it cuts the window, so the rows it needs beside the window are read too, as many as the longest run
-#: it judges at the resolution (72 hourly pressure readings, 5 daily ones; 36 of 10 minutes); the monthly values are not
-#: judged, and their stamp is the first day of the month
+#: it judges at the resolution, in its coarsest reporting step (240 readings of 10 minutes, 120 hourly, 90 daily days of
+#: a snow depth); the monthly values are not judged, and their stamp is the first day of the month. Only the archives of
+#: the periods the window reaches are read, so a run across the turn of the year is judged on the side the window is
 _WINDOW_MARGIN = {
-    "10_minutes": dt.timedelta(days=1),
-    "hourly": dt.timedelta(days=4),
-    "daily": dt.timedelta(days=10),
+    "10_minutes": dt.timedelta(days=2),
+    "hourly": dt.timedelta(days=7),
+    "daily": dt.timedelta(days=400),
     "monthly": dt.timedelta(days=31),
 }
 #: the recent release begins on 1 January of the year; in the first quarter the year before may not yet be in the
