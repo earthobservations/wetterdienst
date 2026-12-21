@@ -140,7 +140,7 @@ examples on this page and the web app use the alias.
   "mcp_path": "/mcp/v1",
   "mcp_alias_path": "/mcp",
   "plotting": false,
-  "limits": {"max_stations": 100, "max_rows": 500000, "max_stream_rows": 10000000, "max_groups": 50000, "timeout": 60.0, "max_concurrent": 32}
+  "limits": {"max_stations": 100, "max_rows": 100000, "max_stream_rows": 10000000, "max_groups": 50000, "max_rows_in_flight": 400000, "timeout": 60.0, "max_concurrent": 8}
 }
 ```
 
@@ -1209,7 +1209,7 @@ http localhost:7890/api/radar/frame time==2026-11-19T21:10:00Z run==2026-11-19T2
 The list is `public, max-age=60` with an `ETag` (no `Cache-Control` where it carries a `radar-stale` warning, DWD's
 newest run being more than 20 minutes old). A frame asked for with its `run` is the same for as long as DWD keeps the
 run, and is `public, max-age=3600` with an `ETag`; without it, a time after the newest run is a forecast frame of the
-newest run, `public, max-age=60`. The forecast of a run is served for the newest three runs DWD lists, and a page should load its frames 4 to 6 at a time (the server holds 32 requests at once by default). Neither route is an MCP tool.
+newest run, `public, max-age=60`. The forecast of a run is served for the newest three runs DWD lists, and a page should load its frames 4 to 6 at a time (the server works on 8 requests at once by default). Neither route is an MCP tool.
 
 ### Kostra
 
@@ -1551,7 +1551,7 @@ A request with `first` or a `filter` may read up to the limit of a stream (`stre
 larger of `stream_rows` and `rows` where an answer is one body, 0 for either being no limit), whatever its format, so
 that a long record can be searched; the estimate counts rows of the frame, a wide row once. The series is read station
 by station and only the rows chosen are kept: the readings that do not match a `filter` are let go as each station is
-read. The rows it chooses are held until they are sent, so they are held to the limit of one body (`rows`, 500,000) in
+read. The rows it chooses are held until they are sent, so they are held to the limit of one body (`rows`, 100,000) in
 every format (a `filter` alone that is streamed, below, is the exception), and the refusal of a walk that holds more
 says "N rows so far", where it stopped and not at the start:
 
@@ -1973,7 +1973,7 @@ far" in its `detail`. It names the limit, its value and what the request comes t
 | `limit` | Setting | Default | What it bounds |
 | --- | --- | --- | --- |
 | `stations` | `WD_RESTAPI_MAX_STATIONS` | 100 | the stations one `values` or `history` request reads, counted per station, not per dataset read; a `rank` counts as that many, and a request with a `timestamp` counts the stations that can have data in it (see below). For `interpolate` and `summarize`, the stations with a record in the window within the widest radius of the request, which it reads outwards from the point (the radius is bounded as well, see [Interpolation](interpolation.md#rest-api)) |
-| `rows` | `WD_RESTAPI_MAX_ROWS` | 500,000 | the rows of an answer sent as one body: `json`, `geojson`, a chart, and the answer of `interpolate`, `summarize` and the listing of `stations`; also the rows a `filter` or `first` of `values` holds |
+| `rows` | `WD_RESTAPI_MAX_ROWS` | 100,000 | the rows of an answer sent as one body: `json`, `geojson`, a chart, and the answer of `interpolate`, `summarize` and the listing of `stations`; also the rows a `filter` or `first` of `values` holds |
 | `stream_rows` | `WD_RESTAPI_MAX_STREAM_ROWS` | 10,000,000 | the rows of a streamed answer, `format=ndjson` and `format=csv` of `stations` and `values`; what a `filter` or `first` of `values` reads, where it is the larger of this and `rows` |
 | `groups` | `WD_RESTAPI_MAX_GROUPS` | 50,000 | the groups of an answer of [`statistics`](#statistics) |
 | `series` | none (100) | 100 | the series (stations times parameters) of a `statistics` request, which an answer lists |
@@ -1983,7 +1983,8 @@ The host sets them with the settings of the same names (`restapi_max_stations`, 
 and `0` switches a limit off. They hold for the REST API and the MCP tools; the library and the command line have
 none. The default of 100 stations is the number `request.stations.ids` of the `metadata` block lists.
 `GET /api/version` reports the values of the instance as `limits` (`max_stations`, `max_rows`, `max_stream_rows`, `max_groups`,
-the `timeout` in seconds and `max_concurrent`), so a client can size its requests before one is refused.
+`max_rows_in_flight`, the `timeout` in seconds and `max_concurrent`), so a client can size its requests before one is
+refused. `max_rows_in_flight` is no limit of one request but the [budget of the server](#rows-in-flight).
 
 The stations are counted from the selection, which the server holds already, **per station**: a station asked for
 three datasets is one station, though three datasets are read for it. A request with a `timestamp` counts, and reads,
@@ -2284,7 +2285,7 @@ A client that read a 504 as "nothing was read" now reads a 200 first: check `met
 
 ### Concurrency
 
-A server works on a limited number of requests at once, `WD_RESTAPI_MAX_CONCURRENT` (`restapi_max_concurrent`), 32 by
+A server works on a limited number of requests at once, `WD_RESTAPI_MAX_CONCURRENT` (`restapi_max_concurrent`), 8 by
 default, `0` for no limit. A request under `/api` past it is not started but answered with a 503 problem of the
 kind `server-busy` and `Retry-After`, and a client retries it after that time. `/health`, `/ready` and the index page
 are not counted. A tool of the MCP endpoint makes its request to the API in process and is counted as one request there.
@@ -2295,6 +2296,41 @@ server, which the timeout alone does not. Only a tool call that its MCP client c
 and its thread ends with the station in hand. The default leaves the rest of the 40 threads of the pool to the routes
 that are not counted. Set it to what the host can take, and put a rate limit in front of the server; a cap is no
 protection against a client that sends requests faster than they are answered, it only keeps them from piling up.
+
+A request that waits for the rows budget (below) is not counted while it waits, so that small requests are served
+meanwhile, but no more of them wait than the cap lets work: one more is a 503 `server-busy` at once.
+
+### Rows in flight
+
+The limits above bound one request, and the cap the requests, but not what they hold together: the server builds an
+answer in memory, **about 1 KB a row** for `json`, `geojson`, `ndjson` and the answers of `interpolate` and `summarize`
+(five times the 200 bytes of a row of the JSON body) and a quarter of that for `csv`, so a dozen answers of 100,000
+rows at once are 1.2 GB and a dozen of the 500,000 rows of the former default were 3 GB, a 4 GB host's memory. The
+server keeps a **budget of rows in flight**, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` (`restapi_max_rows_in_flight`), 400,000 by
+default, `0` for none: the rows the answers being built hold, over every request.
+
+- **What a request holds** is counted from the estimate of its rows (see [Limits](#limits)), before anything is
+  downloaded: all the rows of an answer sent as one body (`values` as `json`, `geojson` or `compact`, the MCP tools,
+  `interpolate`, `summarize`), the rows of the largest station of a request read one station at a time (a stream,
+  `statistics`), and, where a `first` or a `filter` chooses rows, those of the largest station and the rows it keeps.
+  `stations`, `providers`, `coverage` and the other routes hold little and are not counted, nor is an answer of up to
+  10,000 rows, which a server holds in the dozens.
+- **A request that does not fit waits its turn**: the rows of the answers ahead of it are sent first, in the order
+  they came. It waits at most half of the [timeout](#timeout), counted from the start of the request, and then is
+  answered with the 503 problem of `server-busy` and `Retry-After` that the cap gives, with nothing downloaded. A
+  request of more rows than the whole budget is served alone, when nothing else holds rows, not refused: the limit of
+  its rows is `rows`. The wait ends when the client goes away or the request times out.
+- **The rows are the request's until it is over**: an answer, an error, a timeout (the work that goes on after a 504
+  holds its rows until it has ended), a client that left a stream or a request that was cancelled give them back.
+- **A request that waits holds a thread**, so the cap bounds the requests that wait too: as many wait as are worked on,
+  and the threads are twice the cap at most, which leaves the pool of 40 room for the routes that are not counted.
+  `/health`, `/ready` and every route outside `/api` never wait.
+
+Size it to the memory the answers may have, at 1 KB a row: `restapi_max_rows_in_flight` is the rows, the cap
+`restapi_max_concurrent` how many answers share them, `restapi_max_rows` the most one of them may have. The defaults
+(400,000 rows, 8 requests, 100,000 rows) are for a host of 4 GB: the answers hold 0.4 GB at their peak, and the
+allocator keeps about as much again after large answers. How to size the settings for another host, and what was
+measured, is in [Run your own](../web-app/run-your-own.md#sizing-the-backend).
 
 ### Allowed hosts
 
@@ -2453,7 +2489,7 @@ are these, and a kind keeps its status:
 | `urn:wetterdienst:problem:credential-rejected` | 501 | The provider rejected the credential of the server. |
 | `urn:wetterdienst:problem:not-configured` | 501 | The server is not configured to serve the request. |
 | `urn:wetterdienst:problem:upstream-failed` | 502 | The data provider failed or sent an answer the server cannot read. The request was valid; retry it. |
-| `urn:wetterdienst:problem:server-busy` | 503 | The server is working on as many requests as it allows at once (`WD_RESTAPI_MAX_CONCURRENT`). The request was not started; retry it after `Retry-After`. |
+| `urn:wetterdienst:problem:server-busy` | 503 | The server is working on as many requests as it allows at once (`WD_RESTAPI_MAX_CONCURRENT`), or the answers it is building hold as many rows as it allows (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) and this request waited for them in vain. The request was not started; retry it after `Retry-After`. |
 | `urn:wetterdienst:problem:not-ready` | 503 | The server is running but cannot serve data: its settings are invalid, or neither its cache directory nor the temporary directory can be written to. Only `GET /ready` answers it; the server still answers `/health`. `checks` names what failed. |
 | `urn:wetterdienst:problem:upstream-unreachable` | 503 | The server could not reach the data provider (no connection). The request was valid; retry it. |
 | `urn:wetterdienst:problem:upstream-quota-exhausted` | 503 | The data provider refused the request because the quota or the rate limit of the key this server uses is used up for now. The key is accepted and the request was valid; retry it after `Retry-After`. |

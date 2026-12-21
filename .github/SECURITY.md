@@ -109,11 +109,12 @@ What the server enforces itself (`docs/usage/restapi.md`, `ui/middleware.py`; `t
 - **Host and Origin.** `WD_RESTAPI_ALLOWED_HOSTS` lists the `Host` names it answers to (any other is a 400) and the
   `Origin` of an MCP request. `wetterdienst restapi` on a loopback address lists the loopback names itself, against
   DNS rebinding; any other address, and the Docker image (`0.0.0.0`), answers to every host until it is set.
-- **Limits, refused before any download:** 100 stations, 500,000 rows (10,000,000 streamed), a chart side of 8192 px
+- **Limits, refused before any download:** 100 stations, 100,000 rows (10,000,000 streamed), a chart side of 8192 px
   (`WD_RESTAPI_MAX_*`; `0` switches one off), as a 400 that says how to narrow the request. For `interpolate` and
   `summarize` the stations are those with a record in the window within the radius, which is bounded (`ui/core.py`, `tests/ui/test_geo_bounds.py`).
-- **Timeout and concurrency:** 60 s (`WD_RESTAPI_TIMEOUT`, a 504), 32 requests at once (`WD_RESTAPI_MAX_CONCURRENT`, a
-  503). A timed-out request's thread runs on but keeps its slot, so the cap bounds the threads. There is **no
+- **Timeout and concurrency:** 60 s (`WD_RESTAPI_TIMEOUT`, a 504), 8 requests at once (`WD_RESTAPI_MAX_CONCURRENT`, a
+  503) and 400,000 rows of answers being built at once (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`: a request that does not fit waits,
+  then a 503). A timed-out request's thread runs on but keeps its slot, so the cap bounds the threads. There is **no
   per-client rate limit**; that is the proxy's job (the app has one, `docs/web-app/run-your-own.md`).
 - **No charts unless switched on.** A chart is drawn by vl-convert in the server's process, one at a time, and costs it time and memory
   (about 11 s and 1.3 GB for 100,000 points), so the REST API refuses the

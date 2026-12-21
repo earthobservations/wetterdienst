@@ -16,6 +16,30 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- A budget of rows in flight, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` (`restapi_max_rows_in_flight`,
+  400,000 rows by default, 0 for none): the answers that `values`, `statistics`, `interpolate`
+  and `summarize` (and the MCP tools) are building hold at most this many rows together, over
+  every request, where only the cap on requests and the limit of one answer held before, which
+  together allowed a dozen answers at their largest at once (about 3 GB). A request that would
+  pass it waits for the others to be sent, and one that waits half of its timeout is a 503
+  `server-busy` with `Retry-After`, as one past the cap is; one larger than the whole budget is
+  served alone. An answer of up to 10,000 rows, `stations`, `/health` and the other routes do
+  not wait, nor does a request that waits count against the cap meanwhile. `GET /api/version`
+  reports `limits.max_rows_in_flight` (GH-4899)
+
+### Changed
+
+- The default limits of the REST API and the MCP tools are lowered to fit a host of 4 GB, where
+  a row of an answer takes about 1 KB while it is built: `WD_RESTAPI_MAX_ROWS` from 500,000 to
+  100,000 rows and `WD_RESTAPI_MAX_CONCURRENT` from 32 to 8. A request for more than 100,000
+  rows that was answered is now a 400 `limit-exceeded` (ask for a shorter `timestamp` window or
+  `format=ndjson` or `csv`, which stream and allow 10,000,000), and a ninth request at once is a
+  503 `server-busy`. A server with the memory sets the old values back with
+  `WD_RESTAPI_MAX_ROWS=500000` and `WD_RESTAPI_MAX_CONCURRENT=32`; the docs say how to size
+  them (GH-4899)
+
 ## [0.206.0] - 2026-12-21
 
 ### Added

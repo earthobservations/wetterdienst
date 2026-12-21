@@ -59,6 +59,41 @@ The app is released on its own, with its own [changelog](https://github.com/eart
 as a pair with the backend: run versions of the two that were released together, as an app that is older than its
 backend can fail on a request the backend has since changed.
 
+## Sizing the backend
+
+The backend holds an answer in memory while it builds it, and what a host can take is set by four settings of the
+backend (`WD_RESTAPI_*`, see [Settings](../usage/settings.md)). Measured on a local server with the answer of one
+station (446,824 rows of `daily/kl`, cached, so that the provider was asked once):
+
+| Answer | Body | Memory while it is built | Per row |
+| --- | --- | --- | --- |
+| `format=json` | 89.6 MB | 434 MB | 1,018 bytes |
+| `format=ndjson` | 83.4 MB | 404 MB | 948 bytes |
+| `format=csv` | 39.6 MB | 110 MB | 258 bytes |
+
+So **a row takes about 1 KB** (a row of the JSON body is 200 bytes), a quarter of it as `csv`. A server with no other
+bound takes, at its peak, the cap times the rows of an answer times 1 KB: the old defaults, 32 requests of 500,000
+rows, were 16 GB of rows asked for at once, and a dozen of them took about 3 GB. The defaults are for a host of 4 GB:
+
+| Setting | Default | What it bounds | At 1 KB a row |
+| --- | --- | --- | --- |
+| `WD_RESTAPI_MAX_ROWS` | 100,000 | the rows of one answer sent as one body | about 100 MB for one |
+| `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 400,000 | the rows the answers being built hold together; the others wait their turn, see [Rows in flight](../usage/restapi.md#rows-in-flight) | about 0.4 GB at the peak |
+| `WD_RESTAPI_MAX_CONCURRENT` | 8 | the requests worked on at once, and so the threads | the small answers that are not counted: at most 8 of 10,000 rows, 80 MB |
+| `WD_RESTAPI_TIMEOUT` | 60 | the seconds a request may take, and, a half of it, the wait for the budget | |
+
+To size a host, take the memory the backend may have, subtract the server itself (about 0.5 GB with the lists of
+stations in its cache) and divide the rest by 2 KB: 1 KB for a row at its peak, and about as much again for the memory
+that the allocator keeps after large answers (measured on a Mac: half of the peak stayed in the process, and a
+following round of the same load reused it, the memory did not grow; the answers' own Python objects were all freed,
+so it is not held by a reference). That is `restapi_max_rows_in_flight`, and `restapi_max_rows` a quarter of it or less,
+so that four large answers can be built together. The defaults are for a backend that has 1.3 GB, a 4 GB host that
+also runs the app and the system: a backend with 1 GB takes 250,000 rows in flight and 60,000 of one answer, one with
+4 GB 1,750,000 and 400,000. `restapi_max_concurrent` is how many requests are worked on at once: more than the
+cores that can build answers (one at a time, as the interpreter lock lets one thread work) does not make the answers
+faster, it makes more of them wait. A request that is refused for its rows is a 400 `limit-exceeded` that says what to
+narrow, and one that waited too long for the rows of others is a 503 `server-busy` with `Retry-After`.
+
 ## What the server draws
 
 The server sends the pages as finished HTML, not an empty shell: the home page, About, Methods, Glossary,

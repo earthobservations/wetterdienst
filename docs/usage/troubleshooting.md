@@ -198,7 +198,7 @@ request cannot take the server down; the answer names the limit and its value:
 | `limit` | Default | What to do |
 | --- | --- | --- |
 | `stations` | 100 stations of a `values` or `history` request | name fewer stations, a smaller `rank`, `distance` or bounding box, and ask again for the rest |
-| `rows` | 500,000 rows of an answer sent as one body, and the rows a `filter` or `first` holds | narrow the `timestamp` or the parameters. Over REST, `values` and `stations` can also use `format=ndjson` or `format=csv`, which stream; `interpolate`, `summarize` and the MCP tools cannot, and take a shorter window or fewer parameters |
+| `rows` | 100,000 rows of an answer sent as one body, and the rows a `filter` or `first` holds | narrow the `timestamp` or the parameters. Over REST, `values` and `stations` can also use `format=ndjson` or `format=csv`, which stream; `interpolate`, `summarize` and the MCP tools cannot, and take a shorter window or fewer parameters |
 | `stream_rows` | 10,000,000 rows of a streamed answer, and what a `filter` or `first` reads where it is the larger of this and `rows` | narrow it, or run the library or the CLI, which have no limit |
 
 `GET /api/version` reports the limits of an instance (`limits`), and a client can size its request before it is
@@ -207,9 +207,11 @@ downloaded what it could, so the same request again is likely to succeed. For a 
 a time) or from Python. See [Limits](restapi.md#limits) and [Timeout](restapi.md#timeout), and
 [Getting more than the limit](large-requests.md) for the ways to the data, in the order to try them.
 
-A server also works on only so many requests at once (`WD_RESTAPI_MAX_CONCURRENT`, 32 by default, `limits.max_concurrent`
-in `/api/version`): one past it is a 503 `server-busy` with `Retry-After`, and asking again after that time is
-the answer, see [Concurrency](restapi.md#concurrency).
+A server also works on only so many requests at once (`WD_RESTAPI_MAX_CONCURRENT`, 8 by default, `limits.max_concurrent`
+in `/api/version`) and holds only so many rows of answers at once (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`,
+`limits.max_rows_in_flight`): one past the cap, or a large request that waited half of the timeout for the rows of
+others, is a 503 `server-busy` with `Retry-After`, and asking again after that time is the answer, see
+[Concurrency](restapi.md#concurrency) and [Rows in flight](restapi.md#rows-in-flight).
 
 ## Other things that go wrong
 

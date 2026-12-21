@@ -7,7 +7,7 @@ kernelspec:
 # Getting more than the limit
 
 A how-to for the request that a server refuses for its size: a 400 of the kind `limit-exceeded`, which says, for
-instance, "This request would return about 614,866 rows, more than the 500,000 this server sends as one answer", or
+instance, "This request would return about 614,866 rows, more than the 100,000 this server sends as one answer", or
 "This request reads 1284 stations, more than the 100 this server allows for one request". The REST API and the MCP
 tools hold a request to [three limits](restapi.md#limits) so that one request cannot take a server down; the library
 and the command line have none. This page lists the ways to the data you want, in the order to try them, and each has
@@ -386,17 +386,20 @@ The [Python API](python-api.md#values) page has the requests.
 ## Run your own server
 
 The limits are the settings of the host, so a server of your own sets them for its users:
-`WD_RESTAPI_MAX_STATIONS`, `WD_RESTAPI_MAX_ROWS`, `WD_RESTAPI_MAX_STREAM_ROWS` and `WD_RESTAPI_TIMEOUT`, `0` for none,
+`WD_RESTAPI_MAX_STATIONS`, `WD_RESTAPI_MAX_ROWS`, `WD_RESTAPI_MAX_STREAM_ROWS`, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` and
+`WD_RESTAPI_TIMEOUT`, `0` for none,
 see the [table of the limits](restapi.md#limits) and [Settings](settings.md). The instance reports what it was started
 with at `GET /api/version`, which is where a client such as the loops above reads it.
 
 ```bash
-WD_RESTAPI_MAX_ROWS=2000000 WD_RESTAPI_MAX_STATIONS=500 WD_RESTAPI_TIMEOUT=300 wetterdienst restapi --listen 0.0.0.0:7890
+WD_RESTAPI_MAX_ROWS=2000000 WD_RESTAPI_MAX_ROWS_IN_FLIGHT=4000000 WD_RESTAPI_MAX_STATIONS=500 WD_RESTAPI_TIMEOUT=300 \
+    wetterdienst restapi --listen 0.0.0.0:7890
 ```
 
 The limits are what keeps a request from taking the server with it: an answer sent as one body is built in memory
-(a row of the long JSON is about 200 bytes, so half a million rows is about 100 MB, per request, with 32 at once by
-default), a request holds a thread until its work is done (one that timed out, until the station in hand is read: the
+(a row of the long JSON is about 200 bytes, and takes about 1 KB while it is built, so 100,000 rows are about 100 MB
+per request, with 8 requests at once and 400,000 rows of answers in all by default, see
+[Rows in flight](restapi.md#rows-in-flight)), a request holds a thread until its work is done (one that timed out, until the station in hand is read: the
 work stops at the timeout, see [Timeout](restapi.md#timeout)), and a reverse proxy in front has a timeout of its own, 60
 seconds usually, that a longer `WD_RESTAPI_TIMEOUT` does not move. A server that others reach should raise one limit
 at a time and put a gateway in front that limits each client; [Running it for others](restapi.md#running-it-for-others)
@@ -407,7 +410,7 @@ says what else to set. In a container, pass them as environment variables of the
 
 The tools of the [MCP server](mcp.md) are routes of the REST API run in process, so a tool is held to the same limits,
 and the refusal comes back to the assistant as the text of the problem: `HTTP error 400: Bad Request - This request
-would return about 614,866 rows, more than the 500,000 this server sends as one answer. ...`. A tool answers one body and
+would return about 614,866 rows, more than the 100,000 this server sends as one answer. ...`. A tool answers one body and
 does not stream. The refusal a tool gets therefore names only what works through one, a shorter `timestamp` window, fewer
 `parameters` or fewer stations, and not `format=ndjson` or `format=csv`, which the REST API advises (GH-3464). Those
 formats work through a tool, as text content of the result, but a tool is held to the `rows` limit in every format,
@@ -432,7 +435,7 @@ ask for less and to ask in slices:
   answer is the rows, and `metadata.search` says how many values were searched.
 - For a long series, a whole network or a file to keep, ask the assistant to write a script that uses the
   [library](#leave-the-server) or the loops of this page against the REST API: every row an assistant reads goes through
-  its context, which holds a small part of 500,000 rows.
+  its context, which holds a small part of 100,000 rows.
 
 ## From the app
 
