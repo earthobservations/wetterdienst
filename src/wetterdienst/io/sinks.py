@@ -19,7 +19,7 @@ import os
 import re
 import string
 import threading
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from copy import copy
 from pathlib import Path
@@ -454,7 +454,7 @@ _duckdb_lock = threading.Lock()
 
 
 @contextmanager
-def _duckdb_connection(duckdb: ModuleType, database: str) -> Iterator[DuckDBPyConnection]:
+def _duckdb_connection(duckdb: ModuleType, database: str) -> Generator[DuckDBPyConnection]:
     """Open the database for writing and close it, one export of this process at a time.
 
     Connections to one file in one process share a DuckDB instance. On DuckDB 2 a thread can get that instance before

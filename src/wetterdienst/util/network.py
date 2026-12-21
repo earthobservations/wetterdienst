@@ -25,7 +25,7 @@ import tempfile
 import threading
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterator, Mapping, MutableMapping
+from collections.abc import AsyncGenerator, Callable, Generator, Iterator, Mapping, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
@@ -649,7 +649,7 @@ def _too_large(limit: int) -> DownloadRefusedError:
 
 
 @contextlib.asynccontextmanager
-async def _within_time(seconds: float) -> AsyncIterator[None]:
+async def _within_time(seconds: float) -> AsyncGenerator[None]:
     """Hold what runs inside to ``seconds`` in all, and say that it was this and not a timeout of the client."""
     try:
         async with asyncio.timeout(seconds) as scope:
@@ -1558,7 +1558,7 @@ def _acquire_while_it_moves(file_lock: FileLock, timeout: float) -> None:
 
 
 @contextlib.contextmanager
-def _locked_across_processes(directory: Path, *, otherwise: str, wait: float | None = None) -> Iterator[bool]:
+def _locked_across_processes(directory: Path, *, otherwise: str, wait: float | None = None) -> Generator[bool]:
     """Hold the lock of a cache directory against every other process (and thread) that shares it (GH-3485).
 
     `_cache_dir_lock` is taken first and kept to the end, always in that order, so that two threads cannot each hold

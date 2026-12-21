@@ -1284,7 +1284,7 @@ class DatasetModel(BaseModel):  # noqa: PLW1641
     # in the `quality_flags` column of the parameter they belong to and cannot be requested, so everything that lists
     # what a dataset offers (this iterator, `discover()`, the list in a not-found message) leaves them out, while a
     # name that is looked up is found whatever it is, and answered with the explanation of `search_parameter`
-    def __iter__(self) -> Iterator[ParameterModel]:  # ty: ignore[invalid-method-override]
+    def __iter__(self) -> Iterator[ParameterModel]:  # ty: ignore[incompatible-method-override]
         """Iterate over all parameters but the quality flags."""
         return iter(parameter for parameter in self.parameters if not is_quality_flag(parameter))
 
@@ -1360,7 +1360,7 @@ class ResolutionModel(BaseModel):
 
     # on purpose, not pydantic's iteration over (name, value) pairs of the fields: a model here is iterated
     # as the collection of its datasets
-    def __iter__(self) -> Iterator[DatasetModel]:  # ty: ignore[invalid-method-override]
+    def __iter__(self) -> Iterator[DatasetModel]:  # ty: ignore[incompatible-method-override]
         """Iterate over all datasets."""
         return iter(self.datasets)
 
@@ -1594,12 +1594,12 @@ class MetadataModel(BaseModel):
         resolution = _find(self.resolutions, item)
         if resolution is None:
             # pydantic defines `__getattr__` only outside `TYPE_CHECKING`, so a checker does not see it
-            return super().__getattr__(item)  # ty: ignore[unresolved-attribute]
+            return super().__getattr__(item)  # ty: ignore[missing-attribute]
         return resolution
 
     # on purpose, not pydantic's iteration over (name, value) pairs of the fields: a model here is iterated
     # as the collection of its resolutions
-    def __iter__(self) -> Iterator[ResolutionModel]:  # ty: ignore[invalid-method-override]
+    def __iter__(self) -> Iterator[ResolutionModel]:  # ty: ignore[incompatible-method-override]
         """Iterate over all resolutions."""
         return iter(self.resolutions)
 

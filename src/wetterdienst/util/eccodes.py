@@ -17,7 +17,7 @@ import logging
 import shutil
 import sys
 import warnings
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
@@ -177,7 +177,7 @@ def require_bufr(what: str) -> None:
 
 
 @contextmanager
-def bufr_file(content: bytes) -> Iterator[Path]:
+def bufr_file(content: bytes) -> Generator[Path]:
     """Write BUFR bytes to a file of their own, for a reader that opens it by name.
 
     pdbufr reads BUFR from a file it opens itself, not from bytes in memory. The file is written and

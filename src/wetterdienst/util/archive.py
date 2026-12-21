@@ -156,7 +156,7 @@ class _ChunkedMember:
 
     def read1(self, size: int | None = -1) -> bytes:
         # `read1` is of the `ZipExtFile` this wraps, which the type of a binary file does not have
-        return self._member.read1(_CHUNK if size is None or size < 0 or size > _CHUNK else size)  # ty: ignore[unresolved-attribute]
+        return self._member.read1(_CHUNK if size is None or size < 0 or size > _CHUNK else size)  # ty: ignore[missing-attribute]
 
     def __iter__(self) -> Iterator[bytes]:
         return iter(self._member)

@@ -325,7 +325,7 @@ dev = [
     "poethepoet>=0.48.0",
     "zizmor>=1.28.0",
     "deptry>=0.25.1",
-    "ty>=0.0.64",
+    "ty>=1.5.0",
     "httpx2>=2.12",
 ]
 
@@ -452,7 +452,7 @@ lock = "uv lock"
 python-version = "3.11"
 
 [tool.ty.rules]
-unresolved-import = "warn"
+import-not-found = "warn"
 # an ignore comment that silences nothing is a fix that forgot to take it out
 unused-ignore-comment = "error"
 
