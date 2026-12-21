@@ -16,6 +16,11 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Providers]` "Get this data" gives the Python request of `hungaromet/observation`, the new
+  HungaroMet data (GH-4803)
+
 ### Security
 
 - `[Server]` The server caps the requests one client has under way at once at 12
