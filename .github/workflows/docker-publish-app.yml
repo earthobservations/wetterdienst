@@ -38,6 +38,12 @@ concurrency:
 # The name for the produced image at ghcr.io.
 env:
   IMAGE_NAME_APP: "${{ github.repository }}-app"
+  # The BuildKit image of every builder this workflow starts, by version and digest like the base images (GH-4952);
+  # `docker/setup-buildx-action` would take `moby/buildkit:buildx-stable-1`, a tag that moves. Nothing updates this
+  # line by itself (Dependabot does not read an env value): when a release of https://github.com/moby/buildkit/releases is
+  # a week old, take its version and `docker buildx imagetools inspect moby/buildkit:vX.Y.Z --format '{{json .Manifest}}'
+  # | jq -r .digest`, and change the same line in docker-publish.yml (tests/test_ci_image_workflows.py holds the two together).
+  BUILDKIT_IMAGE: "moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c"
 
 jobs:
   # Builds the image and starts it, for every event: a pull request, and a manual run on a branch or a tag, where it is the
@@ -65,6 +71,8 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Build app image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -261,6 +269,8 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Login to GHCR
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
@@ -330,6 +340,8 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Login to GHCR
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0

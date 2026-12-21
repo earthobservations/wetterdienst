@@ -186,6 +186,11 @@ Both builds push each platform with a BuildKit provenance (`mode=max`) and an SB
 read it: move it by hand). The registry holds them as extra untagged manifests (`unknown/unknown`)
 of that platform's index; the merge job's `imagetools create` carries them into the manifest list.
 
+Every `setup-buildx-action` of the two workflows starts its builder from the BuildKit image pinned in their
+`BUILDKIT_IMAGE` env, by version and digest like the base images (GH-4952; the action would take
+`moby/buildkit:buildx-stable-1`, a tag that moves). Dependabot does not read it: move both by hand (the comment on the
+line says how); `tests/test_ci_image_workflows.py` holds the two to one value.
+
 A separate `attest` job signs a build provenance of the manifest list (`actions/attest`, with the
 GitHub Actions identity of the workflow through Sigstore, pushed next to the image). It alone has
 `id-token` and `attestations` and runs no project code. The Coolify secrets are in a `deploy` job of
