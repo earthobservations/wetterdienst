@@ -373,7 +373,8 @@ _HM_WIND = {
     "fs": 'Mean wind speed of the last 10 minutes ("tízperces átlagos szélsebesség"), in m/s, made from the values '
     "taken every 2 seconds." + _HM_10M_END,
     "fsd": 'Wind direction ("szélirány"), in degrees from which the wind blows, 1 to 360. The description states no '
-    "statistic; a 0 beside a speed of 0 is a calm and no direction." + _HM_10M_END,
+    "statistic; a 0 beside a speed of 0 is a calm and no direction. The 10-minute file never writes a 0: beside a "
+    "speed of 0 it gives some direction, which is returned as written and is no wind direction." + _HM_10M_END,
     "fx": 'Highest gust speed of the last 10 minutes ("tízperces maximális széllökés sebessége"), in m/s.'
     + _HM_10M_END,
     "fxd": 'Direction of the highest gust of the last 10 minutes ("tízperces maximális széllökés iránya"), in degrees.'

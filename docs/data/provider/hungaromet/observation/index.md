@@ -106,7 +106,9 @@ The rows beside the window are read too (2 days of 10 minutes, 7 of hourly, 400 
 checks that look for a run of one value or a jump judge the series before the window is cut; they are not returned. They
 are the rows of the archives the window reaches: an archive that holds no day of the window is not read for them, so a
 run that crosses from one archive into the next (the turn of the year, or the two archives of a station that left and
-came back) is judged on the side the window is on. The closed station whose `recent` archive holds days its last
+came back) is judged on the side the window is on. The listing of the `historical` directory is kept for 12 hours, so
+just after the archives are renamed at the turn of the year a window of the new year may skip last year's archive by
+its old name and answer empty for up to 12 hours. The closed station whose `recent` archive holds days its last
 `historical` one lacks has them for a lookup by its id, not for a lookup by its name, as the end of the station in the
 list is the one of the `historical` archive.
 

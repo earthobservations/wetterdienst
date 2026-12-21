@@ -1363,7 +1363,8 @@ class TimeseriesRequest:
         """
         asked = search_regions(region)
         df = self._stations_to_select_among()
-        # the listings the lookup went without (`dwd/observation`, `dwd/derived`) that may hold a region the list lacks:
+        # the listings the lookup went without (`dwd/observation`, `dwd/derived`, `hungaromet/observation`) that may
+        # hold a region the list lacks:
         # one that names no station (an empty or missing directory) may hold any, one whose files name their stations
         # only where one of them is not in the list
         listed = set(df.get_column("station_id"))

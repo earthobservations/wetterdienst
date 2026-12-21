@@ -139,11 +139,11 @@ of a compound code.
 
 These networks have no quality flag of the source in this library, so the first token of their `quality_flags` is never
 one of its codes, and `metadata.quality.source_flag_note` says so, as a fact about the library: `dwd/mosmix`, `dwd/dmo`,
-`dwd/poi`, `dwd/pollen`, `dwd/swsmos`, `dwd/uvi`, AEMET, FMI, IMGW hydrology, IPMA, KNMI, LHMT, MeteoSwiss,
-Météo-France synop and WSV. Whether the source publishes a flag is checked separately. Read on 2026-11-26 and found
+`dwd/poi`, `dwd/pollen`, `dwd/swsmos`, `dwd/uvi`, AEMET, FMI, HungaroMet, IMGW hydrology, IPMA, KNMI, LHMT,
+MeteoSwiss, Météo-France synop and WSV. Whether the source publishes a flag is checked separately. Read on 2026-11-26 and found
 without one: FMI's WFS `timevaluepair` (time and value only), IMGW's daily hydrology files (stage, discharge and
 temperature, with `9999`/`NULL` for no data), IPMA's observation JSON, LHMT's observation JSON, Météo-France's `synop`
-CSV and WSV's PEGELONLINE measurements; MeteoSwiss OGD has none. AEMET and
+CSV, WSV's PEGELONLINE measurements and HungaroMet's data files (a `Q_<parameter>` column beside each value, empty in every file read); MeteoSwiss OGD has none. AEMET and
 KNMI need a key and were not read again, and the DWD forecast, report and warning-like products (`mosmix`, `dmo`, `poi`,
 `pollen`, `swsmos`, `uvi`) were not read again either; for them the note says only what the library carries. A source
 that publishes a flag the library does not read yet would be named in `SOURCE_FLAG_NOTES` of
@@ -202,6 +202,7 @@ contradicts, a model value below its floor); the others are the codes of the sou
 | FMI | `NaN` (null); `-1.0` in `precipitation_amount` and `snow_depth`, none (0.0); `0.0` in the wind direction beside a speed of 0, a calm (null); any text that is no number (null) |
 | ECCC | `0` in the daily `wind_gust_max`, a gust below the 31 km/h the stations report from, and in `wind_direction_gust_max` beside it (null); `0` in the hourly wind direction beside a speed of 0, a calm (null) |
 | Geosphere | `0` in the wind direction `dd`, a calm, all of them beside a speed of 0 (null); `-1` in the daily `precipitation_amount`, `snow_depth`, `snow_depth_manual` and `snow_depth_new`, none (0.0); the token is the text the response wrote, `raw:-1` or `raw:-1.0`, `raw:0` or `raw:0.0` (station 5904 writes `-1` in its 1991 rain and `-1.0` in 2024); `-1` of rain or new snow outside the daily layer is outside the range (null, `rejected:range,raw:-1`); a trace is written 0 and has no token |
+| HungaroMet | `-999` in every column (null); `-1`, `-2` and `-3` in the `snow_depth` of `daily/rain`, no depth (null); `0` in a wind direction beside a speed of 0, a calm (null) |
 | IMGW hydrology | `9999` in the stage, `99999.999` in the discharge, `99.9` and `9999` in the water temperature (null) |
 | IPMA | `-99.0` (null); `0` in the wind direction, the code "no direction", whatever the speed, or a code the eight points do not have (null) |
 | KNMI | `NaN`, the fill value (null); `-1` in `precipitation_amount` and `sunshine_duration`, a trace (0.0); `0` and `990` in the hourly wind direction, calm and variable (null); `9` in the hourly `cloud_cover_total` and the daily, monthly and annual `cloud_cover_total_mean`, the sky is invisible (null); `0` in the monthly and annual `wind_direction_mean`, calm or variable (null); the `-1` trace is read in the hourly and daily files only |
