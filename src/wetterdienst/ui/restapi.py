@@ -1264,7 +1264,7 @@ def ready() -> Response:
             headers=_NO_STORE,
         )
     degraded = degraded_checks()
-    answer = Ready(status="ready", degraded=degraded or None)  # ty: ignore[invalid-argument-type]
+    answer = Ready(status="ready", degraded=degraded or None)
     return JSONResponse(answer.model_dump(exclude_none=True), headers=_NO_STORE)
 
 

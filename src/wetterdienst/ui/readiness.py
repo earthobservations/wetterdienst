@@ -41,7 +41,7 @@ import threading
 import time
 from contextvars import ContextVar
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from wetterdienst.settings import Settings, check_settings
 from wetterdienst.util.logging import get_one_line_logger
@@ -236,7 +236,7 @@ def _probe_and_keep(directory: Path, now: float, kept: tuple[Path, float, bool] 
         )
 
 
-def degraded_checks() -> list[str]:
+def degraded_checks() -> list[Literal["cache-full"]]:
     """Name what is wrong with a server that is ready, which it answers all the same: `cache-full`, or nothing."""
     from wetterdienst.util.network import _effective_cache_dir, cache_volume_is_full  # noqa: PLC0415
 
