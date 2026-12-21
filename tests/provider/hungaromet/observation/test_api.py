@@ -580,8 +580,65 @@ def test_an_archive_that_unpacks_to_more_than_any_file_is_refused(monkeypatch: p
     monkeypatch.setattr(parser, "_MAX_UNPACKED", 1024)
     body = _csv_zip(["   13711;20261201;1.0;"] + ["   13711;20261202;2.0;"] * 200)
 
-    with pytest.raises(parser.UnreadableArchiveError):
-        parser._csv_of(body)  # noqa: SLF001
+    with pytest.raises(UnreadableArchiveError):
+        parse_values(body, ["t"], resolution="daily")
+
+
+def _long_archive() -> bytes:
+    """Give 3,000 days of a station (2018-01-01 on) in rows that are not in order, as a zip of one CSV."""
+    days = [dt.date(2018, 1, 1) + dt.timedelta(days=n) for n in range(3000)]
+    rows = [f"   13711;{day:%Y%m%d};{n % 40 / 2:.1f};;{n % 7}" for n, day in enumerate(days)]
+    rows[100], rows[2000] = rows[2000], rows[100]
+    return _csv_zip(rows, "StationNumber;Time;t;Q_t;u")
+
+
+def _handed_to_the_reader(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Record the sizes of the bytes the parser hands to polars."""
+    sizes: list[int] = []
+    read_csv = parser.pl.read_csv
+
+    def spy(content: bytes, *args: object, **kwargs: object) -> pl.DataFrame:
+        sizes.append(len(content))
+        return read_csv(content, *args, **kwargs)
+
+    monkeypatch.setattr(parser.pl, "read_csv", spy)
+    return sizes
+
+
+def test_the_row_of_the_window_is_found_wherever_it_is_in_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One day of 3,000 is one row, in blocks, wherever it is in the file (the file is not taken to be in order)."""
+    monkeypatch.setattr(parser, "_CHUNK_BYTES", 4_000)
+    monkeypatch.setattr(parser, "_BLOCK_BYTES", 4_000)
+    window = dt.datetime(2023, 6, 24, tzinfo=UTC)  # day 2000, which the archive has in the place of day 100
+
+    df = parse_values(_long_archive(), ["t"], resolution="daily", start=window, end=window)
+
+    assert df.get_column("timestamp").to_list() == [window]
+
+
+def test_a_whole_record_is_read_in_blocks_and_is_the_same_as_in_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With blocks of a few kilobytes the reader is handed none larger, and the rows are those of one block."""
+    whole = parse_values(_long_archive(), ["t", "u"], resolution="daily")
+    sizes = _handed_to_the_reader(monkeypatch)
+    monkeypatch.setattr(parser, "_CHUNK_BYTES", 4_000)
+    monkeypatch.setattr(parser, "_BLOCK_BYTES", 4_000)
+
+    blocks = parse_values(_long_archive(), ["t", "u"], resolution="daily")
+
+    assert len(sizes) > 15
+    assert max(sizes) < 8_200  # a block is cut at the first line end after 4,000 bytes and one chunk of 4,000 more
+    assert whole.height == blocks.height == 6000
+    assert whole.sort("parameter", "timestamp").equals(blocks.sort("parameter", "timestamp"))
+
+
+def test_an_archive_without_a_row_of_the_window_is_empty_and_without_a_time_header_unreadable() -> None:
+    """A window that holds no row is no error; a CSV with no `Time` in its header is no file of the repository."""
+    body = _long_archive()
+    window = {"start": dt.datetime(1999, 1, 1, tzinfo=UTC), "end": dt.datetime(1999, 1, 2, tzinfo=UTC)}
+
+    assert parse_values(body, ["t"], resolution="daily", **window).is_empty()
+    with pytest.raises(UnreadableArchiveError):
+        parse_values(_csv_zip(["   13711;20261201;1.0;"], "StationNumber;Day;t;Q_t"), ["t"], resolution="daily")
 
 
 def test_a_directory_that_lists_files_and_no_archive_is_not_kept(monkeypatch: pytest.MonkeyPatch) -> None:
