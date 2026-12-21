@@ -47,6 +47,15 @@ jobs:
         with:
           python-version: ${{ env.PYTHON }}
 
+      # The one check that uv.lock is the lock of pyproject.toml (GH-4906). Every other job runs a bare `uv sync`, which
+      # resolves again on the runner where the two disagree, and passes: a change of pyproject.toml that forgot the lock
+      # would be tested with packages nobody reviewed. This workflow runs on every change of either file and weekly on main, so it
+      # is the place for it; `uv audit` below reads the lock, which is only worth reading once it is the right one. It is
+      # not `UV_LOCKED` in every workflow, because the job of minimum versions resolves again on purpose (`lowest-direct`),
+      # and the steps that hold the provider keys run after a `uv sync` that has settled the lock, so they resolve nothing.
+      - name: Check that uv.lock matches pyproject.toml
+        run: uv lock --check
+
       - name: Install project
         run: uv sync
 

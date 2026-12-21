@@ -106,6 +106,13 @@ kept in step with `@playwright/test` by hand.
 `uv audit` finds) and also runs weekly on `main`, because an advisory is published against a lock
 that does not change.
 
+It starts with `uv lock --check` (GH-4906), the one place that fails where `uv.lock` is not the lock of
+`pyproject.toml`: every other job runs a bare `uv sync`, which resolves again on the runner when the two disagree and
+passes. It is a step of this job, which runs on every change of either file, and not `UV_LOCKED` in the `env` of every
+workflow, because `Minimum dependency versions` resolves again on purpose (`UV_RESOLUTION: lowest-direct`, which a locked
+sync refuses), and because the steps that hold the provider keys run after a `uv sync` that has already settled the
+lock (the keys are on the test steps alone, see "Credentials"), so they resolve nothing. The image's `uv sync --frozen` reads the lock as it is.
+
 ## Docs CI
 
 `docs.yml` holds the documentation the app serves (`app/modules/docs`, `/docs`): it tests the generators of the
