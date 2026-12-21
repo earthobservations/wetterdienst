@@ -20,6 +20,7 @@ const MAX_RETRY_AFTER_SECONDS = 10
  * How long ofetch waits before the one more try, in milliseconds: nothing, but for a 429 that says to come back in a few seconds
  * (the server's cap on requests under way, GH-4901, `Retry-After: 5`), which is waited for: an immediate try meets the same
  * requests still under way and is refused again, so the page that was refused would show an error where it would have been served.
+ * It is for the requests that use these options (`API_FETCH`): the reads of the Forecast, the map forecast and the widget are plain `fetch`es (GH-4943).
  */
 function retryDelay(context: { response?: { status: number, headers: { get: (name: string) => string | null } } }): number {
   if (context.response?.status !== 429)

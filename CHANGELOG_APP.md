@@ -21,11 +21,13 @@ Types of changes:
 - `[Server]` The server caps the requests one client has under way at once at 12
   (`NUXT_RATE_LIMIT_IN_FLIGHT`), so that a client cannot fill the backend's 32 places with slow data
   requests: the next one is answered with the 429 `urn:wetterdienst:problem:rate-limited` of the
-  rate limit, whose `detail` says so, and `Retry-After: 5`, which the pages wait for before their
-  one more try. A refused request does not count against the window's 300. The app's own pages ask
-  for at most 5 at once when they load (two tabs opened together 10, three 12). The radar's frame
-  images, the search, the catalogue routes and `GET /mcp` are not counted. A request the client
-  abandoned keeps its place in the backend until the backend has finished it (GH-4901, GH-4936)
+  rate limit, whose `detail` says so, and `Retry-After: 5`, which the requests of `API_FETCH` wait
+  for before their one more try (the Forecast's, the widget's and the map forecast's `values` show
+  the error at once, GH-4943). A refused request does not count against the window's 300. The app's
+  own pages ask for at most 5 at once when they load (two tabs opened together 10, three 12). The
+  radar's frame images, the search, the catalogue routes and `GET /mcp` are not counted. A request
+  the client abandoned keeps its place in the backend until the backend has finished it (GH-4901,
+  GH-4936)
 
 ### Fixed
 
