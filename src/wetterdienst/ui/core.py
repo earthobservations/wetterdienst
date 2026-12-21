@@ -529,18 +529,15 @@ _ByField = Annotated[
 ]
 
 
-def _plausibility_field(check: str, what: str) -> Any:  # noqa: ANN401
-    """Make the field of a plausibility check: its mode, `hard` or `soft`, as `plausibility_<check>`."""
-    return Annotated[
-        Mode,
-        Field(
-            description=f"What the check `{check}` does to {what}: `hard` {hard_means(check)}; `soft` keeps the "
-            f"value and flags it `suspect:{check}`. {forecast_note(check)} "
-            f"Interpolation and summary leave a suspect value out in any case. "
-            f"Default: the server's WD_TS_PLAUSIBILITY__{check.upper()} if set, else "
-            f"{default_mode(check)}.",
-        ),
-    ]
+def _plausibility_description(check: str, what: str) -> str:
+    """Describe the field of a plausibility check, `plausibility_<check>`: its mode, `hard` or `soft`."""
+    return (
+        f"What the check `{check}` does to {what}: `hard` {hard_means(check)}; `soft` keeps the "
+        f"value and flags it `suspect:{check}`. {forecast_note(check)} "
+        f"Interpolation and summary leave a suspect value out in any case. "
+        f"Default: the server's WD_TS_PLAUSIBILITY__{check.upper()} if set, else "
+        f"{default_mode(check)}."
+    )
 
 
 _PlausibilityField = Annotated[
@@ -554,34 +551,75 @@ _PlausibilityField = Annotated[
         "Default: the server's WD_TS_PLAUSIBILITY if set, else the mode of each check.",
     ),
 ]
-_PlausibilityRangeField = _plausibility_field("range", "a reading outside the physical range of its parameter")
-_PlausibilityElevationField = _plausibility_field(
-    "elevation", "a station pressure the barometric formula does not expect at the station's elevation"
-)
-_PlausibilityStuckField = _plausibility_field(
-    "stuck",
-    "a sensor that held one value over a period it should not have "
-    "(a verdict on a series, which depends on what was read)",
-)
-_PlausibilityConsistencyField = _plausibility_field(
-    "consistency", "a reading that another parameter of the same file contradicts (never downloaded for the check)"
-)
-_PlausibilityFloorField = _plausibility_field("floor", "a model value a little below the floor of its quantity")
-_PlausibilityLimitsField = _plausibility_field("limits", "a reading outside the bounds `limits` sets for its parameter")
-_PlausibilitySourceField = _plausibility_field(
-    "source", "a value that the source itself marks as erroneous or doubtful in its own quality flag"
-)
-_PlausibilityStepField = _plausibility_field(
-    "step",
-    "a change between two consecutive readings beyond what the weather does, or a reading that jumps away and back "
-    "(a verdict on a series, which depends on what was read)",
-)
-_PlausibilityRelationsField = _plausibility_field(
-    "relations",
-    "two readings of one file that contradict each other (a maximum below the mean, a dew point above the air "
-    "temperature, a gust below the mean wind) or a day of sunshine longer than the day; both readings of a pair are "
-    "flagged",
-)
+_PlausibilityRangeField = Annotated[
+    Mode, Field(description=_plausibility_description("range", "a reading outside the physical range of its parameter"))
+]
+_PlausibilityElevationField = Annotated[
+    Mode,
+    Field(
+        description=_plausibility_description(
+            "elevation", "a station pressure the barometric formula does not expect at the station's elevation"
+        )
+    ),
+]
+_PlausibilityStuckField = Annotated[
+    Mode,
+    Field(
+        description=_plausibility_description(
+            "stuck",
+            "a sensor that held one value over a period it should not have "
+            "(a verdict on a series, which depends on what was read)",
+        )
+    ),
+]
+_PlausibilityConsistencyField = Annotated[
+    Mode,
+    Field(
+        description=_plausibility_description(
+            "consistency",
+            "a reading that another parameter of the same file contradicts (never downloaded for the check)",
+        )
+    ),
+]
+_PlausibilityFloorField = Annotated[
+    Mode,
+    Field(description=_plausibility_description("floor", "a model value a little below the floor of its quantity")),
+]
+_PlausibilityLimitsField = Annotated[
+    Mode,
+    Field(
+        description=_plausibility_description("limits", "a reading outside the bounds `limits` sets for its parameter")
+    ),
+]
+_PlausibilitySourceField = Annotated[
+    Mode,
+    Field(
+        description=_plausibility_description(
+            "source", "a value that the source itself marks as erroneous or doubtful in its own quality flag"
+        )
+    ),
+]
+_PlausibilityStepField = Annotated[
+    Mode,
+    Field(
+        description=_plausibility_description(
+            "step",
+            "a change between two consecutive readings beyond what the weather does, or a reading that jumps away "
+            "and back (a verdict on a series, which depends on what was read)",
+        )
+    ),
+]
+_PlausibilityRelationsField = Annotated[
+    Mode,
+    Field(
+        description=_plausibility_description(
+            "relations",
+            "two readings of one file that contradict each other (a maximum below the mean, a dew point above the air "
+            "temperature, a gust below the mean wind) or a day of sunshine longer than the day; both readings of a "
+            "pair are flagged",
+        )
+    ),
+]
 _LimitsField = Annotated[
     dict[str, Limit] | None,
     Field(

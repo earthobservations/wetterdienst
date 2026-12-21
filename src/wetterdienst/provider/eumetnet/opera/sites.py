@@ -178,6 +178,8 @@ class OperaRadarSitesGenerator:
         def convert_types(element: dict) -> dict[str, int | float | bool | None]:
             converted = {}
             for key, value in element.items():
+                # a key that is none of the lists keeps its text; without this it took the value of the key before
+                value_cast = value
                 try:
                     if key in integer_values:
                         value_cast = int(value)

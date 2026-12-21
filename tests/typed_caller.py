@@ -251,6 +251,6 @@ except WetterdienstError as error:
 # a name the package does not have is an error where it is written: the package reads `Options` and `Settings` lazily at
 # run time (GH-3809) and must not tell a checker, through a module `__getattr__`, that every name exists
 import wetterdienst  # noqa: E402
-from wetterdienst import Setings  # noqa: E402, F401  # ty: ignore[unresolved-import]
+from wetterdienst import Setings  # noqa: E402, F401  # ty: ignore[missing-module-member]
 
-wetterdienst.nope  # noqa: B018  # ty: ignore[unresolved-attribute]
+wetterdienst.nope  # noqa: B018  # ty: ignore[missing-attribute]

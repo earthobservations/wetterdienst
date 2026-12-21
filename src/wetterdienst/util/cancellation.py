@@ -41,7 +41,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 
 class WorkAbandoned(BaseException):
@@ -149,7 +149,7 @@ def answer_is_due() -> float | None:
 
 
 @contextmanager
-def partial_answers() -> Iterator[None]:
+def partial_answers() -> Generator[None]:
     """Let the walk inside answer with what it has read when the time of the request is nearly over (GH-4676)."""
     token = _PARTIAL.set(True)
     try:
@@ -159,7 +159,7 @@ def partial_answers() -> Iterator[None]:
 
 
 @contextmanager
-def cancellable(cancellation: Cancellation) -> Iterator[Cancellation]:
+def cancellable(cancellation: Cancellation) -> Generator[Cancellation]:
     """Run what is started inside, and its threads that copy the context, under `cancellation`."""
     token = _CURRENT.set(cancellation)
     try:

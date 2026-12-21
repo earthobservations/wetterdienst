@@ -796,7 +796,7 @@ def test_chmi_observation_debug_line_of_a_missing_file_names_the_url_without_its
     )
     values = object.__new__(ChmiObservationValues)
     with caplog.at_level("DEBUG", logger="wetterdienst"):
-        assert values._download(f"{url}?sig=SECRET#frag", Settings(cache_disable=True), "X") is None  # noqa: SLF001
+        assert values._download(f"{url}?sig=SECRET#frag", Settings(cache_disable=True), "X") is None
 
     (message,) = [record.getMessage() for record in caplog.records if "No CHMI file" in record.getMessage()]
     assert message.startswith(f"No CHMI file {url} for station X")

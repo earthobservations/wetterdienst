@@ -46,7 +46,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 log = logging.getLogger(__name__)
 
@@ -358,7 +358,7 @@ class ListingStore:
     # connections
 
     @contextlib.contextmanager
-    def _use(self) -> Iterator[sqlite3.Connection]:
+    def _use(self) -> Generator[sqlite3.Connection]:
         """Lend the connection of this thread, opened on its first use, for one operation.
 
         The lock of the connection is what keeps `close()` of another thread from closing it under the
@@ -652,7 +652,7 @@ def _drain_deferred_closes() -> None:
 
 
 @contextlib.contextmanager
-def _inside_sqlite() -> Iterator[None]:
+def _inside_sqlite() -> Generator[None]:
     """Keep a `fork` from happening while the caller is inside SQLite."""
     global _in_sqlite  # noqa: PLW0603
     depth = getattr(_thread_gate, "depth", 0)

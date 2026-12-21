@@ -182,7 +182,7 @@ def with_speed_beside(
     value = pl.col("value") if value is None else value
     if not pairs:
         # polars types `with_columns` on the union `DataFrame | LazyFrame`, not on the constrained `Frame` TypeVar
-        return df.with_columns(pl.lit(None, dtype=pl.Float64).alias(into))  # ty: ignore[invalid-return-type]
+        return df.with_columns(pl.lit(None, dtype=pl.Float64).alias(into))  # ty: ignore[invalid-explicit-return]
     parts = [
         df.filter(pl.col("parameter") == speed).select(
             *on, pl.lit(direction, dtype=pl.String).alias("parameter"), value.alias(into)
@@ -192,7 +192,7 @@ def with_speed_beside(
     # the parts are all DataFrames or all LazyFrames, which `concat` takes, but the checker sees a list of `Frame`
     speeds = pl.concat(parts).unique(subset=[*on, "parameter"], keep="first", maintain_order=True)  # ty: ignore[invalid-argument-type]
     # polars types `join` on the union `DataFrame | LazyFrame`, not on the constrained `Frame` TypeVar
-    return df.join(speeds, on=[*on, "parameter"], how="left", maintain_order="left")  # ty: ignore[invalid-return-type]
+    return df.join(speeds, on=[*on, "parameter"], how="left", maintain_order="left")  # ty: ignore[invalid-explicit-return]
 
 
 def null_sentinels(
@@ -310,7 +310,7 @@ def clear_sentinels(
         expressions += [cleaned.alias(column), raw.alias(raw_column(column))]
     # polars types `with_columns` on the union `DataFrame | LazyFrame`, not on the constrained `Frame` TypeVar,
     # so the checker cannot see that a DataFrame in gives a DataFrame out and a LazyFrame a LazyFrame
-    return df.with_columns(expressions)  # ty: ignore[invalid-return-type]
+    return df.with_columns(expressions)  # ty: ignore[invalid-explicit-return]
 
 
 def unpivot_with_raw(

@@ -92,15 +92,13 @@ def parse_enumeration_from_template(  # noqa: C901
         try:
             if isinstance(enum_, str):
                 candidates = [enum_, enum_.lower()]
-                success = False
                 for candidate in candidates:
                     try:
                         enum_parsed = intermediate(candidate)
-                        success = True
                         break
                     except ValueError:
                         pass
-                if not success:
+                else:
                     raise ValueError  # noqa: TRY301
             else:
                 enum_parsed = intermediate(enum_)
