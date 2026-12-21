@@ -1082,7 +1082,7 @@ def test_a_pass_stops_at_its_budget_after_a_whole_chunk_and_the_next_one_goes_on
     storage = _five_old_blobs(source, tmp_path, "abcdefg")
     monkeypatch.setattr(cache_eviction, "REMOVAL_BATCH", 2)
     monkeypatch.setattr(cache_eviction, "ROWS_PER_REWRITE", 3)
-    monkeypatch.setattr(cache_eviction, "PAUSE_BETWEEN_BATCHES_SECONDS", 0)
+    monkeypatch.setattr(cache_eviction, "PAUSE_BETWEEN_HOLDS_SECONDS", 0)
     monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 0.5)
     ticks = itertools.count(1)
     monkeypatch.setattr(cache_eviction, "_monotonic", lambda: float(next(ticks)))
@@ -1160,12 +1160,75 @@ def test_the_limit_and_the_growth_that_asks_for_a_pass_count_the_blocks_of_the_d
     _fetch(source, tmp_path, "a", size=3000)
     storage = _storage(tmp_path)
     blob = _blob_of(storage, _url(source, "a", 3000))
-    on_disk = sum(path.stat().st_blocks * 512 for path in (blob, network._sidecar_of(blob)))  # noqa: SLF001
+    on_disk = sum(cache_eviction._disk_bytes(path.stat()) for path in (blob, network._sidecar_of(blob)))  # noqa: SLF001
     _, blobs = cache_eviction._scan(storage)  # noqa: SLF001
 
     assert [candidate.size for candidate in blobs] == [on_disk]
     assert cache_eviction.disk_bytes_of(blob) == on_disk
     assert cache_eviction._accounts[storage.parent].written >= on_disk  # noqa: SLF001
+
+
+def test_the_growth_of_a_file_a_filesystem_has_not_allocated_yet_counts_by_its_length(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ZFS tells a file that was just written a block or none: the pass that growth asks for would wait for the hour."""
+    _fetch(source, tmp_path, "a")
+    blob = _blob_of(_storage(tmp_path), _url(source, "a"))
+    monkeypatch.setattr(cache_eviction, "_disk_bytes", lambda _status: 512)
+
+    assert cache_eviction.disk_bytes_of(blob) >= SIZE
+
+
+def test_a_directory_whose_metadata_cannot_be_changed_does_not_keep_the_pass_from_the_others(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its files are chosen first and would cover the excess: they are projected back and the others are chosen."""
+    for name in "ab":
+        _fetch(source, tmp_path, name)
+    other = _storage(tmp_path, CacheExpiry.TWELVE_HOURS)
+    for name in "cd":
+        assert download_file(_url(source, name), tmp_path, CacheExpiry.TWELVE_HOURS, attempts=1).status == 200
+    storage = _storage(tmp_path)
+    for directory, age in ((storage, HOUR + 60), (other, HOUR)):
+        for blob in _blobs(directory):
+            _age(directory / blob, age)
+    real = cache_eviction._drop_rows  # noqa: SLF001
+    monkeypatch.setattr(
+        cache_eviction, "_drop_rows", lambda directory, names: False if directory == storage else real(directory, names)
+    )
+    # the clock is past the budget at once: a chunk that did nothing is no progress, and the next one is made
+    ticks = itertools.count(1)
+    monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 0.5)
+    monkeypatch.setattr(cache_eviction, "_monotonic", lambda: float(next(ticks)))
+    root = storage.parent
+
+    assert cache_eviction.evict(root, 300_000) >= 2 * SIZE
+
+    assert len(_blobs(storage)) == 2  # nothing of it could be done
+    assert _blobs(other) == set()
+    assert cache_eviction._accounts[root].written < 1 << 60  # noqa: SLF001 -- a stuck directory asks for no pass
+
+
+def test_a_pass_lets_go_of_the_lock_for_a_moment_before_each_hold_but_the_first(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A thread that waits is not served before the one that lets go takes the lock again, whatever it does next."""
+    storage = _five_old_blobs(source, tmp_path)
+    monkeypatch.setattr(cache_eviction, "REMOVAL_BATCH", 2)
+    monkeypatch.setattr(cache_eviction, "ROWS_PER_REWRITE", 3)
+    events: list[str] = []
+    real_drop = cache_eviction._drop_rows_of  # noqa: SLF001
+    real_unlink = cache_eviction._unlink_batch  # noqa: SLF001
+    monkeypatch.setattr(cache_eviction, "_pause", lambda: events.append("pause"))
+    monkeypatch.setattr(cache_eviction, "_drop_rows_of", lambda *args: events.append("rows") or real_drop(*args))
+    monkeypatch.setattr(cache_eviction, "_unlink_batch", lambda *args: events.append("unlink") or real_unlink(*args))
+
+    cache_eviction.evict(storage.parent, 10)
+
+    assert [event for event in events if event != "pause"] == ["rows", "unlink", "unlink", "rows", "unlink"]
+    assert events[0] == "rows"
+    # a hold is always preceded by a pause, the first of the pass excepted
+    assert all(before == "pause" for before, event in itertools.pairwise(events) if event != "pause")
 
 
 def test_what_the_files_take_is_what_they_take_on_the_disk() -> None:

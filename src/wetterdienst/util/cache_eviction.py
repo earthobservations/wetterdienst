@@ -20,23 +20,26 @@ between its check and its open is fetched again, once (`_LockedWholeFileCacheFil
 
 **When.** There is no thread: a pass is made by the request that finds it due, in `NetworkFilesystemManager.get`, so it
 is a cost of that request (0.08 s to look at 10,000 files, 0.3 s to remove a tenth of them, measured on a laptop).
-Another thread waits for no more than one hold of the lock of the directory: the rows of `ROWS_PER_REWRITE` files are
-dropped in one rewrite of the metadata file (0.4 s at 100,000 rows), and the files are unlinked `REMOVAL_BATCH` at a
-time with the lock let go between the batches. A pass works for `PASS_BUDGET_SECONDS` once it has chosen the files, and
-the chunk it has begun is made whole: a cache far over its limit (100,000 files, which an old volume that never had one
-can be) is emptied by several passes, each asked for by the one before (`pass_wanted`), and no request waits for all of
-it. It is due the first time a process asks for the directory (a limit that was lowered), after the bytes this process
-has fetched since the last pass reach a tenth of the limit (at least `MIN_GROWTH_BYTES`, and at most one pass in
-`MIN_PASS_SECONDS`), where a write failed for want of room (`pass_wanted`), when a cache directory has no room for the
-filesystem of a process that starts on a full disk (`evict_when_asked`), where the last pass left files to do (the
-budget ran out, or a directory was held), and an hour after the last pass: an idle server stays over its limit until the
-next request. So the cache overshoots its limit by about a tenth of it (at least `MIN_GROWTH_BYTES`, and a pass is at
-least `MIN_PASS_SECONDS` after the last), what the other processes sharing the directory add in that time, and what was
-young at the last pass: that stays, if less than a tenth of the limit is fetched meanwhile, until the pass of the hour.
-A pass takes no lock but for the directory it removes from, only tried (`wait=0`: a wait that ran out would mark the
-directory as held for a minute): a directory another process holds is left to the next pass. What the files take is what
-they take on the disk (`st_blocks`, whole blocks, where the platform says), the growth that makes a pass due too: 40,000
-files of 3 kB, each with its date beside it, are 346 MB there and 140 MB by their length.
+Another thread waits for one hold of the lock of the directory (and is served: the pass lets go and pauses
+`PAUSE_BETWEEN_HOLDS_SECONDS` before each hold but its first): the rows of `ROWS_PER_REWRITE` files are dropped in one
+rewrite of the metadata file (about 0.4 s at 100,000 rows, more on a slow disk), and the files are unlinked
+`REMOVAL_BATCH` at a time. A directory that another process holds, or whose metadata file cannot be changed, is left out
+of the pass and the files of the others are chosen instead. A pass works for `PASS_BUDGET_SECONDS` from its look at the
+files (the scan is no part of it), and the chunk it has begun is made whole: a cache far over its limit (100,000 files,
+which an old volume that never had one can be) is emptied by several passes, each asked for by the one before
+(`pass_wanted`), and no request waits for all of it. It is due the first time a process asks for the directory (a limit
+that was lowered), after the bytes this process has fetched since the last pass reach a tenth of the limit (at least
+`MIN_GROWTH_BYTES`, and at most one pass in `MIN_PASS_SECONDS`), where a write failed for want of room (`pass_wanted`),
+when a cache directory has no room for the filesystem of a process that starts on a full disk (`evict_when_asked`),
+where the last pass left files to do (the budget ran out, or a directory was held), and an hour after the last pass: an
+idle server stays over its limit until the next request. So the cache overshoots its limit by about a tenth of it (at
+least `MIN_GROWTH_BYTES`, and a pass is at least `MIN_PASS_SECONDS` after the last), what the other processes sharing
+the directory add in that time, and what was young at the last pass: that stays, if less than a tenth of the limit is
+fetched meanwhile, until the pass of the hour. A pass takes no lock but for the directory it removes from, only tried
+(`wait=0`: a wait that ran out would mark the directory as held for a minute): a directory another process holds is left
+to the next pass. What the files take is what they take on the disk (`st_blocks`, whole blocks, where the platform
+says), the growth that makes a pass due too: 40,000 files of 3 kB, each with its date beside it, are 346 MB there and
+140 MB by their length.
 
 **A file larger than the limit** is kept while it is young, so that the request that fetched it can read it again, and
 goes with the next pass after that: the cache then holds nothing of it, and each use fetches it again. That is a
@@ -50,7 +53,7 @@ import contextlib
 import os
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -82,7 +85,7 @@ LEFTOVER_SECONDS = 3600.0
 #: download that wants the lock waits for
 REMOVAL_BATCH = 500
 
-#: How long a pass works, in seconds, once it has chosen the files (and the chunk in hand): a cache far over its limit
+#: How long a pass works, in seconds, from its look at the files (and the chunk in hand): a cache far over its limit
 #: (a volume of a library that never had one, 100,000 files) takes a minute to empty, and the request that makes the
 #: pass pays for it. What is left is taken by the next pass (`pass_wanted`)
 PASS_BUDGET_SECONDS = 1.0
@@ -91,9 +94,10 @@ PASS_BUDGET_SECONDS = 1.0
 #: 37 MB and a rewrite takes 0.4 s, which is what every other download that wants the lock waits for
 ROWS_PER_REWRITE = 2000
 
-#: How long a pass waits, with no lock held, between two batches: a thread that waits for the lock is not served before
-#: the one that lets it go takes it again, and a process that polls for the lock file every 5 ms would miss it
-PAUSE_BETWEEN_BATCHES_SECONDS = 0.01
+#: How long a pass waits, with no lock held, before each hold of the lock of a directory but its first: a thread that
+#: waits for the lock is not served before the one that lets it go takes it again, and a process that polls for the lock
+#: file every 5 ms would miss it
+PAUSE_BETWEEN_HOLDS_SECONDS = 0.01
 
 #: How often the limit that a file is larger than is said (seconds)
 _TELL_AGAIN_SECONDS = 3600.0
@@ -143,11 +147,16 @@ def forget() -> None:
 
 
 def disk_bytes_of(blob: Path) -> int:
-    """Give the room a blob takes on the disk with the date beside it, which is what the limit counts."""
+    """Give the room a blob takes on the disk with the date beside it, which is what the limit counts.
+
+    Never less than the length: a file system that allocates when it syncs (ZFS) tells a file that was just written a
+    block or none, and a pass that waits for growth would then wait for an hour.
+    """
     total = 0
     for path in (blob, blob.with_name(blob.name + _SIDECAR_SUFFIX)):
         with contextlib.suppress(OSError):
-            total += _disk_bytes(path.stat())
+            status = path.stat()
+            total += max(_disk_bytes(status), status.st_size)
     return total
 
 
@@ -293,15 +302,12 @@ def evict(root: Path, limit: int) -> int:
     if total <= limit:
         return 0
     target = int(limit * RETAINED_SHARE)
-    now = time.time()
-    taken: dict[Path, list[_Blob]] = {}
-    for blob in sorted(blobs, key=lambda candidate: candidate.last_used):
-        if total <= target or blob.last_used > now - YOUNG_SECONDS:
-            break
-        taken.setdefault(blob.directory, []).append(blob)
-        total -= blob.size
     _say_if_a_file_is_larger(root, limit, blobs)
-    freed, unfinished = _remove_until(taken, _monotonic() + PASS_BUDGET_SECONDS)
+    work = _Work(
+        projected=total, target=target, cutoff=time.time() - YOUNG_SECONDS, deadline=_monotonic() + PASS_BUDGET_SECONDS
+    )
+    work.choose_and_remove(sorted(blobs, key=lambda candidate: candidate.last_used))
+    freed, unfinished = work.freed, work.unfinished
     if unfinished:
         # the budget ran out, or another process held a directory: the next download that looks makes the next pass
         pass_wanted(root)
@@ -315,28 +321,80 @@ def evict(root: Path, limit: int) -> int:
     return freed
 
 
-def _remove_until(taken: dict[Path, list[_Blob]], deadline: float) -> tuple[int, bool]:
-    """Remove the chosen blobs a chunk at a time until the `deadline` (of `_monotonic`); say whether any is left to do.
+@dataclass
+class _Work:
+    """One pass: what it has chosen and not yet removed, what it has freed, and what it has found it cannot do.
 
-    The first chunk is always made, so that a pass that starts late still makes progress; the deadline is looked at
-    before each chunk after it, and a chunk once begun is made whole, so that no file it has dropped the row of is
-    left to the next pass for the budget. A directory that another process holds is left to the next pass (that is
-    "left to do"); one whose metadata file cannot be written is left out, as nothing of it can be done.
+    The files are chosen oldest first, down to `target` of what they would take with those gone (`projected`), and
+    removed a chunk of one directory at a time. A directory that another process holds (`held`: the rest is for the
+    next pass) or whose metadata file cannot be changed (`stuck`: nothing can be done) takes no more files: what it
+    was to give up is projected back, so that the files of the other directories are chosen instead, and a pass is not
+    spent on the same files for good. The deadline (of `_monotonic`) is looked at before each chunk but the first one
+    that did anything, so that a pass that starts late, or whose first directory is stuck, still makes progress; a chunk
+    once begun is made whole, so that no file it has dropped the row of is left to the next pass for the budget.
     """
-    freed = 0
-    unfinished = False
-    first = True
-    for directory, group in taken.items():
-        for start in range(0, len(group), ROWS_PER_REWRITE):
-            if not first and _monotonic() >= deadline:
-                return freed, True
-            first = False
-            removed, state = _remove_chunk(directory, group[start : start + ROWS_PER_REWRITE])
-            freed += removed
-            if state != "done":
-                unfinished = unfinished or state == "held"
-                break
-    return freed, unfinished
+
+    projected: int
+    target: int
+    cutoff: float
+    deadline: float
+    pending: dict[Path, list[_Blob]] = field(default_factory=dict)
+    bad: set[Path] = field(default_factory=set)
+    freed: int = 0
+    unfinished: bool = False
+    over: bool = False
+    progress: bool = False
+
+    def choose_and_remove(self, ordered: list[_Blob]) -> None:
+        """Choose the blobs, oldest used first, and remove them until what is left is the target or none can go."""
+        index = 0
+        while not self.over:
+            if self.projected <= self.target:
+                self.flush()
+                if self.projected <= self.target:
+                    return
+            if index >= len(ordered) or ordered[index].last_used > self.cutoff:
+                self.flush()
+                return
+            blob = ordered[index]
+            index += 1
+            if blob.directory in self.bad:
+                continue
+            chunk = self.pending.setdefault(blob.directory, [])
+            chunk.append(blob)
+            self.projected -= blob.size
+            if len(chunk) >= ROWS_PER_REWRITE:
+                self.take(blob.directory)
+
+    def flush(self) -> None:
+        """Remove what is chosen of every directory."""
+        for directory in list(self.pending):
+            if self.over:
+                return
+            self.take(directory)
+
+    def take(self, directory: Path) -> None:
+        """Remove the chosen chunk of a directory, unless the budget is over."""
+        chunk = self.pending.pop(directory, [])
+        if not chunk:
+            return
+        if self.progress and _monotonic() >= self.deadline:
+            self.over = self.unfinished = True
+            return
+        if self.progress:
+            _pause()
+        removed, state = _remove_chunk(directory, chunk)
+        self.freed += removed
+        self.progress = self.progress or removed > 0
+        if state != "done":
+            self.bad.add(directory)
+            self.unfinished = self.unfinished or state == "held"
+            self.projected += sum(blob.size for blob in chunk) - removed
+
+
+def _pause() -> None:
+    """Let go of the lock for a moment (`PAUSE_BETWEEN_HOLDS_SECONDS`), which is what a thread that waits needs."""
+    time.sleep(PAUSE_BETWEEN_HOLDS_SECONDS)
 
 
 def _say_if_a_file_is_larger(root: Path, limit: int, blobs: list[_Blob]) -> None:
@@ -425,8 +483,7 @@ def _remove_chunk(directory: Path, chunk: list[_Blob]) -> tuple[int, _ChunkState
         return 0, "stuck"
     freed = 0
     for start in range(0, len(still), REMOVAL_BATCH):
-        if start:
-            time.sleep(PAUSE_BETWEEN_BATCHES_SECONDS)
+        _pause()
         removed = _unlink_batch(directory, still[start : start + REMOVAL_BATCH])
         if removed is None:
             return freed, "held"

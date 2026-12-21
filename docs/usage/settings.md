@@ -174,10 +174,11 @@ open cannot be removed, it is left). A reader that finds a file gone the moment 
 so that it is no 404 (that download can fail as any other can).
 
 There is no background thread: the download that finds a pass due makes it, which costs it 0.1 second to look at a cache
-of 10,000 files and 0.3 second to remove a tenth of them. The rows of the files taken are dropped 2,000 files at a time
-in one rewrite of the metadata file (0.4 second at 100,000 files), the files are removed 500 at a time with the lock of
-the directory let go in between, so that another download waits for one of these holds, which is half a second at the most;
-and a pass works for 1 second, and finishes the 2,000 files it has begun. A cache far over its limit (an old volume of
+of 10,000 files and 0.3 second to remove a tenth of them. The rows of the files taken are dropped 2,000 files at a time in one rewrite of the metadata file (about 0.4 second at
+100,000 files, more on a slow disk), the files are removed 500 at a time, and the lock of the directory is let go, with
+a pause of 10 milliseconds, before each of these holds, so that another download waits for one of them and is served; a
+pass works for 1 second, and finishes the 2,000 files it has begun. A directory that another process holds, or whose
+metadata file cannot be changed, is left out and the files of the others are taken instead. A cache far over its limit (an old volume of
 100,000 files that never had one) is emptied by several passes, each asked for by the one before, and no request waits
 for all of it. A pass is due when a process asks for the cache directory for the first time (so a limit that was lowered
 takes effect at the next start), after it has downloaded a tenth of the limit (at least 8 MiB, and at most one pass in
