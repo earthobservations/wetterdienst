@@ -51,6 +51,13 @@ Types of changes:
   `WD_MAX_DOWNLOAD_BYTES` to raise it. The page of a directory and the answer of a post are held
   to the default, which they were not (GH-4903)
 
+### Fixed
+
+- `OperaRadarSitesGenerator.get_opera_radar_sites()`, which regenerates the list of OPERA radar
+  sites, gave every key that is no number (`country`, `location`, `band` and the rest) the value of
+  the key before it, or failed on a first key of that kind; a key now keeps its own text. The list
+  that ships with the package was made before and is unchanged (GH-4937)
+
 ## [0.206.0] - 2026-12-21
 
 ### Added
