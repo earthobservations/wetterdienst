@@ -579,6 +579,29 @@ def test_an_archive_without_a_row_of_the_window_is_empty_and_without_a_time_head
         parse_values(_csv_zip(["   13711;20261201;1.0;"], "StationNumber;Day;t;Q_t"), ["t"], resolution="daily")
 
 
+def test_a_window_at_the_edge_of_the_calendar_is_widened_to_no_bound() -> None:
+    """The margin beside a window that ends in year 9999 or begins in year 1 is no overflow but no bound."""
+    widen = api._widen  # noqa: SLF001
+    one_year = dt.timedelta(days=400)
+
+    assert widen(dt.datetime(9999, 12, 30, tzinfo=UTC), one_year) is None
+    assert widen(dt.datetime(1, 1, 1, tzinfo=UTC), -one_year) is None
+    assert widen(dt.datetime(2026, 12, 1, tzinfo=UTC), dt.timedelta(days=1)) == dt.datetime(2026, 12, 2, tzinfo=UTC)
+    assert widen(None, one_year) is None
+
+
+def test_a_csv_without_a_line_end_in_a_block_is_unreadable(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A file that is no CSV of the repository (a block of its bytes without a line end) is not held to its bound."""
+    monkeypatch.setattr(parser, "_CHUNK_BYTES", 1_000)
+    monkeypatch.setattr(parser, "_BLOCK_BYTES", 1_000)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zipped:
+        zipped.writestr("x.csv", b"x" * 5_000)
+
+    with pytest.raises(UnreadableArchiveError):
+        parse_values(buffer.getvalue(), ["t"], resolution="daily")
+
+
 def test_a_directory_that_lists_files_and_no_archive_is_not_kept(monkeypatch: pytest.MonkeyPatch) -> None:
     """Only the description of the product is listed (the archives are being replaced): the listing is dropped."""
     dropped: list[str] = []
