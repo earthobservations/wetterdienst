@@ -84,7 +84,8 @@ it itself.
 
 | situation | rule | providers |
 | --- | --- | --- |
-| a missing-value sentinel (`-999`, `-9999`, `-99.0`, `-99.9`, `9999`, `99.9`, `99999.999`, `-None`, `---`, `-`, `NA`, `NaN`) | null, `raw:<sentinel>` | DWD observation and derived, DWD mosmix, dmo, POI and swsmos, FMI, IMGW hydrology, IPMA, KNMI, Met Office, NOAA GHCN hourly |
+| a missing-value sentinel (`-999`, `-9999`, `-99.0`, `-99.9`, `9999`, `99.9`, `99999.999`, `-None`, `---`, `-`, `NA`, `NaN`) | null, `raw:<sentinel>` | DWD observation and derived, DWD mosmix, dmo, POI and swsmos, FMI, HungaroMet, IMGW hydrology, IPMA, KNMI, Met Office, NOAA GHCN hourly |
+| a code in a column of values: the snow depth of the rain stations is a depth in centimetres, or `-3` patches of snow, `-2` under 0.5 cm, `-1` not measurable | null, `raw:<code>`, never a depth of -3 cm | HungaroMet `daily/rain` |
 | the 198.15 K (-75.00 °C) a stopped sensor writes, exactly (GH-3681) | null, `raw:198.15` (kelvin, as DWD writes it) | DWD road (air and road surface temperature, seen in station group KM) |
 | a value that is missing, written as an entry without `value` and with the flag `M` | null, with the flag as the source writes it (`M,qa:P`); no sentinel is written | NRCS SNOTEL |
 | an empty field or a JSON null | null, without a token | every other provider |

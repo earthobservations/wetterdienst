@@ -44,7 +44,7 @@
 > [Compatibility](https://wetterdienst.eobs.org/docs/usage/compatibility) and
 > [Migrating from 0.139.0](https://wetterdienst.eobs.org/docs/usage/migrating).
 
-Wetterdienst gives you weather, climate and hydrology data from 23 national services through one
+Wetterdienst gives you weather, climate and hydrology data from 24 national services through one
 interface: one way to find a station, one way to ask for values, one shape of result. It is a
 [polars](https://pola.rs/)-based Python library, a command line client, a REST API, an MCP
 endpoint and a web app, all serving the same data.
@@ -295,6 +295,7 @@ More in [examples](https://github.com/earthobservations/wetterdienst/tree/main/e
 | [ECCC](https://climate.weather.gc.ca/)                                                         | 🇨🇦 Canada      | observations                                                          |
 | [FMI](https://en.ilmatieteenlaitos.fi/)                                                        | 🇫🇮 Finland     | observations                                                          |
 | [GeoSphere](https://www.geosphere.at/)                                                         | 🇦🇹 Austria     | observations                                                          |
+| [HungaroMet](https://www.met.hu/)                                                              | 🇭🇺 Hungary     | observations (automatic, wind and rain stations)                      |
 | [IMGW](https://www.imgw.pl/)                                                                   | 🇵🇱 Poland      | meteorology, hydrology                                                |
 | [IPMA](https://www.ipma.pt/)                                                                   | 🇵🇹 Portugal    | observations                                                          |
 | [KNMI](https://www.knmi.nl/)                                                                   | 🇳🇱 Netherlands | observations (API key)                                                |

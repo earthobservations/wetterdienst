@@ -387,6 +387,7 @@ What a region is called differs by provider, and so does how many stations have 
 | the German state written out (`Hamburg`, `Baden-Württemberg`) | `dwd/observation`, `dwd/derived` (all its datasets but `monthly/climate_correction_factor`, whose stations have none), `dwd/phenology` (16 states; the 1 minute precipitation of `dwd/observation` has two stations without one and four in `Tirol`) |
 | the two letters of the state | `dwd/road` (`HH`, `NW`) |
 | the state or states as DWD writes them | `dwd/pollen` (`Niedersachsen und Bremen`) |
+| the Hungarian county (`megye`), in Budapest the district | `hungaromet/observation` (`Győr-Moson-Sopron`, `Budapest XVIII.`; all 342 stations of the list have one) |
 | the Austrian state, the Swiss canton, the Canadian province | `geosphere/observation` (`Niederösterreich`), `meteoswiss/observation` (`ZH`), `eccc/observation` (`BC`) |
 | the two letters of the US state | `nrcs/snotel` (`CO`, `AK`; all 934 stations) |
 | the US state or Canadian province code | `noaa/ghcn`: 88,918 of the 132,894 stations of `daily` and 6,250 of the 38,870 of `hourly` have one (75 and 67 codes: `AK`, `TX`, `BC`); the others have none |

@@ -54,6 +54,7 @@ the provider, which quotes the terms.
 | [Eaufrance](eaufrance/index.md#license) | request a subset with the filters, prefer the bulk exports for whole datasets; no number |
 | [FMI](fmi/index.md#license) | 20,000 requests a day, 600 per 5 minutes (Download Service) |
 | [GeoSphere Austria](geosphere/index.md#license) | 5 requests a second, 240 an hour; at most 1,000,000 values a request |
+| [HungaroMet](hungaromet/index.md#license) | cite the source accurately and say where the data was changed; the data is raw, may be late or missing, and is used at your own risk; no limit on requests stated |
 | [IMGW](imgw/index.md#license) | credit sentences in Polish, business use needs an agreement (see the page) |
 | [IPMA](ipma/index.md#license) | asks for an e-mail to `webmaster@ipma.pt` about your use; its conditions allow copying and use where no profit-making or offensive purpose results |
 | [KNMI](knmi/index.md#license) | personal keys, a key is not to be shared; 200 requests a second and 1,000 an hour per registered key; no polling |
@@ -179,6 +180,7 @@ with the terms of its provider.
 | `tests/provider/dwd/uvi/` | one real `uvi.json`, the UV index forecast of 38 places as DWD published it on 2026-11-17, 3 kB | DWD, CC BY 4.0, "Source: Deutscher Wetterdienst" |
 | `tests/provider/dmi/observation/` | four JSON files of DMI readings and parameter lists (hourly, daily, monthly and annual values), 85 kB | DMI, CC BY 4.0, "© DMI (Danish Meteorological Institute)" |
 | `tests/provider/knmi/observation/files/` | five real answers of KNMI's EDR API (De Bilt and Schiphol, a day to a year of each resolution) cut to the variables the provider maps, and the rows the Open Data files route made of them before GH-3928, 10 CSV files, 247 kB | KNMI, CC BY 4.0, "© KNMI" |
+| `tests/provider/hungaromet/observation/files/` | eleven CSV files of the archives of four stations (13711 and 36100 in 2026, 13704 in 2002 to 2025, the rain gauge 13600 in 2008 to 2025): the header and a few rows of each, byte for byte, with the rows of the station lists in `tests/provider/hungaromet/observation/fixtures.py`, 20 kB | HungaroMet, terms of the Meteorological Data Repository, "Database: Meteorological Data Repository, HungaroMet Nonprofit Zrt."; the files are unchanged |
 | `tests/provider/eaufrance/hubeau/` | the 691 timestamps of one station's stage (H502301401, 2026-10-18 to 2026-11-17), as Hub'Eau's real time observations gave them, 16 kB | Eaufrance, Etalab Open Licence 2.0, credit "Eaufrance" |
 | `tests/provider/noaa/ghcn/` | two CSV files of GHCN-Daily elements (rows of the per-station files), 0.9 kB | NOAA NCEI, CC0 1.0 |
 | `tests/provider/station_catalogue_stubs.py`, `tests/provider/value_stubs.py`, `tests/provider/dwd/road/stub_workbook.py` and the inline text of the tests of each provider | rows of the real station lists and of real values, a few per network, in the provider's own format; some rows are edited (below) | the licence and credit line of that provider on [licences and credit lines](licenses.md) |

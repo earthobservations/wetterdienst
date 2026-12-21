@@ -1,0 +1,93 @@
+# Observation
+
+## Overview
+
+The observations of the stations of HungaroMet, read from the files of its Meteorological Data Repository,
+`https://odp.met.hu/climate/observations_hungary/` (see [the terms of use](../index.md#license), which the data is
+under). The repository has six products, each in up to three releases, which are the periods of the library:
+
+| directory | `resolution/dataset` | stations (2026-12-21) | `historical` | `recent` | `now` |
+| --- | --- | --- | --- | --- | --- |
+| `10_minutes` | `10_minutes/data` | 342 in the list, 296 in service | 2002 to last year | this year to yesterday | yesterday on |
+| `10_minutes_wind` | `10_minutes/wind` | 24 (5 also in the list of the automatic stations) | 2002 to last year | this year | yesterday on |
+| `hourly` | `hourly/data` | as `10_minutes` | 2002 to last year | this year | yesterday on |
+| `daily` | `daily/data` | as `10_minutes` | 2002 to last year | this year | none |
+| `monthly` | `monthly/data` | as `10_minutes` | 2002 to last year | this year | none |
+| `daily_rain` | `daily/rain` | 1,001 in the list, 429 in service | 2002 to last year | this year | none |
+
+A station has an archive for each period, and a station with a long record has several historical ones, each named for
+the days it holds (`HABP_1D_13704_20020101_20040317_hist.zip`, `..._13704_20050727_20251231_hist.zip`); a request reads
+those that reach into its window. A station is named by its number of five digits (`13711`, Fertőrákos). Each station
+list has a row for each period a station was in one place, from which the station gets its first start and its last end;
+the end of a station in service is the day the list was written, which is no end and is null here.
+
+The stations a request lists are those of the list that have an archive in the directories of the periods the window
+reaches (a station that closed in 2020 has none in `recent`). Two kinds of archive have no row in the list that they
+belong to, and are handled so: the rain gauges of two automatic stations (23201, 56300) have archives of `daily_rain` and
+are not in the list of the rain stations, so the stations of `daily/rain` are completed from the list of the automatic
+stations; and two archives of a single day in `daily/historical` (14308, 57612) belong to a station that no list carries,
+which is therefore not a station here.
+
+## Parameters
+
+Every column of the files is read except those named below; the name of a parameter is the library's own canonical name
+and the original name is the source's column (`t`, `ta`, `rau`, ...). The sensor heights are not stated in the files
+(the air temperature is read as `temperature_air`, not `temperature_air_2m`), and the soil depths are those of the
+column names, `et5` to `et100` in centimetres. What a daily value covers, as the documentation says it and as it was
+measured against the files of the finer resolution, is in the description of each parameter and in the
+[time reference](../../../time_reference.md#hungaromet):
+
+- the **daily** values of the automatic stations are those of a fixed UTC+1 day, all year, without daylight saving time
+  (23:00 UTC of the day before to 23:00 UTC of the date), except the precipitation `rau`, which covers 05:40 UTC of the
+  date to 05:40 UTC of the next day (the documentation says 06:00 to 06:00), and the minimum and maximum temperature
+  `tn`, `tx`, which cover 18:00 UTC of the day before to 18:00 UTC of the date;
+- the **daily precipitation of the rain stations** is that of the day from 06:45 of the date to 06:45 of the next (local
+  time), read from a gauge, with the snow depth at 06:45;
+- the **monthly** values are the sums, means and extremes of the daily values of the month, and are null for a month that is
+  not complete.
+
+Not read, with the reason:
+
+| column | what it is | why it is left out |
+| --- | --- | --- |
+| `sg` | gamma dose rate, nSv/h | the library has no quantity for it |
+| `suv` | UV radiation, MED/h | the library has no unit for it |
+| `we` | the code of the instantaneous weather picture ("időkép") | the description of the files gives no table of the codes |
+| `fxm`, `fxs` | the minute and second of the 10-minute gust (`fxdat` for the hourly one: hour and minute) | a time of day, no value |
+| `fud` | the prevailing wind direction of the day, as a text (`NyÉNy`) | a text of the wind rose |
+| `fs` (daily, monthly) | the mean wind of the day as the hourly synoptic values | the same wind as `f` |
+| `upe` | the potential evaporation of the day | the library has no name for it yet |
+| `tsn`, `tsn24` | the near-surface temperature | the height above the ground is not stated |
+| `rf1`, `rf2` | the form of the precipitation (a code) | no canonical parameter for a code of form |
+| `Q_*` | the quality code of each value | "fejlesztésre fenntartva" (reserved for development): empty in every file |
+
+## Missing values
+
+A missing value is `-999` in every column, which is null here with the text as the last token of `quality_flags`
+(`raw:-999`). The snow depth of the rain stations (`rh`) is a depth in centimetres or a code: `-3` patches of snow, `-2`
+under 0.5 cm, `-1` not measurable; these three are null with their text (`raw:-3`), and `0` is no snow (or none known).
+
+## Hourly values before 2020-12-01
+
+The hourly files hold two kinds of value. The values of the hour (`r`, `ta`, `tn`, `tx`, `fx`, `f` and `sr`) are over
+the hour that ends at the stamp at every date. The instantaneous values (`t`, `p`, `u`, `v`, `fs`, `fsd` and the soil
+temperatures) are, up to and including 2020-11-30, the 10-minute value that is stamped **20 minutes before** the hourly
+stamp, and from the stamp 2020-12-01 00:00 UTC on the 10-minute value of the same stamp (measured at five stations, the
+switch is exact at two). The library does not move them: the stamp is HungaroMet's, and the hour an instantaneous value
+belongs to is 20 minutes earlier than the stamp for the older data.
+
+## Request pattern
+
+The reader fetches only the
+archives of the stations asked for and of the periods the window reaches, the oldest first (so that a stamp in two
+releases is the one of the historical archive, which has the later checks), with a cache that keeps `historical` for
+a week, `recent` for an hour and `now`, which the server rewrites every 10 minutes, for five.
+
+```{toctree}
+:hidden:
+
+10_minutes.md
+hourly.md
+daily.md
+monthly.md
+```

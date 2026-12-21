@@ -1081,6 +1081,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `range` | `eccc/observation` | `*` |
 | `range` | `fmi/observation` | `*` |
 | `range` | `geosphere/observation` | `*` |
+| `range` | `hungaromet/observation` | `*` |
 | `range` | `imgw/hydrology` | `*` |
 | `range` | `imgw/meteorology` | `*` |
 | `range` | `ipma/observation` | `*` |
@@ -1102,6 +1103,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `elevation` | `dwd/observation` | `*` |
 | `elevation` | `eccc/observation` | `*` |
 | `elevation` | `geosphere/observation` | `*` |
+| `elevation` | `hungaromet/observation` | `*` |
 | `elevation` | `imgw/meteorology` | `*` |
 | `elevation` | `knmi/observation` | `*` |
 | `elevation` | `meteofrance/observation` | `*` |
@@ -1120,6 +1122,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `stuck` | `eccc/observation` | `*` |
 | `stuck` | `fmi/observation` | `*` |
 | `stuck` | `geosphere/observation` | `*` |
+| `stuck` | `hungaromet/observation` | `*` |
 | `stuck` | `imgw/meteorology` | `*` |
 | `stuck` | `ipma/observation` | `*` |
 | `stuck` | `knmi/observation` | `*` |
@@ -1142,6 +1145,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `step` | `eccc/observation` | `*` |
 | `step` | `fmi/observation` | `*` |
 | `step` | `geosphere/observation` | `*` |
+| `step` | `hungaromet/observation` | `*` |
 | `step` | `imgw/meteorology` | `*` |
 | `step` | `ipma/observation` | `*` |
 | `step` | `knmi/observation` | `*` |
@@ -1165,6 +1169,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `relations` | `eccc/observation` | `*` |
 | `relations` | `fmi/observation` | `*` |
 | `relations` | `geosphere/observation` | `*` |
+| `relations` | `hungaromet/observation` | `*` |
 | `relations` | `imgw/meteorology` | `*` |
 | `relations` | `knmi/observation` | `*` |
 | `relations` | `meteofrance/observation` | `*` |
