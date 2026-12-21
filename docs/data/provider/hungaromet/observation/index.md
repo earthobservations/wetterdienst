@@ -20,7 +20,7 @@ the days it holds (`HABP_1D_13704_20020101_20040317_hist.zip`, `..._13704_200507
 those that reach into its window. A station is named by its number of five digits (`13711`, Fertőrákos). Each station
 list has a row for each period a station was in one place, from which the station gets its first start (no earlier than 2002-01-01, as no archive begins before it: 570 of the 1,001
 rain stations opened earlier, 13601 in 1935, and an estimate of the rows of a request would count decades without
-data) and its last end;
+data; for the monthly values, whose stamp is the first day of the month, the month of it) and its last end;
 the end of a station in service is the day the list was written, which is no end and is null here.
 
 The stations a request lists are those of the list that have an archive in the directories of the periods the window
