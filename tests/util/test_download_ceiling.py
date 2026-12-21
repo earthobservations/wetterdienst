@@ -260,6 +260,11 @@ def test_a_given_ceiling_is_not_moved_by_the_setting(server: str, tmp_path: Path
             1024**3,
         ),
         ("https://opendata.meteo.be/service/aws/wfs?service=WFS&request=GetFeature", 320 * 1024**2),
+        # the host is the host whatever its case and a trailing dot
+        (
+            "https://WWW.NCEI.NOAA.GOV./oa/global-historical-climatology-network/hourly/access/by-station/x.psv",
+            3 * 1024**3,
+        ),
         # and what is not
         ("https://www.ncei.noaa.gov/pub/data/ghcn/daily/by_station/USW00094728.csv.gz", 1000),
         (
@@ -311,3 +316,20 @@ def test_the_default_ceiling_is_above_every_file_but_the_listed_ones() -> None:
     }
     assert all(size < limits.DEFAULT_MAX_DOWNLOAD_BYTES for size in measured.values())
     assert max(measured.values()) * 1.5 < limits.DEFAULT_MAX_DOWNLOAD_BYTES
+
+
+def test_a_capped_response_can_be_read_twice(server: str) -> None:
+    """`read()` gives the body again, as aiohttp's does, and not an empty one."""
+    import asyncio  # noqa: PLC0415
+
+    import aiohttp  # noqa: PLC0415
+
+    async def read_twice() -> tuple[bytes, bytes]:
+        async with (
+            aiohttp.ClientSession(response_class=network._CappedResponse) as session,  # noqa: SLF001
+            session.get(f"{server}/small.csv") as response,
+        ):
+            return await response.read(), await response.read()
+
+    first, second = asyncio.run(read_twice())
+    assert first == second == SMALL
