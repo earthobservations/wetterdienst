@@ -693,3 +693,170 @@ describe('parameterSelection Component, the list of providers', () => {
     expect(retryButton(wrapper)).toBeUndefined()
   })
 })
+
+// What a network has (its resolutions, datasets and parameters) is the coverage of the network, asked for when one is chosen. An outage of that request (no answer, a
+// 429 or a 5xx) leaves the selects empty, which says nothing of the network: it is told as what it is, with a Retry that asks for the same coverage again (GH-4964).
+// An answer that says no (a 404) is the network's own: the selects are empty as they always were, and say nothing more.
+describe('parameterSelection Component, the data of a network', () => {
+  const FAILED = 'The data of this network could not be loaded.'
+  // in the document, so that the focus is real
+  async function mountReady(props: Record<string, unknown>) {
+    const wrapper = await mountSuspended(ParameterSelection, { props, attachTo: document.body })
+    mountedWrappers.push(wrapper)
+    await vi.waitFor(() => expect((wrapper.vm as any).isInitializing).toBe(false), { timeout: 5000 })
+    return wrapper
+  }
+  type Wrapper = Awaited<ReturnType<typeof mountReady>>
+  const retryButton = (wrapper: { find: Wrapper['find'] }) => wrapper.find('[data-testid="network-coverage-retry"]')
+  /**
+   * What the coverage endpoint does: an outage while it is `down`, a 404 where it is `gone`, else the coverage; `asked` counts the requests. A failed `GET` of the
+   * catalogue is asked twice (ofetch's own one more try, which these reads keep), so the count of an attempt that fails is 2 and that of one that works is 1.
+   * `gate` holds the answer where the test needs a request on its way.
+   */
+  const coverage = { down: true, gone: false, asked: 0, gate: null as Promise<void> | null }
+
+  beforeEach(() => {
+    clearNuxtData()
+    Object.assign(coverage, { down: true, gone: false, asked: 0, gate: null })
+    // registered for each test: an endpoint that an earlier test of the file registered would otherwise answer
+    registerEndpoint('/api/coverage', async (event) => {
+      coverage.asked++
+      if (coverage.gate)
+        await coverage.gate
+      if (coverage.gone) {
+        setResponseStatus(event, 404)
+        return { type: 'urn:wetterdienst:problem:not-found', title: 'Not Found', status: 404, detail: 'No such network.' }
+      }
+      if (coverage.down) {
+        setResponseStatus(event, 503)
+        return { type: 'urn:wetterdienst:problem:unavailable', title: 'Unavailable', status: 503, detail: 'The server is busy.' }
+      }
+      return dailyClimateSummaryCoverage()
+    })
+    registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} } }))
+  })
+
+  /** The reader picks a network: the pick is what asks for its coverage */
+  async function pickNetwork(wrapper: Wrapper) {
+    const vm = wrapper.vm as any
+    vm.provider = 'dwd'
+    await wrapper.vm.$nextTick()
+    vm.network = 'observation'
+    await vi.waitFor(() => expect(coverage.asked).toBeGreaterThan(0))
+    return vm
+  }
+  const notice = (wrapper: { find: Wrapper['find'] }) => wrapper.find('[data-testid="network-coverage-failed"]')
+  const text = (wrapper: { find: Wrapper['find'] }) => wrapper.find('[data-testid="network-coverage-failed"] [role="alert"]')
+
+  it('tells an outage as that, with a Retry, and the selects below it stay empty', async () => {
+    const wrapper = await mountReady({ modelValue: {} })
+    const vm = await pickNetwork(wrapper)
+    await vi.waitFor(() => expect(text(wrapper).text()).toBe(FAILED))
+    expect(retryButton(wrapper).element.textContent).toContain('Retry')
+    expect(vm.resolutions).toEqual([])
+    // the list of providers did answer: it is not the providers that could not be listed
+    expect(wrapper.text()).not.toContain('The backend could not be reached, so the providers cannot be listed.')
+  })
+
+  it('says nothing more for an answer that says no (a 404): the network has no such data, and the selects are empty as they were', async () => {
+    coverage.gone = true
+    const wrapper = await mountReady({ modelValue: {} })
+    const vm = await pickNetwork(wrapper)
+    await vi.waitFor(() => expect(vm.networkCoveragePending).toBe(false))
+    expect(vm.networkCoverageStatus).toBe('error')
+    expect(notice(wrapper).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain(FAILED)
+  })
+
+  it('asks for the same coverage again on Retry, takes the notice away and hands the focus to the resolution', async () => {
+    const wrapper = await mountReady({ modelValue: {} })
+    const vm = await pickNetwork(wrapper)
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(true))
+    const before = coverage.asked
+    coverage.down = false
+    ;(retryButton(wrapper).element as HTMLElement).focus()
+    await retryButton(wrapper).trigger('click')
+    await vi.waitFor(() => expect(vm.resolutions).toContain('daily'))
+    expect(coverage.asked).toBe(before + 1)
+    expect(notice(wrapper).exists()).toBe(false)
+    // the button went with its notice: the focus is on the select of the resolution, which the Retry's answer fills, and not on the page's body
+    await vi.waitFor(() => expect(document.activeElement).toBe(vm.resolutionSelect.triggerRef))
+  })
+
+  it('keeps the notice and its button, with the text said again, after a Retry that fails too', async () => {
+    const wrapper = await mountReady({ modelValue: {} })
+    await pickNetwork(wrapper)
+    await vi.waitFor(() => expect(text(wrapper).exists()).toBe(true))
+    const first = text(wrapper).element
+    const button = retryButton(wrapper).element as HTMLElement
+    const before = coverage.asked
+    button.focus()
+    await retryButton(wrapper).trigger('click')
+    await vi.waitFor(() => expect(coverage.asked).toBeGreaterThan(before))
+    await vi.waitFor(() => expect(text(wrapper).element).not.toBe(first))
+    expect(retryButton(wrapper).element).toBe(button)
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('asks once for presses made while the first is under way', async () => {
+    const wrapper = await mountReady({ modelValue: {} })
+    const vm = await pickNetwork(wrapper)
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(true))
+    const before = coverage.asked
+    coverage.down = false
+    let open!: () => void
+    coverage.gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    await retryButton(wrapper).trigger('click')
+    await vi.waitFor(() => expect(coverage.asked).toBe(before + 1))
+    expect(retryButton(wrapper).attributes('aria-busy')).toBe('true')
+    await retryButton(wrapper).trigger('click')
+    await retryButton(wrapper).trigger('click')
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(coverage.asked).toBe(before + 1)
+    open()
+    await vi.waitFor(() => expect(vm.resolutions).toContain('daily'))
+    expect(coverage.asked).toBe(before + 1)
+  })
+
+  it('does not show the failure of the network that was left on the next one', async () => {
+    const wrapper = await mountReady({ modelValue: {} })
+    const vm = await pickNetwork(wrapper)
+    await vi.waitFor(() => expect(text(wrapper).exists()).toBe(true))
+    vm.provider = undefined
+    await vi.waitFor(() => expect(notice(wrapper).exists()).toBe(false))
+  })
+
+  it('keeps the link\'s selection while the network\'s data is out, tells the parent nothing, and restores it when a Retry is answered', async () => {
+    const link = { provider: 'dwd', network: 'observation', resolution: 'daily', dataset: 'climate_summary', parameters: ['temperature_air_max_2m'] }
+    const selection = ref<any>(link)
+    const emitted: any[] = []
+    const Parent = defineComponent({
+      setup: () => () => h(ParameterSelection, {
+        'modelValue': selection.value,
+        'onUpdate:modelValue': (value: any) => {
+          emitted.push(value)
+          selection.value = value
+        },
+      }),
+    })
+    const wrapper = await mountSuspended(Parent)
+    mountedWrappers.push(wrapper)
+    await vi.waitFor(() => expect(text(wrapper).text()).toBe(FAILED))
+    const vm = wrapper.findComponent(ParameterSelection).vm as any
+    await vi.waitFor(() => expect(vm.isInitializing).toBe(false))
+    await new Promise(resolve => setTimeout(resolve, 100))
+    // nothing could be restored, so nothing was told: the address the parent writes keeps the link's selection
+    expect(emitted).toEqual([])
+    expect(selection.value).toEqual(link)
+    const before = coverage.asked
+
+    coverage.down = false
+    await retryButton(wrapper).trigger('click')
+    await vi.waitFor(() => expect([vm.provider, vm.network, vm.resolution, vm.dataset, vm.parameters]).toEqual(['dwd', 'observation', 'daily', 'climate_summary', ['temperature_air_max_2m']]))
+    expect(emitted.at(-1)).toMatchObject(link)
+    // the coverage was asked for once more, not twice: the Retry's answer is what the restoring goes on from
+    expect(coverage.asked).toBe(before + 1)
+  })
+})
