@@ -508,7 +508,10 @@ file, the check stands aside. The numbers are from the whole histories of 10 DWD
   gust against the mean wind stays: 0 of 5,555). FMI's `tday` is "mean over 1 day" (aggregation period P1D) and
   `tmax`, `tmin` are over "24 hours" (PT24H): the mean is left out (3 days of 65,316 have it above the minimum) and the
   maximum against the minimum, both PT24H, stays. DMI defines the mean and the minimum over the same hours, and keeps its
-  pair (14 broken days of 7,138, one station). `NOT_ONE_WINDOW` in `wetterdienst.model.relations` lists the exceptions.
+  pair (14 broken days of 7,138, one station). HungaroMet's `t` is the mean of the fixed CET day (23 UTC to 23 UTC) while
+  `tn` and `tx` are of 18 UTC to 18 UTC: at 13704 on 2021-02-10 `tn` is 0.0, `t` -0.1 and `tx` 0.9, all good (1 day of 7,462
+  at that station, 0 of 354 at 13711), so the mean is left out and the maximum against the minimum stays.
+  `NOT_ONE_WINDOW` in `wetterdienst.model.relations` lists the exceptions.
 - **A month and a year**, whose extremes and means are made from the days by the source's own rule; **1, 5 and 15 minutes
   and the other resolutions** have a pair only where a dataset holds one: the check judges the resolutions up to a day
   (`1_minute` to `daily`, and `subdaily` reports). **Forecasts and derived quantities** (a model writes no readings).

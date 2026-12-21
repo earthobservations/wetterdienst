@@ -41,7 +41,7 @@
 | {term}`temperature_soil_0_2m` | et20 | Soil temperature at 20 cm ("tízperces 20 cm-es talajhőmérséklet"), in degrees Celsius. The stamp is UTC and the end of the 10 minutes it covers (measured against the hourly sums and extremes). | °C |
 | {term}`temperature_soil_0_5m` | et50 | Soil temperature at 50 cm ("tízperces 50 cm-es talajhőmérséklet"), in degrees Celsius. The stamp is UTC and the end of the 10 minutes it covers (measured against the hourly sums and extremes). | °C |
 | {term}`temperature_soil_1m` | et100 | Soil temperature at 100 cm ("tízperces 100 cm-es talajhőmérséklet"), in degrees Celsius. The stamp is UTC and the end of the 10 minutes it covers (measured against the hourly sums and extremes). | °C |
-| {term}`temperature_water` | tviz | Water temperature ("tízperces vízhőmérséklet"), in degrees Celsius; -999 in every file read. The stamp is UTC and the end of the 10 minutes it covers (measured against the hourly sums and extremes). | °C |
+| {term}`temperature_water` | tviz | Water temperature ("tízperces vízhőmérséklet"), in degrees Celsius, at a few stations only (Siófok, 36100), -999 elsewhere. The stamp is UTC and the end of the 10 minutes it covers (measured against the hourly sums and extremes). | °C |
 
 ### wind
 

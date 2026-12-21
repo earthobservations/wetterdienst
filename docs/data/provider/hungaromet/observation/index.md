@@ -13,7 +13,7 @@ under). The repository has six products, each in up to three releases, which are
 | `hourly` | `hourly/data` | as `10_minutes` | 2002 to last year | this year | yesterday on |
 | `daily` | `daily/data` | as `10_minutes` | 2002 to last year | this year | none |
 | `monthly` | `monthly/data` | as `10_minutes` | 2002 to last year | this year | none |
-| `daily_rain` | `daily/rain` | 1,001 in the list, 429 in service | 2002 to last year | this year | none |
+| `daily_rain` | `daily/rain` | 1,001 in the list, 429 in service | 2002 to last year | this year, to the end of a month (see below) | none |
 
 A station has an archive for each period, and a station with a long record has several historical ones, each named for
 the days it holds (`HABP_1D_13704_20020101_20040317_hist.zip`, `..._13704_20050727_20251231_hist.zip`); a request reads
@@ -25,8 +25,13 @@ The stations a request lists are those of the list that have an archive in the d
 reaches (a station that closed in 2020 has none in `recent`). Two kinds of archive have no row in the list that they
 belong to, and are handled so: the rain gauges of two automatic stations (23201, 56300) have archives of `daily_rain` and
 are not in the list of the rain stations, so the stations of `daily/rain` are completed from the list of the automatic
-stations; and two archives of a single day in `daily/historical` (14308, 57612) belong to a station that no list carries,
+stations (with their position and name, and no start or end, as the dates of the list are those of the automatic station); and two archives of a single day in `daily/historical` (14308, 57612) belong to a station that no list carries,
 which is therefore not a station here.
+
+The `recent` archives of the rain gauges are written monthly and end with a month: on 2026-12-21 those of 13600 and 13710 ended on
+2026-10-31, so the rain of November and December is not there yet, whereas the automatic stations are updated daily.
+HungaroMet's description states the update by the kind of station (daily for the stations of the automatic network, monthly for
+the rain gauges).
 
 ## Parameters
 
@@ -52,12 +57,12 @@ Not read, with the reason:
 | --- | --- | --- |
 | `sg` | gamma dose rate, nSv/h | the library has no quantity for it |
 | `suv` | UV radiation, MED/h | the library has no unit for it |
-| `we` | the code of the instantaneous weather picture ("időkép") | the description of the files gives no table of the codes |
+| `we` | the code of the instantaneous weather picture ("időkép") | no canonical parameter holds a code list of weather pictures (the codes are in the description of the files, 1 clear to 601 thunder) |
 | `fxm`, `fxs` | the minute and second of the 10-minute gust (`fxdat` for the hourly one: hour and minute) | a time of day, no value |
 | `fud` | the prevailing wind direction of the day, as a text (`NyÉNy`) | a text of the wind rose |
 | `fs` (daily, monthly) | the mean wind of the day as the hourly synoptic values | the same wind as `f` |
 | `upe` | the potential evaporation of the day | the library has no name for it yet |
-| `tsn`, `tsn24` | the near-surface temperature | the height above the ground is not stated |
+| `tsn`, `tsn24` | the minimum of the temperature near the surface | the height above the ground is not stated |
 | `rf1`, `rf2` | the form of the precipitation (a code) | no canonical parameter for a code of form |
 | `Q_*` | the quality code of each value | "fejlesztésre fenntartva" (reserved for development): empty in every file |
 
