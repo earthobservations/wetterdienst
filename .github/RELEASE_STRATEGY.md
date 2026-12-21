@@ -20,7 +20,7 @@ This repository uses a **monorepo structure** with separate release workflows fo
   - `.github/workflows/app-release.yml` - Creates GitHub Release artifact
   - `.github/workflows/docker-publish-app.yml` - Publishes Docker image to GHCR
 - **Docker image**: `ghcr.io/earthobservations/wetterdienst-app:0.28.0`
-- **Deployment**: Coolify, on the release tag (`docker_app_deploy` of `docker-publish-app.yml` calls the Coolify deploy hook once the image is pushed and attested)
+- **Deployment**: Coolify, on the release tag (`docker_app_deploy` of `docker-publish-app.yml` calls the Coolify deploy hook once the image has been started, signed and tagged)
 - **Command**: `gh release create app-v0.28.0 --title "App v0.28.0" --notes "..."`
 
 > Releases up to and including 0.12.1 originally used the `frontend-` tag prefix and the
@@ -324,11 +324,11 @@ The files the release commit of the last 0.x release touched, plus the 1.0 ones.
   as `:1.0.0` (`docker buildx imagetools inspect`); `latest` is not in the workflow's tag list, the workflow sets
   `flavor: latest=auto`, which `docker/metadata-action` turns into `latest` for a release version that is no
   pre-release (it did so before the line was written: `latest` was `0.206.0` on 2026-12-21).
-- [ ] The image is attested (the `deploy` job waited for it): the `attest` job of the run is green, `gh attestation verify
+- [ ] The image is attested (`tag` and `deploy` waited for it): the `attest` job of the run is green, `gh attestation verify
   oci://ghcr.io/earthobservations/wetterdienst:1.0.0 --repo earthobservations/wetterdienst` succeeds, and
   `docker buildx imagetools inspect ghcr.io/earthobservations/wetterdienst:1.0.0 --format '{{json .SBOM}}'` prints
-  an SBOM. Then start `docker-cleanup.yml` by hand (a dry run) before the next midnight run and read
-  `.github/workflows/README.md` ("Docker images") for what to compare.
+  an SBOM. Then, once the release is more than two days old, start `docker-cleanup.yml` by hand (a dry run) before the
+  next midnight run and read `.github/workflows/README.md` ("Docker images") for what to compare.
 - [ ] The documentation at https://wetterdienst.eobs.org/docs shows 1.0.0: the app is released after its backend
   (the release of the app builds the pages of `docs/` at the tag), and the links in `README.md` need no change.
 - [ ] The GitHub release is archived on Zenodo with a new version DOI (`CITATION.cff` and the README badge use the
@@ -364,7 +364,7 @@ run on `main` proves the commit, not the published wheel.
 
 An app that ships against a backend it was not run with is how app 0.21.0 got a 422 from 0.155.0; the app is
 released after step 3, never in the same PR as the backend.
-The backend's `deploy` job has to be green (it waits for the attestation, see "Deployment") and the hosted backend has to
+The backend's `deploy` job has to be green (it waits for the check, the attestation and the tags, see "Deployment") and the hosted backend has to
 report the new version: the packages being on PyPI and GHCR does not say the hosted backend runs them.
 
 - [ ] `app/package.json` `version` the next 0.x app version after 0.59.0 (`X.Y.Z` below); `CHANGELOG_APP.md` gets its
@@ -411,7 +411,7 @@ Decided on 2026-11-08 and recorded on #2625 and #3137.
 
 The hosted instance (`https://wetterdienst.eobs.org`) runs on one self-hosted Coolify. Nothing deploys from `main`: a
 release tag does. The `deploy` job of `docker-publish.yml` (backend, `v*`) and the `docker_app_deploy` job of
-`docker-publish-app.yml` (app, `app-v*`) call Coolify's deploy hook after the image is pushed and attested, in the environment `production` that holds the
+`docker-publish-app.yml` (app, `app-v*`) call Coolify's deploy hook after the image has been started, signed and tagged, in the environment `production` that holds the
 Coolify secrets and accepts only those tag patterns (see "Who can release"). So the
 app is deployed by pushing its tag, and a backend and an app released as a pair are deployed by their two tags. The
 app's container health check asks `/robots.txt`, not `/` (see `docs/web-app/run-your-own.md`).
@@ -426,28 +426,50 @@ would hold back only the redeploy of such a run: its pushes and the move of `lat
 "Re-run all jobs" of the run of an old release either: it is still a push of its tag and republishes it; re-run the
 failed jobs only, and only of the newest release. The release builds use no shared build cache (`no-cache`), as the
 wheel build does not, so the amd64 image that is pushed is no longer built from the layers of the smoke-tested one
-(`build_and_test`): it is a second, cold build of the same files.
+(`build_and_test`): it is a second, cold build of the same files, and is started again before it is signed (`check`).
 
-**The `deploy` job waits for the attestation.** The deploy hook is not called for an image whose provenance was not
-signed. The price is that a failure of the attestation holds the release back for any reason, one that has nothing to do
-with the image included (Sigstore or the GitHub attestations API down, a token that could not be minted): the images are
-pushed and tagged by then (`docker pull` of `:latest` already gets the new one), `deploy` is skipped, and the site keeps
-running the previous release. Do not redeploy by hand in Coolify meanwhile: if it pulls a moving tag it would take the
-unattested image. Run the failed job again, which runs `deploy` after it:
+**The tags move last.** A release runs `build` (each platform, pushed by digest) → `merge` (the manifest list, pushed by
+its digest, with no tag) → `check` (amd64 and arm64 each start that digest on a native runner: `wetterdienst info`, the
+BUFR bindings and the health check for the backend, the pages and the health check for the app) → `attest` (signs the
+digest) → `tag` (copies the signed digest to `X.Y.Z` and, for a stable release, `X.Y` and `latest`, and reads each tag back)
+→ `deploy` (the Coolify hook, which pulls the new version). Until `tag` has run, `docker pull` of a version or of `latest`
+and the live site keep the previous release; a failure of any step before it, for any reason (Sigstore or the GitHub
+attestations API down, a token that could not be minted, an image that does not start on arm64), leaves it so. Do not
+redeploy by hand in Coolify meanwhile: it would pull the previous release again, or, if it pulled the digest, an image
+that was not signed. The `deploy` job only asks Coolify to deploy: a green job is not a running release (`/api/version`).
+
+Recover by running the failed jobs again (`gh run rerun <run id> --failed`), which also runs the jobs after them; after
+`build` nothing is built again, because the later jobs read the digests the earlier ones recorded. Only of the newest release, and only
+while no newer one has been tagged: `tag` moves `latest` and `X.Y` to the release of its run, so re-running an older
+run after a newer release moves them back, and `deploy` redeploys it. Leave such a run failed:
 
 ```bash
 gh run list --workflow docker-publish.yml --limit 3     # or docker-publish-app.yml; take the run of the tag
 gh run rerun <run id> --failed
 ```
 
-Re-running the failed jobs re-uses the images already pushed (the `attest` job reads the digest the `merge` job
-recorded), so nothing is built again. There is no switch to deploy without the attestation: if it cannot be made and
-the release has to go live, the way out is to deploy by hand in Coolify, and that image is then unattested.
+| Failed | What is in the registry | Recover |
+|---|---|---|
+| `build` (one platform) | the other platform's image, untagged | run it again; `merge` and the rest follow (not after a day: the other platform's digest has expired, and `merge` stops) |
+| `merge` | the per-platform digests, maybe the list, untagged | run it again |
+| `check` (one platform) | the list, untagged; no tag | read the log (`wetterdienst info`, BUFR or health check, or the wrong architecture): a bug in the image is a new release; a runner hiccup is run again, the failed platform alone |
+| `attest` | the list, untagged | run it again once Sigstore and the attestations API answer |
+| `tag` | some tags may be on the new release and some on the old one | run it again: it copies the same digest and checks every tag; `deploy` has not run |
+| `deploy` | everything is tagged and signed | run it again, or deploy in Coolify (the image is signed) |
+
+Do it within two days: the daily Docker cleanup deletes untagged backend images older than two days (the list and the
+per-platform images are untagged until `tag`), and the digests that `build` uploads, which a re-run of `build` or `merge`
+reads, expire after a day (`merge` then stops, counting two digests); later, cut a new release (the app image is not in
+that cleanup, so only a re-run of `docker_app_build` or `docker_app_merge` is limited by the artifact). A re-run of a job
+whose image the cleanup took fails at that job's first registry call. There is no switch to deploy without the
+attestation: if it cannot be made and the release has to go live, the way out is to tag the digest by hand with every
+tag the `tag` job would move (`docker buildx imagetools create -t <image>:X.Y.Z -t <image>:X.Y -t <image>:latest
+<image>@<digest>`; the last two only for a stable release) and deploy in Coolify, and that image is then unattested.
 
 A backend and an app released as a pair (step 6 of the 1.0.0 list, and every pair) are two runs: the app's `deploy`
 does not wait for the backend's. With the backend's attestation failed, the old backend stays live, and an app tag
 pushed meanwhile goes live against it, the mismatch of app 0.21.0. Push the app tag only when the `deploy` job of the
-backend's run is green and the hosted backend reports the new version (`/api/version`): the job only asks Coolify to deploy.
+backend's run is green and the hosted backend reports the new version (`/api/version`).
 
 ## Why Monorepo?
 

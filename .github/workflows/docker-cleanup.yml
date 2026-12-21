@@ -29,7 +29,9 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           image-names: "wetterdienst"
           tag-selection: untagged
-          cut-off: 0d
+          # not 0d: the manifest list of a release has no tag until the `tag` job of docker-publish.yml has run, and a
+          # failed attestation is run again after the evening it failed in (GH-4950)
+          cut-off: 2d
           # a manual run is a dry run unless asked otherwise, the schedule always deletes
           dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
       - name: Delete pr tagged images
@@ -38,6 +40,9 @@ jobs:
           account: earthobservations
           token: ${{ secrets.GITHUB_TOKEN }}
           image-names: "wetterdienst"
+          # the default is `both`, which takes every untagged version whatever `image-tags` says: at 0d that would delete
+          # a release that waits for its `tag` job (GH-4950); its untagged children go with the step above after 2 days
+          tag-selection: tagged
           image-tags: "pr-*"
           cut-off: 0d
           # a manual run is a dry run unless asked otherwise, the schedule always deletes

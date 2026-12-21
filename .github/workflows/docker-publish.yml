@@ -4,6 +4,11 @@
 # (amd64 on ubuntu-latest, arm64 on ubuntu-24.04-arm) and pushed by digest, then a
 # merge job assembles the multi-arch manifest list. This avoids slow QEMU emulation.
 #
+# A release moves its tags last (GH-4950): `docker pull` of a version tag or of `latest` gets the new image only
+# when it has been built, started on both platforms and signed, and the live site is deployed after that.
+#   build (amd64, arm64) -> merge (the manifest list, by digest, no tag) -> check (each platform starts it)
+#   -> attest (signs the digest) -> tag (X.Y.Z, X.Y, latest, to that digest) -> deploy
+#
 # Derived from:
 # https://docs.docker.com/build/ci/github-actions/multi-platform/#distribute-build-across-multiple-runners
 name: Release Docker Backend
@@ -20,6 +25,7 @@ on:
       - 'pyproject.toml'
       - 'uv.lock'
       - '.github/workflows/docker-publish.yml'
+      - '.github/workflows/check-image-backend.sh'
 
   # Allow job to be triggered manually: a build test of the ref it is started on. It never publishes,
   # whatever the ref: only a tag push does (`github.event_name == 'push'` on the jobs below).
@@ -36,6 +42,12 @@ concurrency:
 env:
   IMAGE_NAME: "${{ github.repository }}"
   REGISTRY_IMAGE: "ghcr.io/${{ github.repository }}"
+  # The BuildKit image of every builder this workflow starts, by version and digest like the base images (GH-4952);
+  # `docker/setup-buildx-action` would take `moby/buildkit:buildx-stable-1`, a tag that moves. Nothing updates this
+  # line by itself (Dependabot does not read an env value): when a release of https://github.com/moby/buildkit/releases is
+  # a week old, take its version and `docker buildx imagetools inspect moby/buildkit:vX.Y.Z --format '{{json .Manifest}}'
+  # | jq -r .digest`, and change the same line in docker-publish-app.yml (tests/test_ci_image_workflows.py holds the two together).
+  BUILDKIT_IMAGE: "moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c"
 
 jobs:
   # PR gate / pre-release smoke test: build the amd64 image natively and run it.
@@ -59,6 +71,8 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Build image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -71,58 +85,9 @@ jobs:
           cache-from: ${{ !startsWith(github.ref, 'refs/tags/') && 'type=gha,scope=linux-amd64' || '' }}
           cache-to: ${{ !startsWith(github.ref, 'refs/tags/') && 'type=gha,mode=max,scope=linux-amd64' || '' }}
 
-      - name: Run tests
-        run: |
-          docker run wd:test wetterdienst info
-          # the bindings of the `bufr` extra find an ecCodes library and its definitions, and pdbufr
-          # decodes a BUFR message with them (GH-2409). pyproj is imported after eccodes: should an
-          # eccodeslib wheel enter the lock, findlibs would load it ahead of the system library, and
-          # with findlibs 0.1.3 or older its bundled PROJ aborted such a process at exit
-          # (ecmwf/eckit#354, GH-2441). The floor on findlibs rules that out; this order is what
-          # would show it come back
-          docker run -i wd:test python - <<'EOF'
-          import eccodes
-          import pdbufr
-          import pyproj  # noqa: F401
-          from wetterdienst.util.eccodes import bufr_is_available
-
-          assert bufr_is_available()
-          sample = eccodes.codes_bufr_new_from_samples("BUFR4")
-          eccodes.codes_set_array(sample, "unexpandedDescriptors", [12101])  # airTemperature
-          eccodes.codes_set(sample, "airTemperature", 288.15)
-          eccodes.codes_set(sample, "pack", 1)
-          with open("/tmp/sample.bufr", "wb") as f:
-              f.write(eccodes.codes_get_message(sample))
-          df = pdbufr.read_bufr("/tmp/sample.bufr", columns=("airTemperature",))
-          assert len(df) == 1 and abs(df["airTemperature"].iloc[0] - 288.15) < 1e-6, df
-          EOF
-
-      # The HEALTHCHECK finds the port the server listens on (GH-3346); production starts it on 3000, not on
-      # the image's 7890, and a platform that defines no check of its own routes by this one. Only a Linux
-      # container has the /proc/net tables it reads, so it is run here, with a start command on the other port.
-      - name: Check the health check on the port of a start command
-        run: |
-          docker run -d --name wd-health wd:test wetterdienst restapi --listen 0.0.0.0:3000
-
-          status=none
-          deadline=$((SECONDS + 90))
-          while [ "$SECONDS" -lt "$deadline" ]; do
-            status=$(docker inspect -f '{{.State.Health.Status}}' wd-health)
-            [ "$status" = healthy ] && break
-            sleep 2
-          done
-
-          if [ "$status" != healthy ]; then
-            echo "::error::the container was '${status}', not healthy, within 90s"
-            docker inspect -f '{{json .State.Health}}' wd-health
-            docker logs wd-health
-            exit 1
-          fi
-
-      - name: Stop the container
-        if: always()
-        # cleanup must not turn a passing run red, nor mask why a failing one failed
-        run: docker rm -f wd-health || true
+      # the same start and checks as the `check` job runs on the pushed digests of both platforms (GH-4951)
+      - name: Start the image and check it
+        run: .github/workflows/check-image-backend.sh wd:test
 
   # Build each platform natively and push it by digest. On a tag push only: a manual run, on a branch or on
   # an old release tag, would otherwise push images, and the jobs after this one would tag, sign and deploy
@@ -163,6 +128,8 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Login to GHCR
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
@@ -205,9 +172,11 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Assemble the multi-arch manifest list from the per-platform digests. The attest and deploy jobs follow it.
-  # A tag push only, like `build` (a job whose needed job is skipped is skipped too; the condition is repeated on
-  # each job that publishes, so that none of them is one edit away from running on a manual run).
+  # Assemble the multi-arch manifest list from the per-platform digests, and push it by its digest alone, with no tag:
+  # `docker pull` of a version or of `latest` still gets the previous release (GH-4950). The digest is what the later
+  # jobs hold on to: the `check` jobs start it, `attest` signs it and `tag` gives it its tags. A tag push only, like
+  # `build` (a job whose needed job is skipped is skipped too; the condition is repeated on each job that publishes, so
+  # that none of them is one edit away from running on a manual run).
   merge:
     needs: build
     if: ${{ github.event_name == 'push' }}
@@ -216,7 +185,7 @@ jobs:
     permissions:
       packages: write
     outputs:
-      digest: ${{ steps.digest.outputs.digest }}
+      digest: ${{ steps.manifest.outputs.digest }}
     steps:
       - name: Download digests
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -225,21 +194,10 @@ jobs:
           pattern: digests-*
           merge-multiple: true
 
-      - name: Docker meta (tags)
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.REGISTRY_IMAGE }}
-          # `latest` follows the last stable release tag that was built: `auto` adds it for a tag that is a release version
-          # and not for a pre-release, which is what the action did before this line said so
-          flavor: |
-            latest=auto
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Login to GHCR
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
@@ -248,39 +206,95 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ github.token }}
 
-      - name: Create manifest list and push
+      # `imagetools create` needs a reference to push to, and a reference with a digest and no tag is one: the
+      # manifest list is stored under the digest of its bytes and no tag moves (the pusher takes the tag of
+      # the reference, which is none, and falls back to the digest). The command has no documented option for it, so
+      # the digest is worked out first from the list that `--dry-run` prints and compared with what the push reports
+      # and what the registry holds: the digest that is signed and tagged later is read back from the registry and not
+      # taken on trust, and a buildx that stops doing this fails here, before any tag has moved.
+      - name: Create the manifest list by digest, without a tag
+        id: manifest
         working-directory: ${{ runner.temp }}/digests
         run: |
-          # both substitutions are meant to split into words: "-t <tag>" per tag, one reference per digest
-          # shellcheck disable=SC2046
-          docker buildx imagetools create \
-            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
-            $(printf "${REGISTRY_IMAGE}@sha256:%s " *)
+          set -euo pipefail
+          sources=()
+          for digest in *; do
+            sources+=("${REGISTRY_IMAGE}@sha256:${digest}")
+          done
+          # one digest per platform: an artifact that has expired (a re-run of one `build` leg a day later) is missing,
+          # and a list of one platform would be pushed, signed and then fail in `check` where no re-run can mend it
+          [ "${#sources[@]}" -eq 2 ] || { echo "::error::expected 2 platform digests, found ${#sources[@]}: the artifacts expire after a day, cut a new release"; exit 1; }
+
+          index=$(docker buildx imagetools create --dry-run "${sources[@]}")
+          expected="sha256:$(printf '%s' "$index" | sha256sum | cut -d' ' -f1)"
+
+          docker buildx imagetools create --metadata-file "${RUNNER_TEMP}/create.json" \
+            -t "${REGISTRY_IMAGE}@${expected}" "${sources[@]}"
+          pushed=$(jq -r '."containerimage.descriptor".digest' "${RUNNER_TEMP}/create.json")
+          stored=$(docker buildx imagetools inspect "${REGISTRY_IMAGE}@${expected}" --format '{{json .Manifest}}' | jq -r .digest)
+
+          for digest in "$pushed" "$stored"; do
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] && [ "$digest" = "$expected" ] \
+              || { echo "::error::the manifest list is ${expected} as built, ${pushed} as pushed and ${stored} in the registry"; exit 1; }
+          done
+          echo "digest=${expected}" >> "$GITHUB_OUTPUT"
 
       - name: Inspect image
         env:
-          VERSION: ${{ steps.meta.outputs.version }}
-        run: docker buildx imagetools inspect "${REGISTRY_IMAGE}:${VERSION}"
+          DIGEST: ${{ steps.manifest.outputs.digest }}
+        run: docker buildx imagetools inspect "${REGISTRY_IMAGE}@${DIGEST}"
 
-      # the digest of the manifest list, which every tag points to, is what the attest job signs
-      - name: Read the digest of the manifest list
-        id: digest
+  # Starts the manifest list on each platform's own runner (the arm64 image is the one production runs) and runs the checks
+  # `build_and_test` runs on its image: `wetterdienst info`, the BUFR bindings, the health check (GH-4951). The list
+  # is what is signed and tagged, so it is the list that is started: the runner takes the image of its platform from it. A
+  # leg that fails is run again alone (`gh run rerun <id> --failed`).
+  check:
+    needs: merge
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      # the script alone: nothing else of the repository is read here
+      - name: Acquire the check script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows
+
+      - name: Login to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ github.token }}
+
+      - name: Start the image and check it
         env:
-          VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          digest=$(docker buildx imagetools inspect "${REGISTRY_IMAGE}:${VERSION}" --format '{{json .Manifest}}' | jq -r .digest)
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest for ${REGISTRY_IMAGE}:${VERSION}"; exit 1; }
-          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+          IMAGE: ${{ env.REGISTRY_IMAGE }}@${{ needs.merge.outputs.digest }}
+          ARCH: ${{ matrix.arch }}
+        run: .github/workflows/check-image-backend.sh "$IMAGE" "$ARCH"
 
   # Signs a SLSA build provenance of the manifest list with the GitHub Actions identity of this workflow,
   # through Sigstore, and stores it in the GitHub attestations API and next to the image in the registry
   # (`gh attestation verify`). It has the tokens that sign and push and runs no code of the project. The
-  # merge job has neither `id-token` nor `attestations`, and the secrets of the deploy hook are in the
-  # `deploy` job, which has no token at all. The deploy job waits for this one: a release that cannot be
-  # attested does not go live (`.github/RELEASE_STRATEGY.md`, "Deployment"). The per-platform provenance and
-  # SBOM that BuildKit made in the build jobs are unsigned records in the registry.
+  # merge job has neither `id-token` nor `attestations`, the `tag` job has no `id-token` either, and the secrets of
+  # the deploy hook are in the `deploy` job, which has no token at all. It signs the digest the `check` jobs started,
+  # and only that one: no tag has moved yet, so a release that cannot be attested or started is not pulled by anyone
+  # (`.github/RELEASE_STRATEGY.md`, "Deployment"). The per-platform provenance and SBOM that BuildKit made in the
+  # build jobs are unsigned records in the registry.
   attest:
-    needs: merge
+    needs: [ merge, check ]
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -305,20 +319,85 @@ jobs:
           # the storage record needs `artifact-metadata: write`, and verification does not read it
           create-storage-record: false
 
-  # Holds the Coolify secrets and nothing else: no checkout, no registry login, no token. It waits for the
-  # attestation (which waits for the manifest list): the deploy hook is not called for an image whose provenance was
-  # not signed. The tags have moved by then (`merge`), so only the hook is held back. When the attestation fails for a
-  # reason that is not the image's (Sigstore or the attestations API down), this job is skipped and the release is not
-  # deployed: run the failed job again (`gh run rerun <id> --failed`), which runs this one after it, and do not
-  # redeploy by hand in Coolify before that. A tag push only: the environment `production` accepts a dispatch on a
-  # release tag, so the condition here is what stops a manual run on an old release from deploying it.
-  deploy:
+  # Gives the signed manifest list its tags (`X.Y.Z` and, for a release that is no pre-release, `X.Y` and `latest`): the
+  # only job that moves them, and it holds `packages: write` and no signing token (`attest` signs). The tags point to
+  # the digest `attest` signed (`needs.merge.outputs.digest`, the value it was given too), and each is read back
+  # from the registry and compared with it. It is a copy of the list that is already in the registry, so nothing is
+  # built or signed again, and it can be run again as often as needed: a failure half-way leaves some tags on the
+  # new release and some on the old one until it has been (`.github/RELEASE_STRATEGY.md`, "Deployment").
+  tag:
     needs: [ merge, attest ]
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # the environment `production` carries the deployment tag patterns `v*` and `app-v*` and, once the
-    # secrets are moved into it, the Coolify secrets: only a run on a release tag reads them (GH-3344)
+    permissions:
+      packages: write
+    steps:
+      - name: Docker meta (tags)
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY_IMAGE }}
+          # `latest` follows the last stable release tag that was built: `auto` adds it for a tag that is a release version
+          # and not for a pre-release, which is what the action did before this line said so
+          flavor: |
+            latest=auto
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+
+      - name: Login to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ github.token }}
+
+      - name: Tag the signed manifest list
+        env:
+          DIGEST: ${{ needs.merge.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest to tag"; exit 1; }
+          tags=()
+          args=()
+          while IFS= read -r tag; do
+            if [ -n "$tag" ]; then
+              tags+=("$tag")
+              args+=(-t "$tag")
+            fi
+          done <<< "$TAGS"
+          [ "${#tags[@]}" -gt 0 ] || { echo "::error::no tags for ${GITHUB_REF_NAME}"; exit 1; }
+
+          # a single source that is an index is copied as it is (the documented carbon copy): its digest stays
+          docker buildx imagetools create "${args[@]}" "${REGISTRY_IMAGE}@${DIGEST}"
+
+          for tag in "${tags[@]}"; do
+            tagged=$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -r .digest)
+            [ "$tagged" = "$DIGEST" ] || { echo "::error::${tag} is ${tagged}, not the signed ${DIGEST}"; exit 1; }
+            echo "${tag} -> ${tagged}"
+          done
+
+  # Holds the Coolify secrets and nothing else: no checkout, no registry login, no token. It waits for the tags, which
+  # wait for the attestation and for both platforms to have started the image: Coolify pulls the new version, so the
+  # hook is called after the tags have moved, and not for an image whose provenance was not signed. When the attestation
+  # fails for a reason that is not the image's (Sigstore or the attestations API down), `tag` and this job are skipped
+  # and the release is neither pulled nor deployed: run the failed job again (`gh run rerun <id> --failed`), which runs
+  # the jobs after it. A tag push only: the environment `production` accepts a dispatch on a release tag, so the
+  # condition here is what stops a manual run on an old release from deploying it.
+  deploy:
+    needs: tag
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # the environment `production` carries the deployment tag patterns `v*` and `app-v*` and the Coolify secrets:
+    # only a run on a release tag reads them (GH-3344)
     environment: production
     steps:
       # the secrets are read from the environment, not written into the script: a template in `run:`
