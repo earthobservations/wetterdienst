@@ -16,7 +16,8 @@ Data Repository (https://odp.met.hu/), as one zip archive of one CSV file for ea
 
 Each product has three releases, which are the periods: ``historical`` (the record up to 31 December of the previous
 year, updated once a year, several archives for a station that has a long record), ``recent`` (1 January of this year
-to the day before, updated daily; the rain stations to the end of the previous month) and ``now`` (from the start of
+to the day before, updated daily; the rain stations are updated monthly and end with a month: on 2026-12-21 the
+archives of the rain gauges 13600 and 13710 ended on 2026-10-31) and ``now`` (from the start of
 yesterday to the latest 10 minutes, for the 10-minute and hourly products).
 
 The stamps of the 10-minute and hourly values are UTC and the end of the interval the value covers (verified against

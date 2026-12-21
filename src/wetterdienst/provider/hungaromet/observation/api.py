@@ -36,8 +36,9 @@ from wetterdienst.model.metadata import DatasetModel, ParameterModel, group_para
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues, grouped_read
 from wetterdienst.provider.hungaromet.observation.metadata import HungaroMetObservationMetadata
-from wetterdienst.provider.hungaromet.observation.parser import parse_stations, parse_values
-from wetterdienst.util.network import download_file, list_remote_files_fsspec
+from wetterdienst.provider.hungaromet.observation.parser import UnreadableArchiveError, parse_stations, parse_values
+from wetterdienst.util.network import download_file, forget_remote_listing, list_remote_files_fsspec
+from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -158,8 +159,8 @@ def list_archives(product: _Product, period: Period, settings: Settings) -> dict
     return dict(archives)
 
 
-def _download_stations(name: str, settings: Settings) -> bytes:
-    """Read a station list, which is one required file: any failure of it is an outage."""
+def _load_stations(name: str, settings: Settings) -> pl.DataFrame:
+    """Read a station list, a required file: any failure of it is an outage, and so is a page that holds no list."""
     file = download_file(
         url=f"{_BASE_URL}/meta/{name}",
         cache_dir=settings.cache_dir,
@@ -169,9 +170,14 @@ def _download_stations(name: str, settings: Settings) -> bytes:
         use_certifi=settings.use_certifi,
     )
     file.raise_if_exception()
-    if isinstance(file.content, Exception):
-        return b""
-    return file.content.read()
+    if isinstance(file.content, Exception):  # `raise_if_exception` has raised it: this tells the type checker so
+        raise DownloadError(file.url, str(file.content)) from file.content
+    stations = parse_stations(file.content.read())
+    if stations.is_empty():
+        # a 200 that holds no list (a page of an outage, a list that has changed) is no network without stations
+        msg = f"the station list {name} holds no station"
+        raise DownloadError(file.url, msg)
+    return stations
 
 
 def _utc_now() -> dt.datetime:
@@ -207,7 +213,11 @@ class HungaroMetObservationValues(TimeseriesValues):
         margin = _WINDOW_MARGIN[dataset.resolution.name]
         archives: list[tuple[Period, _Archive]] = []
         for period in self._periods(dataset):
-            for archive in self._listing(product, period).get(station_id, []):
+            listing = self._listing(product, period)
+            if not listing:
+                # the directory that was to hold the archives of every station came back empty or missing
+                note_skipped_download(SkipCause.EMPTY_DIRECTORY)
+            for archive in listing.get(station_id, []):
                 # a historical archive holds the years its name says; the others hold what the release holds
                 if (
                     archive.first
@@ -235,7 +245,14 @@ class HungaroMetObservationValues(TimeseriesValues):
         if file.status != 404:
             file.raise_if_exception()
         if isinstance(file.content, Exception):
-            log.debug(f"No HungaroMet archive {archive.url}: {file.content}")
+            # say so, and drop the listing that named it: the historical archives carry their last day in the name and
+            # are renamed every year, and the listing is kept for 12 hours, in which the next request would ask for
+            # the same name (GH-3892)
+            note_skipped_download(SkipCause.WITHDRAWN)
+            directory = archive.url.rsplit("/", 1)[0]
+            for key in (f"{directory}/", directory):
+                forget_remote_listing(key, settings, _LISTING_EXPIRY[period])
+            log.warning(f"The archive {archive.url} that the listing names is not on the server (404): it is left out")
             return None
         self._written[archive.url] = file.last_modified
         return file.content.read()
@@ -279,9 +296,15 @@ class HungaroMetObservationValues(TimeseriesValues):
             content = self._download(archive, period, settings)
             if content is None:
                 continue
-            df = parse_values(
-                content, columns, resolution=resolution, start=start, end=self._sr.end, snow_depth_codes=codes
-            )
+            try:
+                df = parse_values(
+                    content, columns, resolution=resolution, start=start, end=self._sr.end, snow_depth_codes=codes
+                )
+            except UnreadableArchiveError as error:
+                # an error page that was answered with a 200 or a file that has changed is no station without values
+                note_skipped_download(SkipCause.MAINTENANCE if content.lstrip()[:1] == b"<" else SkipCause.UNPARSEABLE)
+                log.warning(f"The archive {archive.url} is left out: {error}")
+                continue
             if not df.is_empty():
                 frames.append(
                     df.with_columns(
@@ -352,7 +375,7 @@ class HungaroMetObservationRequest(TimeseriesRequest):
             if not periods:
                 continue
             if product.stations not in lists:
-                lists[product.stations] = parse_stations(_download_stations(product.stations, settings))
+                lists[product.stations] = _load_stations(product.stations, settings)
             ids: set[str] = set()
             for period in periods:
                 ids |= set(list_archives(product, period, settings))
@@ -370,8 +393,19 @@ class HungaroMetObservationRequest(TimeseriesRequest):
             # carry (23201 and 56300 in 2026-12) belong to a station of the list of the automatic stations, which has it
             if missing := ids - set(stations["station_id"]):
                 if _AUTOMATIC not in lists:
-                    lists[_AUTOMATIC] = parse_stations(_download_stations(_AUTOMATIC, settings))
-                stations = pl.concat([stations, lists[_AUTOMATIC].filter(pl.col("station_id").is_in(missing))])
+                    lists[_AUTOMATIC] = _load_stations(_AUTOMATIC, settings)
+                # (the dates of the list are those of the automatic station, not of its rain gauge: no date is given)
+                stations = pl.concat(
+                    [
+                        stations,
+                        lists[_AUTOMATIC]
+                        .filter(pl.col("station_id").is_in(missing))
+                        .with_columns(
+                            pl.lit(None, dtype=pl.Datetime("us", "UTC")).alias("start_timestamp"),
+                            pl.lit(None, dtype=pl.Datetime("us", "UTC")).alias("end_timestamp"),
+                        ),
+                    ]
+                )
             frames.append(
                 stations.filter(pl.col("station_id").is_in(ids)).with_columns(
                     pl.lit(dataset.resolution.name, dtype=pl.String).alias("resolution"),

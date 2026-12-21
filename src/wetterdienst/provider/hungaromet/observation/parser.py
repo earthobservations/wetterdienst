@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import zipfile
+import zlib
 from typing import TYPE_CHECKING
 
 import polars as pl
@@ -137,16 +138,32 @@ def parse_stations(content: bytes) -> pl.DataFrame:
     ).select(list(_STATION_SCHEMA))
 
 
-def _csv_of(archive: bytes) -> bytes | None:
-    """Give the CSV of a zip, the one file the archives hold, or None for an archive that holds none."""
+class UnreadableArchiveError(Exception):
+    """An archive that is no zip of a file of the repository: an error page, a body cut short, no CSV in it."""
+
+
+def _csv_of(archive: bytes) -> bytes:
+    """Give the CSV of a zip, the one file the archives hold.
+
+    Raises:
+        UnreadableArchiveError: if the body is no zip (a page of an outage answered with a 200, a body cut short or
+            flipped, a compression or an encryption the reader does not know), holds no CSV, or one that unpacks to
+            more than any file of the repository does.
+
+    """
     try:
         with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
             members = [info for info in zipped.infolist() if info.filename.lower().endswith(".csv")]
-            if not members or members[0].file_size > _MAX_UNPACKED:
-                return None
+            if not members:
+                msg = "the archive holds no CSV"
+                raise UnreadableArchiveError(msg)
+            if members[0].file_size > _MAX_UNPACKED:
+                msg = "the CSV of the archive is larger than any file of the repository"
+                raise UnreadableArchiveError(msg)
             return zipped.read(members[0])
-    except zipfile.BadZipFile:
-        return None
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError) as error:
+        msg = f"the body is no readable zip archive: {error}"
+        raise UnreadableArchiveError(msg) from error
 
 
 def parse_values(
@@ -173,15 +190,19 @@ def parse_values(
     Returns:
         The long frame, ``timestamp`` in UTC. The value is the number, or null where the file wrote ``-999`` (or a code
         of the snow depth) with that text as the last token of ``quality_flags`` (``raw:-999``). An empty frame where
-        the archive is no zip, holds no CSV or none of the columns.
+        the file holds none of the columns or no row of the window.
+
+    Raises:
+        UnreadableArchiveError: if the archive is no zip of a CSV, or the CSV has no header with a ``Time``.
 
     """
     content = _csv_of(archive)
-    if content is None:
-        return pl.DataFrame()
     table = _table(content, wanted=["Time", *columns])
+    if "Time" not in table.columns:
+        msg = "the CSV has no header with a Time column"
+        raise UnreadableArchiveError(msg)
     present = [column for column in columns if column in table.columns]
-    if "Time" not in table.columns or not present:
+    if not present:
         return pl.DataFrame()
     time = pl.col("Time") + "01" if resolution == "monthly" else pl.col("Time")
     stamp = time.str.to_datetime(_TIME_FORMATS[resolution], time_zone="UTC", strict=False).alias("timestamp")

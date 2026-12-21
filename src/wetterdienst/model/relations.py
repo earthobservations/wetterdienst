@@ -169,6 +169,9 @@ SUNSHINE: tuple[str, ...] = ("sunshine_duration",)
 #: - **FMI**, `daily/data`: ``tday`` is "mean over 1 day" (aggregation period P1D), ``tmax`` and ``tmin`` are over
 #:   "24 hours" (PT24H): two periods of the source's own naming. The mean is left out, the maximum and the minimum, both
 #:   of PT24H, stay.
+#: - **HungaroMet**, `daily/data`: ``t`` is the mean of the day from 23 UTC to 23 UTC (the fixed CET day) while ``tn``
+#:   and ``tx`` are the extremes from 18 UTC to 18 UTC: at 13704 on 2021-02-10 ``tn`` is 0.0, ``t`` -0.1 and ``tx`` 0.9.
+#:   The mean is left out, the maximum and the minimum, both of 18 to 18 UTC, stay.
 NOT_ONE_WINDOW: dict[tuple[str, str], dict[str, frozenset[str]]] = {
     ("meteofrance/observation", "daily"): {
         "air temperature (2 m)": frozenset(
@@ -183,6 +186,7 @@ NOT_ONE_WINDOW: dict[tuple[str, str], dict[str, frozenset[str]]] = {
     ("fmi/observation", "daily"): {
         "air temperature (2 m)": frozenset({"temperature_air_mean_2m", "temperature_air_mean_minmax_2m"})
     },
+    ("hungaromet/observation", "daily"): {"air temperature (height not stated)": frozenset({"temperature_air_mean"})},
 }
 
 

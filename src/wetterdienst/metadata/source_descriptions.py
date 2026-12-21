@@ -329,9 +329,13 @@ _HM_HOURLY_READING = (
     "minutes before until then (measured at 5 stations: the hourly value of 13:00 equals the one of 12:40 from 2002 to "
     "2020-11, and of 13:00 after)."
 )
+_HM_DAILY_WINDOW = (
+    " The day is the one of a fixed UTC+1 clock, all year: 23:00 UTC of the day before to 23:00 UTC of the date."
+)
+# for a mean of the day, which was compared with the hourly values
 _HM_DAILY_DAY = (
-    " The day is the one of a fixed UTC+1 clock, all year: 23:00 UTC of the day before to 23:00 UTC of the date "
-    "(measured: it equals the mean of the 24 hourly values stamped 00:00 to 23:00 UTC of the date)."
+    _HM_DAILY_WINDOW[:-1] + " (measured: it equals the mean of the 24 hourly values stamped 00:00 to 23:00 UTC of the "
+    "date)."
 )
 _HM_MONTH = (
     " The stamp is the first day of the month and the value covers that month (measured: it is made of "
@@ -362,8 +366,8 @@ _HM_10M = {
     **_hungaromet_soil(
         'Soil temperature at {depth} cm ("tízperces {depth} cm-es talajhőmérséklet"), in degrees Celsius.', _HM_10M_END
     ),
-    "tviz": 'Water temperature ("tízperces vízhőmérséklet"), in degrees Celsius; -999 in every file read.'
-    + _HM_10M_END,
+    "tviz": 'Water temperature ("tízperces vízhőmérséklet"), in degrees Celsius, at a few '
+    "stations only (Siófok, 36100), -999 elsewhere." + _HM_10M_END,
 }
 _HM_WIND = {
     "fs": 'Mean wind speed of the last 10 minutes ("tízperces átlagos szélsebesség"), in m/s, made from the values '
@@ -393,7 +397,8 @@ _HM_HOURLY = {
     "p": 'Hourly instantaneous air pressure at the level of the instrument ("órás pillanatnyi műszerszinti '
     'légnyomás"), in hPa.' + _HM_HOURLY_READING,
     "p0": 'Hourly instantaneous air pressure reduced to sea level ("órás pillanatnyi tengerszinti légnyomás"), in hPa.'
-    + _HM_HOURLY_READING,
+    " The stamp is UTC. The other instantaneous values of this dataset lag 20 minutes before the stamp until "
+    "2020-11-30; this one has no value in the 10_minutes dataset to measure that against.",
     "u": 'Hourly instantaneous relative humidity ("órás pillanatnyi relatív nedvesség"), in percent.'
     + _HM_HOURLY_READING,
     "sr": 'Global radiation of the hour ("órás globálsugárzás összeg"), in J/cm²: 0.36 times the mean over the hour of '
@@ -420,8 +425,8 @@ _HM_HOURLY = {
         "degrees Celsius.",
         _HM_HOURLY_READING,
     ),
-    "tviz": 'Hourly instantaneous water temperature ("órás pillanatnyi vízhőmérséklet"), in degrees Celsius; -999 in '
-    "every file read." + _HM_HOURLY_READING,
+    "tviz": 'Hourly instantaneous water temperature ("órás pillanatnyi vízhőmérséklet"), in degrees Celsius, at a few '
+    "stations only (Siófok, 36100), -999 elsewhere." + _HM_HOURLY_READING,
 }
 _HM_DAILY = {
     "rau": 'Daily precipitation sum ("napi csapadékösszeg"), in mm, of the window HungaroMet gives as 06:00 UTC of the '
@@ -447,15 +452,16 @@ _HM_DAILY = {
     "sr": 'Daily global radiation sum ("napi globálsugárzás összeg"), in J/cm²: the sum of the 24 hourly sums.'
     + _HM_DAILY_DAY,
     "f": 'Daily mean wind speed ("szélsebesség napi átlaga"), in m/s.' + _HM_DAILY_DAY,
-    "fx": 'Highest gust speed of the day ("napi maximális széllökés sebessége"), in m/s.' + _HM_DAILY_DAY,
-    "fxd": 'Direction of the highest gust of the day ("napi maximális széllökés iránya"), in degrees.' + _HM_DAILY_DAY,
+    "fx": 'Highest gust speed of the day ("napi maximális széllökés sebessége"), in m/s.' + _HM_DAILY_WINDOW,
+    "fxd": 'Direction of the highest gust of the day ("napi maximális széllökés iránya"), in degrees.'
+    + _HM_DAILY_WINDOW,
     **_hungaromet_soil(
         'Daily mean soil temperature at {depth} cm ("napi átlagos {depth} cm-es talajhőmérséklet"), in degrees '
         "Celsius.",
         _HM_DAILY_DAY,
     ),
-    "tviz": 'Daily mean water temperature ("napi átlagos vízhőmérséklet"), in degrees Celsius; -999 in every file '
-    "read." + _HM_DAILY_DAY,
+    "tviz": 'Daily mean water temperature ("napi átlagos vízhőmérséklet"), in degrees Celsius, at a few stations only '
+    "(Siófok, 36100), -999 elsewhere." + _HM_DAILY_DAY,
 }
 _HM_MONTHLY = {
     "rau": 'Monthly precipitation sum ("havi csapadékösszeg"), in mm.' + _HM_MONTH,
@@ -476,12 +482,13 @@ _HM_MONTHLY = {
         "Celsius.",
         _HM_MONTH,
     ),
-    "tviz": 'Monthly mean water temperature ("havi átlagos vízhőmérséklet"), in degrees Celsius; -999 in every file '
-    "read." + _HM_MONTH,
+    "tviz": 'Monthly mean water temperature ("havi átlagos vízhőmérséklet"), in degrees Celsius, at a few stations '
+    "only (Siófok, 36100), -999 elsewhere." + _HM_MONTH,
 }
 _HM_RAIN = {
     "r": 'Daily precipitation sum ("napi csapadékösszeg"), in mm, of the window 06:45 of the date to 06:45 of the next '
-    'day in local time ("HLT"), from a gauge read by hand (Hellmann or Csomor). It matches the sum of the automatic '
+    'day in local time ("HLT"), from a gauge read by hand (a Hellmann-type Oláh-Csomor double-walled gauge). '
+    "It matches the sum of the automatic "
     "station 13711 beside the rain station 13710 on 65 percent of the wet days to within 0.5 mm.",
     "rh": 'Depth of the snow at 06:45 of the date in local time ("pillanatnyi hóvastagság"), in cm, the instantaneous '
     "reading of the day. The source writes codes beside the depth: -3 patches of snow (not connected), -2 a film under "
