@@ -41,6 +41,7 @@
     "cache_disable",
     "fetch_ahead",
     "fsspec_client_kwargs",
+    "max_download_bytes",
     "restapi_allowed_hosts",
     "restapi_max_concurrent",
     "restapi_max_groups",

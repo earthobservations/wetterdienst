@@ -66,6 +66,7 @@ from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.util.cancellation import check as check_cancelled
 from wetterdienst.util.cancellation import current as current_cancellation
 from wetterdienst.util.datetime import parse_http_date
+from wetterdienst.util.limits import DEFAULT_MAX_DOWNLOAD_BYTES, download_ceiling
 from wetterdienst.util.listing_cache import (
     STORE_FILENAME,
     ListingStore,
@@ -623,11 +624,12 @@ class DownloadRefusedError(ClientError):
     """
 
 
-#: The most a single download may be: the body as the client sees it, after a `Content-Encoding` is
-#: undone. About three times the largest file the providers serve, which is a month of five-minute
-#: RADOLAN grids at 0.7 GB; a KMZ of MOSMIX-L is 84 MB. A module constant rather than a setting, as
-#: nothing has asked to move it.
-MAX_DOWNLOAD_BYTES = 2 * 1024**3
+#: The most a single download may be where no setting says (`Settings.max_download_bytes`, GH-4903): the body as the
+#: client sees it, after a `Content-Encoding` is undone. What `download_file` holds a body to is
+#: `util.limits.download_ceiling`, which reads the setting of its cache directory and the files that are larger than
+#: this and no mistake (a month of five-minute RADOLAN grids, 0.65 GB); this is what a read that has no cache directory
+#: to ask (a listing's page, the stream of a forecast's KML) is held to.
+MAX_DOWNLOAD_BYTES = DEFAULT_MAX_DOWNLOAD_BYTES
 
 #: The longest a single download may take in all, from the request to the last byte. A number given
 #: as a client timeout bounds each silence and not the whole (GH-2258), so a server that sends a byte
@@ -672,6 +674,28 @@ async def _read_capped(response: ClientResponse, max_bytes: int) -> bytes:
             raise _too_large(max_bytes)
         chunks.append(chunk)
     return b"".join(chunks)
+
+
+class _CappedResponse(ClientResponse):
+    """A response whose body is read up to `MAX_DOWNLOAD_BYTES` and no further, whoever reads it (GH-4903).
+
+    `download_file` holds a body to the ceiling of its setting (`_cat_file`, `_get_file`), but fsspec reads the page of
+    a directory (`_ls_real`), and a post reads its answer, with `response.read()`, which takes whatever the server
+    sends after a `Content-Encoding` is undone: a page of 400 MB that is 400 kB on the wire was all in memory, and
+    three times over once it was text. Every session of the filesystem makes its responses of this class
+    (`response_class`), so that no reader of this module has to remember to count. A body that is past it is a
+    `DownloadRefusedError`, which is raised as a failed listing or download is.
+    """
+
+    async def read(self) -> bytes:
+        """Read the body, refusing it past the ceiling: at once where it says it is larger, as it arrives if not."""
+        if self._body is None:
+            try:
+                self._body = await _read_capped(self, MAX_DOWNLOAD_BYTES)
+            except BaseException:
+                self.close()
+                raise
+        return await super().read()
 
 
 class _CappedWriter:
@@ -1201,6 +1225,7 @@ class HTTPFileSystem(_HTTPFileSystem):
 
             guard = _redirect_guard()
             client_kwargs["trace_configs"] = [*(client_kwargs.get("trace_configs") or ()), guard]
+            client_kwargs.setdefault("response_class", _CappedResponse)
             if use_certifi:
                 ssl_context = _create_ssl_context(use_certifi=True)
                 if ssl_context is None:
@@ -3040,7 +3065,9 @@ def _list_with_retries(list_once: Callable[[], _T], url: str) -> _T:
     - one the server cut or never finished -- a reset, a dropped connection, a body that stopped
       arriving, a timeout, a 5xx -- and an HTTP error status are a ``DownloadError`` naming the URL,
       with the failure as its ``__cause__``, as ``File.raise_if_exception`` raises them for a download
-      (GH-2460). ``timed_out`` finds a timeout under it, so the REST API answers a 504 for it.
+      (GH-2460). ``timed_out`` finds a timeout under it, so the REST API answers a 504 for it;
+    - a page that is larger than a download may be (``DownloadRefusedError``, GH-4903) is a ``DownloadError`` too,
+      a 502, asked for once.
 
     A TLS failure -- a certificate that does not verify, a handshake that fails -- is a ``DownloadError``
     too, with the bare ``ssl.SSLError`` as its ``__cause__``, as it is for a download (GH-3099); the REST
@@ -3073,7 +3100,10 @@ def _list_with_retries(list_once: Callable[[], _T], url: str) -> _T:
         # fsspec lets out as it is takes the same way
         failed = e
     except Exception as e:
-        if not (_worth_retrying_listing(e) or isinstance(e, (ClientResponseError, RedirectRefusedError))):
+        if not (
+            _worth_retrying_listing(e)
+            or isinstance(e, (ClientResponseError, RedirectRefusedError, DownloadRefusedError))
+        ):
             raise
         failed = e
     if offline is not None:
@@ -3469,9 +3499,12 @@ def download_file(
 ) -> File:
     """Download a specified file from the server.
 
-    A body is taken up to `MAX_DOWNLOAD_BYTES` and a download up to `MAX_DOWNLOAD_SECONDS` in all. One that
-    runs past either is refused, and is stored as the failure of the download: a `DownloadError` for the
-    caller of `File.raise_if_exception`, which is not asked for again. A body that is compressed while the
+    A body is taken up to `util.limits.download_ceiling` (`Settings.max_download_bytes`, 256 MiB unless given, and
+    more for the few files that are larger, GH-4903) and a download up to `MAX_DOWNLOAD_SECONDS` in all. The bytes are
+    counted as they arrive, after a `Content-Encoding` is undone, so a body that inflates is cut at the ceiling and not
+    at its end. One that runs past either is refused, and is stored as the failure of the download: a `DownloadError`
+    for the caller of `File.raise_if_exception` (a 502 of the REST API), which is not asked for again, and nothing of
+    it stays in the cache. A body that is compressed while the
     name of the file does not say so is refused too, as whatever reads it as a table would inflate it
     without a ceiling.
 
@@ -3485,7 +3518,9 @@ def download_file(
         attempts: How often a failure worth retrying is tried. One is a download that is not asked
             again, which a check of a credential wants: it is a question about now, and an answer
             late is worth no more than none.
-        max_bytes: The most the body may be, `MAX_DOWNLOAD_BYTES` if not given. A body held in the cache is
+        max_bytes: The most the body may be, the ceiling of the setting (`util.limits.download_ceiling`) if not given:
+            what is lower than that (a file known to be small) or higher (one known to be large) is the caller's to
+            say, and the setting does not move it. A body held in the cache is
             returned as it is, whatever its size: the ceiling is for what is fetched.
         refetch_before: A time, as `time.time()` has it, before which a copy held in the cache is fetched again, for a
             file that is known to have changed since. The copy stays where it is until the new one has arrived, so a
@@ -3562,7 +3597,9 @@ def download_file(
                     log.info(
                         f"Reading file {shown} from cache" if served_from_cache else f"Downloading file {shown}",
                     )
-                    fetch_kwargs: dict[str, float | str] = {} if max_bytes is None else {"max_bytes": max_bytes}
+                    fetch_kwargs: dict[str, float | str] = _ceiling_kwargs(
+                        url if fetch_url is None else fetch_url, cache_dir, max_bytes
+                    )
                     if isinstance(filesystem, _LockedWholeFileCacheFileSystem):
                         fetch_kwargs["checked"] = True
                     if refetch_before is not None and isinstance(filesystem, WholeFileCacheFileSystem):
@@ -3600,6 +3637,17 @@ def download_file(
         return failed
     msg = "unreachable"
     raise AssertionError(msg)
+
+
+def _ceiling_kwargs(url: str, cache_dir: Path, max_bytes: int | None) -> dict[str, float | str]:
+    """Give the ceiling a download is made under as the filesystem is told it: nothing where it is the one it holds to.
+
+    The one the caller names, or that of the setting of the cache directory and of the files that are larger than the
+    default (`util.limits.download_ceiling`). `MAX_DOWNLOAD_BYTES` is what a filesystem holds a body to when it is not
+    told, so it is not said.
+    """
+    ceiling = download_ceiling(url, cache_dir, MAX_DOWNLOAD_BYTES) if max_bytes is None else max_bytes
+    return {} if ceiling == MAX_DOWNLOAD_BYTES else {"max_bytes": ceiling}
 
 
 def _failed_file(url: str, error: Exception, *, sent_credentials: bool = False) -> File | None:
