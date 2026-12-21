@@ -74,8 +74,8 @@ What the endpoints share about which stations a request names:
 - **A list of station ids** (`stations=01048,99999`) leaves out an id the network has no station for and
   goes on with the others. When none exists the result is empty. The ids left out are named in a
   warning of the response's `metadata`, and in the server's log. The one reference station
-  of `interpolate` and `summarize` is a lookup, not a list: unknown, it is a 404 (a 502 for `dwd/observation` and
-  `dwd/derived` where a directory of the lookup was skipped, below).
+  of `interpolate` and `summarize` is a lookup, not a list: unknown, it is a 404 (a 502 for `dwd/observation`,
+  `dwd/derived` and `hungaromet/observation` where a directory of the lookup was skipped, below).
 - **A region** (`region=Hamburg`, a comma-separated list for several) selects every station the provider lists under
   it: the `region` column of the stations, which is the source's own (a state, province, canton or département, the
   spelling too: DWD's `Hamburg`, `HH` on `dwd/road`, Hub'Eau's `FINISTERE`), so DWD's `Hamburg` is twelve stations
@@ -519,8 +519,8 @@ what the answer is missing:
   half a window by `metno/frost` and `metoffice/observation` only, and a window that had not closed (or, at
   `metoffice/observation`, that the next release completes) by `metno/frost`, `dmi/observation` and
   `metoffice/observation` only, so an estimate without the warning is no proof that every file was read. It is told
-  next to what the lookup of the stations says, which `file-skipped` (a directory of `dwd/observation` or
-  `dwd/derived` found empty, below) still tells without a station: the two state different facts. In Python it is
+  next to what the lookup of the stations says, which `file-skipped` (a directory of `dwd/observation`,
+  `dwd/derived` or `hungaromet/observation` found empty, below) still tells without a station: the two state different facts. In Python it is
   a log line at level `WARNING`, and `recorded_warnings()` gives it after `begin_response()`, as the REST API, the
   command line and the MCP tools do; the result of `interpolate()` and `summarize()` holds no warnings.
 

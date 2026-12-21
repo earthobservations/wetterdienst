@@ -97,10 +97,11 @@ The usual reasons:
   for a refused download or a file that would not parse a retry gets the same, so report it to the provider. Only the
   providers the [response metadata](restapi.md#response-metadata) lists tell it (`chmi`, `imgw`, `lhmt`, `metoffice` and
   `dwd/dmo` do not), so an answer without the warning is not proof that every file was read. For a file of
-  `dwd/observation` or `dwd/derived` that DWD renamed (a 404 of a listed file) the retry is worth it at once: the
-  listing of the directory is dropped, so the next request finds the file under its new name.
-  A `file-skipped` of `dwd/observation` or `dwd/derived` that names a directory and no station says that DWD's
-  server listed it empty or not at all, or (`dwd/observation`) that it lists files and no description of its
+  `dwd/observation`, `dwd/derived` or `hungaromet/observation` that the provider renamed (a 404 of a listed file) the
+  retry is worth it at once: the listing of the directory is dropped, so the next request finds the file under its
+  new name.
+  A `file-skipped` of `dwd/observation`, `dwd/derived` or `hungaromet/observation` that names a directory and no
+  station says that the provider's server listed it empty or not at all, or (`dwd/observation`) that it lists files and no description of its
   stations: the stations only it lists are not in the answer (a stations list, values or a history), and a later
   request finds them once DWD has filled it again.
 - **An estimate says that source data was left out.** The answer of `interpolate` or `summarize` carries one

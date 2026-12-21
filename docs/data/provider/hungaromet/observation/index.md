@@ -29,7 +29,11 @@ stations (with their position and name, and no start or end, as the dates of the
 which is therefore not a station here.
 
 The `recent` archives of the rain gauges are written monthly and end with a month: on 2026-12-21 those of 13600 and 13710 ended on
-2026-10-31, so the rain of November and December is not there yet, whereas the automatic stations are updated daily.
+2026-10-31, so the rain of November and December is not there yet, whereas the automatic stations are written once a day (the daily archives at about 09:50 UTC, so yesterday's
+daily value is there from the late morning on) and their monthly archives once a month (on 2026-12-10, ending with 2026-11).
+The `recent` archive of a station that has closed stays as it was in its last year and can hold days that its last
+`historical` archive lacks (the rain gauge 52312: 2021-07-01 to 2021-09-30; 44625: 2025-01-07 to 09), so a window
+after the last `historical` archive of a station reads `recent` too.
 HungaroMet's description states the update by the kind of station (daily for the stations of the automatic network, monthly for
 the rain gauges).
 
@@ -48,8 +52,9 @@ measured against the files of the finer resolution, is in the description of eac
   `tn`, `tx`, which cover 18:00 UTC of the day before to 18:00 UTC of the date;
 - the **daily precipitation of the rain stations** is that of the day from 06:45 of the date to 06:45 of the next (local
   time), read from a gauge, with the snow depth at 06:45;
-- the **monthly** values are the sums, means and extremes of the daily values of the month, and are null for a month that is
-  not complete.
+- the **monthly** values are the sums, means and extremes of the daily values of the month, and are null where the daily
+  files miss a day of that element (measured at 13711 and 13704; the month a station closed in, 13704's 2004-03, has values
+  that its daily values do not account for).
 
 Not read, with the reason:
 
@@ -88,7 +93,8 @@ instantaneous values of the hour too, which could not be measured against the 10
 The reader fetches only the
 archives of the stations asked for and of the periods the window reaches, the oldest first (so that a stamp in two
 releases is the one of the historical archive, which has the later checks), with a cache that keeps `historical` for
-a week, `recent` for an hour and `now`, which the server rewrites every 10 minutes, for five.
+a week, `recent` for an hour and `now`, which the server rewrites every 10 minutes (the 10-minute products) or every hour (the hourly one), for five
+minutes.
 
 ```{toctree}
 :hidden:
