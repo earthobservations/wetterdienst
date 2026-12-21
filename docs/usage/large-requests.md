@@ -398,7 +398,7 @@ WD_RESTAPI_MAX_ROWS=2000000 WD_RESTAPI_MAX_ROWS_IN_FLIGHT=4000000 WD_RESTAPI_MAX
 
 The limits are what keeps a request from taking the server with it: an answer sent as one body is built in memory
 (a row of the long JSON is about 200 bytes, and takes about 1 KB while it is built, so 100,000 rows are about 100 MB
-per request, with 8 requests at once and 400,000 rows of answers in all by default, see
+per request, with 20 requests at once and 400,000 rows of answers in all by default, see
 [Rows in flight](restapi.md#rows-in-flight)), a request holds a thread until its work is done (one that timed out, until the station in hand is read: the
 work stops at the timeout, see [Timeout](restapi.md#timeout)), and a reverse proxy in front has a timeout of its own, 60
 seconds usually, that a longer `WD_RESTAPI_TIMEOUT` does not move. A server that others reach should raise one limit

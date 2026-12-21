@@ -1154,8 +1154,8 @@ async def _first_served(client: Any) -> int:  # noqa: ANN401
 
 
 def test_the_cap_is_a_setting_with_a_documented_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    """8 requests by default, `WD_RESTAPI_MAX_CONCURRENT` sets it and 0 switches it off; it is reported by version."""
-    assert Settings().restapi_max_concurrent == 8
+    """20 requests by default, `WD_RESTAPI_MAX_CONCURRENT` sets it and 0 switches it off; it is reported by version."""
+    assert Settings().restapi_max_concurrent == 20
     monkeypatch.setenv("WD_RESTAPI_MAX_CONCURRENT", "5")
     assert Settings().restapi_max_concurrent == 5
     assert restapi.limits_of(Settings()).max_concurrent == 5

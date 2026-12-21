@@ -1313,7 +1313,7 @@ class VersionAnswer(BaseModel):
                         "max_groups": 50000,
                         "max_rows_in_flight": 400000,
                         "timeout": 60.0,
-                        "max_concurrent": 8,
+                        "max_concurrent": 20,
                     },
                 }
             ]
@@ -4164,7 +4164,7 @@ def radar_frame(
     Given `run`, the image is the same for as long as DWD keeps the run (about 48 hours) and may be reused for an hour;
     without it, a time after the newest run is a forecast frame of the newest run, which changes every 5 minutes. The
     forecast of a run is served for the newest three runs DWD lists, and a run it does not list is a 404. Load frames a
-    few at a time (4 to 6): the server works on 8 requests at once.
+    few at a time (4 to 6): the server works on 20 requests at once.
     """
     from wetterdienst.provider.dwd.radar.frames import DwdRadarFrames, format_instant, parse_instant  # noqa: PLC0415
 

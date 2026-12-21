@@ -93,12 +93,12 @@ def _until(condition: Callable[[], bool], what: str) -> None:
 
 
 def test_the_defaults_fit_a_host_of_4_gb() -> None:
-    """100,000 rows an answer, 8 requests, 400,000 rows in all (about 0.4 GB at 1 KB a row), reported by version."""
+    """100,000 rows an answer, 20 requests, 400,000 rows in all (about 0.4 GB at 1 KB a row), reported by version."""
     settings = Settings()
-    assert (RESTAPI_MAX_ROWS, RESTAPI_MAX_CONCURRENT, RESTAPI_MAX_ROWS_IN_FLIGHT) == (100_000, 8, 400_000)
+    assert (RESTAPI_MAX_ROWS, RESTAPI_MAX_CONCURRENT, RESTAPI_MAX_ROWS_IN_FLIGHT) == (100_000, 20, 400_000)
     assert (settings.restapi_max_rows, settings.restapi_max_concurrent, settings.restapi_max_rows_in_flight) == (
         100_000,
-        8,
+        20,
         400_000,
     )
     assert limits_of(settings).max_rows_in_flight == 400_000

@@ -207,7 +207,7 @@ downloaded what it could, so the same request again is likely to succeed. For a 
 a time) or from Python. See [Limits](restapi.md#limits) and [Timeout](restapi.md#timeout), and
 [Getting more than the limit](large-requests.md) for the ways to the data, in the order to try them.
 
-A server also works on only so many requests at once (`WD_RESTAPI_MAX_CONCURRENT`, 8 by default, `limits.max_concurrent`
+A server also works on only so many requests at once (`WD_RESTAPI_MAX_CONCURRENT`, 20 by default, `limits.max_concurrent`
 in `/api/version`) and holds only so many rows of answers at once (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`,
 `limits.max_rows_in_flight`): one past the cap, or a large request that waited half of the timeout for the rows of
 others, is a 503 `server-busy` with `Retry-After`, and asking again after that time is the answer, see

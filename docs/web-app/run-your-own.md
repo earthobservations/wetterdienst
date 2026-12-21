@@ -79,7 +79,7 @@ rows, were 16 GB of rows asked for at once, and a dozen of them took about 3 GB.
 | --- | --- | --- | --- |
 | `WD_RESTAPI_MAX_ROWS` | 100,000 | the rows of one answer sent as one body | about 100 MB for one |
 | `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 400,000 | the rows the answers being built hold together; the others wait their turn, see [Rows in flight](../usage/restapi.md#rows-in-flight) | about 0.4 GB at the peak |
-| `WD_RESTAPI_MAX_CONCURRENT` | 8 | the requests worked on at once (and up to as many more wait for rows), so the threads | the small answers that are not counted: at most 8 of 10,000 rows, 80 MB |
+| `WD_RESTAPI_MAX_CONCURRENT` | 20 | the requests worked on at once (and up to 12 more wait for rows), so the threads | the files the requests read, whatever they answer: about 35 MB each at the most for a station of 446,824 rows, 0.7 GB for 20 |
 | `WD_RESTAPI_TIMEOUT` | 60 | the seconds a request may take, and, a half of it, the wait for the budget | |
 
 To size a host, take the memory the backend may have, subtract the server itself (about 0.5 GB with the lists of
@@ -87,9 +87,13 @@ stations in its cache) and divide the rest by 2 KB: 1 KB for a row at its peak, 
 that the allocator keeps after large answers (measured on a Mac: half of the peak stayed in the process, and a
 following round of the same load reused it, the memory did not grow; the answers' own Python objects were all freed,
 so it is not held by a reference). That is `restapi_max_rows_in_flight`, and `restapi_max_rows` a quarter of it or less,
-so that four large answers can be built together. The defaults are for a backend that has 1.3 GB, a 4 GB host that
-also runs the app and the system: a backend with 1 GB takes 250,000 rows in flight and 60,000 of one answer, one with
-4 GB 1,750,000 and 400,000. `restapi_max_concurrent` is how many requests are worked on at once: more than the
+so that four large answers can be built together. The defaults are for a backend that has 1.5 GB, a 4 GB host that
+also runs the app and the system (measured peaks of 12 and 24 answers of 89,000 rows at once, with a prober of small
+requests: 1.0 and 1.2 GB): a backend with 1 GB takes 250,000 rows in flight and 60,000 of one answer, one with
+4 GB 1,750,000 and 400,000. `restapi_max_concurrent` is how many requests are worked on at once, and its memory is the one of the small requests:
+a request reads the whole file of a station, so 32 requests for a week of one parameter of a station of 446,824 rows
+(a few hundred bytes of answer) took 1.1 GB over an idle server, about 35 MB each, and 20 took 0.7 GB; the cap
+times 35 MB is the room the requests at work need besides the rows in flight, and shares the headroom of the 2 KB. More than the
 cores that can build answers (one at a time, as the interpreter lock lets one thread work) does not make the answers
 faster, it makes more of them wait. A request that is refused for its rows is a 400 `limit-exceeded` that says what to
 narrow, and one that waited too long for the rows of others is a 503 `server-busy` with `Retry-After`.

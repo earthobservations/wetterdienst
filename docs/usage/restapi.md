@@ -140,7 +140,7 @@ examples on this page and the web app use the alias.
   "mcp_path": "/mcp/v1",
   "mcp_alias_path": "/mcp",
   "plotting": false,
-  "limits": {"max_stations": 100, "max_rows": 100000, "max_stream_rows": 10000000, "max_groups": 50000, "max_rows_in_flight": 400000, "timeout": 60.0, "max_concurrent": 8}
+  "limits": {"max_stations": 100, "max_rows": 100000, "max_stream_rows": 10000000, "max_groups": 50000, "max_rows_in_flight": 400000, "timeout": 60.0, "max_concurrent": 20}
 }
 ```
 
@@ -1209,7 +1209,7 @@ http localhost:7890/api/radar/frame time==2026-11-19T21:10:00Z run==2026-11-19T2
 The list is `public, max-age=60` with an `ETag` (no `Cache-Control` where it carries a `radar-stale` warning, DWD's
 newest run being more than 20 minutes old). A frame asked for with its `run` is the same for as long as DWD keeps the
 run, and is `public, max-age=3600` with an `ETag`; without it, a time after the newest run is a forecast frame of the
-newest run, `public, max-age=60`. The forecast of a run is served for the newest three runs DWD lists, and a page should load its frames 4 to 6 at a time (the server works on 8 requests at once by default). Neither route is an MCP tool.
+newest run, `public, max-age=60`. The forecast of a run is served for the newest three runs DWD lists, and a page should load its frames 4 to 6 at a time (the server works on 20 requests at once by default). Neither route is an MCP tool.
 
 ### Kostra
 
@@ -2285,7 +2285,7 @@ A client that read a 504 as "nothing was read" now reads a 200 first: check `met
 
 ### Concurrency
 
-A server works on a limited number of requests at once, `WD_RESTAPI_MAX_CONCURRENT` (`restapi_max_concurrent`), 8 by
+A server works on a limited number of requests at once, `WD_RESTAPI_MAX_CONCURRENT` (`restapi_max_concurrent`), 20 by
 default, `0` for no limit. A request under `/api` past it is not started but answered with a 503 problem of the
 kind `server-busy` and `Retry-After`, and a client retries it after that time. `/health`, `/ready` and the index page
 are not counted. A tool of the MCP endpoint makes its request to the API in process and is counted as one request there.
@@ -2298,7 +2298,8 @@ that are not counted. Set it to what the host can take, and put a rate limit in 
 protection against a client that sends requests faster than they are answered, it only keeps them from piling up.
 
 A request that waits for the rows budget (below) is not counted while it waits, so that small requests are served
-meanwhile, but no more of them wait than the cap lets work: one more is a 503 `server-busy` at once. When the rows
+meanwhile, but no more of them wait than the cap lets work, and the pool keeps 8 threads for the others (12 wait at the default
+cap, none from a cap of 32 up): one more is a 503 `server-busy` at once. When the rows
 come free, those that waited work beside the others, so for a moment up to twice the cap are worked on (the threads
 stay bounded: the waiters are limited so that the pool of 40 keeps 8 for the others).
 
@@ -2327,8 +2328,8 @@ default, `0` for none: the rows the answers being built hold, over every request
   holds its rows until it has ended), a client that left a stream or a request that was cancelled give them back.
 - **A request that waits holds a thread**, so the requests that wait are bounded too: as many wait as are worked on
   (the cap), and no more than leave 8 of the pool's 40 threads for the routes that are not counted and the chunks of
-  the streams (from a cap of 32 up none wait: a request that does not fit is a 503 at once). `/health`, `/ready` and every route outside
-  `/api` never wait.
+  the streams: 12 at the default cap of 20, none from a cap of 32 up (a request that does not fit is then a 503 at
+  once). `/health`, `/ready` and every route outside `/api` never wait.
 - **What is not counted**: a request is reserved after its refusals, so one that is refused is a 400 at once, but the
   estimate is empty for a request of a forecast network without a `timestamp` (it has no record to count), which is
   held to no rows and reserves none; and a `shape=wide` row is counted as 0.4 rows for each of its parameters, from
@@ -2337,8 +2338,9 @@ default, `0` for none: the rows the answers being built hold, over every request
 
 Size it to the memory the answers may have, at 1 KB a row: `restapi_max_rows_in_flight` is the rows, the cap
 `restapi_max_concurrent` how many answers share them, `restapi_max_rows` the most one of them may have. The defaults
-(400,000 rows, 8 requests, 100,000 rows) are for a host of 4 GB: the answers hold 0.4 GB at their peak, and the
-allocator keeps about as much again after large answers. How to size the settings for another host, and what was
+(400,000 rows, 20 requests, 100,000 rows) are for a host of 4 GB: the answers hold 0.4 GB at their peak, the requests
+at work on their station files (about 35 MB each) up to 0.7 GB more, and the allocator keeps part of it after large
+answers. How to size the settings for another host, and what was
 measured, is in [Run your own](../web-app/run-your-own.md#sizing-the-backend).
 
 ### Allowed hosts

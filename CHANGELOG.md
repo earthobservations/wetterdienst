@@ -35,10 +35,11 @@ Types of changes:
 ### Changed
 
 - The default limits of the REST API and the MCP tools are lowered to fit a host of 4 GB, where
-  a row of an answer takes about 1 KB while it is built: `WD_RESTAPI_MAX_ROWS` from 500,000 to
-  100,000 rows and `WD_RESTAPI_MAX_CONCURRENT` from 32 to 8. A request for more than 100,000
-  rows that was answered is now a 400 `limit-exceeded` (ask for a shorter `timestamp` window or
-  `format=ndjson` or `csv`, which stream and allow 10,000,000), and a ninth request at once is a
+  a row of an answer takes about 1 KB while it is built and a request at work holds the file it
+  reads (about 35 MB for a long station): `WD_RESTAPI_MAX_ROWS` from 500,000 to 100,000 rows and
+  `WD_RESTAPI_MAX_CONCURRENT` from 32 to 20. A request for more than 100,000 rows that was
+  answered is now a 400 `limit-exceeded` (ask for a shorter `timestamp` window or
+  `format=ndjson` or `csv`, which stream and allow 10,000,000), and a 21st request at once is a
   503 `server-busy`. A server with the memory sets the old values back with
   `WD_RESTAPI_MAX_ROWS=500000`, `WD_RESTAPI_MAX_CONCURRENT=32` and, as the new budget of
   400,000 rows would hold them to one answer at a time, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT=0`; the

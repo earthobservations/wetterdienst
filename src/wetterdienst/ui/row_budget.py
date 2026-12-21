@@ -28,9 +28,9 @@ hold in all, however many requests there are: a request that would pass it waits
   which it does not extend.
 - **A request that waits does not count against the cap**, so that small requests are served while large ones wait,
   but no more wait than the cap lets work (`WD_RESTAPI_MAX_CONCURRENT`): one more is told the server is busy at once.
-  Each of them holds a thread of the pool, so at most `waiters_allowed` of them wait: as many as work at the
-  default cap, fewer at a cap that leaves the pool of 40 little room (none from 32 up), so that 8 threads are left for
-  the routes that are not counted and the chunks of the streams.
+  Each of them holds a thread of the pool, so at most `waiters_allowed` of them wait: as many as work up to a
+  cap of 16, fewer above it (12 at the default cap of 20, none from 32 up), so that 8 threads of the pool of 40 are
+  left for the routes that are not counted and the chunks of the streams.
 - **A client that leaves while its request waits** is heard: the middleware listens for the disconnect for as long as
   a thread of the request waits, and sets its `Cancellation`, which the wait looks at every `POLL_SECONDS`.
 """
