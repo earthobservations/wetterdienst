@@ -325,13 +325,16 @@ class _Work:
     """One pass: what it has chosen and not yet removed, what it has freed, and what it has found it cannot do.
 
     The files are chosen oldest first, down to `target` of what they would take with those gone (`projected`), and
-    removed a chunk of one directory at a time. A directory that another process holds (`held`: the rest is for the
-    next pass) or whose metadata file cannot be changed (`stuck`: nothing can be done) takes no more files: what it was
-    to give up is projected back, so that the files of the other directories are chosen instead, and a pass is not spent
-    on the same files for good; so is what a chunk kept (a file used since the scan), but not what is gone. The deadline
-    (of `_monotonic`) is looked at, and a pause made, before each chunk after the first that rewrote a metadata file (a
-    stuck directory is no such hold, so that a pass that starts with one still makes progress elsewhere); a chunk once
-    begun is made whole, so that no file it has dropped the row of is left to the next pass for the budget.
+    removed a chunk of one directory at a time. A directory whose metadata file cannot be changed (`stuck`: nothing can
+    be done) takes no more files: what it was to give up is projected back, so that the files of the other directories
+    are chosen instead, and a pass is not spent on the same files for good; so is what a chunk kept (a file used since
+    the scan), but not what is gone. A directory that another process holds (`held`: the rest is for the next pass) is
+    not projected back: the process that holds it may be removing the same files, and a pass that removes too little is
+    made up by the next one (it is asked for), where one that removed too much is not. A pause is made before each chunk
+    after one that held a lock, and the deadline (of `_monotonic`) is looked at before each chunk after the first that
+    rewrote a metadata file (a stuck directory is no such hold, so that a pass that starts with one still makes progress
+    elsewhere); a chunk once begun is made whole, so that no file it has dropped the row of is left to the next pass for
+    the budget.
     """
 
     projected: int
@@ -344,7 +347,8 @@ class _Work:
     unfinished: bool = False
     over: bool = False
     progress: bool = False
-    held_the_lock: bool = False
+    held_a_lock: bool = False
+    rewrote: bool = False
 
     def choose_and_remove(self, ordered: list[_Blob]) -> None:
         """Choose the blobs, oldest used first, and remove them until what is left is the target or none can go."""
@@ -379,22 +383,27 @@ class _Work:
         chunk = self.pending.pop(directory, [])
         if not chunk:
             return
-        if self.held_the_lock:
-            if _monotonic() >= self.deadline:
-                # asks for a pass only where this one did something: one that could do nothing would ask for ever
-                self.over = True
-                self.unfinished = self.unfinished or self.progress
-                return
+        if self.rewrote and _monotonic() >= self.deadline:
+            # asks for a pass only where this one did something: one that could do nothing would ask for ever
+            self.over = True
+            self.unfinished = self.unfinished or self.progress
+            return
+        if self.held_a_lock:
             _pause()
         removed, state, rewrote = _remove_chunk(directory, chunk)
         self.freed += removed
         self.progress = self.progress or removed > 0
-        # only a rewrite of the metadata file is a hold that a waiting thread feels: a try that found the directory
-        # held, or a directory whose file could not be changed, costs nobody a wait, and must not use up the budget
-        self.held_the_lock = self.held_the_lock or rewrote
-        # what a chunk kept (a file used since the scan, one that could not be removed) is still to be taken from
-        # others; what is gone (another process removed it first) is taken
-        self.projected += sum(blob.size for blob in chunk if (directory / blob.name).exists())
+        # a try that found the directory held took no lock and costs nobody a wait; any other chunk did, and is followed
+        # by a pause. Only the rewrite of the metadata file is the hold that uses up the budget: a directory whose file
+        # could not be changed is slow only where it is read slowly, and must not keep the pass from the others
+        self.held_a_lock = self.held_a_lock or rewrote or state != "held"
+        self.rewrote = self.rewrote or rewrote
+        if state != "held":
+            # what a chunk kept (a file used since the scan, one that could not be removed) is still to be taken from
+            # others; what is gone (another process removed it first) is taken. A directory that is held is not
+            # projected back: the process that holds it may be removing the same files, and a pass that removes too
+            # little is made up by the next one (it is asked for), where one that removed too much is not
+            self.projected += sum(blob.size for blob in chunk if os.path.lexists(directory / blob.name))
         if state != "done":
             self.bad.add(directory)
             self.unfinished = self.unfinished or state == "held"
@@ -473,8 +482,9 @@ def _remove_chunk(directory: Path, chunk: list[_Blob]) -> tuple[int, _ChunkState
     """Remove blobs of one directory: the rows of all of them in one rewrite of the metadata file, the files in batches.
 
     Returns the bytes removed, `held` where another process holds the directory (the rest is left to the next pass),
-    `stuck` where its metadata file cannot be changed (nothing of it can be done), else `done`; and whether the metadata
-    file was rewritten, which is the hold of the lock that a waiting thread feels (and whatever came after it).
+    `stuck` where its metadata file cannot be changed (nothing of it can be done), else `done`; and whether the chunk
+    held the lock for a rewrite of the metadata file and what came after it, which is the hold that a waiting thread
+    feels and the budget counts.
 
     The rows go first, once for the chunk: the metadata file of a big directory is some tens of megabytes, and a rewrite
     for every batch of files made the cost grow with the files removed times the rows. A reader that finds no row for a

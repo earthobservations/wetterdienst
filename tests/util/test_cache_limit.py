@@ -1221,13 +1221,48 @@ def test_a_directory_whose_metadata_cannot_be_changed_does_not_keep_the_pass_fro
     ticks = itertools.count(1)
     monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 0.5)
     monkeypatch.setattr(cache_eviction, "_monotonic", lambda: float(next(ticks)))
+    events: list[str] = []
+    real_rows = cache_eviction._drop_rows_of  # noqa: SLF001
+    monkeypatch.setattr(cache_eviction, "_pause", lambda: events.append("pause"))
+    monkeypatch.setattr(
+        cache_eviction, "_drop_rows_of", lambda directory, chunk: events.append("rows") or real_rows(directory, chunk)
+    )
     root = storage.parent
 
     assert cache_eviction.evict(root, 300_000) >= 2 * SIZE
 
+    # the stuck directory held the lock for its load, so the next hold is after a pause
+    assert events[:3] == ["rows", "pause", "rows"]
     assert len(_blobs(storage)) == 2  # nothing of it could be done
     assert _blobs(other) == set()
     assert cache_eviction._accounts[root].written < 1 << 60  # noqa: SLF001 -- a stuck directory asks for no pass
+
+
+def test_a_directory_that_another_process_holds_is_not_projected_back(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The holder may be removing the same files: a pass that took too little is made up by the next one."""
+    for name in "ab":
+        _fetch(source, tmp_path, name)
+    other = _storage(tmp_path, CacheExpiry.TWELVE_HOURS)
+    for name in "cd":
+        assert download_file(_url(source, name), tmp_path, CacheExpiry.TWELVE_HOURS, attempts=1).status == 200
+    storage = _storage(tmp_path)
+    for directory, age in ((storage, HOUR + 60), (other, HOUR)):
+        for blob in _blobs(directory):
+            _age(directory / blob, age)
+    real = cache_eviction._drop_rows_of  # noqa: SLF001
+    monkeypatch.setattr(
+        cache_eviction,
+        "_drop_rows_of",
+        lambda directory, chunk: None if directory == storage else real(directory, chunk),
+    )
+    root = storage.parent
+
+    assert cache_eviction.evict(root, 300_000) == 0
+
+    assert len(_blobs(storage)) == len(_blobs(other)) == 2
+    assert cache_eviction._accounts[root].written >= 1 << 60  # noqa: SLF001 -- and the next pass is asked for
 
 
 def test_a_chunk_that_removed_nothing_is_a_hold_that_the_budget_and_the_pause_count(
