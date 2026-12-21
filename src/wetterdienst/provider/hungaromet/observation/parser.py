@@ -36,7 +36,7 @@ _TIME_FORMATS = {
     "monthly": "%Y%m%d",
 }
 #: the longest a zip may unpack to, which no file of the repository comes near (the 10-minute archive of a station
-#: with 24 years is 150 MB): a bound against an archive that is no HungaroMet file
+#: with 24 years unpacks to 370 MB): a bound against an archive that is no HungaroMet file
 _MAX_UNPACKED = 2_000_000_000
 
 _STATION_SCHEMA = {
@@ -66,20 +66,22 @@ def _table(content: bytes, *, wanted: Sequence[str] | None = None) -> pl.DataFra
     The data files have four lines of meta information (``##Meta``, ``#StationNumber...``, ``#13711;...``,
     ``##Meta END``) and an empty line before the header, which the station lists do not have. The names of the columns
     are padded with spaces in the files, and so are the cells: both are stripped. Only the ``wanted`` columns are
-    read (all where None), since an archive of the 10-minute record of a station is 150 MB.
+    read (all where None), since an archive of the 10-minute record of a station unpacks to 370 MB.
     """
     marker = b"StationNumber"
     start = 0 if content.startswith(marker) else content.find(b"\n" + marker) + 1
     if start <= 0 and not content.startswith(marker):
         return pl.DataFrame()
-    body = content[start:]
-    header = body.split(b"\n", 1)[0].decode("utf-8", errors="replace").split(";")
+    # nothing of the file is copied (it unpacks to 370 MB for 24 years of 10 minutes): the header is cut out of the
+    # bytes, and the lines before it are skipped by the reader
+    header = content[start : content.find(b"\n", start)].decode("utf-8", errors="replace").split(";")
     by_name = {name.strip(): name for name in header}
     columns = None if wanted is None else [by_name[name] for name in wanted if name in by_name]
     if columns is not None and not columns:
         return pl.DataFrame()
     frame = pl.read_csv(
-        io.BytesIO(body),
+        content,
+        skip_lines=content.count(b"\n", 0, start),
         separator=";",
         infer_schema=False,
         truncate_ragged_lines=True,
@@ -198,6 +200,7 @@ def parse_values(
     """
     content = _csv_of(archive)
     table = _table(content, wanted=["Time", *columns])
+    del content  # the table holds the columns read, the file is not needed any more
     if "Time" not in table.columns:
         msg = "the CSV has no header with a Time column"
         raise UnreadableArchiveError(msg)

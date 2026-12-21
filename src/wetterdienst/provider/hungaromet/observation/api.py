@@ -37,8 +37,8 @@ from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues, grouped_read
 from wetterdienst.provider.hungaromet.observation.metadata import HungaroMetObservationMetadata
 from wetterdienst.provider.hungaromet.observation.parser import UnreadableArchiveError, parse_stations, parse_values
-from wetterdienst.util.network import download_file, forget_remote_listing, list_remote_files_fsspec
-from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
+from wetterdienst.util.network import download_file, drop_cached_file, forget_remote_listing, list_remote_files_fsspec
+from wetterdienst.util.response_warnings import FILE_SKIPPED, SkipCause, note_skipped_download, warn_response
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -174,7 +174,16 @@ def _load_stations(name: str, settings: Settings) -> pl.DataFrame:
         raise DownloadError(file.url, str(file.content)) from file.content
     stations = parse_stations(file.content.read())
     if stations.is_empty():
-        # a 200 that holds no list (a page of an outage, a list that has changed) is no network without stations
+        # a 200 that holds no list (a page of an outage, a list that has changed) is no network without stations, and
+        # is not kept for the 12 hours the list is
+        drop_cached_file(
+            file.url,
+            settings.cache_dir,
+            CacheExpiry.METAINDEX,
+            settings.fsspec_client_kwargs,
+            cache_disable=settings.cache_disable,
+            use_certifi=settings.use_certifi,
+        )
         msg = f"the station list {name} holds no station"
         raise DownloadError(file.url, msg)
     return stations
@@ -302,7 +311,17 @@ class HungaroMetObservationValues(TimeseriesValues):
                 )
             except UnreadableArchiveError as error:
                 # an error page that was answered with a 200 or a file that has changed is no station without values
-                note_skipped_download(SkipCause.MAINTENANCE if content.lstrip()[:1] == b"<" else SkipCause.UNPARSEABLE)
+                empty_or_page = not content.strip() or content.lstrip()[:1] == b"<"
+                note_skipped_download(SkipCause.MAINTENANCE if empty_or_page else SkipCause.UNPARSEABLE)
+                # not kept for the week a historical archive is: the next request asks the server again
+                drop_cached_file(
+                    archive.url,
+                    settings.cache_dir,
+                    _ARCHIVE_EXPIRY[period],
+                    settings.fsspec_client_kwargs,
+                    cache_disable=settings.cache_disable,
+                    use_certifi=settings.use_certifi,
+                )
                 log.warning(f"The archive {archive.url} is left out: {error}")
                 continue
             if not df.is_empty():
@@ -336,9 +355,9 @@ class HungaroMetObservationRequest(TimeseriesRequest):
     def _get_periods(self) -> set[Period] | None:
         """Get the periods that hold the window: `historical` up to the end of last year, `recent` from 1 January.
 
-        The recent release begins on 1 January of the year, and until the end of March it is read for the previous year
-        as well, as the historical one of a year is written some time into the next. The `now` release begins at the
-        start of yesterday.
+        The recent release begins on 1 January of the year and ends with yesterday, and until the end of March it is
+        read for the previous year as well, as the historical one of a year is written some time into the next. The
+        `now` release begins at the start of yesterday. A window in the future reaches none.
         """
         if not self.start or not self.end:
             return None
@@ -348,11 +367,17 @@ class HungaroMetObservationRequest(TimeseriesRequest):
         recent_from = (
             this_year.replace(year=this_year.year - 1) if now.month <= _RECENT_GRACE_UNTIL_MONTH else this_year
         )
-        now_from = now.replace(hour=0, minute=0, second=0, microsecond=0) - dt.timedelta(days=1)
+        today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        now_from = today - dt.timedelta(days=1)
+        if start > now:
+            # a window in the future reaches no release: nothing is read
+            return set()
         periods = set()
         if start < this_year:
             periods.add(Period.HISTORICAL)
-        if end >= recent_from:
+        # `recent` ends with yesterday: a window that begins today is in `now` alone (and the whole-year archive of
+        # every station is not downloaded for no row)
+        if end >= recent_from and start < today:
             periods.add(Period.RECENT)
         if end >= now_from:
             periods.add(Period.NOW)
@@ -377,8 +402,12 @@ class HungaroMetObservationRequest(TimeseriesRequest):
             if product.stations not in lists:
                 lists[product.stations] = _load_stations(product.stations, settings)
             ids: set[str] = set()
+            empty: list[Period] = []
             for period in periods:
-                ids |= set(list_archives(product, period, settings))
+                listed = set(list_archives(product, period, settings))
+                ids |= listed
+                if not listed:
+                    empty.append(period)
             if not ids:
                 # a directory that lists no archive of a station at all is the repository having changed, not a
                 # network without stations (the directories hold hundreds)
@@ -387,6 +416,16 @@ class HungaroMetObservationRequest(TimeseriesRequest):
                     url,
                     f"no archive HABP_{product.code}_<station>_... is listed in "
                     f"{', '.join(period.value for period in periods)}",
+                )
+            for period in empty:
+                # the stations that only that directory lists (a closed one in `historical`) are not in the answer
+                warn_response(
+                    log,
+                    FILE_SKIPPED,
+                    f"The listing of the directory `{product.directory}/{period.value}/` came back empty or missing, "
+                    f"so the {period.value} stations of {dataset.resolution.name}/{dataset.name} were not looked up, "
+                    "and a station that only that release lists is not in the answer, which may be partial. "
+                    "Try again later.",
                 )
             stations = lists[product.stations]
             # the lists are not complete: the archives of a rain gauge that the list of the rain stations does not

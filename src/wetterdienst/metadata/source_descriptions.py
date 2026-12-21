@@ -426,7 +426,9 @@ _HM_HOURLY = {
         _HM_HOURLY_READING,
     ),
     "tviz": 'Hourly instantaneous water temperature ("órás pillanatnyi vízhőmérséklet"), in degrees Celsius, at a few '
-    "stations only (Siófok, 36100), -999 elsewhere." + _HM_HOURLY_READING,
+    "stations only (Siófok, 36100), -999 elsewhere. It is the value of the 10_minutes dataset at the stamp from "
+    "2020-12-01 00:00 on (8,496 of 8,496 hours at 36100 in 2026); the 20 minutes of the older data were not "
+    "measured for it.",
 }
 _HM_DAILY = {
     "rau": 'Daily precipitation sum ("napi csapadékösszeg"), in mm, of the window HungaroMet gives as 06:00 UTC of the '
@@ -450,7 +452,8 @@ _HM_DAILY = {
     + _HM_DAILY_DAY,
     "u": 'Daily mean relative humidity ("relatív nedvesség napi átlaga"), in percent.' + _HM_DAILY_DAY,
     "sr": 'Daily global radiation sum ("napi globálsugárzás összeg"), in J/cm²: the sum of the 24 hourly sums.'
-    + _HM_DAILY_DAY,
+    + _HM_DAILY_WINDOW[:-1]
+    + " (measured: it equals the sum of the 24 hourly values stamped 00:00 to 23:00 UTC of the date).",
     "f": 'Daily mean wind speed ("szélsebesség napi átlaga"), in m/s.' + _HM_DAILY_DAY,
     "fx": 'Highest gust speed of the day ("napi maximális széllökés sebessége"), in m/s.' + _HM_DAILY_WINDOW,
     "fxd": 'Direction of the highest gust of the day ("napi maximális széllökés iránya"), in degrees.'
