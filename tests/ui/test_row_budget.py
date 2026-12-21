@@ -463,7 +463,6 @@ def test_a_request_that_waited_in_vain_is_a_503_with_retry_after_and_the_others_
 ) -> None:
     """The refusal is the cap's: type `server-busy`, `Retry-After`; the request that holds the rows is not touched."""
     monkeypatch.setenv("WD_RESTAPI_MAX_ROWS_IN_FLIGHT", str(_TOTAL))
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "1")
     release, begun, _ended = _reader_holding_rows(monkeypatch)
 
     async def run() -> tuple[Any, Any]:
@@ -519,6 +518,8 @@ def test_a_request_that_waits_does_not_count_against_the_cap(monkeypatch: pytest
 def test_a_client_that_leaves_while_its_request_waits_gives_its_place_up(monkeypatch: pytest.MonkeyPatch) -> None:
     """The disconnect is heard while a thread of the request waits: it leaves the queue, and holds nothing."""
     monkeypatch.setenv("WD_RESTAPI_MAX_ROWS_IN_FLIGHT", str(_TOTAL))
+    # the wait is half of this, longer than the test: only the client's leaving can end it
+    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "600")
     release, begun, _ended = _reader_holding_rows(monkeypatch)
 
     async def run() -> tuple[int, int, int, list[Message]]:
@@ -556,7 +557,9 @@ def test_a_client_that_leaves_while_its_request_waits_gives_its_place_up(monkeyp
             await _until_async(lambda: middleware.budget.waiting == 1, "request waiting")
             held_with_waiter = middleware.budget.held
             leave.set()
+            started = time.monotonic()
             await _until_async(lambda: middleware.budget.waiting == 0, "the waiter gone")
+            assert time.monotonic() - started < 5, "the waiter left only when its wait ran out"
             held_after = middleware.budget.held
             release.set()
             await holder
@@ -721,14 +724,17 @@ def test_the_budget_of_one_server_is_not_that_of_another() -> None:
         ({"one_body": True, "chooses": True}, 90_000),
         ({"one_body": True, "chooses": True, "first": 1}, 30_000 + 3 * 2),
         ({"one_body": True, "chooses": True, "max_rows": 500}, 30_000 + 500),
+        # groups that reach over stations (`by`) are not cut to the rows of a station: all that is read may be kept
+        ({"one_body": True, "chooses": True, "first": 1, "per_station": False}, 90_000),
+        ({"one_body": True, "chooses": True, "max_rows": 500, "per_station": False}, 90_000),
     ],
 )
 def test_what_a_request_holds_is_its_whole_answer_or_its_largest_station(
     monkeypatch: pytest.MonkeyPatch, kwargs: dict[str, Any], held: int
 ) -> None:
     """Three stations of 30,000 rows with two parameters each (`first` counts the series, stations times parameters)."""
-    monkeypatch.setattr(restapi, "estimate_rows", lambda _stations: 90_000)
-    monkeypatch.setattr(restapi, "estimate_largest_station_rows", lambda _stations: 30_000)
+    monkeypatch.setattr(restapi, "estimate_rows", lambda _stations, **_kw: 90_000)
+    monkeypatch.setattr(restapi, "estimate_largest_station_rows", lambda _stations, **_kw: 30_000)
     monkeypatch.setattr(restapi, "selected_station_count", lambda _stations: 3)
 
     class Stations:
@@ -746,8 +752,8 @@ def test_what_a_request_holds_is_its_whole_answer_or_its_largest_station(
 
 def test_the_row_limit_of_a_body_holds_what_a_filter_keeps(monkeypatch: pytest.MonkeyPatch) -> None:
     """A `filter` keeps at most the rows of one body (`rows`), so the rows held are the largest station and those."""
-    monkeypatch.setattr(restapi, "estimate_rows", lambda _stations: 900_000)
-    monkeypatch.setattr(restapi, "estimate_largest_station_rows", lambda _stations: 30_000)
+    monkeypatch.setattr(restapi, "estimate_rows", lambda _stations, **_kw: 900_000)
+    monkeypatch.setattr(restapi, "estimate_largest_station_rows", lambda _stations, **_kw: 30_000)
     monkeypatch.setattr(restapi, "selected_station_count", lambda _stations: 30)
 
     class Stations:
@@ -848,3 +854,65 @@ def test_a_budget_without_a_row_limit_still_holds_what_the_point_routes_read(mon
     held = _held_by(lambda _: check(type("Request", (), {"start": None, "end": None})()))  # ty: ignore[invalid-argument-type]
 
     assert held == 70_000
+
+
+def test_a_point_request_is_refused_for_its_stations_before_it_waits_for_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The rows of `interpolate` are reserved once the stations in reach are counted: a 400 does not wait."""
+    monkeypatch.setattr(restapi, "estimated_parameters", lambda _request, _kind: ())
+    monkeypatch.setattr(restapi, "estimate_point_rows", lambda *_args: 70_000)
+    pending: list[int] = []
+    limits = _limits(max_rows=100_000, max_stations=2)
+    check = restapi._geo_limit_check(limits, "interpolation", pending)  # noqa: SLF001
+    reach = restapi._geo_reach_check(limits, "interpolation_station_distance", pending)  # noqa: SLF001
+    budget = RowBudget()
+    ticket = _ticket(budget)
+
+    with ticketed(ticket):
+        check(type("Request", (), {"start": None, "end": None})())  # ty: ignore[invalid-argument-type]
+        assert budget.held == 0
+        with pytest.raises(ProblemError) as refused:
+            reach(3)
+        assert (refused.value.status_code, budget.held) == (400, 0)
+        reach(2)
+
+    assert budget.held == 70_000
+
+
+def test_a_statistics_request_with_too_many_series_is_refused_before_it_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The series count is checked before the rows are reserved, so the 400 is answered at once and holds nothing."""
+    from tests.ui.test_operations import _long_running_stations  # noqa: PLC0415
+
+    monkeypatch.setattr(restapi, "MAX_REPORTED_SERIES", 1)
+    budget = RowBudget()
+    with ticketed(_ticket(budget)), pytest.raises(ProblemError) as refused:
+        restapi._check_statistics_limits(_long_running_stations("recent"), _limits(max_rows=0, max_stream_rows=0))  # noqa: SLF001
+
+    assert refused.value.status_code == 400
+    assert budget.held == 0
+
+
+@pytest.mark.parametrize(
+    ("cap", "waiters"),
+    [(1, 1), (8, 8), (20, 12), (32, 2), (39, 2), (0, 32)],
+)
+def test_the_requests_that_wait_leave_the_pool_room_for_the_others(cap: int, waiters: int) -> None:
+    """Working and waiting requests each hold a thread of the pool of 40: the waiters are bounded by what is left."""
+    assert row_budget.waiters_allowed(cap) == waiters
+
+
+def test_a_wide_row_weighs_by_its_cells_for_the_budget_and_not_for_the_limit() -> None:
+    """Fourteen parameters of a wide row hold about six rows of the long shape, which the row limit does not count."""
+    from tests.ui.test_operations import _long_running_stations  # noqa: PLC0415
+    from wetterdienst.ui.limits import estimate_rows  # noqa: PLC0415
+
+    stations = _long_running_stations("recent")
+    stations.request.options = stations.request.options.model_copy(update={"shape": "wide"})
+
+    assert estimate_rows(stations) == 2 * 732
+    assert estimate_rows(stations, held=True) == 2 * 732 * 6
+
+
+def test_the_listing_of_stations_is_held_to_more_rows_than_an_answer_of_readings() -> None:
+    """A station is a row of some 300 bytes: GHCN daily's 133,000 stations were answered as JSON and stay so."""
+    assert restapi._listing_limits(_limits(max_rows=RESTAPI_MAX_ROWS)).max_rows >= 133_000  # noqa: SLF001
+    assert restapi._listing_limits(_limits(max_rows=0)).max_rows == 0  # noqa: SLF001

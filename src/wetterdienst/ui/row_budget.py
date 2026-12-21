@@ -27,8 +27,9 @@ hold in all, however many requests there are: a request that would pass it waits
   which it does not extend.
 - **A request that waits does not count against the cap**, so that small requests are served while large ones wait,
   but no more wait than the cap lets work (`WD_RESTAPI_MAX_CONCURRENT`): one more is told the server is busy at once.
-  Each of them holds a thread of the pool, so the threads are bounded by twice the cap, and the pool of 40 has room
-  left for the routes that are not counted.
+  Each of them holds a thread of the pool, so at most `waiters_allowed` of them wait: as many as work at the
+  default cap, fewer at a cap that leaves the pool of 40 little room, and always 8 threads for the routes that are not
+  counted and the chunks of the streams.
 - **A client that leaves while its request waits** is heard: the middleware listens for the disconnect for as long as
   a thread of the request waits, and sets its `Cancellation`, which the wait looks at every `POLL_SECONDS`.
 """
@@ -61,10 +62,25 @@ UNCOUNTED_ROWS = 10_000
 WAIT_SHARE = 0.5
 #: seconds a request may wait where the server has no timeout
 WAIT_WITHOUT_TIMEOUT = 30.0
+#: the threads of the pool a handler runs in (anyio's default, which the server does not change), and the threads of it
+#: that the requests that wait leave to the routes that are not counted, and to the chunks of a stream
+POOL_THREADS = 40
+POOL_RESERVE = 8
 #: the wait that is told in the log, in seconds
 _LOGGED_WAIT = 0.05
 #: how often a waiting request looks at whether its work was ended (the timeout, a client that left)
 POLL_SECONDS = 0.1
+
+
+def waiters_allowed(cap: int) -> int:
+    """Give how many requests may wait for rows at once under a cap of requests.
+
+    Each holds a thread of the pool, as those that work do: as many wait as the cap lets work, as long as the pool keeps
+    `POOL_RESERVE` threads and the threads of the requests that work (at a cap of 32 of its 40, two wait). With no cap
+    (0) as many wait as the pool has room for.
+    """
+    room = max(POOL_THREADS - POOL_RESERVE - cap, 2)
+    return min(cap, room) if cap else POOL_THREADS - POOL_RESERVE
 
 
 def uncounted_rows(total: int) -> int:
@@ -141,7 +157,7 @@ class RowBudget:
             if not self._queue and self._held + rows <= total:
                 self._admit(waiter)
                 return 0.0
-            if max_waiting and len(self._queue) >= max_waiting:
+            if len(self._queue) >= max_waiting:
                 raise _busy(rows, total, waiting=len(self._queue))
             self._queue.append(waiter)
         # the thread is the request's: the middleware listens for the client while it waits
@@ -201,7 +217,7 @@ def _busy(rows: int, total: int, *, waited: float | None = None, waiting: int | 
     if waiting is not None:
         why = f"{waiting} requests are waiting for them already"
     else:
-        why = f"it waited {round(waited, 1):g} seconds for them"
+        why = f"it waited {waited or 0.0:.1f} seconds for them"
     detail = (
         f"The server is holding the rows of the answers it is building, as many as it allows at once "
         f"(`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`, {total:,}), and this request would hold about {rows:,}: {why}. "
@@ -250,7 +266,7 @@ class RowTicket:
             rows,
             total=total,
             seconds=seconds,
-            max_waiting=limits.max_concurrent,
+            max_waiting=waiters_allowed(limits.max_concurrent),
             cancellation=cancellation,
             listen=self._listen,
         )

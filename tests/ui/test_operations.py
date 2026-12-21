@@ -645,8 +645,9 @@ def test_a_geo_answer_of_too_many_rows_is_refused(client: TestClient, monkeypatc
 
 def test_a_stations_listing_is_held_to_the_row_limit(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """A listing is rows too: over the limit it is a 400 as JSON, and streams as ndjson."""
+    # a row of a listing is a station: the limit is five times that of the rows of readings
     monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "5")
-    stations = replace(_values_result_of_shape("long").stations, df=_selection_of(8))
+    stations = replace(_values_result_of_shape("long").stations, df=_selection_of(30))
     monkeypatch.setattr(restapi, "get_stations", lambda **_kwargs: stations)
 
     assert client.get("/api/v1/stations", params=_STATIONS).status_code == 400

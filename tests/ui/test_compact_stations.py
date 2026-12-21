@@ -287,8 +287,9 @@ def test_the_rows_limit_holds_a_compact_listing_as_it_holds_the_other_one_body_f
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The text is one body: it is held to `rows`, where csv and ndjson are streamed up to the larger limit."""
+    # a row of a listing is a station: the limit of a listing is five times `rows`
     monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "3")
-    _stub_stations(monkeypatch, _listing(5))
+    _stub_stations(monkeypatch, _listing(20))
 
     assert _get(format="compact").status_code == 400
     assert _get(format="json").status_code == 400

@@ -27,7 +27,9 @@ Types of changes:
   `server-busy` with `Retry-After`, as one past the cap is; one larger than the whole budget is
   served alone. An answer of up to 10,000 rows, `stations`, `/health` and the other routes do
   not wait, nor does a request that waits count against the cap meanwhile. `GET /api/version`
-  reports `limits.max_rows_in_flight` (GH-4899)
+  reports `limits.max_rows_in_flight`. A listing of stations is held to five times the rows
+  of an answer of readings, so that the 133,000 stations of `noaa/ghcn` still answer as JSON
+  (GH-4899)
 
 ### Changed
 

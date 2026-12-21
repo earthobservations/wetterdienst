@@ -2259,6 +2259,20 @@ _VALUES_RESPONSES: dict[int | str, dict[str, Any]] = {
 }
 
 
+#: a row of a listing is a station, some 300 bytes of JSON, a fifth of what a reading weighs while it is built
+#: (about 1 KB), so a listing may have as many rows as five answers of readings: the lists of the networks reach 133,000
+#: stations (`noaa/ghcn`), which the JSON of `all=true` has always been answered with, and the default limit of the
+#: rows of an answer (100,000) is under that (GH-4899)
+_LISTING_ROW_FACTOR = 5
+
+
+def _listing_limits(limits: Limits) -> Limits:
+    """Give the limits a listing of stations is held to: five times the rows of an answer of readings."""
+    if not limits.max_rows:
+        return limits
+    return limits.model_copy(update={"max_rows": limits.max_rows * _LISTING_ROW_FACTOR})
+
+
 def _check_values_limits(
     stations: StationsResult,
     limits: Limits,
@@ -2269,6 +2283,8 @@ def _check_values_limits(
     one_body: bool = False,
     first: int | None = None,
     max_rows: int | None = None,
+    per_station: bool = True,
+    hold: bool = True,
 ) -> None:
     """Refuse a values request that reads too many stations or would return too many rows, before any download.
 
@@ -2282,7 +2298,9 @@ def _check_values_limits(
 
     A request that passes reserves the rows it holds at its peak from the budget of the server, and waits for them
     where the answers being built hold them (`ui.row_budget`): see `_rows_held`. `first` and `max_rows` are the
-    request's, which bound the rows a `first` or a `filter` keeps.
+    request's, which bound the rows a `first` or a `filter` keeps, where `per_station` (a `first` that counts in the
+    groups of each station: its `by` is the default or `station_id`). Where `hold` is false the caller reserves them,
+    after the refusals of its own (`_check_statistics_limits`), so that a request that is refused never waits.
     """
     check_station_count(
         selected_station_count(stations),
@@ -2298,10 +2316,16 @@ def _check_values_limits(
         reads_streamed = streamed or chooses
         if limits.max_stream_rows if reads_streamed else limits.max_rows:
             check_rows(estimate_rows(stations), limits, streamed=reads_streamed, holds=holds, reads=chooses)
-    if limits.max_rows_in_flight:
+    if hold and limits.max_rows_in_flight:
         hold_rows(
             _rows_held(
-                stations, limits, one_body=one_body and not streamed, chooses=chooses, first=first, max_rows=max_rows
+                stations,
+                limits,
+                one_body=one_body and not streamed,
+                chooses=chooses,
+                first=first,
+                max_rows=max_rows,
+                per_station=per_station,
             ),
             limits,
         )
@@ -2315,6 +2339,7 @@ def _rows_held(
     chooses: bool,
     first: int | None,
     max_rows: int | None,
+    per_station: bool = True,
 ) -> int:
     """Estimate the rows a values request holds at its peak, to reserve them (`ui.row_budget`).
 
@@ -2323,28 +2348,36 @@ def _rows_held(
     An answer of one body that chooses nothing holds all its rows. What is read one station at a time (a stream, and
     `statistics`) holds the rows of the largest station. A `first` or a `filter` of an answer of one body reads so, and
     holds as well the rows it keeps until the body is built: at most the limit of one body, and `max_rows`, and the
-    `first` rows of every series of the request.
+    `first` rows of every series of the request. Those two bounds hold where the choice is made for each station
+    (`per_station`): where the groups of `by` reach over stations, or `by=none`, a station's rows are not cut to them,
+    and the answer may keep as many rows as it reads.
     """
     if not one_body:
-        return estimate_largest_station_rows(stations)
+        return estimate_largest_station_rows(stations, held=True)
     if not chooses:
-        return estimate_rows(stations)
-    total = estimate_rows(stations)
-    kept = min(total, limits.max_rows or total)
-    if max_rows is not None:
+        return estimate_rows(stations, held=True)
+    total = estimate_rows(stations, held=True)
+    kept = min(total, limits.max_rows or total) if per_station else total
+    if per_station and max_rows is not None:
         kept = min(kept, max_rows)
-    if first is not None:
+    if per_station and first is not None:
         series = selected_station_count(stations) * len(stations.parameters)
         kept = min(kept, first * series)
-    return min(estimate_largest_station_rows(stations) + kept, total)
+    return min(estimate_largest_station_rows(stations, held=True) + kept, total)
 
 
-def _geo_limit_check(limits: Limits, kind: Kind) -> Callable[[TimeseriesRequest], None]:
+def _geo_limit_check(
+    limits: Limits, kind: Kind, pending: list[int] | None = None
+) -> Callable[[TimeseriesRequest], None]:
     """Give the check of `interpolate` and `summarize`: the readings of the window, for each parameter, at one point.
 
     Of the parameters the estimate reads alone (`kind` decides which: a summary covers more than an interpolation): one
     it leaves out has no rows, so it is no reason to refuse the request before `parameter-not-estimated` is told
     (GH-4808).
+
+    The rows are reserved from the budget here, or, where `pending` is given (a request that has a point, whose stations
+    are counted after this check: `_geo_reach_check`), put in it for that check to reserve, so that a request that
+    reaches too many stations is refused before it waits for rows.
     """
 
     def check(request: TimeseriesRequest) -> None:
@@ -2355,20 +2388,27 @@ def _geo_limit_check(limits: Limits, kind: Kind) -> Callable[[TimeseriesRequest]
                 cast("dt.datetime | None", request.end),
             )
             check_point_rows(rows, limits)
-            # the readings of the stations around the point are held as well, of the same number as the window's
-            hold_rows(rows, limits)
+            # the readings of the stations around the point are polars columns, lighter than a row of an answer: the
+            # window's rows are what is reserved, not a multiple of them by the stations read (not measured separately)
+            if pending is None:
+                hold_rows(rows, limits)
+            else:
+                pending.append(rows)
 
     return check
 
 
-def _geo_reach_check(limits: Limits, distance: str) -> Callable[[int], None]:
+def _geo_reach_check(limits: Limits, distance: str, pending: list[int] | None = None) -> Callable[[int], None]:
     """Give the check of `interpolate` and `summarize` of the stations within the radius around the point.
 
-    `distance` is the name of the field that sets the radius of the endpoint, which a refusal names.
+    `distance` is the name of the field that sets the radius of the endpoint, which a refusal names. It reserves the
+    rows `_geo_limit_check` left in `pending`, once the request is known to be within reach.
     """
 
     def check(count: int) -> None:
         check_stations_in_reach(count, limits, distance=distance)
+        while pending:
+            hold_rows(pending.pop(), limits)
 
     return check
 
@@ -2693,7 +2733,7 @@ def stations(
 
     # a tool's request is answered as one body in every format, held to `rows` (GH-3464)
     streamed = request.format in STREAM_FORMATS and not is_tool_request(http_request.scope)
-    check_rows(stations_.df.height, limits_of(settings), streamed=streamed)
+    check_rows(stations_.df.height, _listing_limits(limits_of(settings)), streamed=streamed)
 
     metadata = response_metadata(stations_, request)
     if streamed:
@@ -2980,8 +3020,13 @@ def _check_statistics_limits(stations: StationsResult, limits: Limits) -> None:
 
     The stations and the readings are held as for a request with `first`: up to the stream limit, whatever the format.
     """
-    _check_values_limits(stations, limits, streamed=False, chooses=True)
+    _check_values_limits(stations, limits, streamed=False, chooses=True, hold=False)
     check_series_count(selected_station_count(stations) * len(stations.parameters), MAX_REPORTED_SERIES)
+    if limits.max_rows_in_flight:
+        hold_rows(
+            _rows_held(stations, limits, one_body=False, chooses=True, first=None, max_rows=None),
+            limits,
+        )
 
 
 def _statistics(
@@ -3450,6 +3495,7 @@ def _values(
                     one_body=True,
                     first=request.first,
                     max_rows=request.max_rows,
+                    per_station=request.by in (None, "station_id"),
                 ),
                 held_rows_limit=limits.max_rows if chooses else None,
                 cut_rows=cut_rows,
@@ -3493,14 +3539,16 @@ def _geo_values(
     """
     kind: Kind = "interpolation" if isinstance(request, InterpolationRequest) else "summary"
     distance = f"{kind}_station_distance"
+    # a point has its stations counted after the first check; a station has one
+    pending: list[int] | None = [] if request.latitude is not None and request.longitude is not None else None
     try:
         return get(
             api=api,
             request=request,
             settings=settings,
             options=options,
-            check=_geo_limit_check(limits, kind),
-            check_reach=_geo_reach_check(limits, distance),
+            check=_geo_limit_check(limits, kind, pending),
+            check_reach=_geo_reach_check(limits, distance, pending),
         )
     except (AssertionError, HTTPException):
         # a request its model should have refused reached the lookup: our bug, which FastAPI answers
@@ -4090,7 +4138,7 @@ def radar_frame(
     Given `run`, the image is the same for as long as DWD keeps the run (about 48 hours) and may be reused for an hour;
     without it, a time after the newest run is a forecast frame of the newest run, which changes every 5 minutes. The
     forecast of a run is served for the newest three runs DWD lists, and a run it does not list is a 404. Load frames a
-    few at a time (4 to 6): the server serves 32 requests at once.
+    few at a time (4 to 6): the server works on 8 requests at once.
     """
     from wetterdienst.provider.dwd.radar.frames import DwdRadarFrames, format_instant, parse_instant  # noqa: PLC0415
 

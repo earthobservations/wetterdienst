@@ -642,14 +642,15 @@ def test_a_tool_is_held_to_the_rows_limit_in_the_compact_format_as_in_the_others
 def test_the_stations_tool_is_held_to_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     """A listing through a tool is one body too: over `rows` it is refused in csv and ndjson, saying what works."""
     monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "10")
-    _stub_stream(monkeypatch, [_values_result_of_shape("long")], stations_df=_selection_of(30))
+    _stub_stream(monkeypatch, [_values_result_of_shape("long")], stations_df=_selection_of(80))
     arguments = {key: value for key, value in _VALUES.items() if key != "stations"} | {"all": True}
 
     answers = _calls(restapi.app, [("stations", {**arguments, "format": fmt}) for fmt in ("csv", "ndjson")])
 
     for result, _ in answers:
         assert result.is_error
-        assert "more than the 10 this server sends as one answer" in result.content[0].text
+        # a listing may have five times the rows of readings (a row of it is a station)
+        assert "more than the 50 this server sends as one answer" in result.content[0].text
         for word in ("ndjson", "csv", "stream"):
             assert word not in result.content[0].text
 
