@@ -1,7 +1,8 @@
 # GitHub Actions workflows
 
 Every `*.yml` file in this directory is one workflow; `install.sh` is the dependency installer the
-Python jobs share. The sections below say what the path filters and the app workflows read.
+Python jobs share, and `check-image-backend.sh` and `check-image-app.sh` start an image and check it (the
+image workflows below). The sections below say what the path filters and the app workflows read.
 
 ## Path filters
 
@@ -18,7 +19,8 @@ checks the provider pages under `docs/data/provider` against the metadata model,
 `tests/test_citation.py` ties `CITATION.cff` to `README.md` and `CHANGELOG.md`,
 `tests/ui/test_mcp_benchmark_cases.py` and `test_mcp_benchmark_scripts.py` read the manual MCP benchmark
 under `benchmarks/mcp`,
-`tests/test_docs.py` ties the extras `docker/Dockerfile` installs to `docs/usage/docker.md`, and
+`tests/test_docs.py` ties the extras `docker/Dockerfile` installs to `docs/usage/docker.md`,
+`tests/test_ci_image_workflows.py` reads the job order, the permissions and the BuildKit pin of the two image workflows, and
 `app/tests/e2e/i18n-coverage.spec.ts` checks the app translation catalogs under `app/i18n` and the
 app home page against a running backend, so the Python suite no longer reads either.
 
@@ -111,8 +113,8 @@ It starts with `uv lock --check` (GH-4906), the one place that fails where `uv.l
 passes. It is a step of this job, which runs on every change of either file, and not `UV_LOCKED` in the `env` of every
 workflow, because `Minimum dependency versions` resolves again on purpose (`UV_RESOLUTION: lowest-direct`, which a locked
 sync refuses), and because the steps that hold the provider keys run after a `uv sync` that has already settled the
-lock (the keys are on the test steps alone, see "Credentials"), so they resolve nothing, bar the `always()` step of
-`coverage.yml` that runs after a failed install (GH-4949). The image's `uv sync --frozen` reads the lock as it is.
+lock (the keys are on the test steps alone, and those run with `UV_NO_SYNC`, see "Credentials"), so they resolve
+nothing. The image's `uv sync --frozen` reads the lock as it is.
 
 ## Docs CI
 
@@ -142,23 +144,23 @@ result and the ones in between do not; a release tag has a group of its own and 
 
 ## Docker images
 
-`docker-publish.yml` and `docker-publish-app.yml` build, push, sign and deploy on the push of a `v*.*.*` /
+`docker-publish.yml` and `docker-publish-app.yml` build, push, check, sign, tag and deploy on the push of a `v*.*.*` /
 `app-v*.*.*` tag, and only then: every job that publishes has `github.event_name == 'push'` (GH-4905). A pull
 request and a run started by hand (`workflow_dispatch`, on a branch or on a tag, an old release's too) only build and
 smoke-test the image, without pushing, tagging, signing or deploying it, so a manual run on an old tag cannot
 republish that release, move `latest` back to it or redeploy it. There is no scheduled build: the image of a release
 carries the base image pinned on that day, a newer base image reaches the live site with the next release
 (Dependabot proposes the digest bumps of `docker/` weekly), and the Coolify deploy hook, the `deploy` job of each
-publish workflow, runs only then. The jobs of the backend workflow (`build_and_test`, `build`, `merge`, `attest`,
-`deploy`; the app's are `build_and_test_app`, `docker_meta`, `docker_app_build`, `docker_app_merge`,
-`docker_app_attest`, `docker_app_deploy`):
+publish workflow, runs only then. The jobs of the backend workflow (`build_and_test`, `build`, `merge`, `check`,
+`attest`, `tag`, `deploy`; the app's are `build_and_test_app`, `docker_meta`, `docker_app_build`, `docker_app_merge`,
+`docker_app_check`, `docker_app_attest`, `docker_app_tag`, `docker_app_deploy`):
 
 | Event | Backend workflow | App workflow |
 |---|---|---|
 | pull request (path filter) | `build_and_test`, cache on; the rest skipped | `build_and_test_app`, cache on; the rest skipped |
 | push to `main` | no run | no run |
-| tag push `v*.*.*` | all five jobs, no cache | no run |
-| tag push `app-v*.*.*` | no run | all six jobs, no cache |
+| tag push `v*.*.*` | all seven jobs, no cache | no run |
+| tag push `app-v*.*.*` | no run | all eight jobs, no cache |
 | `workflow_dispatch` on `main` or a branch | `build_and_test`, cache on; the rest skipped | `build_and_test_app`, cache on; the rest skipped |
 | `workflow_dispatch` on a tag | `build_and_test` without cache; the rest skipped | `build_and_test_app` without cache; the rest skipped |
 | re-run of a failed job of a release run | the same run, event and ref again: the failed jobs and the jobs that waited for them | likewise |
@@ -175,30 +177,52 @@ it, as the wheel of `release.yml` does not. A tag reads the caches of the defaul
 branch and its own only, and the default branch holds none of them (checked on 2026-12-21 with `gh cache list`), so the
 release builds were cold before as well, except for the backend's amd64 job, which found the layers its own
 `build_and_test` had written a few minutes earlier. That job now takes the 4.5 to 7 minutes of a cold build (1 to 1.5
-minutes in the last four releases); the arm64 job beside it takes about 6, so a release is at most about a minute and
-a half longer and the app's, whose jobs were cold, is unchanged. The price is that the amd64 image that is pushed is a
+minutes in the last four releases); the arm64 job beside it takes about 6, so dropping the cache costs a release at most about a minute
+and a half and the app's, whose jobs were cold, nothing (the `check` and `tag` jobs add about two minutes: an estimate from the step times of `build_and_test`, not measured on a release). The price is that the amd64 image that is pushed is a
 second build of the same files, not the layers of the image `build_and_test` started and checked: the apt packages
-come from the day of each build, and nothing starts the pushed image before it is tagged (a check of the pushed digest
-before `merge` would close that; GH-4951).
+come from the day of each build. That is why the pushed image is started again, on both platforms, before it is signed
+(`check`, below).
 
 Both builds push each platform with a BuildKit provenance (`mode=max`) and an SBOM, made by
 `docker/buildkit-syft-scanner` pinned by tag and digest in the `attests` input (Dependabot does not
 read it: move it by hand). The registry holds them as extra untagged manifests (`unknown/unknown`)
 of that platform's index; the merge job's `imagetools create` carries them into the manifest list.
 
-A separate `attest` job signs a build provenance of the manifest list (`actions/attest`, with the
-GitHub Actions identity of the workflow through Sigstore, pushed next to the image). It alone has
-`id-token` and `attestations` and runs no project code. The Coolify secrets are in a `deploy` job of
-their own with no token at all, and it waits for the attest job: a release whose attestation fails is not deployed,
-whatever the reason (a Sigstore or attestations API outage included), until the failed job is run again
-(`.github/RELEASE_STRATEGY.md`, "Deployment"). A failed deploy hook, on the other hand, skips nothing: the
-attestation has run before it.
+Every `setup-buildx-action` of the two workflows starts its builder from the BuildKit image pinned in their
+`BUILDKIT_IMAGE` env, by version and digest like the base images (GH-4952; the action would take
+`moby/buildkit:buildx-stable-1`, a tag that moves). Dependabot does not read it: move both by hand (the comment on the
+line says how); `tests/test_ci_image_workflows.py` holds the two to one value.
+
+The order of a release is `build` (each platform, by digest) → `merge` → `check` → `attest` → `tag` → `deploy`, and
+the tags move last (GH-4950): until `tag` has run, `docker pull` of a version or of `latest` gets the previous release,
+and so does the live site.
+
+- `merge` pushes the manifest list by its digest alone (`imagetools create -t <image>@<digest>`: a reference with no tag
+  is stored under the digest of its bytes; buildx documents no option for it, so the digest is worked out first from
+  `--dry-run` and compared with what the push reports and the registry holds). Neither this nor any earlier job moves a
+  version tag.
+- `check` (one job per platform, on a native runner: arm64 is the image production runs) pulls that digest and starts it
+  with the checks `build_and_test` runs on its own image, in the one script both use (`check-image-backend.sh`,
+  `check-image-app.sh`; GH-4951). It also fails if the runner pulled another architecture than the one it stands for.
+- `attest` signs a build provenance of that digest (`actions/attest`, with the GitHub Actions identity of the workflow
+  through Sigstore, pushed next to the image). It alone has `id-token` and `attestations` and runs no project code.
+- `tag` copies the signed digest to `X.Y.Z` and, for a stable release, `X.Y` and `latest`, with `packages: write` and nothing
+  else, and reads each tag back from the registry: a tag that resolves to another digest than the signed one fails the
+  job. The copy is a registry operation, so nothing is built again.
+- `deploy` holds the Coolify secrets in its own job with no token at all, after `tag`: Coolify pulls the new version.
+
+A release whose check or attestation fails is therefore neither pulled nor deployed, whatever the reason (a Sigstore
+or attestations API outage included), until the failed job is run again (`.github/RELEASE_STRATEGY.md`,
+"Deployment"). A failed deploy hook, on the other hand, skips nothing: the tags have moved before it.
 
 The daily Docker cleanup keeps these manifests: `snok/container-retention-policy` protects every
 child digest of a tagged index, attestation manifests included (it lists `wetterdienst` only, not
-the app image). A manual run of `docker-cleanup.yml` is a dry run, but its listing counts package
-versions, not platforms, so it cannot show an attestation manifest. After the first release with
-them, list the children of the index with `docker buildx imagetools inspect --raw <image>:<tag>`
+the app image). Until `tag` has run, the manifest list has no tag, and the cleanup deletes untagged images of the
+backend after two days (`cut-off: 2d`, GH-4950; it was `0d`, which took a release that was not tagged by midnight):
+run a failed release job again within two days, or cut the release again. A manual
+run of `docker-cleanup.yml` is a dry run, but its listing counts package versions, not platforms, so it cannot show an
+attestation manifest. Once a release with
+them is more than two days old (younger versions are left out of the run before it counts), list the children of its index with `docker buildx imagetools inspect --raw <image>:<tag>`
 (two images and two `unknown/unknown` attestation manifests) and check that the run, started before
 the next midnight run, protects at least that many digests.
 
@@ -225,7 +249,10 @@ its limit, raise it in the workflow and here.
 A secret goes in the `env:` of the step that reads it, never of the job or the workflow: `uv sync`,
 the package managers and third-party actions run code that is not ours and would be handed it. The
 provider keys (`WD_AUTH__*`) are therefore on the test steps of `tests.yml` and `coverage.yml`
-only. In `release.yml` the `build` job runs the project's build code and has no `id-token`; the
+only, and those steps run with `UV_NO_SYNC: "1"`: `uv run` would otherwise sync the environment first, which builds
+packages of the lock (h5py, numcodecs and pyyaml from source on Python 3.15) with the keys in its environment (GH-4949).
+The step of `coverage.yml` that runs after a failed step is conditioned on the outcome of the install step, not on
+`always()`. In `release.yml` the `build` job runs the project's build code and has no `id-token`; the
 `publish` job has it and runs only the PyPA publish action (which signs a PEP 740 attestation of
 each file and uploads it with the file) on the artifact `build` uploaded. `app-release.yml`
 is split the same way: `build` installs and builds the app without a token that can write, `upload`
