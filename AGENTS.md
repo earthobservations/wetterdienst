@@ -42,7 +42,8 @@ docker compose --profile full up # or `backend` (7890) / `app` (4000)
 ## Layers
 
 - Flow: `Wetterdienst` registry (`api.py`) resolves provider and network to a `TimeseriesRequest` (`model/request.py`)
-  that gives a `StationsResult`, whose `values()` gives a `ValuesResult` (`model/values.py`, `model/result.py`). A
+  that gives a `StationsResult`, whose `values()` is the reader (`TimeseriesValues`, `model/values.py`) that gives a
+  `ValuesResult` (`model/result.py`). A
   provider implements the hooks of its request and values classes (`provider/<provider>/[<network>/]`: `api.py`,
   `metadata.py`, ...) and the core does the rest (shaping, units, windows, flags, warnings). `core/` has the
   interpolation and summary, `io/` the export, the charts and the compact text.
@@ -80,7 +81,8 @@ Copy an existing provider; the steps are in `docs/contribution/services.md`. The
   token named in `tokens` (`tests/provider/value_stubs.py`, or the network and the reason in `NO_STUB`), and a frame
   snapshot entry (below).
 - Values that sit in the range table of `model/plausibility_ranges.py` (`tests/provider/physical_ranges.py` holds a
-  provider test to it; `@pytest.mark.synthetic_values` for a test that serves numbers that are no readings). A value
+  provider test to it; `@pytest.mark.synthetic_values` for a test that serves numbers that are no readings, which also needs
+  `Options(plausibility="soft")` where the test wants them returned). A value
   that looks like data (99.9 % humidity, 0 for "not measured") is caught only by reading the source's documentation:
   quote it in the stub.
 - A provider page under `docs/data/provider/` and an entry in the overview (`tests/test_docs.py`); the table of
@@ -94,7 +96,7 @@ Copy an existing provider; the steps are in `docs/contribution/services.md`. The
   a test that reaches upstream needs the marker or a rewrite that does without the network. Check a new test with
   `uv run poe "test:offline"`, not `poe test`: the remote tests warm the cache and the connection an unmarked test
   would then be served from.
-- An unmarked test that runs 300 s is failed as hung (`_fail_if_hung`). A `ProviderRateLimitError` is never rerun.
+- A test not marked `remote`, `slow` or `explorer` that runs 300 s is failed as hung (`_fail_if_hung`). A `ProviderRateLimitError` is never rerun.
 
 ## Snapshots and baselines
 
@@ -106,7 +108,7 @@ diff.
 | a REST, CLI or Python-surface change | `uv run poe "contracts:snapshot"`; for REST also `cd app && pnpm typecheck` (types are generated from the OpenAPI snapshot, so a change the app does not follow fails there) |
 | a change to what a provider test hands the core (new offline test, new fixture) | `uv run poe "frames:snapshot"` (`tests/provider/frames.snapshot.json`); a refactor must leave its diff empty |
 | renaming or removing a parameter of 0.139.0 | `uv run poe "renames:baseline"` (add a removed name to `REMOVED`) |
-| a REST parameter or CLI option of 0.139.0 renamed | `uv run poe "routes:baseline"` |
+| a REST parameter or CLI option of 0.139.0 renamed | the old name goes in `OLD_NAMES_OF_ROUTE` / `RENAMED_REQUEST_PARAMETERS` of `ui/core.py`, which `tests/ui/test_renamed_routes.py` holds to `tests/ui/routes_0_139_0.json` (`uv run poe "routes:baseline"` rebuilds that file from the tag; rarely needed) |
 | a release only | `uv run poe "contracts:baseline"`, in the release commit (`.github/RELEASE_STRATEGY.md`) |
 
 ## Changelog

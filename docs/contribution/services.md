@@ -368,7 +368,8 @@ The tests hold every provider to the same rules, and fail until a new one has wh
   the network (`uv run poe "test:offline"` runs the selection on its own; a test that reaches upstream carries the
   `remote` marker). A test under `tests/provider` that goes through `TimeseriesValues` is held to the generous
   ranges of `tests/provider/physical_ranges.py`; one that serves numbers that are no readings carries
-  `@pytest.mark.synthetic_values`. A network with no offline fixture is named with the reason in
+  `@pytest.mark.synthetic_values`, and `Options(plausibility="soft")` where the test wants those numbers returned, as the
+  core would reject them. A network with no offline fixture is named with the reason in
   `NO_VALUES_FIXTURE` or `NO_STATIONS_FIXTURE` of `tests/provider/test_frames_snapshot.py`.
 - **The snapshots**: `uv run poe "frames:snapshot"` records the frames the core handed out for the new tests, and
   `uv run poe "contracts:snapshot"` the Python surface, which lists the request class, and the OpenAPI document and
