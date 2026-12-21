@@ -534,10 +534,10 @@ arguments are the query parameters. In addition:
 
 ## Verified
 
-The parameter tables above were checked against the code of both releases. 411 parameters that a dataset of 0.139.0
+The parameter tables above were checked against the code of both releases. 410 parameters that a dataset of 0.139.0
 has are not in the current release under the same name; each is requested from it, and a test
 (`tests/metadata/test_gone_since_0_139_0.py`) holds each to the answer below; the numbers of this paragraph are
-computed from the same list. 378 of the refusals name a replacement, and that replacement exists in the same network, resolution
+computed from the same list. 377 of the refusals name a replacement, and that replacement exists in the same network, resolution
 and dataset. The other 33 are:
 
 - the removals, with no replacement: `temperature_soil_mean_1m` of DWD daily (GH-2700), `wind_direction_gust_max` of
