@@ -781,3 +781,105 @@ def test_a_directory_that_cannot_be_made_for_want_of_room_is_read_without_the_ca
     network._cache_dirs_unwritable_until.clear()  # noqa: SLF001
     assert not _fetch(source, tmp_path, "a").from_cache
     assert _fetch(source, tmp_path, "a").from_cache
+
+
+def test_a_store_that_cannot_be_opened_for_want_of_room_leaves_the_directory_and_makes_the_room_the_limit_gives(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A listing first on a full disk must not move the process to a temporary directory, where nothing is taken."""
+    for name in ("a", "b", "c"):
+        _fetch(source, tmp_path, name)
+    storage = _storage(tmp_path)
+    for blob in _blobs(storage):
+        _age(storage / blob, HOUR)
+    _forget_state()
+    limits.register(tmp_path, cache_max_bytes=150_000)
+    monkeypatch.setattr(network, "ListingStore", _full())
+
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path)
+
+    assert cache.get("http://example.invalid/a/") is None
+    assert network._cache_dir_fallbacks == {}  # noqa: SLF001
+    assert len(_blobs(storage)) <= 1
+
+
+def test_a_store_that_was_dropped_for_want_of_room_comes_back_when_there_is_room(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A thread of a server that lives for weeks asks again after a minute, and keeps listings from then on."""
+    opened = network.ListingStore
+    monkeypatch.setattr(network, "ListingStore", _full())
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "cache")
+    cache["http://example.invalid/a/"] = [{"name": "x", "type": "file", "size": 1}]
+    assert cache.get("http://example.invalid/a/") is None
+
+    monkeypatch.setattr(network, "ListingStore", opened)
+    cache["http://example.invalid/a/"] = [{"name": "x", "type": "file", "size": 1}]
+    assert cache.get("http://example.invalid/a/") is None  # not before the minute is over
+    cache._retry_open_at = 0.0  # noqa: SLF001
+    cache["http://example.invalid/a/"] = [{"name": "x", "type": "file", "size": 1}]
+    assert cache.get("http://example.invalid/a/") == [{"name": "x", "type": "file", "size": 1}]
+
+
+def test_a_database_that_cannot_be_opened_is_a_full_volume_where_a_byte_cannot_be_written_beside_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SQLite says `unable to open database file` of a full volume: told by a write that the volume refuses."""
+    import errno  # noqa: PLC0415
+
+    monkeypatch.setattr(network, "ListingStore", _full("unable to open database file"))
+    refused = tmp_path / "refused"
+
+    def no_room(*_args: object, **_kwargs: object) -> None:
+        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+
+    monkeypatch.setattr(network.tempfile, "TemporaryFile", no_room)
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=refused)
+    assert cache.get("http://example.invalid/a/") is None
+    assert network._cache_dir_fallbacks == {}  # noqa: SLF001
+
+    # and where the byte can be written it is another fault, and the directory is replaced as before
+    monkeypatch.undo()
+    monkeypatch.setattr(network, "ListingStore", _full("unable to open database file"))
+    with pytest.raises(sqlite3.OperationalError):
+        FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "other")
+
+
+def test_a_directory_that_cannot_be_made_is_not_asked_again_for_every_download(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each ask is a scan of the whole cache under the lock of every thread: once a minute is enough."""
+    import errno  # noqa: PLC0415
+
+    limits.register(tmp_path, cache_max_bytes=10**9)
+    _refuse_the_directory(monkeypatch, times=100)
+    real_mkdir = Path.mkdir
+
+    def no_room(self: Path, *args: object, **kwargs: object) -> None:
+        if self.name == "v2-ttl-ONE_HOUR":
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        real_mkdir(self, *args, **kwargs)  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(Path, "mkdir", no_room)
+    passes: list[Path] = []
+    monkeypatch.setattr(cache_eviction, "evict_when_asked", lambda root, _limit: passes.append(root))
+
+    for index in range(5):
+        assert download_file(_url(source, f"n{index}"), tmp_path, TTL, attempts=1).status == 200
+
+    assert len(passes) == 1
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="modes are POSIX")
+def test_a_directory_made_again_for_want_of_room_is_private(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cached bodies, those fetched with a credential too, are the user's: 0700 as everywhere else."""
+    _refuse_the_directory(monkeypatch, times=1)
+    old_umask = os.umask(0o022)
+    try:
+        download_file(_url(source, "a"), tmp_path / "cache", TTL, attempts=1)
+    finally:
+        os.umask(old_umask)
+    assert (tmp_path / "cache" / "fsspec" / "v2-ttl-ONE_HOUR").stat().st_mode & 0o077 == 0
+    assert (tmp_path / "cache" / "fsspec").stat().st_mode & 0o077 == 0

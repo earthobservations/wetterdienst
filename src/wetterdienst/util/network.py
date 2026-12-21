@@ -953,6 +953,26 @@ def _volume_is_full(error: BaseException) -> bool:
     return isinstance(error, OSError) and error.errno in _VOLUME_FULL_ERRNOS and _cache_write_failed(error)
 
 
+def _is_no_room(error: BaseException, directory: Path) -> bool:
+    """Whether the failure to open something in `directory` is the volume having no room (GH-4904).
+
+    `_volume_is_full` for what says so, and for a database that cannot be opened (`unable to open database file`, which
+    SQLite says of a full volume as of any other fault) a write of a byte beside it that the volume refuses.
+    """
+    if _volume_is_full(error):
+        return True
+    if not (isinstance(error, sqlite3.OperationalError) and "unable to open" in str(error)):
+        return False
+    try:
+        with tempfile.TemporaryFile(dir=directory) as probe:
+            probe.write(b"0")
+            probe.flush()
+            os.fsync(probe.fileno())
+    except OSError as probe_error:
+        return probe_error.errno in _VOLUME_FULL_ERRNOS
+    return False
+
+
 def _effective_cache_dir(cache_dir: Path) -> Path:
     """Return the directory a cache is kept in: `cache_dir`, or its stand-in once it failed.
 
@@ -1097,11 +1117,13 @@ class FileDirCache(MutableMapping):
             self.listings_expiry_time = float(listings_expiry_time)
         self.use_listings_cache = use_listings_cache
         self._listings_cache_location = listings_cache_location
+        self._retry_open_at: float | None = None
 
         if not use_listings_cache:
             # Nothing will ever be stored, so don't create a cache directory for it.
             self.cache_location = None
             self._store = None
+            self._cache_root = None
             return
 
         from wetterdienst.settings import default_cache_dir  # noqa: PLC0415
@@ -1112,26 +1134,56 @@ class FileDirCache(MutableMapping):
         else:
             cache_root = default_cache_dir(appname="wetterdienst-fsspec")
 
-        def open_store(root: Path) -> tuple[Path, ListingStore]:
-            location = root / subdir
-            _remove_legacy_listings_cache_dirs(location.parent, keep=location.name)
-            log.info(f"Creating dircache folder at {location}")
-            make_private_dir(location)
-            return location, ListingStore(location / STORE_FILENAME)
+        self._cache_root = cache_root
+        self._subdir = subdir
+        self.cache_location = None
+        self._store = None
+        self._open_the_store()
 
+    def _open_store_in(self, root: Path) -> None:
+        """Open the database in the directory of this expiry below `root`."""
+        location = root / self._subdir
+        _remove_legacy_listings_cache_dirs(location.parent, keep=location.name)
+        log.info(f"Creating dircache folder at {location}")
+        make_private_dir(location)
+        self._store = ListingStore(location / STORE_FILENAME)
+        self.cache_location = location
+
+    def _open_the_store(self) -> None:
+        """Open the database: where the cache is, in a stand-in where that is unusable, in none where it is full.
+
+        A volume that has no room is not a directory that cannot be used (GH-4904): the process does not move to a
+        temporary directory for good, which would hide the full disk from the pass that the limit makes. The files the
+        limit lets go are removed first and the open asked again; where it still fails there are no listings, which
+        every request does without, and the open is tried again after `_CACHE_UNWRITABLE_SECONDS` (`_the_store`).
+        """
+        root = self._cache_root
+        if root is None:
+            return
+        self._retry_open_at = None
         try:
-            self.cache_location, self._store = open_store(_effective_cache_dir(cache_root))
+            self._open_store_in(_effective_cache_dir(root))
         except _CACHE_DIR_ERRORS as error:
+            if not _is_no_room(error, _effective_cache_dir(root)):
+                self._open_store_in(_fallback_cache_dir(root, error))
+                return
+            if limit := cache_limit(root):
+                cache_eviction.evict_when_asked(_effective_cache_dir(root) / "fsspec", limit)
             try:
-                self.cache_location, self._store = open_store(_fallback_cache_dir(cache_root, error))
-            except _CACHE_DIR_ERRORS as fallback_error:
-                if not _volume_is_full(error):
+                self._open_store_in(_effective_cache_dir(root))
+            except _CACHE_DIR_ERRORS as again:
+                if not _is_no_room(again, _effective_cache_dir(root)):
                     raise
-                # the volume has no room for a database, and the stand-in is on it as well: no listings are kept,
-                # which every request can do without (GH-4904)
-                _note_listing_not_stored(cache_root, fallback_error)
-                self.cache_location = None
                 self._store = None
+                self.cache_location = None
+                self._retry_open_at = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
+                _note_listing_not_stored(root, again)
+
+    def _the_store(self) -> ListingStore | None:
+        """Give the database, opened again where it was dropped for want of room and the time to ask again is over."""
+        if self._store is None and self._retry_open_at is not None and time.monotonic() >= self._retry_open_at:
+            self._open_the_store()
+        return self._store
 
     def __getitem__(self, item: str) -> list[dict]:
         """Draw item from cache."""
@@ -1143,15 +1195,14 @@ class FileDirCache(MutableMapping):
     def get(self, key: object, default: list[dict] | None = None) -> list[dict] | None:
         """Return the listing stored under key, or default if there is none or it has expired."""
         # ``self._store is None`` is exactly the "caching disabled" case
-        store = self._store
+        store = self._the_store()
         if store is None:
             return default
         try:
             value = store.get(key)
         except _CACHE_DIR_ERRORS as error:
-            # a database that cannot be opened or read for want of room is a listing that is not held (GH-4904)
-            if not _volume_is_full(error):
-                raise
+            # a database that cannot be opened or read is a listing that is not held, and the request asks the server
+            # (GH-4904): the write has always been best effort, and a read that fails has the same answer
             _note_listing_not_stored(self.cache_location, error)
             return default
         # an empty listing is no answer to keep (see `__setitem__`): one that an older version stored is a miss too
@@ -1182,7 +1233,7 @@ class FileDirCache(MutableMapping):
                 JSON as it went in, which is all that is stored.
 
         """
-        store = self._store
+        store = self._the_store()
         if store is None:
             return
         if not value:
@@ -2988,11 +3039,16 @@ class NetworkFilesystemManager:
                         # process that starts on a full disk gets its room back; a directory that is there is then
                         # used (its reads work and its writes are answered as they fail, `_note_cache_unwritable`),
                         # and one that cannot be made is read without, for this request, and asked again by the next
+                        asked_lately = time.monotonic() < _cache_dirs_unwritable_until.get(real_cache_dir, 0.0)
+                        if asked_lately and not real_cache_dir.is_dir():
+                            # a directory that cannot be made was found so within the minute: not asked again and
+                            # again for every download, which each would scan the whole cache
+                            return fs
                         if limit := cache_limit(cache_dir):
                             cache_eviction.evict_when_asked(real_cache_dir.parent, limit)
                         if not real_cache_dir.is_dir():
                             with contextlib.suppress(OSError):
-                                real_cache_dir.mkdir(parents=True, exist_ok=True)
+                                make_private_dir(real_cache_dir)
                         if not real_cache_dir.is_dir():
                             _note_cache_unwritable(real_cache_dir, error)
                             return fs

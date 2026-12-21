@@ -144,7 +144,7 @@ rest extrapolated):
 | 100 stations of `dwd/observation` `10_minutes/air_temperature` (the largest of the 10-minute datasets), all years | 1.1 GB for an average station, 1.7 GB for the 100 with the longest records (10.5 MB each on average, 18.1 MB at most) |
 | 100 stations of `10_minutes/precipitation` | 0.26 GB on average, 0.48 GB for the longest records |
 | 100 stations of `daily/kl` or `hourly/air_temperature` | 0.03 and 0.13 GB on average |
-| the station lists and inventories of `noaa/ghcn` | 143 MB (`ghcnd-stations` 11, `ghcnd-inventory` 36, `ghcnh-station-list` 2, `ghcnh-inventory` 93) |
+| the station lists and inventories of `noaa/ghcn` | 143 MB (`ghcnd-stations` 11.4, `ghcnd-inventory` 36.4, `ghcnh-station-list` 2.2, `ghcnh-inventory` 93.4) |
 | one MOSMIX-L run (`dwd/mosmix`) | 83 MB; 4 runs a day, 0.33 GB for a day of them |
 | a month of the 5-minute RADOLAN grids (`dwd/radar`) | 0.65 GB (a month of the daily ones 0.27 GB) |
 | 100 stations of the hourly files of `noaa/ghcn` | about 8 GB: the whole record of each station, 84 MB on average (20 stations drawn at random from the list: 12 kB to 585 MB; 1.4 GB at most, for the longest records) |

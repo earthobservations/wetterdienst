@@ -193,7 +193,7 @@ def _scan(directory: Path) -> tuple[int, list[_Blob]]:
     A file that is no blob and is never removed here, but counts: the metadata file, the marker, the date beside a blob
     and the file of a fetch in flight (or of a save of the metadata file, `cache-<random>`). One of those that is more
     than `LEFTOVER_SECONDS` old is the leftover of a download that was killed, which nothing collects in a directory
-    that never expires, and is a file like a blob: the oldest, so the first to go.
+    that never expires, and is a file like a blob, ranked by its own time.
     """
     leftover_before = time.time() - LEFTOVER_SECONDS
     files: dict[str, os.stat_result] = {}
