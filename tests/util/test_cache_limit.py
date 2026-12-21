@@ -18,6 +18,7 @@ import sys
 import textwrap
 import threading
 import time
+import typing
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -711,6 +712,89 @@ def test_a_store_that_cannot_be_opened_for_another_reason_is_still_raised(
     monkeypatch.setattr(network, "ListingStore", _full("attempt to write a readonly database"))
     with pytest.raises(sqlite3.OperationalError):
         FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "cache")
+
+
+def _sequence(*errors: str) -> Callable[..., object]:
+    """Give a `ListingStore` that fails with each of `errors` in turn, and opens after them."""
+    opened = network.ListingStore
+    queue = list(errors)
+
+    def make(path: Path) -> object:
+        if queue:
+            raise sqlite3.OperationalError(queue.pop(0))
+        return opened(path)
+
+    return make
+
+
+def test_a_store_that_is_full_and_then_locked_is_no_store_and_no_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Room that came and went between the two opens, a lock that stays: no request fails, and it is asked again."""
+    monkeypatch.setattr(network, "ListingStore", _sequence("database or disk is full", "database is locked"))
+
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "cache")
+
+    assert cache._store is None  # noqa: SLF001
+    assert cache._retry_open_at is not None  # noqa: SLF001
+    assert network._cache_dir_fallbacks == {}  # noqa: SLF001
+    cache._retry_open_at = 0.0  # noqa: SLF001
+    cache["http://example.invalid/a/"] = [{"name": "x", "type": "file", "size": 1}]
+    assert cache.get("http://example.invalid/a/") is not None
+
+
+def test_a_retry_of_the_store_that_fails_is_asked_again_and_raises_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The retry runs in the request of a thread: whatever it meets, the request goes on and the next minute asks."""
+    monkeypatch.setattr(network, "ListingStore", _full())
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "cache")
+    monkeypatch.setattr(network, "ListingStore", _full("database is locked"))
+    monkeypatch.setattr(network, "_fallback_cache_dir", _full("database is locked"))
+    cache._retry_open_at = 0.0  # noqa: SLF001
+
+    assert cache.get("http://example.invalid/a/") is None
+    assert cache._retry_open_at > time.monotonic()  # noqa: SLF001
+
+    monkeypatch.undo()
+    cache._retry_open_at = 0.0  # noqa: SLF001
+    cache["http://example.invalid/a/"] = [{"name": "x", "type": "file", "size": 1}]
+    assert cache.get("http://example.invalid/a/") is not None
+
+
+@pytest.mark.parametrize("room", [True, False])
+def test_a_disk_io_error_is_a_full_volume_only_where_the_write_beside_it_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, room: bool
+) -> None:
+    """On a share where SQLite's shared memory does not work the directory is replaced; on a full volume it stays."""
+    import errno  # noqa: PLC0415
+
+    sizes: list[int] = []
+
+    class Probe:
+        def __enter__(self) -> typing.Self:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def write(self, data: bytes) -> None:
+            sizes.append(len(data))
+            if not room:
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+
+        def flush(self) -> None:
+            return None
+
+        def fileno(self) -> int:
+            return 0
+
+    monkeypatch.setattr(network.tempfile, "TemporaryFile", lambda **_kwargs: Probe())
+    monkeypatch.setattr(network.os, "fsync", lambda _fd: None)
+
+    assert network._is_no_room(sqlite3.OperationalError("disk I/O error"), tmp_path) is (not room)  # noqa: SLF001
+    assert sizes == [network._PROBE_BYTES]  # noqa: SLF001
+    assert network._PROBE_BYTES >= 32 * 1024  # noqa: SLF001
 
 
 def _refuse_the_directory(monkeypatch: pytest.MonkeyPatch, times: int = 1) -> list[Path]:

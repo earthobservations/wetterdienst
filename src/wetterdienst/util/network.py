@@ -949,24 +949,33 @@ _VOLUME_FULL_ERRNOS = frozenset(
 def _volume_is_full(error: BaseException) -> bool:
     """Whether a failure of the cache directory is the volume having no room (GH-4904), and no other fault of it."""
     if isinstance(error, sqlite3.OperationalError):
-        # `sqlite3` says it by words: SQLITE_FULL, and SQLITE_IOERR when the write that fails is the journal's
-        return "disk is full" in str(error) or "disk I/O error" in str(error)
+        # `sqlite3` says it by words: SQLITE_FULL. SQLITE_IOERR ("disk I/O error") and SQLITE_CANTOPEN ("unable to
+        # open") are said of a full volume and of other faults, which `_is_no_room` tells by a write
+        return "disk is full" in str(error)
     return isinstance(error, OSError) and error.errno in _VOLUME_FULL_ERRNOS and _cache_write_failed(error)
+
+
+#: What the write that tells a volume with no room from another fault is: the `-shm` file of a database alone is 32 KiB
+_PROBE_BYTES = 64 * 1024
 
 
 def _is_no_room(error: BaseException, directory: Path) -> bool:
     """Whether the failure to open something in `directory` is the volume having no room (GH-4904).
 
-    `_volume_is_full` for what says so, and for a database that cannot be opened (`unable to open database file`, which
-    SQLite says of a full volume as of any other fault) a write of a byte beside it that the volume refuses.
+    `_volume_is_full` for what says so, and for a database that cannot be opened or read (`unable to open database
+    file`, `disk I/O error`: SQLite says them of a volume with a few kilobytes left and of a share where its shared
+    memory does not work) a write beside it that the volume refuses. The write is of `_PROBE_BYTES`, as SQLite fails
+    to open at a few blocks left, which a byte would fit in.
     """
     if _volume_is_full(error):
         return True
-    if not (isinstance(error, sqlite3.OperationalError) and "unable to open" in str(error)):
+    if not (
+        isinstance(error, sqlite3.OperationalError) and ("unable to open" in str(error) or "disk I/O" in str(error))
+    ):
         return False
     try:
         with tempfile.TemporaryFile(dir=directory) as probe:
-            probe.write(b"0")
+            probe.write(b"0" * _PROBE_BYTES)
             probe.flush()
             os.fsync(probe.fileno())
     except OSError as probe_error:
@@ -1173,8 +1182,8 @@ class FileDirCache(MutableMapping):
             try:
                 self._open_store_in(_effective_cache_dir(root))
             except _CACHE_DIR_ERRORS as again:
-                if not _is_no_room(again, _effective_cache_dir(root)):
-                    raise
+                # no room, or a fault of the moment (a lock that stays, room that came and went between the two
+                # opens): no listings for a minute, and no request that fails for it
                 self._store = None
                 self.cache_location = None
                 self._retry_open_at = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
@@ -1183,7 +1192,12 @@ class FileDirCache(MutableMapping):
     def _the_store(self) -> ListingStore | None:
         """Give the database, opened again where it was dropped for want of room and the time to ask again is over."""
         if self._store is None and self._retry_open_at is not None and time.monotonic() >= self._retry_open_at:
-            self._open_the_store()
+            try:
+                self._open_the_store()
+            except _CACHE_DIR_ERRORS as error:
+                # the stand-in directory that cannot be made either: asked again in a minute, as above
+                self._retry_open_at = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
+                _note_listing_not_stored(self._cache_root, error)
         return self._store
 
     def __getitem__(self, item: str) -> list[dict]:
@@ -1195,7 +1209,7 @@ class FileDirCache(MutableMapping):
 
     def get(self, key: object, default: list[dict] | None = None) -> list[dict] | None:
         """Return the listing stored under key, or default if there is none or it has expired."""
-        # ``self._store is None`` is exactly the "caching disabled" case
+        # ``self._store is None`` is the "caching disabled" case, and the one of no room, asked again in a minute
         store = self._the_store()
         if store is None:
             return default
