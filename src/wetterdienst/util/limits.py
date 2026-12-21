@@ -4,7 +4,7 @@
 
 `Settings.max_download_bytes` and `Settings.cache_max_bytes` are read where they act, in `util/network.py`, which is
 handed a cache directory by every one of its callers and never the `Settings`. So what a `Settings` that was given one
-of them (`Settings.register_the_download_ceiling`) is registered here by the cache directory it names, and
+of them (`Settings.register_the_download_ceiling`) was given is registered here by the cache directory it names, and
 `util/network.py` asks for what the directory it works in is held to. A `Settings` that was given neither registers
 nothing, so one built beside it (the library builds its own to read the cache directory, the command line one per
 command) takes nothing back -- unless the environment gives one, which every `Settings` then has and registers.

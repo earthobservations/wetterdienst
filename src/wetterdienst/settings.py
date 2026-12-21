@@ -535,7 +535,7 @@ class Settings(BaseSettings):
     max_download_bytes: int = Field(default=DEFAULT_MAX_DOWNLOAD_BYTES, gt=0)
     # the most the downloaded files in the cache directory may take together; over it the files least recently used go
     # first, down to about 90 % of it (GH-4904). 0 for no limit, which is the default of the library and the command
-    # line; the official image sets one. The listings database is not counted (`util/cache_limit.py`)
+    # line; the official image sets one. The listings database is not counted (`util/cache_eviction.py`)
     cache_max_bytes: int = Field(default=0, ge=0)
     # the stations after the one a read is at that have their files fetched while it is parsed (GH-3454); each is one
     # connection to the host at once. 0 switches it off: the files are fetched one station after the other

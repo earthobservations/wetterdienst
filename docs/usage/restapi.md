@@ -2426,7 +2426,8 @@ file, so the server still serves, only more slowly, and a single server that wen
 down. `/ready` stays a 200 and says so: `{"status": "ready", "degraded": ["cache-full"]}` (`degraded` is absent where
 nothing is wrong), and the log has one line for as long as the disk is full. The probe writes one byte into a file of the
 cache directory and flushes it, at most once in 30 seconds however often `/ready` is asked, and counts only the errors of a
-volume that is full or over its quota (`ENOSPC`, `EDQUOT`, `EFBIG`): a directory that is read-only or not permitted, or a
+volume that is full or over its quota (`ENOSPC`, `EDQUOT`, `EFBIG`); a download of the library that failed so in the last
+minute counts too, which a volume with a few megabytes left needs (it takes the byte and not a file): a directory that is read-only or not permitted, or a
 disabled cache, says nothing. `WD_CACHE_MAX_BYTES` keeps the cache from filling the disk to begin with, see
 [Cache size](settings.md#cache-size).
 

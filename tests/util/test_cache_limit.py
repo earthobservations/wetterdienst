@@ -37,7 +37,7 @@ from wetterdienst.util.network import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 TTL = CacheExpiry.ONE_HOUR
 SIZE = 100_000
@@ -88,6 +88,8 @@ def _forget_state() -> None:
     _LockedWholeFileCacheFileSystem.clear_instance_cache()
     NetworkFilesystemManager._get_filesystems().clear()  # noqa: SLF001
     network._bypassed.__dict__.clear()  # noqa: SLF001
+    network._cache_dir_fallbacks.clear()  # noqa: SLF001
+    network._cache_dirs_full_until.clear()  # noqa: SLF001
     limits.forget()
     cache_eviction.forget()
 
@@ -253,14 +255,16 @@ def test_a_pass_stops_at_ninety_percent_of_the_limit(source: ThreadingHTTPServer
 def test_the_metadata_the_marker_and_a_fetch_in_flight_are_never_taken(
     source: ThreadingHTTPServer, tmp_path: Path
 ) -> None:
-    """The metadata the marker and a fetch in flight are never taken."""
+    """Never taken: what is under way (younger than an hour), the metadata file and the marker."""
     _fetch(source, tmp_path, "a")
     storage = _storage(tmp_path)
     in_flight = storage / "0123.0123456789abcdef.tmp"
     in_flight.write_bytes(b"0" * SIZE)
     saving = storage / "cache-abcdef"
     saving.write_bytes(b"{}")
-    for path in (in_flight, saving, storage / "cache", storage / ".last-used", _blob_of(storage, _url(source, "a"))):
+    _age(in_flight, HOUR / 2)
+    _age(saving, HOUR / 2)
+    for path in (storage / "cache", storage / ".last-used", _blob_of(storage, _url(source, "a"))):
         _age(path, 10 * HOUR)
 
     _evict(tmp_path, limit=10)
@@ -271,6 +275,23 @@ def test_the_metadata_the_marker_and_a_fetch_in_flight_are_never_taken(
     assert (storage / "cache").exists()
     assert (storage / ".last-used").exists()
     assert _rows(storage) == {}
+
+
+def test_the_leftovers_of_a_download_that_was_killed_go_with_the_blobs(
+    source: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """A directory that never expires collects none, and they count: enough of them would empty every pass."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    leftover = storage / "0123.0123456789abcdef.tmp"
+    leftover.write_bytes(b"0" * SIZE)
+    _age(leftover, 40 * 24 * HOUR)
+    _age(_blob_of(storage, _url(source, "a")), HOUR)
+
+    # room for the blob and not for both: the older one goes, which is the leftover, and the blob stays
+    assert _evict(tmp_path, limit=150_000) >= SIZE
+    assert not leftover.exists()
+    assert len(_blobs(storage)) == 1
 
 
 def test_a_file_that_was_replaced_since_it_was_looked_at_is_left(
@@ -447,6 +468,43 @@ def test_a_pass_that_fails_is_no_failure_of_the_download(
     assert cache_eviction._accounts[_storage(tmp_path).parent].running is False  # noqa: SLF001
 
 
+def test_a_copy_with_no_date_beside_it_is_read_and_so_in_use(source: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """A copy cached before dates were kept (or whose date could not be written) is as much in use as another."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    network._sidecar_of(blob).unlink()  # noqa: SLF001
+    _age(blob, HOUR)
+
+    assert download_file(_url(source, "a"), tmp_path, TTL).from_cache
+
+    assert time.time() - network._sidecar_of(blob).stat().st_mtime < 60  # noqa: SLF001
+    assert _evict(tmp_path, limit=10) == 0
+    assert blob.exists()
+
+
+def test_a_write_that_failed_for_want_of_room_asks_for_a_pass_and_says_the_volume_is_full(tmp_path: Path) -> None:
+    """What the growth of the cache does not tell of: a download that is read without it counts nothing."""
+    import errno  # noqa: PLC0415
+
+    root = tmp_path / "fsspec"
+    directory = root / "v2-ttl-ONE_HOUR"
+    assert not network.cache_volume_is_full(tmp_path)
+    limit = 100 * 1024**2
+    assert cache_eviction.pass_is_due(root, limit, now=100.0)
+    cache_eviction._accounts[root].running = False  # noqa: SLF001
+    assert not cache_eviction.pass_is_due(root, limit, now=200.0)
+
+    network._note_cache_unwritable(directory, OSError(errno.ENOSPC, "No space left on device"))  # noqa: SLF001
+
+    assert network.cache_volume_is_full(tmp_path)
+    assert cache_eviction.pass_is_due(root, limit, now=200.0)
+    # read-only is not the volume being full
+    network._cache_dirs_full_until.clear()  # noqa: SLF001
+    network._note_cache_unwritable(directory, OSError(errno.EROFS, "Read-only file system"))  # noqa: SLF001
+    assert not network.cache_volume_is_full(tmp_path)
+
+
 # -- a file larger than the limit
 
 
@@ -611,3 +669,115 @@ def test_a_listing_error_that_is_no_volume_is_still_raised(tmp_path: Path) -> No
     cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path)
     with pytest.raises(TypeError):
         cache[1] = [{"name": "x"}]  # ty: ignore[invalid-assignment]
+
+
+def _full(error: str = "database or disk is full") -> Callable[..., None]:
+    def raising(*_args: object, **_kwargs: object) -> None:
+        raise sqlite3.OperationalError(error)
+
+    return raising
+
+
+def test_a_store_that_cannot_be_read_for_want_of_room_is_a_listing_that_is_not_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The listing is asked of the server: the read is not the request's failure."""
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path)
+    monkeypatch.setattr(ListingStore, "get", _full("disk I/O error"))
+
+    with caplog.at_level(logging.WARNING, logger="wetterdienst.util.network"):
+        assert cache.get("http://example.invalid/a/") is None
+        assert "http://example.invalid/a/" not in cache
+    assert len([record for record in caplog.records if "listing" in record.getMessage()]) == 1
+
+
+def test_a_store_that_cannot_be_opened_for_want_of_room_is_no_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The stand-in directory is on the same full volume: no listings are kept, and none fail."""
+    monkeypatch.setattr(network, "ListingStore", _full())
+    with caplog.at_level(logging.WARNING, logger="wetterdienst.util.network"):
+        cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "cache")
+        cache["http://example.invalid/a/"] = [{"name": "x", "type": "file", "size": 1}]
+    assert cache.get("http://example.invalid/a/") is None
+    assert len(cache) == 0
+    assert any("listing" in record.getMessage() for record in caplog.records)
+
+
+def test_a_store_that_cannot_be_opened_for_another_reason_is_still_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A database that is read-only is not a volume with no room."""
+    monkeypatch.setattr(network, "ListingStore", _full("attempt to write a readonly database"))
+    with pytest.raises(sqlite3.OperationalError):
+        FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "cache")
+
+
+def _refuse_the_directory(monkeypatch: pytest.MonkeyPatch, times: int = 1) -> list[Path]:
+    """Make the check of the cache directory fail as a full volume does, `times` times, and say where it was made."""
+    import errno  # noqa: PLC0415
+
+    real = network._check_cache_dir_writable  # noqa: SLF001
+    refused: list[Path] = []
+
+    def check(cache_path: Path) -> None:
+        if len(refused) < times:
+            refused.append(cache_path)
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        real(cache_path)
+
+    monkeypatch.setattr(network, "_check_cache_dir_writable", check)
+    return refused
+
+
+def test_a_process_that_starts_on_a_full_disk_takes_the_room_the_limit_gives_and_keeps_the_directory(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An old cache without a limit filled the disk, and the image that has one starts: it empties first."""
+    for name in ("a", "b", "c"):
+        _fetch(source, tmp_path, name)
+    storage = _storage(tmp_path)
+    for blob in _blobs(storage):
+        _age(storage / blob, HOUR)
+    _forget_state()
+    limits.register(tmp_path, cache_max_bytes=150_000)
+    # the pass of the first ask is made already, so that what is tried is the one a full directory asks for
+    assert cache_eviction.pass_is_due(storage.parent, 150_000)
+    cache_eviction._accounts[storage.parent].running = False  # noqa: SLF001
+    refused = _refuse_the_directory(monkeypatch)
+
+    filesystem = NetworkFilesystemManager.get(cache_dir=tmp_path, cache_expiry=TTL, cache_disable=False)
+
+    assert len(refused) == 1
+    assert Path(filesystem.storage[-1]) == storage
+    assert len(_blobs(storage)) <= 1
+    assert network._cache_dir_fallbacks == {}  # noqa: SLF001
+
+
+def test_a_directory_that_cannot_be_made_for_want_of_room_is_read_without_the_cache_and_asked_again(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Neither the temporary directory nor a registry that keeps the plain filesystem for the life of the thread."""
+    refused = _refuse_the_directory(monkeypatch, times=1)
+    real_mkdir = Path.mkdir
+
+    def no_room(self: Path, *args: object, **kwargs: object) -> None:
+        if self.name == "v2-ttl-ONE_HOUR":
+            import errno  # noqa: PLC0415
+
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        real_mkdir(self, *args, **kwargs)  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(Path, "mkdir", no_room)
+
+    file = download_file(_url(source, "a"), tmp_path, TTL, attempts=1)
+
+    assert (file.status, file.content.getvalue()) == (200, _body(SIZE, "a"))
+    assert len(refused) == 1
+    assert network._cache_dir_fallbacks == {}  # noqa: SLF001
+    assert not NetworkFilesystemManager._get_filesystems()  # noqa: SLF001
+    # and when there is room again the cache is the one that is used
+    monkeypatch.undo()
+    network._cache_dirs_unwritable_until.clear()  # noqa: SLF001
+    assert not _fetch(source, tmp_path, "a").from_cache
+    assert _fetch(source, tmp_path, "a").from_cache

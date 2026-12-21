@@ -131,7 +131,7 @@ The backend keeps what it downloads from the weather services in its cache direc
 (`/home/wetterdienst/.cache/wetterdienst` in the image, a volume if you mount one, see [Docker](../usage/docker.md#user-and-cache)),
 so that the next request for it is answered without asking the service. The image holds the cache to **5 GiB**
 (`WD_CACHE_MAX_BYTES`): over it, the files used least recently are removed, down to about 90 %, and downloaded again when
-they are needed. A file is removed only when it was last used more than 5 minutes ago, so the cache can pass the limit
+they are needed. A file is removed only when it was last used more than about 5 minutes ago, so the cache can pass the limit
 while a request is under way, by what that request downloads, and by up to a tenth of the limit between two passes.
 Plan the disk as the limit plus the largest request you expect, plus about 1 GB of room (the listings database, and files
 that are not counted).
@@ -150,7 +150,7 @@ rest extrapolated):
 | 100 stations of the hourly files of `noaa/ghcn` | about 8 GB: the whole record of each station, 84 MB on average (20 stations drawn at random from the list: 12 kB to 585 MB; 1.4 GB at most, for the longest records) |
 
 5 GiB holds three of the largest ordinary requests (the DWD ones) together. A request that downloads more than the limit
-is answered whole, as the files it needs are taken only 5 minutes after their last use, and the next request for them
+is answered whole, as the files it needs are taken only about 5 minutes after their last use, and the next request for them
 downloads them again: if hundreds of stations of NOAA's hourly files are your normal load, raise the limit. Change it
 with the environment of the container, `-e WD_CACHE_MAX_BYTES=20GiB` (a number of bytes, or a size with `KB`, `MB`, `GB`
 or `KiB`, `MiB`, `GiB`), and `0` removes it. Without a limit the cache grows until the disk is full, which no request

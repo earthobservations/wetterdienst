@@ -938,6 +938,20 @@ _cache_dir_fallback_lock = threading.Lock()
 #: opening a database it cannot write ("attempt to write a readonly database").
 _CACHE_DIR_ERRORS = (OSError, sqlite3.OperationalError)
 
+#: The error numbers of a volume that has no room: no space, over the quota, over the size limit of the process. Not
+#: read-only or not permitted, which a cache directory is replaced for (`_fallback_cache_dir`)
+_VOLUME_FULL_ERRNOS = frozenset(
+    code for code in (errno.ENOSPC, getattr(errno, "EDQUOT", None), errno.EFBIG) if code is not None
+)
+
+
+def _volume_is_full(error: BaseException) -> bool:
+    """Whether a failure of the cache directory is the volume having no room (GH-4904), and no other fault of it."""
+    if isinstance(error, sqlite3.OperationalError):
+        # `sqlite3` says it by words: SQLITE_FULL, and SQLITE_IOERR when the write that fails is the journal's
+        return "disk is full" in str(error) or "disk I/O error" in str(error)
+    return isinstance(error, OSError) and error.errno in _VOLUME_FULL_ERRNOS and _cache_write_failed(error)
+
 
 def _effective_cache_dir(cache_dir: Path) -> Path:
     """Return the directory a cache is kept in: `cache_dir`, or its stand-in once it failed.
@@ -1108,7 +1122,16 @@ class FileDirCache(MutableMapping):
         try:
             self.cache_location, self._store = open_store(_effective_cache_dir(cache_root))
         except _CACHE_DIR_ERRORS as error:
-            self.cache_location, self._store = open_store(_fallback_cache_dir(cache_root, error))
+            try:
+                self.cache_location, self._store = open_store(_fallback_cache_dir(cache_root, error))
+            except _CACHE_DIR_ERRORS as fallback_error:
+                if not _volume_is_full(error):
+                    raise
+                # the volume has no room for a database, and the stand-in is on it as well: no listings are kept,
+                # which every request can do without (GH-4904)
+                _note_listing_not_stored(cache_root, fallback_error)
+                self.cache_location = None
+                self._store = None
 
     def __getitem__(self, item: str) -> list[dict]:
         """Draw item from cache."""
@@ -1123,7 +1146,14 @@ class FileDirCache(MutableMapping):
         store = self._store
         if store is None:
             return default
-        value = store.get(key)
+        try:
+            value = store.get(key)
+        except _CACHE_DIR_ERRORS as error:
+            # a database that cannot be opened or read for want of room is a listing that is not held (GH-4904)
+            if not _volume_is_full(error):
+                raise
+            _note_listing_not_stored(self.cache_location, error)
+            return default
         # an empty listing is no answer to keep (see `__setitem__`): one that an older version stored is a miss too
         return value or default
 
@@ -2020,8 +2050,14 @@ def _note_use(blob: Path) -> None:
     """
     sidecar = _sidecar_of(blob)
     with contextlib.suppress(OSError):
-        if time.time() - sidecar.stat().st_mtime > _USE_NOTE_SECONDS:
-            os.utime(sidecar)
+        try:
+            if time.time() - sidecar.stat().st_mtime > _USE_NOTE_SECONDS:
+                os.utime(sidecar)
+        except FileNotFoundError:
+            # a copy cached before dates were kept, or whose date could not be written: it is read, and its use has
+            # to be told somewhere. An empty file is no record (`_sidecar_record`), as no file is
+            if blob.exists():
+                sidecar.touch()
 
 
 def _drop_orphaned_sidecars(directory: Path) -> None:
@@ -2671,21 +2707,44 @@ _CACHE_UNWRITABLE_SECONDS = 60.0
 #: The directories a write failed in, until when (`time.monotonic()`)
 _cache_dirs_unwritable_until: dict[Path, float] = {}
 
+#: The directories a write failed in for want of room, until when (`time.monotonic()`)
+_cache_dirs_full_until: dict[Path, float] = {}
+
+
+def cache_volume_is_full(cache_dir: Path) -> bool:
+    """Tell whether a write under the cache directory failed for want of room within the last minute (GH-4904).
+
+    What a probe that writes a byte does not find: a volume with a few megabytes left takes the byte and not the file.
+    """
+    root = Path(cache_dir) / "fsspec"
+    now = time.monotonic()
+    return any(
+        until > now and directory.is_relative_to(root) for directory, until in list(_cache_dirs_full_until.items())
+    )
+
+
 #: The directories that have been told about, and when (`time.monotonic()`)
 _cache_unwritable_told: dict[Path, float] = {}
 
 
-def _note_cache_unwritable(directory: Path, error: OSError) -> None:
+def _note_cache_unwritable(directory: Path, error: OSError | sqlite3.OperationalError) -> None:
     """Remember that the cache directory could not be written to, and say so once for it (GH-4855)."""
     _cache_dirs_unwritable_until[directory] = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
+    if _volume_is_full(error):
+        # the volume has no room: `GET /ready` says so for as long as the writes fail (`cache_volume_is_full`), and
+        # what the limit lets go is taken at the next download that asks, where the growth of the cache would not
+        # (a download that is read without it counts nothing)
+        _cache_dirs_full_until[directory] = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
+        cache_eviction.pass_wanted(directory.parent)
     with _cache_dir_lock:
         told = _cache_unwritable_told.get(directory)
         first = told is None or time.monotonic() - told >= _TELL_AGAIN_SECONDS
         if first:
             _cache_unwritable_told[directory] = time.monotonic()
     if first:
+        reason = getattr(error, "strerror", None) or error
         log.warning(
-            f"The cache directory {directory} cannot be written to ({error.strerror or type(error).__name__}): files "
+            f"The cache directory {directory} cannot be written to ({reason}): files "
             "are read without it, and fetched again each time, until it can (tried again after "
             f"{_CACHE_UNWRITABLE_SECONDS:.0f} s)"
         )
@@ -2881,7 +2940,7 @@ class NetworkFilesystemManager:
         *,
         cache_disable: bool,
         use_certifi: bool = False,
-    ) -> None:
+    ) -> HTTPFileSystem | WholeFileCacheFileSystem:
         """Register a new filesystem instance for a given cache expiration time.
 
         Args:
@@ -2892,7 +2951,8 @@ class NetworkFilesystemManager:
             use_certifi: If True, use certifi certificate bundle instead of system certificates.
 
         Returns:
-            None
+            The filesystem, which is the plain HTTP one and is not registered where the cache directory is on a volume
+            that has no room and cannot be made (GH-4904): the next request asks again.
 
         """
         _, ttl_value = cls.resolve_ttl(cache_expiry)
@@ -2922,8 +2982,25 @@ class NetworkFilesystemManager:
                 try:
                     _check_cache_dir_writable(real_cache_dir)
                 except _CACHE_DIR_ERRORS as error:
-                    real_cache_dir = cls._cache_path(_fallback_cache_dir(cache_dir, error), cache_expiry, client_kwargs)
-                    _check_cache_dir_writable(real_cache_dir)
+                    if _volume_is_full(error):
+                        # a volume that has no room is no directory that cannot be used: the process does not move to
+                        # a temporary one for good (GH-4904). What the limit says can go goes first, which is how a
+                        # process that starts on a full disk gets its room back; a directory that is there is then
+                        # used (its reads work and its writes are answered as they fail, `_note_cache_unwritable`),
+                        # and one that cannot be made is read without, for this request, and asked again by the next
+                        if limit := cache_limit(cache_dir):
+                            cache_eviction.evict_when_asked(real_cache_dir.parent, limit)
+                        if not real_cache_dir.is_dir():
+                            with contextlib.suppress(OSError):
+                                real_cache_dir.mkdir(parents=True, exist_ok=True)
+                        if not real_cache_dir.is_dir():
+                            _note_cache_unwritable(real_cache_dir, error)
+                            return fs
+                    else:
+                        real_cache_dir = cls._cache_path(
+                            _fallback_cache_dir(cache_dir, error), cache_expiry, client_kwargs
+                        )
+                        _check_cache_dir_writable(real_cache_dir)
                 filesystem_effective = _LockedWholeFileCacheFileSystem(
                     fs=fs,
                     cache_storage=str(real_cache_dir),
@@ -2939,6 +3016,7 @@ class NetworkFilesystemManager:
                 _mark_cache_dir_used(real_cache_dir)
                 _reclaim_unreachable_cache_dirs(real_cache_dir.parent, keep=real_cache_dir)
         cls._get_filesystems()[key] = filesystem_effective
+        return filesystem_effective
 
     @classmethod
     def get(
@@ -2966,15 +3044,15 @@ class NetworkFilesystemManager:
         key = cls._registry_key(
             cache_dir, cache_expiry, client_kwargs, cache_disable=cache_disable, use_certifi=use_certifi
         )
-        if key not in cls._get_filesystems():
-            cls.register(
+        filesystem = cls._get_filesystems().get(key)
+        if filesystem is None:
+            filesystem = cls.register(
                 cache_dir=cache_dir,
                 cache_expiry=cache_expiry,
                 client_kwargs=client_kwargs,
                 cache_disable=cache_disable,
                 use_certifi=use_certifi,
             )
-        filesystem = cls._get_filesystems()[key]
         if isinstance(filesystem, _LockedWholeFileCacheFileSystem):
             _sweep_when_due(filesystem)
             if limit := cache_limit(cache_dir):

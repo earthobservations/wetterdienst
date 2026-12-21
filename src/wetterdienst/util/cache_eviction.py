@@ -10,20 +10,24 @@ beside each (`<blob>.lm`), the metadata file and the files of fetches in flight.
 when it was fetched or last read, which the date beside it says: a read touches that file (`util.network._note_use`,
 at most once a minute for a file), and never the blob, whose modification time the date is bound to. The time the blob
 was fetched is not what is wanted: an archive that never expires and is read every day has a fetch time that is months
-old, and a rule by it would drop what is most in use. A file that was used within `YOUNG_SECONDS` is never taken, which
-is what keeps a pass from taking the file the request in hand has just fetched or read. A file that is being read is
+old, and a rule by it would drop what is most in use. A file that was used within about `YOUNG_SECONDS` (a read is noted
+once a minute, so the file is safe for four minutes at the least) is never taken, which is what keeps a pass from taking
+the file the request in hand has just fetched or read. A file with no date beside it (a copy of a version that kept
+none) gets an empty one when it is read. A file that is being read is
 safe by that and by the platform: a reader that has it open keeps reading it where files may be removed that are open
 (POSIX), and where they may not (Windows) the removal is refused and the file is left. One that a reader finds gone
 between its check and its open is fetched again, once (`_LockedWholeFileCacheFileSystem._open`).
 
 **When.** There is no thread: a pass is made by the request that finds it due, in `NetworkFilesystemManager.get`, so it
-is a cost of that request and of no other (measured at about a tenth of a second for 10,000 files, see the tests). It is
-due the first time a process asks for the directory (a limit that was lowered, or a process that starts on a full
-cache), after the bytes this process has fetched since the last pass reach a tenth of the limit (at least
-`MIN_GROWTH_BYTES`, and at most one pass in `MIN_PASS_SECONDS`), and an hour after the last pass. So the cache
-overshoots its limit by no more than a tenth of it, what the other processes sharing the directory add in that time,
-and what was used in the last `YOUNG_SECONDS`. A pass takes no lock but for the directory it removes from, one at a
-time and only tried (`wait=0`): a directory another process holds is left to the next pass.
+is a cost of that request and of no other (0.08 s to look at 10,000 files, 0.3 s to remove a tenth of them, measured on
+a laptop). It is due the first time a process asks for the directory (a limit that was lowered), after the bytes this
+process has fetched since the last pass reach a tenth of the limit (at least `MIN_GROWTH_BYTES`, and at most one pass
+in `MIN_PASS_SECONDS`), where a write failed for want of room (`pass_wanted`), when a cache directory has no room for
+the filesystem of a process that starts on a full disk (`evict_when_asked`), and an hour after the last pass. So the
+cache overshoots its limit by no more than a tenth of it, what the other processes sharing the directory add in that
+time, and what was young or in a directory another process held at the last pass: that stays, if less than a tenth of
+the limit is fetched meanwhile, until the pass of the hour. A pass takes no lock but for the directory it removes from,
+one at a time and only tried (`wait=0`): a directory another process holds is left to the next pass.
 
 **A file larger than the limit** is kept while it is young, so that the request that fetched it can read it again, and
 goes with the next pass after that: the cache then holds nothing of it, and each use fetches it again. That is a
@@ -60,6 +64,10 @@ MIN_PASS_SECONDS = 10.0
 #: one is not
 PASS_INTERVAL_SECONDS = 3600.0
 
+#: How old (seconds) the file of a download that is under way, or of a save of the metadata file, has to be to be the
+#: leftover of one that was killed: as long as the sweep waits for one (`_SUPERSEDED_GRACE_SECONDS`, `util/network.py`)
+LEFTOVER_SECONDS = 3600.0
+
 #: How often the limit that a file is larger than is said (seconds)
 _TELL_AGAIN_SECONDS = 3600.0
 
@@ -95,14 +103,24 @@ def note_written(root: Path, nbytes: int) -> None:
         _accounts.setdefault(root, _Account()).written += nbytes
 
 
-def pass_is_due(root: Path, limit: int, *, now: float | None = None) -> bool:
-    """Say whether a pass is to be made under `root`, and if so, take it: no other thread then makes one."""
+def pass_wanted(root: Path) -> None:
+    """Ask for a pass at the next download that looks: a write failed for want of room, which no growth tells of."""
+    with _lock:
+        _accounts.setdefault(root, _Account()).written = 1 << 62
+
+
+def pass_is_due(root: Path, limit: int, *, now: float | None = None, asked: bool = False) -> bool:
+    """Say whether a pass is to be made under `root`, and if so, take it: no other thread then makes one.
+
+    `asked` makes it due whatever was written and whenever the last pass was, for a process that finds no room for its
+    cache directory, which is how one that starts on a full disk gets room.
+    """
     now = time.monotonic() if now is None else now
     with _lock:
         account = _accounts.setdefault(root, _Account())
         if account.running:
             return False
-        if account.last_pass is not None:
+        if account.last_pass is not None and not asked:
             idle = now - account.last_pass
             grown = account.written >= max(limit // 10, MIN_GROWTH_BYTES)
             if not (idle >= PASS_INTERVAL_SECONDS or (grown and idle >= MIN_PASS_SECONDS)):
@@ -118,8 +136,18 @@ def evict_when_due(root: Path, limit: int) -> None:
 
     Never raises: a pass that fails is no reason to fail the download that happened to make it.
     """
-    if limit <= 0 or not pass_is_due(root, limit):
-        return
+    if limit > 0 and pass_is_due(root, limit):
+        _make_pass(root, limit)
+
+
+def evict_when_asked(root: Path, limit: int) -> None:
+    """Make a pass under `root` now, unless one is under way: for a cache directory that has no room left."""
+    if limit > 0 and pass_is_due(root, limit, asked=True):
+        _make_pass(root, limit)
+
+
+def _make_pass(root: Path, limit: int) -> None:
+    """Make the pass that `pass_is_due` has handed out, and give it back."""
     try:
         evict(root, limit)
     except Exception:
@@ -163,8 +191,11 @@ def _scan(directory: Path) -> tuple[int, list[_Blob]]:
     """Add up the bytes of a cache directory and name its blobs.
 
     A file that is no blob and is never removed here, but counts: the metadata file, the marker, the date beside a blob
-    and the file of a fetch in flight (or of a save of the metadata file, `cache-<random>`).
+    and the file of a fetch in flight (or of a save of the metadata file, `cache-<random>`). One of those that is more
+    than `LEFTOVER_SECONDS` old is the leftover of a download that was killed, which nothing collects in a directory
+    that never expires, and is a file like a blob: the oldest, so the first to go.
     """
+    leftover_before = time.time() - LEFTOVER_SECONDS
     files: dict[str, os.stat_result] = {}
     try:
         with os.scandir(directory) as entries:
@@ -177,11 +208,9 @@ def _scan(directory: Path) -> tuple[int, list[_Blob]]:
     total = sum(status.st_size for status in files.values())
     blobs = []
     for name, status in files.items():
-        if (
-            name.startswith(_METADATA_FILE)
-            or name == _USE_MARKER
-            or name.endswith((_SIDECAR_SUFFIX, _TEMPORARY_SUFFIX))
-        ):
+        if name in {_METADATA_FILE, _USE_MARKER} or name.endswith(_SIDECAR_SUFFIX):
+            continue
+        if (name.startswith(_METADATA_FILE) or name.endswith(_TEMPORARY_SUFFIX)) and status.st_mtime > leftover_before:
             continue
         sidecar = files.get(name + _SIDECAR_SUFFIX)
         size = status.st_size + (sidecar.st_size if sidecar is not None else 0)
@@ -291,7 +320,8 @@ def _remove(directory: Path, group: list[_Blob]) -> int:
 
     The lock is only tried: a directory that another process holds is left to the next pass. A blob is left that was
     replaced or used since the scan, and one that cannot be removed (Windows, a handle is open). Returns the bytes
-    removed.
+    removed. A filesystem of this process, or another, that still holds a row it dropped writes it back with its next
+    save: a row that names no file is a copy that is not held, and the next fetch of it replaces the row.
     """
     from wetterdienst.util.network import _locked_across_processes  # noqa: PLC0415
 

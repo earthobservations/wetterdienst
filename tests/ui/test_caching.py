@@ -1031,3 +1031,24 @@ def test_a_directory_that_does_not_exist_yet_is_probed_where_it_will_be_made(
     assert client.get("/ready").json() == {"status": "ready", "degraded": ["cache-full"]}
     assert len(probes) == 1
     assert not (tmp_path / "not").exists()
+
+
+@pytest.mark.usefixtures("_no_probe_kept")
+def test_a_download_that_failed_for_want_of_room_says_cache_full_where_the_probe_finds_room(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A volume with a few megabytes left takes the byte of the probe and not the file."""
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    monkeypatch.setenv("WD_CACHE_DIR", str(cache))
+    network._cache_dirs_full_until.clear()  # noqa: SLF001
+    assert client.get("/ready").json() == {"status": "ready"}
+
+    network._note_cache_unwritable(  # noqa: SLF001
+        cache / "fsspec" / "v2-ttl-ONE_HOUR", OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+    )
+    try:
+        assert client.get("/ready").json() == {"status": "ready", "degraded": ["cache-full"]}
+    finally:
+        network._cache_dirs_full_until.clear()  # noqa: SLF001
+        network._cache_dirs_unwritable_until.clear()  # noqa: SLF001

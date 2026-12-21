@@ -19,9 +19,10 @@ A full disk under the cache is **not** a failure (GH-4904): the library answers 
 (`_read_without_cache` of `util.network`), so a server that cannot cache still answers, only more slowly, and a single
 replica that went not ready for it would take the site down. `/ready` stays a 200 and says so (`degraded`,
 `cache-full`), with one line in the log. That takes a write, a file of a byte that is flushed, which `cache_is_full`
-makes at most once in `PROBE_KEPT_SECONDS` however often `/ready` is asked. Only the errors of a volume that is full or
-over its quota count (`ENOSPC`, `EDQUOT`, `EFBIG`): a directory that is read-only or not permitted is as it was, and
-says nothing here.
+makes at most once in `PROBE_KEPT_SECONDS` however often `/ready` is asked, and a write of the library that failed for
+want of room in the last minute says it too (`cache_volume_is_full`): a volume with a few megabytes left takes the byte
+and not a file. Only the errors of a volume that is full or over its quota count (`ENOSPC`, `EDQUOT`, `EFBIG`): a
+directory that is read-only or not permitted is as it was, and says nothing here.
 
 It asks no provider, so a provider that is down does not make the server not ready: those requests fail with the 5xx
 that says so (`upstream-failed`, `upstream-unreachable`, `upstream-timeout`) and the rest are served. It needs no
@@ -144,6 +145,8 @@ _FULL_ERRNOS = frozenset(
 _probe_lock = threading.Lock()
 #: the directory the last probe wrote to, when (`time.monotonic()`), and whether it was full
 _probed: tuple[Path, float, bool] | None = None
+#: whether a probe is writing: a second one that asks meanwhile has the last answer, and does not wait for the flush
+_probing = False
 
 
 def _probe_directory(directory: Path) -> Path | None:
@@ -184,14 +187,24 @@ def cache_is_full(directory: Path, *, now: float | None = None) -> bool:
     permitted, none up the path that exists) is not full: that is as it always was, and the library goes on without it.
     One line is logged when the volume is found full, and the next one when it was found not to be and is again.
     """
-    global _probed  # noqa: PLW0603
+    global _probed, _probing  # noqa: PLW0603
     now = time.monotonic() if now is None else now
     with _probe_lock:
-        if _probed is not None and _probed[0] == directory and now - _probed[1] < PROBE_KEPT_SECONDS:
-            return _probed[2]
+        kept = _probed if _probed is not None and _probed[0] == directory else None
+        if kept is not None and now - kept[1] < PROBE_KEPT_SECONDS:
+            return kept[2]
+        if _probing:
+            # on a slow or network disk a flush takes long, and a probe that has 3 s in all waits for none
+            return kept[2] if kept is not None else False
+        _probing = True
+    try:
         target = _probe_directory(directory)
         full = target is not None and _write_probe(target)
-        was_full = _probed is not None and _probed[0] == directory and _probed[2]
+    finally:
+        with _probe_lock:
+            _probing = False
+    was_full = kept is not None and kept[2]
+    with _probe_lock:
         _probed = (directory, now, full)
     if full and not was_full:
         log.warning(
@@ -204,17 +217,21 @@ def cache_is_full(directory: Path, *, now: float | None = None) -> bool:
 
 def degraded_checks() -> list[str]:
     """Name what is wrong with a server that is ready, which it answers all the same: `cache-full`, or nothing."""
-    from wetterdienst.util.network import _effective_cache_dir  # noqa: PLC0415
+    from wetterdienst.util.network import cache_volume_is_full  # noqa: PLC0415
 
     try:
         with _quiet():
             settings = Settings()
         if settings.cache_disable:
             return []
-        return ["cache-full"] if cache_is_full(_effective_cache_dir(Path(settings.cache_dir))) else []
+        directory = Path(settings.cache_dir)
+        # the byte of the probe fits on a volume that has a few megabytes left and not the file, which is found by the
+        # write that failed (`cache_volume_is_full`)
+        full = cache_is_full(directory) or cache_volume_is_full(directory)
     except Exception:
         log.debug("The cache could not be probed", exc_info=True)
         return []
+    return ["cache-full"] if full else []
 
 
 def failed_checks() -> list[str]:

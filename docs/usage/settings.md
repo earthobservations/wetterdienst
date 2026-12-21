@@ -164,22 +164,25 @@ are under way. The database of directory listings (`<cache_dir>/<expiry>/`, a fe
 
 Over the limit, the files **used least recently** go first, until what is left is about 90 % of it. A file is used when
 it is downloaded and when it is read from the cache, so a file that never expires and is read every day stays, however
-long ago it was downloaded. A file that was used within the last 5 minutes is never taken, nor the metadata file, nor a
-download under way; a file that another process or thread has open is read to its end (on Windows, where a file that is
+long ago it was downloaded. A file that was used within about the last 5 minutes is never taken, nor the metadata file, nor a
+download under way (the use of a file is noted once a minute); a file that another process or thread has open is read to its end (on Windows, where a file that is
 open cannot be removed, it is left). A reader that finds a file gone the moment it wants it downloads it again once,
-and never gets an error for it.
+so that it is no 404 (that download can fail as any other can).
 
 There is no background thread: the download that finds a pass due makes it, which costs it 0.1 second to look at a cache of
 10,000 files, and 0.3 second to remove a tenth of them. A pass is due when a process asks for the cache directory for the first time (so a limit that
 was lowered takes effect at the next start), after it has downloaded a tenth of the limit since the last pass, and every
-hour. So the cache can pass its limit by about a tenth of it, what other processes add in the meantime and what was
-used within 5 minutes. A file that is larger than the limit is kept for those 5 minutes and then goes with the next pass,
+hour, and when a write failed for want of room. So the cache can pass its limit by about a tenth of it, what other
+processes add in the meantime, and what was used within 5 minutes or sat in a directory another process held at the
+last pass, which stays until the next pass, an hour at the most. A file that is larger than the limit is kept for those
+5 minutes and then goes with the next pass,
 and each use of it after that downloads it again; the log says so once an hour. Several processes may share a cache
 directory; a pass takes one directory at a time and leaves one that another process is working in to the next pass.
 
 A cache directory whose disk is full does not fail a request: the library answers from the source without keeping the
-file, says so once in the log, and tries again after a minute. The directory listings are the same (one line in the log,
-and the listing is asked of the source each time), and `GET /ready` says `cache-full` and stays ready, see
+file, says so once in the log, and tries again after a minute; a process that starts on a full disk first removes what the
+limit lets go. The leftovers of downloads that were killed, more than an hour old, count and go like a file. The directory
+listings are the same (one line in the log, and the listing is asked of the source each time), and `GET /ready` says `cache-full` and stays ready, see
 [Health and readiness](restapi.md#health-and-readiness).
 
 If you're experiencing SSL certificate verification issues, especially in corporate environments or
