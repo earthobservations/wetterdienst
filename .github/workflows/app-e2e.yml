@@ -37,7 +37,7 @@ jobs:
     # The suite ran 43 to 71 minutes as one job on main (December 2026): up to 60 on one Firefox worker plus up to 11 of
     # setup. It is split into four shards (GH-4932), still one worker each, since the layout, print and scroll specs
     # measure pixels and timing. First run on the branch: shards of 15.4, 16.1, 16.2 and 22.7 minutes (1.5 of them
-    # setup; the shards are cut by test count, not by duration, and the first holds the slower specs), the whole run
+    # setup; the shards are cut by test count, not by duration, so they are not even), the whole run
     # 23.5; the limit is 2x the longest
     timeout-minutes: 45
     strategy:
