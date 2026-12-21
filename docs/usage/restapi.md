@@ -682,7 +682,7 @@ what the answer is missing:
   `source-data-left-out` warning (above). The provider logs each file it lets go at level `WARNING` as before. In Python the warning is a log line at that level too.
 
   A file of `dwd/observation`, `dwd/derived` or `hungaromet/observation` that the listing named and the server answers with
-  a 404 is told as withdrawn, and the listing of its directory is dropped from the listing cache (kept for 12 hours otherwise; a year
+  a 404 is told as withdrawn, and the listing of its directory is dropped from the listing cache (kept for 12 hours otherwise, 1 hour for the `recent` and `now` directories of HungaroMet; a year
   directory of the 1 and 5 minute precipitation too), so that the retry the message advises lists the directory afresh
   and finds the file under the name the provider gave it (DWD at its annual rollover, #3892). It is dropped once for each directory
   in a request, so files that stay a 404 cost one more listing of it for the request, not one for each file.

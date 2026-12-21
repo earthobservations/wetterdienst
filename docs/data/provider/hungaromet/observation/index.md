@@ -110,7 +110,9 @@ came back) is judged on the side the window is on. The listing of the `historica
 just after the archives are renamed at the turn of the year a window of the new year may skip last year's archive by
 its old name and answer empty for up to 12 hours. The closed station whose `recent` archive holds days its last
 `historical` one lacks has them for a lookup by its id, not for a lookup by its name, as the end of the station in the
-list is the one of the `historical` archive.
+list is the one of the `historical` archive. The stations of a window in a past year are those that have a `historical`
+archive: a station that has only a `recent` one (the rain gauges that opened lately have no other) is found for a window
+of the current year only. A closed station with only a `recent` archive is not known to exist.
 
 ```{toctree}
 :hidden:
