@@ -13,7 +13,7 @@ under). The repository has six products, each in up to three releases, which are
 | `hourly` | `hourly/data` | as `10_minutes` | 2002 to last year | this year | yesterday on |
 | `daily` | `daily/data` | as `10_minutes` | 2002 to last year | this year | none |
 | `monthly` | `monthly/data` | as `10_minutes` | 2002 to last year | this year | none |
-| `daily_rain` | `daily/rain` | 1,001 in the list, 429 in service | 2002 to last year | this year, to the end of a month (see below) | none |
+| `daily_rain` | `daily/rain` | 1,001 in the list, 426 in service | 2002 to last year | this year, to the end of a month (see below) | none |
 
 A station has an archive for each period, and a station with a long record has several historical ones, each named for
 the days it holds (`HABP_1D_13704_20020101_20040317_hist.zip`, `..._13704_20050727_20251231_hist.zip`); a request reads
