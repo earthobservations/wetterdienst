@@ -1,3 +1,8 @@
+# A release moves its tags last (GH-4950): `docker pull` of a version tag or of `latest` gets the new image only
+# when it has been built, started on both platforms and signed, and the live site is deployed after that.
+#   docker_meta -> docker_app_build (amd64, arm64) -> docker_app_merge (the manifest list, by digest, no tag)
+#   -> docker_app_check (each platform starts it) -> docker_app_attest (signs the digest)
+#   -> docker_app_tag (the version tags and latest, to that digest) -> docker_app_deploy
 name: Release Docker App
 
 on:
@@ -93,7 +98,7 @@ jobs:
         run: .github/workflows/check-image-app.sh wd-app:test
 
   # Computes the version/tags/labels once, shared by the per-platform build jobs
-  # and the final manifest-merge job. Runs on a tag push only, like the jobs that publish, so it
+  # and the tag job. Runs on a tag push only, like the jobs that publish, so it
   # does not burn a runner computing tags no remaining job reads.
   docker_meta:
     needs: build_and_test_app
@@ -232,20 +237,22 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Combines the per-platform digests into a single multi-arch manifest under
-  # the real tags; the attest and deploy jobs follow it. On a tag push only: the deploy job calls the
-  # Coolify deploy hook, which redeploys the live site, and neither a proposed change nor a manual run may do that.
-  # The backend workflow guards its publish jobs the same way. A job whose needed job is skipped is skipped too; the
-  # condition is repeated on each job that publishes, so that none of them is one edit away from running on a manual run.
+  # Combines the per-platform digests into a single multi-arch manifest list and pushes it by its digest alone, with no tag:
+  # `docker pull` of a version or of `latest` still gets the previous release (GH-4950). The digest is what the later
+  # jobs hold on to: the `docker_app_check` jobs start it, `docker_app_attest` signs it and `docker_app_tag` gives it
+  # its tags. On a tag push only: the deploy job calls the Coolify deploy hook, which redeploys the live site, and neither
+  # a proposed change nor a manual run may do that. The backend workflow guards its publish jobs the same way. A job whose
+  # needed job is skipped is skipped too; the condition is repeated on each job that publishes, so that none of them is one
+  # edit away from running on a manual run.
   docker_app_merge:
-    needs: [ docker_meta, docker_app_build ]
+    needs: docker_app_build
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       packages: write
     outputs:
-      digest: ${{ steps.digest.outputs.digest }}
+      digest: ${{ steps.manifest.outputs.digest }}
 
     steps:
       # no checkout: nothing here reads the repository, only the digests the build jobs uploaded
@@ -268,39 +275,46 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ github.token }}
 
-      - name: Create manifest list and push
+      # `imagetools create` needs a reference to push to, and a reference with a digest and no tag is one: the
+      # manifest list is stored under the digest of its bytes and no tag moves (the pusher takes the tag of
+      # the reference, which is none, and falls back to the digest). The command has no documented option for it, so
+      # the digest is worked out first from the list that `--dry-run` prints and compared with what the push reports
+      # and what the registry holds: the digest that is signed and tagged later is read back from the registry and not
+      # taken on trust, and a buildx that stops doing this fails here, before any tag has moved.
+      - name: Create the manifest list by digest, without a tag
+        id: manifest
         working-directory: /tmp/digests
         env:
-          META_TAGS: ${{ needs.docker_meta.outputs.tags }}
-          IMAGE_NAME: ${{ env.IMAGE_NAME_APP }}
+          IMAGE: ghcr.io/${{ env.IMAGE_NAME_APP }}
         run: |
-          tags=()
-          while IFS= read -r tag; do
-            [ -n "$tag" ] && tags+=("-t" "$tag")
-          done <<< "$META_TAGS"
-          refs=()
+          set -euo pipefail
+          sources=()
           for digest in *; do
-            refs+=("ghcr.io/${IMAGE_NAME}@sha256:${digest}")
+            sources+=("${IMAGE}@sha256:${digest}")
           done
-          docker buildx imagetools create "${tags[@]}" "${refs[@]}"
+          # one digest per platform: an artifact that has expired (a re-run of one `build` leg a day later) is missing,
+          # and a list of one platform would be pushed, signed and then fail in `check` where no re-run can mend it
+          [ "${#sources[@]}" -eq 2 ] || { echo "::error::expected 2 platform digests, found ${#sources[@]}: the artifacts expire after a day, cut a new release"; exit 1; }
+
+          index=$(docker buildx imagetools create --dry-run "${sources[@]}")
+          expected="sha256:$(printf '%s' "$index" | sha256sum | cut -d' ' -f1)"
+
+          docker buildx imagetools create --metadata-file "${RUNNER_TEMP}/create.json" \
+            -t "${IMAGE}@${expected}" "${sources[@]}"
+          pushed=$(jq -r '."containerimage.descriptor".digest' "${RUNNER_TEMP}/create.json")
+          stored=$(docker buildx imagetools inspect "${IMAGE}@${expected}" --format '{{json .Manifest}}' | jq -r .digest)
+
+          for digest in "$pushed" "$stored"; do
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] && [ "$digest" = "$expected" ] \
+              || { echo "::error::the manifest list is ${expected} as built, ${pushed} as pushed and ${stored} in the registry"; exit 1; }
+          done
+          echo "digest=${expected}" >> "$GITHUB_OUTPUT"
 
       - name: Inspect image
         env:
-          META_TAGS: ${{ needs.docker_meta.outputs.tags }}
-        run: |
-          first_tag=$(head -n1 <<< "$META_TAGS")
-          docker buildx imagetools inspect "$first_tag"
-
-      # the digest of the manifest list, which every tag points to, is what the attest job signs
-      - name: Read the digest of the manifest list
-        id: digest
-        env:
-          META_TAGS: ${{ needs.docker_meta.outputs.tags }}
-        run: |
-          first_tag=$(head -n1 <<< "$META_TAGS")
-          digest=$(docker buildx imagetools inspect "$first_tag" --format '{{json .Manifest}}' | jq -r .digest)
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest for ${first_tag}"; exit 1; }
-          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+          IMAGE: ghcr.io/${{ env.IMAGE_NAME_APP }}
+          DIGEST: ${{ steps.manifest.outputs.digest }}
+        run: docker buildx imagetools inspect "${IMAGE}@${DIGEST}"
 
   # Starts the manifest list on each platform's own runner (the arm64 image is the one production runs) and runs the
   # checks `build_and_test_app` runs on its image: the page drawn by the server, the generated pages of the
@@ -347,9 +361,10 @@ jobs:
   # Signs a SLSA build provenance of the manifest list with the GitHub Actions identity of this workflow,
   # through Sigstore, and stores it in the GitHub attestations API and next to the image in the registry
   # (`gh attestation verify`). It has the tokens that sign and push and runs no code of the project. The
-  # merge job has neither `id-token` nor `attestations`, and the secrets of the deploy hook are in the
-  # `docker_app_deploy` job, which has no token at all. The deploy job waits for this one: a release that cannot
-  # be attested does not go live (`.github/RELEASE_STRATEGY.md`, "Deployment"). The per-platform provenance and
+  # merge job has neither `id-token` nor `attestations`, the `docker_app_tag` job has no `id-token` either, and the
+  # secrets of the deploy hook are in the `docker_app_deploy` job, which has no token at all. It signs the digest the
+  # `docker_app_check` jobs started, and only that one: no tag has moved yet, so a release that cannot be attested or
+  # started is not pulled by anyone (`.github/RELEASE_STRATEGY.md`, "Deployment"). The per-platform provenance and
   # SBOM that BuildKit made in the build jobs are unsigned records in the registry.
   docker_app_attest:
     needs: [ docker_app_merge, docker_app_check ]
@@ -378,15 +393,69 @@ jobs:
           # the storage record needs `artifact-metadata: write`, and verification does not read it
           create-storage-record: false
 
-  # Holds the Coolify secrets and nothing else: no checkout, no registry login, no token. It waits for the
-  # attestation (which waits for the manifest list): the deploy hook is not called for an image whose provenance was
-  # not signed. The tags have moved by then (`docker_app_merge`), so only the hook is held back. When the attestation
-  # fails for a reason that is not the image's (Sigstore or the attestations API down), this job is skipped and the
-  # release is not deployed: run the failed job again (`gh run rerun <id> --failed`), which runs this one after it, and
-  # do not redeploy by hand in Coolify before that. A tag push only: the environment `production` accepts a dispatch on
-  # a release tag, so the condition here is what stops a manual run on an old release from deploying it.
+  # Gives the signed manifest list its tags (the tags `docker_meta` computed): the only job that moves them, and it
+  # holds `packages: write` and no signing token (`docker_app_attest` signs). The tags point to the digest
+  # `docker_app_attest` signed (`needs.docker_app_merge.outputs.digest`, the value it was given too), and each is read
+  # back from the registry and compared with it. It is a copy of the list that is already in the registry, so nothing is
+  # built or signed again, and it can be run again as often as needed: a failure half-way leaves some tags on the new
+  # release and some on the old one until it has been (`.github/RELEASE_STRATEGY.md`, "Deployment").
+  docker_app_tag:
+    needs: [ docker_meta, docker_app_merge, docker_app_attest ]
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+
+      - name: Login to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ github.token }}
+
+      - name: Tag the signed manifest list
+        env:
+          IMAGE: ghcr.io/${{ env.IMAGE_NAME_APP }}
+          DIGEST: ${{ needs.docker_app_merge.outputs.digest }}
+          TAGS: ${{ needs.docker_meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest to tag"; exit 1; }
+          tags=()
+          args=()
+          while IFS= read -r tag; do
+            if [ -n "$tag" ]; then
+              tags+=("$tag")
+              args+=(-t "$tag")
+            fi
+          done <<< "$TAGS"
+          [ "${#tags[@]}" -gt 0 ] || { echo "::error::no tags for ${GITHUB_REF_NAME}"; exit 1; }
+
+          # a single source that is an index is copied as it is (the documented carbon copy): its digest stays
+          docker buildx imagetools create "${args[@]}" "${IMAGE}@${DIGEST}"
+
+          for tag in "${tags[@]}"; do
+            tagged=$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -r .digest)
+            [ "$tagged" = "$DIGEST" ] || { echo "::error::${tag} is ${tagged}, not the signed ${DIGEST}"; exit 1; }
+            echo "${tag} -> ${tagged}"
+          done
+
+  # Holds the Coolify secrets and nothing else: no checkout, no registry login, no token. It waits for the tags, which
+  # wait for the attestation and for both platforms to have started the image: Coolify pulls the new version, so the
+  # hook is called after the tags have moved, and not for an image whose provenance was not signed. When the attestation
+  # fails for a reason that is not the image's (Sigstore or the attestations API down), `docker_app_tag` and this job are
+  # skipped and the release is neither pulled nor deployed: run the failed job again (`gh run rerun <id> --failed`), which
+  # runs the jobs after it. A tag push only: the environment `production` accepts a dispatch on a release tag, so the
+  # condition here is what stops a manual run on an old release from deploying it.
   docker_app_deploy:
-    needs: [ docker_app_merge, docker_app_attest ]
+    needs: docker_app_tag
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -42,6 +42,9 @@ on:
       # tests/test_docs.py ties the extras the image installs to the ones docs/usage/docker.md lists
       - 'docker/Dockerfile'
       - '.github/workflows/install.sh'
+      # tests/test_ci_image_workflows.py reads the job order, the permissions and the BuildKit pin of the two image workflows
+      - '.github/workflows/docker-publish.yml'
+      - '.github/workflows/docker-publish-app.yml'
       - '.github/workflows/tests.yml'
   push:
     branches: [ main ]
@@ -66,6 +69,9 @@ on:
       # tests/test_docs.py ties the extras the image installs to the ones docs/usage/docker.md lists
       - 'docker/Dockerfile'
       - '.github/workflows/install.sh'
+      # tests/test_ci_image_workflows.py reads the job order, the permissions and the BuildKit pin of the two image workflows
+      - '.github/workflows/docker-publish.yml'
+      - '.github/workflows/docker-publish-app.yml'
       - '.github/workflows/tests.yml'
 
   # The whole remote matrix, on main, at an hour when no other workflow runs (codeql Fri 04:26,
