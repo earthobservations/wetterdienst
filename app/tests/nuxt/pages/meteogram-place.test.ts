@@ -128,11 +128,15 @@ describe('the forecast page with a place', () => {
     await vi.waitFor(() => expect(wrapper!.find('[data-testid="place-station-missing"]').text()).toBe('The station XXXX named in the link was not found.'))
   })
 
-  it('does the same where the lookup of the link\'s station fails', async () => {
+  it('does not do the same where the lookup of the link\'s station fails (GH-4964): that is no answer that the station is not there, and the closest station is not shown in its place', async () => {
     failStation = true
     wrapper = await mountSuspended(MeteogramPage, { route: `/meteogram?station=M0818&${LINK}` })
-    await vi.waitFor(() => expect(vm().selectedStation?.station_id).toBe('M0814'))
-    expect(vm().stationMissing).toBe('M0818')
+    await vi.waitFor(() => expect(vm().stationOutage).toBe(true))
+    // the stations near the place are there, and none is picked; the address is as the link had it
+    await vi.waitFor(() => expect(vm().nearState).toBe('ready'))
+    expect(vm().selectedStation).toBeNull()
+    expect(vm().stationMissing).toBe('')
+    expect(useRoute().query).toMatchObject({ station: 'M0818', placeName: 'Bad Tölz', lat: '47.7610' })
   })
 
   it('has nothing to fall back to where a link names an unknown station and no place, as it did', async () => {
