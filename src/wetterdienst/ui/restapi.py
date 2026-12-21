@@ -1308,10 +1308,10 @@ class VersionAnswer(BaseModel):
                     "plotting": False,
                     "limits": {
                         "max_stations": 100,
-                        "max_rows": 100000,
+                        "max_rows": 500000,
                         "max_stream_rows": 10000000,
                         "max_groups": 50000,
-                        "max_rows_in_flight": 400000,
+                        "max_rows_in_flight": 500000,
                         "timeout": 60.0,
                         "max_concurrent": 20,
                     },
@@ -2262,20 +2262,9 @@ _VALUES_RESPONSES: dict[int | str, dict[str, Any]] = {
 }
 
 
-#: a listing may have five times the rows of an answer of readings: the lists of the networks reach 133,000 stations
-#: (`noaa/ghcn`), which the JSON of `all=true` has always been answered with, and the default limit of the rows of an
-#: answer (100,000) is under that. A listing is counted in the budget of rows in flight, by the rows it has times
-#: `_LISTING_ROW_WEIGHT`: a station is some 300 bytes of JSON next to a reading's 200, and built through dicts too
-#: (GH-4899)
-_LISTING_ROW_FACTOR = 5
+#: a listing of stations is counted in the budget of rows in flight by the rows it has times this: a station is some 300
+#: bytes of JSON next to a reading's 200, and built through dicts too (not measured; GH-4899)
 _LISTING_ROW_WEIGHT = 2
-
-
-def _listing_limits(limits: Limits) -> Limits:
-    """Give the limits a listing of stations is held to: five times the rows of an answer of readings."""
-    if not limits.max_rows:
-        return limits
-    return limits.model_copy(update={"max_rows": limits.max_rows * _LISTING_ROW_FACTOR})
 
 
 def _by_groups(by: str | None) -> list[str]:
@@ -2756,7 +2745,7 @@ def stations(
 
     # a tool's request is answered as one body in every format, held to `rows` (GH-3464)
     streamed = request.format in STREAM_FORMATS and not is_tool_request(http_request.scope)
-    check_rows(stations_.df.height, _listing_limits(limits_of(settings)), streamed=streamed)
+    check_rows(stations_.df.height, limits_of(settings), streamed=streamed)
     if not streamed and limits_of(settings).max_rows_in_flight:
         # the listing is built as one body of dicts: a station is held as about twice a reading is (not measured)
         hold_rows(stations_.df.height * _LISTING_ROW_WEIGHT, limits_of(settings))

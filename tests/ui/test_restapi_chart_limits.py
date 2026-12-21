@@ -255,8 +255,6 @@ def _stations_of(count: int) -> StationsResult:
 def _map(client: TestClient, monkeypatch: pytest.MonkeyPatch, count: int, fmt: str) -> Any:  # noqa: ANN401
     stations = _stations_of(count)
     monkeypatch.setattr(restapi, "get_stations", lambda **_kwargs: stations)
-    # the limit of the chart is the subject, not the rows of an answer, which the default holds to as many as it has
-    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "0")
     return client.get(
         "/api/v1/stations", params=_image_params({"all": "true"}, parameters="hourly/temperature_air", format=fmt)
     )

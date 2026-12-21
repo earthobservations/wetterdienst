@@ -19,7 +19,7 @@ The request id, the host check, the cap on requests served at once, the request 
   A request that waits for the rows budget (below) is not counted while it waits, so that the small requests are
   served meanwhile, but no more of them wait than `waiters_allowed` (`ui.row_budget`: 12 at the default cap): one
   more is refused the same way.
-- **The rows budget** (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`, 400,000 by default, 0 for none) is what the answers being built
+- **The rows budget** (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`, 500,000 by default, 0 for none) is what the answers being built
   hold together, over every request (`ui.row_budget`): the middleware gives each request under `/api` a ticket for it,
   which the limit checks of `values`, `statistics`, `interpolate`, `summarize` and a `stations` listing reserve their
   rows from, and takes back what the request holds when its task is done, however it ended. A request that does not

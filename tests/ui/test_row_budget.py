@@ -93,15 +93,17 @@ def _until(condition: Callable[[], bool], what: str) -> None:
 
 
 def test_the_defaults_fit_a_host_of_4_gb() -> None:
-    """100,000 rows an answer, 20 requests, 400,000 rows in all (about 0.4 GB at 1 KB a row), reported by version."""
+    """500,000 rows an answer, 20 requests, 500,000 rows in all (about 0.5 GB at 1 KB a row), reported by version."""
     settings = Settings()
-    assert (RESTAPI_MAX_ROWS, RESTAPI_MAX_CONCURRENT, RESTAPI_MAX_ROWS_IN_FLIGHT) == (100_000, 20, 400_000)
+    assert (RESTAPI_MAX_ROWS, RESTAPI_MAX_CONCURRENT, RESTAPI_MAX_ROWS_IN_FLIGHT) == (500_000, 20, 500_000)
+    # the largest answer fits an idle server: the budget is not below the limit of one answer
+    assert RESTAPI_MAX_ROWS_IN_FLIGHT >= RESTAPI_MAX_ROWS
     assert (settings.restapi_max_rows, settings.restapi_max_concurrent, settings.restapi_max_rows_in_flight) == (
-        100_000,
+        500_000,
         20,
-        400_000,
+        500_000,
     )
-    assert limits_of(settings).max_rows_in_flight == 400_000
+    assert limits_of(settings).max_rows_in_flight == 500_000
 
 
 def test_the_budget_is_a_setting_that_may_be_switched_off(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -924,12 +926,6 @@ def test_a_wide_row_weighs_by_its_cells_for_the_budget_and_not_for_the_limit() -
 
     assert estimate_rows(stations) == 2 * 732
     assert estimate_rows(stations, held=True) == 2 * 732 * 6
-
-
-def test_the_listing_of_stations_is_held_to_more_rows_than_an_answer_of_readings() -> None:
-    """A station is a row of some 300 bytes: GHCN daily's 133,000 stations were answered as JSON and stay so."""
-    assert restapi._listing_limits(_limits(max_rows=RESTAPI_MAX_ROWS)).max_rows >= 133_000  # noqa: SLF001
-    assert restapi._listing_limits(_limits(max_rows=0)).max_rows == 0  # noqa: SLF001
 
 
 def test_a_wide_filter_keeps_up_to_the_limit_in_cells(monkeypatch: pytest.MonkeyPatch) -> None:

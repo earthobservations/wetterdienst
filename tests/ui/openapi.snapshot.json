@@ -8212,7 +8212,7 @@
           "max_rows": {
             "type": "integer",
             "title": "Max Rows",
-            "description": "The most rows (estimated) of an answer sent as one body: json, geojson, a chart, and the answer of `interpolate` and `summarize`; a listing of `stations` may have five times as many."
+            "description": "The most rows (estimated) of an answer sent as one body: json, geojson, a chart, and the answer of `interpolate` and `summarize`."
           },
           "max_stream_rows": {
             "type": "integer",
@@ -10795,8 +10795,8 @@
             "limits": {
               "max_concurrent": 20,
               "max_groups": 50000,
-              "max_rows": 100000,
-              "max_rows_in_flight": 400000,
+              "max_rows": 500000,
+              "max_rows_in_flight": 500000,
               "max_stations": 100,
               "max_stream_rows": 10000000,
               "timeout": 60.0

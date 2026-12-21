@@ -117,8 +117,6 @@ def test_a_tool_that_advertises_a_format_answers_in_it(tool: str, monkeypatch: p
     And it says whose data it is: the licence and the attribution, which REST sends in headers for the formats that
     have no body for the `metadata` block, and, for `values`, the warning the reader raised.
     """
-    # the stand-in's record is long, with no window: more rows than the default limit of an answer, not the subject
-    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "500000")
     _stub_stream(monkeypatch, [_values_result_of_shape("long")])
     arguments = {**_VALUES, "parameters": "daily/climate_summary/temperature_air_mean_2m"}
     if tool == "stations":
@@ -247,8 +245,6 @@ def test_each_kind_of_body_arrives_as_its_own_content(monkeypatch: pytest.Monkey
 
     A json answer stays structured. Data (csv, ndjson) is repeated in the structured content.
     """
-    # the stand-in's record is long, with no window: more rows than the default limit of an answer, not the subject
-    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "500000")
     _stub_stream(monkeypatch, [_values_result_of_shape("long")])
 
     (csv, _), (ndjson, _), (json_, _) = _calls(
@@ -557,9 +553,7 @@ def test_a_timeout_while_collecting_is_a_tool_error_that_names_no_stream(monkeyp
 
     from wetterdienst.provider.dwd.observation import DwdObservationRequest  # noqa: PLC0415
 
-    # the stand-in's record is long, with no window: more rows than the default limit of an answer, not the subject
-    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "500000")
-    # the two requests are of as many rows as the budget has: the second would wait for the first, and be told so
+    # the two requests are of nearly as many rows as the budget has: the second would wait for the first, and be told so
     monkeypatch.setenv("WD_RESTAPI_MAX_ROWS_IN_FLIGHT", "0")
     _stub_stream(monkeypatch, [_values_result_of_shape("long")])
     monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
@@ -642,15 +636,14 @@ def test_a_tool_is_held_to_the_rows_limit_in_the_compact_format_as_in_the_others
 def test_the_stations_tool_is_held_to_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     """A listing through a tool is one body too: over `rows` it is refused in csv and ndjson, saying what works."""
     monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "10")
-    _stub_stream(monkeypatch, [_values_result_of_shape("long")], stations_df=_selection_of(80))
+    _stub_stream(monkeypatch, [_values_result_of_shape("long")], stations_df=_selection_of(30))
     arguments = {key: value for key, value in _VALUES.items() if key != "stations"} | {"all": True}
 
     answers = _calls(restapi.app, [("stations", {**arguments, "format": fmt}) for fmt in ("csv", "ndjson")])
 
     for result, _ in answers:
         assert result.is_error
-        # a listing may have five times the rows of readings (a row of it is a station)
-        assert "more than the 50 this server sends as one answer" in result.content[0].text
+        assert "more than the 10 this server sends as one answer" in result.content[0].text
         for word in ("ndjson", "csv", "stream"):
             assert word not in result.content[0].text
 

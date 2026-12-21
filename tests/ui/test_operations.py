@@ -191,7 +191,7 @@ def test_retry_after_is_sent_where_a_retry_makes_sense(
 def test_the_limits_are_settings_with_documented_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     """The defaults are the constants of the settings, and the host sets each with a `WD_RESTAPI_*` variable."""
     settings = Settings()
-    assert (settings.restapi_max_stations, settings.restapi_max_rows) == (100, 100_000)
+    assert (settings.restapi_max_stations, settings.restapi_max_rows) == (100, 500_000)
     assert (settings.restapi_max_stream_rows, settings.restapi_timeout) == (10_000_000, 60.0)
 
     monkeypatch.setenv("WD_RESTAPI_MAX_STATIONS", "7")
@@ -250,8 +250,6 @@ def test_a_ranked_selection_counts_as_its_rank(client: TestClient, monkeypatch: 
 def test_a_limit_of_zero_is_no_limit(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """0 switches a limit off."""
     monkeypatch.setenv("WD_RESTAPI_MAX_STATIONS", "0")
-    # 500 stations of a whole record are more rows than the default limit of an answer, which is no part of this test
-    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "0")
     _stub_stream(monkeypatch, [_values_result_of_shape("long")], stations_df=_selection_of(500))
 
     assert client.get("/api/v1/values", params=_STATIONS).status_code == 200
@@ -645,9 +643,8 @@ def test_a_geo_answer_of_too_many_rows_is_refused(client: TestClient, monkeypatc
 
 def test_a_stations_listing_is_held_to_the_row_limit(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """A listing is rows too: over the limit it is a 400 as JSON, and streams as ndjson."""
-    # a row of a listing is a station: the limit is five times that of the rows of readings
     monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "5")
-    stations = replace(_values_result_of_shape("long").stations, df=_selection_of(30))
+    stations = replace(_values_result_of_shape("long").stations, df=_selection_of(8))
     monkeypatch.setattr(restapi, "get_stations", lambda **_kwargs: stations)
 
     assert client.get("/api/v1/stations", params=_STATIONS).status_code == 400

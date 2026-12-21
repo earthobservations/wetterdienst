@@ -53,18 +53,20 @@ log = logging.getLogger(__name__)
 RESTAPI_MAX_STATIONS = 100
 #: the rows one answer sent as a single body (json, geojson, an image) may have. Measured (GH-4899): while it is built
 #: such an answer holds about 1 KB a row of json or ndjson (a quarter of that for csv), five times the 200 bytes of its
-#: body, so 100,000 rows are a body of 18 MB and about 100 MB of memory, where the 500,000 of before were a body of
-#: 90 MB and about 0.5 GB for one request. A century of daily readings is 36,500 rows a parameter
-RESTAPI_MAX_ROWS = 100_000
+#: body: 500,000 rows are a body of 90 MB and about 0.5 GB for one request (434 MB over an idle server for 446,824
+#: rows), and 12 such answers at once, served one after the other by the rows budget below, peaked at 2.2 GB of the
+#: process because the allocator keeps what the answers before gave back. A host with less than about 2.5 GB for the
+#: backend sets it lower (`docs/web-app/run-your-own.md`). A century of daily readings is 36,500 rows a parameter
+RESTAPI_MAX_ROWS = 500_000
 #: the rows of an answer streamed (ndjson, csv), which is held one station at a time: bounded by the time it takes
 RESTAPI_MAX_STREAM_ROWS = 10_000_000
 #: the rows the answers being built hold all together, over every request (GH-4899): a request that would pass it
-#: waits for the others to be sent (`ui.row_budget`), and one of more rows than the whole budget is served alone. At
-#: about 1 KB a row 400,000 rows are about 0.4 GB at the peak, and the allocator keeps about half of the peak after
-#: large answers (not a leak: the measured memory stops growing), so a backend of 1.8 GB, which a host of 4 GB can
-#: give it beside the app and the system, has room for it with 20 requests at work. Size it as the docs say
-#: (`docs/web-app/run-your-own.md`). 0 for none
-RESTAPI_MAX_ROWS_IN_FLIGHT = 400_000
+#: waits for the others to be sent (`ui.row_budget`), and one of more rows than the whole budget is served alone. As
+#: many as one answer may have (`RESTAPI_MAX_ROWS`), so that the largest answer fits an idle server and then holds it
+#: alone; measured, a budget of 400,000 and one of 500,000 gave the same peaks. At about 1 KB a row that is 0.5 GB at
+#: the peak, and the allocator keeps about half of the peak after large answers (not a leak: the measured memory stops
+#: growing). Size it as the docs say (`docs/web-app/run-your-own.md`). 0 for none
+RESTAPI_MAX_ROWS_IN_FLIGHT = 500_000
 #: the groups of the answer of `statistics`, which is built and sent as one body and held as the stations are read:
 #: measured: 50,000 groups take 13 to 30 MB, by the aggregates asked for
 RESTAPI_MAX_GROUPS = 50_000

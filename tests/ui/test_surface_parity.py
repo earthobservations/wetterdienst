@@ -1297,9 +1297,7 @@ def test_each_example_of_a_selection_is_a_value_its_parameter_takes(path: str) -
 
 
 @pytest.mark.parametrize("path", ["/api/v1/stations", "/api/v1/values"])
-def test_the_server_answers_the_examples_of_each_alternative_on_a_small_network(
-    path: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_server_answers_the_examples_of_each_alternative_on_a_small_network(path: str) -> None:
     """The examples of each alternative pass the validation and the lookup of a network of 8 stations (not refused).
 
     That is all it shows. A real network is larger, and a server refuses a request that reads more stations than it
@@ -1309,8 +1307,6 @@ def test_the_server_answers_the_examples_of_each_alternative_on_a_small_network(
     """
     _, base = _SELECTION_ROUTES[path]
     client = TestClient(restapi.app, raise_server_exceptions=False)
-    # the stand-in's record is long, with no window: more rows than the default limit of an answer, not the subject
-    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "500000")
 
     for alternative in _alternatives(path):
         answered = client.get(path, params={**base, **alternative})
