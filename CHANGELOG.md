@@ -67,9 +67,11 @@ Types of changes:
   client cancels now gives its place and rows back then as well, not at once, so the cap and the
   budget count what its thread still holds. A retry of a download is not begun for a request
   whose client has left (GH-4936)
-- A directory listing that cannot be written to the listings cache because the disk is full no
-  longer fails the request with a 500: it is told once an hour in the log and the request goes
-  on with the listing it has (GH-4904)
+- A full cache disk no longer fails a request with a 500: a directory listing that cannot be kept,
+  read or opened for want of room (or a listings database that stays locked) is told once an hour
+  in the log and the request goes on with the listing it has, asking the source again for a minute;
+  a process that starts on a full disk empties the cache to its limit first and no longer moves to
+  a temporary directory for good (GH-4904)
 - `OperaRadarSitesGenerator.get_opera_radar_sites()`, which regenerates the list of OPERA radar
   sites, gave every key that is no number (`country`, `location`, `band` and the rest) the value of
   the key before it, or failed on a first key of that kind; a key now keeps its own text. The list
