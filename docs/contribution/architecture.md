@@ -306,7 +306,14 @@ change to an endpoint is a change to a tool. `_mount_mcp` in `restapi.py` mounts
 the current version, `/mcp`; it needs the `mcp` extra and the REST API runs without it. See [MCP server](../usage/mcp.md).
 
 **The app** (`app/`) is a Nuxt application that calls the REST API (its text pages are rendered on the server, its tools in the browser); it shares no code with the library,
-only the contract of the OpenAPI document. See [Web app](../web-app/index.md).
+only the contract of the OpenAPI document. It runs with `ssr: true` (GH-4668): the content, provider and documentation
+pages are rendered on the server, and each tool is a thin page (header, the About panel with the tool's intro in the
+HTML) around `<ClientOnly>` and a component of the tool (`app/app/components/<Tool>Tool.vue`, `SettingsBody.vue` for the
+settings) that runs in the browser alone. What depends on the reader's browser (settings, media queries, the clipboard)
+is drawn from the defaults until the page is the browser's (`useRenderedSettings`, `useHydratedMediaQuery`), so a page
+component must not read `window`, `localStorage` or a media query at setup; `app/tests/e2e/ssr-hydration.spec.ts`
+fails where the first render differs from the server's. `NUXT_API_BASE` (private runtime config `apiBase`; the old
+`NUXT_PUBLIC_API_BASE` still works, deprecated) sets the backend URL. See [Web app](../web-app/index.md).
 
 The surfaces are meant to be one vocabulary ([one vocabulary](../usage/restapi.md#one-vocabulary)): a rename on one is a
 rename on all, and the parity tests below fail when they drift.

@@ -58,8 +58,9 @@ docker compose --profile full up # or `backend` (7890) / `app` (4000)
 - Surfaces: `ui/core.py` holds the request models and `get_*` functions the surfaces share; `ui/cli.py` (click),
   `ui/restapi.py` (FastAPI, `/api/v1` and the alias `/api`) and `ui/mcp.py` (tools generated from the REST OpenAPI
   document, so a REST change is a tool change; answers cut by `ui/budget.py`) sit on it. The compact text
-  (`io/compact.py`, `docs/usage/compact.md`) is the MCP default format. `app/` is a Nuxt SPA that calls the REST API
-  (`NUXT_API_BASE`); its types are generated from `tests/ui/openapi.snapshot.json`.
+  (`io/compact.py`, `docs/usage/compact.md`) is the MCP default format. `app/` is a Nuxt app (`ssr: true`: content pages
+  are rendered on the server, each tool runs in `<ClientOnly>`; see `docs/contribution/architecture.md`) that calls the
+  REST API (`NUXT_API_BASE`); its types are generated from `tests/ui/openapi.snapshot.json`.
 - CLI start-up: `--help`, `--version` and completion must stay fast. `import wetterdienst`, `wetterdienst.api` and
   `ui/cli.py` import no polars, pydantic or provider at top level: a command imports what it uses as its first act, and
   `Settings` and `Options` are read lazily. `tests/ui/cli/test_cli_imports.py` names what must stay out.
