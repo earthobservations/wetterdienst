@@ -18,9 +18,9 @@ Types of changes:
 
 ## [0.65.0] - 2026-12-21
 
-Paired with backend 0.206.0, which it needs: it reads the envelope of `coverage` and `glossary` and the
-unit names of `metadata.parameters` that no earlier backend answers, and the new `nrcs/snotel` network.
-Release the two together.
+Paired with backend 0.206.0, which it needs: it reads the envelope of `coverage` and `glossary` and
+the `unit_symbol` of `metadata.parameters`, which no earlier backend answers, and it knows the new
+`nrcs/snotel` network and the renamed `e_ppp` parameter. Release the two together.
 
 ### Added
 
