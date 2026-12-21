@@ -7,7 +7,7 @@ kernelspec:
 # Getting more than the limit
 
 A how-to for the request that a server refuses for its size: a 400 of the kind `limit-exceeded`, which says, for
-instance, "This request would return about 614,866 rows, more than the 100,000 this server sends as one answer", or
+instance, "This request would return about 614,866 rows, more than the 500,000 this server sends as one answer", or
 "This request reads 1284 stations, more than the 100 this server allows for one request". The REST API and the MCP
 tools hold a request to [three limits](restapi.md#limits) so that one request cannot take a server down; the library
 and the command line have none. This page lists the ways to the data you want, in the order to try them, and each has
@@ -55,8 +55,8 @@ for resolution, per_day in READINGS_PER_DAY.items():
 print(f"\n{settings.restapi_max_rows // (24 * 5 * 20)} days of 24 * 5 * 20 rows fit in one body")
 ```
 
-So one parameter of one station meets the limit of one body from 69 days of 1-minute readings (100,000 rows) or
-about a year of 5-minute readings, and the hourly records of DWD that reach back to the 1890s meet it too: the
+So one parameter of one station meets the limit of one body from a year of 1-minute readings (525,600 rows) or
+about five years of 5-minute readings, and the hourly records of DWD that reach back to the 1890s meet it too: the
 whole hourly record of Potsdam is more than a million rows a parameter. A whole dataset multiplies it: `daily/kl` is more than a
 dozen parameters, and the whole daily record of Potsdam comes to more than 680,000 rows. A century of daily readings of
 one parameter of one station is 36,500 rows and does not meet it. What narrows a request, each by the factor it
@@ -89,7 +89,7 @@ http localhost:7890/api/version
 
 An answer of `format=ndjson` or `format=csv` is sent as it is built, one station at a time, so the server does not hold
 it and the client reads the first rows while the later stations are still downloaded. It is held to the `stream_rows`
-limit instead of `rows`, 10,000,000 by default: a hundred times as many. A request that is refused for its rows and fits
+limit instead of `rows`, 10,000,000 by default: twenty times as many. A request that is refused for its rows and fits
 the streaming limit is told so in its `detail`. The lines and headers of both formats are described under
 [Streaming](restapi.md#streaming); which to take is a matter of what reads it:
 
@@ -278,7 +278,7 @@ def read_windows(name: str, first: dt.date, last: dt.date, parameters: list[str]
             frame.with_columns(pl.col("timestamp").str.to_datetime(time_zone="UTC")).write_parquet(path)
 
 
-# 20 years of 10-minute readings: 1,051,200 rows, eleven calls with the default limit
+# 20 years of 10-minute readings: 1,051,200 rows, three calls with the default limit
 parameters = ["10_minutes/temperature_air/temperature_air_2m"]
 read_windows("slice", dt.date(2000, 1, 1), dt.date(2019, 12, 31), parameters, ["01048"])
 
@@ -397,8 +397,8 @@ WD_RESTAPI_MAX_ROWS=2000000 WD_RESTAPI_MAX_ROWS_IN_FLIGHT=4000000 WD_RESTAPI_MAX
 ```
 
 The limits are what keeps a request from taking the server with it: an answer sent as one body is built in memory
-(a row of the long JSON is about 200 bytes, and takes about 1 KB while it is built, so 100,000 rows are about 100 MB
-per request, with 20 requests at once and 400,000 rows of answers in all by default, see
+(a row of the long JSON is about 200 bytes, and takes about 1 KB while it is built, so 500,000 rows are about 0.5 GB
+per request, with 20 requests at once and 500,000 rows of answers in all by default, see
 [Rows in flight](restapi.md#rows-in-flight)), a request holds a thread until its work is done (one that timed out, until the station in hand is read: the
 work stops at the timeout, see [Timeout](restapi.md#timeout)), and a reverse proxy in front has a timeout of its own, 60
 seconds usually, that a longer `WD_RESTAPI_TIMEOUT` does not move. A server that others reach should raise one limit
@@ -410,7 +410,7 @@ says what else to set. In a container, pass them as environment variables of the
 
 The tools of the [MCP server](mcp.md) are routes of the REST API run in process, so a tool is held to the same limits,
 and the refusal comes back to the assistant as the text of the problem: `HTTP error 400: Bad Request - This request
-would return about 614,866 rows, more than the 100,000 this server sends as one answer. ...`. A tool answers one body and
+would return about 614,866 rows, more than the 500,000 this server sends as one answer. ...`. A tool answers one body and
 does not stream. The refusal a tool gets therefore names only what works through one, a shorter `timestamp` window, fewer
 `parameters` or fewer stations, and not `format=ndjson` or `format=csv`, which the REST API advises (GH-3464). Those
 formats work through a tool, as text content of the result, but a tool is held to the `rows` limit in every format,
@@ -435,7 +435,7 @@ ask for less and to ask in slices:
   answer is the rows, and `metadata.search` says how many values were searched.
 - For a long series, a whole network or a file to keep, ask the assistant to write a script that uses the
   [library](#leave-the-server) or the loops of this page against the REST API: every row an assistant reads goes through
-  its context, which holds a small part of 100,000 rows.
+  its context, which holds a small part of 500,000 rows.
 
 ## From the app
 

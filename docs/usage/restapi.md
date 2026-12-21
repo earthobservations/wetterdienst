@@ -140,7 +140,7 @@ examples on this page and the web app use the alias.
   "mcp_path": "/mcp/v1",
   "mcp_alias_path": "/mcp",
   "plotting": false,
-  "limits": {"max_stations": 100, "max_rows": 100000, "max_stream_rows": 10000000, "max_groups": 50000, "max_rows_in_flight": 400000, "timeout": 60.0, "max_concurrent": 20}
+  "limits": {"max_stations": 100, "max_rows": 500000, "max_stream_rows": 10000000, "max_groups": 50000, "max_rows_in_flight": 500000, "timeout": 60.0, "max_concurrent": 20}
 }
 ```
 
@@ -1551,7 +1551,7 @@ A request with `first` or a `filter` may read up to the limit of a stream (`stre
 larger of `stream_rows` and `rows` where an answer is one body, 0 for either being no limit), whatever its format, so
 that a long record can be searched; the estimate counts rows of the frame, a wide row once. The series is read station
 by station and only the rows chosen are kept: the readings that do not match a `filter` are let go as each station is
-read. The rows it chooses are held until they are sent, so they are held to the limit of one body (`rows`, 100,000) in
+read. The rows it chooses are held until they are sent, so they are held to the limit of one body (`rows`, 500,000) in
 every format (a `filter` alone that is streamed, below, is the exception), and the refusal of a walk that holds more
 says "N rows so far", where it stopped and not at the start:
 
@@ -1973,7 +1973,7 @@ far" in its `detail`. It names the limit, its value and what the request comes t
 | `limit` | Setting | Default | What it bounds |
 | --- | --- | --- | --- |
 | `stations` | `WD_RESTAPI_MAX_STATIONS` | 100 | the stations one `values` or `history` request reads, counted per station, not per dataset read; a `rank` counts as that many, and a request with a `timestamp` counts the stations that can have data in it (see below). For `interpolate` and `summarize`, the stations with a record in the window within the widest radius of the request, which it reads outwards from the point (the radius is bounded as well, see [Interpolation](interpolation.md#rest-api)) |
-| `rows` | `WD_RESTAPI_MAX_ROWS` | 100,000 | the rows of an answer sent as one body: `json`, `geojson`, a chart, and the answer of `interpolate` and `summarize`, and, five times as many (a row is a station), a listing of `stations`; also the rows a `filter` or `first` of `values` holds |
+| `rows` | `WD_RESTAPI_MAX_ROWS` | 500,000 | the rows of an answer sent as one body: `json`, `geojson`, a chart, and the answer of `interpolate`, `summarize` and the listing of `stations`; also the rows a `filter` or `first` of `values` holds |
 | `stream_rows` | `WD_RESTAPI_MAX_STREAM_ROWS` | 10,000,000 | the rows of a streamed answer, `format=ndjson` and `format=csv` of `stations` and `values`; what a `filter` or `first` of `values` reads, where it is the larger of this and `rows` |
 | `groups` | `WD_RESTAPI_MAX_GROUPS` | 50,000 | the groups of an answer of [`statistics`](#statistics) |
 | `series` | none (100) | 100 | the series (stations times parameters) of a `statistics` request, which an answer lists |
@@ -2307,10 +2307,12 @@ stay bounded: the waiters are limited so that the pool of 40 keeps 8 for the oth
 
 The limits above bound one request, and the cap the requests, but not what they hold together: the server builds an
 answer in memory, **about 1 KB a row** for `json`, `geojson`, `ndjson` and the answers of `interpolate` and `summarize`
-(five times the 200 bytes of a row of the JSON body) and a quarter of that for `csv`, so a dozen answers of 100,000
-rows at once are 1.2 GB and a dozen of the 500,000 rows of the former default were 3 GB, a 4 GB host's memory. The
-server keeps a **budget of rows in flight**, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` (`restapi_max_rows_in_flight`), 400,000 by
-default, `0` for none: the rows the answers being built hold, over every request.
+(five times the 200 bytes of a row of the JSON body) and a quarter of that for `csv`, so the largest answer of the
+default limit, 500,000 rows, takes about 0.5 GB while it is built. Twelve of them at once, which took 3.4 GB before the
+budget (a 4 GB host's memory), now peak at **2.2 GB**: they are built one after the other, and the process keeps part
+of what each gave back. The server keeps a **budget of rows in flight**, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT`
+(`restapi_max_rows_in_flight`), 500,000 by default (as many as one answer may have: the largest answer fits an idle
+server and holds it alone), `0` for none: the rows the answers being built hold, over every request.
 
 - **What a request holds** is counted from the estimate of its rows (see [Limits](#limits)), before anything is
   downloaded: all the rows of an answer sent as one body (`values` as `json`, `geojson` or `compact`, the MCP tools,
@@ -2340,11 +2342,12 @@ default, `0` for none: the rows the answers being built hold, over every request
   budget, and a proxy in front of it a limit on the time a response may take to be read.
 
 Size it to the memory the answers may have, at 1 KB a row: `restapi_max_rows_in_flight` is the rows, the cap
-`restapi_max_concurrent` how many answers share them, `restapi_max_rows` the most one of them may have. The defaults
-(400,000 rows, 20 requests, 100,000 rows) are for a host of 4 GB: the answers hold 0.4 GB at their peak, the requests
-at work on their station files (about 35 MB each) 0.7 GB more, 1.1 GB where those that waited are admitted too, and the allocator keeps part of it after large
-answers. How to size the settings for another host, and what was
-measured, is in [Run your own](../web-app/run-your-own.md#sizing-the-backend).
+`restapi_max_concurrent` how many requests work at once, `restapi_max_rows` the most one answer may have. The defaults
+(500,000 rows in flight, 20 requests, 500,000 rows an answer) need a backend of about **2.5 GB**: the answers hold
+0.5 GB at their peak, the requests at work hold their station files (about 35 MB each) 0.7 GB, 1.1 GB where those that
+waited are admitted too, and the allocator keeps part of it after large answers. A smaller host lowers `rows` and the
+budget; values for a host of 2 GB are in [Run your own](../web-app/run-your-own.md#sizing-the-backend), with what was
+measured.
 
 ### Allowed hosts
 

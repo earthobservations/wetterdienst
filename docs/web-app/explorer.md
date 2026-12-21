@@ -49,9 +49,9 @@ The Explorer asks the REST API, so a request it makes is held to the [limits](..
 meets them in three ways:
 
 - **It starts a range that fits.** A selection of stations whose whole record is more than 90 % of what the server
-  sends as one answer (100,000 rows by default) starts with the newest window that fits in the date range: at most
+  sends as one answer (500,000 rows by default) starts with the newest window that fits in the date range: at most
   that 90 %, rounded down to whole days, months or years. A note under the date fields says so ("Default range: the newest data
-  (2 months, about 90,000 rows) ..."). **Clear date range** empties the range and keeps it empty (`range=all` in
+  (8 months, about 440,000 rows) ..."). **Clear date range** empties the range and keeps it empty (`range=all` in
   the link), to ask for everything. Dates you type, apply or share in a link are never replaced, as long as the selection stays within one
   dataset (another dataset starts over). For the values of stations, a range that is required (1, 5 and 10 minute
   data) starts with the newest window of at most 100,000 values, which its form accepts, where one day of it fits
