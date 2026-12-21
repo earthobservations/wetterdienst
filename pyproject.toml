@@ -452,9 +452,27 @@ lock = "uv lock"
 python-version = "3.11"
 
 [tool.ty.rules]
-import-not-found = "warn"
+# every extra is installed where this runs (CI: `uv sync --all-extras`), so an import that is not found is a mistake
+import-not-found = "error"
 # an ignore comment that silences nothing is a fix that forgot to take it out
 unused-ignore-comment = "error"
+# rules ty leaves off by default and the code satisfies (GH-4937); a new finding is a defect to look at, not noise.
+# Left off on purpose: `missing-override-decorator` and `missing-type-argument` (to do each on its own), and the
+# `unsound-*`, `truthiness-test-of-none-union`, `redundant-condition-strict` and `disjoint-cast` rules, which report
+# what the code does knowingly
+blanket-ignore-comment = "error"
+division-by-zero = "error"
+dynamic-function-decorator-return = "error"
+invalid-legacy-positional-parameter = "error"
+mismatched-enum-name = "error"
+mismatched-namedtuple-name = "error"
+mismatched-sentinel-name = "error"
+missing-direct-dependency = "error"
+non-exhaustive-match = "error"
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+possibly-unresolved-reference = "error"
+unsupported-dynamic-base = "error"
 
 [tool.ty.analysis]
 allowed-unresolved-imports = ["lxml.*", "tabula", "tabula.*"]

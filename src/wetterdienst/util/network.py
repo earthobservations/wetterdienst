@@ -651,8 +651,9 @@ def _too_large(limit: int) -> DownloadRefusedError:
 @contextlib.asynccontextmanager
 async def _within_time(seconds: float) -> AsyncGenerator[None]:
     """Hold what runs inside to ``seconds`` in all, and say that it was this and not a timeout of the client."""
+    scope = asyncio.timeout(seconds)
     try:
-        async with asyncio.timeout(seconds) as scope:
+        async with scope:
             yield
     except TimeoutError:
         # the timeouts of the client (a silence on the socket) are `TimeoutError`s too, and are not this
@@ -2119,7 +2120,8 @@ def _held_in_view(filesystem: object, url: str) -> Literal[False] | tuple[dict[s
 
 
 #: The `json` fsspec writes its metadata with: the standard one, or `ujson` where that is installed
-_fsspec_json = _fsspec_cache_metadata.json
+# fsspec binds `json` outside `TYPE_CHECKING`, so that a checker cannot see it
+_fsspec_json = _fsspec_cache_metadata.json  # ty: ignore[possibly-missing-attribute]
 
 
 #: What reading a metadata file that is empty, cut short or not what fsspec writes raises: the decoder's `ValueError`

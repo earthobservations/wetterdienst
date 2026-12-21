@@ -499,7 +499,8 @@ def _decode_station_ids(content: bytes) -> list[str]:
     import pdbufr  # noqa: PLC0415
 
     with bufr_file(content) as path:
-        df = pdbufr.read_bufr(path, columns=["shortStationName"])
+        # pdbufr leaves `read_bufr` out of its namespace where its reader cannot import (the ignore below)
+        df = pdbufr.read_bufr(path, columns=["shortStationName"])  # ty: ignore[possibly-missing-attribute]
     if df.empty or "shortStationName" not in df.columns:
         return []
     ids = pl.from_pandas(df).get_column("shortStationName").cast(pl.String).str.strip_chars()
@@ -1046,7 +1047,8 @@ class DwdRoadValues(TimeseriesValues[DatasetModel]):
             # and every data key rather than the fourteen: flat, a read that names its columns
             # returns the first rank of each and drops the rest, which is the sensor thrown away
             # before anything can choose between them
-            df = pdbufr.read_bufr(path, "data", flat=True)
+            # as above: `pdbufr.read_bufr` is there where its reader imports, which a checker cannot know
+            df = pdbufr.read_bufr(path, "data", flat=True)  # ty: ignore[possibly-missing-attribute]
         ranked = _columns_by_rank(df.columns, {*TIME_COLUMNS, "shortStationName", QUALITY_FLAG, *parameter_names})
         # a file whose messages decode to no subsets comes back with no columns at all, and one
         # that decodes to subsets carrying no station is as unreadable. Either is nothing to

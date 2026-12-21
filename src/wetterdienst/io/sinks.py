@@ -699,7 +699,9 @@ def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString
     scheme = "https" if protocol.endswith("s") else "http"
     netloc = f"[{connspec.host}]" if ":" in (connspec.host or "") else connspec.host
 
-    # Set up the connection.
+    # Set up the connection: the class of a point (InfluxDB 1 takes a dict instead) and how the points are written,
+    # each where its client is made
+    point_class: Any = None
     if version == 1:
         influxdb = import_optional("influxdb", "Writing to InfluxDB 1", extra="influxdb")
 
@@ -717,22 +719,34 @@ def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString
             verify_ssl=True,
         )
         client_v1.create_database(database)
+
+        def write(points: list[Any]) -> None:
+            client_v1.write_points(
+                points=points,
+                batch_size=50000,
+            )
+
     elif version == 2:
         influxdb_client = import_optional("influxdb_client", "Writing to InfluxDB 2", extra="influxdb")
         write_api_module = import_optional(
             "influxdb_client.client.write_api", "Writing to InfluxDB 2", extra="influxdb"
         )
-        PointV2 = influxdb_client.Point  # noqa: N806
+        point_class = influxdb_client.Point
 
         url = f"{scheme}://{netloc}:{connspec.port or 8086}"
         client_v2 = influxdb_client.InfluxDBClient(url=url, org=connspec.username or "", token=connspec.password or "")
         write_api = client_v2.write_api(write_options=write_api_module.SYNCHRONOUS)
+
+        def write(points: list[Any]) -> None:
+            write_api.write(bucket=database, record=points)
+            write_api.close()
+
     elif version == 3:
         influxdb_client_3 = import_optional("influxdb_client_3", "Writing to InfluxDB 3", extra="influxdb")
         write_api_module = import_optional(
             "influxdb_client_3.write_client.client.write_api", "Writing to InfluxDB 3", extra="influxdb"
         )
-        PointV3 = influxdb_client_3.Point  # noqa: N806
+        point_class = influxdb_client_3.Point
 
         write_options = influxdb_client_3.WriteOptions(write_type=write_api_module.WriteType.synchronous)
         wco = influxdb_client_3.write_client_options(WriteOptions=write_options)
@@ -747,6 +761,9 @@ def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString
             write_client_options=wco,
             database=database,
         )
+
+        def write(points: list[Any]) -> None:
+            client_v3.write(record=points)
 
     points = []
     for record in result.df.iter_rows(named=True):
@@ -776,7 +793,7 @@ def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString
         }
         if not fields:
             continue
-        if version == 1:
+        if point_class is None:
             if parameter:
                 tags["parameter"] = parameter
                 if quality_flags:
@@ -787,9 +804,9 @@ def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString
                 "tags": tags,
                 "fields": fields,
             }
-        elif version == 2:
+        else:
             point = (
-                PointV2(tablename)
+                point_class(tablename)
                 .time(time)
                 .tag("station_id", tags["station_id"])
                 .tag("resolution", tags["resolution"])
@@ -802,34 +819,11 @@ def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString
                     point = point.field("quality_flags", quality_flags)
             for field, value in fields.items():
                 point = point.field(field, value)
-        elif version == 3:
-            point = (
-                PointV3(tablename)
-                .time(time)
-                .tag("station_id", tags["station_id"])
-                .tag("resolution", tags["resolution"])
-                .tag("dataset", tags["dataset"])
-            )
-            if parameter:
-                point = point.tag("parameter", parameter)
-                if quality_flags:
-                    point = point.field("quality_flags", quality_flags)
-            for field, value in fields.items():
-                point = point.field(field, value)
 
         points.append(point)
 
     # Write to InfluxDB.
-    if version == 1:
-        client_v1.write_points(
-            points=points,
-            batch_size=50000,
-        )
-    elif version == 2:
-        write_api.write(bucket=database, record=points)
-        write_api.close()
-    elif version == 3:
-        client_v3.write(record=points)
+    write(points)
 
     log.info("Writing to InfluxDB finished")
 

@@ -920,6 +920,8 @@ class DwdObservationRequest(TimeseriesRequest):
                 return dt.timedelta(days=366 * 8)
             case Resolution.ANNUAL:
                 return dt.timedelta(days=366 * 6)
+            case _:
+                pass  # every other resolution is the base's
         return super()._recent_span_of(dataset)
 
     def _now_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:
@@ -941,6 +943,8 @@ class DwdObservationRequest(TimeseriesRequest):
                 return dt.timedelta(days=5)
             case Resolution.MINUTE_10:
                 return dt.timedelta(days=4)
+            case _:
+                pass  # every other resolution is the base's
         return super()._now_span_of(dataset)
 
     @property

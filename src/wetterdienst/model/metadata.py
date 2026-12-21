@@ -2052,16 +2052,17 @@ def _parse_parameters(
     for parameter in entries:
         try:
             parameter_search = ParameterSearch.parse(parameter)
-            found = metadata.search_parameter(parameter_search)
+            try:
+                found = metadata.search_parameter(parameter_search)
+            except KeyError as e:
+                unknown[len(problems)] = parameter_search
+                problems.append(f"{parameter_search.concat()} not found in {metadata.name}: {e.args[0]}")
+                continue
         except ValueError as e:
             # malformed, e.g. a trailing separator
             form = _form_of_bare_resolution(parameter, metadata, listed=not bare_listed)
             bare_listed = bare_listed or bool(form)
             problems.append(f"{parameter!r} could not be parsed as a parameter: {e.args[0]}{form}")
-            continue
-        except KeyError as e:
-            unknown[len(problems)] = parameter_search
-            problems.append(f"{parameter_search.concat()} not found in {metadata.name}: {e.args[0]}")
             continue
         for parameter_found in found:
             # requests commonly overlap e.g. a dataset and one of its parameters, which would
