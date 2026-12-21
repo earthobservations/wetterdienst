@@ -20,8 +20,9 @@ The request id, the host check, the cap on requests served at once, the request 
   served meanwhile, but no more of them wait than the cap lets work: one more is refused the same way.
 - **The rows budget** (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`, 400,000 by default, 0 for none) is what the answers being built
   hold together, over every request (`ui.row_budget`): the middleware gives each request under `/api` a ticket for it,
-  which the limit checks of `values`, `statistics`, `interpolate` and `summarize` reserve their rows from, and takes
-  back what the request holds when its task is done, however it ended. A request that does not fit waits, for the
+  which the limit checks of `values`, `statistics`, `interpolate`, `summarize` and a `stations` listing reserve their
+  rows from, and takes back what the request holds when its task is done, however it ended. A request that does not
+  fit waits, for the
   rows of the others to be sent, and is refused as the cap refuses (a 503 `server-busy` with `Retry-After`) when
   that takes half of its timeout; it waits no longer than its work lasts: the timeout, and a client that left (which the
   middleware listens for while a request waits), end the wait.

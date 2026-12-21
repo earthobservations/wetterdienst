@@ -2372,7 +2372,8 @@ def _rows_held(
     `first` rows of every series of the request (`first` is given only where that is a bound: a `sort` that ends in
     ties keeps more, see the call). The limit and `max_rows` hold where the choice is made for each station
     (`per_station`: `station_id` is among the groups of `by`): where it is not (`by=year`, `by=none`) a station's
-    rows are not cut to them, and the answer may keep as many rows as it reads.
+    rows are not cut to them: the reservation is then all that is read, which is more than the reader holds (it chooses
+    again as the held cells pass the limit, so about twice the limit), kept for the simple bound.
     """
     if not one_body:
         return estimate_largest_station_rows(stations, held=True)

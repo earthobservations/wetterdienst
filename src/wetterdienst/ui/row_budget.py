@@ -215,7 +215,9 @@ class RowBudget:
 
 def _busy(rows: int, total: int, *, waited: float | None = None, waiting: int | None = None) -> ProblemError:
     """Give the 503 of a request the others leave no room for: the problem of the cap, with `Retry-After`."""
-    if waiting is not None:
+    if waiting == 0:
+        why = "this server lets no request wait for them at its cap of requests, and the rows are held"
+    elif waiting is not None:
         why = f"{waiting} requests are waiting for them already"
     else:
         why = f"it waited {waited or 0.0:.1f} seconds for them"

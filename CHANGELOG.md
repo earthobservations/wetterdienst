@@ -25,8 +25,9 @@ Types of changes:
   together allowed a dozen answers at their largest at once (about 3 GB). A request that would
   pass it waits for the others to be sent, and one that waits half of its timeout is a 503
   `server-busy` with `Retry-After`, as one past the cap is; one larger than the whole budget is
-  served alone. An answer of up to 10,000 rows, a streamed listing, `/health` and the other routes do
-  not wait, nor does a request that waits count against the cap meanwhile. `GET /api/version`
+  served alone. An answer of up to 10,000 rows, a streamed listing, `/health` and the other
+  routes do not wait (a listing of stations as one body is counted by twice its rows), nor does
+  a request that waits count against the cap meanwhile. `GET /api/version`
   reports `limits.max_rows_in_flight`. A listing of stations is held to five times the rows
   of an answer of readings, so that the 133,000 stations of `noaa/ghcn` still answer as JSON
   (GH-4899)

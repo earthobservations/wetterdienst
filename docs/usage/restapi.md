@@ -2298,7 +2298,9 @@ that are not counted. Set it to what the host can take, and put a rate limit in 
 protection against a client that sends requests faster than they are answered, it only keeps them from piling up.
 
 A request that waits for the rows budget (below) is not counted while it waits, so that small requests are served
-meanwhile, but no more of them wait than the cap lets work: one more is a 503 `server-busy` at once.
+meanwhile, but no more of them wait than the cap lets work: one more is a 503 `server-busy` at once. When the rows
+come free, those that waited work beside the others, so for a moment up to twice the cap are worked on (the threads
+stay bounded: the waiters are limited so that the pool of 40 keeps 8 for the others).
 
 ### Rows in flight
 
@@ -2496,7 +2498,7 @@ are these, and a kind keeps its status:
 | `urn:wetterdienst:problem:credential-rejected` | 501 | The provider rejected the credential of the server. |
 | `urn:wetterdienst:problem:not-configured` | 501 | The server is not configured to serve the request. |
 | `urn:wetterdienst:problem:upstream-failed` | 502 | The data provider failed or sent an answer the server cannot read. The request was valid; retry it. |
-| `urn:wetterdienst:problem:server-busy` | 503 | The server is working on as many requests as it allows at once (`WD_RESTAPI_MAX_CONCURRENT`), or the answers it is building hold as many rows as it allows (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) and this request waited for them in vain. The request was not started; retry it after `Retry-After`. |
+| `urn:wetterdienst:problem:server-busy` | 503 | The server is working on as many requests as it allows at once (`WD_RESTAPI_MAX_CONCURRENT`), or the answers it is building hold as many rows as it allows (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) and there was no room for this request in time. The request was not started; retry it after `Retry-After`. |
 | `urn:wetterdienst:problem:not-ready` | 503 | The server is running but cannot serve data: its settings are invalid, or neither its cache directory nor the temporary directory can be written to. Only `GET /ready` answers it; the server still answers `/health`. `checks` names what failed. |
 | `urn:wetterdienst:problem:upstream-unreachable` | 503 | The server could not reach the data provider (no connection). The request was valid; retry it. |
 | `urn:wetterdienst:problem:upstream-quota-exhausted` | 503 | The data provider refused the request because the quota or the rate limit of the key this server uses is used up for now. The key is accepted and the request was valid; retry it after `Retry-After`. |

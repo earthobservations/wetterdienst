@@ -1044,3 +1044,40 @@ def test_values_gives_the_limit_check_the_bounds_of_the_rows_it_keeps(
     )
 
     assert (seen["first"], seen["per_station"]) == (first, per_station)
+
+
+def test_a_listing_of_stations_as_one_body_reserves_twice_its_rows_and_a_stream_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Eight thousand stations as JSON are 16,000 rows of the budget; as ndjson they are not held."""
+    from dataclasses import replace  # noqa: PLC0415
+
+    from fastapi.testclient import TestClient  # noqa: PLC0415
+
+    from tests.ui.test_operations import _selection_of, _values_result_of_shape  # noqa: PLC0415
+
+    stations = replace(_values_result_of_shape("long").stations, df=_selection_of(8_000))
+    monkeypatch.setattr(restapi, "get_stations", lambda **_kwargs: stations)
+    reserved: list[int] = []
+    monkeypatch.setattr(restapi, "hold_rows", lambda rows, _limits: reserved.append(rows))
+    client = TestClient(restapi.app, raise_server_exceptions=False)
+    query = {**_OBSERVATION, "all": "true"}
+
+    assert client.get("/api/v1/stations", params=query).status_code == 200
+    assert reserved == [16_000]
+    reserved.clear()
+    assert client.get("/api/v1/stations", params={**query, "format": "ndjson"}).status_code == 200
+    assert reserved == []
+
+
+def test_a_server_that_lets_no_request_wait_says_so() -> None:
+    """From a cap of 32 up no request waits: the 503 does not count the waiting ones, there are none."""
+    budget = RowBudget()
+    holder = _ticket(budget)
+    holder.reserve(_BIG, _limits(max_concurrent=32))
+
+    with pytest.raises(ProblemError) as refused:
+        _ticket(budget).reserve(_BIG, _limits(max_concurrent=32))
+
+    assert refused.value.status_code == 503
+    assert "lets no request wait" in refused.value.detail
