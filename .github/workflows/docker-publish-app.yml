@@ -24,7 +24,8 @@ on:
       - 'CHANGELOG_APP.md'
       - '.github/workflows/docker-publish-app.yml'
 
-  # Allow job to be triggered manually.
+  # Allow job to be triggered manually: a build test of the ref it is started on. It never publishes,
+  # whatever the ref: only a tag push does (`github.event_name == 'push'` on the jobs below).
   workflow_dispatch:
 
 permissions: { }
@@ -39,6 +40,10 @@ env:
   IMAGE_NAME_APP: "${{ github.repository }}-app"
 
 jobs:
+  # Builds the image and starts it, for every event: a pull request, and a manual run on a branch or a tag, where it is the
+  # whole run. The shared BuildKit cache of the Actions cache is read and written on branches and pull requests only, never
+  # on a tag: a job on `main` can write to it, and a release image must not be built from layers another job wrote (the
+  # wheel build of `release.yml` uses no cache either, GH-4905). `github.ref` is the tag also for a manual run on a tag.
   build_and_test_app:
     runs-on: ubuntu-latest
     # a backstop under the 6h default: nothing here should take half an hour, and a job that hangs
@@ -69,8 +74,9 @@ jobs:
           target: prod
           load: true
           tags: wd-app:test
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          no-cache: ${{ startsWith(github.ref, 'refs/tags/') }}
+          cache-from: ${{ !startsWith(github.ref, 'refs/tags/') && 'type=gha' || '' }}
+          cache-to: ${{ !startsWith(github.ref, 'refs/tags/') && 'type=gha,mode=max' || '' }}
 
       # A build proves the image assembles, not that it boots. A missing runtime file, a bad CMD or
       # a server that exits on start all produce an image that builds green and serves nothing, and
@@ -161,13 +167,13 @@ jobs:
         run: docker rm -f wd-app || true
 
   # Computes the version/tags/labels once, shared by the per-platform build jobs
-  # and the final manifest-merge job. Skipped on pull requests along with both of them, so it
+  # and the final manifest-merge job. Runs on a tag push only, like the jobs that publish, so it
   # does not burn a runner computing tags no remaining job reads.
   docker_meta:
     needs: build_and_test_app
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: ${{ github.event_name != 'pull_request' && ! startsWith(github.actor, 'dependabot') }}
+    if: ${{ github.event_name == 'push' && ! startsWith(github.actor, 'dependabot') }}
     outputs:
       tags: ${{ steps.meta.outputs.tags }}
       labels: ${{ steps.meta.outputs.labels }}
@@ -183,10 +189,12 @@ jobs:
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
+          # a push is a push of an `app-v*.*.*` tag (`on.push.tags`); anything else is a mistake, not a build to name `latest`
           if [[ "$REF_NAME" =~ ^app-v(.+)$ ]]; then
             echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
           else
-            echo "version=latest" >> "$GITHUB_OUTPUT"
+            echo "::error::'${REF_NAME}' is not an app release tag (app-vX.Y.Z)"
+            exit 1
           fi
 
       - name: Docker meta
@@ -195,6 +203,10 @@ jobs:
         with:
           images: |
             ghcr.io/${{ env.IMAGE_NAME_APP }}
+          # `latest` follows the newest stable release: `auto` adds it for a tag that is a release version
+          # and not for a pre-release, which is what the action did before this line said so
+          flavor: |
+            latest=auto
           tags: |
             type=semver,pattern={{version}},value=v${{ steps.version.outputs.version }}
             type=semver,pattern={{major}}.{{minor}},value=v${{ steps.version.outputs.version }}
@@ -208,10 +220,10 @@ jobs:
           echo "Labels:    ${LABELS}"
 
   # Builds each platform natively on its own runner (no QEMU emulation) and pushes an untagged,
-  # digest-addressed image. Not on pull requests: those are checked by build_and_test_app
-  # above, which builds the same target without pushing. Every other event does run this --
-  # a workflow_dispatch from a branch included, though that one cannot get as far as deploying,
-  # since no tag is computed for it and the merge job fails on the empty tag list.
+  # digest-addressed image. On a tag push only: a pull request and a manual run are checked by
+  # build_and_test_app above, which builds the same target without pushing. A manual run on an old
+  # release tag would otherwise push, tag, sign and deploy that release again (GH-4905); it reaches
+  # this job only through `docker_meta`, which has the same condition.
   # linux/arm64 under QEMU
   # emulation on an amd64 runner took ~17 minutes (mostly `pnpm run build`,
   # which is CPU-bound and emulates very poorly); native arm64 runners
@@ -219,7 +231,7 @@ jobs:
   # build at native speed instead.
   docker_app_build:
     needs: docker_meta
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.event_name == 'push' }}
     strategy:
       fail-fast: false
       matrix:
@@ -267,8 +279,9 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           labels: ${{ needs.docker_meta.outputs.labels }}
           outputs: type=image,name=ghcr.io/${{ env.IMAGE_NAME_APP }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=app-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=app-${{ matrix.arch }}
+          # a release image is built from nothing but the pinned base images and the lock files: no layer from the
+          # shared build cache (see `build_and_test_app`). This job runs on a tag push only, so it never reads or writes it
+          no-cache: true
           # BuildKit attaches a SLSA provenance and an SBOM to the digest as extra manifests of an image
           # index (platform unknown/unknown), which the merge job below carries into the manifest list.
           # The SBOM generator is pinned by tag and digest like the base images; Dependabot does not read
@@ -292,12 +305,13 @@ jobs:
           retention-days: 1
 
   # Combines the per-platform digests into a single multi-arch manifest under
-  # the real tags; the attest and deploy jobs follow it. Not on pull requests: the deploy job calls the
-  # Coolify deploy hook, which redeploys the live site, and a proposed change must not do that. The
-  # backend workflow guards its publish jobs the same way.
+  # the real tags; the attest and deploy jobs follow it. On a tag push only: the deploy job calls the
+  # Coolify deploy hook, which redeploys the live site, and neither a proposed change nor a manual run may do that.
+  # The backend workflow guards its publish jobs the same way. A job whose needed job is skipped is skipped too; the
+  # condition is repeated on each job that publishes, so that none of them is one edit away from running on a manual run.
   docker_app_merge:
     needs: [ docker_meta, docker_app_build ]
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -362,11 +376,12 @@ jobs:
   # through Sigstore, and stores it in the GitHub attestations API and next to the image in the registry
   # (`gh attestation verify`). It has the tokens that sign and push and runs no code of the project. The
   # merge job has neither `id-token` nor `attestations`, and the secrets of the deploy hook are in the
-  # `docker_app_deploy` job, which has no token at all. The two do not wait for each other, so a failed
-  # deploy does not skip the attestation and the reverse. The per-platform provenance and SBOM that
-  # BuildKit made in the build jobs are unsigned records in the registry.
+  # `docker_app_deploy` job, which has no token at all. The deploy job waits for this one: a release that cannot
+  # be attested does not go live (`.github/RELEASE_STRATEGY.md`, "Deployment"). The per-platform provenance and
+  # SBOM that BuildKit made in the build jobs are unsigned records in the registry.
   docker_app_attest:
     needs: docker_app_merge
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -392,9 +407,14 @@ jobs:
           create-storage-record: false
 
   # Holds the Coolify secrets and nothing else: no checkout, no registry login, no token. It waits for the
-  # manifest list only, so the deploy hook and the attestation are independent of each other.
+  # attestation (which waits for the manifest list): the live site runs an image whose provenance is signed. When
+  # the attestation fails for a reason that is not the image's (Sigstore or the attestations API down), this job is
+  # skipped and the release is not deployed: run the failed job again (`gh run rerun <id> --failed`), which runs
+  # this one after it. A tag push only: the environment `production` accepts a dispatch on a release tag, so the
+  # condition here is what stops a manual run on an old release from deploying it.
   docker_app_deploy:
-    needs: docker_app_merge
+    needs: [ docker_app_merge, docker_app_attest ]
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # see `deploy` in docker-publish.yml: the same environment, the same tag patterns (GH-3344)

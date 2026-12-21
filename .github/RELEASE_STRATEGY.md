@@ -36,6 +36,7 @@ This repository uses a **monorepo structure** with separate release workflows fo
 - **Tags**: 
   - `0.117.0` (specific version)
   - `0.117` (major.minor)
+  - `latest` (a stable release; `flavor: latest=auto` of the workflow, no tag for a pre-release)
 
 ### App Image
 - **Triggered by**: `app-v*.*.*` tags
@@ -43,6 +44,7 @@ This repository uses a **monorepo structure** with separate release workflows fo
 - **Example**: Tag `app-v0.28.0` creates Docker tags:
   - `0.28.0` (specific version - without "app-" prefix)
   - `0.28` (major.minor)
+  - `latest` (a stable release, as for the backend)
 
 **Key point**: Backend releases only build backend images, app releases only build app images.
 
@@ -57,7 +59,7 @@ this repository does not hold as files (GH-3344):
 | Tag ruleset on `refs/tags/v*` and `refs/tags/app-v*` | creating, updating and deleting are restricted to the bypass team of the `default` branch ruleset | a tag by anyone with write access, and a tag moved to another commit |
 | Environment `pypi` | deployment tag pattern `v*` | the `publish` job of `release.yml` (the only job with `id-token: write`) running from a branch or an `app-v*` tag |
 | PyPI trusted publisher | bound to the environment `pypi` | a workflow run that does not name that environment publishing to PyPI |
-| Environment `production` | deployment tag patterns `v*` and `app-v*`, holding `COOLIFY_API_TOKEN`, `COOLIFY_BACKEND_UUID` and `COOLIFY_APP_UUID` | the two `deploy` jobs of `docker-publish*.yml` running from a branch, and a workflow that does not name the environment reading the Coolify secrets |
+| Environment `production` | deployment tag patterns `v*` and `app-v*`, holding `COOLIFY_API_TOKEN`, `COOLIFY_BACKEND_UUID` and `COOLIFY_APP_UUID` | the two `deploy` jobs of `docker-publish*.yml` running from a branch, and a workflow that does not name the environment reading the Coolify secrets. A manual run on a release tag passes the pattern; what stops it is the `if: github.event_name == 'push'` of every job that publishes (see "Deployment") |
 
 `gh release create vX.Y.Z --target <sha>` creates the tag under the account that runs it, so that account
 has to be in the bypass team. Neither release workflow creates a tag: `app-release.yml` only uploads a
@@ -319,9 +321,10 @@ The files the release commit of the last 0.x release touched, plus the 1.0 ones.
   and `:1.0` exist (the workflow's tags are `{{version}}` and `{{major}}.{{minor}}`; there is no `:1`) and
   `docker run --rm ghcr.io/earthobservations/wetterdienst:1.0.0 wetterdienst --version` prints 1.0.0.
   `docs/usage/docker.md` and `README.md` pull the image without a tag: check that `:latest` points to the same digest
-  as `:1.0.0` (`docker buildx imagetools inspect`); `latest` is not in the workflow's tag list and comes from the
-  default of `docker/metadata-action`, which this checklist could not verify.
-- [ ] The image is attested: the `attest` job of the run is green, `gh attestation verify
+  as `:1.0.0` (`docker buildx imagetools inspect`); `latest` is not in the workflow's tag list, the workflow sets
+  `flavor: latest=auto`, which `docker/metadata-action` turns into `latest` for a release version that is no
+  pre-release (it did so before the line was written: `latest` was `0.206.0` on 2026-12-21).
+- [ ] The image is attested (the `deploy` job waited for it): the `attest` job of the run is green, `gh attestation verify
   oci://ghcr.io/earthobservations/wetterdienst:1.0.0 --repo earthobservations/wetterdienst` succeeds, and
   `docker buildx imagetools inspect ghcr.io/earthobservations/wetterdienst:1.0.0 --format '{{json .SBOM}}'` prints
   an SBOM. Then start `docker-cleanup.yml` by hand (a dry run) before the next midnight run and read
@@ -410,6 +413,28 @@ release tag does. The `deploy` job of `docker-publish.yml` (backend, `v*`) and t
 `production` that holds the Coolify secrets and accepts only those tag patterns (see "Who can release"). So the
 app is deployed by pushing its tag, and a backend and an app released as a pair are deployed by their two tags. The
 app's container health check asks `/robots.txt`, not `/` (see `docs/web-app/run-your-own.md`).
+
+What a run of the image workflows does depends on its event (`.github/workflows/README.md`, "Docker images", has the
+table): only the **push of a release tag** builds the two platforms, pushes, tags, signs and deploys. A pull request,
+and a manual run (`workflow_dispatch`) on a branch or on a tag, only build and smoke-test the image, so a manual run on
+an old release cannot republish it, move `latest` back to it or redeploy it (GH-4905). The condition is in the workflow
+file of the tag the run is on: a manual run on a tag cut before that change still runs the older file, which has no
+such condition. The release builds use no shared build cache (`no-cache`), as the wheel build does not.
+
+**The `deploy` job waits for the attestation.** The live site runs an image whose provenance is signed, or none. The
+price is that a failure of the attestation holds the release back for any reason, one that has nothing to do with the
+image included (Sigstore or the GitHub attestations API down, a token that could not be minted): the images are pushed
+and tagged by then, `deploy` is skipped, and the site keeps running the previous release. Run the failed job again, which
+runs `deploy` after it:
+
+```bash
+gh run list --workflow docker-publish.yml --limit 3     # or docker-publish-app.yml; take the run of the tag
+gh run rerun <run id> --failed
+```
+
+Re-running the failed jobs re-uses the images already pushed (the `attest` job reads the digest the `merge` job
+recorded), so nothing is built again. There is no switch to deploy without the attestation: if it cannot be made and
+the release has to go live, the way out is to deploy by hand in Coolify, and that image is then unattested.
 
 ## Why Monorepo?
 
