@@ -63,10 +63,10 @@ def _value_in_the_answer(api: type[TimeseriesRequest], dataset: DatasetModel, pa
     values = object.__new__(values_class)
     # soft: 21.5 is no plausible value of every parameter (a relative humidity of 2150 %), and the test is about units
     options = Options(plausibility="soft")
-    values._sr = SimpleNamespace(options=options, start=None, end=None)  # ty: ignore[invalid-assignment]  # noqa: SLF001
-    values._unit_converter = UnitConverter()  # noqa: SLF001
-    values._unit_converter.update_targets(options.unit_targets)  # noqa: SLF001
-    values._data_updated = []  # noqa: SLF001
+    values._sr = SimpleNamespace(options=options, start=None, end=None)  # ty: ignore[invalid-assignment]
+    values._unit_converter = UnitConverter()
+    values._unit_converter.update_targets(options.unit_targets)
+    values._data_updated = []
     frame = pl.DataFrame(
         {
             "parameter": [parameter.name_original],
@@ -74,8 +74,8 @@ def _value_in_the_answer(api: type[TimeseriesRequest], dataset: DatasetModel, pa
             "value": [_SAMPLE],
         },
     )
-    values._collect_station_parameter_or_dataset = lambda station_id, parameter_or_dataset: frame  # noqa: ARG005, SLF001
-    answer = values._process_dataset("1", dataset, [parameter])  # noqa: SLF001
+    values._collect_station_parameter_or_dataset = lambda station_id, parameter_or_dataset: frame  # noqa: ARG005
+    answer = values._process_dataset("1", dataset, [parameter])
     return answer["value"][0]
 
 

@@ -321,7 +321,7 @@ dev = [
     "pytest-xdist>=3.8",
     "pyyaml>=6",
     # formatting and linting
-    "ruff>=0.16.0",
+    "ruff>=0.17.8",
     "poethepoet>=0.48.0",
     "zizmor>=1.28.0",
     "deptry>=0.25.1",

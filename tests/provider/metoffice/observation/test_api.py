@@ -875,7 +875,7 @@ def test_metoffice_values_raise_credential_rejected_error_for_a_refused_token(
     )
     values = object.__new__(api.MetOfficeObservationValues)
     with pytest.raises(CredentialRejectedError, match=f"HTTP {status}"):
-        values._download("https://dap.ceda.ac.uk/badc/x.csv", Settings(cache_disable=True), "token")  # noqa: SLF001
+        values._download("https://dap.ceda.ac.uk/badc/x.csv", Settings(cache_disable=True), "token")
 
 
 @pytest.mark.parametrize("status", [401, 403])
@@ -1025,7 +1025,7 @@ def test_metoffice_debug_line_of_a_missing_file_names_the_url_without_its_query(
     )
     values = object.__new__(api.MetOfficeObservationValues)
     with caplog.at_level("DEBUG", logger="wetterdienst"):
-        assert values._download(f"{url}?download=1&sig=SECRET", Settings(cache_disable=True), None) is None  # noqa: SLF001
+        assert values._download(f"{url}?download=1&sig=SECRET", Settings(cache_disable=True), None) is None
 
     (message,) = [record.getMessage() for record in caplog.records if "No MetOffice file" in record.getMessage()]
     assert message.startswith(f"No MetOffice file {url}: ")
