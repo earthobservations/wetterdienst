@@ -3,7 +3,7 @@ import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearNuxtData } from '#imports'
-import { forgetQueryCaches, SUGGESTION_RETRY_MS, useQueryCatalog } from '~/composables/useQueryCatalog'
+import { CATALOG_REQUESTS_AT_ONCE, forgetQueryCaches, SUGGESTION_RETRY_MS, useQueryCatalog } from '~/composables/useQueryCatalog'
 import { coverageAnswer, glossaryAnswer } from '../fixtures/coverage'
 import { providersAnswer } from '../fixtures/providers'
 
@@ -18,12 +18,25 @@ const COVERAGE = coverageAnswer({ daily: { description: null, datasets: { climat
 /** What the endpoints answer: `path|provider` listed here fails, the rest answer */
 const failing = new Set<string>()
 const asked: { path: string, provider: string | undefined }[] = []
+/** A gate the coverage and list endpoints wait at, and how many requests are inside it and were at most: for the test of how many are asked at once (GH-4938) */
+let gate: Promise<void> | null = null
+let inside = 0
+let mostInside = 0
 for (const path of ['providers', 'coverage', 'glossary', 'stations']) {
-  registerEndpoint(`/api/${path}`, (event) => {
+  registerEndpoint(`/api/${path}`, async (event) => {
     const query = getQuery(event) as Record<string, string>
     if (path === 'providers')
       return providersAnswer()
     asked.push({ path, provider: query.provider })
+    if (gate && (path === 'coverage' || path === 'stations')) {
+      mostInside = Math.max(mostInside, ++inside)
+      try {
+        await gate
+      }
+      finally {
+        inside--
+      }
+    }
     if (query.provider && failing.has(`${path}|${query.provider}`)) {
       setResponseStatus(event, 500)
       return { type: 'urn:wetterdienst:problem:upstream', title: 'Internal Server Error', status: 500, detail: 'no' }
@@ -46,6 +59,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  gate = null
+  inside = 0
+  mostInside = 0
   failing.clear()
   asked.length = 0
   forgetQueryCaches()
@@ -127,6 +143,53 @@ describe('what the suggestions ask for', () => {
     expect(await ensureForSuggestions({ coverage: [], stations: [{ network: 'dwd.observation', datasets: ['daily/climate_summary'] }, { network: 'aemet.observation', datasets: ['daily/climate_summary'] }] })).toBe(false)
     expect(await ensureForSuggestions({ coverage: [], stations: [{ network: 'dwd.observation', datasets: ['daily/climate_summary'] }] })).toBe(false)
     expect(askedOf('stations')).toHaveLength(2)
+  })
+})
+
+describe('how many reads of the catalogue are under way at once (GH-4938)', () => {
+  const datasets = Array.from({ length: 10 }, (_, index) => `daily/dataset_${index}`)
+
+  async function released(hold: () => void, wanted: number) {
+    // everything that may go out has, and it is no more than the limit: a read past it would show as a request inside the gate
+    await vi.waitFor(() => expect(asked.length).toBeGreaterThanOrEqual(wanted))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    const most = mostInside
+    hold()
+    return most
+  }
+
+  it('asks for the lists of the datasets of a network a few at a time, and gets them all', async () => {
+    let open!: () => void
+    gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const { ensureStations } = await catalogWith('dwd.observation')
+    const reading = ensureStations('dwd.observation', datasets)
+    const most = await released(open, CATALOG_REQUESTS_AT_ONCE)
+    expect(most).toBe(CATALOG_REQUESTS_AT_ONCE)
+    // the rest wait for a place: 4 are asked for now, and the others when these answer
+    expect(asked.filter(entry => entry.path === 'stations').length).toBeLessThanOrEqual(CATALOG_REQUESTS_AT_ONCE)
+    await reading
+    expect(askedOf('stations')).toHaveLength(10)
+    expect(mostInside).toBe(CATALOG_REQUESTS_AT_ONCE)
+  })
+
+  it('counts the coverages and the lists of the suggestions together, whatever asks for them', async () => {
+    let open!: () => void
+    gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const { ensureForSuggestions } = await catalogWith('dwd.observation', 'aemet.observation')
+    const reading = ensureForSuggestions({
+      coverage: ['dwd.observation', 'aemet.observation'],
+      stations: [{ network: 'dwd.observation', datasets: datasets.slice(0, 5) }, { network: 'aemet.observation', datasets: datasets.slice(5) }],
+    })
+    const most = await released(open, CATALOG_REQUESTS_AT_ONCE)
+    expect(most).toBe(CATALOG_REQUESTS_AT_ONCE)
+    expect(await reading).toBe(true)
+    expect(askedOf('coverage')).toHaveLength(2)
+    expect(askedOf('stations')).toHaveLength(10)
+    expect(mostInside).toBe(CATALOG_REQUESTS_AT_ONCE)
   })
 })
 

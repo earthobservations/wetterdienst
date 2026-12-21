@@ -28,10 +28,15 @@ export const RADAR_VIEW: [[number, number], [number, number]] = [[47.2, 5.8], [5
 export const RADAR_REFRESH_MS = 5 * 60 * 1000
 
 /**
- * How many frames are loaded at once. The server answers a 33rd request at once with a 503 (it serves 32), and a page that
- * asked for all 49 frames together would crowd out its own list, the cells and the tab beside it: 5 at a time.
+ * How many frames are loaded at once (GH-4938). The backend serves 20 requests at once for everyone (it answers a 21st with a 503), and the frames
+ * are not counted against the cap of a client's own requests under way, so this is what one reader's loop takes of those 20, next to the list and
+ * the cells. A page that asked for all 49 frames together would crowd out its own list, the cells and the tab beside it. Measured against a local
+ * backend, 49 frames each drawn for the first time, every reader loading at once: 5 readers at 5 at a time saw half of their frame requests
+ * refused, 6 readers at 4 at a time more than a third; 6 readers at 3 at a time (18 requests) none. What it costs one reader: the loop loads in
+ * 1.2 s instead of 1.1 s where the backend draws the frames, and where the frames are already drawn it is the round trips, 49 of them: at 80 ms
+ * a round trip 1.7 s instead of 0.9 s, at 200 ms 3.8 s instead of 2.3 s (the frame the loop opens on is there after one round trip either way).
  */
-export const PRELOAD_CONCURRENCY = 5
+export const PRELOAD_CONCURRENCY = 3
 
 /** How long a frame is shown while the loop plays (49 frames take about 20 seconds), and how long the last one is held before it starts again */
 export const FRAME_MS = 400

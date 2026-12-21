@@ -4,7 +4,7 @@ import { loadFrame, useRadarPlayer } from '~/composables/useRadarPlayer'
 import { frameKey, parseLoop } from '~/utils/radar'
 import { radarAnswer } from '../../helpers/radar-answer'
 
-// The loop of the Radar tool (GH-3788): the frames are loaded a few at a time (the server serves 32 requests at once), the frame the
+// The loop of the Radar tool (GH-3788): the frames are loaded a few at a time (the backend serves 20 requests at once, for everyone), the frame the
 // loop opens on first; one that fails is asked for once more and then dropped; the loop starts by itself once everything is in hand
 // unless the system asks for less motion; any control is the reader's and keeps it from starting by itself; and a new list does not
 // throw the reader back to the start.
