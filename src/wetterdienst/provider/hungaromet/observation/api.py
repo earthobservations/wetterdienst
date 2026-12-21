@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, NamedTuple, cast
 
 import polars as pl
 
-from wetterdienst.exceptions import DownloadError, NoInternetError, ProviderRateLimitError
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.period import Period
 from wetterdienst.model.fetch_ahead import FilesAhead
@@ -89,11 +89,11 @@ _ARCHIVE_EXPIRY = {
     Period.RECENT: CacheExpiry.ONE_HOUR,
     Period.NOW: CacheExpiry.FIVE_MINUTES,
 }
-#: how far a window is widened on both sides where the archive is read: the core judges the series (a run of one value,
+#: how far a window is widened on both sides where an archive is read: the core judges the series (a run of one value,
 #: a jump) before it cuts the window, so the rows it needs beside the window are read too, as many as the longest run
 #: it judges at the resolution, in its coarsest reporting step (240 readings of 10 minutes, 120 hourly, 90 daily days of
-#: a snow depth); the monthly values are not judged, and their stamp is the first day of the month. Only the archives of
-#: the periods the window reaches are read, so a run across the turn of the year is judged on the side the window is
+#: a snow depth); the monthly values are not judged. The rule is one: the rows are those of the archives the window
+#: reaches, so a run that crosses from one archive into another is judged on the side of the window
 _WINDOW_MARGIN = {
     "10_minutes": dt.timedelta(days=2),
     "hourly": dt.timedelta(days=7),
@@ -265,7 +265,6 @@ class HungaroMetObservationValues(TimeseriesValues):
         """Give the archives of a station that reach into the window, the oldest period first."""
         product = _PRODUCTS[(dataset.resolution.name, dataset.name)]
         start, end = self._sr.start, self._sr.end
-        margin = _WINDOW_MARGIN[dataset.resolution.name]
         archives: list[tuple[Period, _Archive]] = []
         for period in self._periods_of(station_id, product, dataset):
             listing = self._listing(product, period)
@@ -274,13 +273,7 @@ class HungaroMetObservationValues(TimeseriesValues):
                 note_skipped_download(SkipCause.EMPTY_DIRECTORY)
             for archive in listing.get(station_id, []):
                 # a historical archive holds the years its name says; the others hold what the release holds
-                if (
-                    archive.first
-                    and archive.last
-                    and start
-                    and end
-                    and (archive.last < start - margin or archive.first > end + margin)
-                ):
+                if archive.first and archive.last and start and end and (archive.last < start or archive.first > end):
                     continue
                 archives.append((period, archive))
         return archives
@@ -308,9 +301,7 @@ class HungaroMetObservationValues(TimeseriesValues):
                 periods = sorted({*periods, Period.RECENT})
         return periods
 
-    def _download(
-        self, archive: _Archive, period: Period, settings: Settings, *, margin_only: bool = False
-    ) -> bytes | None:
+    def _download(self, archive: _Archive, period: Period, settings: Settings) -> bytes | None:
         file = download_file(
             url=archive.url,
             cache_dir=settings.cache_dir,
@@ -322,26 +313,13 @@ class HungaroMetObservationValues(TimeseriesValues):
         # an archive that was listed and is gone is a release that moved on (the `now` archive of a station is rewritten
         # every 10 minutes, the historical ones once a year), which is routine; any other failure is an outage, which
         # swallowed would read as a station without values
-        if (
-            margin_only
-            and file.status not in {404, 429}
-            and isinstance(file.content, Exception)
-            and not isinstance(file.content, ProviderRateLimitError | NoInternetError)
-        ):
-            # an archive read only for the rows beside the window is no reason to fail the rows of the window; a
-            # refusal of the server (429) and no connection are told as everywhere
-            log.debug(f"The archive {archive.url} beside the window is not read: {file.content}")
-            return None
         if file.status != 404:
             file.raise_if_exception()
         if isinstance(file.content, Exception):
             # say so, and drop the listing that named it: the historical archives carry their last day in the name and
             # are renamed every year, and the listing is kept for 12 hours, in which the next request would ask for
             # the same name (GH-3892)
-            if not margin_only:
-                # an archive read for the margin only is no reason to tell of a partial answer: the listing is still
-                # dropped, so that the retry finds the archive under its new name
-                note_skipped_download(SkipCause.WITHDRAWN)
+            note_skipped_download(SkipCause.WITHDRAWN)
             directory = archive.url.rsplit("/", 1)[0]
             if (directory, period) not in self._dropped:
                 self._dropped.add((directory, period))
@@ -391,15 +369,7 @@ class HungaroMetObservationValues(TimeseriesValues):
         # the oldest period first: the core keeps the first of the rows of one stamp that has a value, which is the
         # historical archive's, the one with the final checks
         for period, archive in self._archives_of(station_id, dataset):
-            # an archive that holds no day of the window is read for the margin only
-            margin_only = bool(
-                archive.first
-                and archive.last
-                and self._sr.start
-                and self._sr.end
-                and (archive.last < self._sr.start or archive.first > self._sr.end)
-            )
-            content = self._download(archive, period, settings, margin_only=margin_only)
+            content = self._download(archive, period, settings)
             if content is None:
                 continue
             try:
@@ -407,8 +377,7 @@ class HungaroMetObservationValues(TimeseriesValues):
             except UnreadableArchiveError as error:
                 # an error page that was answered with a 200 or a file that has changed is no station without values
                 empty_or_page = not content.strip() or content.lstrip()[:1] == b"<"
-                if not margin_only:
-                    note_skipped_download(SkipCause.MAINTENANCE if empty_or_page else SkipCause.UNPARSEABLE)
+                note_skipped_download(SkipCause.MAINTENANCE if empty_or_page else SkipCause.UNPARSEABLE)
                 # not kept for the week a historical archive is: the next request asks the server again
                 drop_cached_file(
                     archive.url,
