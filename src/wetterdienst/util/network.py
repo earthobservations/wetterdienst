@@ -1285,7 +1285,15 @@ class FileDirCache(MutableMapping):
 
     def __delitem__(self, key: str) -> None:
         """Remove item from cache."""
-        store = self._store
+        store = self._the_store()
+        if store is None and self._retry_open_at is not None:
+            # a listing that is forgotten was found stale or gone, which a store dropped for a minute must not keep:
+            # one open before the minute is over, and where that fails the error is the caller's to tell
+            self._retry_open_at = 0.0
+            store = self._the_store()
+            if store is None:
+                message = "the listings store is not open (no room, or locked): the listing could not be forgotten"
+                raise sqlite3.OperationalError(message)
         if store is None or not store.delete(key):
             raise KeyError(key)
 

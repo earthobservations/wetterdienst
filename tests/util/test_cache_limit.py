@@ -23,6 +23,7 @@ import typing
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
@@ -408,8 +409,11 @@ def test_a_pass_is_made_when_the_directory_is_first_asked_for_and_not_again_unti
     root = tmp_path / "fsspec"
     limit = 100 * 1024**2
     assert cache_eviction.pass_is_due(root, limit, now=100.0)
+    # not while a pass is going on, however much time has passed and whoever asks
+    assert not cache_eviction.pass_is_due(root, limit, now=1e6)
+    assert not cache_eviction.pass_is_due(root, limit, now=1e6, asked=True)
     cache_eviction._accounts[root].running = False  # noqa: SLF001
-    # not while a pass is going on, and not before the files have grown
+    # and not before the files have grown
     assert not cache_eviction.pass_is_due(root, limit, now=101.0)
     cache_eviction._accounts[root].running = False  # noqa: SLF001
     assert not cache_eviction.pass_is_due(root, limit, now=200.0)
@@ -1051,7 +1055,8 @@ def test_a_retry_of_the_store_makes_no_pass_and_no_stand_in_directory(
     assert cache._store is None  # noqa: SLF001
     passes: list[Path] = []
     monkeypatch.setattr(cache_eviction, "evict_when_asked", lambda root, _limit: passes.append(root))
-    monkeypatch.setattr(network, "ListingStore", _full("database is locked"))
+    network._full_pass_asked_until.clear()  # noqa: SLF001
+    monkeypatch.setattr(network, "ListingStore", _full())  # no room again: the error that asks for a pass
     cache._retry_open_at = 0.0  # noqa: SLF001
 
     assert cache.get("http://example.invalid/a/") is None
@@ -1301,3 +1306,34 @@ def test_the_listings_store_and_the_registration_of_a_full_directory_ask_for_one
         network._ask_for_a_pass(tmp_path / "fsspec", 10)  # noqa: SLF001
 
     assert passes == [tmp_path / "fsspec"]
+
+
+def test_a_listing_that_is_forgotten_while_the_store_is_dropped_is_forgotten(tmp_path: Path) -> None:
+    """The listing of a folder that is gone must not come back when the store does."""
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "cache")
+    cache["http://example.invalid/a/"] = [{"name": "x", "type": "file", "size": 1}]
+    store = cache._store  # noqa: SLF001
+    assert store is not None
+    cache._drop_the_store(store, sqlite3.OperationalError("database is locked"))  # noqa: SLF001
+    assert cache._store is None  # noqa: SLF001
+
+    network._drop_cached_listing(SimpleNamespace(dircache=cache), "http://example.invalid/a/")  # ty: ignore[invalid-argument-type]  # noqa: SLF001
+
+    cache._retry_open_at = 0.0  # noqa: SLF001
+    assert cache.get("http://example.invalid/a/") is None
+
+
+def test_a_listing_that_cannot_be_forgotten_for_a_store_that_does_not_open_is_told(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """No row is kept without a word: the warning of `_drop_cached_listing` says it."""
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "cache")
+    store = cache._store  # noqa: SLF001
+    assert store is not None
+    cache._drop_the_store(store, sqlite3.OperationalError("database is locked"))  # noqa: SLF001
+    monkeypatch.setattr(network, "ListingStore", _full("database is locked"))
+
+    with caplog.at_level(logging.WARNING, logger="wetterdienst.util.network"):
+        network._drop_cached_listing(SimpleNamespace(dircache=cache), "http://example.invalid/a/")  # ty: ignore[invalid-argument-type]  # noqa: SLF001  # noqa: SLF001
+
+    assert any("Could not drop the cached listing" in record.getMessage() for record in caplog.records)

@@ -63,7 +63,7 @@ The following settings are available:
 | name                 | description                                                           | default                            |
 |----------------------|-----------------------------------------------------------------------|------------------------------------|
 | cache_disable        | switch off caching                                                    | False                              |
-| cache_dir            | set the directory where the cache is stored; where no home directory resolves, the default is a temporary directory per process, removed at exit; a directory that cannot be written is replaced the same way, with one warning | platform specific / "wetterdienst" |
+| cache_dir            | set the directory where the cache is stored; where no home directory resolves, the default is a temporary directory per process, removed at exit; a directory that cannot be written is replaced the same way, with one warning (a full disk is not a directory that cannot be written: see [Cache size](#cache-size)) | platform specific / "wetterdienst" |
 | fsspec_client_kwargs | pass arguments to fsspec, especially for querying data behind a proxy | User-Agent header, timeout 30      |
 | use_certifi          | use certifi certificate bundle instead of system certificates         | False                              |
 | cache_max_bytes      | the most the downloaded files in the cache directory may take together: over it the files used least recently go first, down to about 90 %, and are fetched again when they are needed. A number or a size such as `5GiB` or `500MB`; 0 for no limit. See [Cache size](#cache-size) | 0 (the official Docker image: 5 GiB) |
