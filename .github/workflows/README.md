@@ -169,7 +169,7 @@ The limits sit at 2x or more of the longest passing run in the job durations of 
 remote legs are the exception, below): the Python 3.15
 leg of the offline selection up to 27 (60), the minimum-versions job up to 53 (120), the backend
 image's smoke build up to 30 (60), the coverage job up to 52 (120), the accessibility scan up to 50
-and growing (120), the app's E2E job up to 53 (120), the offline run of the minimum-versions job up to
+and growing (120), the app's E2E shards up to 23 (45), its gate job a few minutes (15), the offline run of the minimum-versions job up to
 42 (90), the daily Docker cleanup 31 (90); lint, unused, typecheck and the pages build take
 a few minutes and have 15 to 30, the link check 45. The remote matrix has 60 minutes for its Ubuntu and Windows legs
 and 120 for its macOS legs; it had 180. Over about 18 runs of `main`, an Ubuntu or Windows leg took 45 to 49
