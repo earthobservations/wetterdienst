@@ -7,7 +7,8 @@ The measurements of the stations of HungaroMet, from the key-less file server of
 and the station lists in ``meta/``. A product (``10_minutes``, ``10_minutes_wind``, ``hourly``, ``daily``,
 ``monthly``, ``daily_rain``) has three releases, which are the periods: ``historical`` (up to the end of the previous
 year, several archives for a station with a long record, each named for the years it holds), ``recent`` (this year
-to yesterday, one archive) and ``now`` (from yesterday on, one archive; for the 10-minute and hourly products).
+to yesterday, one archive; that of a station that has closed stays as it was in its last year) and ``now``
+(from yesterday on, one archive; for the 10-minute and hourly products).
 
 The stations of a request are those of the list that have an archive in the directories of the periods it reads, and
 the values of a station are read from the archives of the periods that reach into the window, the oldest first, so that
@@ -74,26 +75,28 @@ _PRODUCTS = {
     ("monthly", "data"): _Product("monthly", "1MO", _AUTOMATIC),
 }
 #: the suffix of the archives of a period, and how long the listing of its directory is kept (the historical archives
-#: change once a year, the others every day or every 10 minutes)
+#: change once a year, the others every day, month or hour)
 _SUFFIX = {Period.HISTORICAL: "hist", Period.RECENT: "akt", Period.NOW: "now"}
 _LISTING_EXPIRY = {
     Period.HISTORICAL: CacheExpiry.TWELVE_HOURS,
     Period.RECENT: CacheExpiry.ONE_HOUR,
     Period.NOW: CacheExpiry.ONE_HOUR,
 }
-#: how long the archive of a period is kept: the historical one is written once a year, the recent one is rewritten
-#: after midnight and the file of `now` every 10 minutes
+#: how long the archive of a period is kept: the historical one is written once a year, the recent one once a day
+#: (about 09:50 UTC; the monthly one once a month) and the file of `now` every hour or 10 minutes
 _ARCHIVE_EXPIRY = {
     Period.HISTORICAL: CacheExpiry.ONE_WEEK,
     Period.RECENT: CacheExpiry.ONE_HOUR,
     Period.NOW: CacheExpiry.FIVE_MINUTES,
 }
-#: the resolutions whose `Time` is a date or a month: a window is read from the day (month) before its start, since
-#: the core cuts it exactly
+#: how far a window is widened on both sides where the archive is read: the core judges the series (a run of one value,
+#: a jump) before it cuts the window, so the rows it needs beside the window are read too, as many as the longest run
+#: it judges at the resolution (72 hourly pressure readings, 5 daily ones; 36 of 10 minutes); the monthly values are not
+#: judged, and their stamp is the first day of the month
 _WINDOW_MARGIN = {
-    "10_minutes": dt.timedelta(0),
-    "hourly": dt.timedelta(0),
-    "daily": dt.timedelta(days=1),
+    "10_minutes": dt.timedelta(days=1),
+    "hourly": dt.timedelta(days=4),
+    "daily": dt.timedelta(days=10),
     "monthly": dt.timedelta(days=31),
 }
 #: the recent release begins on 1 January of the year; in the first quarter the year before may not yet be in the
@@ -145,7 +148,8 @@ def list_archives(product: _Product, period: Period, settings: Settings) -> dict
     url = f"{_BASE_URL}/{product.directory}/{period.value}/"
     pattern = _pattern(product, period)
     archives: dict[str, list[_Archive]] = defaultdict(list)
-    for entry in list_remote_files_fsspec(url, settings, _LISTING_EXPIRY[period]):
+    entries = list_remote_files_fsspec(url, settings, _LISTING_EXPIRY[period])
+    for entry in entries:
         match = pattern.match(entry.rsplit("/", 1)[-1])
         if match is None:
             continue
@@ -157,6 +161,11 @@ def list_archives(product: _Product, period: Period, settings: Settings) -> dict
             archives[match["id"]].append(_Archive(entry, first, last))
         else:
             archives[match["id"]].append(_Archive(entry, None, None))
+    if entries and not archives:
+        # a directory that lists files and no archive of a station (only the description of the product, while the
+        # archives are being replaced) is no answer to keep for the hours its listing is
+        for key in (url, url.rstrip("/")):
+            forget_remote_listing(key, settings, _LISTING_EXPIRY[period])
     for station in archives.values():
         station.sort(key=lambda archive: (archive.first or dt.datetime.max.replace(tzinfo=dt.UTC), archive.url))
     return dict(archives)
@@ -254,7 +263,7 @@ class HungaroMetObservationValues(TimeseriesValues):
         start, end = self._sr.start, self._sr.end
         margin = _WINDOW_MARGIN[dataset.resolution.name]
         archives: list[tuple[Period, _Archive]] = []
-        for period in self._periods(dataset):
+        for period in self._periods_of(station_id, product, dataset):
             listing = self._listing(product, period)
             if not listing:
                 # the directory that was to hold the archives of every station came back empty or missing
@@ -266,11 +275,34 @@ class HungaroMetObservationValues(TimeseriesValues):
                     and archive.last
                     and start
                     and end
-                    and (archive.last < start - margin or archive.first > end)
+                    and (archive.last < start - margin or archive.first > end + margin)
                 ):
                     continue
                 archives.append((period, archive))
         return archives
+
+    def _periods_of(self, station_id: str, product: _Product, dataset: DatasetModel) -> list[Period]:
+        """Give the periods to read for a station: those of the window, and `recent` for a station that has closed.
+
+        The `recent` archive of a station that closed stays as it was in its last year, and holds the days that never
+        reached its last `historical` archive (a rain gauge 2021-07-01 to 2021-09-30 after a `historical` one to
+        2021-06-30, 44625 on 2025-01-07 to 09 after one to 2024-10-17). A window that the derived periods leave at
+        `historical` reads it where the station's last `historical` archive ends before the window does.
+        """
+        periods = self._periods(dataset)
+        request = self._sr.request
+        if (
+            Period.HISTORICAL in periods
+            and Period.RECENT not in periods
+            and Period.RECENT in dataset.periods
+            and not request._periods_narrowed  # noqa: SLF001
+            and self._sr.end
+        ):
+            historical = self._listing(product, Period.HISTORICAL).get(station_id, [])
+            last = max((archive.last for archive in historical if archive.last), default=None)
+            if last is not None and last < self._sr.end:
+                periods = sorted({*periods, Period.RECENT})
+        return periods
 
     def _download(self, archive: _Archive, period: Period, settings: Settings) -> bytes | None:
         file = download_file(
@@ -333,6 +365,7 @@ class HungaroMetObservationValues(TimeseriesValues):
         resolution = dataset.resolution.name
         margin = _WINDOW_MARGIN[resolution]
         start = self._sr.start - margin if self._sr.start else None
+        end = self._sr.end + margin if self._sr.end else None
         # the snow depth of the rain stations has codes for "no depth" beside the depth
         codes = [parameter.name_original for parameter in dataset.parameters if parameter.name == "snow_depth"]
         frames = []
@@ -343,9 +376,7 @@ class HungaroMetObservationValues(TimeseriesValues):
             if content is None:
                 continue
             try:
-                df = parse_values(
-                    content, columns, resolution=resolution, start=start, end=self._sr.end, snow_depth_codes=codes
-                )
+                df = parse_values(content, columns, resolution=resolution, start=start, end=end, snow_depth_codes=codes)
             except UnreadableArchiveError as error:
                 # an error page that was answered with a 200 or a file that has changed is no station without values
                 empty_or_page = not content.strip() or content.lstrip()[:1] == b"<"
@@ -413,7 +444,8 @@ class HungaroMetObservationRequest(TimeseriesRequest):
         if start < this_year:
             periods.add(Period.HISTORICAL)
         # `recent` ends with yesterday: a window that begins today is in `now` alone, for the datasets that have one
-        # (the whole-year archive of every station is not downloaded for no row)
+        # (the whole-year archive of every station is not downloaded for no row; a dataset without a `now` falls back to
+        # `recent` in the core, which has what there is)
         if end >= recent_from and start < today:
             periods.add(Period.RECENT)
         if end >= now_from:

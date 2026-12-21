@@ -246,7 +246,8 @@ def _empty_is_explained(stations: StationsResult) -> bool:
     Asked of the request, not of the warnings recorded for the answer, which exist only inside a response (the command
     line, the REST API, a lookup by id) and not for the library: a station named by id has `unknown-station`; a search
     by place on a network or dataset without positions has `positions-unavailable`; a lookup that went without a
-    directory (`dwd/observation`, `dwd/derived`) has `file-skipped` for it and may hold the station in it.
+    directory (`dwd/observation`, `dwd/derived`, `hungaromet/observation`) has `file-skipped` for it and may hold the
+    station in it.
     """
     if stations._stations_filter in NAMED_BY_ID:  # noqa: SLF001
         return True

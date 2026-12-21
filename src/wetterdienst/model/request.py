@@ -1354,8 +1354,9 @@ class TimeseriesRequest:
                 `UnknownRegionError` as well.
             RegionListingIncompleteError: no region was found, the list is empty or none of its stations has a region,
                 and the lookup of the stations went without a listing that may hold it (`dwd/observation`,
-                `dwd/derived`; a directory whose files name stations that are all in the list cannot), so it is not
-                known to be unknown: an `UpstreamError`, as for a station asked for by its id.
+                `dwd/derived`, `hungaromet/observation`; a directory whose files name stations that are all in the
+                list cannot), so it is not known to be unknown: an `UpstreamError`, as for a station asked for by
+                its id.
             RequestError: no region is named, or one is blank.
             TypeError: a region is not a text.
 
@@ -2173,8 +2174,8 @@ class TimeseriesRequest:
             StationLacksParametersError: Where it is not listed and the provider knows it for other parameters than
                 the requested ones (`_knows_station_outside_parameters`).
             StationListingIncompleteError: Where it is not listed and the lookup of the stations went without a listing
-                the station may be in (`dwd/observation`, `dwd/derived`: a directory that came back empty or missing,
-                or that lists no description), so that it is not known to be unknown.
+                the station may be in (`dwd/observation`, `dwd/derived`, `hungaromet/observation`: a directory that came
+                back empty or missing, or that lists no description), so that it is not known to be unknown.
             LocationOutOfRangeError: Where no row of the station gives both a latitude and a longitude.
 
         """

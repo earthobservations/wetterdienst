@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from wetterdienst.model.quality_flags import Sentinel, clear_sentinels, join_quality_flags, unpivot_with_raw
+from wetterdienst.model.quality_flags import Sentinel, calm, clear_sentinels, join_quality_flags, unpivot_with_raw
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -28,6 +28,10 @@ MISSING = Sentinel("-999")
 #: the codes of the depth of the snow `rh` of a rain station, which are no depth (the description of the product): -3
 #: patches of snow, -2 less than 0.5 cm, -1 not measurable or inaccurate
 SNOW_DEPTH_CODES = Sentinel("-1", "-2", "-3")
+
+#: the speed a wind direction is of, whose 0 beside a speed of 0 is a calm: the direction of the highest gust beside
+#: the gust, and that of the synoptic wind (and of the hourly wind, which is that reading) beside the synoptic speed
+_SPEED_OF_DIRECTION = {"fxd": "fx", "fsd": "fs", "fd": "fs"}
 
 #: how the `Time` column of each resolution is written
 _TIME_FORMATS = {
@@ -209,7 +213,9 @@ def parse_values(
 
     """
     content = _csv_of(archive)
-    table = _table(content, wanted=["Time", *columns])
+    # the speed beside a direction is read for the calm, whether it was asked for or not
+    beside = {_SPEED_OF_DIRECTION[column] for column in columns if column in _SPEED_OF_DIRECTION} - set(columns)
+    table = _table(content, wanted=["Time", *columns, *sorted(beside)])
     del content  # the table holds the columns read, the file is not needed any more
     if "Time" not in table.columns:
         msg = "the CSV has no header with a Time column"
@@ -219,13 +225,19 @@ def parse_values(
         return pl.DataFrame()
     time = pl.col("Time") + "01" if resolution == "monthly" else pl.col("Time")
     stamp = time.str.to_datetime(_TIME_FORMATS[resolution], time_zone="UTC", strict=False).alias("timestamp")
-    wide = table.select(stamp, *present).drop_nulls("timestamp")
+    wide = table.select(stamp, *present, *(column for column in sorted(beside) if column in table.columns)).drop_nulls(
+        "timestamp"
+    )
     if start is not None:
         wide = wide.filter(pl.col("timestamp") >= start)
     if end is not None:
         wide = wide.filter(pl.col("timestamp") <= end)
     if wide.is_empty():
         return pl.DataFrame()
+    # a 0 beside a speed of 0 of the same reading is a calm and no direction (GH-3222), judged on the text of the file
+    for direction, speed in _SPEED_OF_DIRECTION.items():
+        if direction in present and speed in wide.columns:
+            wide = clear_sentinels(wide, [direction], calm(pl.col(speed)))
     wide = clear_sentinels(wide, [column for column in present if column not in snow_depth_codes], MISSING)
     wide = clear_sentinels(
         wide, [column for column in present if column in snow_depth_codes], MISSING, SNOW_DEPTH_CODES

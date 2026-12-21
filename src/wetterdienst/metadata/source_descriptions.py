@@ -339,7 +339,7 @@ _HM_DAILY_DAY = (
 )
 _HM_MONTH = (
     " The stamp is the first day of the month and the value covers that month (measured: it is made of "
-    "the daily values)."
+    "the daily values, and null where one of them is missing, but for the month a station closed in)."
 )
 _HM_SOIL_DEPTHS = {"et5": 5, "et10": 10, "et20": 20, "et50": 50, "et100": 100}
 
@@ -373,7 +373,7 @@ _HM_WIND = {
     "fs": 'Mean wind speed of the last 10 minutes ("tízperces átlagos szélsebesség"), in m/s, made from the values '
     "taken every 2 seconds." + _HM_10M_END,
     "fsd": 'Wind direction ("szélirány"), in degrees from which the wind blows, 1 to 360. The description states no '
-    "statistic; a calm has a direction too (0 does not occur, so no calm is read)." + _HM_10M_END,
+    "statistic; a 0 beside a speed of 0 is a calm and no direction." + _HM_10M_END,
     "fx": 'Highest gust speed of the last 10 minutes ("tízperces maximális széllökés sebessége"), in m/s.'
     + _HM_10M_END,
     "fxd": 'Direction of the highest gust of the last 10 minutes ("tízperces maximális széllökés iránya"), in degrees.'
