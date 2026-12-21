@@ -20,6 +20,7 @@ import pytest
 from tests.provider.hungaromet.observation import fixtures
 from wetterdienst import Options, Settings
 from wetterdienst.exceptions import DownloadError, StationListingIncompleteError
+from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.period import Period
 from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest, api
 from wetterdienst.provider.hungaromet.observation.parser import UnreadableArchiveError, parse_stations, parse_values
@@ -358,6 +359,101 @@ def test_a_zip_damaged_at_any_bit_of_its_end_is_unreadable_or_read_and_never_a_r
                 parse_values(bytes(damaged), ["t"], resolution="daily")
 
 
+def _csv_zip(rows: list[str], header: str = "StationNumber;Time;t;Q_t") -> bytes:
+    """Give the zip of a CSV of the repository with the rows, as it writes them (CRLF)."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zipped:
+        zipped.writestr("x.csv", "##Meta\r\n\r\n" + "\r\n".join([header, *rows]) + "\r\n")
+    return buffer.getvalue()
+
+
+def _serving_over(monkeypatch: pytest.MonkeyPatch, archives: dict[str, bytes]) -> None:
+    """Serve the archives named (by the path under the repository) beside the fixtures."""
+    served = api.download_file
+
+    def download(**kwargs: object) -> object:
+        path = str(kwargs["url"]).removeprefix(f"{fixtures.BASE}/")
+        if path in archives:
+            return File(url=str(kwargs["url"]), content=io.BytesIO(archives[path]), status=200)
+        return served(**kwargs)
+
+    monkeypatch.setattr(api, "download_file", download)
+
+
+def test_the_recent_archive_of_a_closed_station_is_read_for_the_days_its_historical_one_lacks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """44625's last historical archive ends 2024-10-17; its recent one holds 2025-01-07 to 09 (the real case)."""
+    rows = [f"   44625;2025010{day};{day * 1.5};" for day in (7, 8, 9)]
+    _serving_over(monkeypatch, {"daily/recent/HABP_1D_44625_akt.zip": _csv_zip(rows)})
+
+    df = _values([("daily", "data", "temperature_air_mean")], "2025-01-01", "2025-01-31", "44625")
+
+    assert _series(df, "temperature_air_mean") == [
+        ("2025-01-07 00:00", 10.5),
+        ("2025-01-08 00:00", 12.0),
+        ("2025-01-09 00:00", 13.5),
+    ]
+
+
+def test_a_window_that_the_historical_archive_covers_does_not_read_the_recent_one(served: list[str]) -> None:
+    """13704's historical archives end 2025-12-31: a window before that reads no recent archive."""
+    _values([("daily", "data", "temperature_air_mean")], "2005-07-28", "2005-07-30", "13704")
+
+    assert served == ["daily/historical/HABP_1D_13704_20050727_20251231_hist.zip"]
+
+
+def test_the_series_is_judged_with_rows_beside_the_window_and_cut_to_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run of one value that crosses the start of the window is flagged as it is for the whole record (`stuck`)."""
+    rows = [
+        f"   13711;{day:%Y%m%d%H}00;10.3;"
+        for day in (dt.datetime(2026, 6, 10, tzinfo=UTC) + dt.timedelta(hours=h) for h in range(200))
+    ]
+    _serving_over(monkeypatch, {"hourly/recent/HABP_1H_13711_akt.zip": _csv_zip(rows)})
+
+    whole = _values([("hourly", "data", "temperature_air")], "2026-06-10", "2026-06-18", "13711")
+    inside = _values([("hourly", "data", "temperature_air")], "2026-06-12", "2026-06-12 10:00", "13711")
+
+    assert inside.height == 11
+    stamps = set(inside.get_column("timestamp").to_list())
+    expected = whole.filter(pl.col("timestamp").is_in(stamps)).sort("timestamp").get_column("quality_flags").to_list()
+    assert inside.sort("timestamp").get_column("quality_flags").to_list() == expected
+    assert all("suspect:stuck" in flags for flags in expected)
+
+
+def test_a_calm_is_a_direction_of_0_beside_a_speed_of_0_and_north_beside_a_wind_stays(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """56300 on 2003-11-15 has `fxd` 0 beside `fx` 0.0 (a calm), and `fxd` 0 beside 7.5 is north."""
+    rows = ["   13711;20261201;0.0;;0", "   13711;20261202;7.5;;0", "   13711;20261203;-999;;0"]
+    header = "StationNumber;Time;fx;Q_fx;fxd"
+    _serving_over(monkeypatch, {"daily/recent/HABP_1D_13711_akt.zip": _csv_zip(rows, header)})
+
+    df = _values(
+        [("daily", "data", "wind_direction_gust_max")], "2026-12-01", "2026-12-03", "13711", drop_nulls=False
+    ).sort("timestamp")
+
+    assert df.get_column("value").to_list() == [None, 0.0, 0.0]
+    flags = df.get_column("quality_flags").to_list()
+    assert flags[0].endswith("raw:0")
+    assert "raw" not in (flags[1] or "")
+    assert "raw" not in (flags[2] or "")
+
+
+def test_a_directory_that_lists_files_and_no_archive_is_not_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the description of the product is listed (the archives are being replaced): the listing is dropped."""
+    dropped: list[str] = []
+    monkeypatch.setattr(
+        api, "list_remote_files_fsspec", lambda *_args, **_kwargs: [f"{fixtures.BASE}/daily/historical/Leiras.pdf"]
+    )
+    monkeypatch.setattr(api, "forget_remote_listing", lambda url, *_args: dropped.append(url))
+
+    with pytest.raises(DownloadError, match="HABP_1D"):
+        _request([("daily", "data")], "2010-01-01", "2010-01-05").all()
+
+    assert f"{fixtures.BASE}/daily/historical/" in dropped
+
+
 def test_the_periods_of_a_window_are_read_oldest_first(served: list[str]) -> None:
     """`recent` before `now`, so that where they share a stamp the older release's row is the one the core keeps."""
     _values([("10_minutes", "data", "temperature_air")], "2026-12-20 23:00", "2026-12-21 00:30", "13711")
@@ -592,6 +688,11 @@ def test_the_files_ahead_are_the_archives_of_the_station() -> None:
         "daily/historical/HABP_1D_13704_20050727_20251231_hist.zip",
         "daily/recent/HABP_1D_13704_akt.zip",
     ]
+    assert [ahead.ttl_of(url) for url in ahead.urls] == [
+        CacheExpiry.ONE_WEEK,
+        CacheExpiry.ONE_WEEK,
+        CacheExpiry.ONE_HOUR,
+    ]
 
 
 def test_a_failed_download_is_an_outage(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -641,22 +742,32 @@ def test_an_archive_that_is_gone_is_told_and_its_listing_is_dropped(
 
 
 def test_the_listing_of_a_directory_is_dropped_once_for_the_404s_of_a_walk(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Two stations that both meet a 404 in one directory have it listed afresh once, not once for each."""
+    """Two stations that both meet a 404 in one directory have it listed afresh once, and the walk holds the new one."""
     request = _request([("daily", "data", "temperature_air_mean")], "2026-12-01", "2026-12-05")
     served = api.download_file
     dropped: list[str] = []
+    listed: list[str] = []
+    listing = api.list_remote_files_fsspec
 
     def gone(**kwargs: object) -> object:
         if "/meta/" in str(kwargs["url"]):
             return served(**kwargs)
         return File(url=str(kwargs["url"]), content=FileNotFoundError("gone"), status=404)
 
+    def counting(url: str, *args: object, **kwargs: object) -> list[str]:
+        listed.append(url)
+        return listing(url, *args, **kwargs)
+
     monkeypatch.setattr(api, "download_file", gone)
+    monkeypatch.setattr(api, "list_remote_files_fsspec", counting)
     monkeypatch.setattr(api, "forget_remote_listing", lambda url, *_args: dropped.append(url))
 
     request.filter_by_station_id(["13711", "36100"]).values().all()
 
     assert dropped == [f"{fixtures.BASE}/daily/recent/", f"{fixtures.BASE}/daily/recent"]
+    # the lookup of the stations lists the directory, and the walk lists it once for the first station, once more for
+    # the second after the 404 of the first dropped it, and not again for the 404 of the second
+    assert listed.count(f"{fixtures.BASE}/daily/recent/") == 3
 
 
 def test_periods_asked_for_by_name_that_a_dataset_does_not_publish_leave_it_without_stations() -> None:
