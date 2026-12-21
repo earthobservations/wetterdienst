@@ -31,12 +31,20 @@ concurrency:
 permissions: {}
 
 jobs:
-  e2e-tests:
-    name: E2E Tests
+  e2e-shard:
+    name: E2E shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
-    # the job ran 43 to 53 minutes on main (December 2026), the suite alone up to 51 on one Firefox worker, plus up to
-    # 11 minutes of setup; raised from 45 for GH-4340 and from 60 for GH-4606, at 2x the longest passing run
-    timeout-minutes: 120
+    # The suite ran 43 to 71 minutes as one job on main (December 2026): up to 60 on one Firefox worker plus up to 11 of
+    # setup. It is split into four shards (GH-4932), still one worker each, since the layout, print and scroll specs
+    # measure pixels and timing. First run on the branch: shards of 15.4, 16.1, 16.2 and 22.7 minutes (1.5 of them
+    # setup; the shards are cut by test count, not by duration, so they are not even), the whole run
+    # 23.5; the limit is 2x the longest
+    timeout-minutes: 45
+    strategy:
+      # every shard finishes, so that the merged report lists every test, and a failing one does not hide another
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     defaults:
       run:
@@ -119,25 +127,30 @@ jobs:
           cat backend.log || echo "No backend logs found"
           exit 1
 
-      - name: Run E2E tests
-        run: pnpm run test:e2e
+      # the blob reporter writes what the merge job needs to build one report of all shards; the config keeps `html`
+      # for a run on a machine, and for the accessibility workflow, which has no shards
+      - name: Run E2E tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+        run: pnpm exec playwright test --shard="$SHARD/$SHARD_TOTAL" --reporter=blob
         env:
           BACKEND_URL: http://localhost:7890
           CI: true
+          SHARD: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
 
-      - name: Upload test results
+      - name: Upload blob report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
-          path: app/playwright-report/
-          retention-days: 7
+          name: blob-report-${{ matrix.shard }}
+          path: app/blob-report/
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Upload backend logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: backend-logs
+          name: backend-logs-${{ matrix.shard }}
           path: backend.log
           retention-days: 3
 
@@ -152,3 +165,85 @@ jobs:
           fi
           # Also try to kill any remaining wetterdienst processes
           pkill -f "wetterdienst restapi" || true
+
+  # The one check that stands for the suite: its name is what the landing scripts and the ruleset look for, so it
+  # keeps the name the single job had. It fails unless every shard succeeded (a failed, cancelled or skipped shard
+  # makes `needs.e2e-shard.result` anything but `success`), and it runs after a failed shard too, to publish the
+  # report of the shards that finished.
+  e2e-tests:
+    name: E2E Tests
+    needs: e2e-shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: app
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          package_json_file: app/package.json
+
+      - name: Get pnpm store directory
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup pnpm cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      # only `playwright merge-reports` is run here, which needs the package and none of its browsers or the app's scripts
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Download blob reports
+        if: always()
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: blob-report-*
+          path: app/all-blob-reports
+          merge-multiple: true
+
+      - name: Merge reports
+        if: always()
+        run: pnpm exec playwright merge-reports --reporter=html,list ./all-blob-reports
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: app/playwright-report/
+          retention-days: 7
+
+      - name: Require every shard
+        if: always()
+        run: |
+          echo "Shards: $SHARDS"
+          if [ "$SHARDS" != "success" ]; then
+            echo "::error::Not every E2E shard succeeded ($SHARDS)"
+            exit 1
+          fi
+        env:
+          SHARDS: ${{ needs.e2e-shard.result }}

@@ -169,7 +169,7 @@ The limits sit at 2x or more of the longest passing run in the job durations of 
 remote legs are the exception, below): the Python 3.15
 leg of the offline selection up to 27 (60), the minimum-versions job up to 53 (120), the backend
 image's smoke build up to 30 (60), the coverage job up to 52 (120), the accessibility scan up to 50
-and growing (120), the app's E2E job up to 53 (120), the offline run of the minimum-versions job up to
+and growing (120), the app's E2E shards up to 23 (45), its gate job a few minutes (15), the offline run of the minimum-versions job up to
 42 (90), the daily Docker cleanup 31 (90); lint, unused, typecheck and the pages build take
 a few minutes and have 15 to 30, the link check 45. The remote matrix has 60 minutes for its Ubuntu and Windows legs
 and 120 for its macOS legs; it had 180. Over about 18 runs of `main`, an Ubuntu or Windows leg took 45 to 49
@@ -232,20 +232,29 @@ Runs on changes to `app/**` *and* to the backend - `src/wetterdienst/**`, `pypro
 working tree. A REST API change that breaks the app is caught here, which is why this is the one
 workflow whose filter spans both sides of the repository.
 
-**E2E Test Flow:**
-1. Install Node.js, pnpm, and Playwright with Firefox
+**E2E Test Flow** (GH-4932): the suite is split over four runners with Playwright's sharding
+(`--shard=i/4`), one worker on each, since the layout, print and scroll specs measure pixels and timing.
+Every shard (job `e2e-shard`, named `E2E shard 1/4` ... `E2E shard 4/4`):
+1. Install Node.js, pnpm, and Playwright with Firefox and Chromium
 2. Setup Python and install backend with uv
 3. Start backend API server on port 7890
-4. Run E2E tests against live backend
-5. Upload test artifacts (Playwright report)
+4. Run its share of the E2E tests against the live backend (Playwright builds and serves the app), with the
+   `blob` reporter
+5. Upload its blob report, and on a failure its backend log (`backend-logs-<n>`)
 6. Cleanup backend process
+
+The job `E2E Tests` (`e2e-tests`) runs after all shards, also after a failed one: it merges the blob reports
+into one HTML report (`playwright merge-reports`), uploads it, and fails unless every shard succeeded
+(a cancelled or skipped shard fails it too). It is the one check the landing scripts and the ruleset look for, so
+its name stays and the shards' names are not to be required.
 
 **Caching:**
 - pnpm store cached for faster installs
-- Playwright's Firefox is installed on every run, it is not cached
+- Playwright's browsers are installed on every run, they are not cached
 
 **Artifacts:**
-- Playwright HTML report (retained for 7 days)
+- Playwright HTML report of all shards, merged (retained for 7 days)
+- blob report of each shard (1 day), backend log of a failed shard (3 days)
 
 ### `app-accessibility.yml`
 
