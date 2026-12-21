@@ -465,6 +465,27 @@ describe('widget Page units', () => {
     expect(valuesRequests()).toHaveLength(2)
     expect((wrapper.vm as any).values[0].value).toBe(50)
   })
+
+  // the wait for a 429 that asks for a second (GH-4943): the request that was refused is asked once more only if its answer is still wanted
+  it('does not ask once more for a request that a change of the units overtook while its 429 was waited for', async () => {
+    let first = true
+    globalThis.fetch = vi.fn(async (input) => {
+      const url = new URL(String(input), 'http://localhost')
+      if (first) {
+        first = false
+        return new Response(JSON.stringify({ detail: 'busy' }), { status: 429, headers: { 'retry-after': '1' } })
+      }
+      return new Response(JSON.stringify(answer(url.searchParams)), { status: 200 })
+    })
+    wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=70001' })
+    await vi.waitFor(() => expect(valuesRequests()).toHaveLength(1))
+    useSettings().settings.value.units.temperature = 'degree_fahrenheit'
+    await vi.waitFor(() => expect(chartUnits()).toEqual({ temperature_air_2m: '°F' }))
+    // past the second the overtaken request was to be asked once more: it is not
+    await new Promise(resolve => setTimeout(resolve, 1300))
+    expect(valuesRequests()).toHaveLength(2)
+    expect((wrapper.vm as any).error).toBeNull()
+  })
 })
 
 describe('widget Page failures in the active language', () => {

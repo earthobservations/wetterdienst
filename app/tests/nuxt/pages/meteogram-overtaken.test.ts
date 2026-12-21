@@ -137,10 +137,14 @@ describe('the forecast page\'s requests of values that a quick change overtakes'
 
     await pick(ZUGSPITZPLATT)
     await until(() => expect(heldFor('snow', 'Z914')).toHaveLength(1))
+    const page = wrapper!.vm as any
     wrapper!.unmount()
     wrapper = undefined
     expect(heldFor('forecast', 'Z914')[0]!.signal!.aborted).toBe(true)
     expect(heldFor('snow', 'Z914')[0]!.signal!.aborted).toBe(true)
+    // the abort that leaving the page makes is no failure either: the ticket is still the page's, so the abort itself says it
+    await flushPromises()
+    expect(page.failure).toBeNull()
   })
 
   it('gives up the requests of the run before where another run is chosen', async () => {

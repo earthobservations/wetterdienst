@@ -55,23 +55,31 @@ describe('the limiter', () => {
     await expect(run(async () => 'after')).resolves.toBe('after')
   })
 
-  it('does not let a new call take the place of one that is waiting, whichever turn it comes in', async () => {
+  it('does not let a new call take the place of one that is waiting, in the turn the place is handed over', async () => {
     const run = createLimiter(1)
     const first = gate()
+    const second = gate()
     const started: string[] = []
     let under = 0
     let most = 0
-    const track = (name: string, held?: Promise<void>) => run(async () => {
+    const track = (name: string, held: Promise<void>) => run(async () => {
       started.push(name)
       most = Math.max(most, ++under)
       await held
       under--
     })
-    void track('first', first.promise)
-    const waiter = track('waiter')
+    let late!: Promise<void>
+    const firstRun = track('first', first.promise)
+    const waiter = track('waiter', second.promise)
+    // the call comes as soon as the first one is done: after it gave its place up, before the waiter has had its turn
+    void firstRun.then(() => {
+      late = track('late', Promise.resolve())
+    })
     first.release()
-    // the call arrives in the same turn the place is handed over: it waits behind the one that was there before it
-    const late = track('late')
+    await firstRun
+    await settle()
+    expect(started).toEqual(['first', 'waiter'])
+    second.release()
     await Promise.all([waiter, late])
     expect(started).toEqual(['first', 'waiter', 'late'])
     expect(most).toBe(1)
