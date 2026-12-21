@@ -1973,7 +1973,7 @@ far" in its `detail`. It names the limit, its value and what the request comes t
 | `limit` | Setting | Default | What it bounds |
 | --- | --- | --- | --- |
 | `stations` | `WD_RESTAPI_MAX_STATIONS` | 100 | the stations one `values` or `history` request reads, counted per station, not per dataset read; a `rank` counts as that many, and a request with a `timestamp` counts the stations that can have data in it (see below). For `interpolate` and `summarize`, the stations with a record in the window within the widest radius of the request, which it reads outwards from the point (the radius is bounded as well, see [Interpolation](interpolation.md#rest-api)) |
-| `rows` | `WD_RESTAPI_MAX_ROWS` | 100,000 | the rows of an answer sent as one body: `json`, `geojson`, a chart, and the answer of `interpolate`, `summarize` and the listing of `stations`; also the rows a `filter` or `first` of `values` holds |
+| `rows` | `WD_RESTAPI_MAX_ROWS` | 100,000 | the rows of an answer sent as one body: `json`, `geojson`, a chart, and the answer of `interpolate` and `summarize`, and, five times as many (a row is a station), a listing of `stations`; also the rows a `filter` or `first` of `values` holds |
 | `stream_rows` | `WD_RESTAPI_MAX_STREAM_ROWS` | 10,000,000 | the rows of a streamed answer, `format=ndjson` and `format=csv` of `stations` and `values`; what a `filter` or `first` of `values` reads, where it is the larger of this and `rows` |
 | `groups` | `WD_RESTAPI_MAX_GROUPS` | 50,000 | the groups of an answer of [`statistics`](#statistics) |
 | `series` | none (100) | 100 | the series (stations times parameters) of a `statistics` request, which an answer lists |
@@ -2322,9 +2322,15 @@ default, `0` for none: the rows the answers being built hold, over every request
   its rows is `rows`. The wait ends when the client goes away or the request times out.
 - **The rows are the request's until it is over**: an answer, an error, a timeout (the work that goes on after a 504
   holds its rows until it has ended), a client that left a stream or a request that was cancelled give them back.
-- **A request that waits holds a thread**, so the cap bounds the requests that wait too: as many wait as are worked on,
-  and the threads are twice the cap at most, which leaves the pool of 40 room for the routes that are not counted.
-  `/health`, `/ready` and every route outside `/api` never wait.
+- **A request that waits holds a thread**, so the requests that wait are bounded too: as many wait as are worked on
+  (the cap), and no more than leave 8 of the pool's 40 threads for the routes that are not counted and the chunks of
+  the streams (at a cap of 32, two wait; one more is a 503 at once). `/health`, `/ready` and every route outside
+  `/api` never wait.
+- **What is not counted**: a request is reserved after its refusals, so one that is refused is a 400 at once, but the
+  estimate is empty for a request of a forecast network without a `timestamp` (it has no record to count), which is
+  held to no rows and reserves none; and a `shape=wide` row is counted as 0.4 rows for each of its parameters, from
+  one measurement. A stream whose largest station has as many rows as the whole budget holds all of it until the
+  client has read it: a host that serves long records as streams needs a larger budget.
 
 Size it to the memory the answers may have, at 1 KB a row: `restapi_max_rows_in_flight` is the rows, the cap
 `restapi_max_concurrent` how many answers share them, `restapi_max_rows` the most one of them may have. The defaults

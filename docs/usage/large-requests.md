@@ -55,8 +55,8 @@ for resolution, per_day in READINGS_PER_DAY.items():
 print(f"\n{settings.restapi_max_rows // (24 * 5 * 20)} days of 24 * 5 * 20 rows fit in one body")
 ```
 
-So one parameter of one station meets the limit of one body from a year of 1-minute readings (525,600 rows) or
-about five years of 5-minute readings, and the hourly records of DWD that reach back to the 1890s meet it too: the
+So one parameter of one station meets the limit of one body from 69 days of 1-minute readings (100,000 rows) or
+about a year of 5-minute readings, and the hourly records of DWD that reach back to the 1890s meet it too: the
 whole hourly record of Potsdam is more than a million rows a parameter. A whole dataset multiplies it: `daily/kl` is more than a
 dozen parameters, and the whole daily record of Potsdam comes to more than 680,000 rows. A century of daily readings of
 one parameter of one station is 36,500 rows and does not meet it. What narrows a request, each by the factor it
@@ -89,7 +89,7 @@ http localhost:7890/api/version
 
 An answer of `format=ndjson` or `format=csv` is sent as it is built, one station at a time, so the server does not hold
 it and the client reads the first rows while the later stations are still downloaded. It is held to the `stream_rows`
-limit instead of `rows`, 10,000,000 by default: twenty times as many. A request that is refused for its rows and fits
+limit instead of `rows`, 10,000,000 by default: a hundred times as many. A request that is refused for its rows and fits
 the streaming limit is told so in its `detail`. The lines and headers of both formats are described under
 [Streaming](restapi.md#streaming); which to take is a matter of what reads it:
 
