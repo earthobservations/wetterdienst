@@ -564,8 +564,8 @@ what the answer is missing:
   from one the release merely ends at, so its day is told the same. A day with one half elsewhere is
   `other-window-left-out`'s.
 
-  `parameter-without-rows` says that the request succeeded and the source has no values of a parameter that was
-  asked for, so that it is not taken for a failure and asked again in a loop. It carries `parameter`
+  `parameter-without-rows` says that the request succeeded and the answer has no values of a parameter that was
+  asked for (the source has none in the window, or the window holds no moment a monthly or annual value is dated at), so that it is not taken for a failure and asked again in a loop. It carries `parameter`
   (`resolution/dataset/parameter`, or `resolution/dataset`) and `stations` (the stations it was asked at, the
   first ten if there are more). It is told for a parameter asked for by its name when no station of the answer
   has a row of it, and for a dataset asked for whole only when no station has a row of any of its parameters, so
@@ -578,7 +578,7 @@ what the answer is missing:
   or `in the lead time asked for` where the request narrowed itself that way; the other `periods`, run or
   `lead_time` is suggested only where it can hold values (the `icon_eu` product has no long run). A monthly or
   annual value is dated 00:00 UTC on the first day of its month or year and kept only if that moment is in the window,
-  so a window inside one month or year (`2023-06` for an annual value) holds none, whatever the source has: the
+  so a window inside one month or year that does not hold it (`2023-06` for an annual value) is empty whatever the source has: the
   message then says that, not that the source has no values, names the month or year to ask (`2023`, or the month, and
   that it is not over where it is still running, as the source may not hold its value yet) and keeps what narrowed the
   request. A window that holds the moment and returns nothing is the source's, as above. The message says nothing
