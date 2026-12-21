@@ -51,6 +51,27 @@ Types of changes:
   `WD_MAX_DOWNLOAD_BYTES` to raise it. The page of a directory and the answer of a post are held
   to the default, which they were not (GH-4903)
 
+### Fixed
+
+- A REST request whose client has left (a closed connection, or the app's proxy that aborts its
+  request) no longer keeps its place under `WD_RESTAPI_MAX_CONCURRENT` and its rows of the budget
+  until its work is done: the server hears the client leave while the request reads, waits or is
+  built, tells its work to stop, and gives the place and the rows back when it has stopped, at its
+  next station, file or listing, not before. A download in hand, the parse of a file, the readings
+  of one station and the building of the answer are finished first. A tool call that the MCP
+  client cancels now gives its place and rows back then as well, not at once, so the cap and the
+  budget count what its thread still holds. A retry of a download is not begun for a request
+  whose client has left (GH-4936)
+
+### Security
+
+- The check of the `Origin` of a request to the MCP endpoint (`WD_RESTAPI_ALLOWED_HOSTS`) is now
+  made by the routes of the endpoint themselves and not by comparing the path with `/mcp`, so no
+  spelling of the path that the router takes for them skips it (`/mcp%0A` reached the endpoint
+  unchecked on a Starlette before 1.11.1, and so did any path under a `--root-path` prefix). The
+  cap, the timeout and the probes now go by the path the router matches as well, so a server
+  served under a `--root-path` prefix counts its `/api` requests (GH-4927)
+
 ## [0.206.0] - 2026-12-21
 
 ### Added

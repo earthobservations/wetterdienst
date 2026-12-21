@@ -580,7 +580,7 @@ def test_a_client_that_leaves_while_its_request_waits_gives_its_place_up(monkeyp
 
 @pytest.mark.parametrize("how", ["error", "timeout", "cancelled"])
 def test_the_rows_are_given_back_whatever_ends_the_request(monkeypatch: pytest.MonkeyPatch, how: str) -> None:
-    """After an error of the reader, a timeout (once the work that went on is done) and a cancelled request."""
+    """After an error of the reader, a timeout and a cancelled request (once the work that went on is done)."""
     monkeypatch.setenv("WD_RESTAPI_MAX_ROWS_IN_FLIGHT", str(_TOTAL))
     if how == "timeout":
         monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
@@ -596,8 +596,9 @@ def test_the_rows_are_given_back_whatever_ends_the_request(monkeypatch: pytest.M
             if how == "cancelled":
                 request.cancel()
                 await asyncio.gather(request, return_exceptions=True)
-                # a cancelled request gives its rows back at once: its thread ends with the station in hand
-                await _until_async(lambda: middleware.budget.held == 0, "the rows given back at once")
+                # a cancelled request is told to stop, and holds its rows, as its place, until its thread has ended
+                assert middleware.budget.held == _BIG
+                assert middleware.in_flight == 1
             elif how == "timeout":
                 assert (await request).status_code == 504
                 # the work goes on in its thread, and holds its rows
@@ -1092,3 +1093,16 @@ def test_a_server_that_lets_no_request_wait_says_so() -> None:
 
     assert refused.value.status_code == 503
     assert "lets no request wait" in refused.value.detail
+
+
+def test_a_request_whose_work_was_told_to_stop_is_given_no_rows_even_where_there_is_room() -> None:
+    """The ticket of a client that left or a cancelled call stays open until its thread has ended (GH-4936)."""
+    budget = RowBudget()
+    cancellation = Cancellation()
+    cancellation.set("cancelled")
+    ticket = _ticket(budget, cancellation)
+
+    with pytest.raises(WorkAbandoned):
+        ticket.reserve(_BIG, _limits())
+
+    assert budget.held == 0

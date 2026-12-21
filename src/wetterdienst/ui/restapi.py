@@ -180,7 +180,13 @@ from wetterdienst.ui.mcp import (
     VALUES_TOOL_FORMAT,
     is_tool_request,
 )
-from wetterdienst.ui.middleware import RequestContextMiddleware, request_timeout, timeout_detail
+from wetterdienst.ui.middleware import (
+    OriginChecked,
+    RequestContextMiddleware,
+    request_timeout,
+    route_path,
+    timeout_detail,
+)
 from wetterdienst.ui.problems import (
     PROBLEM_MEDIA_TYPE,
     PROBLEMS,
@@ -497,7 +503,7 @@ def _problem_of(request: Request, error: StarletteHTTPException) -> Response:
 @app.exception_handler(StarletteHTTPException)
 async def _http_exception_handler(request: Request, exc: StarletteHTTPException) -> Response:
     """Answer an `HTTPException`, and Starlette's own for an unknown path or a method not allowed, as a problem."""
-    if exc.status_code == 405 and request.url.path in _HEAD_PROBES:
+    if exc.status_code == 405 and route_path(request.scope) in _HEAD_PROBES:
         # Starlette lists the methods of the first route that matched the path, which is the `GET`: the probes take both
         exc = StarletteHTTPException(405, exc.detail, {**(exc.headers or {}), "Allow": "GET, HEAD"})
     if not is_body_allowed_for_status_code(exc.status_code):
@@ -4236,14 +4242,16 @@ def _mount_mcp(rest_app: FastAPI) -> bool:
     # The alias is a second route to the pinned route's own endpoint: not a second `http_app`, whose
     # lifespan would start a second session manager and enter the server's lifespan a second time
     # the endpoint answers an `initialize` with an `Mcp-Session-Id` that nothing keeps or checks (GH-4341)
+    # every route of the transport has the check of the `Origin` as its endpoint's outer layer: whatever the router
+    # takes for one of them is checked, the way the request was spelled (GH-4927)
     mcp_routes = [
         Route(
             route.path,
-            endpoint=AnnounceSessionId(route.endpoint),
+            endpoint=OriginChecked(AnnounceSessionId(route.endpoint) if route.path == MCP_PREFIX else route.endpoint),
             methods=sorted(route.methods) if route.methods else None,
             name=route.name,
         )
-        if isinstance(route, Route) and route.path == MCP_PREFIX
+        if isinstance(route, Route)
         else route
         for route in mcp_app.router.routes
     ]

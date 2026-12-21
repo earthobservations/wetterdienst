@@ -19,9 +19,9 @@ hold in all, however many requests there are: a request that would pass it waits
 - **The reservation is the request's, and ends with it.** The middleware (`ui.middleware`) gives each request a
   `RowTicket` in a context variable, as it gives it a `Cancellation`, and takes the rows back when the task of the
   request is done, whatever ended it: an answer, an error, the client that left, a stream that was cut, a cancellation,
-  and a timeout (the work of a request that timed out holds its rows until its thread has ended, as it holds its place
-  of the cap; a stream that was cut by the timeout of its chunk ends with its response, and its thread may go on for
-  the station in hand). Python and the command line have no ticket: nothing is reserved there.
+  and a timeout (the work of a request that was given up holds its rows until its thread has ended, as it holds its
+  place of the cap; a stream that was cut by the timeout of its chunk ends with its response, and its thread may go on
+  for the station in hand). Python and the command line have no ticket: nothing is reserved there.
 - **A request that does not fit waits its turn.** Those that wait are served in order, so that a large one is not passed
   for ever by the ones behind it, and a request of more rows than the whole budget is served alone, when nothing else
   holds rows, instead of waiting for what cannot be. The wait ends with the work of the request (the timeout, a client
@@ -33,8 +33,12 @@ hold in all, however many requests there are: a request that would pass it waits
   Each of them holds a thread of the pool, so at most `waiters_allowed` of them wait: as many as work up to a
   cap of 16, fewer above it (12 at the default cap of 20, none from 32 up), so that 8 threads of the pool of 40 are
   left for the routes that are not counted and the chunks of the streams.
-- **A client that leaves while its request waits** is heard: the middleware listens for the disconnect for as long as
-  a thread of the request waits, and sets its `Cancellation`, which the wait looks at every `POLL_SECONDS`.
+- **A client that leaves** is heard for the whole of its request (`ui.middleware`), which sets its `Cancellation`: the
+  wait for rows looks at it every `POLL_SECONDS` and leaves the queue, and the work that holds rows ends at its next
+  check. The rows are given back when the task of the request is done, which is when its thread is: a client that
+  left, a timeout and a cancelled call alike are told to stop and hold their rows until they have (GH-4936). A
+  stream is the exception, as above: it gives them back with its response, and the thread of the chunk in hand may
+  outlast it (on Python 3.11 also for a client that left, where `asyncio.wait_for` of the stream detaches the thread).
 """
 
 from __future__ import annotations
@@ -44,7 +48,7 @@ import threading
 import time
 from collections import deque
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING
 
 from wetterdienst.ui.problems import ProblemError, ProblemKind, current_request_id
 from wetterdienst.util import cancellation as cancellation_module
@@ -91,16 +95,6 @@ def uncounted_rows(total: int) -> int:
     return min(UNCOUNTED_ROWS, total // 10)
 
 
-class Listening(Protocol):
-    """What the server does for a request while it waits: hear its client leave (`ui.middleware`); from any thread."""
-
-    def begin(self) -> None:
-        """Tell that the request begins to wait."""
-
-    def end(self) -> None:
-        """Tell that the request waits no more."""
-
-
 class _Waiter:
     """A request in the queue for rows."""
 
@@ -143,7 +137,6 @@ class RowBudget:
         seconds: float,
         max_waiting: int,
         cancellation: Cancellation | None,
-        listen: Listening | None,
     ) -> float:
         """Reserve `rows` for the ticket, waiting up to `seconds` for them, and give the seconds it waited.
 
@@ -154,7 +147,9 @@ class RowBudget:
         started = time.monotonic()
         waiter = _Waiter(ticket, rows)
         with self._condition:
-            if ticket.closed:
+            # a request whose work was told to stop is not given rows, whatever room there is: it holds its ticket until
+            # its thread has ended (GH-4936), so the ticket is no longer closed by then
+            if ticket.closed or (cancellation is not None and cancellation.is_set()):
                 self._abandon(cancellation, "closed")
             # nobody ahead and room: no wait
             if not self._queue and self._held + rows <= total:
@@ -163,29 +158,24 @@ class RowBudget:
             if len(self._queue) >= max_waiting:
                 raise _busy(rows, total, waiting=len(self._queue))
             self._queue.append(waiter)
-        # the thread is the request's: the middleware listens for the client while it waits
-        if listen is not None:
-            listen.begin()
-        try:
-            with self._condition:
-                while True:
-                    if ticket.closed or (cancellation is not None and cancellation.is_set()):
-                        self._leave(waiter)
-                        self._abandon(cancellation, "closed")
-                    if self._queue[0] is waiter and self._held + rows <= total:
-                        self._queue.popleft()
-                        self._admit(waiter)
-                        # the next one in line may fit as well
-                        self._condition.notify_all()
-                        return time.monotonic() - started
-                    remaining = seconds - (time.monotonic() - started)
-                    if remaining <= 0:
-                        self._leave(waiter)
-                        raise _busy(rows, total, waited=seconds)
-                    self._condition.wait(min(remaining, POLL_SECONDS))
-        finally:
-            if listen is not None:
-                listen.end()
+        # the middleware sets the cancellation of the request when its client leaves, which is looked at as often as
+        # the wait is woken
+        with self._condition:
+            while True:
+                if ticket.closed or (cancellation is not None and cancellation.is_set()):
+                    self._leave(waiter)
+                    self._abandon(cancellation, "closed")
+                if self._queue[0] is waiter and self._held + rows <= total:
+                    self._queue.popleft()
+                    self._admit(waiter)
+                    # the next one in line may fit as well
+                    self._condition.notify_all()
+                    return time.monotonic() - started
+                remaining = seconds - (time.monotonic() - started)
+                if remaining <= 0:
+                    self._leave(waiter)
+                    raise _busy(rows, total, waited=seconds)
+                self._condition.wait(min(remaining, POLL_SECONDS))
 
     def give_back(self, ticket: RowTicket) -> None:
         """Release what the ticket holds and take it out of the queue, which wakes the requests that wait."""
@@ -235,18 +225,12 @@ def _busy(rows: int, total: int, *, waited: float | None = None, waiting: int | 
 class RowTicket:
     """What one request holds of the budget and how it waits for more; made by the middleware, one for each request."""
 
-    __slots__ = ("_budget", "_cancellation", "_listen", "_reserved", "closed", "held")
+    __slots__ = ("_budget", "_cancellation", "_reserved", "closed", "held")
 
-    def __init__(
-        self,
-        budget: RowBudget,
-        cancellation: Cancellation | None,
-        listen: Listening | None = None,
-    ) -> None:
-        """Make a ticket of `budget`; `listen` is told as the request begins to wait and as it stops."""
+    def __init__(self, budget: RowBudget, cancellation: Cancellation | None) -> None:
+        """Make a ticket of `budget`; the wait ends where `cancellation` is set."""
         self._budget = budget
         self._cancellation = cancellation
-        self._listen = listen
         #: whether the request has reserved: it does so once, the first reservation holds for the request
         self._reserved = False
         #: whether the request is over and holds nothing more
@@ -273,7 +257,6 @@ class RowTicket:
             seconds=seconds,
             max_waiting=waiters_allowed(limits.max_concurrent),
             cancellation=cancellation,
-            listen=self._listen,
         )
         if waited >= _LOGGED_WAIT:
             log.info(f"Request {current_request_id()} waited {waited:.1f} seconds for {min(rows, total):,} rows.")
