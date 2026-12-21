@@ -34,10 +34,11 @@ Types of changes:
   the most a single download may be, counted on the bytes as they arrive after a
   `Content-Encoding` is undone (GH-4903)
 - A setting `cache_max_bytes` (`WD_CACHE_MAX_BYTES`; a number or a size such as `5GiB`, 0 for no
-  limit, which stays the default of the library and the command line) holds the downloaded files
-  of the cache to a size: over it the files used least recently go first, down to about 90 %, and
-  are downloaded again when needed. The official Docker image sets 5 GiB. `GET /ready` stays a 200
-  on a full cache disk and says `"degraded": ["cache-full"]` (GH-4904)
+  limit, which stays the default of the library and the command line) holds the downloaded files of
+  the cache, as the disk has them in blocks, to a size: over it the files used least recently go
+  first, down to about 90 %, and are downloaded again when needed. A cache far over its limit is
+  emptied by several short passes, not by one that stops a request. The official Docker image sets 5
+  GiB. `GET /ready` stays a 200 on a full cache disk and says `"degraded": ["cache-full"]` (GH-4904)
 
 ### Changed
 

@@ -19,18 +19,23 @@ safe by that and by the platform: a reader that has it open keeps reading it whe
 between its check and its open is fetched again, once (`_LockedWholeFileCacheFileSystem._open`).
 
 **When.** There is no thread: a pass is made by the request that finds it due, in `NetworkFilesystemManager.get`, so it
-is a cost of that request (0.08 s to look at 10,000 files, 0.3 s to remove a tenth of them, measured on a laptop), and
-of the others for the removal of `REMOVAL_BATCH` files at a time, as the lock of the directory is let go, and a pause
-made, between the batches. It is due the first time a process asks for the directory (a limit that was lowered), after
-the bytes this process has fetched since the last pass reach a tenth of the limit (at least `MIN_GROWTH_BYTES`, and at
-most one pass in `MIN_PASS_SECONDS`), where a write failed for want of room (`pass_wanted`), when a cache directory has
-no room for the filesystem of a process that starts on a full disk (`evict_when_asked`), and an hour after the last
-pass. So the cache overshoots its limit by about a tenth of it (at least `MIN_GROWTH_BYTES`, and a pass is at least
-`MIN_PASS_SECONDS` after the last), what the other processes sharing the directory add in that time, and what was young
-or in a directory another process held at the last pass: that stays, if less than a tenth of the limit is fetched
-meanwhile, until the pass of the hour. A pass takes no lock but for the directory it removes from, one at a time and
-only tried (`wait=0`: a wait that ran out would mark the directory as held for a minute): a directory another process
-holds is left to the next pass, and a pass that has removed a batch tries again for a second.
+is a cost of that request (0.08 s to look at 10,000 files, 0.3 s to remove a tenth of them, measured on a laptop) and of
+no other thread for more than the removal of `REMOVAL_BATCH` files at a time, as the lock of the directory is let go
+between the batches. The rows of all the files taken are dropped in one rewrite of the metadata file, and the pass works
+for `PASS_BUDGET_SECONDS` once it has chosen them: a cache far over its limit (100,000 files, which an old volume that
+never had one can be) is emptied by several passes, each asked for by the one before (`pass_wanted`), and no request
+waits for all of it. It is due the first time a process asks for the directory (a limit that was lowered), after the
+bytes this process has fetched since the last pass reach a tenth of the limit (at least `MIN_GROWTH_BYTES`, and at most
+one pass in `MIN_PASS_SECONDS`), where a write failed for want of room (`pass_wanted`), when a cache directory has no
+room for the filesystem of a process that starts on a full disk (`evict_when_asked`), and an hour after the last pass:
+an idle server stays over its limit until the next request. So the cache overshoots its limit by about a tenth of it (at
+least `MIN_GROWTH_BYTES`, and a pass is at least `MIN_PASS_SECONDS` after the last), what the other processes sharing
+the directory add in that time, and what was young or in a directory another process held at the last pass: that stays,
+if less than a tenth of the limit is fetched meanwhile, until the pass of the hour. A pass takes no lock but for the
+directory it removes from, only tried (`wait=0`: a wait that ran out would mark the directory as held for a minute): a
+directory another process holds is left to the next pass. What the files take is what they take on the disk
+(`st_blocks`, whole blocks, where the platform says): 40,000 files of 3 kB, each with its date beside it, are 346 MB
+there and 140 MB by their length.
 
 **A file larger than the limit** is kept while it is young, so that the request that fetched it can read it again, and
 goes with the next pass after that: the cache then holds nothing of it, and each use fetches it again. That is a
@@ -72,14 +77,21 @@ PASS_INTERVAL_SECONDS = 3600.0
 LEFTOVER_SECONDS = 3600.0
 
 #: How many blobs one hold of a directory's lock removes: 10,000 files took 2 s in one hold, which is what every other
-#: download that wants the lock waits for. The metadata file is rewritten once for each batch
+#: download that wants the lock waits for
 REMOVAL_BATCH = 500
 
-#: How long a pass waits, with no lock held, between two batches: more than a process that polls for the lock pauses
-PAUSE_BETWEEN_BATCHES_SECONDS = 0.02
+#: How long a pass works, in seconds, from the start of its look at the files: a cache far over its limit (a volume of a
+#: library that never had one, 100,000 files) takes a minute to empty, and the request that makes the pass pays for it.
+#: What is left is taken by the next pass (`pass_wanted`)
+PASS_BUDGET_SECONDS = 2.0
 
-#: How long a pass that was started tries again for the lock of a directory that another process took between batches
-RETRY_FOR_SECONDS = 1.0
+#: How many files one pass takes at most, which is what the budget lets it remove, so that it does not look at the
+#: files and drop the rows of tens of thousands that it will not get to
+FILES_PER_PASS = 10_000
+
+#: How long a pass waits, with no lock held, between two batches: a thread that waits for the lock is not served before
+#: the one that lets it go takes it again, and a process that polls for the lock file every 5 ms would miss it
+PAUSE_BETWEEN_BATCHES_SECONDS = 0.01
 
 #: How often the limit that a file is larger than is said (seconds)
 _TELL_AGAIN_SECONDS = 3600.0
@@ -102,6 +114,11 @@ class _Account:
 
 _lock = threading.Lock()
 _accounts: dict[Path, _Account] = {}
+
+
+def _monotonic() -> float:
+    """Read the clock of the budget of a pass: a function, so that a test can set it."""
+    return time.monotonic()
 
 
 def _after_fork_in_child() -> None:
@@ -190,6 +207,12 @@ class _Blob:
     last_used: float
 
 
+def _disk_bytes(status: os.stat_result) -> int:
+    """Give the room a file takes on the disk: whole blocks, where the platform says (a file of 3 kB takes 4 kB)."""
+    blocks = getattr(status, "st_blocks", None)
+    return status.st_size if blocks is None else blocks * 512
+
+
 def _last_used(blob: os.stat_result, sidecar: os.stat_result | None) -> float:
     """When a blob was used: its fetch, or the last time a read touched the date beside it."""
     return max(blob.st_mtime, sidecar.st_mtime) if sidecar is not None else blob.st_mtime
@@ -229,7 +252,7 @@ def _scan(directory: Path) -> tuple[int, list[_Blob]]:
                         files[entry.name] = entry.stat(follow_symlinks=False)
     except OSError:
         return 0, []
-    total = sum(status.st_size for status in files.values())
+    total = sum(_disk_bytes(status) for status in files.values())
     blobs = []
     for name, status in files.items():
         if name in {_METADATA_FILE, _USE_MARKER} or name.endswith(_SIDECAR_SUFFIX):
@@ -237,7 +260,7 @@ def _scan(directory: Path) -> tuple[int, list[_Blob]]:
         if (name.startswith(_METADATA_FILE) or name.endswith(_TEMPORARY_SUFFIX)) and status.st_mtime > leftover_before:
             continue
         sidecar = files.get(name + _SIDECAR_SUFFIX)
-        size = status.st_size + (sidecar.st_size if sidecar is not None else 0)
+        size = _disk_bytes(status) + (_disk_bytes(sidecar) if sidecar is not None else 0)
         blobs.append(_Blob(directory, name, size, status.st_mtime_ns, _last_used(status, sidecar)))
     return total, blobs
 
@@ -248,6 +271,7 @@ def evict(root: Path, limit: int) -> int:
     Does nothing where the files take no more than the limit. Returns the bytes removed. Skips a directory that another
     process holds, and a file that was used since it was looked at or cannot be removed.
     """
+    deadline = _monotonic() + PASS_BUDGET_SECONDS
     total = 0
     blobs: list[_Blob] = []
     for directory in _blob_directories(root):
@@ -259,13 +283,24 @@ def evict(root: Path, limit: int) -> int:
     target = int(limit * RETAINED_SHARE)
     now = time.time()
     taken: dict[Path, list[_Blob]] = {}
-    for blob in sorted(blobs, key=lambda candidate: candidate.last_used):
+    unfinished = False
+    for chosen, blob in enumerate(sorted(blobs, key=lambda candidate: candidate.last_used)):
         if total <= target or blob.last_used > now - YOUNG_SECONDS:
+            break
+        if chosen >= FILES_PER_PASS:
+            unfinished = True
             break
         taken.setdefault(blob.directory, []).append(blob)
         total -= blob.size
     _say_if_a_file_is_larger(root, limit, blobs)
-    freed = sum(_remove(directory, group) for directory, group in taken.items())
+    freed = 0
+    for directory, group in taken.items():
+        removed, finished = _remove(directory, group, deadline)
+        freed += removed
+        unfinished = unfinished or not finished
+    if unfinished:
+        # the budget ran out, or another process held a directory: the next download that looks makes the next pass
+        pass_wanted(root)
     if freed:
         log.info(
             f"Removed {freed / 1e6:.1f} MB of the files used least recently from {root}: they took more than the "
@@ -340,36 +375,48 @@ def _drop_rows(directory: Path, names: set[str]) -> bool:
     return True
 
 
-def _remove(directory: Path, group: list[_Blob]) -> int:
-    """Remove blobs of one directory, `REMOVAL_BATCH` at a time, so that the downloads of others wait for one batch.
+def _remove(directory: Path, group: list[_Blob], deadline: float) -> tuple[int, bool]:
+    """Remove blobs of one directory: the rows of all of them in one rewrite of the metadata file, the files in batches.
 
-    A cache far over its limit (a volume of a library that never had one) is some tens of thousands of files, which take
-    seconds to remove; one hold of the lock for all of them would stop every other download of the process, and those of
-    the processes sharing the directory, for as long.
+    Returns the bytes removed and whether the pass is finished with the directory: not where another process holds it or
+    the `deadline` (of `_monotonic`) came before the last batch. What is left is found again by the next pass, which
+    reads the directory and not the rows, so a blob whose row is gone is no blob that is lost.
+
+    The rows go first, once: the metadata file of a big directory is some tens of megabytes, and a rewrite for every
+    batch made the cost grow with the files removed times the rows. A reader that finds no row for a blob that is there
+    fetches it again and replaces the blob, and the batch looks at each blob once more before it is unlinked, so that
+    what was replaced meanwhile stays.
     """
+    still = _unchanged_and_unused(directory, group)
+    if not still:
+        return 0, True
+    if (dropped := _drop_rows_of(directory, {blob.name for blob in still})) is None:
+        return 0, False
+    if not dropped:
+        return 0, True
     freed = 0
-    for start in range(0, len(group), REMOVAL_BATCH):
-        batch = group[start : start + REMOVAL_BATCH]
-        removed = _remove_batch(directory, batch)
-        if removed is None and start:
-            # this pass was started, so the lock is tried again for a second, with a pause and no lock held between the
-            # tries: a process that waits for the lock file polls every few milliseconds and would miss it if it were
-            # let go and taken again at once. A `wait` of the lock itself is not used: a wait that runs out marks the
-            # directory as one that is held for a minute, which is for a holder that is stuck
-            deadline = time.monotonic() + RETRY_FOR_SECONDS
-            while removed is None and time.monotonic() < deadline:
-                time.sleep(PAUSE_BETWEEN_BATCHES_SECONDS)
-                removed = _remove_batch(directory, batch)
-        elif start:
+    for start in range(0, len(still), REMOVAL_BATCH):
+        if start:
+            if _monotonic() >= deadline:
+                return freed, False
             time.sleep(PAUSE_BETWEEN_BATCHES_SECONDS)
+        removed = _unlink_batch(directory, still[start : start + REMOVAL_BATCH])
         if removed is None:
-            break
+            return freed, False
         freed += removed
-    return freed
+    return freed, True
 
 
-def _remove_batch(directory: Path, group: list[_Blob]) -> int | None:
-    """Remove blobs of one directory, their rows first, under the lock the processes sharing it take turns on.
+def _drop_rows_of(directory: Path, names: set[str]) -> bool | None:
+    """Drop the rows of `names` under the lock of the directory (`_drop_rows`); None: another process holds it."""
+    from wetterdienst.util.network import _locked_across_processes  # noqa: PLC0415
+
+    with _locked_across_processes(directory, otherwise="its files are left to the next pass", wait=0) as free:
+        return _drop_rows(directory, names) if free else None
+
+
+def _unlink_batch(directory: Path, group: list[_Blob]) -> int | None:
+    """Unlink blobs of one directory under the lock the processes sharing it take turns on.
 
     The lock is only tried: a directory that another process holds is left to the next pass (None). A blob is left that
     was replaced or used since the scan, and one that cannot be removed (Windows, a handle is open). Returns the bytes
@@ -379,16 +426,12 @@ def _remove_batch(directory: Path, group: list[_Blob]) -> int | None:
     from wetterdienst.util.network import _locked_across_processes  # noqa: PLC0415
 
     freed = 0
+    moment = time.time() - YOUNG_SECONDS
     with _locked_across_processes(directory, otherwise="its files are left to the next pass", wait=0) as free:
         if not free:
             return None
-        still = _unchanged_and_unused(directory, group)
-        # the rows first: a reader that finds a row and no blob reads it as a copy that is not held
-        if not still or not _drop_rows(directory, {blob.name for blob in still}):
-            return 0
-        moment = time.time() - YOUNG_SECONDS
-        for blob in still:
-            # looked at again, for the rows took time to write: a process that did not get the lock file (it was
+        for blob in group:
+            # looked at again, as the rows took time to write: a process that did not get the lock file (it was
             # contended, or the file system has none) may have fetched the file again and replaced it since
             if not _is_unchanged_and_unused(directory, blob, moment):
                 continue

@@ -10,6 +10,7 @@ a blob is made old with `os.utime` and no test waits for time to pass.
 from __future__ import annotations
 
 import contextlib
+import itertools
 import json
 import logging
 import os
@@ -996,57 +997,133 @@ def test_a_directory_made_again_for_want_of_room_is_private(
     assert (tmp_path / "cache" / "fsspec").stat().st_mode & 0o077 == 0
 
 
-def test_a_removal_lets_go_of_the_lock_of_the_directory_between_batches(
-    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A cache far over its limit takes seconds to empty: the downloads of others wait for a batch, not for all."""
-    for name in "abcde":
+def _five_old_blobs(source: ThreadingHTTPServer, tmp_path: Path, names: str = "abcde") -> Path:
+    for name in names:
         _fetch(source, tmp_path, name)
     storage = _storage(tmp_path)
     for blob in _blobs(storage):
-        _age(blob_path := storage / blob, HOUR)
-        del blob_path
+        _age(storage / blob, HOUR)
+    return storage
+
+
+def test_a_removal_rewrites_the_metadata_once_and_lets_go_of_the_lock_between_batches(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cache far over its limit takes seconds to empty: one rewrite of the rows, then a batch at a time."""
+    storage = _five_old_blobs(source, tmp_path)
     monkeypatch.setattr(cache_eviction, "REMOVAL_BATCH", 2)
     sizes: list[int] = []
-    real = cache_eviction._remove_batch  # noqa: SLF001
+    rewrites: list[int] = []
+    real_unlink = cache_eviction._unlink_batch  # noqa: SLF001
+    real_drop = cache_eviction._drop_rows  # noqa: SLF001
 
-    def counting(directory: Path, group: list[object], **kwargs: float) -> int | None:
+    def counting(directory: Path, group: list[object]) -> int | None:
         sizes.append(len(group))
-        return real(directory, group, **kwargs)  # ty: ignore[invalid-argument-type]
+        return real_unlink(directory, group)  # ty: ignore[invalid-argument-type]
 
-    monkeypatch.setattr(cache_eviction, "_remove_batch", counting)
+    def dropping(directory: Path, names: set[str]) -> bool:
+        rewrites.append(len(names))
+        return real_drop(directory, names)
+
+    monkeypatch.setattr(cache_eviction, "_unlink_batch", counting)
+    monkeypatch.setattr(cache_eviction, "_drop_rows", dropping)
+    waits: list[float | None] = []
+    locked = network._locked_across_processes  # noqa: SLF001
+
+    def noting(directory: Path, *, otherwise: str, wait: float | None = None) -> object:
+        waits.append(wait)
+        return locked(directory, otherwise=otherwise, wait=wait)
+
+    monkeypatch.setattr(network, "_locked_across_processes", noting)
 
     assert _evict(tmp_path, limit=10) >= 5 * SIZE
 
     assert sizes == [2, 2, 1]
+    assert rewrites == [5]
+    assert set(waits) == {0}  # a wait that ran out would mark the directory as held for a minute
+    assert network._cache_dirs_contended_until == {}  # noqa: SLF001
     assert _blobs(storage) == set()
+    assert _rows(storage) == {}
 
 
 def test_a_removal_that_finds_the_directory_held_leaves_the_rest_to_the_next_pass(
     source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Another process that took the lock between two batches keeps it: the pass goes on to the next directory."""
-    for name in "abcde":
-        _fetch(source, tmp_path, name)
-    storage = _storage(tmp_path)
-    for blob in _blobs(storage):
-        _age(storage / blob, HOUR)
+    """Another process that took the lock between two batches keeps it: the next pass takes what is left."""
+    storage = _five_old_blobs(source, tmp_path)
     monkeypatch.setattr(cache_eviction, "REMOVAL_BATCH", 2)
-    monkeypatch.setattr(cache_eviction, "RETRY_FOR_SECONDS", 0.05)
+    held = threading.Event()
+    real = cache_eviction._unlink_batch  # noqa: SLF001
     calls: list[int] = []
-    real = cache_eviction._remove_batch  # noqa: SLF001
 
-    def second_is_held(directory: Path, group: list[object], **kwargs: float) -> int | None:
+    def second_is_held(directory: Path, group: list[object]) -> int | None:
         calls.append(len(group))
-        return real(directory, group, **kwargs) if len(calls) == 1 else None  # ty: ignore[invalid-argument-type]
+        return None if held.is_set() and len(calls) == 2 else real(directory, group)  # ty: ignore[invalid-argument-type]
 
-    monkeypatch.setattr(cache_eviction, "_remove_batch", second_is_held)
+    monkeypatch.setattr(cache_eviction, "_unlink_batch", second_is_held)
+    held.set()
+    root = storage.parent
 
-    assert 2 * SIZE <= _evict(tmp_path, limit=10) < 3 * SIZE
-    assert calls[:2] == [2, 2]
-    assert set(calls[2:]) == {2}  # the tries for a second, which the pass makes and then gives up
+    assert 2 * SIZE <= cache_eviction.evict(root, 10) < 3 * SIZE
+    assert calls == [2, 2]  # and no third: it was not tried
     assert len(_blobs(storage)) == 3
     assert network._cache_dirs_contended_until == {}  # noqa: SLF001
+    assert cache_eviction._accounts[root].written >= 1 << 60  # noqa: SLF001 -- the next download that looks makes the next pass
+
+    held.clear()
+    assert cache_eviction.evict(root, 10) >= 3 * SIZE
+    assert _blobs(storage) == set()
+
+
+def test_a_pass_stops_at_its_budget_and_the_next_one_goes_on(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With a clock that is set by the test, no sleeps: the first pass takes what its budget allows."""
+    storage = _five_old_blobs(source, tmp_path, "abcdefg")
+    monkeypatch.setattr(cache_eviction, "REMOVAL_BATCH", 2)
+    monkeypatch.setattr(cache_eviction, "PAUSE_BETWEEN_BATCHES_SECONDS", 0)
+    monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 2.0)
+    ticks = itertools.count(1)
+    monkeypatch.setattr(cache_eviction, "_monotonic", lambda: float(next(ticks)))
+    root = storage.parent
+    rewrites: list[int] = []
+    real_drop = cache_eviction._drop_rows  # noqa: SLF001
+    monkeypatch.setattr(
+        cache_eviction,
+        "_drop_rows",
+        lambda directory, names: rewrites.append(len(names)) or real_drop(directory, names),
+    )
+
+    first = cache_eviction.evict(root, 10)
+
+    assert 4 * SIZE <= first < 5 * SIZE  # the first batch and one more, then the clock says the budget is over
+    assert len(_blobs(storage)) == 3
+    assert cache_eviction._accounts[root].written >= 1 << 60  # noqa: SLF001
+    # what the budget left has no row, and the next pass finds it all the same, as it reads the directory
+    monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 1000.0)
+    assert cache_eviction.evict(root, 10) >= 3 * SIZE
+    assert _blobs(storage) == set()
+    assert rewrites == [7, 3]  # one rewrite for each pass, not for each batch
+
+
+def test_a_pass_takes_no_more_files_than_it_can_remove(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The files and rows of tens of thousands that the budget will not reach are no work of this pass."""
+    storage = _five_old_blobs(source, tmp_path)
+    monkeypatch.setattr(cache_eviction, "FILES_PER_PASS", 3)
+    root = storage.parent
+
+    assert 3 * SIZE <= cache_eviction.evict(root, 10) < 4 * SIZE
+
+    assert len(_blobs(storage)) == 2
+    assert cache_eviction._accounts[root].written >= 1 << 60  # noqa: SLF001
+
+
+def test_what_the_files_take_is_what_they_take_on_the_disk() -> None:
+    """A file of 3 kB takes a block of 4 kB, and each date beside it another: 40,000 of them are 346 MB, not 140."""
+    assert cache_eviction._disk_bytes(SimpleNamespace(st_size=3000, st_blocks=8)) == 4096  # ty: ignore[invalid-argument-type]  # noqa: SLF001
+    assert cache_eviction._disk_bytes(SimpleNamespace(st_size=3000)) == 3000  # ty: ignore[invalid-argument-type]  # noqa: SLF001
 
 
 def test_the_note_of_a_listing_that_was_not_kept_does_not_wait_for_the_lock_of_the_cache_directories() -> None:
@@ -1127,53 +1204,6 @@ def test_the_pass_a_full_directory_asks_for_is_made_without_the_lock_of_the_cach
     assert download_file(_url(source, "a"), tmp_path, TTL, attempts=1).status == 200
 
     assert got == [True]
-
-
-def test_a_holder_that_takes_the_lock_between_two_batches_is_waited_for_without_marking_the_directory(
-    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A wait that runs out marks the directory as held for a minute, which is for a holder that is stuck."""
-    for name in "abcde":
-        _fetch(source, tmp_path, name)
-    storage = _storage(tmp_path)
-    for blob in _blobs(storage):
-        _age(storage / blob, HOUR)
-    monkeypatch.setattr(cache_eviction, "REMOVAL_BATCH", 2)
-    real = cache_eviction._remove_batch  # noqa: SLF001
-    release = threading.Event()
-    holding = threading.Event()
-    calls: list[int] = []
-
-    def holder() -> None:
-        with network._locked_across_processes(storage, otherwise="", wait=None):  # noqa: SLF001
-            holding.set()
-            release.wait(10)
-
-    def with_a_holder_after_the_first(directory: Path, group: list[object]) -> int | None:
-        calls.append(len(group))
-        if len(calls) == 2:
-            threading.Thread(target=holder, daemon=True).start()
-            assert holding.wait(5)
-            threading.Timer(0.15, release.set).start()
-        return real(directory, group)  # ty: ignore[invalid-argument-type]
-
-    monkeypatch.setattr(cache_eviction, "_remove_batch", with_a_holder_after_the_first)
-    waits: list[float | None] = []
-    locked = network._locked_across_processes  # noqa: SLF001
-
-    def noting(directory: Path, *, otherwise: str, wait: float | None = None) -> object:
-        if threading.current_thread() is threading.main_thread():
-            waits.append(wait)
-        return locked(directory, otherwise=otherwise, wait=wait)
-
-    monkeypatch.setattr(network, "_locked_across_processes", noting)
-
-    assert _evict(tmp_path, limit=10) >= 5 * SIZE
-
-    assert _blobs(storage) == set()
-    assert network._cache_dirs_contended_until == {}  # noqa: SLF001
-    assert waits
-    assert set(waits) == {0}  # a wait that ran out is what marks a directory as held
 
 
 def test_a_blob_that_was_fetched_again_while_the_rows_were_written_is_not_removed(
