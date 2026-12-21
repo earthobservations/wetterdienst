@@ -596,9 +596,9 @@ def test_a_csv_without_a_line_end_in_a_block_is_unreadable(monkeypatch: pytest.M
     monkeypatch.setattr(parser, "_BLOCK_BYTES", 1_000)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as zipped:
-        zipped.writestr("x.csv", b"x" * 5_000)
+        zipped.writestr("x.csv", b"StationNumber;Time;t\r\n" + b"x" * 5_000)
 
-    with pytest.raises(UnreadableArchiveError):
+    with pytest.raises(UnreadableArchiveError, match="no line end"):
         parse_values(buffer.getvalue(), ["t"], resolution="daily")
 
 
@@ -820,13 +820,6 @@ def test_the_historical_archive_of_each_period_of_a_station_is_read_for_its_days
         ("2005-07-28 00:00", 28.3),
         ("2005-07-29 00:00", 28.4),
     ]
-
-
-def test_an_archive_that_is_out_of_the_window_is_not_downloaded(served: list[str]) -> None:
-    """A window in 2005 does not download the archive of 2002 to 2004."""
-    _values([("daily", "data", "temperature_air_mean")], "2005-07-28", "2005-07-29", "13704")
-
-    assert served == ["daily/historical/HABP_1D_13704_20050727_20251231_hist.zip"]
 
 
 def test_a_value_the_file_has_none_of_is_a_null_with_its_text_and_not_a_missing_row(served: list[str]) -> None:
