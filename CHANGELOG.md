@@ -16,6 +16,8 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.206.0] - 2026-12-21
+
 ### Added
 
 - A new provider, `nrcs/snotel`: the SNOTEL stations (919 in service) of the USDA Natural Resources
@@ -311,9 +313,10 @@ Types of changes:
   memory-exhaustion advisories, among them the decoded streams and the ASCII85Decode filter that
   `extract_text()` reads). The tools keep the output schema and the structured content of
   their answers that 4.2.10 would otherwise have dropped (GH-4923). `restapi` needs
-  `starlette>=1.11.1`: a release before 1.11.1 matches `/mcp%0A` as `/mcp` (GHSA-r9ph-x68w-rx5r), which the Origin check of the
-  allowed hosts does not see (the other three advisories of 1.10.0, among them a multipart charset denial of service,
-  reach no route here). An existing installation upgrades all of them itself (GH-4907)
+  `starlette>=1.11.1`: a release before 1.11.1 matches `/mcp%0A` as `/mcp` (GHSA-r9ph-x68w-rx5r),
+  which the Origin check of the allowed hosts does not see (the other three advisories of 1.10.0,
+  among them a multipart charset denial of service, reach no route here). An existing installation
+  upgrades all of them itself (GH-4907)
 
 ## [0.205.0] - 2026-12-09
 
@@ -9593,7 +9596,8 @@ Types of changes:
 - Add Gh Action for release
 - Rename library
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.205.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.206.0...HEAD
+[0.206.0]: https://github.com/earthobservations/wetterdienst/compare/v0.205.0...v0.206.0
 [0.205.0]: https://github.com/earthobservations/wetterdienst/compare/v0.204.0...v0.205.0
 [0.204.0]: https://github.com/earthobservations/wetterdienst/compare/v0.203.0...v0.204.0
 [0.203.0]: https://github.com/earthobservations/wetterdienst/compare/v0.202.0...v0.203.0

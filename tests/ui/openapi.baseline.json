@@ -12,7 +12,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "version": "0.205.0",
+    "version": "0.206.0",
     "x-api-version": "1"
   },
   "servers": [
@@ -849,7 +849,7 @@
           "Catalogue"
         ],
         "summary": "Coverage",
-        "description": "List the resolutions, datasets and parameters of one network.\n\n`provider` and `network` are required (e.g. provider=\"dwd\", network=\"observation\"); `providers` lists the\nproviders and their networks, with whether each needs credentials and has them (`configured`). Narrow the\nanswer with resolutions=... or datasets=... (e.g. datasets=\"climate_summary\") to discover parameter names. It\nis keyed by resolution, then `datasets`, then each dataset's `parameters`. Nothing is downloaded, so it answers\nat once. A standalone network (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`) has none: a 404.\n\nEach dataset has its `extent` (where its stations are: `scope`, `continents`, `bbox`, and `country_codes` for a\nregional one): the dataset's own where it is narrower than its network's, else the network's. Whether the\nnetwork needs credentials and has them is `auth` and `configured` of `providers`, and whether the provider\naccepts them is `auth`'s.\n\n`unit` of a parameter is the unit its `values` come back in when the request gives no `unit_targets` or\n`convert_units`, the one `glossary` gives for its `unit_type` (`degree_celsius`, never Kelvin; `percent`\nfor a percentage). `unit_source` is the unit the provider publishes it in, which the values come in with\n`convert_units=false`; it is there only where it differs from `unit`, and absent means the same. This takes no\noptions: a `unit_targets` of your own changes what `values` return, not this answer.\n\n`aggregation` of a parameter is what its value is relative to its interval: `mean`, `max`, `min`, `sum` and the\nothers of `glossary`, or `instant` for a single reading, which the provider declares for a plain name where its\nsource states it. `timestamp_position` is where its timestamp sits in the row's interval: `instant`\n(the timestamp is when the value was observed), `start`, `end` or `middle` of it. Both are always there, and `null`\nmeans the source does not state it: not a reading, not a mean.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nnetwork, its counts and the extent, and a table for each dataset (`dataset <resolution>/<dataset>`) with a row for\neach parameter, a fraction of the characters of the JSON. A parameter is written `<resolution>/<dataset>/<name>`\nin `parameters`. A tool answers compact when a call gives no `format`.",
+        "description": "List the resolutions, datasets and parameters of one network.\n\n`provider` and `network` are required (e.g. provider=\"dwd\", network=\"observation\"); `providers` lists the\nproviders and their networks, with whether each needs credentials and has them (`configured`). Narrow the\nanswer with resolutions=... or datasets=... (e.g. datasets=\"climate_summary\") to discover parameter names. It\nis `{\"metadata\": ..., \"resolutions\": ...}`: the block, then the resolutions, each with its `datasets`, then each\ndataset's `parameters`. Nothing is downloaded, so it answers at once. A standalone network (`dwd/radar`,\n`dwd/alerts`, `dwd/storm_cells`) has none: a 404.\n\nEach dataset has its `extent` (where its stations are: `scope`, `continents`, `bbox`, and `country_codes` for a\nregional one): the dataset's own where it is narrower than its network's, else the network's. Whether the\nnetwork needs credentials and has them is `auth` and `configured` of `providers`, and whether the provider\naccepts them is `auth`'s.\n\n`unit` of a parameter is the unit its `values` come back in when the request gives no `unit_targets` or\n`convert_units`, the one `glossary` gives for its `unit_type` (`degree_celsius`, never Kelvin; `percent`\nfor a percentage). `unit_source` is the unit the provider publishes it in, which the values come in with\n`convert_units=false`; it is there only where it differs from `unit`, and absent means the same. This takes no\noptions: a `unit_targets` of your own changes what `values` return, not this answer.\n\n`aggregation` of a parameter is what its value is relative to its interval: `mean`, `max`, `min`, `sum` and the\nothers of `glossary`, or `instant` for a single reading, which the provider declares for a plain name where its\nsource states it. `timestamp_position` is where its timestamp sits in the row's interval: `instant`\n(the timestamp is when the value was observed), `start`, `end` or `middle` of it. Both are always there, and `null`\nmeans the source does not state it: not a reading, not a mean.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nnetwork, its counts and the extent, and a table for each dataset (`dataset <resolution>/<dataset>`) with a row for\neach parameter, a fraction of the characters of the JSON. A parameter is written `<resolution>/<dataset>/<name>`\nin `parameters`. A tool answers compact when a call gives no `format`.",
         "operationId": "coverage_api_coverage_get",
         "parameters": [
           {
@@ -955,14 +955,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "$ref": "#/components/schemas/CoverageResolution"
-                  },
-                  "propertyNames": {
-                    "$ref": "#/components/schemas/Resolution"
-                  },
-                  "title": "Response Coverage Api Coverage Get"
+                  "$ref": "#/components/schemas/CoverageAnswer"
                 }
               },
               "text/vnd.wetterdienst.compact": {
@@ -1201,7 +1194,7 @@
           "Catalogue"
         ],
         "summary": "Glossary",
-        "description": "Look up what a parameter measures and which unit it is returned in.\n\nFilter with parameter=\"radiation\" to match names containing that text, or\nunit_type=\"temperature\" for every parameter of one quantity. Both can be combined. Use limit to\ncap the number of entries: the vocabulary runs to several hundred parameters, so an unfiltered call is a\nlarge response and a broad filter can still be a wide one (parameter=\"temperature\" matches\nnearly two hundred).\n\nThese are the parameters the networks offer. The quality marks of the sources (`quality`, `quality_wind`, ...)\nare not parameters and are not listed: they come back in the `quality_flags` column of the values, which the\nquality-flags page of the documentation explains.\n\nThis complements coverage: coverage says which parameters a given provider offers, this says\nwhat any of them means. The unit reported is the one a values request would actually return,\nincluding any `unit_targets` option override.\n\n`aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`,\n...), `null` for a plain name that states none. It is the canonical value: `coverage` has the one of each\nprovider and the `timestamp_position`, which the glossary does not know.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nwarnings, and a table `parameters` with a row for each entry, its `name`, `unit_type`, `unit` and `unit_symbol`\nin every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,\nand a column that is null in every row is left out. A tool answers compact when a call gives no `format`, and\ncuts its answer to 40,000 characters after whole entries (in either format, with an `answer-truncated` warning:\na header line of the text, the start of the first `description` of the JSON); this route is never cut.",
+        "description": "Look up what a parameter measures and which unit it is returned in.\n\nFilter with parameter=\"radiation\" to match names containing that text, or\nunit_type=\"temperature\" for every parameter of one quantity. Both can be combined. Use limit to\ncap the number of entries: the vocabulary runs to several hundred parameters, so an unfiltered call is a\nlarge response and a broad filter can still be a wide one (parameter=\"temperature\" matches\nnearly two hundred).\n\nThese are the parameters the networks offer. The quality marks of the sources (`quality`, `quality_wind`, ...)\nare not parameters and are not listed: they come back in the `quality_flags` column of the values, which the\nquality-flags page of the documentation explains.\n\nThis complements coverage: coverage says which parameters a given provider offers, this says\nwhat any of them means. The unit reported is the one a values request would actually return,\nincluding any `unit_targets` option override.\n\n`aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`,\n...), `null` for a plain name that states none. It is the canonical value: `coverage` has the one of each\nprovider and the `timestamp_position`, which the glossary does not know.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nwarnings, and a table `parameters` with a row for each entry, its `name`, `unit_type`, `unit` and `unit_symbol`\nin every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,\nand a column that is null in every row is left out. A tool answers compact when a call gives no `format`, and\ncuts its answer to 40,000 characters after whole entries (in either format, with an `answer-truncated` warning:\na header line of the text, a warning of the `metadata` block of the JSON); this route is never cut.\n\nThe JSON is `{\"metadata\": ..., \"parameters\": [...]}`: the block says what was asked, how many entries there are and\nthe warnings of the request, such as `deprecated-parameter` for a name that was renamed.",
         "operationId": "glossary_api_glossary_get",
         "parameters": [
           {
@@ -1299,11 +1292,11 @@
                 "compact"
               ],
               "type": "string",
-              "description": "Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): a fifth to two fifths smaller than the JSON for a dozen entries or more, larger for a single one.",
+              "description": "Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): a quarter to three fifths smaller than the JSON.",
               "default": "json",
               "title": "Format"
             },
-            "description": "Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): a fifth to two fifths smaller than the JSON for a dozen entries or more, larger for a single one."
+            "description": "Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): a quarter to three fifths smaller than the JSON."
           }
         ],
         "responses": {
@@ -1312,11 +1305,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/GlossaryEntry"
-                  },
-                  "title": "Response Glossary Api Glossary Get"
+                  "$ref": "#/components/schemas/GlossaryAnswer"
                 }
               },
               "text/vnd.wetterdienst.compact": {
@@ -6827,7 +6816,6 @@
             "description": "How many different parameters (canonical names) the networks listed declare, counted once however many networks, resolutions and datasets carry one."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "providers",
@@ -6849,6 +6837,7 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
@@ -6867,7 +6856,6 @@
             "description": "What the answer is missing but did not fail on, each with a stable `code` and a `message`: a network that cannot be imported on this server is left out and told here."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -6905,7 +6893,6 @@
             "description": "The rows of `values` (one per timestamp in the wide shape, one per value in the long one), the stations listed, the histories, the issues, the alerts or the storm cells."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "stations",
@@ -6913,6 +6900,55 @@
         ],
         "title": "Counts",
         "description": "How much the answer holds."
+      },
+      "CoverageAnswer": {
+        "properties": {
+          "metadata": {
+            "$ref": "#/components/schemas/CoverageMetadata"
+          },
+          "resolutions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CoverageResolution"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Resolution"
+            },
+            "type": "object",
+            "title": "Resolutions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metadata",
+          "resolutions"
+        ],
+        "title": "CoverageAnswer",
+        "description": "The answer of `/api/coverage`: the `metadata` block and the resolutions of the network (GH-4890)."
+      },
+      "CoverageCounts": {
+        "properties": {
+          "resolutions": {
+            "type": "integer",
+            "title": "Resolutions",
+            "description": "The resolutions of the answer that have a dataset."
+          },
+          "datasets": {
+            "type": "integer",
+            "title": "Datasets"
+          },
+          "parameters": {
+            "type": "integer",
+            "title": "Parameters"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resolutions",
+          "datasets",
+          "parameters"
+        ],
+        "title": "CoverageCounts",
+        "description": "How much a `coverage` answer holds."
       },
       "CoverageDataset": {
         "properties": {
@@ -6938,7 +6974,6 @@
             "$ref": "#/components/schemas/Extent"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "description",
@@ -6947,6 +6982,53 @@
         ],
         "title": "CoverageDataset",
         "description": "A dataset of a resolution."
+      },
+      "CoverageMetadata": {
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version"
+          },
+          "retrieved_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Retrieved At",
+            "description": "When this answer was made, in UTC."
+          },
+          "producer": {
+            "$ref": "#/components/schemas/_Producer"
+          },
+          "request": {
+            "$ref": "#/components/schemas/CoverageRequestResolved"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/CoverageCounts"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ResponseWarning"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "What the answer is missing but did not fail on, each with a stable `code` and a `message`: the note of a tool's answer cut to the budget (`answer-truncated`), a renamed name that was used."
+          }
+        },
+        "type": "object",
+        "required": [
+          "api_version",
+          "schema_version",
+          "retrieved_at",
+          "producer",
+          "request",
+          "counts",
+          "warnings"
+        ],
+        "title": "CoverageMetadata",
+        "description": "The `metadata` block of the answer of `coverage` (`{\"metadata\": ..., \"resolutions\": ...}`, GH-4890).\n\nThe members the block of every answer has that need no provider's data: the versions, the time, the producer, the\nnetwork that was asked about, what the answer counts and the warnings. The terms of the provider are `providers`'."
       },
       "CoverageParameter": {
         "properties": {
@@ -7031,7 +7113,10 @@
                   "change",
                   "uncertainty",
                   "code",
-                  "at_max"
+                  "at_max",
+                  "quantile",
+                  "median",
+                  "std"
                 ]
               },
               {
@@ -7071,7 +7156,6 @@
             "title": "Lead Times"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -7084,6 +7168,57 @@
         ],
         "title": "CoverageParameter",
         "description": "A parameter of a dataset, with the unit its values come back in and, where it differs, the provider's.\n\n`unit` is the unit of the values for a caller who passes no options: the target of the `unit_type`, the one\n`glossary` gives (`degree_celsius` for a temperature, `percent` for a percentage), under the\nenvironment's `unit_targets` and `convert_units`. A `unit_targets` a caller passes to `values` is not\nfollowed: `coverage` takes no options. `unit_source` is the unit the provider publishes the parameter in\n(`degree_kelvin`, `one_eighth`), which the values come in with `convert_units` off. Absent: the same as `unit`."
+      },
+      "CoverageRequestResolved": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "network": {
+            "type": "string",
+            "title": "Network"
+          },
+          "resolutions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolutions",
+            "description": "Only these resolutions were asked for; null for every one."
+          },
+          "datasets": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datasets",
+            "description": "Only these datasets were asked for; null for every one."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "network",
+          "resolutions",
+          "datasets"
+        ],
+        "title": "CoverageRequestResolved",
+        "description": "What `coverage` was asked: the network, and the filters that narrowed it (null where none was given)."
       },
       "CoverageResolution": {
         "properties": {
@@ -7106,7 +7241,6 @@
             "title": "Datasets"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "description",
@@ -7143,7 +7277,6 @@
             "default": "metres above mean sea level"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "title": "Crs",
         "description": "The reference system of the positions in the answer."
@@ -7160,13 +7293,15 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
           "data_updated_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -7242,7 +7377,6 @@
             "description": "With `with_metadata` only."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -7289,7 +7423,8 @@
           "start": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -7301,7 +7436,8 @@
           "end": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -7342,7 +7478,6 @@
             "description": "The parameters (`resolution/dataset/parameter`) whose readings were brought from each station's elevation to `elevation` before they were used: the quantities that fall with height (air temperature at 2 m and the dew point), and only where `elevation` is not null. Empty where there are none, which says that the values are the stations' readings as they came. The other parameters are not corrected whatever `elevation` says."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -7408,7 +7543,6 @@
             "description": "`[west, south, east, north]` in degrees, around every station of the network (the Earth for `global`). It does not cross the antimeridian: a network with stations on both sides of it has the wide box."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "scope",
@@ -7417,6 +7551,42 @@
         ],
         "title": "Extent",
         "description": "Where the stations of a network are, which the country of its provider does not say."
+      },
+      "GlossaryAnswer": {
+        "properties": {
+          "metadata": {
+            "$ref": "#/components/schemas/GlossaryMetadata"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/GlossaryEntry"
+            },
+            "type": "array",
+            "title": "Parameters"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metadata",
+          "parameters"
+        ],
+        "title": "GlossaryAnswer",
+        "description": "The answer of `/api/glossary`: the `metadata` block and the entries (GH-4890)."
+      },
+      "GlossaryCounts": {
+        "properties": {
+          "parameters": {
+            "type": "integer",
+            "title": "Parameters",
+            "description": "The entries of the answer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "parameters"
+        ],
+        "title": "GlossaryCounts",
+        "description": "How much a `glossary` answer holds."
       },
       "GlossaryEntry": {
         "properties": {
@@ -7489,7 +7659,10 @@
                   "change",
                   "uncertainty",
                   "code",
-                  "at_max"
+                  "at_max",
+                  "quantile",
+                  "median",
+                  "std"
                 ]
               },
               {
@@ -7497,7 +7670,7 @@
               }
             ],
             "title": "Aggregation",
-            "description": "What the name says the value is relative to its interval: `mean`, `max`, `min`, `sum`, `count`, `mean_of_max`, `mean_of_min`, `probability`, `occurrence`, `date`, `change`, `uncertainty`, `code` or `at_max`. Null for a plain name, which states none. The canonical value: `coverage` has the one of each provider, which declares one for a plain name where its source states it (`instant`)."
+            "description": "What the name says the value is relative to its interval: `mean`, `max`, `min`, `sum`, `count`, `mean_of_max`, `mean_of_min`, `probability`, `occurrence`, `date`, `change`, `uncertainty`, `code`, `at_max`, `quantile`, `median` or `std`. Null for a plain name, which states none. The canonical value: `coverage` has the one of each provider, which declares one for a plain name where its source states it (`instant`)."
           }
         },
         "type": "object",
@@ -7512,6 +7685,101 @@
         "title": "GlossaryEntry",
         "description": "One canonical parameter: what it measures and which unit it is returned in.\n\n`aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `sum`, ...), null for a\nplain name that states none. It is the canonical value: `coverage` has the one of each provider, which declares\none for a plain name where its source states it (`instant`, a single reading), and the `timestamp_position`, which\nthe glossary does not have, since it knows no dataset."
       },
+      "GlossaryMetadata": {
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version"
+          },
+          "retrieved_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Retrieved At",
+            "description": "When this answer was made, in UTC."
+          },
+          "producer": {
+            "$ref": "#/components/schemas/_Producer"
+          },
+          "request": {
+            "$ref": "#/components/schemas/GlossaryRequestResolved"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/GlossaryCounts"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ResponseWarning"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "What the answer is missing but did not fail on, each with a stable `code` and a `message`: the note of a tool's answer cut to the budget (`answer-truncated`), a renamed name that was used (`deprecated-parameter`)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "api_version",
+          "schema_version",
+          "retrieved_at",
+          "producer",
+          "request",
+          "counts",
+          "warnings"
+        ],
+        "title": "GlossaryMetadata",
+        "description": "The `metadata` block of the answer of `glossary` (`{\"metadata\": ..., \"parameters\": [...]}`, GH-4890).\n\nThe versions, the time, the producer, what was asked, how many entries there are and the warnings: a renamed\nparameter that was searched by its old name is told here (`deprecated-parameter`), which a bare list had no place\nfor."
+      },
+      "GlossaryRequestResolved": {
+        "properties": {
+          "parameter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter",
+            "description": "Only the names that hold this text; null for every one."
+          },
+          "unit_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Type",
+            "description": "Only this quantity; null for every one."
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit",
+            "description": "At most this many entries; null for no limit."
+          }
+        },
+        "type": "object",
+        "required": [
+          "parameter",
+          "unit_type",
+          "limit"
+        ],
+        "title": "GlossaryRequestResolved",
+        "description": "What `glossary` was asked: the filters (null where none was given)."
+      },
       "Health": {
         "properties": {
           "status": {
@@ -7521,7 +7789,6 @@
             "description": "Always `OK`: the server is up and answers. It reads no setting."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "status"
@@ -7683,7 +7950,6 @@
             "description": "The radius (km) of a parameter that decorrelates fast, at hourly resolution: at another resolution it is multiplied by that resolution's factor."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "humanize",
@@ -7716,13 +7982,15 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
           "data_updated_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -7798,7 +8066,6 @@
             "description": "With `with_metadata` only."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -7845,7 +8112,8 @@
           "start": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -7857,7 +8125,8 @@
           "end": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -7888,7 +8157,6 @@
             "description": "The version as DWD names it: `KOSTRA-DWD-2020`, `KOSTRA-DWD-2010R`."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -7926,7 +8194,6 @@
             "title": "Url"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "spdx_id",
@@ -7969,7 +8236,6 @@
             "description": "The most requests under `/api` the server works on at once, else a 503 with `Retry-After`; 0 for none."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "max_stations",
@@ -8013,15 +8279,20 @@
             ],
             "title": "Description"
           },
-          "quantity": {
+          "unit_type": {
             "type": "string",
-            "title": "Quantity",
+            "title": "Unit Type",
             "description": "What is measured, which `unit_targets` chooses a unit for."
           },
           "unit": {
             "type": "string",
             "title": "Unit",
-            "description": "The symbol of the unit of the values: the target of the quantity where `convert_units` is on, else the unit the source publishes."
+            "description": "The name of the unit of the values (`degree_celsius`), as `unit_targets` takes it: the target of the `unit_type` where `convert_units` is on, else the unit the source publishes."
+          },
+          "unit_symbol": {
+            "type": "string",
+            "title": "Unit Symbol",
+            "description": "The symbol of that unit (`°C`)."
           },
           "aggregation": {
             "anyOf": [
@@ -8042,7 +8313,10 @@
                   "change",
                   "uncertainty",
                   "code",
-                  "at_max"
+                  "at_max",
+                  "quantile",
+                  "median",
+                  "std"
                 ]
               },
               {
@@ -8071,7 +8345,6 @@
             "description": "Where the timestamp sits in the row's interval: `instant` (when the value was observed), `start`, `end` or `middle` of it. Null: not stated."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "resolution",
@@ -8079,8 +8352,9 @@
           "name",
           "name_original",
           "description",
-          "quantity",
+          "unit_type",
           "unit",
+          "unit_symbol",
           "aggregation",
           "timestamp_position"
         ],
@@ -8155,7 +8429,6 @@
             "title": "Networks"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -8225,7 +8498,6 @@
             "description": "How many parameters the network has in all of its datasets, which `/api/coverage` lists for one network, with its resolutions and datasets."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "network",
@@ -8254,7 +8526,6 @@
             "title": "Providers"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "metadata",
@@ -8305,7 +8576,6 @@
             "description": "Said where this library carries no quality flag of the source, so that `quality_flags` holds only its own tokens (a source may still publish one that is not read yet, which the note says); null where it carries one."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "source_flags",
@@ -8325,7 +8595,6 @@
             "title": "Meaning"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "code",
@@ -8385,7 +8654,6 @@
             "description": "Where the source documents the flag, if it does."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "kind",
@@ -8428,10 +8696,12 @@
         "properties": {
           "time": {
             "type": "string",
+            "format": "date-time",
             "title": "Time"
           },
           "run": {
             "type": "string",
+            "format": "date-time",
             "title": "Run"
           },
           "lead_minutes": {
@@ -8467,6 +8737,7 @@
           },
           "run": {
             "type": "string",
+            "format": "date-time",
             "title": "Run"
           },
           "image": {
@@ -8536,6 +8807,10 @@
             "type": "string",
             "title": "Unit"
           },
+          "unit_symbol": {
+            "type": "string",
+            "title": "Unit Symbol"
+          },
           "transparent_below": {
             "type": "number",
             "title": "Transparent Below"
@@ -8551,6 +8826,7 @@
         "type": "object",
         "required": [
           "unit",
+          "unit_symbol",
           "transparent_below",
           "classes"
         ],
@@ -8610,6 +8886,10 @@
           "unit": {
             "type": "string",
             "title": "Unit"
+          },
+          "unit_symbol": {
+            "type": "string",
+            "title": "Unit Symbol"
           }
         },
         "type": "object",
@@ -8617,7 +8897,8 @@
           "id",
           "name",
           "step_minutes",
-          "unit"
+          "unit",
+          "unit_symbol"
         ],
         "title": "RadarProduct",
         "description": "The product the frames are of."
@@ -8631,7 +8912,6 @@
             "description": "Always `ready`: the server can serve a data request. Where it cannot the answer is a 503 problem of the kind `not-ready`, with the `checks` that failed."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "status"
@@ -8691,7 +8971,8 @@
           "start": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -8703,7 +8984,8 @@
           "end": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -8724,7 +9006,6 @@
             "description": "The stations the answer is about; null for one that is not about stations, the warnings of `dwd/alerts` and the cells of `dwd/storm_cells`."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -8750,13 +9031,15 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
           "data_updated_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -8832,7 +9115,6 @@
             "description": "With `with_metadata` only."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -8872,7 +9154,6 @@
             "title": "Stations"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "code",
@@ -8907,7 +9188,6 @@
             "$ref": "#/components/schemas/SearchTotals"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "options",
@@ -8982,7 +9262,6 @@
             "description": "The most rows the answer was cut to, as the last step; null for no cap."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "filter",
@@ -9058,7 +9337,6 @@
             "description": "The rows of the answer, as `counts.rows` has them: `matched`, or fewer where `max_rows` cut the answer."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "stations_read",
@@ -9078,7 +9356,8 @@
           "start": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -9090,7 +9369,8 @@
           "end": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -9100,7 +9380,6 @@
             "description": "End of the window; null where the request has none."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "start",
@@ -9140,28 +9419,30 @@
             "title": "Parameter",
             "description": "The name the answer's rows have."
           },
-          "first": {
+          "first_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "First",
+            "title": "First Timestamp",
             "description": "The timestamp of the first value searched, in UTC; null where none. The series is searched from here, whatever the station's record or the window say."
           },
-          "last": {
+          "last_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Last",
+            "title": "Last Timestamp",
             "description": "The timestamp of the last value searched, in UTC; null where none."
           },
           "searched": {
@@ -9204,7 +9485,6 @@
             "description": "The rows of the answer from this station and parameter: `matched`, or fewer where `max_rows` cut the answer, which keeps its first rows over all stations and parameters."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -9212,8 +9492,8 @@
           "resolution",
           "dataset",
           "parameter",
-          "first",
-          "last",
+          "first_timestamp",
+          "last_timestamp",
           "searched",
           "expected",
           "gaps",
@@ -9235,7 +9515,6 @@
             "$ref": "#/components/schemas/SummarySettings"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "values",
@@ -9286,7 +9565,6 @@
             "description": "The codes this flag takes, as its dataset's documentation lists them (for DWD's observation network the quality levels of that product, with DWD's words, where DWD publishes a description of it). Null where the source lists none for this dataset. The `legend`'s codes of the source's own flag are the union of these over the datasets read."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "resolution",
@@ -9317,7 +9595,6 @@
             "description": "WIGOS identifiers of WMO's issuer (`0-20000-0-<number>`) of every WMO number searched."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "wmo_id",
@@ -9354,7 +9631,6 @@
             "description": "How many of them read their list."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "stations",
@@ -9378,6 +9654,7 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
@@ -9420,7 +9697,6 @@
             "description": "What the answer is missing but did not fail on, each with a stable `code` and a `message`: a network whose list could not be read (`network-failed`), that needs credentials the server does not hold (`network-not-configured`) or whose provider answered 429 (`network-rate-limited`) is left out of the search and told here."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -9488,7 +9764,6 @@
             "description": "The credit line to cite; null where the provider states none."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -9554,7 +9829,6 @@
             "$ref": "#/components/schemas/StationIdsAlsoSearched"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "wmo_id",
@@ -9645,7 +9919,6 @@
             "description": "Why a list that was not read was not; null for one that was."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -9705,7 +9978,6 @@
             "description": "The `station_id` of every station in the answer, in its order, for an answer of 100 stations or fewer; null for one of more, which `count` gives."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "filter",
@@ -9727,13 +9999,15 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
           "data_updated_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -9809,7 +10083,6 @@
             "description": "With `with_metadata` only."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -9921,7 +10194,6 @@
             "description": "The most groups the answer was cut to, as the last step."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "aggregate",
@@ -9951,7 +10223,6 @@
             "$ref": "#/components/schemas/StatisticsTotals"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "options",
@@ -10040,7 +10311,6 @@
             "description": "The groups of the answer, as `counts.rows` has them."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "stations_read",
@@ -10189,7 +10459,6 @@
             "description": "The radius (km) of a parameter that decorrelates fast, at hourly resolution: at another resolution it is multiplied by that resolution's factor."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "humanize",
@@ -10427,7 +10696,6 @@
             "description": "The bounds set per parameter for the check `limits`, in the unit the values of the request come back in: `{name: [low, high]}`, a bound null for none. The server's, with the ones the request gave laid over them. Empty where none are set."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "humanize",
@@ -10504,7 +10772,6 @@
             "description": "The limits and the timeout this instance holds requests to."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "version",
@@ -10544,7 +10811,8 @@
           "snapshot": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -10582,7 +10850,8 @@
           "snapshot": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -10625,7 +10894,8 @@
           "start_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -10636,7 +10906,8 @@
           "end_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -10844,10 +11115,12 @@
           },
           "valid_from": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid From"
           },
           "valid_to": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid To"
           },
           "method": {
@@ -10862,7 +11135,6 @@
             "title": "Method"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "device_type",
@@ -10935,7 +11207,6 @@
             "$ref": "#/components/schemas/_HistoryMissingData"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -10986,12 +11257,14 @@
           },
           "valid_from": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid From"
           },
           "valid_to": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -11011,7 +11284,6 @@
             "title": "Station Name"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -11048,10 +11320,12 @@
           },
           "valid_from": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid From"
           },
           "valid_to": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid To"
           },
           "missing_count": {
@@ -11077,7 +11351,6 @@
             "title": "Description"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -11108,7 +11381,6 @@
             "title": "Periods"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "summary",
@@ -11134,7 +11406,6 @@
             "title": "Operator"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station",
@@ -11155,12 +11426,14 @@
           },
           "valid_from": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid From"
           },
           "valid_to": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -11169,7 +11442,6 @@
             "title": "Valid To"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -11188,10 +11460,12 @@
           },
           "valid_from": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid From"
           },
           "valid_to": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid To"
           },
           "station_name": {
@@ -11269,7 +11543,6 @@
             "title": "Literature"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -11299,12 +11572,14 @@
           },
           "valid_from": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid From"
           },
           "valid_to": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -11313,7 +11588,6 @@
             "title": "Valid To"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -11353,9 +11627,9 @@
       },
       "_InterpolatedOrSummarizedOgcFeatureProperties": {
         "properties": {
-          "id": {
+          "station_id": {
             "type": "string",
-            "title": "Id"
+            "title": "Station Id"
           },
           "name": {
             "type": "string",
@@ -11364,7 +11638,7 @@
         },
         "type": "object",
         "required": [
-          "id",
+          "station_id",
           "name"
         ],
         "title": "_InterpolatedOrSummarizedOgcFeatureProperties",
@@ -11390,6 +11664,7 @@
           },
           "timestamp": {
             "type": "string",
+            "format": "date-time",
             "title": "Timestamp"
           },
           "value": {
@@ -11475,29 +11750,6 @@
         "title": "_InterpolatedValuesOgcFeature",
         "description": "Type definition for OGC feature of interpolated values."
       },
-      "_InterpolatedValuesOgcFeatureCollectionData": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "FeatureCollection",
-            "title": "Type"
-          },
-          "features": {
-            "items": {
-              "$ref": "#/components/schemas/_InterpolatedValuesOgcFeature"
-            },
-            "type": "array",
-            "title": "Features"
-          }
-        },
-        "type": "object",
-        "required": [
-          "type",
-          "features"
-        ],
-        "title": "_InterpolatedValuesOgcFeatureCollectionData",
-        "description": "Type definition for OGC feature collection data of interpolated values."
-      },
       "_InterpolatedValuesWithSettingsDict": {
         "properties": {
           "stations": {
@@ -11530,8 +11782,17 @@
       },
       "_InterpolatedValuesWithSettingsOgcFeatureCollection": {
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/_InterpolatedValuesOgcFeatureCollectionData"
+          "type": {
+            "type": "string",
+            "const": "FeatureCollection",
+            "title": "Type"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/_InterpolatedValuesOgcFeature"
+            },
+            "type": "array",
+            "title": "Features"
           },
           "metadata": {
             "$ref": "#/components/schemas/EstimateMetadata"
@@ -11542,7 +11803,8 @@
         },
         "type": "object",
         "required": [
-          "data",
+          "type",
+          "features",
           "metadata"
         ],
         "title": "_InterpolatedValuesWithSettingsOgcFeatureCollection"
@@ -11554,7 +11816,8 @@
           },
           "issues": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "format": "date-time"
             },
             "type": "array",
             "title": "Issues"
@@ -11721,7 +11984,6 @@
             "title": "Url"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "spdx_id",
@@ -11771,9 +12033,9 @@
             ],
             "title": "Dataset"
           },
-          "id": {
+          "station_id": {
             "type": "string",
-            "title": "Id"
+            "title": "Station Id"
           },
           "name": {
             "anyOf": [
@@ -11800,7 +12062,8 @@
           "start_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -11811,7 +12074,8 @@
           "end_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -11858,7 +12122,7 @@
         "required": [
           "resolution",
           "dataset",
-          "id",
+          "station_id",
           "name",
           "region",
           "start_timestamp",
@@ -11893,7 +12157,6 @@
             "title": "Doi"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -11949,7 +12212,6 @@
             "title": "Attribution"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name_local",
@@ -11980,7 +12242,8 @@
           "start_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -11991,7 +12254,8 @@
           "end_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12294,29 +12558,6 @@
         "title": "_StationsOgcFeature",
         "description": "Type definition for OGC feature of stations."
       },
-      "_StationsOgcFeatureCollectionData": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "FeatureCollection",
-            "title": "Type"
-          },
-          "features": {
-            "items": {
-              "$ref": "#/components/schemas/_StationsOgcFeature"
-            },
-            "type": "array",
-            "title": "Features"
-          }
-        },
-        "type": "object",
-        "required": [
-          "type",
-          "features"
-        ],
-        "title": "_StationsOgcFeatureCollectionData",
-        "description": "Type definition for OGC feature collection data of stations."
-      },
       "_StationsWithMetadataDict": {
         "properties": {
           "stations": {
@@ -12339,8 +12580,17 @@
       },
       "_StationsWithMetadataOgcFeatureCollection": {
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/_StationsOgcFeatureCollectionData"
+          "type": {
+            "type": "string",
+            "const": "FeatureCollection",
+            "title": "Type"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/_StationsOgcFeature"
+            },
+            "type": "array",
+            "title": "Features"
           },
           "metadata": {
             "$ref": "#/components/schemas/ResponseMetadata"
@@ -12348,7 +12598,8 @@
         },
         "type": "object",
         "required": [
-          "data",
+          "type",
+          "features",
           "metadata"
         ],
         "title": "_StationsWithMetadataOgcFeatureCollection"
@@ -12441,6 +12692,10 @@
             "type": "string",
             "title": "Unit"
           },
+          "unit_symbol": {
+            "type": "string",
+            "title": "Unit Symbol"
+          },
           "units": {
             "additionalProperties": {
               "type": "string"
@@ -12448,10 +12703,18 @@
             "type": "object",
             "title": "Units"
           },
+          "unit_symbols": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Unit Symbols"
+          },
           "first_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12462,7 +12725,8 @@
           "last_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12520,6 +12784,7 @@
           "dataset",
           "parameter",
           "unit",
+          "unit_symbol",
           "first_timestamp",
           "last_timestamp",
           "searched",
@@ -12559,7 +12824,8 @@
           "reference_time": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12597,7 +12863,8 @@
           "reference_time": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12643,6 +12910,7 @@
           },
           "timestamp": {
             "type": "string",
+            "format": "date-time",
             "title": "Timestamp"
           },
           "value": {
@@ -12732,29 +13000,6 @@
         "title": "_SummarizedValuesOgcFeature",
         "description": "Format summarized values as OGC feature."
       },
-      "_SummarizedValuesOgcFeatureCollectionData": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "FeatureCollection",
-            "title": "Type"
-          },
-          "features": {
-            "items": {
-              "$ref": "#/components/schemas/_SummarizedValuesOgcFeature"
-            },
-            "type": "array",
-            "title": "Features"
-          }
-        },
-        "type": "object",
-        "required": [
-          "type",
-          "features"
-        ],
-        "title": "_SummarizedValuesOgcFeatureCollectionData",
-        "description": "Format summarized values as OGC feature collection data."
-      },
       "_SummarizedValuesWithSettingsDict": {
         "properties": {
           "stations": {
@@ -12787,8 +13032,17 @@
       },
       "_SummarizedValuesWithSettingsOgcFeatureCollection": {
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/_SummarizedValuesOgcFeatureCollectionData"
+          "type": {
+            "type": "string",
+            "const": "FeatureCollection",
+            "title": "Type"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/_SummarizedValuesOgcFeature"
+            },
+            "type": "array",
+            "title": "Features"
           },
           "metadata": {
             "$ref": "#/components/schemas/EstimateMetadata"
@@ -12799,7 +13053,8 @@
         },
         "type": "object",
         "required": [
-          "data",
+          "type",
+          "features",
           "metadata"
         ],
         "title": "_SummarizedValuesWithSettingsOgcFeatureCollection"
@@ -12824,6 +13079,7 @@
           },
           "timestamp": {
             "type": "string",
+            "format": "date-time",
             "title": "Timestamp"
           },
           "value": {
@@ -12910,29 +13166,6 @@
         "title": "_ValuesOgcFeature",
         "description": "Type definition for OGC feature of values."
       },
-      "_ValuesOgcFeatureCollectionData": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "FeatureCollection",
-            "title": "Type"
-          },
-          "features": {
-            "items": {
-              "$ref": "#/components/schemas/_ValuesOgcFeature"
-            },
-            "type": "array",
-            "title": "Features"
-          }
-        },
-        "type": "object",
-        "required": [
-          "type",
-          "features"
-        ],
-        "title": "_ValuesOgcFeatureCollectionData",
-        "description": "Type definition for OGC feature collection data of values."
-      },
       "_ValuesOgcItemDict": {
         "properties": {
           "resolution": {
@@ -12949,6 +13182,7 @@
           },
           "timestamp": {
             "type": "string",
+            "format": "date-time",
             "title": "Timestamp"
           },
           "value": {
@@ -13009,6 +13243,7 @@
           },
           "timestamp": {
             "type": "string",
+            "format": "date-time",
             "title": "Timestamp"
           }
         },
@@ -13063,6 +13298,7 @@
           },
           "timestamp": {
             "type": "string",
+            "format": "date-time",
             "title": "Timestamp"
           }
         },
@@ -13139,8 +13375,17 @@
       },
       "_ValuesWithSettingsOgcFeatureCollection": {
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/_ValuesOgcFeatureCollectionData"
+          "type": {
+            "type": "string",
+            "const": "FeatureCollection",
+            "title": "Type"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/_ValuesOgcFeature"
+            },
+            "type": "array",
+            "title": "Features"
           },
           "metadata": {
             "$ref": "#/components/schemas/ResponseMetadata"
@@ -13151,7 +13396,8 @@
         },
         "type": "object",
         "required": [
-          "data",
+          "type",
+          "features",
           "metadata"
         ],
         "title": "_ValuesWithSettingsOgcFeatureCollection"
@@ -13184,6 +13430,10 @@
           "request_id": {
             "type": "string",
             "description": "The id of the request, also sent as `X-Request-ID`."
+          },
+          "code": {
+            "type": "string",
+            "description": "The finer kind of the problem, stable: `invalid-parameter`, `reversed-time-interval`, `location-out-of-range`, ... of a `request-refused`, `not-found` or the like. A client branches on it where `type` is too coarse; the docs list every code. Absent from a problem that is a kind of its own (`limit-exceeded`, `server-busy`, ...)."
           },
           "errors": {
             "type": "array",
@@ -13239,7 +13489,8 @@
             "status": 400,
             "detail": "the interval in timestamp ends before it starts",
             "instance": "urn:wetterdienst:request:4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
-            "request_id": "4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11"
+            "request_id": "4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
+            "code": "reversed-time-interval"
           }
         ]
       }
@@ -13385,5 +13636,5 @@
       "description": "This instance: its version and limits, its settings, and its health."
     }
   ],
-  "x-release": "0.205.0"
+  "x-release": "0.206.0"
 }
