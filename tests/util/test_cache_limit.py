@@ -1217,6 +1217,10 @@ def test_a_directory_whose_metadata_cannot_be_changed_does_not_keep_the_pass_fro
     monkeypatch.setattr(
         cache_eviction, "_drop_rows", lambda directory, names: False if directory == storage else real(directory, names)
     )
+    # the clock is past the budget from the start: the stuck chunk is no hold that counts, and the next one is made
+    ticks = itertools.count(1)
+    monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 0.5)
+    monkeypatch.setattr(cache_eviction, "_monotonic", lambda: float(next(ticks)))
     root = storage.parent
 
     assert cache_eviction.evict(root, 300_000) >= 2 * SIZE
@@ -1249,6 +1253,58 @@ def test_a_chunk_that_removed_nothing_is_a_hold_that_the_budget_and_the_pause_co
 
     assert rewrites == [2]
     assert cache_eviction._accounts[root].written < 1 << 60  # noqa: SLF001 -- it did nothing, so it asks for nothing
+
+
+def test_what_another_process_removed_first_is_taken_and_not_taken_again(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two workers that start together over a lowered limit would remove twice the excess."""
+    storage = _five_old_blobs(source, tmp_path, "abcd")
+    names = sorted(_blobs(storage), key=lambda name: (storage / name).stat().st_mtime)
+    real = cache_eviction._drop_rows_of  # noqa: SLF001
+    gone = []
+
+    def the_oldest_two_are_removed_by_another_process(directory: Path, chunk: list[object]) -> object:
+        if not gone:
+            for name in names[:2]:
+                (storage / name).unlink()
+                gone.append(name)
+        return real(directory, chunk)  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(cache_eviction, "_drop_rows_of", the_oldest_two_are_removed_by_another_process)
+    monkeypatch.setattr(cache_eviction, "ROWS_PER_REWRITE", 2)
+
+    # the excess is the oldest two: the other process has taken them, and the pass has nothing more to take
+    assert cache_eviction.evict(storage.parent, 300_000) < 3 * SIZE
+
+    assert len(_blobs(storage)) >= 2
+
+
+def test_a_hold_that_rewrote_the_metadata_counts_although_the_unlink_then_found_the_directory_held(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pause before the first unlink lets another process in: the rewrite is a hold that the budget counts."""
+    storage = _five_old_blobs(source, tmp_path, "abcd")
+    other = _storage(tmp_path, CacheExpiry.TWELVE_HOURS)
+    assert download_file(_url(source, "e"), tmp_path, CacheExpiry.TWELVE_HOURS, attempts=1).status == 200
+    for blob in _blobs(other):
+        _age(other / blob, HOUR - 60)
+    monkeypatch.setattr(cache_eviction, "ROWS_PER_REWRITE", 2)
+    monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 0.5)
+    ticks = itertools.count(1)
+    monkeypatch.setattr(cache_eviction, "_monotonic", lambda: float(next(ticks)))
+    monkeypatch.setattr(cache_eviction, "_unlink_batch", lambda _directory, _group: None)
+    rewrites: list[int] = []
+    real_drop = cache_eviction._drop_rows  # noqa: SLF001
+    monkeypatch.setattr(
+        cache_eviction,
+        "_drop_rows",
+        lambda directory, names: rewrites.append(len(names)) or real_drop(directory, names),
+    )
+
+    cache_eviction.evict(storage.parent, 10)
+
+    assert rewrites == [2]  # the directory is held after its rewrite; the next chunk is the budget's to refuse
 
 
 def test_a_pass_lets_go_of_the_lock_for_a_moment_before_each_hold_but_the_first(

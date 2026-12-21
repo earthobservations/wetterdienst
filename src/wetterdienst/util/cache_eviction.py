@@ -328,10 +328,10 @@ class _Work:
     removed a chunk of one directory at a time. A directory that another process holds (`held`: the rest is for the
     next pass) or whose metadata file cannot be changed (`stuck`: nothing can be done) takes no more files: what it was
     to give up is projected back, so that the files of the other directories are chosen instead, and a pass is not spent
-    on the same files for good; so is what a chunk kept (a file used since the scan). The deadline (of `_monotonic`) is
-    looked at, and a pause made, before each chunk after the first that held the lock of a directory, so that a pass
-    that starts late still makes one chunk; a chunk once begun is made whole, so that no file it has dropped the row of
-    is left to the next pass for the budget.
+    on the same files for good; so is what a chunk kept (a file used since the scan), but not what is gone. The deadline
+    (of `_monotonic`) is looked at, and a pause made, before each chunk after the first that rewrote a metadata file (a
+    stuck directory is no such hold, so that a pass that starts with one still makes progress elsewhere); a chunk once
+    begun is made whole, so that no file it has dropped the row of is left to the next pass for the budget.
     """
 
     projected: int
@@ -386,13 +386,15 @@ class _Work:
                 self.unfinished = self.unfinished or self.progress
                 return
             _pause()
-        removed, state = _remove_chunk(directory, chunk)
+        removed, state, rewrote = _remove_chunk(directory, chunk)
         self.freed += removed
         self.progress = self.progress or removed > 0
-        # a try that found the directory held took nothing, and costs nobody a wait
-        self.held_the_lock = self.held_the_lock or state != "held" or removed > 0
-        # what a chunk kept (a file used since the scan, one that could not be removed) is still to be taken from others
-        self.projected += sum(blob.size for blob in chunk) - removed
+        # only a rewrite of the metadata file is a hold that a waiting thread feels: a try that found the directory
+        # held, or a directory whose file could not be changed, costs nobody a wait, and must not use up the budget
+        self.held_the_lock = self.held_the_lock or rewrote
+        # what a chunk kept (a file used since the scan, one that could not be removed) is still to be taken from
+        # others; what is gone (another process removed it first) is taken
+        self.projected += sum(blob.size for blob in chunk if (directory / blob.name).exists())
         if state != "done":
             self.bad.add(directory)
             self.unfinished = self.unfinished or state == "held"
@@ -467,11 +469,12 @@ def _drop_rows(directory: Path, names: set[str]) -> bool:
     return True
 
 
-def _remove_chunk(directory: Path, chunk: list[_Blob]) -> tuple[int, _ChunkState]:
+def _remove_chunk(directory: Path, chunk: list[_Blob]) -> tuple[int, _ChunkState, bool]:
     """Remove blobs of one directory: the rows of all of them in one rewrite of the metadata file, the files in batches.
 
-    Returns the bytes removed, and `held` where another process holds the directory (the rest is left to the next
-    pass), `stuck` where its metadata file cannot be changed (nothing of it can be done), else `done`.
+    Returns the bytes removed, `held` where another process holds the directory (the rest is left to the next pass),
+    `stuck` where its metadata file cannot be changed (nothing of it can be done), else `done`; and whether the metadata
+    file was rewritten, which is the hold of the lock that a waiting thread feels (and whatever came after it).
 
     The rows go first, once for the chunk: the metadata file of a big directory is some tens of megabytes, and a rewrite
     for every batch of files made the cost grow with the files removed times the rows. A reader that finds no row for a
@@ -483,18 +486,18 @@ def _remove_chunk(directory: Path, chunk: list[_Blob]) -> tuple[int, _ChunkState
     """
     rewritten = _drop_rows_of(directory, chunk)
     if rewritten is None:
-        return 0, "held"
+        return 0, "held", False
     still, dropped = rewritten
     if not dropped:
-        return 0, "stuck"
+        return 0, "stuck", False
     freed = 0
     for start in range(0, len(still), REMOVAL_BATCH):
         _pause()
         removed = _unlink_batch(directory, still[start : start + REMOVAL_BATCH])
         if removed is None:
-            return freed, "held"
+            return freed, "held", True
         freed += removed
-    return freed, "done"
+    return freed, "done", bool(still)
 
 
 def _drop_rows_of(directory: Path, chunk: list[_Blob]) -> tuple[list[_Blob], bool] | None:
