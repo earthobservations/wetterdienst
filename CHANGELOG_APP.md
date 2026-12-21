@@ -16,6 +16,17 @@ Types of changes:
 
 ## [Unreleased]
 
+### Security
+
+- `[Server]` One client can no longer hold every place of the backend: the server caps the requests
+  of a client that are under way at once at 12 (`NUXT_RATE_LIMIT_IN_FLIGHT`, with the other
+  `NUXT_RATE_LIMIT_*` settings; the limit's off switch switches it off too) and answers the next one
+  with the 429 `urn:wetterdienst:problem:rate-limited` of the rate limit, whose `detail` says that
+  the client has as many requests under way as it may, and `Retry-After: 5`. The place is given back
+  when the answer is done, fails or the client leaves. No page of the app has more than 5 requests
+  under way, two tabs opened together 10 and three 12. The radar's frame images, the search, the
+  catalogue routes and the stream (`GET`) of `/mcp` are not counted (GH-4901)
+
 ### Fixed
 
 - `[Server]` The `/api`, `/mcp` and `/openapi.json` proxies of the server hand the answer of the

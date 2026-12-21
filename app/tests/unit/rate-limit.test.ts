@@ -1,9 +1,10 @@
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { EventEmitter } from 'node:events'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { bucketOf, clientKey, createRateLimiter, isLimited, positiveInteger, RATE_LIMIT_DEFAULTS } from '../../server/utils/rateLimit'
+import { bucketOf, clientKey, createInFlightCounter, createRateLimiter, holdsSlot, IN_FLIGHT_RETRY_AFTER_SECONDS, isLimited, positiveInteger, RATE_LIMIT_DEFAULTS } from '../../server/utils/rateLimit'
 import { requestIdOf } from '../../server/utils/requestId'
 
 // The rate limit of the server (GH-3093): the table of what is counted, the clients told apart, and the
@@ -170,8 +171,88 @@ describe('the count', () => {
       expect(bucketOf(path), path).toBeNull()
   })
 
-  it('is 300 requests in 300 seconds unless set', () => {
-    expect(RATE_LIMIT_DEFAULTS).toEqual({ tokens: 300, windowSeconds: 300, frameTokens: 1000 })
+  it('is 300 requests in 300 seconds, and 12 under way at once, unless set', () => {
+    expect(RATE_LIMIT_DEFAULTS).toEqual({ tokens: 300, windowSeconds: 300, frameTokens: 1000, inFlight: 12 })
+  })
+})
+
+describe('what holds a place of the backend (GH-4901)', () => {
+  it.each([
+    ['GET', '/api/values?provider=dwd'],
+    ['GET', '/api/v1/stations'],
+    ['GET', '/api/radar/frames'],
+    ['GET', '/api/storm-cells'],
+    ['GET', '/_ghcn/annual?kind=temperature&station=USW00094728'],
+    ['GET', '/_ghcn/map-stations'],
+    // a request of the MCP transport that is answered, and ends
+    ['POST', '/mcp/v1'],
+    ['POST', '/mcp'],
+    ['DELETE', '/mcp/v1'],
+  ])('counts %s %s', (method, path) => {
+    expect(holdsSlot(method, path)).toBe(true)
+  })
+
+  it.each([
+    // the stream that the server writes to as long as the client stays: it would use up a place for ever
+    ['GET', '/mcp/v1'],
+    ['GET', '/mcp'],
+    // the frame images have a bucket of their own: one page of the Radar asks for 5 at a time, and the tool is open for as long as the reader looks
+    ['GET', '/api/radar/frame?product=rv'],
+    ['GET', '/api/v1/radar/frame'],
+    // the search reads the lists the server keeps, and Photon
+    ['GET', '/_search/stations?q=hamburg'],
+    ['GET', '/_search/places?q=kiel'],
+    // the catalogue routes and the pages are not counted at all
+    ['GET', '/api/version'],
+    ['GET', '/api/providers'],
+    ['GET', '/explorer'],
+    ['GET', '/_nuxt/entry.js'],
+  ])('does not count %s %s', (method, path) => {
+    expect(holdsSlot(method, path)).toBe(false)
+  })
+})
+
+describe('the count of the requests under way', () => {
+  it('gives a client its places up to the cap, and the next one is refused until one is given back', () => {
+    const counter = createInFlightCounter()
+    const places = [counter.acquire('a', 3), counter.acquire('a', 3), counter.acquire('a', 3)]
+
+    expect(places.every(place => typeof place === 'function')).toBe(true)
+    expect(counter.held('a')).toBe(3)
+    expect(counter.acquire('a', 3)).toBeNull()
+    places[1]!()
+    expect(counter.held('a')).toBe(2)
+    expect(counter.acquire('a', 3)).toBeTypeOf('function')
+  })
+
+  it('counts each client by itself', () => {
+    const counter = createInFlightCounter()
+    counter.acquire('a', 1)
+
+    expect(counter.acquire('a', 1)).toBeNull()
+    expect(counter.acquire('b', 1)).toBeTypeOf('function')
+  })
+
+  it('gives a place back once: a second call of the same function takes none from another request of the client', () => {
+    const counter = createInFlightCounter()
+    const first = counter.acquire('a', 2)!
+    counter.acquire('a', 2)
+    first()
+    first()
+    first()
+
+    expect(counter.held('a')).toBe(1)
+  })
+
+  it('keeps no entry of a client that has nothing under way', () => {
+    const counter = createInFlightCounter()
+    const places = Array.from({ length: 1000 }, (_, index) => counter.acquire(`client-${index % 100}`, 20)!)
+
+    expect(counter.size).toBe(100)
+    for (const release of places)
+      release()
+    expect(counter.size).toBe(0)
+    expect(counter.held('client-1')).toBe(0)
   })
 })
 
@@ -180,10 +261,13 @@ const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/p
 const h3 = nuxtRequire('h3') as typeof import('h3')
 
 const config = {
-  rateLimit: { enabled: true, tokens: 3, windowSeconds: 300, frameTokens: 1000, clientIpHeader: '' as string },
+  rateLimit: { enabled: true, tokens: 3, windowSeconds: 300, frameTokens: 1000, inFlight: 2, clientIpHeader: '' as string },
 }
 const servers: Server[] = []
 let app: string
+// the requests of `/slow` that are under way, each ended by calling it
+const held: Array<() => void> = []
+let middlewareHandler: (event: unknown) => unknown
 
 function raw(path: string, headers: Record<string, string> = {}) {
   return fetch(`${app}${path}`, { headers })
@@ -198,6 +282,9 @@ beforeAll(async () => {
     setResponseStatus: h3.setResponseStatus,
     useRuntimeConfig: () => config,
     createRateLimiter,
+    createInFlightCounter,
+    holdsSlot,
+    IN_FLIGHT_RETRY_AFTER_SECONDS,
     isLimited,
     bucketOf,
     clientKey,
@@ -207,9 +294,17 @@ beforeAll(async () => {
   }))
     vi.stubGlobal(name, value)
   const { default: middleware } = await import('../../server/middleware/rate-limit')
+  middlewareHandler = middleware as unknown as (event: unknown) => unknown
   const router = h3.createApp()
   router.use(middleware)
-  router.use(h3.defineEventHandler(() => ({ ok: true })))
+  // `/slow` is a request that stays under way until the test lets it go (`hold`); `/fails` is one that ends with an error
+  router.use(h3.defineEventHandler(async (event) => {
+    if (event.path.includes('/slow'))
+      await new Promise<void>(resolve => held.push(resolve))
+    if (event.path.includes('/fails'))
+      throw new Error('the backend failed')
+    return { ok: true }
+  }))
   const server = createServer(h3.toNodeListener(router))
   servers.push(server)
   app = await new Promise<string>(resolve => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)))
@@ -359,5 +454,181 @@ describe('the middleware', () => {
     const client = newClient()
     for (let i = 0; i < 6; i++)
       expect((await fetch(`${app}/api/values`, { method: 'OPTIONS', headers: client })).headers.get('x-ratelimit-limit')).toBeNull()
+  })
+})
+
+// A request that stays under way: the answer is not awaited, and the connection can be cut
+function underWay(path: string, headers: Record<string, string>) {
+  const controller = new AbortController()
+  const answer = fetch(`${app}${path}`, { headers, signal: controller.signal }).catch(() => null)
+  return { answer, leave: () => controller.abort() }
+}
+
+async function until(condition: () => boolean, ms = 2000): Promise<void> {
+  const end = Date.now() + ms
+  while (!condition() && Date.now() < end)
+    await new Promise(resolve => setTimeout(resolve, 10))
+}
+
+describe('the cap on the requests of a client under way (GH-4901)', () => {
+  // each test has the limit of the window out of the way: it is the cap that is tried
+  beforeAll(() => {
+    config.rateLimit.tokens = 1000
+  })
+  afterAll(() => {
+    config.rateLimit.tokens = 3
+    config.rateLimit.inFlight = 2
+  })
+
+  it('refuses the request past the cap with a 429 that says so, in the problem of the limit, and lets a request in once one is done', async () => {
+    const client = newClient()
+    const first = underWay('/api/values/slow', client)
+    const second = underWay('/api/stations/slow', client)
+    await until(() => held.length === 2)
+
+    const refused = await raw('/api/values', { ...client, 'x-request-id': 'client-id.1' })
+    expect(refused.status).toBe(429)
+    expect(refused.headers.get('content-type')).toBe('application/problem+json')
+    expect(refused.headers.get('retry-after')).toBe(String(IN_FLIGHT_RETRY_AFTER_SECONDS))
+    expect(refused.headers.get('x-request-id')).toBe('client-id.1')
+    // the headers of the limit are there as for any counted request
+    expect(refused.headers.get('x-ratelimit-limit')).toBe('1000')
+    expect(Number(refused.headers.get('x-ratelimit-reset'))).toBeGreaterThan(Date.now() / 1000)
+    expect(await refused.json()).toMatchObject({
+      type: 'urn:wetterdienst:problem:rate-limited',
+      title: 'Too Many Requests',
+      status: 429,
+      detail: 'This client has 2 requests under way already, which is as many as it may. Wait for one to finish, then try again.',
+      instance: 'urn:wetterdienst:request:client-id.1',
+      request_id: 'client-id.1',
+    })
+
+    // one of the two ends: its place is the next request's
+    held.shift()!()
+    expect((await first.answer)?.status).toBe(200)
+    expect((await raw('/api/values', client)).status).toBe(200)
+    held.shift()!()
+    await second.answer
+  })
+
+  it('gives the place back for a request that ended in an error, and for one whose client left', async () => {
+    const client = newClient()
+    // more of each than the cap: a place that was kept would be refused
+    for (let i = 0; i < 5; i++)
+      expect((await raw('/api/values/fails', client)).status).toBe(500)
+    for (let i = 0; i < 5; i++) {
+      const gone = underWay('/api/values/slow', client)
+      await until(() => held.length === 1)
+      // a place that was kept by an earlier one would have refused this request: it never got to wait
+      expect(held).toHaveLength(1)
+      gone.leave()
+      await gone.answer
+      // the request still waits for the handler of this test: the connection is gone, and the place is free
+      await new Promise(resolve => setTimeout(resolve, 30))
+      held.shift()!()
+    }
+
+    expect((await raw('/api/values', client)).status).toBe(200)
+    expect((await raw('/api/stations', client)).status).toBe(200)
+    // and no request is left holding one
+    const first = underWay('/api/values/slow', client)
+    const second = underWay('/api/values/slow', client)
+    await until(() => held.length === 2)
+    expect((await raw('/api/values', client)).status).toBe(429)
+    held.splice(0).forEach(release => release())
+    await Promise.all([first.answer, second.answer])
+  })
+
+  it('counts the clients apart: one at its cap leaves the others their places', async () => {
+    const one = newClient()
+    const other = newClient()
+    underWay('/api/values/slow', one)
+    underWay('/api/values/slow', one)
+    await until(() => held.length === 2)
+
+    expect((await raw('/api/values', one)).status).toBe(429)
+    expect((await raw('/api/values', other)).status).toBe(200)
+    held.splice(0).forEach(release => release())
+  })
+
+  it('does not count the radar\'s frames, the search, the catalogue or the stream of /mcp, so that none of them uses up a place', async () => {
+    const client = newClient()
+    // a client with a stream of /mcp open, and frames and a search under way, as a Radar page and a header would have
+    const open = [
+      underWay('/mcp/v1/slow', client),
+      underWay('/api/radar/frame/slow?product=rv', client),
+      underWay('/api/radar/frame/slow?product=rv&time=2', client),
+      underWay('/api/radar/frame/slow?product=rv&time=3', client),
+      underWay('/_search/stations/slow?q=kiel', client),
+    ]
+    await until(() => held.length === 5)
+
+    // and two of what counts fit, all the same: the cap is for what holds a place
+    const counted = [underWay('/api/values/slow', client), underWay('/api/stations/slow', client)]
+    await until(() => held.length === 7)
+    expect((await raw('/api/values', client)).status).toBe(429)
+    expect((await raw('/api/version', client)).status).toBe(200)
+    expect((await raw('/api/radar/frame?product=rv', client)).status).toBe(200)
+    held.splice(0).forEach(release => release())
+    await Promise.all([...open, ...counted].map(request => request.answer))
+  })
+
+  it('counts a POST of /mcp, which is answered and ends', async () => {
+    const client = newClient()
+    const posts = [
+      fetch(`${app}/mcp/v1/slow`, { method: 'POST', headers: client, body: '{}' }),
+      fetch(`${app}/mcp/v1/slow`, { method: 'POST', headers: client, body: '{}' }),
+    ]
+    await until(() => held.length === 2)
+
+    expect((await fetch(`${app}/mcp/v1`, { method: 'POST', headers: client, body: '{}' })).status).toBe(429)
+    held.splice(0).forEach(release => release())
+    await Promise.all(posts)
+  })
+
+  it('gives a place back for a response that only finishes, as a request the server makes to itself does: it has no socket to close', async () => {
+    config.rateLimit.clientIpHeader = ''
+    const statuses: unknown[] = []
+    for (let i = 0; i < 6; i++) {
+      const res = Object.assign(new EventEmitter(), { statusCode: 200, destroyed: false, writableEnded: false, setHeader: () => {} })
+      const answer = middlewareHandler({ method: 'GET', path: '/api/values', context: {}, node: { req: { headers: {}, socket: { remoteAddress: '192.0.2.77' } }, res } })
+      statuses.push(answer)
+      res.emit('finish')
+    }
+
+    // undefined: let through; a problem would be an object
+    expect(statuses).toEqual(Array.from({ length: 6 }).fill(undefined))
+  })
+
+  it('takes the cap from the config, and falls back to the default for a value that is none', async () => {
+    const client = newClient()
+    config.rateLimit.inFlight = 'not a number' as unknown as number
+    try {
+      const requests = Array.from({ length: RATE_LIMIT_DEFAULTS.inFlight }, () => underWay('/api/values/slow', client))
+      await until(() => held.length === RATE_LIMIT_DEFAULTS.inFlight)
+
+      expect((await raw('/api/values', client)).status).toBe(429)
+      held.splice(0).forEach(release => release())
+      await Promise.all(requests.map(request => request.answer))
+    }
+    finally {
+      config.rateLimit.inFlight = 2
+    }
+  })
+
+  it('is off where the limit is off', async () => {
+    const client = newClient()
+    config.rateLimit.enabled = false
+    try {
+      const requests = Array.from({ length: 4 }, () => underWay('/api/values/slow', client))
+      await until(() => held.length === 4)
+
+      expect((await raw('/api/values', client)).status).toBe(200)
+      held.splice(0).forEach(release => release())
+      await Promise.all(requests.map(request => request.answer))
+    }
+    finally {
+      config.rateLimit.enabled = true
+    }
   })
 })

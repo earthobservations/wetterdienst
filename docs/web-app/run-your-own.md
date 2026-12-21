@@ -149,11 +149,35 @@ ends, in seconds since the epoch).
 | `NUXT_RATE_LIMIT_TOKENS` | `300` | Requests per client in a window |
 | `NUXT_RATE_LIMIT_WINDOW_SECONDS` | `300` | The window: 300 in 300 seconds is 60 a minute |
 | `NUXT_RATE_LIMIT_FRAME_TOKENS` | `1000` | Requests per client in a window for the radar's frame images, a bucket of their own |
-| `NUXT_RATE_LIMIT_ENABLED` | `true` | `false` switches the limit off |
+| `NUXT_RATE_LIMIT_IN_FLIGHT` | `12` | Requests per client under way at once, see [Requests under way at once](#requests-under-way-at-once) |
+| `NUXT_RATE_LIMIT_ENABLED` | `true` | `false` switches the limit off, the cap on requests under way included |
 | `NUXT_RATE_LIMIT_CLIENT_IP_HEADER` | empty | See below |
 
 The count is kept in the memory of the server process: a restart resets it, and several instances count
 separately.
+
+### Requests under way at once
+
+The backend serves a limited number of requests at the same time for everyone (`WD_RESTAPI_MAX_CONCURRENT`, 32 by default), and a
+request that is slow by nature (a hundred stations on a cold cache, a provider that is slow that day) holds one of those places
+for as long as it is under way, a minute or more. A client within its 300 requests could take them all. So the server also caps
+the requests of one client that are under way at once, and answers the one past the cap with the same `429 Too Many Requests`
+and the same problem kind, `urn:wetterdienst:problem:rate-limited`, whose `detail` says that the client has as many requests
+under way as it may, and with `Retry-After: 5`. A place is given back when the answer is done, when the backend fails, or when the
+client goes away, and the app then closes its request to the backend.
+
+What counts is what waits for the backend: the routes under `/api` that are counted above but for the radar's frame images, the
+`/_ghcn/*` routes, and the `POST` and `DELETE` requests of `/mcp` (they are answered and end). Not counted are the `GET` of
+`/mcp`, which opens the stream the server writes to for as long as the client stays and would use up a place for good, the frame
+images of the Radar (a bucket of their own, small pictures that the backend keeps), `/_search/*` (it asks the backend for nothing)
+and the catalogue routes. The default is 12: no page of the app has more than 5 requests of this kind under way at once (the
+Forecast, with its station lists and values), two tabs opened at the same moment have 10 and three have 12, so a reader never meets
+the cap, and a client that holds all of its own leaves the backend 20 of its 32 places to the others. Where a whole network reaches the
+app as one address (see [Who the client is](#who-the-client-is)), those readers share one cap, and a number that fits the size
+of that group is the operator's to choose.
+
+A client that asks and does not read the answer is let go after two minutes in which the socket takes nothing: its request to the
+backend is closed, so that it does not hold the place for ever. A client that reads, however slowly, is not.
 
 ### Who the client is
 
