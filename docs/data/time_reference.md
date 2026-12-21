@@ -30,7 +30,11 @@ How to read the tables:
 A daily stamp is the date of the day it belongs to, at 00:00 UTC, for most providers, whatever window the provider
 defines for that day (06:00 to 06:00 UTC for precipitation is common) and whatever zone the provider keeps its days
 in, so that a request for one day (`start` and `end` the same date, which are 00:00 UTC) returns that day's values
-where it is so (GH-2683). A monthly stamp is the first of the month at 00:00 UTC. The notes say where it is not.
+where it is so (GH-2683). A monthly stamp is the first of the month at 00:00 UTC and an annual one 1 January. The notes
+say where it is not. A value is returned only if its stamp is in the window, so `timestamp=2023-06` holds no annual
+value and `2023` holds it; the answer to such a window says so and names the month or year to ask (`knmi/observation`
+floors the start of a request for one monthly or annual resolution alone, and returns the month or year the window
+begins in).
 
 Rows with a confirmed deviation from their source link the issue that tracks it, and the issue is:
 
