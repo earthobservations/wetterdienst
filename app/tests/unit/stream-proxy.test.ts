@@ -132,6 +132,12 @@ function backend(request: IncomingMessage, response: ServerResponse): void {
     const timer = setInterval(() => response.write('more\n'), 25)
     response.on('close', () => clearInterval(timer))
   }
+  else if (route === '/quiet') {
+    // a piece, a silence of several allowances, the rest: a stream that waits for something to say
+    response.writeHead(200, { 'content-type': 'text/event-stream' })
+    response.write('first;')
+    setTimeout(() => response.end('second'), 1200)
+  }
   else if (route === '/dies-early') {
     // the headers of a good answer, then nothing: the connection is cut before the first byte of the body
     response.writeHead(200, { 'content-type': 'text/csv', 'etag': '"gone"', 'x-wetterdienst-license': 'CC-BY-4.0' })
@@ -284,24 +290,52 @@ describe('a client that stays and reads nothing', () => {
 
     expect(seen.aborted.has('/api/big')).toBe(true)
     expect(console.error).not.toHaveBeenCalled()
-    expect(vi.mocked(console.warn).mock.calls.map(call => String(call[0])).join('\n')).toContain('let go')
+    expect(vi.mocked(console.warn)).toHaveBeenCalledTimes(1)
+    expect(String(vi.mocked(console.warn).mock.calls[0]![0])).toContain('let go')
     client.destroy()
   })
 
-  it('does not give up a stream that is quiet but read: nothing to hand over is not a client that takes nothing', async () => {
-    const base = await proxyWith('/api/long', 300)
-    const controller = new AbortController()
-    const reader = (await fetch(base, { signal: controller.signal })).body!.getReader()
-    // longer than the allowance, with the backend writing every 25 ms and this client reading it
-    const until1500 = Date.now() + 1500
-    while (Date.now() < until1500)
-      await reader.read()
+  it('does not give up a stream that is quiet: nothing to hand over is not a client that takes nothing', async () => {
+    // the backend is silent for four times the allowance, and the client is waiting for it
+    const base = await proxyWith('/api/quiet', 300)
 
-    expect(seen.aborted.has('/api/long')).toBe(false)
-    controller.abort()
-    await reader.cancel().catch(() => {})
-    await until(() => seen.aborted.has('/api/long'))
-    expect(seen.aborted.has('/api/long')).toBe(true)
+    expect(await (await fetch(base)).text()).toBe('first;second')
+    expect(vi.mocked(console.warn)).not.toHaveBeenCalled()
+  })
+
+  it('gives up a client that takes nothing of the end of the answer as well: the body is handed over and the socket has not taken it', async () => {
+    const { streamProxy } = await import('../../server/utils/streamProxy')
+    const router = h3.createApp()
+    router.use(h3.defineEventHandler((event) => {
+      // After its last write the response is `writableEnded` and no longer `writableNeedDrain`, whatever the kernel has taken of it:
+      // the state is made here, as the sizes that bring a real socket there depend on its buffers
+      const res = event.node.res
+      let wrote = false
+      const write = res.write.bind(res) as (...args: unknown[]) => boolean
+      res.write = ((...args: unknown[]) => {
+        wrote = true
+        return write(...args)
+      }) as typeof res.write
+      Object.defineProperty(res, 'writableEnded', { get: () => wrote })
+      Object.defineProperty(res, 'writableNeedDrain', { get: () => false })
+      return streamProxy(event, `${backendOrigin}/api/big`, { stalledAfterMs: 400 })
+    }))
+    const server = createServer(h3.toNodeListener(router))
+    servers.push(server)
+    const base = await listen(server)
+    const client = await new Promise<Socket>((resolve) => {
+      const socket = connect(Number(new URL(base).port), '127.0.0.1', () => {
+        socket.pause()
+        socket.write('GET / HTTP/1.1\r\nHost: localhost\r\n\r\n')
+        resolve(socket)
+      })
+      socket.on('error', () => {})
+    })
+    await until(() => seen.aborted.has('/api/big'), 6000)
+
+    expect(seen.aborted.has('/api/big')).toBe(true)
+    expect(vi.mocked(console.warn)).toHaveBeenCalledTimes(1)
+    client.destroy()
   })
 })
 
@@ -330,6 +364,8 @@ describe('a backend that breaks off before the first byte of its answer', () => 
     const response = await fetch(`${app}/api/dies-early`, { headers: { 'x-request-id': 'early-1' } })
 
     expect(response.status).toBe(502)
+    // not the backend's 'OK', which the response had been given
+    expect(response.statusText).toBe('Bad Gateway')
     expect(response.headers.get('content-type')).toBe('application/problem+json')
     expect(response.headers.get('etag')).toBeNull()
     expect(response.headers.get('x-wetterdienst-license')).toBeNull()

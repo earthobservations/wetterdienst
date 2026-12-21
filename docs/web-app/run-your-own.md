@@ -163,7 +163,7 @@ request that is slow by nature (a hundred stations on a cold cache, a provider t
 for as long as it is under way, a minute or more. A client within its 300 requests could take them all. So the server also caps
 the requests of one client that are under way at once, and answers the one past the cap with the same `429 Too Many Requests`
 and the same problem kind, `urn:wetterdienst:problem:rate-limited`, whose `detail` says that the client has as many requests
-under way as it may, and with `Retry-After: 5`. A place is given back when the answer is done, when the backend fails, or when the
+under way as it may, and with `Retry-After: 5`. A request that is refused for it is not counted against the 300. A place is given back when the answer is done, when the backend fails, or when the
 client goes away, and the app then closes its request to the backend. The backend, for its part, finishes a request
 whose client has gone before it gives its place back, so the cap bounds what a client holds, not what it can abandon and
 ask again (GH-4936).
@@ -173,7 +173,7 @@ What counts is what waits for the backend: the routes under `/api` that are coun
 `/mcp`, which opens the stream the server writes to for as long as the client stays and would use up a place for good, the frame
 images of the Radar (a bucket of their own, small pictures that the backend keeps), `/_search/*` (it asks the backend for nothing)
 and the catalogue routes. The default is 12: no page of the app has more than 5 requests of this kind under way at once (the
-Forecast, with its station lists and values), two tabs opened at the same moment have 10 and three have 12, so a reader never meets
+Forecast, with its station lists and values), two tabs opened at the same moment have 10 and three have 12, so a reader who loads the pages never meets
 the cap, and a client that holds all of its own leaves the backend 20 of its 32 places to the others. Where a whole network reaches the
 app as one address (see [Who the client is](#who-the-client-is)), those readers share one cap, and a number that fits the size
 of that group is the operator's to choose.

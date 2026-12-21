@@ -139,6 +139,19 @@ describe('the count', () => {
     expect(limiter.take('b', 1, 1000, 1).allowed).toBe(true)
   })
 
+  it('gives a request back in the window it was counted in, and no more than were counted', () => {
+    const limiter = createRateLimiter()
+    limiter.take('a', 2, 1000, 0)
+    limiter.take('a', 2, 1000, 1)
+    limiter.refund('a', 2)
+    expect(limiter.take('a', 2, 1000, 3)).toMatchObject({ allowed: true, remaining: 0 })
+    // a window that is over has nothing to give back to, and a key never seen nothing
+    limiter.refund('a', 1500)
+    limiter.refund('never', 0)
+    expect(limiter.take('a', 2, 1000, 1500)).toMatchObject({ allowed: true, remaining: 1 })
+    expect(limiter.take('b', 2, 1000, 0).remaining).toBe(1)
+  })
+
   it('forgets a client whose window is over, so the table does not grow with the clients it has seen', () => {
     const limiter = createRateLimiter()
     for (let i = 0; i < 50; i++)
@@ -512,6 +525,28 @@ describe('the cap on the requests of a client under way (GH-4901)', () => {
     expect((await raw('/api/values', client)).status).toBe(200)
     held.shift()!()
     await second.answer
+  })
+
+  it('does not count a request it refuses against the limit of the window: a client that waits as it is told is not locked out', async () => {
+    const client = newClient()
+    config.rateLimit.tokens = 6
+    const first = underWay('/api/values/slow', client)
+    const second = underWay('/api/stations/slow', client)
+    await until(() => held.length === 2)
+    // twenty refusals, which with the two requests under way would be more than the window's six
+    let remaining = ''
+    for (let i = 0; i < 20; i++) {
+      const refused = await raw('/api/values', client)
+      expect(refused.status).toBe(429)
+      remaining = refused.headers.get('x-ratelimit-remaining')!
+    }
+    // the header says what is left: the two under way are all that were counted
+    expect(remaining).toBe('4')
+    held.splice(0).forEach(release => release())
+    await Promise.all([first.answer, second.answer])
+
+    expect((await raw('/api/values', client)).status).toBe(200)
+    config.rateLimit.tokens = 1000
   })
 
   it('gives the place back for a request that ended in an error, and for one whose client left', async () => {

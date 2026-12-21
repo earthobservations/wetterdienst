@@ -68,6 +68,10 @@ export default defineEventHandler((event) => {
         release()
       return
     }
+    // the request was not served: it does not use up one of the client's requests of the window, which a client that waits as it is told
+    // (`Retry-After`) would otherwise be locked out by
+    limiter.refund(`${bucket}:${key}`)
+    setResponseHeader(event, 'x-ratelimit-remaining', result.remaining + 1)
     return problem(event, `This client has ${cap} requests under way already, which is as many as it may. Wait for one to finish, then try again.`, IN_FLIGHT_RETRY_AFTER_SECONDS)
   }
 

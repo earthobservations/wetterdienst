@@ -31,7 +31,7 @@ Types of changes:
 - `[Server]` The `/api`, `/mcp` and `/openapi.json` proxies hand the backend's answer on no faster
   than the client reads it, and close the request to the backend when the client leaves. Three
   clients that asked for a 90 MB `values` and did not read it took the server from 101 MB to 452 MB;
-  now it stays under 115 MB, and a client whose socket takes nothing for five minutes is let go.
+  now it stays under 120 MB, and a client whose socket takes nothing for five minutes is let go.
   Status, headers and streams are as they were; a backend that fails before the first byte is a 502
   problem, after it a broken connection (GH-4900)
 

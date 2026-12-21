@@ -11,7 +11,7 @@
  *
  * `inFlight` is how many requests that wait for the backend one client may have under way at once (GH-4901, `NUXT_RATE_LIMIT_IN_FLIGHT`).
  * The backend has 32 places for them, for everyone, and a request holds one for as long as it is under way: a minute, where a provider is slow.
- * The number is what the app's own pages ask for at once, as measured by loading each: no page has more than 5 counted requests under way
+ * The number is what the app's own pages ask for at once when they are loaded, as measured by loading each: no page has more than 5 counted requests under way
  * (the Forecast: five lists of stations at the start, then three `values`, the issues and the alerts), two tabs of the Forecast opened at the same
  * moment 10 and three tabs 12. 12 is a reader with three tabs that all load at once, and leaves the backend to at least three clients.
  * The radar's frame images, the search of the header and the stream of `/mcp` are not counted (`holdsSlot`).
@@ -142,6 +142,12 @@ export function createRateLimiter() {
         return { allowed: false, remaining: 0, resetAt: bucket.resetAt }
       bucket.used += 1
       return { allowed: true, remaining: tokens - bucket.used, resetAt: bucket.resetAt }
+    },
+    /** Gives back the request `take` counted for `key`, in the window it was counted in (a request that was refused for another reason) */
+    refund(key: string, now = Date.now()): void {
+      const bucket = buckets.get(key)
+      if (bucket && bucket.resetAt > now && bucket.used > 0)
+        bucket.used -= 1
     },
     get size() {
       return buckets.size

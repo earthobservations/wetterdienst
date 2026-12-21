@@ -56,7 +56,7 @@ export default defineEventHandler(async (event): Promise<unknown> => {
   const params = buildSearchParams(query)
   const queryString = params.toString()
   // The client's own request id, if it sent one, goes on to the backend, which answers with it and logs
-  // its failures by it. Only that header: `sendProxy` forwards none of the client's others (cookies included).
+  // its failures by it. Only that header: `streamProxy` forwards none of the client's others (cookies included).
   const requestId = requestIdOf(getRequestHeader(event, 'x-request-id'))
 
   // The proxy's contract is everything under `apiBase`. The path is the client's, and a URL is normalised when it
@@ -96,6 +96,8 @@ export default defineEventHandler(async (event): Promise<unknown> => {
     return await streamProxy(event, url, {
       headers: { 'x-request-id': requestId },
       label: `Request ${requestId} to the backend for ${path}`,
+      // the catch below logs the cause, with the request id
+      logFailure: false,
       // The answer is looked at before it is streamed: a page of HTML for data becomes the problem, and every other
       // answer is the backend's, untouched.
       fetch: async (input, init) => {
@@ -120,7 +122,7 @@ export default defineEventHandler(async (event): Promise<unknown> => {
     })
   }
   catch (error: unknown) {
-    // Backend unreachable. h3 wraps the connection failure as a 502 whose `message` is the constant
+    // Backend unreachable. `streamProxy` wraps the connection failure as a 502 whose `message` is the constant
     // "Bad Gateway"; the diagnostic worth having (ECONNREFUSED, DNS failure) is on `cause`, and it
     // names the backend's host and port. That is for whoever runs this app, so it goes to the server
     // log with the request id, and the client is answered a fixed text, as the backend answers its own 500s.

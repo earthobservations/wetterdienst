@@ -1,5 +1,4 @@
 import type { H3Event } from 'h3'
-import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 import { Readable } from 'node:stream'
 
 // What the app's three proxies (`/api`, `/mcp`, and the backend's `/openapi.json`) share: the backend's answer
@@ -30,6 +29,8 @@ export interface StreamProxyOptions {
   stalledAfterMs?: number
   /** Names the request in the server log when the answer breaks off, e.g. `Request 1f2e to the backend for /values` */
   label?: string
+  /** Whether a backend that cannot be reached, or breaks off before its answer, is logged here (with its cause): false for a caller that logs the 502 it answers itself */
+  logFailure?: boolean
 }
 
 /** What a client whose socket takes nothing is given before it is let go, unless the caller says: five minutes, which is also what undici gives a body */
@@ -45,10 +46,10 @@ const DISALLOWED_STATUS_CHARS = /[^\t\u0020-\u007E\u0080-\u00FF]/g
 const NOT_RELAYED = new Set(['set-cookie', 'alt-svc', 'server', 'content-encoding', 'content-length'])
 
 /** The body as a stream that is read as the client takes it, and gives the request to the backend up when it is destroyed */
-function readable(body: WebReadableStream<Uint8Array>): Readable {
-  const reader = body.getReader()
+function readable(reader: ReadableStreamDefaultReader<Uint8Array>, first: Uint8Array): Readable {
   return Readable.from((async function* () {
     try {
+      yield first
       for (let part = await reader.read(); !part.done; part = await reader.read())
         yield part.value
     }
@@ -82,7 +83,7 @@ export async function streamProxy(event: H3Event, target: string, options: Strea
   let clientGone = false
   let bodyError: unknown
   // 'close' comes once, when the response is done or the connection is gone; only the second is a client that left.
-  // A response that `pipeline` destroys after the backend's body failed closes as well, and that is not a client.
+  // A response that is destroyed after the backend's body failed closes as well, and that is not a client.
   function onClose(): void {
     if (!res.writableFinished && bodyError === undefined) {
       clientGone = true
@@ -93,6 +94,13 @@ export async function streamProxy(event: H3Event, target: string, options: Strea
   const relayed: string[] = []
   try {
     let response: Response
+    // nothing is set on the response until the first part of the body is in hand: a backend that fails before it is answered as
+    // one that cannot be reached, with nothing of the answer that did not come
+    const unreachable = (error: unknown): never => {
+      if (options.logFailure !== false)
+        console.error(`${options.label ?? `Request to ${target}`}: the backend could not be reached, or broke off before its answer:`, error)
+      throw createError({ status: 502, statusMessage: 'Bad Gateway', cause: error })
+    }
     try {
       response = await (options.fetch ?? globalThis.fetch)(target, {
         headers: options.headers,
@@ -103,10 +111,22 @@ export async function streamProxy(event: H3Event, target: string, options: Strea
     catch (error) {
       if (clientGone)
         return res
-      throw createError({ status: 502, statusMessage: 'Bad Gateway', cause: error })
+      return unreachable(error)
+    }
+    const reader = response.body?.getReader()
+    let first: ReadableStreamReadResult<Uint8Array> | undefined
+    if (reader) {
+      try {
+        first = await reader.read()
+      }
+      catch (error) {
+        if (clientGone)
+          return res
+        return unreachable(error)
+      }
     }
     if (clientGone) {
-      await response.body?.cancel().catch(() => {})
+      await reader?.cancel().catch(() => {})
       return res
     }
     res.statusCode = response.status
@@ -117,11 +137,11 @@ export async function streamProxy(event: H3Event, target: string, options: Strea
         relayed.push(name)
       }
     }
-    if (!response.body) {
+    if (!reader || !first || first.done) {
       res.end()
       return res
     }
-    const body = readable(response.body as unknown as WebReadableStream<Uint8Array>)
+    const body = readable(reader, first.value)
     const stalledAfter = options.stalledAfterMs ?? STALLED_AFTER_MS
     let stalledSince: number | undefined
     let bytesBefore = -1
@@ -166,12 +186,14 @@ export async function streamProxy(event: H3Event, target: string, options: Strea
     catch (error) {
       if (!clientGone) {
         if (!res.headersSent) {
-          // Nothing of the answer has reached the client: it is answered as a backend that could not be reached is, and not with
-          // the headers of the answer that did not come
+          // Nothing has reached the client yet (the first part is being written, or the response is no socket, as for a request the
+          // server makes to itself, which never says it has sent anything): it is answered as a backend that could not be reached is,
+          // not with the headers of the answer that did not come
           for (const name of relayed)
             res.removeHeader(name)
+          res.statusMessage = ''
           body.destroy()
-          throw createError({ status: 502, statusMessage: 'Bad Gateway', cause: error })
+          return unreachable(error)
         }
         // The status line is out, so the failure cannot be reported as an error: the socket is destroyed, which
         // leaves the transfer broken for the client, where an end of the body would leave a truncated 200 that
