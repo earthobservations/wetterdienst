@@ -1213,7 +1213,7 @@ class FileDirCache(MutableMapping):
         A database that stays locked fails after the busy timeout of SQLite (60 s), and the walk of a tree asks for
         the listing of each directory, on the thread of the event loop of fsspec, where every download waits.
         """
-        _note_listing_not_stored(self.cache_location, error)
+        _note_listing_not_stored(self._cache_root, error)
         if self._store is store:
             self._store = None
             self._retry_open_at = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
@@ -2315,7 +2315,7 @@ _full_pass_asked_until: dict[Path, float] = {}
 
 
 def _note_listing_not_stored(location: Path | None, error: Exception) -> None:
-    """Say once for each listings store that a listing could not be written to it and goes without (GH-4904).
+    """Say once an hour for each cache directory that its listings could not be kept, and go without (GH-4904).
 
     The write of the store is the only one of the cache that a full disk used to fail the request with
     (`sqlite3.OperationalError`, a 500), where the blobs and the metadata file are answered from the server

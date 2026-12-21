@@ -670,6 +670,27 @@ def test_a_listing_that_cannot_be_kept_is_told_once_and_the_request_goes_on(
     assert "http://example.invalid/a/" not in cache
 
 
+def test_a_store_that_is_dropped_and_fails_to_open_again_is_told_once_in_all(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The failed write and the failed reopen are one store: one line an hour, not one for each place that tells."""
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path)
+    store = cache._store  # noqa: SLF001
+    assert store is not None
+
+    with caplog.at_level(logging.DEBUG, logger="wetterdienst.util.network"):
+        cache._drop_the_store(store, sqlite3.OperationalError("database or disk is full"))  # noqa: SLF001
+        monkeypatch.setattr(network, "ListingStore", _full())
+        for _ in range(2):
+            cache._retry_open_at = 0.0  # noqa: SLF001
+            assert cache.get("http://example.invalid/a/") is None
+
+    warnings = [
+        record for record in caplog.records if record.levelno == logging.WARNING and "listing" in record.message
+    ]
+    assert len(warnings) == 1
+
+
 def test_a_listing_error_that_is_no_volume_is_still_raised(tmp_path: Path) -> None:
     """What a caller got wrong is not hidden with what a disk got wrong."""
     cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path)
