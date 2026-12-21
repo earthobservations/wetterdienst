@@ -33,6 +33,7 @@ PROVIDER_HOSTS: dict[str, tuple[str, ...]] = {
     "eumetnet": ("www.eumetnet.eu",),
     "fmi": ("opendata.fmi.fi",),
     "geosphere": ("dataset.api.hub.geosphere.at",),
+    "hungaromet": ("odp.met.hu",),
     "imgw": ("danepubliczne.imgw.pl", "dane.imgw.pl"),
     "ipma": ("api.ipma.pt",),
     "knmi": ("api.dataplatform.knmi.nl",),

@@ -64,6 +64,9 @@ class Wetterdienst:
         "fmi": {
             "observation": "wetterdienst.provider.fmi.observation.FmiObservationRequest",
         },
+        "hungaromet": {
+            "observation": "wetterdienst.provider.hungaromet.observation.HungaroMetObservationRequest",
+        },
         "imgw": {
             "hydrology": "wetterdienst.provider.imgw.hydrology.ImgwHydrologyRequest",
             "meteorology": "wetterdienst.provider.imgw.meteorology.ImgwMeteorologyRequest",

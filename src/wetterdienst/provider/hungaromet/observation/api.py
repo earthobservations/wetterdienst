@@ -1,0 +1,381 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""HungaroMet (Hungarian Meteorological Service) observation provider.
+
+The measurements of the stations of HungaroMet, from the key-less file server of its Meteorological Data Repository
+(https://odp.met.hu/climate/observations_hungary/): one zip archive of one CSV for each station, product and period,
+and the station lists in ``meta/``. A product (``10_minutes``, ``10_minutes_wind``, ``hourly``, ``daily``,
+``monthly``, ``daily_rain``) has three releases, which are the periods: ``historical`` (up to the end of the previous
+year, several archives for a station with a long record, each named for the years it holds), ``recent`` (this year
+to yesterday, one archive) and ``now`` (from yesterday on, one archive; for the 10-minute and hourly products).
+
+The stations of a request are those of the list that have an archive in the directories of the periods it reads, and
+the values of a station are read from the archives of the periods that reach into the window, the oldest first, so that
+a stamp in two of them is the one of the historical archive (it has the final checks).
+
+See ``metadata.py`` for the products and ``parser.py`` for the files; ``docs/data/provider/hungaromet/`` for what the
+values are.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import re
+from collections import defaultdict
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, NamedTuple, cast
+
+import polars as pl
+
+from wetterdienst.exceptions import DownloadError
+from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.metadata.period import Period
+from wetterdienst.model.fetch_ahead import FilesAhead
+from wetterdienst.model.metadata import DatasetModel, ParameterModel, group_parameters_by_dataset
+from wetterdienst.model.request import TimeseriesRequest
+from wetterdienst.model.values import UPDATED, TimeseriesValues, grouped_read
+from wetterdienst.provider.hungaromet.observation.metadata import HungaroMetObservationMetadata
+from wetterdienst.provider.hungaromet.observation.parser import parse_stations, parse_values
+from wetterdienst.util.network import download_file, list_remote_files_fsspec
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from wetterdienst.settings import Settings
+
+log = logging.getLogger(__name__)
+
+_BASE_URL = "https://odp.met.hu/climate/observations_hungary"
+#: the list of the automatic stations, which most of the products use
+_AUTOMATIC = "station_meta_auto.csv"
+
+
+class _Product(NamedTuple):
+    """A product of the repository: its directory, the code in the name of its files and its station list."""
+
+    directory: str
+    code: str
+    stations: str
+
+
+#: the product of each ``(resolution, dataset)``. The wind stations have a list of their own (24 of them, five also in
+#: the list of the automatic stations) and so do the rain stations
+_PRODUCTS = {
+    ("10_minutes", "data"): _Product("10_minutes", "10M", _AUTOMATIC),
+    ("10_minutes", "wind"): _Product("10_minutes_wind", "10MWIND", "station_meta_auto_wind.csv"),
+    ("hourly", "data"): _Product("hourly", "1H", _AUTOMATIC),
+    ("daily", "data"): _Product("daily", "1D", _AUTOMATIC),
+    ("daily", "rain"): _Product("daily_rain", "1RD", "station_meta_daily_rain.csv"),
+    ("monthly", "data"): _Product("monthly", "1MO", _AUTOMATIC),
+}
+#: the suffix of the archives of a period, and how long the listing of its directory is kept (the historical archives
+#: change once a year, the others every day or every 10 minutes)
+_SUFFIX = {Period.HISTORICAL: "hist", Period.RECENT: "akt", Period.NOW: "now"}
+_LISTING_EXPIRY = {
+    Period.HISTORICAL: CacheExpiry.TWELVE_HOURS,
+    Period.RECENT: CacheExpiry.ONE_HOUR,
+    Period.NOW: CacheExpiry.ONE_HOUR,
+}
+#: how long the archive of a period is kept: the historical one is written once a year, the recent one is rewritten
+#: after midnight and the file of `now` every 10 minutes
+_ARCHIVE_EXPIRY = {
+    Period.HISTORICAL: CacheExpiry.ONE_WEEK,
+    Period.RECENT: CacheExpiry.ONE_HOUR,
+    Period.NOW: CacheExpiry.FIVE_MINUTES,
+}
+#: the resolutions whose `Time` is a date or a month: a window is read from the day (month) before its start, since
+#: the core cuts it exactly
+_WINDOW_MARGIN = {
+    "10_minutes": dt.timedelta(0),
+    "hourly": dt.timedelta(0),
+    "daily": dt.timedelta(days=1),
+    "monthly": dt.timedelta(days=31),
+}
+#: the recent release begins on 1 January of the year; in the first quarter the year before may not yet be in the
+#: historical one (written once a year, the date is not stated), so it is read as well
+_RECENT_GRACE_UNTIL_MONTH = 3
+#: what the recent release holds, as a margin (a year and what the grace adds), and what the `now` release does
+_RECENT_SPAN = dt.timedelta(days=400)
+_NOW_SPAN = dt.timedelta(days=3)
+
+
+class _Archive(NamedTuple):
+    """An archive in a listing: its URL and, for a historical one, the first and the last day it holds."""
+
+    url: str
+    first: dt.datetime | None
+    last: dt.datetime | None
+
+
+def _pattern(product: _Product, period: Period) -> re.Pattern[str]:
+    """Match the name of an archive of the product in the period, strictly: the directories hold other files too.
+
+    The ``recent`` directory of the 10-minute product holds two archives named for a date and no station
+    (``HABP_10M_20230625_akt.zip``), the ``hourly/historical`` directory a tar of 1.1 GB, and each directory the
+    description of the product (PDF); none of them is an archive of a station.
+    """
+    code = re.escape(product.code)
+    if period is Period.HISTORICAL:
+        return re.compile(rf"^HABP_{code}_(?P<id>\d{{5}})_(?P<first>\d{{6,8}})_(?P<last>\d{{6,8}})_hist\.zip$")
+    return re.compile(rf"^HABP_{code}_(?P<id>\d{{5}})_{_SUFFIX[period]}\.zip$")
+
+
+def _day(text: str, *, last: bool) -> dt.datetime:
+    """Read a ``YYYYMMDD`` of a file name (or a ``YYYYMM`` of the monthly ones) as the first or last instant of it."""
+    if len(text) == 6:
+        year, month = int(text[:4]), int(text[4:])
+        if last:
+            month_end = dt.datetime(year + month // 12, month % 12 + 1, 1, tzinfo=dt.UTC)
+            return month_end - dt.timedelta(microseconds=1)
+        return dt.datetime(year, month, 1, tzinfo=dt.UTC)
+    day = dt.datetime(int(text[:4]), int(text[4:6]), int(text[6:8]), tzinfo=dt.UTC)
+    return day + dt.timedelta(days=1, microseconds=-1) if last else day
+
+
+def list_archives(product: _Product, period: Period, settings: Settings) -> dict[str, list[_Archive]]:
+    """List the archives of a product in a period, by the id of the station, in the order of their first day.
+
+    A name that does not match the pattern of an archive is left out, and so is a name with a date that is none.
+    """
+    url = f"{_BASE_URL}/{product.directory}/{period.value}/"
+    pattern = _pattern(product, period)
+    archives: dict[str, list[_Archive]] = defaultdict(list)
+    for entry in list_remote_files_fsspec(url, settings, _LISTING_EXPIRY[period]):
+        match = pattern.match(entry.rsplit("/", 1)[-1])
+        if match is None:
+            continue
+        if period is Period.HISTORICAL:
+            try:
+                first, last = _day(match["first"], last=False), _day(match["last"], last=True)
+            except ValueError:
+                continue
+            archives[match["id"]].append(_Archive(entry, first, last))
+        else:
+            archives[match["id"]].append(_Archive(entry, None, None))
+    for station in archives.values():
+        station.sort(key=lambda archive: (archive.first or dt.datetime.max.replace(tzinfo=dt.UTC), archive.url))
+    return dict(archives)
+
+
+def _download_stations(name: str, settings: Settings) -> bytes:
+    """Read a station list, which is one required file: any failure of it is an outage."""
+    file = download_file(
+        url=f"{_BASE_URL}/meta/{name}",
+        cache_dir=settings.cache_dir,
+        ttl=CacheExpiry.METAINDEX,
+        client_kwargs=settings.fsspec_client_kwargs,
+        cache_disable=settings.cache_disable,
+        use_certifi=settings.use_certifi,
+    )
+    file.raise_if_exception()
+    if isinstance(file.content, Exception):
+        return b""
+    return file.content.read()
+
+
+def _utc_now() -> dt.datetime:
+    """Give the time the periods of a window are taken against (a seam for a test, which pins it)."""
+    return dt.datetime.now(dt.UTC)
+
+
+class HungaroMetObservationValues(TimeseriesValues):
+    """Values class for the HungaroMet observation network."""
+
+    def __post_init__(self) -> None:
+        """Start the listings, which a request reads once for every station it collects."""
+        super().__post_init__()
+        self._archives: dict[tuple[str, Period], dict[str, list[_Archive]]] = {}
+        # when HungaroMet wrote each archive that `_download` returned (its `Last-Modified`), by URL
+        self._written: dict[str, dt.datetime | None] = {}
+
+    def _periods(self, dataset: DatasetModel) -> list[Period]:
+        """Give the periods to read of a dataset, oldest first."""
+        requested = cast("set[Period]", self._sr.request.periods)
+        return sorted(set(dataset.periods) & requested if requested else set(dataset.periods))
+
+    def _listing(self, product: _Product, period: Period) -> dict[str, list[_Archive]]:
+        key = (product.directory, period)
+        if key not in self._archives:
+            self._archives[key] = list_archives(product, period, cast("Settings", self._sr.request.settings))
+        return self._archives[key]
+
+    def _archives_of(self, station_id: str, dataset: DatasetModel) -> list[tuple[Period, _Archive]]:
+        """Give the archives of a station that reach into the window, the oldest period first."""
+        product = _PRODUCTS[(dataset.resolution.name, dataset.name)]
+        start, end = self._sr.start, self._sr.end
+        margin = _WINDOW_MARGIN[dataset.resolution.name]
+        archives: list[tuple[Period, _Archive]] = []
+        for period in self._periods(dataset):
+            for archive in self._listing(product, period).get(station_id, []):
+                # a historical archive holds the years its name says; the others hold what the release holds
+                if (
+                    archive.first
+                    and archive.last
+                    and start
+                    and end
+                    and (archive.last < start - margin or archive.first > end)
+                ):
+                    continue
+                archives.append((period, archive))
+        return archives
+
+    def _download(self, archive: _Archive, period: Period, settings: Settings) -> bytes | None:
+        file = download_file(
+            url=archive.url,
+            cache_dir=settings.cache_dir,
+            ttl=_ARCHIVE_EXPIRY[period],
+            client_kwargs=settings.fsspec_client_kwargs,
+            cache_disable=settings.cache_disable,
+            use_certifi=settings.use_certifi,
+        )
+        # an archive that was listed and is gone is a release that moved on (the `now` archive of a station is rewritten
+        # every 10 minutes, the historical ones once a year), which is routine; any other failure is an outage, which
+        # swallowed would read as a station without values
+        if file.status != 404:
+            file.raise_if_exception()
+        if isinstance(file.content, Exception):
+            log.debug(f"No HungaroMet archive {archive.url}: {file.content}")
+            return None
+        self._written[archive.url] = file.last_modified
+        return file.content.read()
+
+    def _files_ahead(self, station_id: str, datasets: Sequence[DatasetModel]) -> FilesAhead:
+        """Name the archives of the station, which `_download` downloads (GH-3454)."""
+        urls: list[str] = []
+        ttls: dict[str, CacheExpiry] = {}
+        for dataset in datasets:
+            for period, archive in self._archives_of(station_id, dataset):
+                urls.append(archive.url)
+                ttls[archive.url] = _ARCHIVE_EXPIRY[period]
+        return FilesAhead(urls=urls, ttl=CacheExpiry.FIVE_MINUTES, ttls=ttls)
+
+    def _collect_station_parameter_or_dataset(
+        self,
+        station_id: str,
+        parameter_or_dataset: ParameterModel | DatasetModel,
+    ) -> pl.DataFrame:
+        if isinstance(parameter_or_dataset, DatasetModel):
+            dataset = parameter_or_dataset
+            read = grouped_read()
+            columns = [
+                parameter.name_original
+                for parameter in dataset.parameters
+                if read is None or parameter.name_original in read
+            ]
+        else:
+            dataset = parameter_or_dataset.dataset
+            columns = [parameter_or_dataset.name_original]
+        settings = cast("Settings", self._sr.request.settings)
+        resolution = dataset.resolution.name
+        margin = _WINDOW_MARGIN[resolution]
+        start = self._sr.start - margin if self._sr.start else None
+        # the snow depth of the rain stations has codes for "no depth" beside the depth
+        codes = [parameter.name_original for parameter in dataset.parameters if parameter.name == "snow_depth"]
+        frames = []
+        # the oldest period first: the core keeps the first of the rows of one stamp that has a value, which is the
+        # historical archive's, the one with the final checks
+        for period, archive in self._archives_of(station_id, dataset):
+            content = self._download(archive, period, settings)
+            if content is None:
+                continue
+            df = parse_values(
+                content, columns, resolution=resolution, start=start, end=self._sr.end, snow_depth_codes=codes
+            )
+            if not df.is_empty():
+                frames.append(
+                    df.with_columns(
+                        pl.lit(self._written.get(archive.url), dtype=pl.Datetime("us", "UTC")).alias(UPDATED)
+                    )
+                )
+        if not frames:
+            return pl.DataFrame()
+        # the station, resolution and dataset are the core's to write (`shape_provider_frame`)
+        return self._note_files_with_rows(pl.concat(frames), dataset)
+
+
+@dataclass(kw_only=True)
+class HungaroMetObservationRequest(TimeseriesRequest):
+    """Request class for the HungaroMet observation network."""
+
+    metadata = HungaroMetObservationMetadata
+    _values = HungaroMetObservationValues
+    _selects_by_period = True
+
+    def _recent_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:  # noqa: ARG002
+        """Give how far back the `recent` release reaches: this year to yesterday, a year and a quarter at most."""
+        return _RECENT_SPAN
+
+    def _now_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:  # noqa: ARG002
+        """Give how far back the `now` release reaches: from the start of yesterday."""
+        return _NOW_SPAN
+
+    def _get_periods(self) -> set[Period] | None:
+        """Get the periods that hold the window: `historical` up to the end of last year, `recent` from 1 January.
+
+        The recent release begins on 1 January of the year, and until the end of March it is read for the previous year
+        as well, as the historical one of a year is written some time into the next. The `now` release begins at the
+        start of yesterday.
+        """
+        if not self.start or not self.end:
+            return None
+        start, end = cast("dt.datetime", self.start), cast("dt.datetime", self.end)
+        now = _utc_now()
+        this_year = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+        recent_from = (
+            this_year.replace(year=this_year.year - 1) if now.month <= _RECENT_GRACE_UNTIL_MONTH else this_year
+        )
+        now_from = now.replace(hour=0, minute=0, second=0, microsecond=0) - dt.timedelta(days=1)
+        periods = set()
+        if start < this_year:
+            periods.add(Period.HISTORICAL)
+        if end >= recent_from:
+            periods.add(Period.RECENT)
+        if end >= now_from:
+            periods.add(Period.NOW)
+        return periods
+
+    @staticmethod
+    def _parse_station_id(series: pl.Series) -> pl.Series:
+        return series.cast(pl.String).str.pad_start(5, "0")
+
+    def _all(self) -> pl.LazyFrame:
+        settings = cast("Settings", self.settings)
+        requested = cast("set[Period]", self.periods)
+        lists: dict[str, pl.DataFrame] = {}
+        frames = []
+        for dataset, _ in group_parameters_by_dataset(
+            parameter for parameter in self.parameters if isinstance(parameter, ParameterModel)
+        ):
+            product = _PRODUCTS[(dataset.resolution.name, dataset.name)]
+            periods = sorted(set(dataset.periods) & requested if requested else set(dataset.periods))
+            if not periods:
+                continue
+            if product.stations not in lists:
+                lists[product.stations] = parse_stations(_download_stations(product.stations, settings))
+            ids: set[str] = set()
+            for period in periods:
+                ids |= set(list_archives(product, period, settings))
+            if not ids:
+                # a directory that lists no archive of a station at all is the repository having changed, not a
+                # network without stations (the directories hold hundreds)
+                url = f"{_BASE_URL}/{product.directory}/"
+                raise DownloadError(
+                    url,
+                    f"no archive HABP_{product.code}_<station>_... is listed in "
+                    f"{', '.join(period.value for period in periods)}",
+                )
+            stations = lists[product.stations]
+            # the lists are not complete: the archives of a rain gauge that the list of the rain stations does not
+            # carry (23201 and 56300 in 2026-12) belong to a station of the list of the automatic stations, which has it
+            if missing := ids - set(stations["station_id"]):
+                if _AUTOMATIC not in lists:
+                    lists[_AUTOMATIC] = parse_stations(_download_stations(_AUTOMATIC, settings))
+                stations = pl.concat([stations, lists[_AUTOMATIC].filter(pl.col("station_id").is_in(missing))])
+            frames.append(
+                stations.filter(pl.col("station_id").is_in(ids)).with_columns(
+                    pl.lit(dataset.resolution.name, dtype=pl.String).alias("resolution"),
+                    pl.lit(dataset.name, dtype=pl.String).alias("dataset"),
+                )
+            )
+        return pl.concat(frames).lazy() if frames else pl.LazyFrame()

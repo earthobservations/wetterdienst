@@ -1,0 +1,205 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""Parsers for the files of the Meteorological Data Repository of HungaroMet (station lists and the zipped CSVs).
+
+Both are ``;``-separated text, UTF-8 (some archives pure ASCII) with CRLF line ends, and padded with spaces, so every
+name and cell is stripped. The missing value is ``-999``, the one sentinel of every file read; the ``Q_*`` columns
+beside each parameter are "reserved for development" and empty.
+"""
+
+from __future__ import annotations
+
+import io
+import zipfile
+from typing import TYPE_CHECKING
+
+import polars as pl
+
+from wetterdienst.model.quality_flags import Sentinel, clear_sentinels, join_quality_flags, unpivot_with_raw
+
+if TYPE_CHECKING:
+    import datetime as dt
+    from collections.abc import Sequence
+
+#: the one value the files write for "no value"
+MISSING = Sentinel("-999")
+#: the codes of the depth of the snow `rh` of a rain station, which are no depth (the description of the product): -3
+#: patches of snow, -2 less than 0.5 cm, -1 not measurable or inaccurate
+SNOW_DEPTH_CODES = Sentinel("-1", "-2", "-3")
+
+#: how the `Time` column of each resolution is written
+_TIME_FORMATS = {
+    "10_minutes": "%Y%m%d%H%M",
+    "hourly": "%Y%m%d%H%M",
+    "daily": "%Y%m%d",
+    "monthly": "%Y%m%d",
+}
+#: the longest a zip may unpack to, which no file of the repository comes near (the 10-minute archive of a station
+#: with 24 years is 150 MB): a bound against an archive that is no HungaroMet file
+_MAX_UNPACKED = 2_000_000_000
+
+_STATION_SCHEMA = {
+    "station_id": pl.String,
+    "name": pl.String,
+    "region": pl.String,
+    "latitude": pl.Float64,
+    "longitude": pl.Float64,
+    "elevation": pl.Float64,
+    "start_timestamp": pl.Datetime("us", "UTC"),
+    "end_timestamp": pl.Datetime("us", "UTC"),
+}
+
+
+def _text(content: bytes) -> bytes:
+    """Give a file of the repository as UTF-8: it is that, bar the Latin-2 of the oldest files."""
+    try:
+        content.decode("utf-8")
+    except UnicodeDecodeError:
+        return content.decode("iso-8859-2").encode("utf-8")
+    return content
+
+
+def _table(content: bytes, *, wanted: Sequence[str] | None = None) -> pl.DataFrame:
+    """Read the table of a file, which begins at the line that begins with ``StationNumber``, every cell as text.
+
+    The data files have four lines of meta information (``##Meta``, ``#StationNumber...``, ``#13711;...``,
+    ``##Meta END``) and an empty line before the header, which the station lists do not have. The names of the columns
+    are padded with spaces in the files, and so are the cells: both are stripped. Only the ``wanted`` columns are
+    read (all where None), since an archive of the 10-minute record of a station is 150 MB.
+    """
+    marker = b"StationNumber"
+    start = 0 if content.startswith(marker) else content.find(b"\n" + marker) + 1
+    if start <= 0 and not content.startswith(marker):
+        return pl.DataFrame()
+    body = content[start:]
+    header = body.split(b"\n", 1)[0].decode("utf-8", errors="replace").split(";")
+    by_name = {name.strip(): name for name in header}
+    columns = None if wanted is None else [by_name[name] for name in wanted if name in by_name]
+    if columns is not None and not columns:
+        return pl.DataFrame()
+    frame = pl.read_csv(
+        io.BytesIO(body),
+        separator=";",
+        infer_schema=False,
+        truncate_ragged_lines=True,
+        quote_char=None,
+        columns=columns,
+        encoding="utf8-lossy",
+    )
+    return frame.rename(lambda column: column.strip()).with_columns(pl.all().str.strip_chars())
+
+
+def _date(column: str) -> pl.Expr:
+    """Read a column of ``YYYYMMDD`` as midnight UTC."""
+    return pl.col(column).str.to_datetime("%Y%m%d", time_zone="UTC", strict=False)
+
+
+def parse_stations(content: bytes) -> pl.DataFrame:
+    """Parse a station list (``meta/station_meta_*.csv``) into one row per station.
+
+    A list has one row for each period a station was in one place (the rain stations 1,387 rows for 1,001 stations),
+    none of which disagree on the name, position or elevation of the station, so the rows are made one: the start is
+    the earliest, the end the latest. The lists are written on the day the files are, and a station in service has that
+    day as its end, so an end that is the latest of the list is no end and is null. A row without an id or a position is
+    left out.
+    """
+    table = _table(_text(content))
+    if table.is_empty() or "StationNumber" not in table.columns:
+        return pl.DataFrame(schema=_STATION_SCHEMA)
+    rows = table.select(
+        pl.col("StationNumber").alias("station_id"),
+        pl.col("StationName").alias("name"),
+        pl.col("RegioName").alias("region")
+        if "RegioName" in table.columns
+        else pl.lit(None, pl.String).alias("region"),
+        pl.col("Latitude").cast(pl.Float64, strict=False).alias("latitude"),
+        pl.col("Longitude").cast(pl.Float64, strict=False).alias("longitude"),
+        pl.col("Elevation").cast(pl.Float64, strict=False).alias("elevation"),
+        _date("StartDate").alias("start_timestamp"),
+        _date("EndDate").alias("end_timestamp"),
+    ).filter(
+        pl.col("station_id").str.len_chars() > 0, pl.col("latitude").is_not_null(), pl.col("longitude").is_not_null()
+    )
+    if rows.is_empty():
+        return pl.DataFrame(schema=_STATION_SCHEMA)
+    latest = rows["end_timestamp"].max()
+    stations = rows.group_by("station_id", maintain_order=True).agg(
+        pl.col("name").last(),
+        pl.col("region").last(),
+        pl.col("latitude").last(),
+        pl.col("longitude").last(),
+        pl.col("elevation").last(),
+        pl.col("start_timestamp").min(),
+        pl.col("end_timestamp").max(),
+    )
+    return stations.with_columns(
+        pl.when(pl.col("end_timestamp") >= latest).then(None).otherwise(pl.col("end_timestamp")).alias("end_timestamp")
+    ).select(list(_STATION_SCHEMA))
+
+
+def _csv_of(archive: bytes) -> bytes | None:
+    """Give the CSV of a zip, the one file the archives hold, or None for an archive that holds none."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            members = [info for info in zipped.infolist() if info.filename.lower().endswith(".csv")]
+            if not members or members[0].file_size > _MAX_UNPACKED:
+                return None
+            return zipped.read(members[0])
+    except zipfile.BadZipFile:
+        return None
+
+
+def parse_values(
+    archive: bytes,
+    columns: Sequence[str],
+    *,
+    resolution: str,
+    start: dt.datetime | None = None,
+    end: dt.datetime | None = None,
+    snow_depth_codes: Sequence[str] = (),
+) -> pl.DataFrame:
+    """Parse the zip of a station into long ``(timestamp, parameter, value, quality_flags)`` rows.
+
+    Args:
+        archive: the zip, which holds one CSV.
+        columns: the parameters (as the source names them) to read; one that the file lacks is left out.
+        resolution: ``10_minutes``, ``hourly``, ``daily`` or ``monthly``, which says how the ``Time`` is written
+            (``YYYYMMDDHHmm``, ``YYYYMMDD`` or ``YYYYMM``). It is UTC for the first two and a date for the others.
+        start: the first stamp to keep, with a margin of a day (month) the core cuts exactly, or None for all.
+        end: the last stamp to keep, or None for all.
+        snow_depth_codes: the parameters whose negative codes ``-1``, ``-2`` and ``-3`` are no value (the snow depth
+            of the rain stations).
+
+    Returns:
+        The long frame, ``timestamp`` in UTC. The value is the number, or null where the file wrote ``-999`` (or a code
+        of the snow depth) with that text as the last token of ``quality_flags`` (``raw:-999``). An empty frame where
+        the archive is no zip, holds no CSV or none of the columns.
+
+    """
+    content = _csv_of(archive)
+    if content is None:
+        return pl.DataFrame()
+    table = _table(content, wanted=["Time", *columns])
+    present = [column for column in columns if column in table.columns]
+    if "Time" not in table.columns or not present:
+        return pl.DataFrame()
+    time = pl.col("Time") + "01" if resolution == "monthly" else pl.col("Time")
+    stamp = time.str.to_datetime(_TIME_FORMATS[resolution], time_zone="UTC", strict=False).alias("timestamp")
+    wide = table.select(stamp, *present).drop_nulls("timestamp")
+    if start is not None:
+        wide = wide.filter(pl.col("timestamp") >= start)
+    if end is not None:
+        wide = wide.filter(pl.col("timestamp") <= end)
+    if wide.is_empty():
+        return pl.DataFrame()
+    wide = clear_sentinels(wide, [column for column in present if column not in snow_depth_codes], MISSING)
+    wide = clear_sentinels(
+        wide, [column for column in present if column in snow_depth_codes], MISSING, SNOW_DEPTH_CODES
+    )
+    long = unpivot_with_raw(wide, index=["timestamp"], on=present)
+    return long.select(
+        "parameter",
+        "timestamp",
+        "value",
+        join_quality_flags(None, raw=pl.col("raw")).alias("quality_flags"),
+    )
