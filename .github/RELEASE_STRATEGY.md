@@ -426,7 +426,7 @@ would hold back only the redeploy of such a run: its pushes and the move of `lat
 "Re-run all jobs" of the run of an old release either: it is still a push of its tag and republishes it; re-run the
 failed jobs only, and only of the newest release. The release builds use no shared build cache (`no-cache`), as the
 wheel build does not, so the amd64 image that is pushed is no longer built from the layers of the smoke-tested one
-(`build_and_test`): it is a second, cold build of the same files.
+(`build_and_test`): it is a second, cold build of the same files, and is started again before it is signed (`check`).
 
 **The `deploy` job waits for the attestation.** The deploy hook is not called for an image whose provenance was not
 signed. The price is that a failure of the attestation holds the release back for any reason, one that has nothing to do

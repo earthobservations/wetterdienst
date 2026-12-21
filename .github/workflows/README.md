@@ -1,7 +1,8 @@
 # GitHub Actions workflows
 
 Every `*.yml` file in this directory is one workflow; `install.sh` is the dependency installer the
-Python jobs share. The sections below say what the path filters and the app workflows read.
+Python jobs share, and `check-image-backend.sh` and `check-image-app.sh` start an image and check it (the
+image workflows below). The sections below say what the path filters and the app workflows read.
 
 ## Path filters
 
@@ -149,16 +150,16 @@ smoke-test the image, without pushing, tagging, signing or deploying it, so a ma
 republish that release, move `latest` back to it or redeploy it. There is no scheduled build: the image of a release
 carries the base image pinned on that day, a newer base image reaches the live site with the next release
 (Dependabot proposes the digest bumps of `docker/` weekly), and the Coolify deploy hook, the `deploy` job of each
-publish workflow, runs only then. The jobs of the backend workflow (`build_and_test`, `build`, `merge`, `attest`,
-`deploy`; the app's are `build_and_test_app`, `docker_meta`, `docker_app_build`, `docker_app_merge`,
-`docker_app_attest`, `docker_app_deploy`):
+publish workflow, runs only then. The jobs of the backend workflow (`build_and_test`, `build`, `merge`, `check`,
+`attest`, `deploy`; the app's are `build_and_test_app`, `docker_meta`, `docker_app_build`, `docker_app_merge`,
+`docker_app_check`, `docker_app_attest`, `docker_app_deploy`):
 
 | Event | Backend workflow | App workflow |
 |---|---|---|
 | pull request (path filter) | `build_and_test`, cache on; the rest skipped | `build_and_test_app`, cache on; the rest skipped |
 | push to `main` | no run | no run |
-| tag push `v*.*.*` | all five jobs, no cache | no run |
-| tag push `app-v*.*.*` | no run | all six jobs, no cache |
+| tag push `v*.*.*` | all six jobs, no cache | no run |
+| tag push `app-v*.*.*` | no run | all seven jobs, no cache |
 | `workflow_dispatch` on `main` or a branch | `build_and_test`, cache on; the rest skipped | `build_and_test_app`, cache on; the rest skipped |
 | `workflow_dispatch` on a tag | `build_and_test` without cache; the rest skipped | `build_and_test_app` without cache; the rest skipped |
 | re-run of a failed job of a release run | the same run, event and ref again: the failed jobs and the jobs that waited for them | likewise |
@@ -178,8 +179,8 @@ release builds were cold before as well, except for the backend's amd64 job, whi
 minutes in the last four releases); the arm64 job beside it takes about 6, so a release is at most about a minute and
 a half longer and the app's, whose jobs were cold, is unchanged. The price is that the amd64 image that is pushed is a
 second build of the same files, not the layers of the image `build_and_test` started and checked: the apt packages
-come from the day of each build, and nothing starts the pushed image before it is tagged (a check of the pushed digest
-before `merge` would close that; GH-4951).
+come from the day of each build. That is why the pushed image is started again, on both platforms, before it is signed
+(`check`, GH-4951).
 
 Both builds push each platform with a BuildKit provenance (`mode=max`) and an SBOM, made by
 `docker/buildkit-syft-scanner` pinned by tag and digest in the `attests` input (Dependabot does not
@@ -190,6 +191,11 @@ Every `setup-buildx-action` of the two workflows starts its builder from the Bui
 `BUILDKIT_IMAGE` env, by version and digest like the base images (GH-4952; the action would take
 `moby/buildkit:buildx-stable-1`, a tag that moves). Dependabot does not read it: move both by hand (the comment on the
 line says how); `tests/test_ci_image_workflows.py` holds the two to one value.
+
+A `check` job per workflow (one leg per platform, on a native runner: arm64 is the image production runs) pulls the
+digest of the manifest list that `merge` recorded and starts it with the checks `build_and_test` runs on its own image,
+in the one script both use (`check-image-backend.sh`, `check-image-app.sh`). It also fails if the runner pulled another
+architecture than the one it stands for. The `attest` job waits for it.
 
 A separate `attest` job signs a build provenance of the manifest list (`actions/attest`, with the
 GitHub Actions identity of the workflow through Sigstore, pushed next to the image). It alone has

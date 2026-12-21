@@ -23,6 +23,7 @@ on:
       - 'CHANGELOG.md'
       - 'CHANGELOG_APP.md'
       - '.github/workflows/docker-publish-app.yml'
+      - '.github/workflows/check-image-app.sh'
 
   # Allow job to be triggered manually: a build test of the ref it is started on. It never publishes,
   # whatever the ref: only a tag push does (`github.event_name == 'push'` on the jobs below).
@@ -86,93 +87,10 @@ jobs:
           cache-from: ${{ !startsWith(github.ref, 'refs/tags/') && 'type=gha' || '' }}
           cache-to: ${{ !startsWith(github.ref, 'refs/tags/') && 'type=gha,mode=max' || '' }}
 
-      # A build proves the image assembles, not that it boots. A missing runtime file, a bad CMD or
-      # a server that exits on start all produce an image that builds green and serves nothing, and
-      # this is the artifact that gets deployed -- so it is started and asked for a page first.
-      - name: Serve a page from the image
-        run: |
-          docker run -d --name wd-app -p 4000:4000 wd-app:test
-
-          # `--max-time` matters more than it looks: `-p` binds the host port the moment the
-          # container starts, so a server that accepts connections and then never answers -- one of
-          # the half-boots this step exists to catch -- would block the first curl indefinitely and
-          # hang the job rather than fail it. The deadline is wall clock for the same reason.
-          deadline=$((SECONDS + 90))
-          while [ "$SECONDS" -lt "$deadline" ]; do
-            if curl -fsS --max-time 5 -o index.html http://127.0.0.1:4000/; then
-              served=1
-              break
-            fi
-            sleep 2
-          done
-
-          if [ -z "${served:-}" ]; then
-            echo "::error::the image served nothing on :4000 within 90s"
-            docker logs wd-app
-            exit 1
-          fi
-
-          # 200 from something is not enough: it has to be our shell, with the client bundle
-          # mounted into it. The server draws the page (GH-4668) and answers 200 with an error where the backend is not there, so this page is served without it. The title is not
-          # compared whole: the server writes it per path and language (GH-3497), and a request with
-          # no Accept-Language or cookie gets the English one (a crawler's), which starts with the app's name.
-          if ! grep -q '<title>Wetterdienst' index.html \
-            || ! grep -q 'id="__nuxt"' index.html \
-            || ! grep -q '<script[^>]*src="/_nuxt/' index.html \
-            || ! grep -q '<h1' index.html; then
-            echo "::error::the page served on :4000 is not the wetterdienst page, drawn by the server"
-            head -c 2000 index.html
-            docker logs wd-app
-            exit 1
-          fi
-
-      # The documentation is in the image (GH-3419), with the pages the Python stage of the build generated: the glossary, the API
-      # reference and the tables. The build fails where a generated page is missing (`docs` stage, `WD_DOCS_STRICT`); this asks the
-      # running image for one page of each, as Markdown, which the server reads from files of the build.
-      - name: Serve the generated pages of the documentation from the image
-        run: |
-          for page in data/parameters library/core data/provider/licenses data/provider/dwd/mosmix/elements; do
-            curl -fsS --max-time 10 -D headers.txt -o "page.md" "http://127.0.0.1:4000/docs/${page}.md" \
-              || { echo "::error::/docs/${page}.md is not served"; docker logs wd-app; exit 1; }
-            # the app's shell answers 200 for any path it has no file for: only a Markdown file has this type
-            if ! grep -qi '^content-type: text/markdown' headers.txt; then
-              echo "::error::/docs/${page}.md is not served as text/markdown"
-              cat headers.txt
-              exit 1
-            fi
-            if grep -q "generated at build time" page.md || [ "$(wc -c < page.md)" -lt 2000 ]; then
-              echo "::error::/docs/${page}.md is a page without its generated text"
-              head -c 1000 page.md
-              exit 1
-            fi
-          done
-          grep -q '^### temperature_air_mean_2m$' <(curl -fsS --max-time 10 http://127.0.0.1:4000/docs/data/parameters.md) \
-            || { echo "::error::the parameter glossary of the image has no temperature_air_mean_2m"; exit 1; }
-          grep -q 'wetterdienst.core.interpolate.get_interpolated_df' <(curl -fsS --max-time 10 http://127.0.0.1:4000/docs/library/core.md) \
-            || { echo "::error::the API reference of the image has no get_interpolated_df"; exit 1; }
-
-      # The HEALTHCHECK of the image (GH-3346): a platform that defines no check of its own routes by it.
-      - name: Check the health check of the image
-        run: |
-          status=none
-          deadline=$((SECONDS + 90))
-          while [ "$SECONDS" -lt "$deadline" ]; do
-            status=$(docker inspect -f '{{.State.Health.Status}}' wd-app)
-            [ "$status" = healthy ] && break
-            sleep 2
-          done
-
-          if [ "$status" != healthy ]; then
-            echo "::error::the container was '${status}', not healthy, within 90s"
-            docker inspect -f '{{json .State.Health}}' wd-app
-            docker logs wd-app
-            exit 1
-          fi
-
-      - name: Stop the image
-        if: always()
-        # cleanup must not turn a passing run red, nor mask why a failing one failed
-        run: docker rm -f wd-app || true
+      # the same start and checks as the `docker_app_check` job runs on the pushed digests of both platforms (GH-4951):
+      # a build proves the image assembles, not that it boots, and this is the artifact that gets deployed
+      - name: Start the image and check it
+        run: .github/workflows/check-image-app.sh wd-app:test
 
   # Computes the version/tags/labels once, shared by the per-platform build jobs
   # and the final manifest-merge job. Runs on a tag push only, like the jobs that publish, so it
@@ -384,6 +302,48 @@ jobs:
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest for ${first_tag}"; exit 1; }
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
 
+  # Starts the manifest list on each platform's own runner (the arm64 image is the one production runs) and runs the
+  # checks `build_and_test_app` runs on its image: the page drawn by the server, the generated pages of the
+  # documentation, the health check (GH-4951). The list is what is signed and tagged, so it is the list that is started:
+  # the runner takes the image of its platform from it. A leg that fails is run again alone (`gh run rerun <id> --failed`).
+  docker_app_check:
+    needs: docker_app_merge
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runs-on: ubuntu-latest
+          - arch: arm64
+            runs-on: ubuntu-24.04-arm
+
+    steps:
+      # the script alone: nothing else of the repository is read here
+      - name: Acquire the check script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows
+
+      - name: Login to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ github.token }}
+
+      - name: Start the image and check it
+        env:
+          IMAGE: ghcr.io/${{ env.IMAGE_NAME_APP }}@${{ needs.docker_app_merge.outputs.digest }}
+          ARCH: ${{ matrix.arch }}
+        run: .github/workflows/check-image-app.sh "$IMAGE" "$ARCH"
+
   # Signs a SLSA build provenance of the manifest list with the GitHub Actions identity of this workflow,
   # through Sigstore, and stores it in the GitHub attestations API and next to the image in the registry
   # (`gh attestation verify`). It has the tokens that sign and push and runs no code of the project. The
@@ -392,7 +352,7 @@ jobs:
   # be attested does not go live (`.github/RELEASE_STRATEGY.md`, "Deployment"). The per-platform provenance and
   # SBOM that BuildKit made in the build jobs are unsigned records in the registry.
   docker_app_attest:
-    needs: docker_app_merge
+    needs: [ docker_app_merge, docker_app_check ]
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
