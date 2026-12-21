@@ -268,7 +268,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "refused download, a file that would not parse and a file with no forecast of the station retrying will not "
         "help: report it to the provider.",
         "`values` and `statistics`, for the providers that tell the walk of a file they let go (they are listed in "
-        "the response metadata); the lookup of the stations of `dwd/observation` and `dwd/derived`, for any request; "
+        "the response metadata); the lookup of the stations of `dwd/observation`, `dwd/derived` and "
+        "`hungaromet/observation`, for any request; "
         "the station list of `dwd/road`; `history` of `dwd/observation`. Not for each "
         "station of `interpolate` and `summarize`: `source-data-left-out`.",
         see=(("Response metadata", "usage/restapi.md#response-metadata"),),
