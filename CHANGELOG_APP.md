@@ -16,6 +16,12 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-21
+
+Paired with backend 0.206.0, which it needs: it reads the envelope of `coverage` and `glossary` and the
+unit names of `metadata.parameters` that no earlier backend answers, and the new `nrcs/snotel` network.
+Release the two together.
+
 ### Added
 
 - `[Providers]` The labels of the parameters `temperature_air_max`, `temperature_air_min`,
@@ -3288,7 +3294,8 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 - Add Andreas Motl to authors list
 -
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.64.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.65.0...HEAD
+[0.65.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.64.0...app-v0.65.0
 [0.64.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.63.0...app-v0.64.0
 [0.63.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.62.0...app-v0.63.0
 [0.62.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.61.1...app-v0.62.0
