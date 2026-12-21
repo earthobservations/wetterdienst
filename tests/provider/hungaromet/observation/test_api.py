@@ -13,19 +13,23 @@ import datetime as dt
 import io
 import logging
 import zipfile
+from typing import TYPE_CHECKING
 
 import polars as pl
 import pytest
 
 from tests.provider.hungaromet.observation import fixtures
 from wetterdienst import Options, Settings
-from wetterdienst.exceptions import DownloadError, StationListingIncompleteError
+from wetterdienst.exceptions import DownloadError, ProviderRateLimitError, StationListingIncompleteError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.period import Period
 from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest, api, parser
 from wetterdienst.provider.hungaromet.observation.parser import UnreadableArchiveError, parse_stations, parse_values
 from wetterdienst.util.network import File
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 UTC = dt.UTC
 
@@ -156,6 +160,19 @@ def test_the_wind_stations_are_those_of_their_own_list() -> None:
     assert df.get_column("station_id").sort().to_list() == ["26327", "26420", "36100"]
     assert df.filter(pl.col("station_id") == "26420").get_column("name").to_list() == ["Balatonszemes platform"]
     assert set(df.get_column("dataset").to_list()) == {"wind"}
+
+
+def test_the_start_of_a_station_is_no_earlier_than_the_first_archive_and_a_monthly_one_is_a_month() -> None:
+    """13601 opened in 1935 and no archive begins before 2002; 13711 opened 2003-11-07, its first month is 2003-11."""
+    rain = _request([("daily", "rain")], "2008-01-01", "2008-01-03").all().df
+    monthly = _request([("monthly", "data")], "2008-01-01", "2008-01-03").all().df
+
+    assert rain.filter(pl.col("station_id") == "13601").get_column("start_timestamp").to_list() == [
+        dt.datetime(2002, 1, 1, tzinfo=UTC)
+    ]
+    assert monthly.filter(pl.col("station_id") == "13711").get_column("start_timestamp").to_list() == [
+        dt.datetime(2003, 11, 1, tzinfo=UTC)
+    ]
 
 
 def test_a_rain_gauge_the_rain_list_lacks_is_a_station_of_the_automatic_list() -> None:
@@ -475,22 +492,70 @@ def test_a_station_list_without_a_column_it_needs_has_no_station() -> None:
     assert parse_stations(renamed.encode()).is_empty()
 
 
-def test_an_archive_beside_the_window_that_is_missing_is_no_partial_answer(monkeypatch: pytest.MonkeyPatch) -> None:
-    """13704's first daily archive ends 2004-03-17: for a window of 2005 it is read for the margin only."""
+_FIRST_OF_13704 = "daily/historical/HABP_1D_13704_20020101_20040317_hist.zip"
+
+
+def _first_archive_answers(monkeypatch: pytest.MonkeyPatch, answer: Callable[[str], File]) -> list[str]:
+    """Answer the first daily archive of 13704 (which ends 2004-03-17) with `answer`, and give the URLs asked for."""
     served = api.download_file
+    asked: list[str] = []
 
     def download(**kwargs: object) -> object:
-        if "HABP_1D_13704_20020101_20040317_hist.zip" in str(kwargs["url"]):
-            return File(url=str(kwargs["url"]), content=FileNotFoundError("gone"), status=404)
-        return served(**kwargs)
+        url = str(kwargs["url"])
+        asked.append(url)
+        return answer(url) if _FIRST_OF_13704 in url else served(**kwargs)
 
     monkeypatch.setattr(api, "download_file", download)
+    return asked
+
+
+def _beside_the_window() -> pl.DataFrame:
+    """Read 2005-03-01 to 07-30 at 13704: the rows are in the second archive, the first is read for the margin only."""
     begin_response()
+    return _values([("daily", "data", "temperature_air_mean")], "2005-03-01", "2005-07-30", "13704")
 
-    df = _values([("daily", "data", "temperature_air_mean")], "2005-07-28", "2005-07-30", "13704")
 
+def _skipped() -> list[object]:
+    return [warning for warning in recorded_warnings() if warning["code"] == "file-skipped"]
+
+
+def test_an_archive_beside_the_window_that_is_missing_is_no_partial_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 404 of an archive read for the margin only is no `file-skipped`, and its listing is still dropped."""
+    asked = _first_archive_answers(
+        monkeypatch, lambda url: File(url=url, content=FileNotFoundError("gone"), status=404)
+    )
+    dropped: list[str] = []
+    monkeypatch.setattr(api, "forget_remote_listing", lambda url, *_args: dropped.append(url))
+
+    df = _beside_the_window()
+
+    assert any(_FIRST_OF_13704 in url for url in asked)
     assert not df.is_empty()
-    assert not [warning for warning in recorded_warnings() if "13704_20020101_20040317" in str(warning)]
+    assert not _skipped()
+    assert f"{fixtures.BASE}/daily/historical/" in dropped
+
+
+def test_an_unreadable_archive_beside_the_window_is_no_partial_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A page answered with a 200 for the archive read for the margin only leaves the rows of the window whole."""
+    page = io.BytesIO(b"<html>maintenance</html>")
+    asked = _first_archive_answers(monkeypatch, lambda url: File(url=url, content=page, status=200))
+
+    df = _beside_the_window()
+
+    assert any(_FIRST_OF_13704 in url for url in asked)
+    assert not df.is_empty()
+    assert not _skipped()
+
+
+def test_a_refusal_of_the_server_for_an_archive_beside_the_window_is_still_told(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A 429 is the server's limit, whatever the archive is read for."""
+    refused = ProviderRateLimitError("https://odp.met.hu/", "limited", 60)
+    _first_archive_answers(monkeypatch, lambda url: File(url=url, content=refused, status=429))
+
+    with pytest.raises(DownloadError):
+        _beside_the_window()
 
 
 def test_a_run_of_snow_depth_that_starts_before_the_window_is_judged_as_in_the_whole_record(
