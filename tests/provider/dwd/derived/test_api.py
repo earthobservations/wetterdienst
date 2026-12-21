@@ -2,7 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Tests for DWD derived data."""
 
-import datetime
+import datetime as dt
 from collections.abc import Collection
 from io import BytesIO
 from itertools import permutations
@@ -76,21 +76,21 @@ def _values_of(request: DwdDerivedRequest, station_id: str = "00044") -> DwdDeri
     [
         (
             Period.RECENT,
-            datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-            datetime.datetime(year=2014, month=10, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2014, month=10, day=1, tzinfo=ZoneInfo("UTC")),
         ),
         (
             Period.HISTORICAL,
-            datetime.datetime(year=2024, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-            datetime.datetime(year=2024, month=10, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2024, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2024, month=10, day=1, tzinfo=ZoneInfo("UTC")),
         ),
     ],
 )
 def test_dwd_derived_data_empty_out_of_range_dates(
     default_settings: Settings,
     period: Period,
-    start_date: datetime.datetime,
-    end_date: datetime.datetime,
+    start_date: dt.datetime,
+    end_date: dt.datetime,
 ) -> None:
     """Test for empty values for out of range dates."""
     request = DwdDerivedRequest(
@@ -179,8 +179,8 @@ def test_dwd_recent_data_result_long_single_parameter(
         ),
         settings=default_settings,
         options=Options(shape="long"),
-        start=datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-        end=datetime.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
+        start=dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+        end=dt.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
         periods=[
             "historical",
         ],
@@ -202,9 +202,9 @@ def test_dwd_recent_data_result_long_single_parameter(
             "dataset": ["heating_degreedays"] * 3,
             "parameter": ["heating_degree_day"] * 3,
             "timestamp": [
-                datetime.datetime(2014, 7, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 8, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 9, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 7, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 8, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 9, 1, tzinfo=ZoneInfo("UTC")),
             ],
             "value": [
                 12.3,
@@ -244,8 +244,8 @@ def test_dwd_recent_data_result_wide_single_parameter(
         ),
         settings=default_settings,
         options=Options(shape="wide"),
-        start=datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-        end=datetime.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
+        start=dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+        end=dt.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
         periods=[
             "historical",
         ],
@@ -265,9 +265,9 @@ def test_dwd_recent_data_result_wide_single_parameter(
             "resolution": ["monthly"] * 3,
             "dataset": ["heating_degreedays"] * 3,
             "timestamp": [
-                datetime.datetime(2014, 7, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 8, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 9, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 7, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 8, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 9, 1, tzinfo=ZoneInfo("UTC")),
             ],
             "heating_degree_day": [
                 12.3,
@@ -306,8 +306,8 @@ def test_dwd_recent_data_result_long_single_parameter_missing_month_heating_degr
         ),
         settings=default_settings,
         options=Options(shape="long"),
-        start=datetime.datetime(year=2023, month=3, day=1, tzinfo=ZoneInfo("UTC")),
-        end=datetime.datetime(year=2023, month=5, day=1, tzinfo=ZoneInfo("UTC")),
+        start=dt.datetime(year=2023, month=3, day=1, tzinfo=ZoneInfo("UTC")),
+        end=dt.datetime(year=2023, month=5, day=1, tzinfo=ZoneInfo("UTC")),
     ).filter_by_station_id(station_id="00044")
     given_df = request.values().all().df
     assert given_df.columns == [
@@ -326,8 +326,8 @@ def test_dwd_recent_data_result_long_single_parameter_missing_month_heating_degr
             "dataset": ["heating_degreedays"] * 2,
             "parameter": ["heating_degree_day"] * 2,
             "timestamp": [
-                datetime.datetime(2023, 3, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2023, 5, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2023, 3, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2023, 5, 1, tzinfo=ZoneInfo("UTC")),
             ],
             "value": [
                 430.7,
@@ -365,8 +365,8 @@ def test_dwd_historical_data_result_long_single_parameter_missing_month_cooling_
         ),
         settings=default_settings,
         options=Options(shape="long"),
-        start=datetime.datetime(year=2014, month=6, day=1, tzinfo=ZoneInfo("UTC")),
-        end=datetime.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
+        start=dt.datetime(year=2014, month=6, day=1, tzinfo=ZoneInfo("UTC")),
+        end=dt.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
     ).filter_by_station_id(station_id="00044")
     given_df = request.values().all().df
     assert given_df.columns == [
@@ -385,8 +385,8 @@ def test_dwd_historical_data_result_long_single_parameter_missing_month_cooling_
             "dataset": ["cooling_degreehours_13"] * 2,
             "parameter": ["cooling_degree_hour"] * 2,
             "timestamp": [
-                datetime.datetime(2014, 6, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 8, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 6, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 8, 1, tzinfo=ZoneInfo("UTC")),
             ],
             "value": [2240.6, 2549.5],
             "quality_flags": [
@@ -426,8 +426,8 @@ def test_dwd_historical_data_result_long_multiple_reference_temperatures(
         ],
         settings=default_settings,
         options=Options(shape="long"),
-        start=datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-        end=datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+        start=dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+        end=dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
         periods=[
             "historical",
         ],
@@ -455,7 +455,7 @@ def test_dwd_historical_data_result_long_multiple_reference_temperatures(
             ]
             * 2,
             "timestamp": [
-                datetime.datetime(2014, 7, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 7, 1, tzinfo=ZoneInfo("UTC")),
             ]
             * 8,
             "value": [
@@ -496,8 +496,8 @@ def test_dwd_recent_data_result_long_single_dataset(
         ),
         settings=default_settings,
         options=Options(shape="long"),
-        start=datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-        end=datetime.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
+        start=dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+        end=dt.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
         periods=[
             "historical",
         ],
@@ -529,15 +529,15 @@ def test_dwd_recent_data_result_long_single_dataset(
                 "heating_degree_day",
             ],
             "timestamp": [
-                datetime.datetime(2014, 7, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 8, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 9, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 7, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 8, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 9, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 7, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 8, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2014, 9, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 7, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 8, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 9, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 7, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 8, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 9, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 7, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 8, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2014, 9, 1, tzinfo=ZoneInfo("UTC")),
             ],
             "value": [
                 2.0,
@@ -593,8 +593,8 @@ def test_dwd_recent_data_result_long_climate_correction_factor(
         ],
         settings=default_settings,
         options=Options(shape="long"),
-        start=datetime.datetime(year=2019, month=9, day=1, tzinfo=ZoneInfo("UTC")),
-        end=datetime.datetime(year=2020, month=3, day=1, tzinfo=ZoneInfo("UTC")),
+        start=dt.datetime(year=2019, month=9, day=1, tzinfo=ZoneInfo("UTC")),
+        end=dt.datetime(year=2020, month=3, day=1, tzinfo=ZoneInfo("UTC")),
         periods=[
             "recent",
         ],
@@ -617,13 +617,13 @@ def test_dwd_recent_data_result_long_climate_correction_factor(
             "dataset": ["climate_correction_factor"] * 7,
             "parameter": ["climate_correction_factor"] * 7,
             "timestamp": [
-                datetime.datetime(2019, 9, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2019, 10, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2019, 11, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2019, 12, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2020, 1, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2020, 2, 1, tzinfo=ZoneInfo("UTC")),
-                datetime.datetime(2020, 3, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2019, 9, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2019, 10, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2019, 11, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2019, 12, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2020, 1, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2020, 2, 1, tzinfo=ZoneInfo("UTC")),
+                dt.datetime(2020, 3, 1, tzinfo=ZoneInfo("UTC")),
             ],
             "value": [
                 1.24,
@@ -657,8 +657,8 @@ def test_dwd_monthly_soil_ztumi_long(default_settings: Settings) -> None:
         parameters=[DwdDerivedMetadata.monthly.soil.thawing_thickness_bare_ground_max_month],
         settings=default_settings,
         options=Options(shape="long"),
-        start=datetime.datetime(year=2024, month=5, day=1, tzinfo=ZoneInfo("UTC")),
-        end=datetime.datetime(year=2024, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+        start=dt.datetime(year=2024, month=5, day=1, tzinfo=ZoneInfo("UTC")),
+        end=dt.datetime(year=2024, month=7, day=1, tzinfo=ZoneInfo("UTC")),
         periods=["historical"],
     ).filter_by_station_id(station_id="00150")
 
@@ -668,7 +668,7 @@ def test_dwd_monthly_soil_ztumi_long(default_settings: Settings) -> None:
             "resolution": "monthly",
             "dataset": "soil",
             "parameter": "thawing_thickness_bare_ground_max_month",
-            "timestamp": datetime.datetime(2024, 5, 1, 0, 0, tzinfo=ZoneInfo(key="UTC")),
+            "timestamp": dt.datetime(2024, 5, 1, 0, 0, tzinfo=ZoneInfo(key="UTC")),
             "value": 0.0,
             "quality_flags": None,
         },
@@ -677,7 +677,7 @@ def test_dwd_monthly_soil_ztumi_long(default_settings: Settings) -> None:
             "resolution": "monthly",
             "dataset": "soil",
             "parameter": "thawing_thickness_bare_ground_max_month",
-            "timestamp": datetime.datetime(2024, 6, 1, 0, 0, tzinfo=ZoneInfo(key="UTC")),
+            "timestamp": dt.datetime(2024, 6, 1, 0, 0, tzinfo=ZoneInfo(key="UTC")),
             "value": 0.0,
             "quality_flags": None,
         },
@@ -686,7 +686,7 @@ def test_dwd_monthly_soil_ztumi_long(default_settings: Settings) -> None:
             "resolution": "monthly",
             "dataset": "soil",
             "parameter": "thawing_thickness_bare_ground_max_month",
-            "timestamp": datetime.datetime(2024, 7, 1, 0, 0, tzinfo=ZoneInfo(key="UTC")),
+            "timestamp": dt.datetime(2024, 7, 1, 0, 0, tzinfo=ZoneInfo(key="UTC")),
             "value": 0.0,
             "quality_flags": None,
         },
@@ -702,8 +702,8 @@ def test_dwd_hourly_radiation_radiation_global_long(default_settings: Settings) 
         parameters=[DwdDerivedMetadata.hourly.radiation_global.radiation_global],
         settings=default_settings,
         options=Options(shape="long"),
-        start=datetime.datetime(year=2024, month=5, day=5, hour=8, tzinfo=ZoneInfo("UTC")),
-        end=datetime.datetime(year=2024, month=5, day=5, hour=13, tzinfo=ZoneInfo("UTC")),
+        start=dt.datetime(year=2024, month=5, day=5, hour=8, tzinfo=ZoneInfo("UTC")),
+        end=dt.datetime(year=2024, month=5, day=5, hour=13, tzinfo=ZoneInfo("UTC")),
         periods=["historical"],
     ).filter_by_station_id(station_id="18001")
 
@@ -713,7 +713,7 @@ def test_dwd_hourly_radiation_radiation_global_long(default_settings: Settings) 
             "resolution": "hourly",
             "dataset": "radiation_global",
             "parameter": "radiation_global",
-            "timestamp": datetime.datetime(2024, 5, 5, 8, 0, tzinfo=ZoneInfo(key="UTC")),
+            "timestamp": dt.datetime(2024, 5, 5, 8, 0, tzinfo=ZoneInfo(key="UTC")),
             "value": 1.03,
             "quality_flags": "503",
         },
@@ -722,7 +722,7 @@ def test_dwd_hourly_radiation_radiation_global_long(default_settings: Settings) 
             "resolution": "hourly",
             "dataset": "radiation_global",
             "parameter": "radiation_global",
-            "timestamp": datetime.datetime(2024, 5, 5, 9, 0, tzinfo=ZoneInfo(key="UTC")),
+            "timestamp": dt.datetime(2024, 5, 5, 9, 0, tzinfo=ZoneInfo(key="UTC")),
             "value": 1.14,
             "quality_flags": "503",
         },
@@ -731,7 +731,7 @@ def test_dwd_hourly_radiation_radiation_global_long(default_settings: Settings) 
             "resolution": "hourly",
             "dataset": "radiation_global",
             "parameter": "radiation_global",
-            "timestamp": datetime.datetime(2024, 5, 5, 10, 0, tzinfo=ZoneInfo(key="UTC")),
+            "timestamp": dt.datetime(2024, 5, 5, 10, 0, tzinfo=ZoneInfo(key="UTC")),
             "value": 0.74,
             "quality_flags": "503",
         },
@@ -740,7 +740,7 @@ def test_dwd_hourly_radiation_radiation_global_long(default_settings: Settings) 
             "resolution": "hourly",
             "dataset": "radiation_global",
             "parameter": "radiation_global",
-            "timestamp": datetime.datetime(2024, 5, 5, 11, 0, tzinfo=ZoneInfo(key="UTC")),
+            "timestamp": dt.datetime(2024, 5, 5, 11, 0, tzinfo=ZoneInfo(key="UTC")),
             "value": 0.42,
             "quality_flags": "503",
         },
@@ -749,7 +749,7 @@ def test_dwd_hourly_radiation_radiation_global_long(default_settings: Settings) 
             "resolution": "hourly",
             "dataset": "radiation_global",
             "parameter": "radiation_global",
-            "timestamp": datetime.datetime(2024, 5, 5, 12, 0, tzinfo=ZoneInfo(key="UTC")),
+            "timestamp": dt.datetime(2024, 5, 5, 12, 0, tzinfo=ZoneInfo(key="UTC")),
             "value": 0.26,
             "quality_flags": "503",
         },
@@ -758,7 +758,7 @@ def test_dwd_hourly_radiation_radiation_global_long(default_settings: Settings) 
             "resolution": "hourly",
             "dataset": "radiation_global",
             "parameter": "radiation_global",
-            "timestamp": datetime.datetime(2024, 5, 5, 13, 0, tzinfo=ZoneInfo(key="UTC")),
+            "timestamp": dt.datetime(2024, 5, 5, 13, 0, tzinfo=ZoneInfo(key="UTC")),
             "value": 0.84,
             "quality_flags": "503",
         },
@@ -771,73 +771,73 @@ def test_dwd_hourly_radiation_radiation_global_long(default_settings: Settings) 
     ("start_date", "end_date", "expected_range"),
     [
         (
-            datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-            datetime.datetime(year=2014, month=10, day=13, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2014, month=10, day=13, tzinfo=ZoneInfo("UTC")),
             pl.Series(
                 [
-                    datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=10, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=10, day=1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
         ),
         (
-            datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-            datetime.datetime(year=2014, month=7, day=13, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2014, month=7, day=13, tzinfo=ZoneInfo("UTC")),
             pl.Series(
                 [
-                    datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
         ),
         (
-            datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-            datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
             pl.Series(
                 [
-                    datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
         ),
         (
             None,
-            datetime.datetime(year=2000, month=5, day=3, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2000, month=5, day=3, tzinfo=ZoneInfo("UTC")),
             pl.Series(
                 [
-                    datetime.datetime(year=2000, month=5, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2000, month=5, day=1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
         ),
         (
-            datetime.datetime(year=2000, month=5, day=3, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2000, month=5, day=3, tzinfo=ZoneInfo("UTC")),
             None,
             pl.Series(
                 [
-                    datetime.datetime(year=2000, month=5, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2000, month=5, day=1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
         ),
         (
-            datetime.datetime(2025, 1, 1, 6, 30, tzinfo=ZoneInfo("UTC")),
-            datetime.datetime(2025, 3, 1, 6, 30, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(2025, 1, 1, 6, 30, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(2025, 3, 1, 6, 30, tzinfo=ZoneInfo("UTC")),
             pl.Series(
                 [
-                    datetime.datetime(2025, 1, 1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(2025, 2, 1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(2025, 3, 1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(2025, 1, 1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(2025, 2, 1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(2025, 3, 1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
         ),
         (
             # 1 January in Germany is still 31 December in UTC, and the month is the UTC one
-            datetime.datetime(2025, 1, 1, tzinfo=ZoneInfo("Europe/Berlin")),
-            datetime.datetime(2025, 3, 1, tzinfo=ZoneInfo("Europe/Berlin")),
+            dt.datetime(2025, 1, 1, tzinfo=ZoneInfo("Europe/Berlin")),
+            dt.datetime(2025, 3, 1, tzinfo=ZoneInfo("Europe/Berlin")),
             pl.Series(
                 [
-                    datetime.datetime(2024, 12, 1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(2025, 1, 1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(2025, 2, 1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(2024, 12, 1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(2025, 1, 1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(2025, 2, 1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
         ),
@@ -854,8 +854,8 @@ def test_dwd_hourly_radiation_radiation_global_long(default_settings: Settings) 
 )
 def test_get_first_day_of_months_to_fetch(
     default_settings: Settings,
-    start_date: datetime.datetime,
-    end_date: datetime.datetime,
+    start_date: dt.datetime,
+    end_date: dt.datetime,
     expected_range: pl.Series,
 ) -> None:
     """Test for getting dates for months to fetch from input dates."""
@@ -889,17 +889,17 @@ def test_get_first_day_of_months_to_fetch_neither_start_nor_end_date_given(
     values = _values_of(request)
     months_to_fetch = values._get_first_day_of_months_to_fetch(request.parameters[0])  # noqa: SLF001
 
-    assert min(months_to_fetch) == datetime.datetime(
+    assert min(months_to_fetch) == dt.datetime(
         2000,
         1,
         1,
         tzinfo=ZoneInfo("UTC"),
     )
-    assert max(months_to_fetch) == datetime.datetime(
-        year=datetime.datetime.now(
+    assert max(months_to_fetch) == dt.datetime(
+        year=dt.datetime.now(
             tz=ZoneInfo("UTC"),
         ).year,
-        month=datetime.datetime.now(
+        month=dt.datetime.now(
             tz=ZoneInfo("UTC"),
         ).month,
         day=1,
@@ -916,7 +916,7 @@ def test_get_first_day_of_months_to_fetch_neither_start_nor_end_date_given(
         ),
         (
             "example.org/somefile_202510.csv",
-            datetime.datetime(year=2025, month=10, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2025, month=10, day=1, tzinfo=ZoneInfo("UTC")),
         ),
         ("example.org/somefile_2025.csv", None),
     ],
@@ -924,7 +924,7 @@ def test_get_first_day_of_months_to_fetch_neither_start_nor_end_date_given(
 def test_extract_datetime_from_file_url_single_date_format(
     default_settings: Settings,
     file_url: str,
-    expected_date: datetime.datetime,
+    expected_date: dt.datetime,
 ) -> None:
     """Test for getting dates from file url."""
     request = DwdDerivedRequest(
@@ -948,14 +948,14 @@ def test_extract_datetime_from_file_url_single_date_format(
         ("example.org/somefile_2025.csv", None),
         (
             "example.org/somefile_20250824_20260915.csv",
-            datetime.datetime(year=2025, month=8, day=24, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2025, month=8, day=24, tzinfo=ZoneInfo("UTC")),
         ),
     ],
 )
 def test_extract_datetime_from_file_url_multiple_dates_format(
     default_settings: Settings,
     file_url: str,
-    expected_date: datetime.datetime,
+    expected_date: dt.datetime,
 ) -> None:
     """Test for getting dates from file url."""
     request = DwdDerivedRequest(
@@ -1001,7 +1001,7 @@ def test_process_dataframe_to_expected_format(
         orient="col",
     )
 
-    input_date = datetime.datetime(year=2000, month=5, day=3, tzinfo=ZoneInfo("UTC"))
+    input_date = dt.datetime(year=2000, month=5, day=3, tzinfo=ZoneInfo("UTC"))
     input_parameter = request.parameters[0]
 
     expected_df = pl.DataFrame(
@@ -1030,45 +1030,45 @@ def test_process_dataframe_to_expected_format(
         (
             pl.Series(
                 [
-                    datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=10, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=10, day=1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
             [f"example.org/data_2014{str(i_month).zfill(2)}.csv" for i_month in range(1, 12)],
             pl.Series(
                 [
-                    datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=10, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=10, day=1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
         ),
         (
             pl.Series(
                 [
-                    datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=10, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=10, day=1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
             [f"example.org/data_2014{str(i_month).zfill(2)}.csv" for i_month in range(6, 8)],
             pl.Series(
                 [
-                    datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
         ),
         (
             pl.Series(
                 [
-                    datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=10, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=9, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=10, day=1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
             [f"example.org/data_2015{str(i_month).zfill(2)}.csv" for i_month in range(6, 8)],
@@ -1077,8 +1077,8 @@ def test_process_dataframe_to_expected_format(
         (
             pl.Series(
                 [
-                    datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
             ["example.org/no_file_that_matches.txt"],
@@ -1087,8 +1087,8 @@ def test_process_dataframe_to_expected_format(
         (
             pl.Series(
                 [
-                    datetime.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
-                    datetime.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=7, day=1, tzinfo=ZoneInfo("UTC")),
+                    dt.datetime(year=2014, month=8, day=1, tzinfo=ZoneInfo("UTC")),
                 ]
             ),
             [],
@@ -1132,23 +1132,23 @@ def test_filter_date_range_for_period(
     [
         (
             "202401",
-            datetime.datetime(year=2024, month=1, day=1, tzinfo=ZoneInfo("UTC")),
-            datetime.datetime(year=2024, month=12, day=31, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2024, month=1, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2024, month=12, day=31, tzinfo=ZoneInfo("UTC")),
         ),
         (
             "202501",
-            datetime.datetime(year=2025, month=1, day=1, tzinfo=ZoneInfo("UTC")),
-            datetime.datetime(year=2025, month=12, day=31, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2025, month=1, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2025, month=12, day=31, tzinfo=ZoneInfo("UTC")),
         ),
         (
             "202403",
-            datetime.datetime(year=2024, month=3, day=1, tzinfo=ZoneInfo("UTC")),
-            datetime.datetime(year=2025, month=2, day=28, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2024, month=3, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2025, month=2, day=28, tzinfo=ZoneInfo("UTC")),
         ),
         (
             "202303",
-            datetime.datetime(year=2023, month=3, day=1, tzinfo=ZoneInfo("UTC")),
-            datetime.datetime(year=2024, month=2, day=29, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2023, month=3, day=1, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(year=2024, month=2, day=29, tzinfo=ZoneInfo("UTC")),
         ),
     ],
     ids=[
@@ -1161,8 +1161,8 @@ def test_filter_date_range_for_period(
 def test_get_date_range_for_year_starting_in_month(
     default_settings: Settings,
     month_of_year: str,
-    expected_start_date: datetime.datetime,
-    expected_end_date: datetime.datetime,
+    expected_start_date: dt.datetime,
+    expected_end_date: dt.datetime,
 ) -> None:
     """Test for getting dates for months to fetch from input dates."""
     request = DwdDerivedRequest(
@@ -1263,8 +1263,8 @@ _DERIVED_FILES = (
         ]
     }
 )
-_JAN, _FEB, _MAR = (datetime.datetime(2025, month, 1, tzinfo=ZoneInfo("UTC")) for month in (1, 2, 3))
-_DEC = datetime.datetime(2024, 12, 1, tzinfo=ZoneInfo("UTC"))
+_JAN, _FEB, _MAR = (dt.datetime(2025, month, 1, tzinfo=ZoneInfo("UTC")) for month in (1, 2, 3))
+_DEC = dt.datetime(2024, 12, 1, tzinfo=ZoneInfo("UTC"))
 
 
 def _serve_derived_files(url: str, **_: object) -> File:
@@ -1307,10 +1307,10 @@ def test_dwd_derived_monthly_values_are_stamped_at_the_first_of_their_month(
     default_settings: Settings,
     parameter: str,
     station_id: str,
-    expected_values: dict[datetime.datetime, float],
+    expected_values: dict[dt.datetime, float],
     start: str,
     end: str,
-    expected_months: list[datetime.datetime],
+    expected_months: list[dt.datetime],
 ) -> None:
     """A monthly value carries the first day of its month at 00:00 UTC, whatever time the request names (GH-2679).
 

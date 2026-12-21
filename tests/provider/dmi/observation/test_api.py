@@ -371,14 +371,14 @@ def _collect_hourly(
     monkeypatch.setattr(dmi_api, "_MAX_OFFSET", server.max_offset)
     monkeypatch.setattr(dmi_api, "download_file", download_file or server)
     values = object.__new__(dmi_api.DmiObservationValues)
-    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
         df=_STATIONS,
         start=start,
         end=end,
         request=SimpleNamespace(settings=Settings(cache_disable=True)),
     )
     dataset = dmi_api.DmiObservationMetadata["hourly"].datasets[0]
-    return values._collect_station_parameter_or_dataset(COPENHAGEN_LANDBOHOJSKOLEN, dataset)  # noqa: SLF001
+    return values._collect_station_parameter_or_dataset(COPENHAGEN_LANDBOHOJSKOLEN, dataset)
 
 
 def test_collect_windows_a_long_range_below_the_offset_cap(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -460,7 +460,7 @@ def test_fetch_station_value_pages_gives_up_where_a_second_holds_too_many(monkey
     values = object.__new__(dmi_api.DmiObservationValues)
     start = dt.datetime(2023, 1, 1, tzinfo=UTC)
     with pytest.raises(DownloadError, match="more records than the pages"):
-        values._fetch_station_value_pages(  # noqa: SLF001
+        values._fetch_station_value_pages(
             "06180",
             "hour",
             start=start,
@@ -479,7 +479,7 @@ def test_fetch_station_value_pages_drops_the_pages_of_a_halved_window(monkeypatc
     monkeypatch.setattr(dmi_api, "download_file", server)
     values = object.__new__(dmi_api.DmiObservationValues)
     records: list[pl.DataFrame] = []
-    values._fetch_station_value_pages(  # noqa: SLF001
+    values._fetch_station_value_pages(
         "06180",
         "hour",
         start=first,
@@ -535,14 +535,14 @@ def test_collect_dates_daily_max_precipitation_by_the_day_it_ends_on(monkeypatch
     content = json.dumps({"features": features}).encode()
     monkeypatch.setattr(dmi_api, "download_file", lambda **_: File(url="", content=BytesIO(content), status=200))
     values = object.__new__(dmi_api.DmiObservationValues)
-    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
         df=_STATIONS,
         start=dt.datetime(2025, 3, 28, tzinfo=UTC),
         end=dt.datetime(2025, 4, 1, tzinfo=UTC),
         request=SimpleNamespace(settings=Settings(cache_disable=True)),
     )
     dataset = dmi_api.DmiObservationMetadata["daily"].datasets[0]
-    df = values._collect_station_parameter_or_dataset(COPENHAGEN_LANDBOHOJSKOLEN, dataset)  # noqa: SLF001
+    df = values._collect_station_parameter_or_dataset(COPENHAGEN_LANDBOHOJSKOLEN, dataset)
     by_day = {(row["parameter"], row["timestamp"].date().isoformat()): row["value"] for row in df.iter_rows(named=True)}
     assert by_day == {
         ("max_precip_30m", "2025-03-29"): 0.0,
@@ -591,14 +591,14 @@ def test_collect_nulls_the_wind_direction_of_an_hour_without_wind_and_no_other(m
     content = json.dumps({"features": features}).encode()
     monkeypatch.setattr(dmi_api, "download_file", lambda **_: File(url="", content=BytesIO(content), status=200))
     values = object.__new__(dmi_api.DmiObservationValues)
-    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
         df=_STATIONS,
         start=dt.datetime(2020, 2, 14, tzinfo=UTC),
         end=dt.datetime(2020, 5, 2, 6, tzinfo=UTC),
         request=SimpleNamespace(settings=Settings(cache_disable=True)),
     )
     dataset = dmi_api.DmiObservationMetadata["hourly"].datasets[0]
-    df = values._collect_station_parameter_or_dataset("06070", dataset)  # noqa: SLF001
+    df = values._collect_station_parameter_or_dataset("06070", dataset)
     direction = df.filter(pl.col("parameter") == "mean_wind_dir").sort("timestamp")
     assert direction.select("value", "quality_flags").rows() == [
         (0.0, None),
@@ -657,14 +657,14 @@ def test_collect_serves_the_wind_direction_of_minute_0_as_given_even_where_the_h
     content = json.dumps({"features": features}).encode()
     monkeypatch.setattr(dmi_api, "download_file", lambda **_: File(url="", content=BytesIO(content), status=200))
     values = object.__new__(dmi_api.DmiObservationValues)
-    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
         df=_STATIONS,
         start=dt.datetime(2025, 11, 21, tzinfo=UTC),
         end=dt.datetime(2025, 12, 12, tzinfo=UTC),
         request=SimpleNamespace(settings=Settings(cache_disable=True)),
     )
     dataset = dmi_api.DmiObservationMetadata["hourly"].datasets[0]
-    df = values._collect_station_parameter_or_dataset("04220", dataset)  # noqa: SLF001
+    df = values._collect_station_parameter_or_dataset("04220", dataset)
     minute_0 = df.filter(pl.col("parameter") == "mean_wind_dir_min0").sort("timestamp")
     assert minute_0.get_column("timestamp").to_list() == [
         dt.datetime(2025, 11, 21, 2, tzinfo=UTC),
@@ -716,14 +716,14 @@ def test_collect_stamps_the_hourly_cloud_cover_by_the_end_of_its_record(monkeypa
     content = json.dumps({"features": features}).encode()
     monkeypatch.setattr(dmi_api, "download_file", lambda **_: File(url="", content=BytesIO(content), status=200))
     values = object.__new__(dmi_api.DmiObservationValues)
-    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
         df=_STATIONS,
         start=dt.datetime(2024, 6, 3, 11, tzinfo=UTC),
         end=dt.datetime(2024, 6, 3, 14, tzinfo=UTC),
         request=SimpleNamespace(settings=Settings(cache_disable=True)),
     )
     dataset = dmi_api.DmiObservationMetadata["hourly"].datasets[0]
-    df = values._collect_station_parameter_or_dataset("04250", dataset)  # noqa: SLF001
+    df = values._collect_station_parameter_or_dataset("04250", dataset)
     cloud = df.filter(pl.col("parameter") == "mean_cloud_cover").sort("timestamp")
     assert cloud.get_column("timestamp").to_list() == [
         dt.datetime(2024, 6, 3, hour, tzinfo=UTC) for hour in (11, 12, 13, 14)
@@ -756,14 +756,14 @@ def _collect_hourly_pressure(
     content = json.dumps({"features": features}).encode()
     monkeypatch.setattr(dmi_api, "download_file", lambda **_: File(url="", content=BytesIO(content), status=200))
     values = object.__new__(dmi_api.DmiObservationValues)
-    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
         df=pl.DataFrame({"station_id": [station_id, "99999"], "country": [country, "DNK"]}, schema=_STATIONS.schema),
         start=dt.datetime(2025, 11, 1, 1, tzinfo=UTC),
         end=dt.datetime(2025, 11, 1, 4, tzinfo=UTC),
         request=SimpleNamespace(settings=Settings(cache_disable=True)),
     )
     dataset = dmi_api.DmiObservationMetadata["hourly"].datasets[0]
-    df = values._collect_station_parameter_or_dataset(station_id, dataset)  # noqa: SLF001
+    df = values._collect_station_parameter_or_dataset(station_id, dataset)
     return sorted(zip(df.get_column("timestamp").to_list(), df.get_column("value").to_list(), strict=True))
 
 
@@ -863,14 +863,14 @@ def test_collect_carries_qc_status_and_validity_in_quality_flags(monkeypatch: py
     content = json.dumps({"features": features}).encode()
     monkeypatch.setattr(dmi_api, "download_file", lambda **_: File(url="", content=BytesIO(content), status=200))
     values = object.__new__(dmi_api.DmiObservationValues)
-    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
         df=_STATIONS,
         start=dt.datetime(2011, 7, 24, tzinfo=UTC),
         end=dt.datetime(2011, 7, 27, tzinfo=UTC),
         request=SimpleNamespace(settings=Settings(cache_disable=True)),
     )
     dataset = dmi_api.DmiObservationMetadata["daily"].datasets[0]
-    df = values._collect_station_parameter_or_dataset("04339", dataset)  # noqa: SLF001
+    df = values._collect_station_parameter_or_dataset("04339", dataset)
     df = judged(
         shape_provider_frame(df, station_id="04339", dataset=dataset, provider="DmiObservationValues"),
         network="dmi/observation",
@@ -904,7 +904,7 @@ def _collect_station_values(resolution: str, rows: list[tuple[str, str, float, s
     ]
     content = json.dumps({"features": features}).encode()
     values = object.__new__(dmi_api.DmiObservationValues)
-    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
+    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]
         df=_STATIONS,
         start=dt.datetime(2011, 7, 24, tzinfo=UTC),
         end=dt.datetime(2015, 1, 1, tzinfo=UTC),
@@ -913,7 +913,7 @@ def _collect_station_values(resolution: str, rows: list[tuple[str, str, float, s
     dataset = dmi_api.DmiObservationMetadata[resolution].datasets[0]
     with pytest.MonkeyPatch.context() as monkeypatch:
         monkeypatch.setattr(dmi_api, "download_file", lambda **_: File(url="", content=BytesIO(content), status=200))
-        df = values._collect_station_parameter_or_dataset("04339", dataset)  # noqa: SLF001
+        df = values._collect_station_parameter_or_dataset("04339", dataset)
     # the range of a parameter is judged by the core, in canonical units
     shaped = shape_provider_frame(df, station_id="04339", dataset=dataset, provider="DmiObservationValues")
     return judged(shaped, network="dmi/observation", dataset=dataset).select(

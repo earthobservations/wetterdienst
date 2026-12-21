@@ -754,7 +754,7 @@ class DwdRadarValues:  # noqa: PLW1641
 
 # help() and IPython read the arguments off __init__ rather than the variadic refusal, as on TimeseriesRequest
 # (`__wrapped__` is no attribute a function is declared to have, which is how `inspect` looks it up)
-DwdRadarValues.__new__.__wrapped__ = DwdRadarValues.__init__  # ty: ignore[unresolved-attribute]
+DwdRadarValues.__new__.__wrapped__ = DwdRadarValues.__init__  # ty: ignore[missing-attribute]
 
 
 class DwdRadarSites(OperaRadarSites):

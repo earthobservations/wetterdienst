@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-import datetime as real
+import datetime as dt
 from unittest import mock
 
 import pytest
@@ -13,18 +13,18 @@ from wetterdienst.provider.dwd.radar import DwdRadarDate, DwdRadarParameter, Dwd
 from wetterdienst.provider.dwd.radar import api as radar_api
 
 
-class _Clock(real.datetime):
+class _Clock(dt.datetime):
     """A `datetime` whose `now` is 19:10 UTC on 2026-12-17."""
 
     @classmethod
-    def now(cls, tz: real.tzinfo | None = None) -> _Clock:
+    def now(cls, tz: dt.tzinfo | None = None) -> _Clock:
         return cls(2026, 12, 17, 19, 10, tzinfo=tz)
 
 
 def _at_1910() -> mock._patch:
-    clock = mock.Mock(wraps=real)
+    clock = mock.Mock(wraps=dt)
     clock.datetime = _Clock
-    clock.timedelta = real.timedelta
+    clock.timedelta = dt.timedelta
     return mock.patch.object(radar_api, "dt", clock)
 
 
@@ -38,7 +38,7 @@ def test_current_radolan_before_minute_20_asks_for_the_hour_before(parameter: ob
         )
     assert request.start == wanted.start
     # and it is the hour before 19:10, not the one asked for at the time of the request
-    assert request.start < real.datetime(2026, 12, 17, 18, 30, tzinfo=real.UTC)
+    assert request.start < dt.datetime(2026, 12, 17, 18, 30, tzinfo=dt.UTC)
 
 
 @pytest.mark.parametrize("parameter", [DwdRadarParameter.RADOLAN_CDC, "radolan_cdc"])
@@ -46,7 +46,7 @@ def test_most_recent_radolan_is_a_time_whatever_the_parameter_is_spelled_as(para
     """`start` was left the enum for the text, which matched no file and gave an empty answer."""
     with _at_1910():
         request = DwdRadarValues(parameter=parameter, resolution="hourly", start=DwdRadarDate.MOST_RECENT)
-    assert isinstance(request.start, real.datetime)
+    assert isinstance(request.start, dt.datetime)
 
 
 @pytest.mark.parametrize("parameter", [DwdRadarParameter.RW_REFLECTIVITY, "rw_reflectivity", "sf_reflectivity"])

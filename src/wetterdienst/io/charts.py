@@ -40,7 +40,7 @@ from wetterdienst.exceptions import ImageTooLargeError
 from wetterdienst.util.extras import import_optional
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Generator, Iterable
 
     import altair as alt
 
@@ -68,7 +68,7 @@ _VL_CONVERT = threading.RLock()
 
 
 @contextlib.contextmanager
-def vl_convert(task: str = "Rendering an image") -> Iterator[Any]:
+def vl_convert(task: str = "Rendering an image") -> Generator[Any]:
     """Give vl-convert for a render, with no address let through to it, or raise the `MissingDependencyError`.
 
     A chart holds all its data, so none is needed. vl-convert 2 has no argument of a call for it: the allowed addresses
@@ -111,7 +111,7 @@ _TREE_SHAKER = re.compile(r"tree-shaker; pass=\d+\s*$")
 
 
 @contextlib.contextmanager
-def _without_tree_shaker_lines() -> Iterator[None]:
+def _without_tree_shaker_lines() -> Generator[None]:
     """Keep the `tree-shaker; pass=N` lines vl-convert 2 writes when it makes its JavaScript bundle off the stderr.
 
     The first inline page of a process makes it, and the lines are no use to anyone (a command line that writes a page
@@ -170,7 +170,9 @@ def _meta(
 
 def _style(chart: alt.TopLevelMixin, *, view_stroke: str | None = None, background: str = "white") -> alt.TopLevelMixin:
     """Give a finished chart the font and the background that every chart of the library has, white unless told."""
-    return chart.configure(font=FONT, background=background).configure_view(stroke=view_stroke)
+    configured = chart.configure(font=FONT, background=background)
+    # altair wraps `configure` in its `use_signature` decorator, whose result ty 1.5 types as an unsolved `R`
+    return configured.configure_view(stroke=view_stroke)  # ty: ignore[missing-attribute]
 
 
 def _utc_text(timestamp: pl.Expr) -> pl.Expr:

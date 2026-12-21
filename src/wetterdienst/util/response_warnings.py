@@ -30,7 +30,7 @@ from typing_extensions import TypedDict
 from wetterdienst.util.ui import shown_text
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Iterator, Sequence
+    from collections.abc import Callable, Generator, Iterable, Sequence
     from datetime import datetime
     from typing import Concatenate, ParamSpec, TypeVar
 
@@ -381,7 +381,7 @@ def collecting(
     left_out: Callable[[str, int, str, bool], None] | None = None,
     open_window: _OpenWindowNote | None = None,
     fell_back: Callable[[SkipCause, str, str], None] | None = None,
-) -> Iterator[None]:
+) -> Generator[None]:
     """Have `note` told what a provider lets go while the block runs, which is the collection of one station.
 
     The `parameter` of every warning raised meanwhile is added to `named`, for a walk that must not say again what
@@ -541,7 +541,7 @@ def begin_response() -> None:
 
 
 @contextmanager
-def fresh_response() -> Iterator[None]:
+def fresh_response() -> Generator[None]:
     """Begin a response of its own for the length of the block, and put back what was there after it.
 
     For a call of the library that tells its warnings in a text of its own (`get_glossary_compact`,
@@ -584,7 +584,7 @@ _CALLS: ContextVar[tuple[_Call, ...]] = ContextVar("wetterdienst_calls", default
 
 
 @contextmanager
-def recording(seed: Sequence[ResponseWarning] = ()) -> Iterator[_Call]:
+def recording(seed: Sequence[ResponseWarning] = ()) -> Generator[_Call]:
     """Record the warnings of what is done inside, for the call of a library that is no request.
 
     The call yielded has the warnings told inside the block (`warnings()`, read inside), after those of the `seed`

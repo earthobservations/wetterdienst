@@ -222,19 +222,19 @@ def test_collect_reshapes_wide_features_to_long_utc_values() -> None:
     ).with_columns([pl.lit(float(index)).alias(name) for index, name in enumerate(names)])
 
     values = object.__new__(rmi_api.RmiObservationValues)
-    values._sr = SimpleNamespace(  # noqa: SLF001
+    values._sr = SimpleNamespace(
         request=SimpleNamespace(settings=Settings(cache_disable=True)),
         start=dt.datetime(2023, 6, 1, tzinfo=UTC),
         end=dt.datetime(2023, 6, 1, 1, tzinfo=UTC),
     )
     # bypass the network: feed the reshape a single wide page
-    values._iter_value_pages = lambda *_args, **_kwargs: iter([wide])  # noqa: SLF001
+    values._iter_value_pages = lambda *_args, **_kwargs: iter([wide])
 
     # what the provider hands over is the rows, `parameter`, `timestamp`, `value` and `quality_flags`; the identity
     # columns, the order and the dtypes are the core's (`shape_provider_frame`), so the assertions are on its frame
-    handed = values._collect_station_parameter_or_dataset(UCCLE, dataset)  # noqa: SLF001
+    handed = values._collect_station_parameter_or_dataset(UCCLE, dataset)
     assert handed.columns == ["parameter", "timestamp", "value", "quality_flags"]
-    df = values._shape(handed, UCCLE, dataset)  # noqa: SLF001
+    df = values._shape(handed, UCCLE, dataset)
     assert df.columns == list(LONG_SCHEMA)
     assert df.get_column("resolution").unique().to_list() == ["hourly"]
     assert df.get_column("station_id").unique().to_list() == [UCCLE]
@@ -264,15 +264,15 @@ def _collect_wide(
         schema={"timestamp": pl.String, **dict.fromkeys(names, pl.Float64), "qc_flags": pl.String},
     )
     values = object.__new__(rmi_api.RmiObservationValues)
-    values._sr = SimpleNamespace(  # noqa: SLF001
+    values._sr = SimpleNamespace(
         request=SimpleNamespace(settings=Settings(cache_disable=True)),
         start=dt.datetime(2003, 8, 6, tzinfo=UTC),
         end=dt.datetime(2003, 10, 9, tzinfo=UTC),
     )
-    values._iter_value_pages = lambda *_args, **_kwargs: iter([wide])  # noqa: SLF001
-    shaped = values._shape(values._collect_station_parameter_or_dataset(station, dataset), station, dataset)  # noqa: SLF001
+    values._iter_value_pages = lambda *_args, **_kwargs: iter([wide])
+    shaped = values._shape(values._collect_station_parameter_or_dataset(station, dataset), station, dataset)
     # the range of an attribute and the periods of a dead sensor are judged by the core, in canonical units
-    rules = values._plausibility_rules(station, dataset)  # noqa: SLF001
+    rules = values._plausibility_rules(station, dataset)
     return judged(shaped, network="rmi/observation", dataset=dataset, rules=rules)
 
 

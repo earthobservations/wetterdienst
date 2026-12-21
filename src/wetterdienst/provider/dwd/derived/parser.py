@@ -145,10 +145,8 @@ def _parse_climate_derived_data(
             .dt.round(dt.timedelta(hours=1))
         )
     if dataset in SOIL_DATASETS:
-        if dataset.resolution.value.value == "daily":
-            str_format = "%Y%m%d"
-        elif dataset.resolution.value.value == "monthly":
-            str_format = "%Y%m"
+        # `SOIL_DATASETS` are daily and monthly
+        str_format = "%Y%m%d" if dataset.resolution.value.value == "daily" else "%Y%m"
         df = df.with_columns((pl.col("timestamp").cast(pl.String)).str.to_datetime(str_format, time_zone="UTC"))
 
     if dataset.resolution.value in (Resolution.MONTHLY, Resolution.ANNUAL):

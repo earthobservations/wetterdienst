@@ -439,12 +439,12 @@ def test_a_429_on_the_hubeau_referential_raises_and_a_server_error_only_leaves_t
     request.settings = road.settings
 
     road.server.statuses["/sites"] = 404
-    assert request._site_elevations().is_empty()  # noqa: SLF001
+    assert request._site_elevations().is_empty()
 
     road.limit("/sites")
     road.server.requests.clear()
     with pytest.raises(ProviderRateLimitError) as raised:
-        request._site_elevations()  # noqa: SLF001
+        request._site_elevations()
     assert raised.value.retry_after == WAIT
     assert road.asked("/sites") == 1
 

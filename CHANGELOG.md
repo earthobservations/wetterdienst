@@ -62,6 +62,10 @@ Types of changes:
   client cancels now gives its place and rows back then as well, not at once, so the cap and the
   budget count what its thread still holds. A retry of a download is not begun for a request
   whose client has left (GH-4936)
+- `OperaRadarSitesGenerator.get_opera_radar_sites()`, which regenerates the list of OPERA radar
+  sites, gave every key that is no number (`country`, `location`, `band` and the rest) the value of
+  the key before it, or failed on a first key of that kind; a key now keeps its own text. The list
+  that ships with the package was made before and is unchanged (GH-4937)
 
 ### Security
 

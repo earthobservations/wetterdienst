@@ -2,6 +2,9 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Tests for EUMETNET OPERA radar sites."""
 
+import io
+import json
+
 import pytest
 from fsspec.exceptions import FSTimeoutError
 
@@ -80,3 +83,41 @@ def test_radar_sites_listing_without_internet_raises(monkeypatch: pytest.MonkeyP
 
     with pytest.raises(NoInternetError):
         OperaRadarSitesGenerator().get_opera_radar_sites()
+
+
+def test_radar_sites_listing_keeps_the_text_of_a_key_that_is_no_number(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A key that is in none of the lists of numbers keeps its text, and not the value of the key before it."""
+    listing = [
+        {
+            "number": "1209",
+            "country": "Austria",
+            "wmocode": "11038",
+            "location": "Wien/Schwechat",
+            "status": "1",
+            "latitude": "48.074",
+            "longitude": "16.536",
+            "doppler": "yes",
+            "band": "C",
+            "heightofstation": "",
+        }
+    ]
+    monkeypatch.setattr(
+        sites,
+        "download_file",
+        lambda **kwargs: File(url=kwargs["url"], content=io.BytesIO(json.dumps(listing).encode()), status=200),
+    )
+
+    assert OperaRadarSitesGenerator().get_opera_radar_sites() == [
+        {
+            "number": 1209,
+            "country": "Austria",
+            "wmocode": 11038,
+            "location": "Wien/Schwechat",
+            "status": True,
+            "latitude": 48.074,
+            "longitude": 16.536,
+            "doppler": True,
+            "band": "C",
+            "heightofstation": None,
+        }
+    ]

@@ -1554,7 +1554,7 @@ def fit_storm_cells(
     metadata: ResponseMetadata,
     render: Callable[[DwdStormCellsResult, ResponseMetadata], str],
     *,
-    asked: StormCellsAsked = StormCellsAsked(),  # noqa: B008
+    asked: StormCellsAsked = StormCellsAsked(),
 ) -> tuple[str | bytes, ResponseMetadata]:
     """Cut a `storm_cells` tool answer to the budget by whole cells, the most severe first, in any format (GH-4622).
 

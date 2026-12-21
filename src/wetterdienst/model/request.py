@@ -8,7 +8,7 @@ import copy
 import datetime as dt
 import math
 from abc import abstractmethod
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -421,7 +421,7 @@ ANSWER_WINDOW: ContextVar[bool] = ContextVar("wetterdienst_answer_window", defau
 
 
 @contextmanager
-def answer_cut_to_window() -> Iterator[None]:
+def answer_cut_to_window() -> Generator[None]:
     """Say, while the stations of an answer are selected, that the answer is cut to the window of the request.
 
     Stations a provider lists without a position are warned about where the answer holds them or a search by place had
@@ -2218,4 +2218,4 @@ class TimeseriesRequest:
 # arguments __init__ takes, which a direct subclass that is no dataclass of its own inherits as they
 # are
 # (`__wrapped__` is no attribute a function is declared to have, which is how `inspect` looks it up)
-TimeseriesRequest.__new__.__wrapped__ = TimeseriesRequest.__init__  # ty: ignore[unresolved-attribute]
+TimeseriesRequest.__new__.__wrapped__ = TimeseriesRequest.__init__  # ty: ignore[missing-attribute]
