@@ -12,7 +12,7 @@ export const LOAD_TIMEOUT_MS = 30_000
  */
 export async function loadFrame(url: string, signal?: AbortSignal): Promise<boolean> {
   try {
-    // a request that is not answered in 30 s is a failure (a hung connection would hold one of the 5 places of the queue for ever), and one
+    // a request that is not answered in 30 s is a failure (a hung connection would hold one of the 3 places of the queue for ever), and one
     // the page no longer wants (it was left) is aborted
     const timeout = AbortSignal.timeout(LOAD_TIMEOUT_MS)
     const response = await fetch(url, { signal: signal && 'any' in AbortSignal ? AbortSignal.any([signal, timeout]) : (signal ?? timeout) })

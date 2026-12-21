@@ -128,14 +128,14 @@ describe('loading the frames', () => {
     expect(player.settled.value).toBe(true)
   })
 
-  it('does not let a frame that waits for its next try hold one of the 5 places: the others go on, and a loop that fails altogether is given up after its tries, not after 49 of them in turn', async () => {
+  it('does not let a frame that waits for its next try hold one of the 3 places: the others go on, and a loop that fails altogether is given up after its tries, not after 49 of them in turn', async () => {
     const asked: string[] = []
     const { player } = mount({ autoplay: false, load: async (url) => {
       asked.push(url)
       return false
     } })
     await settle()
-    // every frame has had its first try at once, though 5 are asked for at a time: a failure frees its place
+    // every frame has had its first try at once, though 3 are asked for at a time: a failure frees its place
     expect(new Set(asked).size).toBe(49)
     await vi.advanceTimersByTimeAsync(1100)
     await vi.advanceTimersByTimeAsync(3100)

@@ -151,7 +151,8 @@ describe('how many reads of the catalogue are under way at once (GH-4938)', () =
 
   async function released(hold: () => void, wanted: number) {
     // everything that may go out has, and it is no more than the limit: a read past it would show as a request inside the gate
-    await vi.waitFor(() => expect(asked.length).toBeGreaterThanOrEqual(wanted))
+    await vi.waitFor(() => expect(inside).toBe(wanted))
+    // and that no more come: the ones a broken limit would send go out in the same turn
     await new Promise(resolve => setTimeout(resolve, 20))
     const most = mostInside
     hold()

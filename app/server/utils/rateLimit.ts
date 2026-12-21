@@ -185,7 +185,7 @@ export function bucketOf(path: string): LimitBucket | null {
 /**
  * Whether a request holds one of the backend's places for as long as it is under way, which is what the cap on a client's requests in
  * flight counts (GH-4901). That is every counted route of `/api` but the radar's frame images (a bucket of their own, small
- * pictures that the backend keeps, which one page asks for 5 of at a time), the routes of `/_ghcn`, which read the backend, and the
+ * pictures that the backend keeps, which one page asks for 3 of at a time), the routes of `/_ghcn`, which read the backend, and the
  * requests of `/mcp` that are answered and end (`POST`, `DELETE`). Not `GET /mcp`, which opens the stream that the server writes to when
  * it has something to say, and stays open as long as the client does: a client with a stream open would have a place of its
  * cap for ever. Not `/_search` either, which reads the lists the server keeps and asks Photon, and asks nothing of the backend, nor a catalogue

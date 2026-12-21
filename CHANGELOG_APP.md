@@ -40,11 +40,12 @@ Types of changes:
 
 - `[Forecast]` A station picked while the one before is still loading ends the requests of the
   one before (the forecast, its snow, the UV index and the pollen) instead of leaving them under
-  way at the app's server: about seven quick changes on a cold backend no longer reach its cap of
-  12 requests per client (the backend finishes a request whose client has gone, GH-4936). The `values` of the Forecast, its snow, the map's forecast, the widget, the
-  UV index and the pollen ask once more for a 429, 503 or the other answers that the rest of the
-  app asks once more for, and wait the seconds a 429 asks for, instead of failing (or, for the
-  snow, UV and pollen, going missing) at once (GH-4943)
+  way at the app's server: quick changes on a cold backend are far less likely to reach its cap
+  of 12 requests per client (the backend finishes a request whose client has gone, GH-4936). The
+  `values` of the Forecast, its snow, the map's forecast, the widget, the UV index and the pollen
+  ask once more for a 429, 503 or the other answers that the rest of the app asks once more for,
+  and wait the seconds a 429 asks for, instead of failing (or, for the snow, UV and pollen, going
+  missing) at once (GH-4943)
 - `[Radar]` The loop loads its frames 3 at a time instead of 5, so that readers who open the radar
   together no longer take all of the backend's 20 places: with 5 readers at 5 at a time half of
   the frame requests were refused (a 503); at 3 at a time six readers get all of them. A loop
