@@ -49,8 +49,6 @@ routes. `info`, `servers` and `tags` are the document's own and are not the cont
 An approved break is an entry of `ACCEPTED_BREAKS`, with its reason, and is cleared when the baseline is refreshed.
 """
 
-# ruff: noqa: E501 (the approved breaks are findings worded as `breaking_changes` words them, each on a line of its own)
-
 from __future__ import annotations
 
 import json
@@ -61,114 +59,8 @@ from typing import Any
 #: and `timestamp_position` (`coverage`, `glossary`, the `metadata` block).
 CLOSED_RESPONSE_ENUMS = frozenset({"aggregation", "timestamp_position"})
 
-#: the reasons of the approved breaks below, before 1.0 (GH-4892, GH-4893, GH-4894)
-_DATE_TIME = "GH-4892, decided on 2026-12-18 before 1.0: every timestamp member of the document is a `date-time`, so that a generated client reads a date from the first release of 1.0 on; the text of the member is what it was, an ISO 8601 stamp"
-_AGGREGATION_MEMBERS = "GH-4894, decided on 2026-12-18 before 1.0: `quantile`, `median` and `std` join the `aggregation` enum before it is closed at 1.0.0, so that the closed enum is complete; no parameter has one yet"
-_UNIT_TYPE = "GH-4893, decided on 2026-12-18 before 1.0: `quantity` of a parameter in the `metadata` block is `unit_type`, as `coverage` and `glossary` name it, and `unit` is the unit's name with `unit_symbol` beside it"
-_SERIES_DATES = "GH-4892, decided on 2026-12-18 before 1.0: the dates of a series searched are `first_timestamp` and `last_timestamp` in `values` and in `statistics` alike, one name pair"
-_CHANGED_ALTERNATIVE = "a consequence of the accepted changes of the member it contains (a `date-time`, the name of a member, and for a GeoJSON collection the `type` and `features` at its top where a `data` member held them, GH-4891): a schema that changed inside is another alternative to the differ, one gone and one added, with nothing else different"
-_GLOSSARY_ENVELOPE = "GH-4890, decided on 2026-12-18 before 1.0: the glossary answers the envelope of every data answer, a `metadata` block and `parameters`, no longer the bare list; a **Breaking** entry of the changelog"
-
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
-ACCEPTED_BREAKS: dict[str, str] = {
-    "GET /api/v1/glossary 200 application/json: type changed from array to object": _GLOSSARY_ENVELOPE,
-    "GET /api/v1/history 200 application/json.histories[].device[].valid_from: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].device[].valid_to: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].geography[].valid_from: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].geography[].valid_to: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].missing_data.periods[].valid_from: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].missing_data.periods[].valid_to: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].missing_data.summary[].valid_from: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].missing_data.summary[].valid_to: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].name.operator[].valid_from: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].name.operator[].valid_to: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].name.station[].valid_from: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].name.station[].valid_to: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].parameter[].valid_from: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.histories[].parameter[].valid_to: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.metadata.data_updated_at: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.metadata.request.end: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.metadata.request.start: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.metadata.retrieved_at: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.metadata.search.window.end: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.metadata.search.window.start: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.stations[].end_timestamp: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/history 200 application/json.stations[].start_timestamp: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/issues 200 application/json.issues[]: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/issues 200 application/json.metadata.data_updated_at: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/issues 200 application/json.metadata.request.end: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/issues 200 application/json.metadata.request.start: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/issues 200 application/json.metadata.retrieved_at: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/issues 200 application/json.metadata.search.window.end: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/issues 200 application/json.metadata.search.window.start: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/kostra 200 application/json.metadata.data_updated_at: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/kostra 200 application/json.metadata.request.end: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/kostra 200 application/json.metadata.request.start: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/kostra 200 application/json.metadata.retrieved_at: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/kostra 200 application/json.metadata.search.window.end: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/kostra 200 application/json.metadata.search.window.start: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/providers 200 application/json.metadata.retrieved_at: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/radar/frames 200 application/json.frames[].run: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/radar/frames 200 application/json.frames[].time: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/radar/frames 200 application/json.metadata.data_updated_at: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/radar/frames 200 application/json.metadata.request.end: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/radar/frames 200 application/json.metadata.request.start: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/radar/frames 200 application/json.metadata.retrieved_at: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/radar/frames 200 application/json.metadata.search.window.end: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/radar/frames 200 application/json.metadata.search.window.start: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/radar/frames 200 application/json.run: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/station-ids 200 application/json.metadata.retrieved_at: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/statistics 200 application/json.metadata.data_updated_at: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/statistics 200 application/json.metadata.request.end: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/statistics 200 application/json.metadata.request.start: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/statistics 200 application/json.metadata.retrieved_at: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/statistics 200 application/json.metadata.search.window.end: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/statistics 200 application/json.metadata.search.window.start: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/statistics 200 application/json.series[].first_timestamp: format changed from none to date-time": _DATE_TIME,
-    "GET /api/v1/statistics 200 application/json.series[].last_timestamp: format changed from none to date-time": _DATE_TIME,
-    'GET /api/v1/history 200 application/json.metadata.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
-    'GET /api/v1/issues 200 application/json.metadata.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
-    'GET /api/v1/kostra 200 application/json.metadata.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
-    'GET /api/v1/radar/frames 200 application/json.metadata.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
-    'GET /api/v1/statistics 200 application/json.metadata.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
-    "GET /api/v1/history 200 application/json.metadata.parameters[]: member quantity was removed": _UNIT_TYPE,
-    "GET /api/v1/issues 200 application/json.metadata.parameters[]: member quantity was removed": _UNIT_TYPE,
-    "GET /api/v1/kostra 200 application/json.metadata.parameters[]: member quantity was removed": _UNIT_TYPE,
-    "GET /api/v1/radar/frames 200 application/json.metadata.parameters[]: member quantity was removed": _UNIT_TYPE,
-    "GET /api/v1/statistics 200 application/json.metadata.parameters[]: member quantity was removed": _UNIT_TYPE,
-    "GET /api/v1/history 200 application/json.metadata.search.series[]: member first was removed": _SERIES_DATES,
-    "GET /api/v1/history 200 application/json.metadata.search.series[]: member last was removed": _SERIES_DATES,
-    "GET /api/v1/issues 200 application/json.metadata.search.series[]: member first was removed": _SERIES_DATES,
-    "GET /api/v1/issues 200 application/json.metadata.search.series[]: member last was removed": _SERIES_DATES,
-    "GET /api/v1/kostra 200 application/json.metadata.search.series[]: member first was removed": _SERIES_DATES,
-    "GET /api/v1/kostra 200 application/json.metadata.search.series[]: member last was removed": _SERIES_DATES,
-    "GET /api/v1/radar/frames 200 application/json.metadata.search.series[]: member first was removed": _SERIES_DATES,
-    "GET /api/v1/radar/frames 200 application/json.metadata.search.series[]: member last was removed": _SERIES_DATES,
-    "GET /api/v1/alerts 200 application/json: _AlertsWithMetadataDict is no longer one of the alternatives": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/alerts 200 application/json: _AlertsWithMetadataDict was added to the alternatives of the answer": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/alerts 200 application/json: _AlertsWithMetadataOgcFeatureCollection is no longer one of the alternatives": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/alerts 200 application/json: _AlertsWithMetadataOgcFeatureCollection was added to the alternatives of the answer": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsDict is no longer one of the alternatives": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsDict was added to the alternatives of the answer": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsOgcFeatureCollection is no longer one of the alternatives": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsOgcFeatureCollection was added to the alternatives of the answer": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/stations 200 application/json: _StationsWithMetadataDict is no longer one of the alternatives": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/stations 200 application/json: _StationsWithMetadataDict was added to the alternatives of the answer": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/stations 200 application/json: _StationsWithMetadataOgcFeatureCollection is no longer one of the alternatives": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/stations 200 application/json: _StationsWithMetadataOgcFeatureCollection was added to the alternatives of the answer": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/storm-cells 200 application/json: _StormCellsWithMetadataDict is no longer one of the alternatives": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/storm-cells 200 application/json: _StormCellsWithMetadataDict was added to the alternatives of the answer": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/storm-cells 200 application/json: _StormCellsWithMetadataOgcFeatureCollection is no longer one of the alternatives": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/storm-cells 200 application/json: _StormCellsWithMetadataOgcFeatureCollection was added to the alternatives of the answer": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsDict is no longer one of the alternatives": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsDict was added to the alternatives of the answer": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsOgcFeatureCollection is no longer one of the alternatives": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsOgcFeatureCollection was added to the alternatives of the answer": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/values 200 application/json: _ValuesWithSettingsDict is no longer one of the alternatives": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/values 200 application/json: _ValuesWithSettingsDict was added to the alternatives of the answer": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/values 200 application/json: _ValuesWithSettingsOgcFeatureCollection is no longer one of the alternatives": _CHANGED_ALTERNATIVE,
-    "GET /api/v1/values 200 application/json: _ValuesWithSettingsOgcFeatureCollection was added to the alternatives of the answer": _CHANGED_ALTERNATIVE,
-}
+ACCEPTED_BREAKS: dict[str, str] = {}
 
 _METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 

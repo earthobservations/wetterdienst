@@ -29,6 +29,7 @@
     "metno/frost",
     "metoffice/observation",
     "noaa/ghcn",
+    "nrcs/snotel",
     "nws/observation",
     "rmi/observation",
     "smhi/observation",
@@ -493,7 +494,7 @@
           "cloud_cover_between_2km_and_7km",
           "cloud_cover_effective",
           "cloud_cover_total",
-          "error_absolute_pressure_air_site",
+          "error_absolute_pressure_air_sea_level",
           "error_absolute_temperature_air_2m",
           "error_absolute_temperature_dew_point_2m",
           "error_absolute_wind_direction",
@@ -2804,6 +2805,50 @@
         ]
       }
     },
+    "nrcs/snotel": {
+      "daily": {
+        "snowpack": [
+          "snow_depth",
+          "water_equivalent_snow_depth"
+        ],
+        "precipitation": [
+          "precipitation_amount",
+          "precipitation_amount_water_year"
+        ],
+        "temperature_air": [
+          "temperature_air",
+          "temperature_air_max",
+          "temperature_air_mean",
+          "temperature_air_min"
+        ],
+        "temperature_soil": [
+          "temperature_soil_0_05m",
+          "temperature_soil_0_1m",
+          "temperature_soil_0_2m",
+          "temperature_soil_0_5m",
+          "temperature_soil_1m"
+        ]
+      },
+      "hourly": {
+        "snowpack": [
+          "snow_depth",
+          "water_equivalent_snow_depth"
+        ],
+        "precipitation": [
+          "precipitation_amount_water_year"
+        ],
+        "temperature_air": [
+          "temperature_air"
+        ],
+        "temperature_soil": [
+          "temperature_soil_0_05m",
+          "temperature_soil_0_1m",
+          "temperature_soil_0_2m",
+          "temperature_soil_0_5m",
+          "temperature_soil_1m"
+        ]
+      }
+    },
     "nws/observation": {
       "hourly": {
         "data": [
@@ -3064,6 +3109,7 @@
       "count_days_valid_temperature_air_mean_2m": "count_days_valid_temperature_air_mean_minmax_2m",
       "count_weather_type_ripe": "count_weather_type_hoar_frost",
       "count_weather_type_sleet": "count_weather_type_graupel",
+      "error_absolute_pressure_air_site": "error_absolute_pressure_air_sea_level",
       "error_absolute_temperature_air_mean_2m": "error_absolute_temperature_air_2m",
       "error_absolute_temperature_dew_point_mean_2m": "error_absolute_temperature_dew_point_2m",
       "evaporation_amount_winter_wheat_loamy_silt": "evaporation_amount_winter_cereals_loamy_silt",
@@ -3642,5 +3688,5 @@
     "parameters": {},
     "in_dataset": {}
   },
-  "x-release": "0.205.0"
+  "x-release": "0.206.0"
 }
