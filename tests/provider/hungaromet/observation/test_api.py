@@ -22,7 +22,7 @@ from wetterdienst import Options, Settings
 from wetterdienst.exceptions import DownloadError, StationListingIncompleteError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.period import Period
-from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest, api
+from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest, api, parser
 from wetterdienst.provider.hungaromet.observation.parser import UnreadableArchiveError, parse_stations, parse_values
 from wetterdienst.util.network import File
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
@@ -385,7 +385,14 @@ def test_the_recent_archive_of_a_closed_station_is_read_for_the_days_its_histori
 ) -> None:
     """44625's last historical archive ends 2024-10-17; its recent one holds 2025-01-07 to 09 (the real case)."""
     rows = [f"   44625;2025010{day};{day * 1.5};" for day in (7, 8, 9)]
-    _serving_over(monkeypatch, {"daily/recent/HABP_1D_44625_akt.zip": _csv_zip(rows)})
+    last = ["   44625;20241017;9.0;"]
+    _serving_over(
+        monkeypatch,
+        {
+            "daily/recent/HABP_1D_44625_akt.zip": _csv_zip(rows),
+            "daily/historical/HABP_1D_44625_20100407_20241017_hist.zip": _csv_zip(last),
+        },
+    )
 
     df = _values([("daily", "data", "temperature_air_mean")], "2025-01-01", "2025-01-31", "44625")
 
@@ -438,6 +445,64 @@ def test_a_calm_is_a_direction_of_0_beside_a_speed_of_0_and_north_beside_a_wind_
     assert flags[0].endswith("raw:0")
     assert "raw" not in (flags[1] or "")
     assert "raw" not in (flags[2] or "")
+
+
+def test_the_hourly_direction_is_a_calm_beside_the_synoptic_speed_only_from_the_switch_of_the_timing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Until 2020-11-30 `fs` is taken 20 minutes before the stamp and `fd` at it: a speed of 0 says nothing of `fd`."""
+    rows = [
+        "   13711;202011301200;0.0;;0;;0",
+        "   13711;202012011200;0.0;;0;;0",
+        "   13711;202012011300;2.0;;0;;0",
+    ]
+    header = "StationNumber;Time;fs;Q_fs;fsd;Q_fsd;fd"
+    _serving_over(monkeypatch, {"hourly/historical/HABP_1H_13711_20031107_20251231_hist.zip": _csv_zip(rows, header)})
+
+    df = _values(
+        [("hourly", "data", "wind_direction"), ("hourly", "data", "wind_direction_mean_last_10min")],
+        "2020-11-30",
+        "2020-12-02",
+        "13711",
+        drop_nulls=False,
+    )
+
+    def value(parameter: str, stamp: str) -> float | None:
+        return dict(_series(df, parameter))[stamp]
+
+    # the synoptic direction is a calm beside its own speed at any time
+    assert value("wind_direction_mean_last_10min", "2020-11-30 12:00") is None
+    assert value("wind_direction_mean_last_10min", "2020-12-01 13:00") == 0.0
+    # the hourly direction is one only from the switch
+    assert value("wind_direction", "2020-11-30 12:00") == 0.0
+    assert value("wind_direction", "2020-12-01 12:00") is None
+    assert value("wind_direction", "2020-12-01 13:00") == 0.0
+
+
+def test_a_run_of_snow_depth_that_starts_before_the_window_is_judged_as_in_the_whole_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """90 days of a snow depth of 12 cm are `stuck`, and so is a window in the middle of them."""
+    days = [dt.date(2009, 1, 1) + dt.timedelta(days=n) for n in range(120)]
+    rows = [f"   13600;{day:%Y%m%d};0.0;;12" for day in days]
+    header = "StationNumber;Time;r;Q_r;rh"
+    _serving_over(
+        monkeypatch, {"daily_rain/historical/HABP_1RD_13600_20080101_20251231_hist.zip": _csv_zip(rows, header)}
+    )
+
+    inside = _values([("daily", "rain", "snow_depth")], "2009-02-20", "2009-02-25", "13600")
+
+    assert inside.height == 6
+    assert all("suspect:stuck" in flags for flags in inside.get_column("quality_flags").to_list())
+
+
+def test_an_archive_that_unpacks_to_more_than_any_file_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A member is read in chunks up to the bound, whatever size it claims, and a bomb is an unreadable archive."""
+    monkeypatch.setattr(parser, "_MAX_UNPACKED", 1024)
+    body = _csv_zip(["   13711;20261201;1.0;"] + ["   13711;20261202;2.0;"] * 200)
+
+    with pytest.raises(parser.UnreadableArchiveError):
+        parser._csv_of(body)  # noqa: SLF001
 
 
 def test_a_directory_that_lists_files_and_no_archive_is_not_kept(monkeypatch: pytest.MonkeyPatch) -> None:
