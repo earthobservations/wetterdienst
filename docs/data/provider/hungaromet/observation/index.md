@@ -36,6 +36,9 @@ daily value is there from the late morning on) and their monthly archives once a
 The `recent` archive of a station that has closed stays as it was in its last year and can hold days that its last
 `historical` archive lacks (the rain gauge 52312: 2021-07-01 to 2021-09-30; 44625: 2025-01-07 to 09), so a window
 after the last `historical` archive of a station reads `recent` too.
+The `historical` archives of the automatic stations for 2025 were written on 2026-01-02, those of the 10-minute wind
+stations on 2026-04-23: if that repeats, the 10-minute wind of a year is in no release from the turn of the year until
+the archive is written (`recent` begins again on 1 January), and a window of that time returns no rows for it.
 HungaroMet's description states the update by the kind of station (daily for the stations of the automatic network, monthly for
 the rain gauges).
 
