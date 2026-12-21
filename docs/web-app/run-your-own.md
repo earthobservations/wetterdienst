@@ -98,7 +98,7 @@ not make the answers faster, it makes more of them wait.
 The defaults are for a backend that has 1.8 GB, a 4 GB host that also runs the app and the system: 0.5 GB for the
 server, 0.7 GB for 20 requests and three quarters of the rest, 450,000 rows, are 400,000 in flight and 100,000 of one
 answer. Measured, 12 and 24 requests of 89,000 rows at once, with a prober of small requests, peaked at 1.0 and 1.2 GB
-of the process. A backend with 1 GB and a cap of 8 (0.3 GB) takes 165,000 rows in flight and 40,000 of one answer, one
+of the process, below the 2.0 GB that the rule adds up for the waiters admitted as well (they rarely all hold a large station). A backend with 1 GB and a cap of 8 (0.28 GB) takes 165,000 rows in flight and 40,000 of one answer, one
 with 4 GB and the default cap 2,100,000 and 500,000. A request that is refused for its rows is a 400 `limit-exceeded`
 that says what to narrow, and one that waited too long for the rows of others is a 503 `server-busy` with
 `Retry-After`.

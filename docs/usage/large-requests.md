@@ -278,7 +278,7 @@ def read_windows(name: str, first: dt.date, last: dt.date, parameters: list[str]
             frame.with_columns(pl.col("timestamp").str.to_datetime(time_zone="UTC")).write_parquet(path)
 
 
-# 20 years of 10-minute readings: 1,051,200 rows, three calls with the default limit
+# 20 years of 10-minute readings: 1,051,200 rows, eleven calls with the default limit
 parameters = ["10_minutes/temperature_air/temperature_air_2m"]
 read_windows("slice", dt.date(2000, 1, 1), dt.date(2019, 12, 31), parameters, ["01048"])
 
