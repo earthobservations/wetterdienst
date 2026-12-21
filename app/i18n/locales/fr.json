@@ -70,6 +70,7 @@
     "placeLabel": "Pour le lieu",
     "placeChange": "changer de lieu",
     "placeNotFound": "Le lieu du lien est introuvable.",
+    "placeLookupFailed": "Le lieu n'a pas pu être recherché pour le moment.",
     "placeDialogTitle": "Choisir un lieu",
     "placePlaceholder": "Le nom d'une ville ou d'une station météo …",
     "placeHint": "Tape le nom d'une ville ou d'une station météo.",
@@ -264,6 +265,7 @@
       "answer": "Services météorologiques qui publient la température horaire de l'air : {count}.",
       "detail": "Chacun s'ouvre dans l'Explorateur, prêt à télécharger en CSV, JSON ou GeoJSON.",
       "none": "Aucun service météorologique ne publie de température horaire de l'air pour le moment.",
+      "incomplete": "Certains réseaux n'ont pas pu être vérifiés, la liste peut être incomplète.",
       "api": "Ou utilise l'API REST",
       "station": "{station}, à {distance} km de {place}"
     },
@@ -925,7 +927,8 @@
       }
     },
     "runLabel": "Prévision émise",
-    "runLatest": "Dernière (auto)"
+    "runLatest": "Dernière (auto)",
+    "stationLookupFailed": "La station du lien n'a pas pu être recherchée pour le moment."
   },
   "uvPollen": {
     "title": "UV et pollen",
@@ -1174,7 +1177,8 @@
     "parametersLabel": "Paramètres",
     "providerRestrictionUnavailable": "Le fournisseur configuré « {provider} » n'est pas disponible sur ce backend.",
     "networkRestrictionUnavailable": "Le réseau configuré « {network} » n'est pas disponible pour ce fournisseur.",
-    "backendUnreachable": "Le backend est injoignable, les fournisseurs ne peuvent donc pas être listés."
+    "backendUnreachable": "Le backend est injoignable, les fournisseurs ne peuvent donc pas être listés.",
+    "networkDataFailed": "Les données de ce réseau n'ont pas pu être chargées."
   },
   "stationSelection": {
     "loading": "Chargement des stations …",
