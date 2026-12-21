@@ -32,6 +32,23 @@ exclude-newer-span = "P3D"
 starlette = "2026-12-19T14:20:00Z"
 pypdf = "2026-12-19T09:26:00Z"
 
+[manifest]
+build-constraints = [
+    { name = "cython", specifier = "==3.3.2" },
+    { name = "meson", specifier = "==1.12.1" },
+    { name = "meson-python", specifier = "==0.22.1" },
+    { name = "ninja", specifier = "==1.13.2" },
+    { name = "numpy", marker = "python_full_version < '3.12'", specifier = "==2.4.6" },
+    { name = "numpy", marker = "python_full_version >= '3.12'", specifier = "==2.5.5" },
+    { name = "packaging", specifier = "==26.4" },
+    { name = "patchelf", specifier = "==0.19.3.0" },
+    { name = "pkgconfig", specifier = "==1.6.0" },
+    { name = "pyproject-metadata", specifier = "==0.12.1" },
+    { name = "setuptools", specifier = "==84.2.1" },
+    { name = "setuptools-scm", specifier = "==10.3.4" },
+    { name = "vcs-versioning", specifier = "==2.6.0" },
+]
+
 [[package]]
 name = "aiofile"
 version = "3.12.3"

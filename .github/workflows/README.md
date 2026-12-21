@@ -106,6 +106,14 @@ kept in step with `@playwright/test` by hand.
 `uv audit` finds) and also runs weekly on `main`, because an advisory is published against a lock
 that does not change.
 
+It starts with `uv lock --check` (GH-4906), the one place that fails where `uv.lock` is not the lock of
+`pyproject.toml`: every other job runs a bare `uv sync`, which resolves again on the runner when the two disagree and
+passes. It is a step of this job, which runs on every change of either file, and not `UV_LOCKED` in the `env` of every
+workflow, because `Minimum dependency versions` resolves again on purpose (`UV_RESOLUTION: lowest-direct`, which a locked
+sync refuses), and because the steps that hold the provider keys run after a `uv sync` that has already settled the
+lock (the keys are on the test steps alone, see "Credentials"), so they resolve nothing, bar the `always()` step of
+`coverage.yml` that runs after a failed install (GH-4949). The image's `uv sync --frozen` reads the lock as it is.
+
 ## Docs CI
 
 `docs.yml` holds the documentation the app serves (`app/modules/docs`, `/docs`): it tests the generators of the
@@ -134,13 +142,44 @@ result and the ones in between do not; a release tag has a group of its own and 
 
 ## Docker images
 
-`docker-publish.yml` and `docker-publish-app.yml` build and push on a `v*.*.*` / `app-v*.*.*` tag
-and on request; a pull request only builds and smoke-tests the image without pushing it. There is no
-scheduled build: the image of a release carries the base image pinned on that day, a newer base
-image reaches the live site with the next release (Dependabot proposes the digest bumps of `docker/`
-weekly), and the Coolify deploy hook, the `deploy` job of each publish workflow, runs only then. A
-run started by hand from a branch builds and pushes untagged digests but cannot deploy, since no tag
-is computed for it.
+`docker-publish.yml` and `docker-publish-app.yml` build, push, sign and deploy on the push of a `v*.*.*` /
+`app-v*.*.*` tag, and only then: every job that publishes has `github.event_name == 'push'` (GH-4905). A pull
+request and a run started by hand (`workflow_dispatch`, on a branch or on a tag, an old release's too) only build and
+smoke-test the image, without pushing, tagging, signing or deploying it, so a manual run on an old tag cannot
+republish that release, move `latest` back to it or redeploy it. There is no scheduled build: the image of a release
+carries the base image pinned on that day, a newer base image reaches the live site with the next release
+(Dependabot proposes the digest bumps of `docker/` weekly), and the Coolify deploy hook, the `deploy` job of each
+publish workflow, runs only then. The jobs of the backend workflow (`build_and_test`, `build`, `merge`, `attest`,
+`deploy`; the app's are `build_and_test_app`, `docker_meta`, `docker_app_build`, `docker_app_merge`,
+`docker_app_attest`, `docker_app_deploy`):
+
+| Event | Backend workflow | App workflow |
+|---|---|---|
+| pull request (path filter) | `build_and_test`, cache on; the rest skipped | `build_and_test_app`, cache on; the rest skipped |
+| push to `main` | no run | no run |
+| tag push `v*.*.*` | all five jobs, no cache | no run |
+| tag push `app-v*.*.*` | no run | all six jobs, no cache |
+| `workflow_dispatch` on `main` or a branch | `build_and_test`, cache on; the rest skipped | `build_and_test_app`, cache on; the rest skipped |
+| `workflow_dispatch` on a tag | `build_and_test` without cache; the rest skipped | `build_and_test_app` without cache; the rest skipped |
+| re-run of a failed job of a release run | the same run, event and ref again: the failed jobs and the jobs that waited for them | likewise |
+
+A re-run takes the workflow file of the commit of the tag, not of `main`, and so does a manual run on a tag: the
+gate protects the releases cut after GH-4905 (the first backend and the first app release that follow it), and a
+manual run on an older tag still runs the file that tag carries. Nor does it help against a full re-run: "Re-run all
+jobs" of the run of an old release is still a push of its tag and republishes it, moves `latest` back and redeploys, so
+re-run only the failed jobs, and only of the newest release.
+
+The BuildKit layer cache of the Actions cache is read and written on pull requests and branches and never on a tag
+(`no-cache`, no `cache-from`, no `cache-to`): a job on `main` can write to it, and a release image takes no layer from
+it, as the wheel of `release.yml` does not. A tag reads the caches of the default
+branch and its own only, and the default branch holds none of them (checked on 2026-12-21 with `gh cache list`), so the
+release builds were cold before as well, except for the backend's amd64 job, which found the layers its own
+`build_and_test` had written a few minutes earlier. That job now takes the 4.5 to 7 minutes of a cold build (1 to 1.5
+minutes in the last four releases); the arm64 job beside it takes about 6, so a release is at most about a minute and
+a half longer and the app's, whose jobs were cold, is unchanged. The price is that the amd64 image that is pushed is a
+second build of the same files, not the layers of the image `build_and_test` started and checked: the apt packages
+come from the day of each build, and nothing starts the pushed image before it is tagged (a check of the pushed digest
+before `merge` would close that; GH-4951).
 
 Both builds push each platform with a BuildKit provenance (`mode=max`) and an SBOM, made by
 `docker/buildkit-syft-scanner` pinned by tag and digest in the `attests` input (Dependabot does not
@@ -150,8 +189,10 @@ of that platform's index; the merge job's `imagetools create` carries them into 
 A separate `attest` job signs a build provenance of the manifest list (`actions/attest`, with the
 GitHub Actions identity of the workflow through Sigstore, pushed next to the image). It alone has
 `id-token` and `attestations` and runs no project code. The Coolify secrets are in a `deploy` job of
-their own with no token at all; it and the attest job both wait for the merge job only, so a failed
-deploy hook does not skip the attestation, nor the reverse.
+their own with no token at all, and it waits for the attest job: a release whose attestation fails is not deployed,
+whatever the reason (a Sigstore or attestations API outage included), until the failed job is run again
+(`.github/RELEASE_STRATEGY.md`, "Deployment"). A failed deploy hook, on the other hand, skips nothing: the
+attestation has run before it.
 
 The daily Docker cleanup keeps these manifests: `snok/container-retention-policy` protects every
 child digest of a tagged index, attestation manifests included (it lists `wetterdienst` only, not
@@ -199,8 +240,10 @@ The jobs that hold a publishing credential name an environment, so that the repo
 may use it (GH-3344): `publish` in `release.yml` is in `pypi` (deployment tag pattern `v*`, and the PyPI
 trusted publisher is bound to that name), and the two `deploy` jobs of `docker-publish.yml` and
 `docker-publish-app.yml` are in `production` (patterns `v*` and `app-v*`; the Coolify secrets are
-environment secrets there). A release is a tag, so a run from a branch, a pull request or a dispatch is
-refused the environment and does not read the secrets or mint the token. The tags themselves are guarded by
+environment secrets there). A release is a tag, so a run from a branch or a pull request is
+refused the environment and does not read the secrets or mint the token. A manual run on a release tag is not
+refused, since its ref is a tag: that is what `if: github.event_name == 'push'` on the publishing jobs is for
+(GH-4905, "Docker images" above). The tags themselves are guarded by
 a tag ruleset; `.github/RELEASE_STRATEGY.md` ("Who can release") lists the settings. A job that needs
 a new credential names an environment of its own rather than a repository secret, and every workflow keeps
 its top-level `permissions: {}`: the repository default of the token is read-only, so a workflow that forgets

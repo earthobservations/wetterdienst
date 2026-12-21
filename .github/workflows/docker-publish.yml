@@ -21,7 +21,8 @@ on:
       - 'uv.lock'
       - '.github/workflows/docker-publish.yml'
 
-  # Allow job to be triggered manually.
+  # Allow job to be triggered manually: a build test of the ref it is started on. It never publishes,
+  # whatever the ref: only a tag push does (`github.event_name == 'push'` on the jobs below).
   workflow_dispatch:
 
 permissions: { }
@@ -38,7 +39,13 @@ env:
 
 jobs:
   # PR gate / pre-release smoke test: build the amd64 image natively and run it.
-  # No image is pushed here; multi-arch publishing happens only on non-PR events.
+  # No image is pushed here; multi-arch publishing happens only on a tag push. Runs for every event, a
+  # manual run on a branch or a tag included: that run is a build test and nothing else.
+  #
+  # The shared BuildKit cache of the Actions cache is read and written on branches and pull requests only,
+  # never on a tag: a job on `main` can write to it, and a release image must not be built from layers a
+  # job other than the release wrote (the wheel build of `release.yml` uses no cache either, GH-4905).
+  # `github.ref` is the tag also for a manual run on a tag, so such a run builds without cache as well.
   build_and_test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -60,8 +67,9 @@ jobs:
           file: docker/Dockerfile
           load: true
           tags: wd:test
-          cache-from: type=gha,scope=linux-amd64
-          cache-to: type=gha,mode=max,scope=linux-amd64
+          no-cache: ${{ startsWith(github.ref, 'refs/tags/') }}
+          cache-from: ${{ !startsWith(github.ref, 'refs/tags/') && 'type=gha,scope=linux-amd64' || '' }}
+          cache-to: ${{ !startsWith(github.ref, 'refs/tags/') && 'type=gha,mode=max,scope=linux-amd64' || '' }}
 
       - name: Run tests
         run: |
@@ -116,10 +124,12 @@ jobs:
         # cleanup must not turn a passing run red, nor mask why a failing one failed
         run: docker rm -f wd-health || true
 
-  # Build each platform natively and push it by digest (release/manual only).
+  # Build each platform natively and push it by digest. On a tag push only: a manual run, on a branch or on
+  # an old release tag, would otherwise push images, and the jobs after this one would tag, sign and deploy
+  # them (GH-4905). A push can only be a tag push here (`on.push.tags`).
   build:
     needs: build_and_test
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.event_name == 'push' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     permissions:
@@ -169,8 +179,9 @@ jobs:
           file: docker/Dockerfile
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ steps.prep.outputs.pair }}
-          cache-to: type=gha,mode=max,scope=${{ steps.prep.outputs.pair }}
+          # a release image takes no layer from the shared build cache (see `build_and_test`); this job runs on a
+          # tag push only, so it never reads or writes it
+          no-cache: true
           outputs: type=image,name=${{ env.REGISTRY_IMAGE }},push-by-digest=true,name-canonical=true,push=true
           # BuildKit attaches a SLSA provenance and an SBOM to the digest as extra manifests of an image
           # index (platform unknown/unknown), which the merge job below carries into the manifest list.
@@ -195,9 +206,11 @@ jobs:
           retention-days: 1
 
   # Assemble the multi-arch manifest list from the per-platform digests. The attest and deploy jobs follow it.
+  # A tag push only, like `build` (a job whose needed job is skipped is skipped too; the condition is repeated on
+  # each job that publishes, so that none of them is one edit away from running on a manual run).
   merge:
     needs: build
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -217,6 +230,10 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY_IMAGE }}
+          # `latest` follows the last stable release tag that was built: `auto` adds it for a tag that is a release version
+          # and not for a pre-release, which is what the action did before this line said so
+          flavor: |
+            latest=auto
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -259,11 +276,12 @@ jobs:
   # through Sigstore, and stores it in the GitHub attestations API and next to the image in the registry
   # (`gh attestation verify`). It has the tokens that sign and push and runs no code of the project. The
   # merge job has neither `id-token` nor `attestations`, and the secrets of the deploy hook are in the
-  # `deploy` job, which has no token at all. The two do not wait for each other, so a failed
-  # deploy does not skip the attestation and the reverse. The per-platform provenance and SBOM that
-  # BuildKit made in the build jobs are unsigned records in the registry.
+  # `deploy` job, which has no token at all. The deploy job waits for this one: a release that cannot be
+  # attested does not go live (`.github/RELEASE_STRATEGY.md`, "Deployment"). The per-platform provenance and
+  # SBOM that BuildKit made in the build jobs are unsigned records in the registry.
   attest:
     needs: merge
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -288,9 +306,15 @@ jobs:
           create-storage-record: false
 
   # Holds the Coolify secrets and nothing else: no checkout, no registry login, no token. It waits for the
-  # manifest list only, so the deploy hook and the attestation are independent of each other.
+  # attestation (which waits for the manifest list): the deploy hook is not called for an image whose provenance was
+  # not signed. The tags have moved by then (`merge`), so only the hook is held back. When the attestation fails for a
+  # reason that is not the image's (Sigstore or the attestations API down), this job is skipped and the release is not
+  # deployed: run the failed job again (`gh run rerun <id> --failed`), which runs this one after it, and do not
+  # redeploy by hand in Coolify before that. A tag push only: the environment `production` accepts a dispatch on a
+  # release tag, so the condition here is what stops a manual run on an old release from deploying it.
   deploy:
-    needs: merge
+    needs: [ merge, attest ]
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # the environment `production` carries the deployment tag patterns `v*` and `app-v*` and, once the
