@@ -17,7 +17,8 @@ The request id, the host check, the cap on requests served at once, the request 
   A request keeps its slot until its handler is done, not until its answer is sent: see the timeout. A request that
   is cancelled (an MCP client that gave up) gives it back at once, while its thread ends with the station in hand.
   A request that waits for the rows budget (below) is not counted while it waits, so that the small requests are
-  served meanwhile, but no more of them wait than the cap lets work: one more is refused the same way.
+  served meanwhile, but no more of them wait than `waiters_allowed` (`ui.row_budget`: 12 at the default cap): one
+  more is refused the same way.
 - **The rows budget** (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`, 400,000 by default, 0 for none) is what the answers being built
   hold together, over every request (`ui.row_budget`): the middleware gives each request under `/api` a ticket for it,
   which the limit checks of `values`, `statistics`, `interpolate`, `summarize` and a `stations` listing reserve their

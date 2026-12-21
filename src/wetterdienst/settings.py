@@ -61,9 +61,9 @@ RESTAPI_MAX_STREAM_ROWS = 10_000_000
 #: the rows the answers being built hold all together, over every request (GH-4899): a request that would pass it
 #: waits for the others to be sent (`ui.row_budget`), and one of more rows than the whole budget is served alone. At
 #: about 1 KB a row 400,000 rows are about 0.4 GB at the peak, and the allocator keeps about as much again after large
-#: answers (not a leak: the measured memory stops growing), so a backend of 1.3 GB, which a host of 4 GB can give it
-#: beside the app and the system, has room for it. Size it to the memory the answers may have, a row of about 2 KB. 0
-#: for none
+#: answers (not a leak: the measured memory stops growing), so a backend of 1.8 GB, which a host of 4 GB can give it
+#: beside the app and the system, has room for it with 20 requests at work. Size it as the docs say
+#: (`docs/web-app/run-your-own.md`). 0 for none
 RESTAPI_MAX_ROWS_IN_FLIGHT = 400_000
 #: the groups of the answer of `statistics`, which is built and sent as one body and held as the stations are read:
 #: measured: 50,000 groups take 13 to 30 MB, by the aggregates asked for

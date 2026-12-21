@@ -19,7 +19,8 @@ hold in all, however many requests there are: a request that would pass it waits
   `RowTicket` in a context variable, as it gives it a `Cancellation`, and takes the rows back when the task of the
   request is done, whatever ended it: an answer, an error, the client that left, a stream that was cut, a cancellation,
   and a timeout (the work of a request that timed out holds its rows until its thread has ended, as it holds its place
-  of the cap). Python and the command line have no ticket: nothing is reserved there.
+  of the cap; a stream that was cut by the timeout of its chunk ends with its response, and its thread may go on for
+  the station in hand). Python and the command line have no ticket: nothing is reserved there.
 - **A request that does not fit waits its turn.** Those that wait are served in order, so that a large one is not passed
   for ever by the ones behind it, and a request of more rows than the whole budget is served alone, when nothing else
   holds rows, instead of waiting for what cannot be. The wait ends with the work of the request (the timeout, a client

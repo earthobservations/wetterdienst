@@ -2300,7 +2300,7 @@ protection against a client that sends requests faster than they are answered, i
 A request that waits for the rows budget (below) is not counted while it waits, so that small requests are served
 meanwhile, but no more of them wait than the cap lets work, and the pool keeps 8 threads for the others (12 wait at the default
 cap, none from a cap of 32 up): one more is a 503 `server-busy` at once. When the rows
-come free, those that waited work beside the others, so for a moment up to twice the cap are worked on (the threads
+come free, those that waited work beside the others, so for a moment the cap and the waiters, 32 at the default, are worked on (the threads
 stay bounded: the waiters are limited so that the pool of 40 keeps 8 for the others).
 
 ### Rows in flight
@@ -2330,16 +2330,19 @@ default, `0` for none: the rows the answers being built hold, over every request
   (the cap), and no more than leave 8 of the pool's 40 threads for the routes that are not counted and the chunks of
   the streams: 12 at the default cap of 20, none from a cap of 32 up (a request that does not fit is then a 503 at
   once). `/health`, `/ready` and every route outside `/api` never wait.
-- **What is not counted**: a request is reserved after its refusals, so one that is refused is a 400 at once, but the
+- **What is not counted**: a request is reserved after the refusals of its limits (not after those of a `filter` or `sort` name its request does
+  not have: those are told as the values are read), so one that is refused for them is a 400 at once, but the
   estimate is empty for a request of a forecast network without a `timestamp` (it has no record to count), which is
   held to no rows and reserves none; and a `shape=wide` row is counted as 0.4 rows for each of its parameters, from
   one measurement. A stream whose largest station has as many rows as the whole budget holds all of it until the
-  client has read it: a host that serves long records as streams needs a larger budget.
+  client has read it, so a client that stops reading holds it, and every request over 10,000 rows is then a 503 after
+  its wait, for as long as that connection stays open: a host that serves long records as streams needs a larger
+  budget, and a proxy in front of it a limit on the time a response may take to be read.
 
 Size it to the memory the answers may have, at 1 KB a row: `restapi_max_rows_in_flight` is the rows, the cap
 `restapi_max_concurrent` how many answers share them, `restapi_max_rows` the most one of them may have. The defaults
 (400,000 rows, 20 requests, 100,000 rows) are for a host of 4 GB: the answers hold 0.4 GB at their peak, the requests
-at work on their station files (about 35 MB each) up to 0.7 GB more, and the allocator keeps part of it after large
+at work on their station files (about 35 MB each) 0.7 GB more, 1.1 GB where those that waited are admitted too, and the allocator keeps part of it after large
 answers. How to size the settings for another host, and what was
 measured, is in [Run your own](../web-app/run-your-own.md#sizing-the-backend).
 

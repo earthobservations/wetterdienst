@@ -1359,7 +1359,8 @@ def version() -> VersionAnswer:
     `csv`, `max_groups` for the groups of `statistics`, and the `timeout` in seconds. A request that passes one of
     these is a 400 problem of the kind `limit-exceeded`, the timeout a 504. `max_rows_in_flight` (the rows all the
     answers being built hold together) and `max_concurrent` (the requests worked on at once) are the server's, not a
-    request's: past them a request waits, then is a 503 `server-busy`. 0 means the instance sets none.
+    request's: past `max_rows_in_flight` a request waits, then is a 503 `server-busy`, and past `max_concurrent` it is
+    that 503 at once. 0 means the instance sets none.
     """
     settings = Settings()
     return VersionAnswer(
