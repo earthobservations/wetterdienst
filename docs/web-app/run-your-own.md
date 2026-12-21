@@ -59,11 +59,29 @@ The app is released on its own, with its own [changelog](https://github.com/eart
 as a pair with the backend: run versions of the two that were released together, as an app that is older than its
 backend can fail on a request the backend has since changed.
 
+## What the server draws
+
+The server sends the pages as finished HTML, not an empty shell: the home page, About, Methods, Glossary,
+Measurement, Providers, the REST API, the legal pages and the documentation hold their text in what it sends, and a
+tool's page its intro (in the About panel, which stays closed until it is opened), so a crawler or a link preview that
+runs no script reads them. The tool itself starts in the browser, and so does the settings page; the widget is drawn by
+the browser alone. Two things follow for a deployment:
+
+- **A health check should ask `/robots.txt`.** The page at `/` waits for the backend's catalogue (up to 8 seconds), so a
+  check of `/` reports the app unhealthy while the backend restarts or hangs. `/robots.txt` is the app's own answer,
+  asks no backend and is outside the [rate limit](#rate-limit). The image's own `HEALTHCHECK` asks it; a platform that
+  defines a check of its own replaces that one, so point it at `/robots.txt`.
+- **The documentation's database needs a writable file.** The documentation is drawn by the server from a SQLite
+  database that it makes at its first query. `NUXT_CONTENT_DATABASE_FILENAME` names the file (read when the server
+  starts, no rebuild): the image sets it to `/tmp/contents.sqlite` because it runs as an unprivileged user that cannot
+  write beside the server. Where you run the built server yourself, or the container with a read-only root file system,
+  make the file's directory writable (a `tmpfs` at `/tmp`, say) or point the variable at a path that is.
+
 ## Search engines
 
-The pages are drawn by script, so the server writes what a crawler or a link preview that runs none needs into the
-HTML it sends: the title, the description, the canonical link and the `og:` and `twitter:` tags of the path, and a
-`<noscript>` text with links to the pages, `<html lang>`, and structured data (JSON-LD: `WebSite`, `SoftwareApplication` and
+The server writes what a crawler or a link preview needs into the HTML it sends: the title, the description, the
+canonical link and the `og:` and `twitter:` tags of the path, a `<noscript>` text that is the page's own summary,
+`<html lang>`, and structured data (JSON-LD: `WebSite`, `SoftwareApplication` and
 `Organization` on the home page, a `BreadcrumbList` on every other page that is in the index). Every page of the
 documentation has its own title, description and canonical link, with no query string, and `og:image` is a
 1200 x 630 picture of the app's icon and name (`pnpm gen:og-image` draws it). Every language has a URL of its own: English has none

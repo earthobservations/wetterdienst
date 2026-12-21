@@ -89,9 +89,12 @@ Types of changes:
   `Accept-Language` or a cookie, with no redirect. Only a language you picked in the menu moves
   you: a script of the page, before the app starts, replaces an address with no prefix with its
   own. The pick is remembered in a new cookie, `wd_lang_pick`; the old `wd_lang` is expired, so a
-  language picked before is to be picked again. The documentation (English) and the widget have
-  one address each, and the widget opens in English, not German, for a browser language the app
-  lacks (GH-4669)
+  language picked before is to be picked again. The browser's language (`Accept-Language`) is no
+  longer read for a page of the app: a visitor who got German, or another language the app has,
+  without picking it now gets English until they pick a language once in the menu (the widget
+  alone still follows the browser's language, as long as nothing was picked). The documentation
+  (English) and the widget have one address each, and the widget opens in English, not German, for
+  a browser language the app lacks (GH-4669)
 - `[Privacy]` The privacy policy names the language cookie by its new name, `wd_lang_pick`, says
   that the backend has no public address of its own and that the address in its log is that of
   the web app's server, and is dated 10 December 2026 (GH-4669)

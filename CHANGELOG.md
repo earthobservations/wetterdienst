@@ -46,8 +46,10 @@ Types of changes:
 - `summarize` has a list of parameters of its own, wider than `interpolate`'s: it takes the
   nearest station's value and blends nothing, so it now answers a category (`precipitation_form`,
   the forecast weather codes), a count (`count_days_*`) and a phenology date, which it used to
-  leave out like `interpolate`. A `summarize` of a whole dataset (`daily/kl`) returns rows for
-  these too.
+  leave out like `interpolate`. This changes an answer that exists: a `summarize` of a whole
+  dataset (`daily/kl`) now returns rows for these parameters beside the measurements, which it
+  returned alone: it has more rows and more parameters than before, so name the parameters you
+  read.
   What neither covers (a river's stage, a station's own error, a cloud layer) is still told by
   `parameter-not-estimated`, which an `interpolate` words with a hint to `summarize` where it
   answers. A radius set for such a parameter in `geo_station_distance` is read, not warned about
@@ -142,6 +144,10 @@ Types of changes:
   `kody_stacji.csv` gives its latitude and longitude the wrong way round, so a search by place
   never found it and one near there did. A position outside Poland that is inside once swapped is
   swapped; no other is touched. A filter on the old position needs the new one (GH-4834)
+- `LICENSE.md` is the MIT text alone again, so that GitHub detects the licence. The sentence that
+  the pictures of the app are not MIT is in the new `NOTICE.md` of the repository, which also names
+  the weather symbols and the providers' data as having terms of their own, and in
+  `docs/license.md` (GH-4824)
 
 ### Fixed
 
@@ -150,14 +156,15 @@ Types of changes:
   from April to December 2026, which is not the next midnight (the rows of 23:00 and of the next
   00:00 have their own values, and this one reads 0.7 degC beside 15 in April). A row whose date is
   no time of day is now not read, and one `unreadable-timestamp` warning counts them. A file in
-  which more than half of the rows, or of the last thousand, are such is a 502, as a changed format must not read as a
-  station without data (GH-4859)
+  which more than half of the rows, or of the last thousand, are such is a 502, as a changed
+  format must not read as a station without data (GH-4859)
 - A negative zero is zero in every answer: SMHI writes `"-0.0"` (parameter 19, station 98230), and
   a small negative value that is rounded becomes one, and `to_json()` and `to_csv()` wrote
   `-0.0`, which reads as a value below zero. `values`, `statistics`, `interpolate` and `summarize`
   give `0.0` (GH-4864)
-- The install hint of a missing extra is quoted for every shell: `pip install "wetterdienst[plotting]"`
-  where zsh, the default shell of macOS, answered `no matches found` to the unquoted form; the
+- The install hint of a missing extra is quoted for every shell:
+  `pip install "wetterdienst[plotting]"` where zsh, the default shell of macOS, answered
+  `no matches found` to the unquoted form; the
   hint of a DuckDB too old (`pip install --upgrade "duckdb>=1.5.3"`) is quoted with double quotes
   as well (GH-4860)
 - A `--target` of `stations`, `values`, `interpolate` or `summarize` in a directory that does not
@@ -174,9 +181,9 @@ Types of changes:
   `select`, `we ather` and `1abc` failed with a parser error where SQLite takes them, and the text
   after a `;` ran as a statement of its own. A dot is part of the name now, as in SQLite:
   `?table=archive.weather` is the table `"archive.weather"` of the current schema and no longer
-  `weather` of the schema `archive`, which the export then silently stops updating. The table is
-  found by the name DuckDB finds it by, without regard to case, and only in the current schema
-  (GH-4856)
+  `weather` of the schema `archive`, which the export then silently stops updating: read
+  `"archive.weather"` where you read that table, or use a name without a dot. The table is found by
+  the name DuckDB finds it by, without regard to case, and only in the current schema (GH-4856)
 - `TimeseriesValues.to_target(..., if_exists="skip")` appended every station after the first to
   the table it was to leave alone (OLD, b, c where OLD was to stay). The first station is written
   as `fail` would write it, and the walk ends where the table is there; a table that is not there
@@ -201,10 +208,11 @@ Types of changes:
   request for the last day downloads one day, not 31. A window that ended before the 31 days is
   not downloaded and `parameter-without-rows` names the limit (GH-4844)
 - **Breaking**: `DwdRadarValues(start=DwdRadarDate.MOST_RECENT)` of a binary product other than
-  `RADOLAN_CDC` (`dx_reflectivity`, or `rw_reflectivity` without `fmt=HDF5`) raises a `ValueError`
-  instead of reading no file and answering nothing: ask for a time, or for `CURRENT`. A
-  `parameter="radolan_cdc"` given as text is the product too: `MOST_RECENT` found no file for it,
-  and `CURRENT` before minute 20 asked for an hour DWD had not published (GH-4857)
+  `RADOLAN_CDC` (`dx_reflectivity`, or `rw_reflectivity` without `fmt=HDF5`) raises a
+  `RequestError` (a `ValueError`) instead of reading no file and answering nothing: ask for a
+  time, or for `CURRENT`. A `parameter="radolan_cdc"` given as text is the product too:
+  `MOST_RECENT` found no file for it, and `CURRENT` before minute 20 asked for an hour DWD had not
+  published (GH-4857)
 - The `distance` of `storm_cells` over REST is refused when infinite with a 422, as it is for
   `stations`, `values` and `statistics`, where it was a 400 from the place check.
   `filter_by_distance` with a negative distance now raises `LocationOutOfRangeError`, as a NaN or
@@ -294,10 +302,19 @@ Types of changes:
   fixed release, 3.13.0 included. An existing installation must upgrade it itself
   (`pip install -U "crate>=2.5.0"`); pip does not remove orjson, so `pip uninstall orjson` if
   nothing else needs it. No API of wetterdienst changed (GH-4820)
-- The `mcp` extra requires `fastmcp>=4.2.10` (was `>=4.2.7`), which fixes four advisories
-  (GHSA-39xr-fv37-m88f, GHSA-cvh9-vvj6-7pf6, GHSA-6755-568w-5m9m, GHSA-jqv4-p99g-86r2). What a
-  client receives is unchanged: the server keeps the output schema of every tool and the structured
-  content of its answers, which 4.2.10 would otherwise have dropped (GH-4923)
+- The floors of four extras are raised for advisories of the last weeks: `mcp` needs
+  `fastmcp>=4.2.10` (the OpenAPI tools expanded an object argument for a string parameter into
+  extra query and cookie values, GHSA-6gh9-rqmj-453h, and others of 12 and 15 December, four of
+  them fixed in 4.2.10: GHSA-39xr-fv37-m88f, GHSA-cvh9-vvj6-7pf6, GHSA-6755-568w-5m9m,
+  GHSA-jqv4-p99g-86r2) and `authlib>=1.9.12`, `influxdb` needs `msgpack>=1.2.4` (nested containers
+  in the streaming unpacker, GHSA-j8c6-9vc5-hj6x) and `pdf` needs `pypdf>=7.4.2` (six
+  memory-exhaustion advisories, among them the decoded streams and the ASCII85Decode filter that
+  `extract_text()` reads). The tools keep the output schema and the structured content of
+  their answers that 4.2.10 would otherwise have dropped (GH-4923). `restapi` needs
+  `starlette>=1.11.1`: a release
+  before 1.11.1 matches `/mcp%0A` as `/mcp` (GHSA-r9ph-x68w-rx5r), which the Origin check of the
+  allowed hosts does not see (the other three advisories of 1.10.0, among them a multipart charset denial of service,
+  reach no route here). An existing installation upgrades all of them itself (GH-4907)
 
 ## [0.205.0] - 2026-12-09
 
