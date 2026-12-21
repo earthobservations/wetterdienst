@@ -364,8 +364,8 @@ run on `main` proves the commit, not the published wheel.
 
 An app that ships against a backend it was not run with is how app 0.21.0 got a 422 from 0.155.0; the app is
 released after step 3, never in the same PR as the backend.
-The backend's `deploy` job has to be green (it waits for the attestation, see "Deployment"): the packages being on PyPI
-and GHCR does not say the hosted backend runs them.
+The backend's `deploy` job has to be green (it waits for the attestation, see "Deployment") and the hosted backend has to
+report the new version: the packages being on PyPI and GHCR does not say the hosted backend runs them.
 
 - [ ] `app/package.json` `version` the next 0.x app version after 0.59.0 (`X.Y.Z` below); `CHANGELOG_APP.md` gets its
   `## [X.Y.Z] - YYYY-MM-DD` section cut from `[Unreleased]`; `.github/RELEASE_STRATEGY.md` "currently" line for the
@@ -447,7 +447,7 @@ the release has to go live, the way out is to deploy by hand in Coolify, and tha
 A backend and an app released as a pair (step 6 of the 1.0.0 list, and every pair) are two runs: the app's `deploy`
 does not wait for the backend's. With the backend's attestation failed, the old backend stays live, and an app tag
 pushed meanwhile goes live against it, the mismatch of app 0.21.0. Push the app tag only when the `deploy` job of the
-backend's run is green.
+backend's run is green and the hosted backend reports the new version (`/api/version`): the job only asks Coolify to deploy.
 
 ## Why Monorepo?
 
