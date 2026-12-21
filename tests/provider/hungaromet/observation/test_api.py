@@ -290,7 +290,7 @@ def test_ten_minute_values_of_two_releases_are_one_series_where_they_overlap() -
 def test_a_window_of_today_is_in_the_now_release_and_one_of_the_future_in_none(
     monkeypatch: pytest.MonkeyPatch, start: str, end: str, periods: set[Period]
 ) -> None:
-    """The year-long archive of `recent` is not downloaded for a window that begins after its last day."""
+    """The year-long archive of `recent` is not downloaded for a window that begins after its last day (10 minutes)."""
     monkeypatch.setattr(api, "_utc_now", lambda: dt.datetime(2026, 12, 21, 12, tzinfo=UTC))
 
     assert _request([("10_minutes", "data")], start, end).periods == periods
@@ -638,6 +638,38 @@ def test_an_archive_that_is_gone_is_told_and_its_listing_is_dropped(
     (skipped,) = [warning for warning in recorded_warnings() if warning["code"] == "file-skipped"]
     assert skipped["stations"] == ["13711"]
     assert "the file was gone" in skipped["message"]
+
+
+def test_the_listing_of_a_directory_is_dropped_once_for_the_404s_of_a_walk(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two stations that both meet a 404 in one directory have it listed afresh once, not once for each."""
+    request = _request([("daily", "data", "temperature_air_mean")], "2026-12-01", "2026-12-05")
+    served = api.download_file
+    dropped: list[str] = []
+
+    def gone(**kwargs: object) -> object:
+        if "/meta/" in str(kwargs["url"]):
+            return served(**kwargs)
+        return File(url=str(kwargs["url"]), content=FileNotFoundError("gone"), status=404)
+
+    monkeypatch.setattr(api, "download_file", gone)
+    monkeypatch.setattr(api, "forget_remote_listing", lambda url, *_args: dropped.append(url))
+
+    request.filter_by_station_id(["13711", "36100"]).values().all()
+
+    assert dropped == [f"{fixtures.BASE}/daily/recent/", f"{fixtures.BASE}/daily/recent"]
+
+
+def test_periods_asked_for_by_name_that_a_dataset_does_not_publish_leave_it_without_stations() -> None:
+    """`periods="now"` has no daily release: the daily stations are not listed (and not read from `recent`)."""
+    request = HungaroMetObservationRequest(
+        parameters=[("10_minutes", "data"), ("daily", "data")],
+        start="2026-12-20",
+        end="2026-12-21",
+        periods="now",
+        settings=Settings(cache_disable=True),
+    )
+
+    assert set(request.all().df.get_column("resolution")) == {"10_minutes"}
 
 
 @pytest.mark.parametrize(
