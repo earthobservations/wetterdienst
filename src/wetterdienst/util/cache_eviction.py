@@ -37,9 +37,9 @@ least `MIN_GROWTH_BYTES`, and a pass is at least `MIN_PASS_SECONDS` after the la
 the directory add in that time, and what was young at the last pass: that stays, if less than a tenth of the limit is
 fetched meanwhile, until the pass of the hour. A pass takes no lock but for the directory it removes from, only tried
 (`wait=0`: a wait that ran out would mark the directory as held for a minute): a directory another process holds is left
-to the next pass. What the files take is what they take on the disk (`st_blocks`, whole blocks, where the platform
-says), the growth that makes a pass due too: 40,000 files of 3 kB, each with its date beside it, are 346 MB there and
-140 MB by their length.
+to the next pass. What the files take is what they take on the disk (`st_blocks`, whole blocks, where the platform says,
+and never less than the length), the growth that makes a pass due too: 40,000 files of 3 kB, each with its date beside
+it, are 346 MB there and 140 MB by their length.
 
 **A file larger than the limit** is kept while it is young, so that the request that fetched it can read it again, and
 goes with the next pass after that: the cache then holds nothing of it, and each use fetches it again. That is a
@@ -147,16 +147,11 @@ def forget() -> None:
 
 
 def disk_bytes_of(blob: Path) -> int:
-    """Give the room a blob takes on the disk with the date beside it, which is what the limit counts.
-
-    Never less than the length: a file system that allocates when it syncs (ZFS) tells a file that was just written a
-    block or none, and a pass that waits for growth would then wait for an hour.
-    """
+    """Give the room a blob takes on the disk with the date beside it, which is what the limit counts."""
     total = 0
     for path in (blob, blob.with_name(blob.name + _SIDECAR_SUFFIX)):
         with contextlib.suppress(OSError):
-            status = path.stat()
-            total += max(_disk_bytes(status), status.st_size)
+            total += _disk_bytes(path.stat())
     return total
 
 
@@ -230,9 +225,13 @@ class _Blob:
 
 
 def _disk_bytes(status: os.stat_result) -> int:
-    """Give the room a file takes on the disk: whole blocks, where the platform says (a file of 3 kB takes 4 kB)."""
+    """Give the room a file takes on the disk: whole blocks, where the platform says (a file of 3 kB takes 4 kB).
+
+    Never less than the length: a file system that allocates when it syncs (ZFS) tells a file that was just written a
+    block or none, and one that says 0 (FUSE) says nothing, and a limit that counted that would hold nothing.
+    """
     blocks = getattr(status, "st_blocks", None)
-    return blocks * 512 if blocks else status.st_size
+    return max(blocks * 512, status.st_size) if blocks else status.st_size
 
 
 def _last_used(blob: os.stat_result, sidecar: os.stat_result | None) -> float:
@@ -327,11 +326,12 @@ class _Work:
 
     The files are chosen oldest first, down to `target` of what they would take with those gone (`projected`), and
     removed a chunk of one directory at a time. A directory that another process holds (`held`: the rest is for the
-    next pass) or whose metadata file cannot be changed (`stuck`: nothing can be done) takes no more files: what it
-    was to give up is projected back, so that the files of the other directories are chosen instead, and a pass is not
-    spent on the same files for good. The deadline (of `_monotonic`) is looked at before each chunk but the first one
-    that did anything, so that a pass that starts late, or whose first directory is stuck, still makes progress; a chunk
-    once begun is made whole, so that no file it has dropped the row of is left to the next pass for the budget.
+    next pass) or whose metadata file cannot be changed (`stuck`: nothing can be done) takes no more files: what it was
+    to give up is projected back, so that the files of the other directories are chosen instead, and a pass is not spent
+    on the same files for good; so is what a chunk kept (a file used since the scan). The deadline (of `_monotonic`) is
+    looked at, and a pause made, before each chunk after the first that held the lock of a directory, so that a pass
+    that starts late still makes one chunk; a chunk once begun is made whole, so that no file it has dropped the row of
+    is left to the next pass for the budget.
     """
 
     projected: int
@@ -344,6 +344,7 @@ class _Work:
     unfinished: bool = False
     over: bool = False
     progress: bool = False
+    held_the_lock: bool = False
 
     def choose_and_remove(self, ordered: list[_Blob]) -> None:
         """Choose the blobs, oldest used first, and remove them until what is left is the target or none can go."""
@@ -378,18 +379,23 @@ class _Work:
         chunk = self.pending.pop(directory, [])
         if not chunk:
             return
-        if self.progress and _monotonic() >= self.deadline:
-            self.over = self.unfinished = True
-            return
-        if self.progress:
+        if self.held_the_lock:
+            if _monotonic() >= self.deadline:
+                # asks for a pass only where this one did something: one that could do nothing would ask for ever
+                self.over = True
+                self.unfinished = self.unfinished or self.progress
+                return
             _pause()
         removed, state = _remove_chunk(directory, chunk)
         self.freed += removed
         self.progress = self.progress or removed > 0
+        # a try that found the directory held took nothing, and costs nobody a wait
+        self.held_the_lock = self.held_the_lock or state != "held" or removed > 0
+        # what a chunk kept (a file used since the scan, one that could not be removed) is still to be taken from others
+        self.projected += sum(blob.size for blob in chunk) - removed
         if state != "done":
             self.bad.add(directory)
             self.unfinished = self.unfinished or state == "held"
-            self.projected += sum(blob.size for blob in chunk) - removed
 
 
 def _pause() -> None:

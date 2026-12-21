@@ -1168,15 +1168,36 @@ def test_the_limit_and_the_growth_that_asks_for_a_pass_count_the_blocks_of_the_d
     assert cache_eviction._accounts[storage.parent].written >= on_disk  # noqa: SLF001
 
 
-def test_the_growth_of_a_file_a_filesystem_has_not_allocated_yet_counts_by_its_length(
+def test_a_file_a_filesystem_has_not_allocated_yet_counts_by_its_length() -> None:
+    """ZFS tells a file that was just written a block: the limit and the growth that asks for a pass would miss it."""
+    assert cache_eviction._disk_bytes(SimpleNamespace(st_size=SIZE, st_blocks=1)) == SIZE  # ty: ignore[invalid-argument-type]  # noqa: SLF001
+
+
+def test_what_a_chunk_kept_is_projected_back_and_taken_from_the_files_that_follow(
     source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ZFS tells a file that was just written a block or none: the pass that growth asks for would wait for the hour."""
-    _fetch(source, tmp_path, "a")
-    blob = _blob_of(_storage(tmp_path), _url(source, "a"))
-    monkeypatch.setattr(cache_eviction, "_disk_bytes", lambda _status: 512)
+    """A file that was used since the scan stays: the pass does not stop with the excess still there."""
+    for name in "abc":
+        _fetch(source, tmp_path, name)
+    storage = _storage(tmp_path)
+    blobs = {name: _blob_of(storage, _url(source, name)) for name in "abc"}
+    for name, age in (("a", HOUR + 120), ("b", HOUR + 60), ("c", HOUR)):
+        _age(blobs[name], age)
+    real = cache_eviction._drop_rows_of  # noqa: SLF001
+    used = []
 
-    assert cache_eviction.disk_bytes_of(blob) >= SIZE
+    def a_is_used_before_its_chunk_is_looked_at(directory: Path, chunk: list[object]) -> object:
+        if not used:
+            used.append(1)
+            blobs["a"].write_bytes(_body(SIZE, "a"))  # a new modification time
+        return real(directory, chunk)  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(cache_eviction, "_drop_rows_of", a_is_used_before_its_chunk_is_looked_at)
+    monkeypatch.setattr(cache_eviction, "ROWS_PER_REWRITE", 2)
+
+    assert cache_eviction.evict(storage.parent, 200_000) >= 2 * SIZE
+
+    assert _blobs(storage) == {blobs["a"].name}
 
 
 def test_a_directory_whose_metadata_cannot_be_changed_does_not_keep_the_pass_from_the_others(
@@ -1196,10 +1217,6 @@ def test_a_directory_whose_metadata_cannot_be_changed_does_not_keep_the_pass_fro
     monkeypatch.setattr(
         cache_eviction, "_drop_rows", lambda directory, names: False if directory == storage else real(directory, names)
     )
-    # the clock is past the budget at once: a chunk that did nothing is no progress, and the next one is made
-    ticks = itertools.count(1)
-    monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 0.5)
-    monkeypatch.setattr(cache_eviction, "_monotonic", lambda: float(next(ticks)))
     root = storage.parent
 
     assert cache_eviction.evict(root, 300_000) >= 2 * SIZE
@@ -1207,6 +1224,31 @@ def test_a_directory_whose_metadata_cannot_be_changed_does_not_keep_the_pass_fro
     assert len(_blobs(storage)) == 2  # nothing of it could be done
     assert _blobs(other) == set()
     assert cache_eviction._accounts[root].written < 1 << 60  # noqa: SLF001 -- a stuck directory asks for no pass
+
+
+def test_a_chunk_that_removed_nothing_is_a_hold_that_the_budget_and_the_pause_count(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows, handles open: chunk after chunk would rewrite the metadata back to back, past the budget."""
+    storage = _five_old_blobs(source, tmp_path)
+    monkeypatch.setattr(cache_eviction, "ROWS_PER_REWRITE", 2)
+    monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 0.5)
+    ticks = itertools.count(1)
+    monkeypatch.setattr(cache_eviction, "_monotonic", lambda: float(next(ticks)))
+    rewrites: list[int] = []
+    real_drop = cache_eviction._drop_rows  # noqa: SLF001
+    monkeypatch.setattr(
+        cache_eviction,
+        "_drop_rows",
+        lambda directory, names: rewrites.append(len(names)) or real_drop(directory, names),
+    )
+    monkeypatch.setattr(cache_eviction, "_unlink_batch", lambda _directory, _group: 0)
+    root = storage.parent
+
+    assert cache_eviction.evict(root, 10) == 0
+
+    assert rewrites == [2]
+    assert cache_eviction._accounts[root].written < 1 << 60  # noqa: SLF001 -- it did nothing, so it asks for nothing
 
 
 def test_a_pass_lets_go_of_the_lock_for_a_moment_before_each_hold_but_the_first(

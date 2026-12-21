@@ -191,9 +191,9 @@ pass, and each use of it after that downloads it again; the log says so once an 
 cache directory; a pass takes one directory at a time and leaves one that another process is working in to the next
 pass.
 
-What the files take is counted as the disk has it, in whole blocks (the growth that makes a pass due too): 40,000 files
-of 3 kB, each with its date beside it, are 346 MB there and 140 MB by their length. Where the platform does not tell the
-blocks (Windows) the length is counted.
+What the files take is counted as the disk has it, in whole blocks, and never less than their length (the growth that
+makes a pass due too): 40,000 files of 3 kB, each with its date beside it, are 346 MB there and 140 MB by their length.
+Where the platform does not tell the blocks (Windows), or says 0 (some network and FUSE mounts), the length is counted.
 
 A cache directory whose disk is full does not fail a request: the library answers from the source without keeping the
 file, says so once an hour in the log, and tries again after a minute; a process that starts on a full disk first removes what the
