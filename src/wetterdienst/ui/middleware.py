@@ -9,9 +9,10 @@ The request id, the host check, the cap on requests served at once, the request 
   The problem of an error carries it as `instance` and `request_id` (`ui.problems`).
 - **The host check** (`WD_RESTAPI_ALLOWED_HOSTS`, any host by default) refuses a request whose `Host` is not listed
   with a 400 problem of the kind `host-not-allowed`, and a request to the MCP endpoint whose `Origin` names a host
-  that is not listed with `origin-not-allowed`. A page of another site that a DNS name re-pointed at a local server
-  reaches it with its own name in `Host`. `wetterdienst restapi` lists the loopback names for a server it starts on
-  the loopback interface.
+  that is not listed with `origin-not-allowed`. The `Origin` is checked by the route of the endpoint
+  (`OriginChecked`), whatever the spelling of the path that reached it (GH-4927). A page of another site that a DNS
+  name re-pointed at a local server reaches it with its own name in `Host`. `wetterdienst restapi` lists the loopback
+  names for a server it starts on the loopback interface.
 - **The cap** (`WD_RESTAPI_MAX_CONCURRENT`, 20 by default, 0 for none) counts the requests under `/api` being
   served. One past the cap is a 503 problem of the kind `server-busy`, with `Retry-After`, before anything starts.
   A request keeps its slot until its handler is done, not until its answer is sent: see the timeout. So does a
@@ -60,8 +61,9 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from starlette._utils import get_route_path
 from starlette.datastructures import Headers, MutableHeaders
 
 from wetterdienst.settings import RESTAPI_MAX_CONCURRENT, RESTAPI_TIMEOUT, Settings
@@ -91,13 +93,21 @@ log = get_one_line_logger(__name__)
 #: the routes the timeout and the cap hold for: the API, not the index, the probes or the MCP transport
 #: (`/mcp/v1` and its alias `/mcp`); the tools call the API in process, so their requests are held to them
 _TIMED_PREFIX = "/api/"
-#: the MCP endpoint, `/mcp/v1` and its alias `/mcp`, whose `Origin` is checked as well
-_MCP_PATH = "/mcp"
 #: the liveness probe and the readiness probe, which the host check and the cap leave alone
 _PROBE_PATHS = ("/health", "/ready")
 #: the reasons for which the answer of a request is given up (`util.cancellation`): a request that fails after one of
 #: them is told in the log, as one that fails after its response ended ("response-ended") is not
 _GIVEN_UP = ("client-left", "timeout", "cancelled")
+
+
+def route_path(scope: Scope) -> str:
+    """Give the path a request is routed by: the path without the `root_path` the server serves the app under.
+
+    Every comparison of a path in the middleware is made on this one, as the router makes its own: a server that
+    serves the app under a prefix (`uvicorn --root-path /prefix`) puts the prefix in front of `scope["path"]`, and
+    `/prefix/api/values` is the route `/api/values` all the same.
+    """
+    return get_route_path(scope)
 
 
 def request_timeout() -> float | None:
@@ -348,12 +358,13 @@ class RequestContextMiddleware:
         set_request_id(request_id)
         # a probe addresses the server by an address or a service name of its own, and its route reads no setting the
         # request is held to: it is let through
-        serving = _Serving() if scope["path"] not in _PROBE_PATHS else _Serving.unrestricted()
+        path = route_path(scope)
+        serving = _Serving() if path not in _PROBE_PATHS else _Serving.unrestricted()
         if refusal := self._refuse_host(scope, headers, serving.allowed_hosts):
             await refusal(scope, receive, send)
             return
         deprecations = begin_deprecations()
-        counted = scope["path"].startswith(_TIMED_PREFIX)
+        counted = path.startswith(_TIMED_PREFIX)
         cap = serving.max_concurrent if counted else 0
         # a request that waits for rows is a thread that does no work: it is no reason to turn a small one away
         if cap and self.in_flight - self.budget.waiting >= cap:
@@ -470,7 +481,7 @@ class RequestContextMiddleware:
 
     @staticmethod
     def _refuse_host(scope: Scope, headers: Headers, allowed: tuple[str, ...]) -> Response | None:
-        """Answer a request whose `Host` is not allowed, or an MCP request whose `Origin` is not, with a 400."""
+        """Answer a request whose `Host` is not allowed with a 400; the MCP endpoint's `Origin` is `OriginChecked`'s."""
         from wetterdienst.ui.mcp import is_tool_request  # noqa: PLC0415
 
         # a tool's request to the REST app is made in process, with a Host of its own, and no client can mark one
@@ -479,12 +490,39 @@ class RequestContextMiddleware:
         host = host_of_header(headers.get("host"))
         if not is_allowed(host, allowed):
             return problem_response(scope, 400, host_detail(host), ProblemKind.HOST_NOT_ALLOWED)
-        path = scope["path"]
-        origin = headers.get("origin")
-        on_mcp = path == _MCP_PATH or path.startswith(f"{_MCP_PATH}/")
-        if origin is not None and on_mcp and not is_allowed(host_of_origin(origin), allowed):
-            return problem_response(scope, 400, origin_detail(), ProblemKind.ORIGIN_NOT_ALLOWED)
         return None
+
+
+class OriginChecked:
+    """The endpoint of a route of the MCP transport, which refuses a request whose `Origin` is not allowed (GH-4927).
+
+    The check is the route's own and not a comparison of the path in front of the router: a request reaches the
+    transport only through a route, so no spelling of the path that the router takes for the route's gets there
+    unchecked (`/mcp%0A` before Starlette 1.11.1, whose patterns ended in `$`; a path under a `root_path`; whatever a
+    later release of the router lets through), and none that it does not take is a request to the transport at all.
+    A request without an `Origin` is no page of another site and passes, as one whose `Origin` names an allowed host.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        """Wrap `app`, the endpoint of the route."""
+        # `Any`: the endpoint is the `AnnounceSessionId` of the transport, whose `session_manager` is read through this
+        self.app: Any = app
+
+    @property
+    def session_manager(self) -> Any:  # noqa: ANN401
+        """The session manager of the endpoint of the transport, which the app's lifespan starts and a test reads."""
+        return self.app.session_manager
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Serve the request, or answer it with a 400 problem of the kind `origin-not-allowed`."""
+        if scope["type"] == "http":
+            origin = Headers(scope=scope).get("origin")
+            allowed = _Serving().allowed_hosts
+            if origin is not None and allowed and not is_allowed(host_of_origin(origin), allowed):
+                response = problem_response(scope, 400, origin_detail(), ProblemKind.ORIGIN_NOT_ALLOWED)
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
 
 
 def _add_headers(message: Message, request_id: str, deprecation: dict[str, str]) -> None:

@@ -2369,7 +2369,10 @@ The REST API and the MCP endpoint answer to every `Host` by default, which is wh
 public name wants. `WD_RESTAPI_ALLOWED_HOSTS` (`restapi_allowed_hosts`) is a comma-separated list of the names the
 server answers to; a request with another `Host` is a 400 problem of the kind `host-not-allowed`, and so is a
 request to the MCP endpoint (`/mcp/v1`, `/mcp`) with an `Origin` that names a host that is not listed
-(`origin-not-allowed`; a request without an `Origin`, as a client of an agent makes it, is not checked).
+(`origin-not-allowed`; a request without an `Origin`, as a client of an agent makes it, is not checked). The check
+is the endpoint's own, made after the router has taken the request for it, so it holds for every way of writing the
+path that reaches the endpoint (a path under a `--root-path` prefix, percent-encoded letters and slashes, and what an
+older Starlette matched as `/mcp`, such as `/mcp%0A`) and for no other, which is no request to the endpoint.
 
 ```bash
 WD_RESTAPI_ALLOWED_HOSTS=weather.example.org,*.internal.example.org wetterdienst restapi --listen 0.0.0.0:7890

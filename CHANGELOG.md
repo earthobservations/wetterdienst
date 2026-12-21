@@ -63,6 +63,15 @@ Types of changes:
   budget count what its thread still holds. A retry of a download is not begun for a request
   whose client has left (GH-4936)
 
+### Security
+
+- The check of the `Origin` of a request to the MCP endpoint (`WD_RESTAPI_ALLOWED_HOSTS`) is now
+  made by the routes of the endpoint themselves and not by comparing the path with `/mcp`, so no
+  spelling of the path that the router takes for them skips it (`/mcp%0A` reached the endpoint
+  unchecked on a Starlette before 1.11.1, and so did any path under a `--root-path` prefix). The
+  cap, the timeout and the probes now go by the path the router matches as well, so a server
+  served under a `--root-path` prefix counts its `/api` requests (GH-4927)
+
 ## [0.206.0] - 2026-12-21
 
 ### Added
