@@ -1356,8 +1356,10 @@ def version() -> VersionAnswer:
 
     `limits` are the limits of this instance, as a request meets them (`WD_RESTAPI_*`): `max_stations`
     and `max_rows` for an answer sent as one body, `max_stream_rows` for one streamed as `ndjson` or
-    `csv`, `max_groups` for the groups of `statistics`, and the `timeout` in seconds. A request that passes one is a
-    400 problem of the kind `limit-exceeded`, the timeout a 504; 0 means the instance sets none.
+    `csv`, `max_groups` for the groups of `statistics`, and the `timeout` in seconds. A request that passes one of
+    these is a 400 problem of the kind `limit-exceeded`, the timeout a 504. `max_rows_in_flight` (the rows all the
+    answers being built hold together) and `max_concurrent` (the requests worked on at once) are the server's, not a
+    request's: past them a request waits, then is a 503 `server-busy`. 0 means the instance sets none.
     """
     settings = Settings()
     return VersionAnswer(
