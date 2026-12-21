@@ -12,8 +12,9 @@ hold in all, however many requests there are: a request that would pass it waits
   request holds at its peak, the estimate
   of `ui.limits` (an upper bound, made before anything is downloaded): all the rows of an answer of one body, the rows
   of the largest station where the answer is read or streamed one station at a time (`statistics`, a stream), and where
-  a `first` or a `filter` chooses rows, those of the largest station and the rows it keeps. A route that holds little
-  (`providers`, `glossary`, a streamed listing) reserves nothing, and neither does an answer of at most
+  a `first` or a `filter` chooses rows, those of the largest station and the most rows it may keep (`first` rows a
+  series where that is exact, else up to the limit of one body). A route that holds little (`providers`,
+  `glossary`, a streamed listing) reserves nothing, and neither does an answer of at most
   `UNCOUNTED_ROWS`: a small request is never queued, and what is not counted is bounded by the cap.
 - **The reservation is the request's, and ends with it.** The middleware (`ui.middleware`) gives each request a
   `RowTicket` in a context variable, as it gives it a `Cancellation`, and takes the rows back when the task of the
@@ -57,7 +58,7 @@ if TYPE_CHECKING:
 
 log = get_one_line_logger(__name__)
 
-#: the rows an answer may have and not be counted: about 12 MB while it is built, and bounded by the cap
+#: the rows an answer may have and not be counted: about 10 MB while it is built, and bounded by the cap
 UNCOUNTED_ROWS = 10_000
 #: the share of the request timeout a request may wait for the rows of others, counted from the start of the request;
 #: the rest is for the work it waited to do

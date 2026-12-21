@@ -2317,7 +2317,9 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
 - **What a request holds** is counted from the estimate of its rows (see [Limits](#limits)), before anything is
   downloaded: all the rows of an answer sent as one body (`values` as `json`, `geojson` or `compact`, the MCP tools,
   `interpolate`, `summarize`), the rows of the largest station of a request read one station at a time (a stream,
-  `statistics`), and, where a `first` or a `filter` chooses rows, those of the largest station and the rows it keeps.
+  `statistics`), and, where a `first` or a `filter` chooses rows, those of the largest station and the most rows it may keep (`first` rows a series where `sort` is absent or names
+  `timestamp`, else up to `rows`, so `sort=-value&first=1` over many long records holds more than it returns; add
+  `timestamp` to the `sort`, or a `max_rows`, to hold less).
   A listing of `stations` as one body is counted by twice its rows. `providers`, `coverage` and the other routes hold
   little and are not counted, nor is a streamed listing, nor an answer of up to
   10,000 rows (a tenth of the budget where that is less than 100,000), which a server holds in the dozens.
