@@ -36,6 +36,7 @@ daily value is there from the late morning on) and their monthly archives once a
 The `recent` archive of a station that has closed stays as it was in its last year and can hold days that its last
 `historical` archive lacks (the rain gauge 52312: 2021-07-01 to 2021-09-30; 44625: 2025-01-07 to 09), so a window
 after the last `historical` archive of a station reads `recent` too.
+Two stations start in their list after their first value: the rain gauge 25823 (list 2026-08-01, first row 2026-07-31, which a window of that day alone does not find) and 46314 (list 2026-01-12, a one-day archive of 2023-08-01, which no window reaches), as the core takes the date of the list for the start of the station.
 The `historical` archives of the automatic stations for 2025 were written on 2026-01-02, those of the 10-minute wind
 stations on 2026-04-23: if that repeats, the 10-minute wind of a year is in no release from the turn of the year until
 the archive is written (`recent` begins again on 1 January), and a window of that time returns no rows for it.
