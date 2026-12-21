@@ -85,7 +85,7 @@ rows, were 16 GB of rows asked for at once, and a dozen of them took about 3.4 G
 **What the defaults need: a backend of about 2.5 GB.** The budget serves an answer larger than itself alone and the
 others in turn, so large answers do not add up, but the process keeps part of what each of them gave back. Measured
 with the answer of one station (446,824 rows, 434 MB while it is built, 1.05 GB of the process): four of them at once
-peaked at 1.4 GB, twelve at once at **2.2 GB** (all answered, one after the other, in 13 s). Twelve answers of 89,000
+peaked at 1.4 GB, twelve at once at **2.3 GB** (all answered, one after the other, in 13 s). Twelve answers of 89,000
 rows at once, with small requests sent meanwhile, peaked at 1.0 GB, twenty-four at 1.2 GB. A host that cannot give the
 backend 2.5 GB sets the limits lower, as below. An answer larger than the budget is served alone, when nothing else
 holds rows, not refused: the limit of its rows is `WD_RESTAPI_MAX_ROWS`; the budget is as large as one answer may be, so
@@ -111,7 +111,7 @@ of two visitors opening the Forecast at once, so one of them can meet a 503 `ser
 To size another host, take the memory the backend may have, subtract the server itself (about 0.5 GB with the lists of
 stations in its cache) and the requests at work, `restapi_max_concurrent` times about 35 MB, and take three quarters of
 the rest as rows at 1 KB: a quarter is for the memory that the allocator keeps after large answers (measured on a Mac:
-half of the peak stayed in the process, and a following round of the same load reused it, the memory did not grow; the
+half to four fifths of the peak stayed in the process, and a following round of the same load reused it, the memory did not grow; the
 answers' own Python objects were all freed, so it is not held by a reference). That is `restapi_max_rows_in_flight`,
 and `restapi_max_rows` a quarter of it or less, so that four large answers can be built together. For the 1 GB of a
 host of 2 GB and a cap of 8 (0.28 GB) that is 165,000 rows in flight and 40,000 of one answer, for 4 GB and the default

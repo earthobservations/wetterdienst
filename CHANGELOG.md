@@ -22,7 +22,7 @@ Types of changes:
   500,000 rows by default, 0 for none): the answers that `values`, `statistics`, `interpolate`
   and `summarize` (and the MCP tools) are building hold at most this many rows together, over
   every request, where only the cap on requests and the limit of one answer held before, which
-  together allowed a dozen answers at their largest at once (about 3.4 GB; now 2.2 GB, built one
+  together allowed a dozen answers at their largest at once (about 3.4 GB; now 2.3 GB, built one
   after the other). A request that would pass it waits for the others to be sent, and one that
   waits half of its timeout is a 503 `server-busy` with `Retry-After`, as one past the cap is;
   one larger than the whole budget is served alone. An answer of up to 10,000 rows, a streamed
@@ -35,9 +35,11 @@ Types of changes:
 
 - The default of `WD_RESTAPI_MAX_CONCURRENT`, the requests the REST API and the MCP tools work
   on at once, is 20, not 32: a request at work holds the file it reads (about 35 MB for a long
-  station), so 32 of them took 1.1 GB over an idle server, and with 32 no request could wait for the rows budget. A
-  21st request at once is a 503 `server-busy`. `WD_RESTAPI_MAX_CONCURRENT=32` sets the old value
-  back (GH-4899)
+  station), so 32 of them took 1.1 GB over an idle server, and with 32 no request could wait for
+  the rows budget. A 21st request at once is a 503 `server-busy`. With a cap of 32 or more no
+  request waits for the budget: a large one that does not fit is a 503 at once, so a host that
+  sets 32 or more also raises the budget or sets `WD_RESTAPI_MAX_ROWS_IN_FLIGHT=0` for the old
+  behaviour (GH-4899)
 
 ## [0.206.0] - 2026-12-21
 

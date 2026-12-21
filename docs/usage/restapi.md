@@ -2309,7 +2309,7 @@ The limits above bound one request, and the cap the requests, but not what they 
 answer in memory, **about 1 KB a row** for `json`, `geojson`, `ndjson` and the answers of `interpolate` and `summarize`
 (five times the 200 bytes of a row of the JSON body) and a quarter of that for `csv`, so the largest answer of the
 default limit, 500,000 rows, takes about 0.5 GB while it is built. Twelve of them at once, which took 3.4 GB before the
-budget (a 4 GB host's memory), now peak at **2.2 GB**: they are built one after the other, and the process keeps part
+budget (a 4 GB host's memory), now peak at **2.3 GB**: they are built one after the other, and the process keeps part
 of what each gave back. The server keeps a **budget of rows in flight**, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT`
 (`restapi_max_rows_in_flight`), 500,000 by default (as many as one answer may have: the largest answer fits an idle
 server and holds it alone), `0` for none: the rows the answers being built hold, over every request.
@@ -2320,9 +2320,9 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   `statistics`), and, where a `first` or a `filter` chooses rows, those of the largest station and the rows it keeps.
   A listing of `stations` as one body is counted by twice its rows. `providers`, `coverage` and the other routes hold
   little and are not counted, nor is a streamed listing, nor an answer of up to
-  10,000 rows, which a server holds in the dozens.
+  10,000 rows (a tenth of the budget where that is less than 100,000), which a server holds in the dozens.
 - **A request that does not fit waits its turn**: the rows of the answers ahead of it are sent first, in the order
-  they came. It waits at most half of the [timeout](#timeout), counted from the start of the request, and then is
+  they came. It waits at most half of the [timeout](#timeout) (30 seconds where the timeout is 0), counted from the start of the request, and then is
   answered with the 503 problem of `server-busy` and `Retry-After` that the cap gives, with nothing downloaded. A
   request of more rows than the whole budget is served alone, when nothing else holds rows, not refused: the limit of
   its rows is `rows`. The wait ends when the client goes away or the request times out.

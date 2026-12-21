@@ -55,7 +55,7 @@ RESTAPI_MAX_STATIONS = 100
 #: such an answer holds about 1 KB a row of json or ndjson (a quarter of that for csv), five times the 200 bytes of its
 #: body: 500,000 rows are a body of about 100 MB and 0.5 GB for one request (89.6 MB and 434 MB over an idle server
 #: for 446,824 rows), and 12 such answers at once, served one after the other by the rows budget below, peaked at
-#: 2.2 GB of the process because the allocator keeps what the answers before gave back. A host with less than about
+#: 2.3 GB of the process because the allocator keeps what the answers before gave back. A host with less than about
 #: 2.5 GB for the backend sets it lower (`docs/web-app/run-your-own.md`). A century of daily readings is
 #: 36,500 rows a parameter
 RESTAPI_MAX_ROWS = 500_000
@@ -65,8 +65,8 @@ RESTAPI_MAX_STREAM_ROWS = 10_000_000
 #: waits for the others to be sent (`ui.row_budget`), and one of more rows than the whole budget is served alone. As
 #: many as one answer may have (`RESTAPI_MAX_ROWS`), so that the largest answer fits an idle server and then holds it
 #: alone; measured, a budget of 400,000 and one of 500,000 gave the same peaks. At about 1 KB a row that is 0.5 GB at
-#: the peak, and the allocator keeps about half of the peak after large answers (not a leak: the measured memory stops
-#: growing). Size it as the docs say (`docs/web-app/run-your-own.md`). 0 for none
+#: the peak, and the allocator keeps half to four fifths of the peak after large answers, by the load (not a leak:
+#: the measured memory stops growing). Size it as the docs say (`docs/web-app/run-your-own.md`). 0 for none
 RESTAPI_MAX_ROWS_IN_FLIGHT = 500_000
 #: the groups of the answer of `statistics`, which is built and sent as one body and held as the stations are read:
 #: measured: 50,000 groups take 13 to 30 MB, by the aggregates asked for

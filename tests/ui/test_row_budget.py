@@ -773,8 +773,8 @@ def test_the_row_limit_of_a_body_holds_what_a_filter_keeps(monkeypatch: pytest.M
     assert rows == 130_000
 
 
-def test_a_cap_of_zero_is_no_bound_on_the_requests_that_wait() -> None:
-    """`max_concurrent` 0 is no cap, so as many requests wait as there are."""
+def test_a_cap_of_zero_lets_the_requests_wait_as_far_as_the_pool_has_room() -> None:
+    """`max_concurrent` 0 is no cap: up to the 32 requests the pool has room for wait, three here."""
     budget = RowBudget()
     holder = _ticket(budget)
     holder.reserve(_BIG, _limits())
@@ -788,6 +788,21 @@ def test_a_cap_of_zero_is_no_bound_on_the_requests_that_wait() -> None:
         thread.join(_HANG)
         ticket.release()
     assert (budget.held, budget.waiting) == (0, 0)
+
+
+def test_a_server_without_a_timeout_makes_a_request_wait_a_fixed_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`WD_RESTAPI_TIMEOUT=0` has no half to wait: the wait is `WAIT_WITHOUT_TIMEOUT`, then a 503."""
+    monkeypatch.setattr(row_budget, "WAIT_WITHOUT_TIMEOUT", 0.3)
+    budget = RowBudget()
+    holder, waiter = _ticket(budget), _ticket(budget)
+    holder.reserve(_BIG, _limits())
+    started = time.monotonic()
+    thread, outcome = _in_thread(lambda: waiter.reserve(_BIG, _limits(timeout=0.0)))
+    thread.join(_HANG)
+
+    assert isinstance(outcome[0], ProblemError)
+    assert 0.25 <= time.monotonic() - started < 5
+    holder.release()
 
 
 # --- the limit checks reserve ------------------------------------------------------------------------------------
