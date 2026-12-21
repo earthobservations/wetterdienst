@@ -18,7 +18,7 @@ function copyCode() {
 </script>
 
 <template>
-  <div ref="root" class="group relative">
+  <div ref="root" class="group relative isolate">
     <UButton
       :icon="copied ? appConfig.ui.icons.copyCheck : appConfig.ui.icons.copy"
       color="neutral"
