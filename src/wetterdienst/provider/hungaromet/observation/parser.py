@@ -69,25 +69,16 @@ def _text(content: bytes) -> bytes:
     return content
 
 
-def _table(content: bytes, *, wanted: Sequence[str] | None = None) -> pl.DataFrame:
-    """Read the table of a file, which begins at the line that begins with ``StationNumber``, every cell as text.
+def _table(content: bytes) -> pl.DataFrame:
+    """Read a station list, which begins at the line that begins with ``StationNumber``, every cell as text.
 
-    The data files have four lines of meta information (``##Meta``, ``#StationNumber...``, ``#13711;...``,
-    ``##Meta END``) and an empty line before the header, which the station lists do not have. The names of the columns
-    are padded with spaces in the files, and so are the cells: both are stripped. Only the ``wanted`` columns are
-    read (all where None), since an archive of the 10-minute record of a station unpacks to 370 MB.
+    The names of the columns are padded with spaces in the files, and so are the cells: both are stripped.
     """
     marker = b"StationNumber"
     start = 0 if content.startswith(marker) else content.find(b"\n" + marker) + 1
     if start <= 0 and not content.startswith(marker):
         return pl.DataFrame()
-    # nothing of the file is copied (it unpacks to 370 MB for 24 years of 10 minutes): the header is cut out of the
-    # bytes, and the lines before it are skipped by the reader
-    header = content[start : content.find(b"\n", start)].decode("utf-8", errors="replace").rstrip("\r").split(";")
-    by_name = {name.strip(): name for name in header}
-    columns = None if wanted is None else [by_name[name] for name in wanted if name in by_name]
-    if columns is not None and not columns:
-        return pl.DataFrame()
+    # the lines before the header are skipped by the reader
     frame = pl.read_csv(
         content,
         skip_lines=content.count(b"\n", 0, start),
@@ -95,7 +86,6 @@ def _table(content: bytes, *, wanted: Sequence[str] | None = None) -> pl.DataFra
         infer_schema=False,
         truncate_ragged_lines=True,
         quote_char=None,
-        columns=columns,
         encoding="utf8-lossy",
     )
     return frame.rename(lambda column: column.strip()).with_columns(pl.all().str.strip_chars())
@@ -194,7 +184,11 @@ def _blocks_of(archive: bytes) -> Iterator[bytes]:
                         msg = "the CSV of the archive is larger than any file of the repository"
                         raise UnreadableArchiveError(msg)
                     buffer += chunk
-                    if len(buffer) >= _BLOCK_BYTES and (cut := buffer.rfind(b"\n") + 1):
+                    if len(buffer) >= _BLOCK_BYTES:
+                        if not (cut := buffer.rfind(b"\n") + 1):
+                            # no line of the repository comes near a block: this is no CSV of it
+                            msg = "the CSV of the archive has no line end in a block of its bytes"
+                            raise UnreadableArchiveError(msg)
                         yield bytes(buffer[:cut])
                         del buffer[:cut]
                 if buffer:
@@ -305,7 +299,8 @@ def parse_values(
         columns: the parameters (as the source names them) to read; one that the file lacks is left out.
         resolution: ``10_minutes``, ``hourly``, ``daily`` or ``monthly``, which says how the ``Time`` is written
             (``YYYYMMDDHHmm``, ``YYYYMMDD`` or ``YYYYMM``). It is UTC for the first two and a date for the others.
-        start: the first stamp to keep, with a margin of a day (month) the core cuts exactly, or None for all.
+        start: the first stamp to keep (the caller widens the window by what the plausibility checks look back), or
+            None for all.
         end: the last stamp to keep, or None for all.
         snow_depth_codes: the parameters whose negative codes ``-1``, ``-2`` and ``-3`` are no value (the snow depth
             of the rain stations).

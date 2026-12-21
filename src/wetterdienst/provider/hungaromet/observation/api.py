@@ -237,6 +237,16 @@ def _utc_now() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
 
 
+def _widen(moment: dt.datetime | None, by: dt.timedelta) -> dt.datetime | None:
+    """Move a bound of the window by the margin; one that would pass the calendar (year 9999) is no bound."""
+    if moment is None:
+        return None
+    try:
+        return moment + by
+    except OverflowError:
+        return None
+
+
 class HungaroMetObservationValues(TimeseriesValues):
     """Values class for the HungaroMet observation network."""
 
@@ -361,8 +371,7 @@ class HungaroMetObservationValues(TimeseriesValues):
         settings = cast("Settings", self._sr.request.settings)
         resolution = dataset.resolution.name
         margin = _WINDOW_MARGIN[resolution]
-        start = self._sr.start - margin if self._sr.start else None
-        end = self._sr.end + margin if self._sr.end else None
+        start, end = _widen(self._sr.start, -margin), _widen(self._sr.end, margin)
         # the snow depth of the rain stations has codes for "no depth" beside the depth
         codes = [parameter.name_original for parameter in dataset.parameters if parameter.name == "snow_depth"]
         frames = []
