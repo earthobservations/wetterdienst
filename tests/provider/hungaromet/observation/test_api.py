@@ -276,6 +276,25 @@ def test_ten_minute_values_of_two_releases_are_one_series_where_they_overlap() -
     ]
 
 
+@pytest.mark.parametrize(
+    ("start", "end", "periods"),
+    [
+        # `recent` ends with yesterday: a window of today is in `now` alone
+        ("2026-12-21", "2026-12-21T11:00", {Period.NOW}),
+        ("2026-12-20T23:00", "2026-12-21T11:00", {Period.RECENT, Period.NOW}),
+        # a window in the future reaches no release
+        ("2030-01-01", "2030-01-02", set()),
+    ],
+)
+def test_a_window_of_today_is_in_the_now_release_and_one_of_the_future_in_none(
+    monkeypatch: pytest.MonkeyPatch, start: str, end: str, periods: set[Period]
+) -> None:
+    """The year-long archive of `recent` is not downloaded for a window that begins after its last day."""
+    monkeypatch.setattr(api, "_utc_now", lambda: dt.datetime(2026, 12, 21, 12, tzinfo=UTC))
+
+    assert _request([("10_minutes", "data")], start, end).periods == periods
+
+
 def test_the_periods_of_a_window_are_read_oldest_first(served: list[str]) -> None:
     """`recent` before `now`, so that where they share a stamp the older release's row is the one the core keeps."""
     _values([("10_minutes", "data", "temperature_air")], "2026-12-20 23:00", "2026-12-21 00:30", "13711")
@@ -558,34 +577,48 @@ def test_an_archive_that_is_gone_is_told_and_its_listing_is_dropped(
     assert "the file was gone" in skipped["message"]
 
 
-def test_a_body_that_is_no_archive_is_told_and_is_no_station_without_values(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    ("body", "told"),
+    [
+        (b"<html>busy</html>", "an error page"),
+        (b"", "an error page or an empty body"),
+        (b"not a zip", "would not parse"),
+    ],
+    ids=["page", "empty", "text"],
+)
+def test_a_body_that_is_no_archive_is_told_and_not_kept(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, body: bytes, told: str
 ) -> None:
-    """An error page answered with a 200 is left out with a `file-skipped` warning, not read as no data."""
+    """An error page or an empty body answered with a 200 is told as `file-skipped` and dropped from the cache."""
     request = _request([("daily", "data", "temperature_air_mean")], "2026-12-01", "2026-12-05")
 
     served = api.download_file
+    dropped: list[str] = []
 
     def page(**kwargs: object) -> object:
         if "/meta/" in str(kwargs["url"]):
             return served(**kwargs)
-        return File(url=str(kwargs["url"]), content=io.BytesIO(b"<html>busy</html>"), status=200)
+        return File(url=str(kwargs["url"]), content=io.BytesIO(body), status=200)
 
     monkeypatch.setattr(api, "download_file", page)
+    monkeypatch.setattr(api, "drop_cached_file", lambda url, *_args, **_kwargs: dropped.append(url))
     begin_response()
 
     with caplog.at_level(logging.WARNING, logger=api.__name__):
         df = request.filter_by_station_id("13711").values().all().df
 
     assert df.is_empty()
-    assert any("no readable zip archive" in record.getMessage() for record in caplog.records)
+    assert any("is left out" in record.getMessage() for record in caplog.records)
+    assert dropped == [f"{fixtures.BASE}/daily/recent/HABP_1D_13711_akt.zip"]
     (skipped,) = [warning for warning in recorded_warnings() if warning["code"] == "file-skipped"]
-    assert "error page" in skipped["message"]
+    assert told in skipped["message"]
+    assert "Try again later" in skipped["message"] or told == "would not parse"
 
 
-def test_a_station_list_that_is_a_page_is_an_outage(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A 200 that holds no list is not a network without stations (the archives are listed)."""
+def test_a_station_list_that_is_a_page_is_an_outage_and_not_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 200 that holds no list is not a network without stations (the archives are listed), nor kept for 12 hours."""
     served = api.download_file
+    dropped: list[str] = []
 
     def page(**kwargs: object) -> object:
         if "/meta/" in str(kwargs["url"]):
@@ -593,12 +626,37 @@ def test_a_station_list_that_is_a_page_is_an_outage(monkeypatch: pytest.MonkeyPa
         return served(**kwargs)
 
     monkeypatch.setattr(api, "download_file", page)
+    monkeypatch.setattr(api, "drop_cached_file", lambda url, *_args, **_kwargs: dropped.append(url))
 
     with pytest.raises(DownloadError, match=r"station_meta_auto\.csv holds no station"):
         _request([("daily", "data")], "2026-12-01", "2026-12-05").all()
 
+    assert dropped == [f"{fixtures.BASE}/meta/station_meta_auto.csv"]
 
-def test_an_empty_directory_of_one_period_is_told(monkeypatch: pytest.MonkeyPatch) -> None:
+
+def test_an_empty_directory_of_one_period_is_told_at_the_lookup_of_the_stations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the historical directory empty, 56300 (which only that one lists) is missing, and the answer says so."""
+    listed = api.list_remote_files_fsspec
+
+    def listing(url: str, *args: object, **kwargs: object) -> list[str]:
+        return [] if "/historical/" in url else listed(url, *args, **kwargs)
+
+    monkeypatch.setattr(api, "list_remote_files_fsspec", listing)
+    begin_response()
+
+    stations = _request([("daily", "data", "temperature_air_mean")], "2010-01-01", "2026-12-05").all().df
+
+    assert "56300" not in stations.get_column("station_id").to_list()
+    (skipped,) = [warning for warning in recorded_warnings() if warning["code"] == "file-skipped"]
+    assert "`daily/historical/`" in skipped["message"]
+    assert "may be partial" in skipped["message"]
+
+
+def test_an_empty_directory_of_one_period_is_told_for_the_station_that_reads_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """With the historical directory empty and the recent one listed, a long window is cut short and says so."""
     listed = api.list_remote_files_fsspec
 
@@ -611,8 +669,8 @@ def test_an_empty_directory_of_one_period_is_told(monkeypatch: pytest.MonkeyPatc
     df = _values([("daily", "data", "temperature_air_mean")], "2015-01-01", "2026-12-05", "13711")
 
     assert not df.is_empty()
-    (skipped,) = [warning for warning in recorded_warnings() if warning["code"] == "file-skipped"]
-    assert "directory was found empty" in skipped["message"]
+    skipped = [warning for warning in recorded_warnings() if warning["code"] == "file-skipped"]
+    assert any("directory was found empty" in warning["message"] for warning in skipped)
 
 
 def test_a_file_that_is_no_zip_is_unreadable() -> None:
