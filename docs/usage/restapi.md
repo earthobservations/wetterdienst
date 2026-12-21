@@ -87,7 +87,7 @@ What the endpoints share about which stations a request names:
   parameters have no region (the forecast networks of DWD, `smhi/observation`, `imgw`, ...; the list is in
   [the Python API](filter-by-region)) it is a 400 that says so. Neither is an empty result. The exception is a list
   of stations that is empty: it has no region to refuse, and the result is empty. Where the lookup skipped a
-  directory of DWD's server (`file-skipped`) that may hold the region, a region that is not found, a list without
+  directory of the provider's server (`file-skipped`) that may hold the region, a region that is not found, a list without
   stations and a list without regions are a 502 that names the directory, as a station of `interpolate` is, and not
   the 400 or the empty result. A box, a distance, `all` and a name do not refuse in that case: they answer the
   stations the lookup found, an empty or partial answer with the lookup's `file-skipped`, which is what those
@@ -281,8 +281,8 @@ what the answer is missing:
   "Which files count" below). It is not when the data was fetched (that is `retrieved_at`) and it is `null` where
   there is none to give: never `retrieved_at` in its place. What the date is depends on what the source states:
 
-  - **A file the source dates** (the observations of DWD and its derived, phenology, POI and road networks, CHMI, IMGW,
-    IPMA, MeteoSwiss, NOAA GHCN and the SYNOP of Météo-France): when the source last wrote the file or files the answer
+  - **A file the source dates** (the observations of DWD and its derived, phenology, POI and road networks, CHMI,
+    HungaroMet, IMGW, IPMA, MeteoSwiss, NOAA GHCN and the SYNOP of Météo-France): when the source last wrote the file or files the answer
     was built from, the `Last-Modified` of their download. A file written daily is dated daily, whether or not a value
     in it changed, so the date says how current the copy is and not that the readings in it are new. A response whose
     `Last-Modified` is not earlier than its own `Date` (a server that sends the time of the request), is not a date, or
@@ -681,8 +681,8 @@ what the answer is missing:
   point as candidates and fall back to the next one, and tell the stations they read whose file was let go in one
   `source-data-left-out` warning (above). The provider logs each file it lets go at level `WARNING` as before. In Python the warning is a log line at that level too.
 
-  A file of `dwd/observation` or `dwd/derived` that the file index listed and the server answers with a 404 is told as
-  withdrawn, and the listing of its directory is dropped from the listing cache (kept for 12 hours otherwise; a year
+  A file of `dwd/observation`, `dwd/derived` or `hungaromet/observation` that the listing named and the server answers with
+  a 404 is told as withdrawn, and the listing of its directory is dropped from the listing cache (kept for 12 hours otherwise; a year
   directory of the 1 and 5 minute precipitation too), so that the retry the message advises lists the directory afresh
   and finds the file under the name DWD gave it at its annual rollover (#3892). It is dropped once for each directory
   in a request, so files that stay a 404 cost one more listing of it for the request, not one for each file.
@@ -693,7 +693,7 @@ what the answer is missing:
   with no forecast of the station,
   which a retry does not change.
 
-  `dwd/observation` and `dwd/derived` tell it too, for a directory of DWD's server that is missing (a 404) or empty
+  `dwd/observation`, `dwd/derived` and `hungaromet/observation` tell it too, for a directory of the provider's server that is missing (a 404) or empty
   (an index page with no link) while the stations were looked up, which `stations`, `values` and `history` all do
   first: the lookup goes on without it and the answer is partial, a 200 and not an error (#3819). So does a
   `dwd/observation` directory that lists files and no description of its stations (for the extreme wind, none of its

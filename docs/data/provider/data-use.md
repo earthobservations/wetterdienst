@@ -30,8 +30,8 @@ What the requests of the library do, whichever provider they go to:
   add a loop of their own: AEMET and KNMI ask up to three times in all, waiting 2 seconds to start with and 15 at most. AEMET retries a
   `429` (and any status but `400`, `401`, `403` and `404`); KNMI's EDR API is asked once for a `404` (no data, a request of
   its quota) and retries a reset or a `5xx`, not a `400`, `401`, `403`, `404`, `413`, `422` or `429`.
-- **It fetches ahead for five networks**, `dwd/observation`, `dwd/derived`, `chmi`, `imgw/meteorology` and `smhi`
-  (of four providers), where one station is one set of files: while it parses one station it downloads the files of the
+- **It fetches ahead for six networks**, `dwd/observation`, `dwd/derived`, `chmi`, `hungaromet`, `imgw/meteorology` and
+  `smhi` (of five providers), where one station is one set of files: while it parses one station it downloads the files of the
   next four (`fetch_ahead`, at most eight, and no more than eight connections to one host for all the reads of a
   process). 0 switches it off; `interpolate` and `summarize` do not fetch ahead. A 429 met ahead ends the walk with the
   `ProviderRateLimitError` at the next station at the latest, and is not asked again.
@@ -91,6 +91,7 @@ cache.
   - no expiry for a period that no longer changes (the days before today of LHMT, the years before last of
     Météo-France's observations, the years before this one of its synop), five minutes for the current one;
   - not kept at all: the values of WSV and the station lookups of EA (its readings are kept five minutes);
+  - one week for the historical archives of HungaroMet, one hour for its `recent` ones and five minutes for its `now` ones;
   - catalogues (station lists, file indexes, metadata) are kept twelve hours, a few listings a minute or an hour.
 - **What goes.** An entry past its lifetime is read again, and removed from the disk by the first download of a
   process that uses the directory, except those with no expiry, which stay until you delete the directory.

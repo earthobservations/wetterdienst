@@ -118,7 +118,7 @@ The usual reasons:
   estimate does not use. It is one warning, whatever the number of stations or causes, and an estimate tells none of
   `file-skipped`, `other-window-left-out` and `window-not-closed` of a station.
 - **A station of `interpolate` or `summarize` is a 502, not a 404.** `No station found for ...` with a
-  directory named says that the lookup of the stations went without that directory of DWD's server (empty, missing, or
+  directory named says that the lookup of the stations went without that directory of the provider's server (empty, missing, or
   with no description), so a station that only it lists is not found: the station may well exist. Try again later. A
   404 for the same station means every directory was listed and none has it, or the directory that was skipped lists
   files and names the stations of its files, and this is not one.

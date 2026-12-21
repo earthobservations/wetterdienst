@@ -424,7 +424,7 @@ Baden-Württemberg, Bayern, ...`. Where some stations of the network have no reg
 region that has no station in the window. A list of stations that is empty is the exception: it has no region to
 refuse, and the result is empty, as for every other selection.
 
-Where the lookup of the stations went without a listing of the provider (`dwd/observation` and `dwd/derived` skip a
+Where the lookup of the stations went without a listing of the provider (`dwd/observation`, `dwd/derived` and `hungaromet/observation` skip a
 directory that came back empty or missing, with a `file-skipped` warning), a region that is found is answered, and a
 region that is not found, or a list that came back empty or without any region, may be one the skipped directory
 holds: it is a `RegionListingIncompleteError`, an `UpstreamError` (a 502 over REST, as for a station asked for by id)
