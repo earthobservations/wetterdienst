@@ -27,9 +27,10 @@ let glossaryAsked: Promise<readonly GlossaryEntry[]> | null = null
 
 /**
  * How many coverages and station lists the catalogue asks for at once (GH-4938). A query that names several networks, or a network with
- * many datasets, asked for all of them together, and the lists are the large reads (`all`, thousands of stations): with the server's cap on
- * a client's requests under way (12) and the backend's own (20, for everyone), more than a few at once are refused with a 429 or a 503 where
- * they would have been served a moment later. The limit is module-level, like what is asked for, so it holds across callers.
+ * many datasets, asked for all of them together, and the lists are the large reads (`all`, thousands of stations). The lists count against
+ * the server's cap on a client's requests under way (12) and, with the coverages, take places of the backend's own (20, for everyone), so
+ * more than a few at once are refused with a 429 (the lists) or a 503 where they would have been served a moment later. The limit is
+ * module-level, like what is asked for, so it holds across callers.
  */
 export const CATALOG_REQUESTS_AT_ONCE = 4
 const catalogRequests = createLimiter(CATALOG_REQUESTS_AT_ONCE)
