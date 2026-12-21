@@ -102,6 +102,12 @@ seven served and the others a 503 `server-busy` at the cap of 8, and `/health` s
 of more rows is a 400 `limit-exceeded` that says what to narrow; `format=ndjson` and `csv` still stream (a stream
 holds its largest station: one of 446,824 rows is served alone and takes about 0.4 GB).
 
+These values cost parts of the web app: a station list or a record above 40,000 rows is a 400 `limit-exceeded`, so the
+list of `noaa/ghcn` (133,000 stations) as one JSON body in the Explorer and the GHCN climate stripes of a station with
+more than about 36 years of record (three daily parameters from 1700 on) fail; and a cap of 8 is below the 10 requests
+of two visitors opening the Forecast at once, so one of them can meet a 503 `server-busy`. Set the app's
+`NUXT_RATE_LIMIT_IN_FLIGHT` to at most the cap (for example 6), so that one client cannot fill the backend alone.
+
 To size another host, take the memory the backend may have, subtract the server itself (about 0.5 GB with the lists of
 stations in its cache) and the requests at work, `restapi_max_concurrent` times about 35 MB, and take three quarters of
 the rest as rows at 1 KB: a quarter is for the memory that the allocator keeps after large answers (measured on a Mac:
@@ -218,7 +224,7 @@ separately.
 
 ### Requests under way at once
 
-The backend serves a limited number of requests at the same time for everyone (`WD_RESTAPI_MAX_CONCURRENT`, 32 by default), and a
+The backend serves a limited number of requests at the same time for everyone (`WD_RESTAPI_MAX_CONCURRENT`, 20 by default), and a
 request that is slow by nature (a hundred stations on a cold cache, a provider that is slow that day) holds one of those places
 for as long as it is under way, a minute or more. A client within its 300 requests could take them all with slow data requests (the Radar's frame images are not counted below). So the server also caps
 the requests of one client that are under way at once, and answers the one past the cap with the same `429 Too Many Requests`
@@ -234,7 +240,7 @@ What counts is what waits for the backend: the routes under `/api` that are coun
 images of the Radar (a bucket of their own, small pictures that the backend keeps), `/_search/*` (it asks the backend for nothing)
 and the catalogue routes. The default is 12: no page of the app has more than 5 requests of this kind under way at once (the
 Forecast, with its station lists and values), two tabs opened at the same moment have 10 and three have 12, so a reader who loads the pages never meets
-the cap, and a client that holds all of its own leaves the backend 20 of its 32 places to the others. Where a whole network reaches the
+the cap, and a client that holds all of its own leaves the backend 8 of its 20 places to the others. Where a whole network reaches the
 app as one address (see [Who the client is](#who-the-client-is)), those readers share one cap, and a number that fits the size
 of that group is the operator's to choose.
 

@@ -35,7 +35,7 @@ Types of changes:
 
 - The default of `WD_RESTAPI_MAX_CONCURRENT`, the requests the REST API and the MCP tools work
   on at once, is 20, not 32: a request at work holds the file it reads (about 35 MB for a long
-  station), so 32 of them took 1.4 GB, and with 32 no request could wait for the rows budget. A
+  station), so 32 of them took 1.1 GB over an idle server, and with 32 no request could wait for the rows budget. A
   21st request at once is a 503 `server-busy`. `WD_RESTAPI_MAX_CONCURRENT=32` sets the old value
   back (GH-4899)
 

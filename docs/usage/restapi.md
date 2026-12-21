@@ -2335,7 +2335,8 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
 - **What is not counted**: a request is reserved after the refusals of its limits (not after those of a `filter` or `sort` name its request does
   not have: those are told as the values are read), so one that is refused for them is a 400 at once, but the
   estimate is empty for a request of a forecast network without a `timestamp` (it has no record to count), which is
-  held to no rows and reserves none; and a `shape=wide` row is counted as 0.4 rows for each of its parameters, from
+  held to no rows and reserves none; `interpolate` and `summarize` reserve the rows of their window, not the readings of the
+  stations around the point (not measured); and a `shape=wide` row is counted as 0.4 rows for each of its parameters, from
   one measurement. A stream whose largest station has as many rows as the whole budget holds all of it until the
   client has read it, so a client that stops reading holds it, and every request over 10,000 rows is then a 503 after
   its wait, for as long as that connection stays open: a host that serves long records as streams needs a larger
@@ -2343,8 +2344,8 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
 
 Size it to the memory the answers may have, at 1 KB a row: `restapi_max_rows_in_flight` is the rows, the cap
 `restapi_max_concurrent` how many requests work at once, `restapi_max_rows` the most one answer may have. The defaults
-(500,000 rows in flight, 20 requests, 500,000 rows an answer) need a backend of about **2.5 GB**: the answers hold
-0.5 GB at their peak, the requests at work hold their station files (about 35 MB each) 0.7 GB, 1.1 GB where those that
+(500,000 rows in flight, 20 requests, 500,000 rows an answer) need a backend of about **2.5 GB**: the server itself holds
+about 0.5 GB, the answers 0.5 GB at their peak, the requests at work hold their station files (about 35 MB each) 0.7 GB, 1.1 GB where those that
 waited are admitted too, and the allocator keeps part of it after large answers. A smaller host lowers `rows` and the
 budget; values for a host of 2 GB are in [Run your own](../web-app/run-your-own.md#sizing-the-backend), with what was
 measured.

@@ -4,7 +4,7 @@
 
 `WD_RESTAPI_MAX_ROWS` bounds one answer and `WD_RESTAPI_MAX_CONCURRENT` the requests, but together they allowed
 `max_concurrent` times `max_rows` rows at once, and a row is about 1 KB while it is built (measured: a dozen
-answers of the old 500,000 rows were 3 GB). The budget (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) is what the server may
+answers near the limit of 500,000 rows took 3.4 GB). The budget (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) is what the server may
 hold in all, however many requests there are: a request that would pass it waits for the others to be sent.
 
 - **A request reserves once, where it knows its rows.** `hold_rows` is called by the limit checks of `values`,
