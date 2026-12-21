@@ -176,7 +176,10 @@ branch and its own only, and the default branch holds none of them (checked on 2
 release builds were cold before as well, except for the backend's amd64 job, which found the layers its own
 `build_and_test` had written a few minutes earlier. That job now takes the 4.5 to 7 minutes of a cold build (1 to 1.5
 minutes in the last four releases); the arm64 job beside it takes about 6, so a release is at most about a minute and
-a half longer and the app's, whose jobs were cold, is unchanged.
+a half longer and the app's, whose jobs were cold, is unchanged. The price is that the amd64 image that is pushed is a
+second build of the same files, not the layers of the image `build_and_test` started and checked: the apt packages
+come from the day of each build, and nothing starts the pushed image before it is tagged (a check of the pushed digest
+before `merge` would close that; GH-4951).
 
 Both builds push each platform with a BuildKit provenance (`mode=max`) and an SBOM, made by
 `docker/buildkit-syft-scanner` pinned by tag and digest in the `attests` input (Dependabot does not

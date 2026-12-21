@@ -279,8 +279,8 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           labels: ${{ needs.docker_meta.outputs.labels }}
           outputs: type=image,name=ghcr.io/${{ env.IMAGE_NAME_APP }},push-by-digest=true,name-canonical=true,push=true
-          # a release image takes no layer from the
-          # shared build cache (see `build_and_test_app`). This job runs on a tag push only, so it never reads or writes it
+          # a release image takes no layer from the shared build cache (see `build_and_test_app`); this job runs on
+          # a tag push only, so it never reads or writes it
           no-cache: true
           # BuildKit attaches a SLSA provenance and an SBOM to the digest as extra manifests of an image
           # index (platform unknown/unknown), which the merge job below carries into the manifest list.
@@ -407,12 +407,12 @@ jobs:
           create-storage-record: false
 
   # Holds the Coolify secrets and nothing else: no checkout, no registry login, no token. It waits for the
-  # attestation (which waits for the manifest list): the deploy hook is not called for an image whose provenance was not
-  # signed. The tags have moved by then (`docker_app_merge`), so only the hook is held back. When
-  # the attestation fails for a reason that is not the image's (Sigstore or the attestations API down), this job is
-  # skipped and the release is not deployed: run the failed job again (`gh run rerun <id> --failed`), which runs
-  # this one after it, and do not redeploy by hand in Coolify before that. A tag push only: the environment `production` accepts a dispatch on a release tag, so the
-  # condition here is what stops a manual run on an old release from deploying it.
+  # attestation (which waits for the manifest list): the deploy hook is not called for an image whose provenance was
+  # not signed. The tags have moved by then (`docker_app_merge`), so only the hook is held back. When the attestation
+  # fails for a reason that is not the image's (Sigstore or the attestations API down), this job is skipped and the
+  # release is not deployed: run the failed job again (`gh run rerun <id> --failed`), which runs this one after it, and
+  # do not redeploy by hand in Coolify before that. A tag push only: the environment `production` accepts a dispatch on
+  # a release tag, so the condition here is what stops a manual run on an old release from deploying it.
   docker_app_deploy:
     needs: [ docker_app_merge, docker_app_attest ]
     if: ${{ github.event_name == 'push' }}

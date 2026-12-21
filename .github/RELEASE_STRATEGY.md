@@ -364,6 +364,8 @@ run on `main` proves the commit, not the published wheel.
 
 An app that ships against a backend it was not run with is how app 0.21.0 got a 422 from 0.155.0; the app is
 released after step 3, never in the same PR as the backend.
+The backend's `deploy` job has to be green (it waits for the attestation, see "Deployment"): the packages being on PyPI
+and GHCR does not say the hosted backend runs them.
 
 - [ ] `app/package.json` `version` the next 0.x app version after 0.59.0 (`X.Y.Z` below); `CHANGELOG_APP.md` gets its
   `## [X.Y.Z] - YYYY-MM-DD` section cut from `[Unreleased]`; `.github/RELEASE_STRATEGY.md` "currently" line for the
@@ -409,19 +411,22 @@ Decided on 2026-11-08 and recorded on #2625 and #3137.
 
 The hosted instance (`https://wetterdienst.eobs.org`) runs on one self-hosted Coolify. Nothing deploys from `main`: a
 release tag does. The `deploy` job of `docker-publish.yml` (backend, `v*`) and the `docker_app_deploy` job of
-`docker-publish-app.yml` (app, `app-v*`) call Coolify's deploy hook after the image is pushed and attested, in the environment
-`production` that holds the Coolify secrets and accepts only those tag patterns (see "Who can release"). So the
+`docker-publish-app.yml` (app, `app-v*`) call Coolify's deploy hook after the image is pushed and attested, in the environment `production` that holds the
+Coolify secrets and accepts only those tag patterns (see "Who can release"). So the
 app is deployed by pushing its tag, and a backend and an app released as a pair are deployed by their two tags. The
 app's container health check asks `/robots.txt`, not `/` (see `docs/web-app/run-your-own.md`).
 
 What a run of the image workflows does depends on its event (`.github/workflows/README.md`, "Docker images", has the
 table): only the **push of a release tag** builds the two platforms, pushes, tags, signs and deploys. A pull request,
-and a manual run (`workflow_dispatch`) on a branch or on a tag, only build and smoke-test the image, so a manual run on
-a manual run on the tag of a release cut after GH-4905 cannot republish it, move `latest` back to it or redeploy it. The
-condition is in the workflow file of the tag the run is on: a manual run on a tag cut before that change still runs the
-older file, which has no such condition. A required reviewer on `production` (which every release would then wait for)
-would hold back only the redeploy of such a run: its pushes and the move of `latest` name no environment. Never "Re-run all jobs" of the run of an old release either: it
-is still a push of its tag and republishes it; re-run the failed jobs only, and only of the newest release. The release builds use no shared build cache (`no-cache`), as the wheel build does not.
+and a manual run (`workflow_dispatch`) on a branch or on a tag, only build and smoke-test the image, so a manual run
+on the tag of a release cut after GH-4905 cannot republish it, move `latest` back to it or redeploy it. The condition
+is in the workflow file of the tag the run is on: a manual run on a tag cut before that change still runs the older
+file, which has no such condition. A required reviewer on `production` (which every release would then wait for)
+would hold back only the redeploy of such a run: its pushes and the move of `latest` name no environment. Never
+"Re-run all jobs" of the run of an old release either: it is still a push of its tag and republishes it; re-run the
+failed jobs only, and only of the newest release. The release builds use no shared build cache (`no-cache`), as the
+wheel build does not, so the amd64 image that is pushed is no longer built from the layers of the smoke-tested one
+(`build_and_test`): it is a second, cold build of the same files.
 
 **The `deploy` job waits for the attestation.** The deploy hook is not called for an image whose provenance was not
 signed. The price is that a failure of the attestation holds the release back for any reason, one that has nothing to do
@@ -438,6 +443,11 @@ gh run rerun <run id> --failed
 Re-running the failed jobs re-uses the images already pushed (the `attest` job reads the digest the `merge` job
 recorded), so nothing is built again. There is no switch to deploy without the attestation: if it cannot be made and
 the release has to go live, the way out is to deploy by hand in Coolify, and that image is then unattested.
+
+A backend and an app released as a pair (step 6 of the 1.0.0 list, and every pair) are two runs: the app's `deploy`
+does not wait for the backend's. With the backend's attestation failed, the old backend stays live, and an app tag
+pushed meanwhile goes live against it, the mismatch of app 0.21.0. Push the app tag only when the `deploy` job of the
+backend's run is green.
 
 ## Why Monorepo?
 
