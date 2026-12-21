@@ -174,23 +174,25 @@ open cannot be removed, it is left). A reader that finds a file gone the moment 
 so that it is no 404 (that download can fail as any other can).
 
 There is no background thread: the download that finds a pass due makes it, which costs it 0.1 second to look at a cache
-of 10,000 files and 0.3 second to remove a tenth of them. The rows of the files taken are dropped in one rewrite of the
-metadata file, the files are removed 500 at a time with the lock of the directory let go in between (another download
-waits for 0.1 second at the most), and a pass works for 2 seconds at most: a cache far over its limit (an old volume of
-100,000 files that never had one) is emptied by several passes, one after another, each asked for by the one before, and
-no request waits for all of it. A pass is due when a process asks for the cache directory for the first time (so a limit
-that was lowered takes effect at the next start), after it has downloaded a tenth of the limit (at least 8 MiB, and at
-most one pass in 10 seconds) since the last pass, every hour, and when a write failed for want of room. The hourly pass
-is made by a request: a server that stays idle stays over its limit until the next one. So the cache can pass its limit
-by about a tenth of it, what other processes add in the meantime, and what was used within 5 minutes or sat in a
-directory another process held at the last pass, which stays until the next pass, an hour at the most. A file that is
-larger than the limit is kept for those 5 minutes and then goes with the next pass, and each use of it after that
-downloads it again; the log says so once an hour. Several processes may share a cache directory; a pass takes one
-directory at a time and leaves one that another process is working in to the next pass.
+of 10,000 files and 0.3 second to remove a tenth of them. The rows of the files taken are dropped 2,000 files at a time
+in one rewrite of the metadata file (0.4 second at 100,000 files), the files are removed 500 at a time with the lock of
+the directory let go in between, so that another download waits for one of these holds, which is half a second at the most;
+and a pass works for 1 second, and finishes the 2,000 files it has begun. A cache far over its limit (an old volume of
+100,000 files that never had one) is emptied by several passes, each asked for by the one before, and no request waits
+for all of it. A pass is due when a process asks for the cache directory for the first time (so a limit that was lowered
+takes effect at the next start), after it has downloaded a tenth of the limit (at least 8 MiB, and at most one pass in
+10 seconds) since the last pass, when a write failed for want of room, when the last pass left files to do (its second
+ran out, or another process held the directory), and every hour. The hourly pass is made by a request: a server
+that stays idle stays over its limit until the next one. So the cache can pass its limit by about a tenth of it, what
+other processes add in the meantime, and what was used within 5 minutes at the last pass, which stays until the next
+pass, an hour at the most. A file that is larger than the limit is kept for those 5 minutes and then goes with the next
+pass, and each use of it after that downloads it again; the log says so once an hour. Several processes may share a
+cache directory; a pass takes one directory at a time and leaves one that another process is working in to the next
+pass.
 
-What the files take is counted as the disk has it, in whole blocks: 40,000 files of 3 kB, each with its date beside it,
-are 346 MB there and 140 MB by their length. Where the platform does not tell the blocks (Windows) the length is
-counted.
+What the files take is counted as the disk has it, in whole blocks (the growth that makes a pass due too): 40,000 files
+of 3 kB, each with its date beside it, are 346 MB there and 140 MB by their length. Where the platform does not tell the
+blocks (Windows) the length is counted.
 
 A cache directory whose disk is full does not fail a request: the library answers from the source without keeping the
 file, says so once an hour in the log, and tries again after a minute; a process that starts on a full disk first removes what the

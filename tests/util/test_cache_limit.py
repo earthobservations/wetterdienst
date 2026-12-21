@@ -1006,7 +1006,7 @@ def _five_old_blobs(source: ThreadingHTTPServer, tmp_path: Path, names: str = "a
     return storage
 
 
-def test_a_removal_rewrites_the_metadata_once_and_lets_go_of_the_lock_between_batches(
+def test_a_removal_rewrites_the_metadata_once_for_a_chunk_and_lets_go_of_the_lock_between_batches(
     source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A cache far over its limit takes seconds to empty: one rewrite of the rows, then a batch at a time."""
@@ -1075,14 +1075,15 @@ def test_a_removal_that_finds_the_directory_held_leaves_the_rest_to_the_next_pas
     assert _blobs(storage) == set()
 
 
-def test_a_pass_stops_at_its_budget_and_the_next_one_goes_on(
+def test_a_pass_stops_at_its_budget_after_a_whole_chunk_and_the_next_one_goes_on(
     source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With a clock that is set by the test, no sleeps: the first pass takes what its budget allows."""
+    """With a clock that is set by the test, no sleeps: the first pass makes the chunk it has begun and no more."""
     storage = _five_old_blobs(source, tmp_path, "abcdefg")
     monkeypatch.setattr(cache_eviction, "REMOVAL_BATCH", 2)
+    monkeypatch.setattr(cache_eviction, "ROWS_PER_REWRITE", 3)
     monkeypatch.setattr(cache_eviction, "PAUSE_BETWEEN_BATCHES_SECONDS", 0)
-    monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 2.0)
+    monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 0.5)
     ticks = itertools.count(1)
     monkeypatch.setattr(cache_eviction, "_monotonic", lambda: float(next(ticks)))
     root = storage.parent
@@ -1096,34 +1097,83 @@ def test_a_pass_stops_at_its_budget_and_the_next_one_goes_on(
 
     first = cache_eviction.evict(root, 10)
 
-    assert 4 * SIZE <= first < 5 * SIZE  # the first batch and one more, then the clock says the budget is over
-    assert len(_blobs(storage)) == 3
+    assert 3 * SIZE <= first < 4 * SIZE  # the first chunk, whole, and then the clock says the budget is over
+    assert len(_blobs(storage)) == 4
+    assert len(_rows(storage)) == 4  # the rows of what the budget left are there: it has no blob without a row
     assert cache_eviction._accounts[root].written >= 1 << 60  # noqa: SLF001
-    # what the budget left has no row, and the next pass finds it all the same, as it reads the directory
     monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 1000.0)
-    assert cache_eviction.evict(root, 10) >= 3 * SIZE
+    assert cache_eviction.evict(root, 10) >= 4 * SIZE
     assert _blobs(storage) == set()
-    assert rewrites == [7, 3]  # one rewrite for each pass, not for each batch
+    assert rewrites == [3, 3, 1]  # one rewrite for each chunk, not for each batch
 
 
-def test_a_pass_takes_no_more_files_than_it_can_remove(
+def test_a_pass_that_is_out_of_budget_leaves_the_next_directory_alone(
     source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The files and rows of tens of thousands that the budget will not reach are no work of this pass."""
-    storage = _five_old_blobs(source, tmp_path)
-    monkeypatch.setattr(cache_eviction, "FILES_PER_PASS", 3)
+    """Its rows are not dropped, as the files would be left with no row: the first chunk is all a late pass makes."""
+    for name in "ab":
+        _fetch(source, tmp_path, name)
+    other = _storage(tmp_path, CacheExpiry.TWELVE_HOURS)
+    assert download_file(_url(source, "c"), tmp_path, CacheExpiry.TWELVE_HOURS, attempts=1).status == 200
+    storage = _storage(tmp_path)
+    for directory, age in ((storage, HOUR + 60), (other, HOUR)):
+        for blob in _blobs(directory):
+            _age(directory / blob, age)
+    monkeypatch.setattr(cache_eviction, "PASS_BUDGET_SECONDS", 0.5)
+    ticks = itertools.count(1)
+    monkeypatch.setattr(cache_eviction, "_monotonic", lambda: float(next(ticks)))
     root = storage.parent
 
-    assert 3 * SIZE <= cache_eviction.evict(root, 10) < 4 * SIZE
+    cache_eviction.evict(root, 10)
 
-    assert len(_blobs(storage)) == 2
+    assert _blobs(storage) == set()
+    assert len(_blobs(other)) == len(_rows(other)) == 1  # nothing of it: no row dropped, no file left without one
     assert cache_eviction._accounts[root].written >= 1 << 60  # noqa: SLF001
+
+
+def test_a_blob_that_was_fetched_again_between_the_scan_and_the_lock_keeps_its_row(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The check of the files and the drop of their rows are one hold of the lock: a new copy has a new row."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    _age(blob, HOUR)
+    real = network._locked_across_processes  # noqa: SLF001
+
+    def fetched_again_before_the_lock_is_taken(directory: Path, *, otherwise: str, wait: float | None = None) -> object:
+        blob.write_bytes(_body(SIZE, "a"))  # a new modification time, as a fetch that replaced the blob leaves
+        return real(directory, otherwise=otherwise, wait=wait)
+
+    monkeypatch.setattr(network, "_locked_across_processes", fetched_again_before_the_lock_is_taken)
+
+    assert _evict(tmp_path, limit=10) == 0
+
+    assert blob.exists()
+    assert _url(source, "a") in _rows(storage)
+
+
+def test_the_limit_and_the_growth_that_asks_for_a_pass_count_the_blocks_of_the_disk(
+    source: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """A blob with the date beside it takes whole blocks, which is the room that a full disk is short of."""
+    _fetch(source, tmp_path, "a", size=3000)
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a", 3000))
+    on_disk = sum(path.stat().st_blocks * 512 for path in (blob, network._sidecar_of(blob)))  # noqa: SLF001
+    _, blobs = cache_eviction._scan(storage)  # noqa: SLF001
+
+    assert [candidate.size for candidate in blobs] == [on_disk]
+    assert cache_eviction.disk_bytes_of(blob) == on_disk
+    assert cache_eviction._accounts[storage.parent].written >= on_disk  # noqa: SLF001
 
 
 def test_what_the_files_take_is_what_they_take_on_the_disk() -> None:
     """A file of 3 kB takes a block of 4 kB, and each date beside it another: 40,000 of them are 346 MB, not 140."""
     assert cache_eviction._disk_bytes(SimpleNamespace(st_size=3000, st_blocks=8)) == 4096  # ty: ignore[invalid-argument-type]  # noqa: SLF001
     assert cache_eviction._disk_bytes(SimpleNamespace(st_size=3000)) == 3000  # ty: ignore[invalid-argument-type]  # noqa: SLF001
+    # a mount that leaves the blocks at 0 (FUSE) is no mount whose files take nothing
+    assert cache_eviction._disk_bytes(SimpleNamespace(st_size=3000, st_blocks=0)) == 3000  # ty: ignore[invalid-argument-type]  # noqa: SLF001
 
 
 def test_the_note_of_a_listing_that_was_not_kept_does_not_wait_for_the_lock_of_the_cache_directories() -> None:

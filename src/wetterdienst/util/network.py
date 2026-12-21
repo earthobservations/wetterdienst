@@ -2712,7 +2712,7 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
                     # hold, so that the check of the blob and the replace of its sidecar are one step against the other
                     # processes too (GH-3634), and the row and the date are published together
                     _write_sidecar(Path(blob), last_modified, written)
-                cache_eviction.note_written(directory.parent, written.st_size)
+                cache_eviction.note_written(directory.parent, cache_eviction.disk_bytes_of(Path(blob)))
             finally:
                 # best effort: an unlink that fails must not replace the bytes in hand or the error
                 # the download met, which is what the caller's status and retry go by
