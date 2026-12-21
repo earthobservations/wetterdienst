@@ -2217,9 +2217,10 @@ STUBS = [
         "hungaromet/observation 10_minutes/data",
         _hungaromet("10_minutes"),
         expected={
-            # the two rows of a station that left for 16 months are one station from the first to the last day, and a
-            # station in service ends on the day the list was written, which is no end
-            "13704": {"start_timestamp": dt.datetime(1995, 4, 22, tzinfo=dt.UTC), "end_timestamp": None},
+            # the two rows of a station that left for 16 months are one station from the first day (1995, which no archive
+            # reaches: it starts with the first archives of the repository) to the last, and a station in service ends
+            # on the day the list was written, which is no end
+            "13704": {"start_timestamp": dt.datetime(2002, 1, 1, tzinfo=dt.UTC), "end_timestamp": None},
             "44625": {"end_timestamp": dt.datetime(2024, 10, 17, tzinfo=dt.UTC), "name": "Budapest Ferihegy"},
             "13711": {"name": "Fertőrákos", "region": "Győr-Moson-Sopron", "elevation": 116.8},
         },
@@ -2233,7 +2234,7 @@ STUBS = [
         "hungaromet/observation daily/rain",
         _hungaromet("daily", "rain"),
         expected={
-            "13601": {"start_timestamp": dt.datetime(1935, 1, 1, tzinfo=dt.UTC)},
+            "13601": {"start_timestamp": dt.datetime(2002, 1, 1, tzinfo=dt.UTC)},
             "23201": {"name": "Mosonmagyaróvár"},
             "56300": {"start_timestamp": None, "end_timestamp": None},
         },

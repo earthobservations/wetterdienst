@@ -447,36 +447,50 @@ def test_a_calm_is_a_direction_of_0_beside_a_speed_of_0_and_north_beside_a_wind_
     assert "raw" not in (flags[2] or "")
 
 
-def test_the_hourly_direction_is_a_calm_beside_the_synoptic_speed_only_from_the_switch_of_the_timing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Until 2020-11-30 `fs` is taken 20 minutes before the stamp and `fd` at it: a speed of 0 says nothing of `fd`."""
+def test_the_hourly_directions_are_a_calm_beside_the_synoptic_speed_of_0(monkeypatch: pytest.MonkeyPatch) -> None:
+    """56300 writes `fd` 0 in 108 hours and 104 of them have `fs` 0.0: a calm; beside a wind a 0 stays."""
     rows = [
-        "   13711;202011301200;0.0;;0;;0",
-        "   13711;202012011200;0.0;;0;;0",
-        "   13711;202012011300;2.0;;0;;0",
+        "   13711;202001011200;0.0;;0;;0",
+        "   13711;202001011300;2.0;;0;;0",
     ]
     header = "StationNumber;Time;fs;Q_fs;fsd;Q_fsd;fd"
     _serving_over(monkeypatch, {"hourly/historical/HABP_1H_13711_20031107_20251231_hist.zip": _csv_zip(rows, header)})
 
     df = _values(
         [("hourly", "data", "wind_direction"), ("hourly", "data", "wind_direction_mean_last_10min")],
-        "2020-11-30",
-        "2020-12-02",
+        "2020-01-01",
+        "2020-01-02",
         "13711",
         drop_nulls=False,
     )
 
-    def value(parameter: str, stamp: str) -> float | None:
-        return dict(_series(df, parameter))[stamp]
+    for parameter in ("wind_direction", "wind_direction_mean_last_10min"):
+        assert dict(_series(df, parameter)) == {"2020-01-01 12:00": None, "2020-01-01 13:00": 0.0}
 
-    # the synoptic direction is a calm beside its own speed at any time
-    assert value("wind_direction_mean_last_10min", "2020-11-30 12:00") is None
-    assert value("wind_direction_mean_last_10min", "2020-12-01 13:00") == 0.0
-    # the hourly direction is one only from the switch
-    assert value("wind_direction", "2020-11-30 12:00") == 0.0
-    assert value("wind_direction", "2020-12-01 12:00") is None
-    assert value("wind_direction", "2020-12-01 13:00") == 0.0
+
+def test_a_station_list_without_a_column_it_needs_has_no_station() -> None:
+    """A list that has changed its header answers no station, as a page does (an outage to `_load_stations`)."""
+    renamed = fixtures.AUTO_LIST.replace("Latitude", "Lat")
+
+    assert parse_stations(renamed.encode()).is_empty()
+
+
+def test_an_archive_beside_the_window_that_is_missing_is_no_partial_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """13704's first daily archive ends 2004-03-17: for a window of 2005 it is read for the margin only."""
+    served = api.download_file
+
+    def download(**kwargs: object) -> object:
+        if "HABP_1D_13704_20020101_20040317_hist.zip" in str(kwargs["url"]):
+            return File(url=str(kwargs["url"]), content=FileNotFoundError("gone"), status=404)
+        return served(**kwargs)
+
+    monkeypatch.setattr(api, "download_file", download)
+    begin_response()
+
+    df = _values([("daily", "data", "temperature_air_mean")], "2005-07-28", "2005-07-30", "13704")
+
+    assert not df.is_empty()
+    assert not [warning for warning in recorded_warnings() if "13704_20020101_20040317" in str(warning)]
 
 
 def test_a_run_of_snow_depth_that_starts_before_the_window_is_judged_as_in_the_whole_record(
@@ -497,7 +511,7 @@ def test_a_run_of_snow_depth_that_starts_before_the_window_is_judged_as_in_the_w
 
 
 def test_an_archive_that_unpacks_to_more_than_any_file_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A member is read in chunks up to the bound, whatever size it claims, and a bomb is an unreadable archive."""
+    """A CSV that unpacks to more than the bound is an unreadable archive."""
     monkeypatch.setattr(parser, "_MAX_UNPACKED", 1024)
     body = _csv_zip(["   13711;20261201;1.0;"] + ["   13711;20261202;2.0;"] * 200)
 
