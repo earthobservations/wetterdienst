@@ -34,7 +34,7 @@ SNOW_DEPTH_CODES = Sentinel("-1", "-2", "-3")
 #: the speed a wind direction is of, whose 0 beside a speed of 0 is a calm: the direction of the highest gust beside
 #: the gust, and that of the synoptic wind and of the hourly wind beside the synoptic speed (the hourly direction is
 #: the 10-minute one at the stamp, which is not always the reading of the hourly `fs`; at 56300 its 0 is a calm in 104
-#: of its 108 hours beside an hourly `fs` of 0, and in none of them north, measured)
+#: of its 108 hours beside an hourly `fs` of 0, and in none of them north, measured; the other 4 keep their 0)
 _SPEED_OF_DIRECTION = {"fxd": "fx", "fsd": "fs", "fd": "fs"}
 
 #: how the `Time` column of each resolution is written

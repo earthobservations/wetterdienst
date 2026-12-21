@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, NamedTuple, cast
 
 import polars as pl
 
-from wetterdienst.exceptions import DownloadError, ProviderRateLimitError
+from wetterdienst.exceptions import DownloadError, NoInternetError, ProviderRateLimitError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.period import Period
 from wetterdienst.model.fetch_ahead import FilesAhead
@@ -322,11 +322,14 @@ class HungaroMetObservationValues(TimeseriesValues):
         # an archive that was listed and is gone is a release that moved on (the `now` archive of a station is rewritten
         # every 10 minutes, the historical ones once a year), which is routine; any other failure is an outage, which
         # swallowed would read as a station without values
-        if margin_only and isinstance(file.content, Exception):
-            # an archive read only for the rows beside the window is no reason to fail or to tell of a partial answer,
-            # but a refusal of the server (429) is told as everywhere
-            if isinstance(file.content, ProviderRateLimitError):
-                file.raise_if_exception()
+        if (
+            margin_only
+            and file.status not in {404, 429}
+            and isinstance(file.content, Exception)
+            and not isinstance(file.content, ProviderRateLimitError | NoInternetError)
+        ):
+            # an archive read only for the rows beside the window is no reason to fail the rows of the window; a
+            # refusal of the server (429) and no connection are told as everywhere
             log.debug(f"The archive {archive.url} beside the window is not read: {file.content}")
             return None
         if file.status != 404:
@@ -335,7 +338,10 @@ class HungaroMetObservationValues(TimeseriesValues):
             # say so, and drop the listing that named it: the historical archives carry their last day in the name and
             # are renamed every year, and the listing is kept for 12 hours, in which the next request would ask for
             # the same name (GH-3892)
-            note_skipped_download(SkipCause.WITHDRAWN)
+            if not margin_only:
+                # an archive read for the margin only is no reason to tell of a partial answer: the listing is still
+                # dropped, so that the retry finds the archive under its new name
+                note_skipped_download(SkipCause.WITHDRAWN)
             directory = archive.url.rsplit("/", 1)[0]
             if (directory, period) not in self._dropped:
                 self._dropped.add((directory, period))
@@ -401,7 +407,8 @@ class HungaroMetObservationValues(TimeseriesValues):
             except UnreadableArchiveError as error:
                 # an error page that was answered with a 200 or a file that has changed is no station without values
                 empty_or_page = not content.strip() or content.lstrip()[:1] == b"<"
-                note_skipped_download(SkipCause.MAINTENANCE if empty_or_page else SkipCause.UNPARSEABLE)
+                if not margin_only:
+                    note_skipped_download(SkipCause.MAINTENANCE if empty_or_page else SkipCause.UNPARSEABLE)
                 # not kept for the week a historical archive is: the next request asks the server again
                 drop_cached_file(
                     archive.url,
@@ -530,7 +537,10 @@ class HungaroMetObservationRequest(TimeseriesRequest):
             frames.append(
                 stations.filter(pl.col("station_id").is_in(ids)).with_columns(
                     # the lists give the day a station opened, often decades before the first archive begins
-                    pl.col("start_timestamp").clip(lower_bound=_FIRST_ARCHIVE_DAY),
+                    # (a monthly value is stamped on the first day of the month, which a start in it would be after)
+                    pl.col("start_timestamp").clip(lower_bound=_FIRST_ARCHIVE_DAY).dt.truncate("1mo")
+                    if dataset.resolution.name == "monthly"
+                    else pl.col("start_timestamp").clip(lower_bound=_FIRST_ARCHIVE_DAY),
                     pl.lit(dataset.resolution.name, dtype=pl.String).alias("resolution"),
                     pl.lit(dataset.name, dtype=pl.String).alias("dataset"),
                 )
