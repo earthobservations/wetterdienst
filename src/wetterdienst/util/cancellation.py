@@ -71,10 +71,13 @@ class Cancellation:
     that asks about it ends by itself, with what it has.
     """
 
-    __slots__ = ("_answer_by", "_limit", "_reason")
+    __slots__ = ("_answer_by", "_limit", "_reason", "started")
 
     def __init__(self) -> None:
         """Make one that has not been set."""
+        #: the instant the request began, on the real clock and not on `now`, which a test stops: what a wait that is
+        #: part of its time is counted from (`ui.row_budget`)
+        self.started: float = time.monotonic()
         self._reason: str | None = None
         self._answer_by: float | None = None
         self._limit: float | None = None

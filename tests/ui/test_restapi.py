@@ -266,11 +266,12 @@ def test_version(client: TestClient) -> None:
     assert data["mcp_enabled"] is restapi.mcp_enabled
     assert data["limits"] == {
         "max_stations": 100,
-        "max_rows": 500_000,
+        "max_rows": 100_000,
         "max_stream_rows": 10_000_000,
         "max_groups": 50_000,
+        "max_rows_in_flight": 400_000,
         "timeout": 60.0,
-        "max_concurrent": 32,
+        "max_concurrent": 8,
     }
 
 
@@ -288,8 +289,9 @@ def test_version_reports_the_limits_the_server_holds(client: TestClient, monkeyp
         "max_rows": 0,
         "max_stream_rows": 123,
         "max_groups": 50_000,
+        "max_rows_in_flight": 400_000,
         "timeout": 2.5,
-        "max_concurrent": 32,
+        "max_concurrent": 8,
     }
 
 
@@ -4196,6 +4198,8 @@ def stubbed_values(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Calla
     from tests.model.test_values import _stub_dwd_daily  # noqa: PLC0415
     from wetterdienst.provider.dwd.observation.api import DwdObservationValues  # noqa: PLC0415
 
+    # the stand-in's record is long, with no window: more rows than the default limit of an answer, not the subject
+    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "500000")
     _stub_dwd_daily(
         station_ids=["00002", "00001"],
         data_year_by_station={"00002": 1990, "00001": 1990},

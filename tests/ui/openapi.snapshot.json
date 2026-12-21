@@ -8224,6 +8224,11 @@
             "title": "Max Groups",
             "description": "The most groups of an answer of `statistics`, held as the stations are read and sent as one body."
           },
+          "max_rows_in_flight": {
+            "type": "integer",
+            "title": "Max Rows In Flight",
+            "description": "The most rows (estimated) that the answers being built hold together, over every request: one that would pass it waits for the others, up to half the timeout, else a 503 with `Retry-After`; a request of more rows than this is served alone; 0 for none."
+          },
           "timeout": {
             "type": "number",
             "title": "Timeout",
@@ -8241,6 +8246,7 @@
           "max_rows",
           "max_stream_rows",
           "max_groups",
+          "max_rows_in_flight",
           "timeout",
           "max_concurrent"
         ],
@@ -10787,9 +10793,10 @@
           {
             "api_version": "1",
             "limits": {
-              "max_concurrent": 32,
+              "max_concurrent": 8,
               "max_groups": 50000,
-              "max_rows": 500000,
+              "max_rows": 100000,
+              "max_rows_in_flight": 400000,
               "max_stations": 100,
               "max_stream_rows": 10000000,
               "timeout": 60.0
@@ -13564,7 +13571,7 @@
         }
       },
       "Unavailable": {
-        "description": "Service Unavailable. The body is a problem (`Problem`) of one of the kinds:\n\n- `server-busy`: The server is working on as many requests as it allows at once (`WD_RESTAPI_MAX_CONCURRENT`). The request was not started; retry it after `Retry-After`.\n- `not-ready`: The server is running but cannot serve data: its settings are invalid, or neither its cache directory nor the temporary directory can be written to. Only `GET /ready` answers it; the server still answers `/health`. `checks` names what failed.\n- `upstream-unreachable`: The server could not reach the data provider (no connection). The request was valid; retry it.\n- `upstream-quota-exhausted`: The data provider refused the request because the quota or the rate limit of the key this server uses is used up for now. The key is accepted and the request was valid; retry it after `Retry-After`.",
+        "description": "Service Unavailable. The body is a problem (`Problem`) of one of the kinds:\n\n- `server-busy`: The server is working on as many requests as it allows at once (`WD_RESTAPI_MAX_CONCURRENT`), or the answers it is building hold as many rows as it allows (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) and this request waited for them in vain. The request was not started; retry it after `Retry-After`.\n- `not-ready`: The server is running but cannot serve data: its settings are invalid, or neither its cache directory nor the temporary directory can be written to. Only `GET /ready` answers it; the server still answers `/health`. `checks` names what failed.\n- `upstream-unreachable`: The server could not reach the data provider (no connection). The request was valid; retry it.\n- `upstream-quota-exhausted`: The data provider refused the request because the quota or the rate limit of the key this server uses is used up for now. The key is accepted and the request was valid; retry it after `Retry-After`.",
         "content": {
           "application/problem+json": {
             "schema": {

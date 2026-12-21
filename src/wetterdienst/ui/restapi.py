@@ -158,6 +158,7 @@ from wetterdienst.ui.limits import (
     check_series_count,
     check_station_count,
     check_stations_in_reach,
+    estimate_largest_station_rows,
     estimate_point_rows,
     estimate_rows,
     limits_of,
@@ -238,6 +239,7 @@ from wetterdienst.ui.response_metadata import (
     station_ids_headers,
     statistics_metadata,
 )
+from wetterdienst.ui.row_budget import hold_rows
 from wetterdienst.ui.streaming import (
     NDJSON_MEDIA_TYPE,
     STREAM_FORMATS,
@@ -1306,11 +1308,12 @@ class VersionAnswer(BaseModel):
                     "plotting": False,
                     "limits": {
                         "max_stations": 100,
-                        "max_rows": 500000,
+                        "max_rows": 100000,
                         "max_stream_rows": 10000000,
                         "max_groups": 50000,
+                        "max_rows_in_flight": 400000,
                         "timeout": 60.0,
-                        "max_concurrent": 32,
+                        "max_concurrent": 8,
                     },
                 }
             ]
@@ -2264,6 +2267,8 @@ def _check_values_limits(
     chooses: bool = False,
     holds: bool = False,
     one_body: bool = False,
+    first: int | None = None,
+    max_rows: int | None = None,
 ) -> None:
     """Refuse a values request that reads too many stations or would return too many rows, before any download.
 
@@ -2274,6 +2279,10 @@ def _check_values_limits(
     stream does not help it. `one_body` is a request whose answer is one body (`values`): what it reads is held to the
     larger of `rows` and `stream_rows`, so a server that sets the stream limit below `rows` does not refuse what the
     request without a `filter` is answered (0 for either is no limit); `statistics` reads under `stream_rows` alone.
+
+    A request that passes reserves the rows it holds at its peak from the budget of the server, and waits for them
+    where the answers being built hold them (`ui.row_budget`): see `_rows_held`. `first` and `max_rows` are the
+    request's, which bound the rows a `first` or a `filter` keeps.
     """
     check_station_count(
         selected_station_count(stations),
@@ -2285,10 +2294,49 @@ def _check_values_limits(
         if limits.max_rows and limits.max_stream_rows:
             widest = max(limits.max_rows, limits.max_stream_rows)
             check_rows(estimate_rows(stations), limits, streamed=True, reads=True, read_maximum=widest)
-        return
-    reads_streamed = streamed or chooses
-    if limits.max_stream_rows if reads_streamed else limits.max_rows:
-        check_rows(estimate_rows(stations), limits, streamed=reads_streamed, holds=holds, reads=chooses)
+    else:
+        reads_streamed = streamed or chooses
+        if limits.max_stream_rows if reads_streamed else limits.max_rows:
+            check_rows(estimate_rows(stations), limits, streamed=reads_streamed, holds=holds, reads=chooses)
+    if limits.max_rows_in_flight:
+        hold_rows(
+            _rows_held(
+                stations, limits, one_body=one_body and not streamed, chooses=chooses, first=first, max_rows=max_rows
+            ),
+            limits,
+        )
+
+
+def _rows_held(
+    stations: StationsResult,
+    limits: Limits,
+    *,
+    one_body: bool,
+    chooses: bool,
+    first: int | None,
+    max_rows: int | None,
+) -> int:
+    """Estimate the rows a values request holds at its peak, to reserve them (`ui.row_budget`).
+
+    Measured (GH-4899), a row weighs about 1 KB while it is built in `json`, `ndjson` and the answers of the point
+    routes, and a quarter of that in `csv`, which is counted as the others: the unit that is held is what differs.
+    An answer of one body that chooses nothing holds all its rows. What is read one station at a time (a stream, and
+    `statistics`) holds the rows of the largest station. A `first` or a `filter` of an answer of one body reads so, and
+    holds as well the rows it keeps until the body is built: at most the limit of one body, and `max_rows`, and the
+    `first` rows of every series of the request.
+    """
+    if not one_body:
+        return estimate_largest_station_rows(stations)
+    if not chooses:
+        return estimate_rows(stations)
+    total = estimate_rows(stations)
+    kept = min(total, limits.max_rows or total)
+    if max_rows is not None:
+        kept = min(kept, max_rows)
+    if first is not None:
+        series = selected_station_count(stations) * len(stations.parameters)
+        kept = min(kept, first * series)
+    return min(estimate_largest_station_rows(stations) + kept, total)
 
 
 def _geo_limit_check(limits: Limits, kind: Kind) -> Callable[[TimeseriesRequest], None]:
@@ -2300,13 +2348,15 @@ def _geo_limit_check(limits: Limits, kind: Kind) -> Callable[[TimeseriesRequest]
     """
 
     def check(request: TimeseriesRequest) -> None:
-        if limits.max_rows:
+        if limits.max_rows or limits.max_rows_in_flight:
             rows = estimate_point_rows(
                 estimated_parameters(request, kind),
                 cast("dt.datetime | None", request.start),
                 cast("dt.datetime | None", request.end),
             )
             check_point_rows(rows, limits)
+            # the readings of the stations around the point are held as well, of the same number as the window's
+            hold_rows(rows, limits)
 
     return check
 
@@ -3392,7 +3442,14 @@ def _values(
                 settings=settings,
                 options=options,
                 check=lambda stations_: _check_values_limits(
-                    stations_, limits, streamed=False, chooses=chooses, holds=holds, one_body=True
+                    stations_,
+                    limits,
+                    streamed=False,
+                    chooses=chooses,
+                    holds=holds,
+                    one_body=True,
+                    first=request.first,
+                    max_rows=request.max_rows,
                 ),
                 held_rows_limit=limits.max_rows if chooses else None,
                 cut_rows=cut_rows,

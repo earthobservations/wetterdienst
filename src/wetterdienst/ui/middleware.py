@@ -16,6 +16,15 @@ The request id, the host check, the cap on requests served at once, the request 
   served. One past the cap is a 503 problem of the kind `server-busy`, with `Retry-After`, before anything starts.
   A request keeps its slot until its handler is done, not until its answer is sent: see the timeout. A request that
   is cancelled (an MCP client that gave up) gives it back at once, while its thread ends with the station in hand.
+  A request that waits for the rows budget (below) is not counted while it waits, so that the small requests are
+  served meanwhile, but no more of them wait than the cap lets work: one more is refused the same way.
+- **The rows budget** (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`, 400,000 by default, 0 for none) is what the answers being built
+  hold together, over every request (`ui.row_budget`): the middleware gives each request under `/api` a ticket for it,
+  which the limit checks of `values`, `statistics`, `interpolate` and `summarize` reserve their rows from, and takes
+  back what the request holds when its task is done, however it ended. A request that does not fit waits, for the
+  rows of the others to be sent, and is refused as the cap refuses (a 503 `server-busy` with `Retry-After`) when
+  that takes half of its timeout; it waits no longer than its work lasts: the timeout, and a client that left (which the
+  middleware listens for while a request waits), end the wait.
 - **The timeout** (`WD_RESTAPI_TIMEOUT`, 60 seconds by default, 0 for none) holds for the routes under `/api`
   until the response begins: a request that has not been answered by then is a 504 problem of the kind
   `request-timeout`, with `Retry-After`. The thread of a handler cannot be cancelled, so the request is not
@@ -40,6 +49,7 @@ The request id, the host check, the cap on requests served at once, the request 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from typing import TYPE_CHECKING
 
 from starlette.datastructures import Headers, MutableHeaders
@@ -55,11 +65,14 @@ from wetterdienst.ui.problems import (
     request_id_from,
     set_request_id,
 )
+from wetterdienst.ui.row_budget import RowBudget, RowTicket, ticketed
 from wetterdienst.util.cancellation import Cancellation, WorkAbandoned, cancellable
 from wetterdienst.util.hosts import host_of_header, host_of_origin, is_allowed
 from wetterdienst.util.logging import get_one_line_logger
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from starlette.responses import Response
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -188,6 +201,35 @@ class _Exchange:
         self.dropped = False
         #: set when the answer is gone, for the work of the request to end (`util.cancellation`)
         self.cancellation = Cancellation()
+        self.loop = asyncio.get_running_loop()
+        #: the task that listens for the client to leave while the request waits for rows (`listen_for_the_client`)
+        self._listener: asyncio.Task[None] | None = None
+
+    def listen_for_the_client(self) -> _Listening:
+        """Give what hears the client leave while a thread of the request waits (`ui.row_budget`), from any thread.
+
+        Nothing else reads the request's messages then (a request of the API is a GET, and the handler is waiting), so a
+        message that is a disconnect ends the work of the request, as the answer of its timeout does.
+        """
+        return _Listening(self)
+
+    def start_listening(self) -> None:
+        if self._listener is None and not self.dropped:
+            self._listener = asyncio.ensure_future(self._hear_disconnect())
+
+    def stop_listening(self) -> None:
+        """Stop hearing the client; in the loop."""
+        if self._listener is not None:
+            self._listener.cancel()
+            self._listener = None
+
+    async def _hear_disconnect(self) -> None:
+        try:
+            while (await self.client_receive())["type"] != "http.disconnect":
+                continue
+        except Exception:  # noqa: BLE001
+            log.debug(f"Request {self.request_id} could not hear its client: taken as gone.")
+        self.cancellation.set("client-left")
 
     async def send(self, message: Message) -> None:
         """Send to the client, with the request id and the deprecation headers, unless it was answered already."""
@@ -203,6 +245,24 @@ class _Exchange:
         return {"type": "http.disconnect"} if self.dropped else await self.client_receive()
 
 
+class _Listening:
+    """Hears the client of a request leave, for as long as one of its threads waits (`ui.row_budget.Listening`)."""
+
+    def __init__(self, exchange: _Exchange) -> None:
+        self._exchange = exchange
+
+    def begin(self) -> None:
+        self._call_in_loop(self._exchange.start_listening)
+
+    def end(self) -> None:
+        self._call_in_loop(self._exchange.stop_listening)
+
+    def _call_in_loop(self, call: Callable[[], None]) -> None:
+        # the loop is closed where the server has stopped, and nobody is left to hear
+        with contextlib.suppress(RuntimeError):
+            self._exchange.loop.call_soon_threadsafe(call)
+
+
 class RequestContextMiddleware:
     """Give each request an id, check its host, hold it to the cap and the timeout, see the module docstring."""
 
@@ -211,6 +271,8 @@ class RequestContextMiddleware:
         self.app = app
         #: the requests under `/api` in progress, those whose answer was dropped after the timeout included
         self.in_flight = 0
+        #: the rows the answers being built hold, and the requests that wait for room to build theirs
+        self.budget = RowBudget()
         #: the requests that went on after their timeout, kept so that the loop does not drop them while they run
         self._abandoned: set[asyncio.Task[None]] = set()
 
@@ -232,7 +294,8 @@ class RequestContextMiddleware:
         deprecations = begin_deprecations()
         counted = scope["path"].startswith(_TIMED_PREFIX)
         cap = serving.max_concurrent if counted else 0
-        if cap and self.in_flight >= cap:
+        # a request that waits for rows is a thread that does no work: it is no reason to turn a small one away
+        if cap and self.in_flight - self.budget.waiting >= cap:
             log.warning(f"Request {request_id} to {scope['path']} refused: {cap} requests are being served.")
             response = problem_response(scope, 503, busy_detail(cap), ProblemKind.SERVER_BUSY)
             await response(scope, receive, send)
@@ -262,15 +325,17 @@ class RequestContextMiddleware:
             exchange.cancellation.answer_within(seconds)
         # the task copies the context it is made in: the work of the request, in the threads it starts, sees the
         # cancellation of this request and of no other
-        with cancellable(exchange.cancellation):
+        ticket = RowTicket(self.budget, exchange.cancellation, exchange.listen_for_the_client())
+        with cancellable(exchange.cancellation), ticketed(ticket):
             task = asyncio.ensure_future(self._run_app(exchange))
         waiter = asyncio.ensure_future(exchange.started.wait())
-        task.add_done_callback(lambda finished: self._finished(finished, exchange.request_id, scope["path"]))
+        task.add_done_callback(lambda finished: self._finished(finished, exchange.request_id, scope["path"], ticket))
         try:
             await asyncio.wait({task, waiter}, timeout=seconds, return_when=asyncio.FIRST_COMPLETED)
             if seconds is not None and not task.done() and not exchange.started.is_set():
                 # the timeout is over: the answer below is no response to hold to it
                 exchange.dropped = True
+                exchange.stop_listening()
                 exchange.cancellation.set("timeout")
                 self._abandoned.add(task)
                 log.warning(f"Request {exchange.request_id} to {scope['path']} timed out after {seconds:g} seconds.")
@@ -286,6 +351,7 @@ class RequestContextMiddleware:
             raise
         finally:
             waiter.cancel()
+            exchange.stop_listening()
 
     async def _run_app(self, exchange: _Exchange) -> None:
         """Run the app for a request of the API; the end of its work, when its answer was gone, is no failure."""
@@ -306,9 +372,10 @@ class RequestContextMiddleware:
                 f"{exchange.cancellation.reason}."
             )
 
-    def _finished(self, task: asyncio.Task[None], request_id: str, path: str) -> None:
-        """Give the slot back when the request is done, and say why one that nobody was waiting for failed."""
+    def _finished(self, task: asyncio.Task[None], request_id: str, path: str, ticket: RowTicket) -> None:
+        """Give the slot and the rows back when the request is done, and say why one that nobody waited for failed."""
         self.in_flight -= 1
+        ticket.release()
         abandoned = task in self._abandoned
         self._abandoned.discard(task)
         if task.cancelled():

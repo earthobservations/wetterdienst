@@ -45,6 +45,7 @@
     "restapi_max_concurrent",
     "restapi_max_groups",
     "restapi_max_rows",
+    "restapi_max_rows_in_flight",
     "restapi_max_stations",
     "restapi_max_stream_rows",
     "restapi_plotting",

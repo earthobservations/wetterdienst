@@ -191,7 +191,7 @@ def test_retry_after_is_sent_where_a_retry_makes_sense(
 def test_the_limits_are_settings_with_documented_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     """The defaults are the constants of the settings, and the host sets each with a `WD_RESTAPI_*` variable."""
     settings = Settings()
-    assert (settings.restapi_max_stations, settings.restapi_max_rows) == (100, 500_000)
+    assert (settings.restapi_max_stations, settings.restapi_max_rows) == (100, 100_000)
     assert (settings.restapi_max_stream_rows, settings.restapi_timeout) == (10_000_000, 60.0)
 
     monkeypatch.setenv("WD_RESTAPI_MAX_STATIONS", "7")
@@ -250,6 +250,8 @@ def test_a_ranked_selection_counts_as_its_rank(client: TestClient, monkeypatch: 
 def test_a_limit_of_zero_is_no_limit(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """0 switches a limit off."""
     monkeypatch.setenv("WD_RESTAPI_MAX_STATIONS", "0")
+    # 500 stations of a whole record are more rows than the default limit of an answer, which is no part of this test
+    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "0")
     _stub_stream(monkeypatch, [_values_result_of_shape("long")], stations_df=_selection_of(500))
 
     assert client.get("/api/v1/values", params=_STATIONS).status_code == 200
@@ -1151,8 +1153,8 @@ async def _first_served(client: Any) -> int:  # noqa: ANN401
 
 
 def test_the_cap_is_a_setting_with_a_documented_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    """32 requests by default, `WD_RESTAPI_MAX_CONCURRENT` sets it and 0 switches it off; it is reported by version."""
-    assert Settings().restapi_max_concurrent == 32
+    """8 requests by default, `WD_RESTAPI_MAX_CONCURRENT` sets it and 0 switches it off; it is reported by version."""
+    assert Settings().restapi_max_concurrent == 8
     monkeypatch.setenv("WD_RESTAPI_MAX_CONCURRENT", "5")
     assert Settings().restapi_max_concurrent == 5
     assert restapi.limits_of(Settings()).max_concurrent == 5

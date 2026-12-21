@@ -117,6 +117,8 @@ def test_a_tool_that_advertises_a_format_answers_in_it(tool: str, monkeypatch: p
     And it says whose data it is: the licence and the attribution, which REST sends in headers for the formats that
     have no body for the `metadata` block, and, for `values`, the warning the reader raised.
     """
+    # the stand-in's record is long, with no window: more rows than the default limit of an answer, not the subject
+    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "500000")
     _stub_stream(monkeypatch, [_values_result_of_shape("long")])
     arguments = {**_VALUES, "parameters": "daily/climate_summary/temperature_air_mean_2m"}
     if tool == "stations":
@@ -245,6 +247,8 @@ def test_each_kind_of_body_arrives_as_its_own_content(monkeypatch: pytest.Monkey
 
     A json answer stays structured. Data (csv, ndjson) is repeated in the structured content.
     """
+    # the stand-in's record is long, with no window: more rows than the default limit of an answer, not the subject
+    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "500000")
     _stub_stream(monkeypatch, [_values_result_of_shape("long")])
 
     (csv, _), (ndjson, _), (json_, _) = _calls(
@@ -553,6 +557,10 @@ def test_a_timeout_while_collecting_is_a_tool_error_that_names_no_stream(monkeyp
 
     from wetterdienst.provider.dwd.observation import DwdObservationRequest  # noqa: PLC0415
 
+    # the stand-in's record is long, with no window: more rows than the default limit of an answer, not the subject
+    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "500000")
+    # the two requests are of as many rows as the budget has: the second would wait for the first, and be told so
+    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS_IN_FLIGHT", "0")
     _stub_stream(monkeypatch, [_values_result_of_shape("long")])
     monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
 
