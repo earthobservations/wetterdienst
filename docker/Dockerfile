@@ -94,6 +94,14 @@ RUN apt-get update && \
 COPY --from=build /usr/local/lib/python3.15/site-packages /usr/local/lib/python3.15/site-packages
 COPY --from=build /usr/local/bin /usr/local/bin
 
+# The cache of downloaded files is held to this size (GH-4904): over it the files used least recently go first, down to
+# 90 %. About three times what the largest ordinary requests leave in it, which is 1.7 GB for a hundred stations of
+# DWD's 10-minute air temperature (docs/web-app/run-your-own.md has the others). A request that downloads more than this,
+# a hundred stations of NOAA's hourly files (about 8 GB), is answered whole, and its files go after the next pass that
+# is 5 minutes past their last use. `-e WD_CACHE_MAX_BYTES=0` takes the limit off; the library and the command line
+# have none unless it is set.
+ENV WD_CACHE_MAX_BYTES=5GiB
+
 # Run unprivileged: the server parses what the network gives it, and draws every chart in its own process
 # (vl-convert, no browser, GH-3238), so a flaw in either should not be root's (GH-2770).
 # The home directory is where the cache goes, /home/wetterdienst/.cache/wetterdienst; a volume

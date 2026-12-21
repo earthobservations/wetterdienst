@@ -33,6 +33,11 @@ Types of changes:
 - A setting `max_download_bytes` (`WD_MAX_DOWNLOAD_BYTES`; a number or a size such as `512MiB`) is
   the most a single download may be, counted on the bytes as they arrive after a
   `Content-Encoding` is undone (GH-4903)
+- A setting `cache_max_bytes` (`WD_CACHE_MAX_BYTES`; a number or a size such as `5GiB`, 0 for no
+  limit, which stays the default of the library and the command line) holds the downloaded files
+  of the cache to a size: over it the files used least recently go first, down to about 90 %, and
+  are downloaded again when needed. The official Docker image sets 5 GiB. `GET /ready` stays a 200
+  on a full cache disk and says `"degraded": ["cache-full"]` (GH-4904)
 
 ### Changed
 
@@ -50,6 +55,12 @@ Types of changes:
   `ea/hydrology` measure (1 GiB) and a page of `rmi/observation` (320 MiB). Set
   `WD_MAX_DOWNLOAD_BYTES` to raise it. The page of a directory and the answer of a post are held
   to the default, which they were not (GH-4903)
+
+### Fixed
+
+- A directory listing that cannot be written to the listings cache because the disk is full no
+  longer fails the request with a 500: it is told once an hour in the log and the request goes
+  on with the listing it has (GH-4904)
 
 ## [0.206.0] - 2026-12-21
 

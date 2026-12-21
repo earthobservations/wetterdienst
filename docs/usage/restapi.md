@@ -2419,7 +2419,16 @@ failed:
 | Check | Fails when |
 | --- | --- |
 | `settings` | A `WD_*` or `WD_TS_*` setting does not build. They are checked as the server starts, and every request reads them again, so a `.env` edited into something invalid afterwards makes every data request a 500. The server log names the variable, never its value. |
-| `cache` | Neither `WD_CACHE_DIR` (a directory the server can write to, or make below one it can write to) nor the temporary directory can be written to, and `WD_CACHE_DISABLE` is not set. A cache directory alone that cannot be used is **not** a failure: the library then caches in a temporary directory, warns once, and serves every request ([Docker](docker.md#upgrading-from-an-image-that-ran-as-root)); what stops a download is that fallback failing too. A full disk is not found: that takes a write. |
+| `cache` | Neither `WD_CACHE_DIR` (a directory the server can write to, or make below one it can write to) nor the temporary directory can be written to, and `WD_CACHE_DISABLE` is not set. A cache directory alone that cannot be used is **not** a failure: the library then caches in a temporary directory, warns once, and serves every request ([Docker](docker.md#upgrading-from-an-image-that-ran-as-root)); what stops a download is that fallback failing too. |
+
+A **full disk under the cache** is not a failure either: the library then answers from the source without keeping the
+file, so the server still serves, only more slowly, and a single server that went not ready for it would take the site
+down. `/ready` stays a 200 and says so: `{"status": "ready", "degraded": ["cache-full"]}` (`degraded` is absent where
+nothing is wrong), and the log has one line for as long as the disk is full. The probe writes one byte into a file of the
+cache directory and flushes it, at most once in 30 seconds however often `/ready` is asked, and counts only the errors of a
+volume that is full or over its quota (`ENOSPC`, `EDQUOT`, `EFBIG`): a directory that is read-only or not permitted, or a
+disabled cache, says nothing. `WD_CACHE_MAX_BYTES` keeps the cache from filling the disk to begin with, see
+[Cache size](settings.md#cache-size).
 
 Neither probe is held to the host check, the cap on requests served at once or the timeout, so a probe that reaches the
 server by an address of its own is answered; neither needs a credential, and neither is an MCP tool. `/ready` asks

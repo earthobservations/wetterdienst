@@ -224,6 +224,12 @@ ceiling of a file that is larger and no mistake (`util/limits.py`, each with the
 that and none passes the settings. A response of the filesystem's session is read under the default whoever reads
 it (`_CappedResponse`), a listing's page included.
 
+**Cache size.** `Settings.cache_max_bytes` is registered for the cache directory like the ceiling above and acted on in
+`util/cache_eviction.py`, which `NetworkFilesystemManager.get` asks whether a pass is due. A pass takes the files used
+least recently, never one used within 5 minutes; a read touches the date kept beside a blob (`_note_use`), never the blob,
+whose modification time that date is bound to. A reader that finds its copy gone fetches it again once
+(`_LockedWholeFileCacheFileSystem._open`). The module's docstring holds the rule and its limits.
+
 **Failures.** The errors are told apart by what they mean to a caller, and every provider must keep them apart:
 
 | What happened | What the caller gets | REST status |
