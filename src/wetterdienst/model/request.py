@@ -1109,11 +1109,11 @@ class TimeseriesRequest:
     def _lookup_gaps(self) -> dict[str, ListingGap]:
         """Name the listings of the provider that the last lookup of the stations went without, with what they can say.
 
-        `dwd/observation` and `dwd/derived` look the stations up in directories and skip one that came back empty or
-        missing, or that lists no description (`file-skipped`): a station that only it lists is not in the answer. They
-        record them in `_all`, by directory, with the reason and the stations the directory can still name (the files of
-        a directory with no description carry their ids; an empty or missing one names none). Empty where the lookup
-        went without nothing, which is every other provider and every lookup that read all.
+        `dwd/observation`, `dwd/derived` and `hungaromet/observation` look the stations up in directories and skip one
+        that came back empty or missing, or that lists no description (`file-skipped`): a station that only it lists is
+        not in the answer. They record them in `_all`, by directory, with the reason and the stations the directory can
+        still name (the files of a directory with no description carry their ids; an empty or missing one names none).
+        Empty where the lookup went without nothing, which is every other provider and every lookup that read all.
         """
         return dict(getattr(self, "_gaps_of_lookup", {}))
 

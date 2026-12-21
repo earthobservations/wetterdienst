@@ -10,6 +10,7 @@ beside each parameter are "reserved for development" and empty.
 from __future__ import annotations
 
 import io
+import lzma
 import zipfile
 import zlib
 from typing import TYPE_CHECKING
@@ -74,7 +75,7 @@ def _table(content: bytes, *, wanted: Sequence[str] | None = None) -> pl.DataFra
         return pl.DataFrame()
     # nothing of the file is copied (it unpacks to 370 MB for 24 years of 10 minutes): the header is cut out of the
     # bytes, and the lines before it are skipped by the reader
-    header = content[start : content.find(b"\n", start)].decode("utf-8", errors="replace").split(";")
+    header = content[start : content.find(b"\n", start)].decode("utf-8", errors="replace").rstrip("\r").split(";")
     by_name = {name.strip(): name for name in header}
     columns = None if wanted is None else [by_name[name] for name in wanted if name in by_name]
     if columns is not None and not columns:
@@ -163,7 +164,16 @@ def _csv_of(archive: bytes) -> bytes:
                 msg = "the CSV of the archive is larger than any file of the repository"
                 raise UnreadableArchiveError(msg)
             return zipped.read(members[0])
-    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError) as error:
+    except (
+        zipfile.BadZipFile,
+        zlib.error,
+        lzma.LZMAError,
+        EOFError,
+        NotImplementedError,
+        RuntimeError,
+        ValueError,
+        OSError,
+    ) as error:
         msg = f"the body is no readable zip archive: {error}"
         raise UnreadableArchiveError(msg) from error
 

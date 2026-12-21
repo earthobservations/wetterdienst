@@ -11,7 +11,7 @@ Data Repository (https://odp.met.hu/), as one zip archive of one CSV file for ea
 - ``10_minutes_wind``: the 24 wind stations (the ``wind`` dataset, ``10MWIND``), the wind only, five of which are in the
   list of the automatic stations too;
 - ``daily`` and ``monthly``: the daily and monthly values of the automatic stations (``1D``, ``1MO``);
-- ``daily_rain``: the daily precipitation and snow depth of the manual rain gauge stations, 1,001 of them, 429 in
+- ``daily_rain``: the daily precipitation and snow depth of the manual rain gauge stations, 1,001 of them, 426 in
   service (``1RD``, the ``rain`` dataset).
 
 Each product has three releases, which are the periods: ``historical`` (the record up to 31 December of the previous

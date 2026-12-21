@@ -32,6 +32,7 @@ from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.period import Period
 from wetterdienst.model.fetch_ahead import FilesAhead
+from wetterdienst.model.listing_gap import ListingGap
 from wetterdienst.model.metadata import DatasetModel, ParameterModel, group_parameters_by_dataset
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues, grouped_read
@@ -50,6 +51,8 @@ log = logging.getLogger(__name__)
 _BASE_URL = "https://odp.met.hu/climate/observations_hungary"
 #: the list of the automatic stations, which most of the products use
 _AUTOMATIC = "station_meta_auto.csv"
+#: why a directory was left out of the lookup of the stations, as `StationListingIncompleteError` words it
+_EMPTY_LISTING = "its listing came back empty or missing"
 
 
 class _Product(NamedTuple):
@@ -96,8 +99,8 @@ _WINDOW_MARGIN = {
 #: the recent release begins on 1 January of the year; in the first quarter the year before may not yet be in the
 #: historical one (written once a year, the date is not stated), so it is read as well
 _RECENT_GRACE_UNTIL_MONTH = 3
-#: what the recent release holds, as a margin (a year and what the grace adds), and what the `now` release does
-_RECENT_SPAN = dt.timedelta(days=400)
+#: what the recent release holds, as a margin (a year, and last year too until the end of March), and the `now` one
+_RECENT_SPAN = dt.timedelta(days=460)
 _NOW_SPAN = dt.timedelta(days=3)
 
 
@@ -206,8 +209,9 @@ class HungaroMetObservationValues(TimeseriesValues):
 
     def _periods(self, dataset: DatasetModel) -> list[Period]:
         """Give the periods to read of a dataset, oldest first."""
-        requested = cast("set[Period]", self._sr.request.periods)
-        return sorted(set(dataset.periods) & requested if requested else set(dataset.periods))
+        # a window that reaches no release (the future) has no periods, and nothing is read
+        requested = cast("set[Period] | None", self._sr.request.periods)
+        return sorted(dataset.periods if requested is None else set(dataset.periods) & requested)
 
     def _listing(self, product: _Product, period: Period) -> dict[str, list[_Archive]]:
         key = (product.directory, period)
@@ -261,6 +265,8 @@ class HungaroMetObservationValues(TimeseriesValues):
             directory = archive.url.rsplit("/", 1)[0]
             for key in (f"{directory}/", directory):
                 forget_remote_listing(key, settings, _LISTING_EXPIRY[period])
+            # and the one this walk holds, so that its next station lists the directory afresh
+            self._archives.pop((archive.url.split("/")[-3], period), None)
             log.warning(f"The archive {archive.url} that the listing names is not on the server (404): it is left out")
             return None
         self._written[archive.url] = file.last_modified
@@ -345,7 +351,7 @@ class HungaroMetObservationRequest(TimeseriesRequest):
     _selects_by_period = True
 
     def _recent_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:  # noqa: ARG002
-        """Give how far back the `recent` release reaches: this year to yesterday, a year and a quarter at most."""
+        """Give how far back the `recent` release reaches: this year to yesterday (last year too until March)."""
         return _RECENT_SPAN
 
     def _now_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:  # noqa: ARG002
@@ -392,13 +398,17 @@ class HungaroMetObservationRequest(TimeseriesRequest):
         requested = cast("set[Period]", self.periods)
         lists: dict[str, pl.DataFrame] = {}
         frames = []
+        gaps: dict[str, ListingGap] = {}
+        self._gaps_of_lookup = gaps
         for dataset, _ in group_parameters_by_dataset(
             parameter for parameter in self.parameters if isinstance(parameter, ParameterModel)
         ):
             product = _PRODUCTS[(dataset.resolution.name, dataset.name)]
-            periods = sorted(set(dataset.periods) & requested if requested else set(dataset.periods))
+            periods = sorted(set(dataset.periods) & requested) if requested is not None else sorted(dataset.periods)
             if not periods:
-                continue
+                # a dataset with no release in the periods derived for the window (`daily` has no `now`, a window in
+                # the future has none) still has its stations, listed in its newest release; the values read nothing
+                periods = [max(dataset.periods)]
             if product.stations not in lists:
                 lists[product.stations] = _load_stations(product.stations, settings)
             ids: set[str] = set()
@@ -418,7 +428,9 @@ class HungaroMetObservationRequest(TimeseriesRequest):
                     f"{', '.join(period.value for period in periods)}",
                 )
             for period in empty:
-                # the stations that only that directory lists (a closed one in `historical`) are not in the answer
+                # the stations that only that directory lists (a closed one in `historical`) are not in the answer,
+                # and one asked for by its id is not an unknown station but one the lookup may have missed
+                gaps[f"{product.directory}/{period.value}/"] = ListingGap(_EMPTY_LISTING)
                 warn_response(
                     log,
                     FILE_SKIPPED,
