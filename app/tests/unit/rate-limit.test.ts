@@ -299,7 +299,7 @@ beforeAll(async () => {
   router.use(middleware)
   // `/slow` is a request that stays under way until the test lets it go (`hold`); `/fails` is one that ends with an error
   router.use(h3.defineEventHandler(async (event) => {
-    if (event.path.includes('/slow'))
+    if (event.path.includes('slow'))
       await new Promise<void>(resolve => held.push(resolve))
     if (event.path.includes('/fails'))
       throw new Error('the backend failed')
@@ -464,10 +464,13 @@ function underWay(path: string, headers: Record<string, string>) {
   return { answer, leave: () => controller.abort() }
 }
 
+// Waits until `condition` holds; a test that waited in vain fails here, not three lines later
 async function until(condition: () => boolean, ms = 2000): Promise<void> {
   const end = Date.now() + ms
   while (!condition() && Date.now() < end)
     await new Promise(resolve => setTimeout(resolve, 10))
+  if (!condition())
+    throw new Error('timed out waiting for the requests of the test to be under way')
 }
 
 describe('the cap on the requests of a client under way (GH-4901)', () => {
@@ -556,10 +559,10 @@ describe('the cap on the requests of a client under way (GH-4901)', () => {
     // a client with a stream of /mcp open, and frames and a search under way, as a Radar page and a header would have
     const open = [
       underWay('/mcp/v1/slow', client),
-      underWay('/api/radar/frame/slow?product=rv', client),
-      underWay('/api/radar/frame/slow?product=rv&time=2', client),
-      underWay('/api/radar/frame/slow?product=rv&time=3', client),
-      underWay('/_search/stations/slow?q=kiel', client),
+      underWay('/api/radar/frame?slow=1&product=rv', client),
+      underWay('/api/radar/frame?slow=1&product=rv&time=2', client),
+      underWay('/api/radar/frame?slow=1&product=rv&time=3', client),
+      underWay('/_search/stations?slow=1&q=kiel', client),
     ]
     await until(() => held.length === 5)
 

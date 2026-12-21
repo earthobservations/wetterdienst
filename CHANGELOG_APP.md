@@ -18,25 +18,22 @@ Types of changes:
 
 ### Security
 
-- `[Server]` One client can no longer hold every place of the backend: the server caps the requests
-  of a client that are under way at once at 12 (`NUXT_RATE_LIMIT_IN_FLIGHT`, with the other
-  `NUXT_RATE_LIMIT_*` settings; the limit's off switch switches it off too) and answers the next one
-  with the 429 `urn:wetterdienst:problem:rate-limited` of the rate limit, whose `detail` says that
-  the client has as many requests under way as it may, and `Retry-After: 5`. The place is given back
-  when the answer is done, fails or the client leaves. No page of the app has more than 5 requests
-  under way, two tabs opened together 10 and three 12. The radar's frame images, the search, the
-  catalogue routes and the stream (`GET`) of `/mcp` are not counted (GH-4901)
+- `[Server]` The server caps the requests one client has under way at once at 12
+  (`NUXT_RATE_LIMIT_IN_FLIGHT`), so that a client cannot fill the backend's 32 places with slow
+  requests: the next one is answered with the 429 `urn:wetterdienst:problem:rate-limited` of the
+  rate limit, whose `detail` says so, and `Retry-After: 5`. The app's own pages ask for at most 5 at
+  once (two tabs opened together 10, three 12). The radar's frame images, the search, the catalogue
+  routes and `GET /mcp` are not counted. A request the client abandoned keeps its place in the
+  backend until the backend has finished it (GH-4901, GH-4936)
 
 ### Fixed
 
-- `[Server]` The `/api`, `/mcp` and `/openapi.json` proxies of the server hand the answer of the
-  backend on as fast as the client reads it, not faster, and close the request to the backend when
-  the client goes away, before the headers or in the middle of the answer. A client that asked for a
-  large answer and did not read it made the server hold the whole body in memory (three of them,
-  with a `values` of 90 MB: 101 MB to 452 MB of the process, now at most 114 MB), and a client that
-  left left the request to the backend open; a client that takes nothing for two minutes is let go.
-  Status, headers and the streams of CSV, NDJSON and `/mcp` are as they were, and a backend that
-  fails in the middle of an answer still ends the connection as broken (GH-4900)
+- `[Server]` The `/api`, `/mcp` and `/openapi.json` proxies hand the backend's answer on no faster
+  than the client reads it, and close the request to the backend when the client leaves. Three
+  clients that asked for a 90 MB `values` and did not read it took the server from 101 MB to 452 MB;
+  now it stays under 115 MB, and a client whose socket takes nothing for five minutes is let go.
+  Status, headers and streams are as they were; a backend that fails before the first byte is a 502
+  problem, after it a broken connection (GH-4900)
 
 ## [0.65.0] - 2026-12-21
 

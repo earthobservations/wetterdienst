@@ -30,6 +30,8 @@ const seen = {
   aborted: new Set<string>(),
   /** the paths the backend answered completely */
   finished: new Set<string>(),
+  /** the paths the backend was asked for */
+  asked: new Set<string>(),
 }
 
 const CHUNK = Buffer.alloc(64 * 1024, 'a')
@@ -45,6 +47,7 @@ function listen(server: Server): Promise<string> {
 
 // the backend notes whether it was left alone to finish, or the connection closed under it
 function watch(path: string, response: ServerResponse): void {
+  seen.asked.add(path)
   response.on('finish', () => seen.finished.add(path))
   response.on('close', () => {
     if (!response.writableFinished)
@@ -129,6 +132,12 @@ function backend(request: IncomingMessage, response: ServerResponse): void {
     const timer = setInterval(() => response.write('more\n'), 25)
     response.on('close', () => clearInterval(timer))
   }
+  else if (route === '/dies-early') {
+    // the headers of a good answer, then nothing: the connection is cut before the first byte of the body
+    response.writeHead(200, { 'content-type': 'text/csv', 'etag': '"gone"', 'x-wetterdienst-license': 'CC-BY-4.0' })
+    response.flushHeaders()
+    setTimeout(() => request.socket.destroy(), 50)
+  }
   else if (route === '/broken') {
     // the backend dies in the middle of its answer: the connection is cut with the body not done
     response.writeHead(200, { 'content-type': 'text/csv' })
@@ -181,8 +190,10 @@ beforeEach(() => {
   seen.written.clear()
   seen.aborted.clear()
   seen.finished.clear()
+  seen.asked.clear()
   unhandled.length = 0
   vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
 afterEach(() => {
@@ -250,14 +261,17 @@ describe('a client that asks and does not read (GH-4900)', () => {
 })
 
 describe('a client that stays and reads nothing', () => {
-  it('is given up after the time it is allowed, so that it does not hold the request to the backend for ever', async () => {
-    // the catch-all of the other tests has the time of the app (two minutes): this one is a proxy with a short one
+  async function proxyWith(path: string, stalledAfterMs: number) {
     const { streamProxy } = await import('../../server/utils/streamProxy')
     const router = h3.createApp()
-    router.use(h3.defineEventHandler(event => streamProxy(event, `${backendOrigin}/api/big`, { stalledAfterMs: 400 })))
-    const impatient = createServer(h3.toNodeListener(router))
-    servers.push(impatient)
-    const base = await listen(impatient)
+    router.use(h3.defineEventHandler(event => streamProxy(event, `${backendOrigin}${path}`, { stalledAfterMs })))
+    const server = createServer(h3.toNodeListener(router))
+    servers.push(server)
+    return listen(server)
+  }
+
+  it('is given up after the time it is allowed, so that it does not hold the request to the backend for ever, and the log says so', async () => {
+    const base = await proxyWith('/api/big', 400)
     const client = await new Promise<Socket>((resolve) => {
       const socket = connect(Number(new URL(base).port), '127.0.0.1', () => {
         socket.pause()
@@ -270,27 +284,76 @@ describe('a client that stays and reads nothing', () => {
 
     expect(seen.aborted.has('/api/big')).toBe(true)
     expect(console.error).not.toHaveBeenCalled()
+    expect(vi.mocked(console.warn).mock.calls.map(call => String(call[0])).join('\n')).toContain('let go')
     client.destroy()
   })
 
-  it('is not hurried by a client that reads slowly', async () => {
-    const { streamProxy } = await import('../../server/utils/streamProxy')
-    const router = h3.createApp()
-    router.use(h3.defineEventHandler(event => streamProxy(event, `${backendOrigin}/api/big`, { stalledAfterMs: 400 })))
-    const patient = createServer(h3.toNodeListener(router))
-    servers.push(patient)
-    const base = await listen(patient)
-    const reader = (await fetch(base)).body!.getReader()
-    // a few megabytes, with a pause of 150 ms between reads: much slower than the backend writes, and never 400 ms without a read
-    let received = 0
-    for (let i = 0; i < 20; i++) {
-      received += (await reader.read()).value!.length
-      await sleep(150)
-    }
-    await reader.cancel()
+  it('does not give up a stream that is quiet but read: nothing to hand over is not a client that takes nothing', async () => {
+    const base = await proxyWith('/api/long', 300)
+    const controller = new AbortController()
+    const reader = (await fetch(base, { signal: controller.signal })).body!.getReader()
+    // longer than the allowance, with the backend writing every 25 ms and this client reading it
+    const until1500 = Date.now() + 1500
+    while (Date.now() < until1500)
+      await reader.read()
 
-    expect(received).toBeGreaterThan(0)
-    await until(() => seen.aborted.has('/api/big'))
+    expect(seen.aborted.has('/api/long')).toBe(false)
+    controller.abort()
+    await reader.cancel().catch(() => {})
+    await until(() => seen.aborted.has('/api/long'))
+    expect(seen.aborted.has('/api/long')).toBe(true)
+  })
+})
+
+describe('a client that was gone before the proxy ran', () => {
+  it('is not answered, and the backend is not asked: a half-sent upload to /mcp is no request of the backend\'s', async () => {
+    const { port } = new URL(app)
+    const client = await new Promise<Socket>((resolve) => {
+      const socket = connect(Number(port), '127.0.0.1', () => {
+        socket.write('POST /mcp/v1 HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 1000\r\n\r\n{"jsonrpc')
+        resolve(socket)
+      })
+      socket.on('error', () => {})
+    })
+    await sleep(100)
+    client.destroy()
+    await sleep(300)
+
+    expect(seen.asked.has('/mcp/v1')).toBe(false)
+    expect(console.error).not.toHaveBeenCalled()
+    expect(unhandled).toEqual([])
+  })
+})
+
+describe('a backend that breaks off before the first byte of its answer', () => {
+  it('is answered as a backend that cannot be reached is: a 502 problem, without the headers of the answer that did not come', async () => {
+    const response = await fetch(`${app}/api/dies-early`, { headers: { 'x-request-id': 'early-1' } })
+
+    expect(response.status).toBe(502)
+    expect(response.headers.get('content-type')).toBe('application/problem+json')
+    expect(response.headers.get('etag')).toBeNull()
+    expect(response.headers.get('x-wetterdienst-license')).toBeNull()
+    expect(await response.json()).toMatchObject({ type: 'urn:wetterdienst:problem:backend-unreachable', status: 502, request_id: 'early-1' })
+  })
+})
+
+describe('a request the server makes to itself', () => {
+  it('is answered, or fails, where the backend breaks off: a response that is no socket is never left waiting', async () => {
+    // Nitro's own `$fetch` of a relative URL runs the handler on a mock of the response, whose `destroy` takes the listeners away
+    const mock = createRequire(nuxtRequire.resolve('h3'))('node-mock-http') as { callNodeRequestHandler: (handler: unknown, options: { url: string }) => Promise<{ status: number }> }
+    const router = h3.createApp()
+    const { default: apiHandler } = await import('../../server/api/[...].get')
+    router.use(apiHandler)
+    const handler = h3.toNodeListener(router)
+    const asked = (path: string) => Promise.race([
+      mock.callNodeRequestHandler(handler, { url: path }).then((answer: { status: number }) => answer.status, () => 'rejected'),
+      sleep(2000).then(() => 'hung'),
+    ])
+
+    // a good answer, then the break after the first chunk, and the break before it
+    expect(await asked('/api/data')).toBe(200)
+    expect(await asked('/api/broken')).not.toBe('hung')
+    expect(await asked('/api/dies-early')).toBe(502)
   })
 })
 

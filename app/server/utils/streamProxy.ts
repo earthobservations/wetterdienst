@@ -1,7 +1,6 @@
 import type { H3Event } from 'h3'
 import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
 
 // What the app's three proxies (`/api`, `/mcp`, and the backend's `/openapi.json`) share: the backend's answer
 // relayed to the client as it arrives (GH-4900).
@@ -20,18 +19,21 @@ export interface StreamProxyOptions {
   /** `fetch`, where the caller looks at the answer before it is relayed; `globalThis.fetch` where none is given */
   fetch?: typeof globalThis.fetch
   /**
-   * How long the client may take nothing of the answer before it is given up, in milliseconds: it asked, and it does not read. With the
-   * body piped with backpressure, such a client holds the request to the backend open (a place of its 32, and of the client's cap
-   * on requests in flight) where the buffering `sendProxy` freed it by taking the whole body into memory. A client that reads, however
-   * slowly, never waits this long for the socket to take a chunk.
+   * How long the socket of the client may take nothing of the answer before the client is given up, in milliseconds. With the body
+   * piped with backpressure, a client that asked and does not read holds the request to the backend open (a place of its 32, and of the
+   * client's cap on requests in flight) where the buffering `sendProxy` freed it by taking the whole body into memory.
+   *
+   * The socket takes what it is handed in steps: Node hands it the next chunk when the kernel has accepted the one before, which is
+   * up to about 1.8 MB on Linux (590 KB on macOS). A client that reads slower than that per `stalledAfterMs` looks like one that
+   * reads nothing: at the default, about 6 KB/s.
    */
   stalledAfterMs?: number
   /** Names the request in the server log when the answer breaks off, e.g. `Request 1f2e to the backend for /values` */
   label?: string
 }
 
-/** What a client that reads nothing is given before it is let go, unless the caller says: no stream that is read stands still for that long */
-export const STALLED_AFTER_MS = 120_000
+/** What a client whose socket takes nothing is given before it is let go, unless the caller says: five minutes, which is also what undici gives a body */
+export const STALLED_AFTER_MS = 300_000
 
 // Characters a status message may not hold (h3's `sanitizeStatusMessage`)
 const DISALLOWED_STATUS_CHARS = /[^\t\u0020-\u007E\u0080-\u00FF]/g
@@ -42,14 +44,29 @@ const DISALLOWED_STATUS_CHARS = /[^\t\u0020-\u007E\u0080-\u00FF]/g
 // `content-encoding` and `content-length` are of the body as the backend sent it, which `fetch` has decoded.
 const NOT_RELAYED = new Set(['set-cookie', 'alt-svc', 'server', 'content-encoding', 'content-length'])
 
+/** The body as a stream that is read as the client takes it, and gives the request to the backend up when it is destroyed */
+function readable(body: WebReadableStream<Uint8Array>): Readable {
+  const reader = body.getReader()
+  return Readable.from((async function* () {
+    try {
+      for (let part = await reader.read(); !part.done; part = await reader.read())
+        yield part.value
+    }
+    finally {
+      await reader.cancel().catch(() => {})
+    }
+  })(), { objectMode: false })
+}
+
 /**
  * Relays the answer of the backend to the client, as it arrives and no faster than the client reads it.
  *
  * The request to the backend is aborted when the client's connection closes before the answer is complete, before
  * the headers or during the body: that is no fault of the server and nothing is logged. A backend that cannot be
- * reached throws a 502 (nothing has been sent yet, the caller answers a problem). A backend whose answer breaks off
- * during the body ends the client's connection without the end of the body, so that the transfer visibly broke and
- * a truncated body never reads as a complete one, and is logged.
+ * reached, or whose answer breaks off before the first byte of it has been sent to the client, throws a 502 (the
+ * caller answers a problem). A backend whose answer breaks off after that ends the client's connection without
+ * the end of the body, so that the transfer visibly broke and a truncated body never reads as a complete one, and
+ * is logged.
  *
  * @param event The request
  * @param target The URL to fetch from the backend
@@ -58,6 +75,9 @@ const NOT_RELAYED = new Set(['set-cookie', 'alt-svc', 'server', 'content-encodin
  */
 export async function streamProxy(event: H3Event, target: string, options: StreamProxyOptions = {}): Promise<unknown> {
   const res = event.node.res
+  // a client that left before this ran (an upload it did not finish): there is nobody to ask the backend for
+  if (res.destroyed || res.closed || res.writableEnded)
+    return res
   const controller = new AbortController()
   let clientGone = false
   let bodyError: unknown
@@ -70,6 +90,7 @@ export async function streamProxy(event: H3Event, target: string, options: Strea
     }
   }
   res.once('close', onClose)
+  const relayed: string[] = []
   try {
     let response: Response
     try {
@@ -91,26 +112,26 @@ export async function streamProxy(event: H3Event, target: string, options: Strea
     res.statusCode = response.status
     res.statusMessage = response.statusText.replace(DISALLOWED_STATUS_CHARS, '')
     for (const [name, value] of response.headers) {
-      if (!NOT_RELAYED.has(name))
+      if (!NOT_RELAYED.has(name)) {
         res.setHeader(name, value)
+        relayed.push(name)
+      }
     }
     if (!response.body) {
       res.end()
       return res
     }
-    const body = Readable.fromWeb(response.body as unknown as WebReadableStream)
-    body.once('error', (error) => {
-      bodyError ??= error
-    })
+    const body = readable(response.body as unknown as WebReadableStream<Uint8Array>)
     const stalledAfter = options.stalledAfterMs ?? STALLED_AFTER_MS
     let stalledSince: number | undefined
     let bytesBefore = -1
-    // a response the socket does not take (`writableNeedDrain`) and that has not moved since the last look
+    // the socket takes nothing of what it was handed (`writableNeedDrain`, or the end of the body it has not finished with) and has not moved since the last look
     const watchdog = setInterval(() => {
       const bytes = res.socket?.bytesWritten ?? 0
-      if (res.writableNeedDrain && bytes === bytesBefore) {
+      if ((res.writableNeedDrain || (res.writableEnded && !res.writableFinished)) && bytes === bytesBefore) {
         stalledSince ??= Date.now()
         if (Date.now() - stalledSince >= stalledAfter) {
+          console.warn(`${options.label ?? `Request to ${target}`}: the client took nothing of the answer for ${Math.round(stalledAfter / 1000)} seconds and was let go.`)
           clientGone = true
           controller.abort()
           res.destroy()
@@ -121,15 +142,42 @@ export async function streamProxy(event: H3Event, target: string, options: Strea
       }
       bytesBefore = bytes
     }, Math.max(10, Math.min(5000, stalledAfter / 4)))
+    // `pipe`, not `pipeline`: when the body fails, `pipeline` destroys the response before this can answer a 502 in its place,
+    // and a response that is no socket (a request the server makes to itself) is destroyed without a word to it. `pipe` waits for
+    // the socket as `pipeline` does, and leaves the response alone. It is done when the response is, when the connection is gone,
+    // or when the body fails.
+    const done = new Promise<void>((resolve, reject) => {
+      body.once('error', (error) => {
+        bodyError ??= error
+        reject(error)
+      })
+      res.once('finish', resolve)
+      res.once('close', () => {
+        body.destroy()
+        resolve()
+      })
+      // a write that fails shows as 'close' as well; this only keeps `pipe` from rethrowing it
+      res.once('error', () => resolve())
+    })
+    body.pipe(res)
     try {
-      await pipeline(body, res)
+      await done
     }
     catch (error) {
       if (!clientGone) {
+        if (!res.headersSent) {
+          // Nothing of the answer has reached the client: it is answered as a backend that could not be reached is, and not with
+          // the headers of the answer that did not come
+          for (const name of relayed)
+            res.removeHeader(name)
+          body.destroy()
+          throw createError({ status: 502, statusMessage: 'Bad Gateway', cause: error })
+        }
         // The status line is out, so the failure cannot be reported as an error: the socket is destroyed, which
         // leaves the transfer broken for the client, where an end of the body would leave a truncated 200 that
         // reads as complete (or, for a chunked body, hangs until the client times out).
         console.error(`${options.label ?? `Request to ${target}`}: the backend's answer broke off:`, error)
+        body.destroy()
         res.destroy()
       }
     }
