@@ -14,6 +14,7 @@ import datetime as dt
 import json
 from typing import Any
 
+import freezegun
 import polars as pl
 import pytest
 from click.testing import CliRunner
@@ -111,8 +112,8 @@ def test_an_annual_window_inside_its_year_names_the_year_and_blames_no_source(mo
     assert warning["parameter"] == _ANNUAL
     assert warning["stations"] == ["00001"]
     assert warning["message"] == (
-        f"No value of {_ANNUAL} at station 00001 from 2022-06-01 to 2022-06-30: an annual value is dated on the "
-        "first day of its year, and the window holds none. Ask for the year `2022`."
+        f"No value of {_ANNUAL} at station 00001 from 2022-06-01 to 2022-06-30: an annual value is dated "
+        "00:00 UTC on the first day of its year, and the window does not hold that moment. Ask for the year `2022`."
     )
     assert "source" not in warning["message"]
     assert _told([_ANNUAL], "2022") == ([], 1)
@@ -125,8 +126,9 @@ def test_a_monthly_window_inside_its_month_names_the_month(monkeypatch: pytest.M
     (warning,) = _told([_MONTHLY], "2024-01-10")[0]
 
     assert warning["message"] == (
-        f"No value of {_MONTHLY} at station 00001 on 2024-01-10: a monthly value is dated on the first day of its "
-        "month, and the window holds none. Ask for the month `2024-01`."
+        f"No value of {_MONTHLY} at station 00001 on 2024-01-10: a monthly value is dated "
+        "00:00 UTC on the first day of its month, and the window does not hold that moment. "
+        "Ask for the month `2024-01`."
     )
     assert _told([_MONTHLY], "2024-01") == ([], 1)
 
@@ -140,7 +142,8 @@ def test_a_window_of_hours_or_of_another_zone_names_its_month_in_utc(monkeypatch
 
     assert hours["message"] == (
         f"No value of {_MONTHLY} at station 00001 from 2024-01-01 10:00 to 2024-01-01 12:00 UTC: a monthly value is "
-        "dated on the first day of its month, and the window holds none. Ask for the month `2024-01`."
+        "dated 00:00 UTC on the first day of its month, and the window does not hold that moment. "
+        "Ask for the month `2024-01`."
     )
     assert "from 2023-12-01 05:00 to 2023-12-31 23:00 UTC" in west["message"]
     assert west["message"].endswith("Ask for the month `2023-12`.")
@@ -203,14 +206,41 @@ def test_a_whole_dataset_is_told_as_the_dataset(monkeypatch: pytest.MonkeyPatch)
     assert warning["message"].endswith("Ask for the year `2022`.")
 
 
+def test_what_narrowed_the_request_is_told_with_the_window_to_ask(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`periods` that left a period out is said, as it is for the source, and the way back is kept beside the window."""
+    _serve(monkeypatch)
+    begin_response()
+    request = DwdObservationRequest(parameters=[_ANNUAL], start="2022-06", end="2022-06", periods="recent")
+
+    request.filter_by_station_id(["00001"]).values().all()
+    (warning,) = [w for w in recorded_warnings() if w["code"] == _CODE]
+
+    assert " in the periods asked for (recent): an annual value is dated 00:00 UTC" in warning["message"]
+    assert warning["message"].endswith("Ask for the year `2022`. Try without `periods`.")
+
+
+@freezegun.freeze_time("2024-03-15 12:00:00")
+def test_a_period_that_is_not_over_says_the_source_may_not_hold_it_yet(monkeypatch: pytest.MonkeyPatch) -> None:
+    """March 2024, asked on 15 March: the month is named, and so is that its value may not be there yet."""
+    _serve(monkeypatch)
+
+    (warning,) = _told([_MONTHLY], "2024-03-05")[0]
+
+    assert warning["message"].endswith(
+        "Ask for the month `2024-03`. The month is not over, so the source may not hold its value yet."
+    )
+    (closed,) = _told([_MONTHLY], "2024-02-05")[0]
+    assert closed["message"].endswith("Ask for the month `2024-02`.")
+
+
 @pytest.mark.parametrize(
     ("resolution", "start", "end", "expected"),
     [
-        ("annual", "2022-06-01", "2022-06-30", ("an annual", "year", "2022")),
+        ("annual", "2022-06-01", "2022-06-30", ("an annual", "year", "2022", False)),
         ("annual", "2022-01-01", "2022-12-31", None),
         ("annual", "2022-12-31", "2023-01-01", None),
-        ("monthly", "2024-01-01T00:00:01", "2024-01-31T23:59", ("a monthly", "month", "2024-01")),
-        ("monthly", "2024-12-10", "2024-12-20", ("a monthly", "month", "2024-12")),
+        ("monthly", "2024-01-01T00:00:01", "2024-01-31T23:59", ("a monthly", "month", "2024-01", False)),
+        ("monthly", "2024-12-10", "2024-12-20", ("a monthly", "month", "2024-12", False)),
         ("monthly", "2023-12-31T23:00", "2024-01-01T00:00", None),
         ("monthly", "2024-01-01", "2024-01-01", None),
         ("daily", "2024-01-10T10:00", "2024-01-10T11:00", None),
@@ -218,7 +248,7 @@ def test_a_whole_dataset_is_told_as_the_dataset(monkeypatch: pytest.MonkeyPatch)
     ],
 )
 def test_the_period_a_window_lies_in(
-    resolution: str, start: str, end: str, expected: tuple[str, str, str] | None
+    resolution: str, start: str, end: str, expected: tuple[str, str, str, bool] | None
 ) -> None:
     """Only a window between two firsts names its period, and only where the period has begun."""
     assert (

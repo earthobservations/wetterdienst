@@ -577,10 +577,11 @@ what the answer is missing:
   asked for` (for the datasets where `periods` left out a period the window would have read), `in the run issued`
   or `in the lead time asked for` where the request narrowed itself that way; the other `periods`, run or
   `lead_time` is suggested only where it can hold values (the `icon_eu` product has no long run). A monthly or
-  annual value is dated on the first day of its month or year and kept only if that day is in the window, so a window
-  inside one month or year (`2023-06` for an annual value) holds none: the message then says that, and not that the
-  source has no values, and names the month or year to ask (`2023`). A window that holds such a day and returns
-  nothing is the source's, as above. It says nothing
+  annual value is dated 00:00 UTC on the first day of its month or year and kept only if that moment is in the window,
+  so a window inside one month or year (`2023-06` for an annual value) holds none, whatever the source has: the
+  message then says that, not that the source has no values, names the month or year to ask (`2023`, or the month, and
+  that it is not over where it is still running, as the source may not hold its value yet) and keeps what narrowed the
+  request. A window that holds the moment and returns nothing is the source's, as above. The message says nothing
   of the source being behind for a window that reaches the present, and nothing of what a later request will find:
   a source that is late cannot be told from one that never reports the parameter.
 

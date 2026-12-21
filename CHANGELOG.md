@@ -68,9 +68,9 @@ Types of changes:
   that ships with the package was made before and is unchanged (GH-4937)
 - A window inside one month or year, asked of a monthly or annual parameter (`--timestamp 2023-06`
   for an annual value), no longer says that the source has no values: a monthly or annual value is
-  dated on the first day of its month or year and kept only if that day is in the window, so the
-  answer is empty as before, and the `parameter-without-rows` warning now says that the window
-  holds no such day and names the month or year to ask (`2023`, which returns the value) (GH-4910)
+  dated at 00:00 UTC on the first day of its month or year and kept only if that moment is in the
+  window, so the answer is empty as before, and the `parameter-without-rows` warning now says that
+  the window does not hold it and names the month or year to ask (`2023`) (GH-4910)
 
 ### Security
 
