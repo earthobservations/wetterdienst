@@ -14,7 +14,7 @@ parameter, column or parameter says `... was renamed to ...`. What cannot be ref
 before 0.139.0, read the **Breaking** entries up to it first.
 
 The web app is released as a pair with the backend: `app-v0.65.0` is the app of 0.206.0 and needs it: it reads the
-envelope of `coverage` and `glossary` (GH-4890) and the unit names of `metadata.parameters` (GH-4893), which no backend
+envelope of `coverage` and `glossary` (GH-4890) and the `unit_symbol` of `metadata.parameters` (GH-4893), which no backend
 before 0.206.0 answers, and every app up to `app-v0.64.0` needs a backend before 0.206.0 for the same reason (the app of
 0.205.0 is `app-v0.64.0`). The older apps: `app-v0.62.0` is the app of 0.204.0 and needs it for the
 Heavy-rainfall tool's choice of KOSTRA version (`version` of `/api/kostra`, 0.204.0), and no route newer than 0.195.0
