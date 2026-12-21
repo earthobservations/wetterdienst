@@ -8,8 +8,9 @@ import { FORECAST_UNITS, forecastValues, SNOW_UNITS, snowForecastValues } from '
 
 // The requests of the Forecast that a quick change of the station overtakes (GH-4943): the forecast's `values` and the snow's are given up
 // with an abort, so that they do not keep their place under the server's cap on a client's requests in flight (the backend finishes
-// a request whose client has gone, GH-4936); the abort is no error, and an older answer never replaces a newer one; a 429 or 503 is asked for once more, as the requests
-// of `$fetch` are, and the wait for a 429 that asks for a few seconds ends with the pick that made it useless.
+// a request whose client has gone, GH-4936); the abort is no error, and an older answer never replaces a newer one; a 429, 502 or 503 is asked for once more, as the requests
+// of `$fetch` are (GH-4960: not a 504, nor a 429 or 503 that asks for more than 10 s), and the wait for a 429 or 503 that asks for a few seconds
+// ends with the pick that made it useless.
 
 const echarts = vi.hoisted(() => ({ ssr: null as any }))
 vi.mock('~/utils/echarts-loader', async () => {
