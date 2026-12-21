@@ -169,8 +169,8 @@ download under way; a file that another process or thread has open is read to it
 open cannot be removed, it is left). A reader that finds a file gone the moment it wants it downloads it again once,
 and never gets an error for it.
 
-There is no background thread: the download that finds a pass due makes it, which costs it about a tenth of a second for
-a cache of 10,000 files. A pass is due when a process asks for the cache directory for the first time (so a limit that
+There is no background thread: the download that finds a pass due makes it, which costs it 0.1 second to look at a cache of
+10,000 files, and 0.3 second to remove a tenth of them. A pass is due when a process asks for the cache directory for the first time (so a limit that
 was lowered takes effect at the next start), after it has downloaded a tenth of the limit since the last pass, and every
 hour. So the cache can pass its limit by about a tenth of it, what other processes add in the meantime and what was
 used within 5 minutes. A file that is larger than the limit is kept for those 5 minutes and then goes with the next pass,

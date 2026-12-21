@@ -126,7 +126,7 @@ def evict_when_due(root: Path, limit: int) -> None:
         log.debug(f"Failed holding {root} to {limit} bytes", exc_info=True)
     finally:
         with _lock:
-            _accounts[root].running = False
+            _accounts.setdefault(root, _Account()).running = False
 
 
 @dataclass

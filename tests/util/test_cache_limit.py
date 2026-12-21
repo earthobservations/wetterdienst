@@ -240,7 +240,7 @@ def test_a_pass_stops_at_ninety_percent_of_the_limit(source: ThreadingHTTPServer
     storage = _storage(tmp_path)
     for index, blob in enumerate(sorted(_blobs(storage))):
         _age(storage / blob, HOUR + index)
-    limit = 600_000
+    limit = 650_000
 
     _evict(tmp_path, limit)
 
@@ -353,16 +353,18 @@ def test_a_copy_taken_between_the_check_and_the_open_is_fetched_again_once(
     assert source.hits["/100000/a"] == 2  # ty: ignore[unresolved-attribute]
 
 
+@pytest.mark.parametrize(("removed", "fetched"), [(True, 2), (False, 1)], ids=["taken each time", "found each time"])
 def test_a_copy_that_is_taken_again_is_not_fetched_a_third_time(
-    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, removed: bool, fetched: int
 ) -> None:
     """The second ask is the last: a file that is gone twice is the 404 it would be, and no loop of fetching."""
     _fetch(source, tmp_path, "a")
     _age(_blob_of(_storage(tmp_path), _url(source, "a")), HOUR)
 
     def never_there(path: Path, _mode: str) -> object:
-        # taken from the reader each time it is found, the fresh copy too
-        path.unlink(missing_ok=True)
+        # taken from the reader each time it is found, the fresh copy too; or found by the check each time and gone
+        if removed:
+            path.unlink(missing_ok=True)
         raise FileNotFoundError(path)
 
     monkeypatch.setattr(network, "_open_blob", never_there)
@@ -370,7 +372,7 @@ def test_a_copy_that_is_taken_again_is_not_fetched_a_third_time(
     file = download_file(_url(source, "a"), tmp_path, TTL, attempts=1)
 
     assert file.status == 404
-    assert source.hits["/100000/a"] == 2  # ty: ignore[unresolved-attribute]
+    assert source.hits["/100000/a"] == fetched  # ty: ignore[unresolved-attribute]
 
 
 # -- when a pass is made
@@ -506,13 +508,13 @@ _DOWNLOADER = """
 """
 
 
-def test_two_processes_that_fetch_and_take_files_on_one_directory_are_never_answered_wrongly(
+def test_four_processes_that_fetch_and_take_files_on_one_directory_are_never_answered_wrongly(
     source: ThreadingHTTPServer, tmp_path: Path
 ) -> None:
-    """Each takes what it can of the files the other reads: twelve files, room for four, a pass on every download."""
+    """Each takes what it can of the files the others read: twelve files, room for four, a pass on every download."""
     base = f"http://127.0.0.1:{source.server_port}"
     limit = 4 * 20_000
-    workers = [_run(_DOWNLOADER, tmp_path, base, 100 * number, 60, 20_000, limit) for number in range(2)]
+    workers = [_run(_DOWNLOADER, tmp_path, base, 100 * number, 200, 20_000, limit) for number in range(4)]
     outcomes = [(worker.communicate(timeout=300), worker.returncode) for worker in workers]
 
     for (out, err), code in outcomes:
