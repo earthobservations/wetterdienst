@@ -36,6 +36,14 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: the daily `Fmax` of `chmi/observation` is `wind_gust_max` again, no longer
+  `wind_speed_max` (the name of 0.166.0 to 0.206.0, GH-3264): the day's value equals the highest of
+  the day's 10-minute `Fmax` readings on 14 of 14 days at two stations and is up to 2.2 times the
+  highest 10-minute mean, so it is the day's strongest gust, not a mean wind. Read `wind_gust_max`
+  where you read `wind_speed_max` of this dataset (a stored series or a filter); a request for
+  `wind_speed_max` is refused with `wind_gust_max` named. The values and the unit are unchanged. The
+  gust-against-mean-wind check and the ECA&D check of a gust that repeats now apply to it, and the
+  docs no longer say it is no gust (GH-4863)
 - The default of `WD_RESTAPI_MAX_CONCURRENT`, the requests the REST API and the MCP tools work
   on at once, is 20, not 32: a request at work holds the file it reads (about 35 MB for a long
   station), so 32 of them took 1.1 GB over an idle server, and with 32 no request could wait for
