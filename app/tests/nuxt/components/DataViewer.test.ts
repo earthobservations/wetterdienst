@@ -7,7 +7,7 @@ import { getQuery, setResponseStatus } from 'h3'
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { clearNuxtData } from '#app'
-import { UApp, USelectMenu } from '#components'
+import { UApp } from '#components'
 import { useToast } from '#imports'
 import DataViewer from '~/components/DataViewer.vue'
 import QueryPanel from '~/components/QueryPanel.vue'
@@ -1084,7 +1084,7 @@ describe('dataViewer columns', () => {
     panel.vm.$emit('dataTransformed', [{ parameter: 'temperature_air_mean_2m', avg_value: 2.5 }])
     await wrapper.vm.$nextTick()
     // avg_value unticked in the picker, whose rows carry no resolution or dataset to hide
-    wrapper.findComponent(USelectMenu).vm.$emit('update:modelValue', ['parameter'])
+    wrapper.findComponent({ name: 'USelectMenu' }).vm.$emit('update:modelValue', ['parameter'])
     await wrapper.vm.$nextTick()
     expect(headers(wrapper)).toEqual(['parameter'])
     panel.vm.$emit('dataTransformed', panel.props('data'))
@@ -1612,7 +1612,7 @@ describe('dataViewer column picker while the table is empty', () => {
 
   // the columns the picker offers, ticked or not, and whether it can be opened
   function picker(wrapper: Awaited<ReturnType<typeof mountDataViewer>>['wrapper']) {
-    const menu = wrapper.findComponent(USelectMenu)
+    const menu = wrapper.findComponent({ name: 'USelectMenu' })
     const { items } = menu.props() as { items: unknown[] }
     return { items, disabled: menu.find('button[aria-haspopup="listbox"]').attributes('disabled') !== undefined }
   }

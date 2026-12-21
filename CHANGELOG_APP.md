@@ -18,6 +18,13 @@ Types of changes:
 
 ### Security
 
+- Locked dependencies that December's advisories name are updated. In the page and the
+  server that ships: vue-i18n 11.4.23 to 11.5.2 (a sanitizer gap in translated HTML, which the app
+  does not render, and a denial of service in the locale fallback) and Nuxt UI 4.12.2 to 4.13.3
+  (the code tree of the markdown components could render untrusted components; the pages are the
+  repository's own). The rest is build tooling the image does not contain: node-forge, tar, glob,
+  minimatch, seroval, js-yaml, undici and others. Nuxt UI 4.13 words the Luxembourgish label of
+  the number field's buttons differently (GH-4925).
 - `[Server]` The server caps the requests one client has under way at once at 12
   (`NUXT_RATE_LIMIT_IN_FLIGHT`), so that a client cannot fill the backend's 32 places with slow data
   requests: the next one is answered with the 429 `urn:wetterdienst:problem:rate-limited` of the

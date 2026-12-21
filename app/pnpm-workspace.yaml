@@ -18,8 +18,26 @@ overrides:
   # >= 0.27.3 only, so the 0.25.x copy is outside it) are the first two; brace-expansion's 1.x
   # and 2.x copies are locked at their patched backports (1.1.22, 2.1.8), with no floor.
   # @unhead/bundler and @unhead/vue pin unhead exactly: see unhead, below.
+  # @babel/generator (build time), GHSA-3fx7-qvcv-cffr (high): minifying a JSX attribute string can
+  # turn an HTML entity into executable syntax; fixed in 7.29.15.
+  '@babel/generator@<7.29.15': ^7.29.15
+  # @intlify/core-base, core, shared and vue-i18n (vue-i18n 11.4.23, locked): GHSA-c5hr-7299-fgvf
+  # (high, `sanitizeTranslatedHtml` drops the end tag of a self-closing `<style/>`, 11.4.26),
+  # GHSA-5jxc-7cp4-pjfg (medium, a `javascript:` URL in old Firefox, 11.4.27) and
+  # GHSA-8372-hg7c-8476 (medium, locale fallback expansion and caching: a remote denial of
+  # service, 11.5.2). @nuxtjs/i18n asks for ^11.4.8, and vue-i18n pins its @intlify packages
+  # exactly, so the four move together; the app renders no translated HTML. The message
+  # compiler is no advisory's, but is held to the same line so that one build does not
+  # bundle two of them (@intlify/bundle-utils asks for ~11.4.2).
+  '@intlify/core-base@<11.5.2': ^11.5.2
+  '@intlify/core@<11.5.2': ^11.5.2
+  '@intlify/message-compiler@<11.5.2': ^11.5.2
+  '@intlify/shared@<11.5.2': ^11.5.2
   '@unhead/bundler@<3.5.2': ^3.5.2
   '@unhead/vue@<3.5.2': ^3.5.2
+  # @vitejs/plugin-vue (dev server only), GHSA-j283-gprv-45v7: `?vue&src=true` reads any file;
+  # fixed in 6.1.1. @nuxt/vite-builder asks for ^6.0.11.
+  '@vitejs/plugin-vue@<6.1.1': ^6.1.1
   brace-expansion@>=4.0.0 <5.0.13: ^5.0.13
   # cross-spawn (build, lint and test tooling only: execa 8 and others), GHSA-ghv9-86vm-4v8m:
   # on Windows a crafted argument runs commands when a batch file that forwards its arguments
@@ -28,13 +46,29 @@ overrides:
   # GHSA-w3gc-668g-rf8f (high), fixed in 7.1.1, affects 7.0.0 to 7.1.0 as well.
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   esbuild@>=0.27.3 <0.28.1: ^0.28.1
+  # flatted (eslint's file cache, lint only), GHSA-362p-2g6x-jgj9, GHSA-rpvg-j7px-h4mj and
+  # GHSA-2pmx-fqfh-7m9p (high, `parse()` recursion and a crash on a null index): fixed in
+  # 3.5.0; the Go port in the package (GHSA-w3xw-5r53-33f3) in 3.6.1. flat-cache asks for ^3.4.2.
+  flatted@<3.6.1: ^3.6.1
   # glob (build and lint tooling only: nitropack's @vercel/nft, js-beautify,
   # @intlify/eslint-plugin-vue-i18n), GHSA-3g3m-2fjr-6pw4: an aborted walk keeps reading
   # directories. The advisory lists >= 9.0.0 up to 14.0.1 as affected and 14.0.2 as the fix.
   # glob 13.0.7 (2026-11-06) holds the same fix as a backport that the advisory does not list,
   # and glob 10 has none, so every affected copy (10.x, 13.x) is taken to 14.x, which closes
-  # the alert and whose `glob()` and `globSync()` its consumers call.
-  glob@>=9.0.0 <14.0.2: ^14.0.2
+  # the alert and whose `glob()` and `globSync()` its consumers call. GHSA-c2rc-mfgr-7g6v and
+  # GHSA-hp5p-9wvv-f553 (low: an absolute `ignore` pattern dropped when `root` holds a
+  # backslash, or braces with `windowsPathsNoEscape`) are fixed in 14.0.9 and 14.0.8. GHSA-ph72-6qx5-m2gq (low, `includeChildMatches: false`)
+  # has its fix in 15.0.5 only; no consumer passes that option, so 14.x stays.
+  glob@>=9.0.0 <14.0.9: ^14.0.9
+  # isomorphic-git (build time, @nuxt/content reads the dates of the pages from git),
+  # GHSA-24qm-mqvr-qg85 (high, a deletion outside the work tree through a symlink, 1.45.1) and
+  # GHSA-hffq-49m2-cmf2 (medium, URL credentials sent to another host, 1.45.11); @nuxt/content
+  # asks for ^1.44.16.
+  isomorphic-git@<1.45.11: ^1.45.11
+  # js-yaml 4 (build time: @nuxt/content, the i18n YAML plugin, @redocly/openapi-core, which
+  # pins 4.3.2 exactly), GHSA-2xrw-5p2q-h55j (high, uncontrolled resource consumption): fixed
+  # in 4.3.3. The 5.x copy (eslint-plugin-n) is outside the range.
+  js-yaml@>=4.0.0 <4.3.3: ^4.3.3
   # katex (dev-only, via @antfu/eslint-config -> @eslint/markdown -> micromark-extension-math):
   # fixed in 0.18.2 (0.18.11 is deprecated in favour of 0.19.0), but micromark-extension-math
   # asks for ^0.16.0 and has no newer release. Drop this once it admits the fixed line.
@@ -49,13 +83,26 @@ overrides:
   # (it is not enabled). A comparison of 5,544 matching cases between 10.2.6 and 11.0.9 showed
   # no difference with `dot: true` or in full-match mode. The 3.x and 5.x copies are outside
   # the advisory and stay. GHSA-3924-r96c-gp9w (low), fixed in 11.0.10, affects 11.0.6 to
-  # 11.0.9, so the floor is 11.0.10.
-  minimatch@>=7.0.0 <11.0.10: ^11.0.10
+  # 11.0.9; GHSA-2mvf-44v5-7m6v, GHSA-49wm-jrhm-7jr8 (low, cache keys) and GHSA-x3pc-7mcg-p4r2
+  # (medium, cache weight) are fixed in 11.0.11, 11.0.12 and 11.0.14, so the floor is 11.0.14.
+  minimatch@>=7.0.0 <11.0.14: ^11.0.14
+  # modern-tar (build time: nuxt, which unpacks template archives), GHSA-j623-49p3-cqv8
+  # (medium): a member dated before 1970 makes the reader take its body for archive entries.
+  # The advisory names no patched version; it lists 0.7.0 to 0.8.6 as affected, so 0.8.7
+  # (2026-11-27) is the first outside it. nuxt asks for ^0.8.6.
+  modern-tar@<0.8.7: ^0.8.7
   # node-forge (via nitropack > listhen, the development server's self-signed certificate):
   # GHSA-rhr8-3pm8-cq29, GHSA-6qrw-m8cv-hcxf, GHSA-7wch-p9px-956x, GHSA-jc66-7q78-782g and
-  # more, all fixed in 1.4.3, and GHSA-w73w-hhm4-q25p, fixed in 1.4.4; listhen asks for
-  # ^1.3.1, which admits the vulnerable 1.4.0.
-  node-forge@<1.4.4: ^1.4.4
+  # more, all fixed in 1.4.3, GHSA-w73w-hhm4-q25p, fixed in 1.4.4, and sixteen more of 14
+  # December (name constraints bypass, ASN.1 parsing time and others), fixed in 1.4.5; listhen
+  # asks for ^1.4.0, which admits the vulnerable 1.4.x.
+  node-forge@<1.4.5: ^1.4.5
+  # path-scurry (glob's walker; build and lint tooling), GHSA-86h8-372j-hxmj (low): `stream()`
+  # and `iterate()` follow symlinks despite `follow: false`; fixed in 3.0.2.
+  path-scurry@<3.0.2: ^3.0.2
+  # postcss-selector-parser (lint only: eslint-plugin-vue), GHSA-67xj-gfww-g738 (medium,
+  # quadratic selector parsing): fixed in 7.1.8; eslint-plugin-vue asks for ^7.1.4.
+  postcss-selector-parser@>=7.0.0 <7.1.8: ^7.1.8
   # qs (GHSA-6pq8-jhm2-2vcw, fixed in 6.16.1; GHSA-w4cr-vjpx-p82q, fixed in 6.16.2):
   # @duckdb/duckdb-wasm asks for ^6.14.1, which admits the vulnerable 6.14.x to 6.16.1, and
   # ships no code that loads it (its dist never requires qs), so this only keeps a vulnerable
@@ -72,13 +119,20 @@ overrides:
   # serialize-javascript (build tooling, nuxt > nitropack > @rollup/plugin-terser): fixed in
   # 7.1.3; the parent asks for ^7.0.3, which admits the vulnerable 7.1.2 as well.
   serialize-javascript@<7.1.3: ^7.1.3
+  # seroval (build time: @nuxt/vite-builder), advisories of December (deserializers that call a
+  # registered function, an unbounded RegExp budget and others, two of them high): fixed in 1.8.9
+  # on the 1.8 line and in 1.9.4 on the 1.9 line. @nuxt/vite-builder asks for ^1.8.2.
+  seroval@<1.8.9: ^1.8.9
+  seroval@>=1.9.0 <1.9.4: ^1.9.4
   # tar (build tooling only: @mapbox/node-pre-gyp, which nitropack's @vercel/nft uses to find
   # the native modules a server bundle needs; the app unpacks no archive), 23 advisories
   # (path traversal and link handling in extraction, up to GHSA-7c32-79xj-j3jp), all fixed in
   # 8.0.0 except that one, fixed in 8.0.2; the 7.x line has no fix for them. node-pre-gyp asks
   # for ^7.4.0, which admits only the vulnerable 7.5.x. tar 8 is a major release (ESM, Node 22
-  # or later); `pnpm build` is the check. Drop this once node-pre-gyp admits tar 8.
-  tar@<8.0.2: ^8.0.2
+  # or later); `pnpm build` is the check. Drop this once node-pre-gyp admits tar 8. Five more
+  # of December (GHSA-qxp6-2fh7-hvwj, high, an extract() that throws from a stream handler,
+  # up to GHSA-4fq2-59rh-c7cw, a symlink out of the extraction directory) are fixed by 8.1.9.
+  tar@<8.1.9: ^8.1.9
   # terser (build tooling only: vite and @rollup/plugin-terser minify the bundle), GHSA-6jpm-p5cq-9q44:
   # fixed in 5.51.3; the parents ask for ranges that admit the vulnerable 5.51.2.
   terser@>=5.0.0 <5.51.3: ^5.51.3
@@ -86,16 +140,23 @@ overrides:
   # @duckdb/duckdb-wasm -> apache-arrow -> @types/node@20.19.42 (an older,
   # separately-resolved @types/node than the workspace's own ^25.x).
   undici-types: ^6.21.0
+  # undici (build time: nuxt, unifont; the server that ships uses Node's own fetch), thirteen
+  # advisories of 4 December (TLS validation bypass, cache disclosure, denial of service):
+  # fixed in 8.14.1.
+  undici@>=8.0.0 <8.14.1: ^8.14.1
   # unhead (the page head: nuxt, @nuxt/ui and @nuxtjs/i18n; the SPA sets its head in the
   # browser): seven advisories, fixed in 3.5.0 to 3.5.2. nuxt 4.7.0 asks for ^3.4.3, which
   # admits the vulnerable 3.4.x line the lock file held. Drop these three once the lock file
   # holds 3.5.2 or later without them.
   unhead@<3.5.2: ^3.5.2
   # unrouting (build time, nuxt > @nuxtjs/i18n; the SPA's route patterns are generated with it),
-  # GHSA-m344-v5fq-3m39: fixed in 0.3.2. @nuxtjs/i18n 10.6.0 asks for ^0.2.2, which admits
-  # only the vulnerable 0.2.x line, and has no newer release; nuxt itself already asks for
-  # 0.3.2. Drop this once @nuxtjs/i18n admits the 0.3 line.
-  unrouting@<0.3.2: ^0.3.2
+  # GHSA-m344-v5fq-3m39: fixed in 0.3.2; GHSA-r6q3-wxmj-m553 (medium, backtracking-prone
+  # `toRegExp` patterns for routes with ambiguous params): fixed in 0.3.3. @nuxtjs/i18n 10.6.0
+  # asks for ^0.2.2, which admits only the vulnerable 0.2.x line, and has no newer release;
+  # nuxt itself asks for ^0.3.2. Drop this once @nuxtjs/i18n admits the 0.3 line.
+  unrouting@<0.3.3: ^0.3.3
+  # vue-i18n: see @intlify/core-base, above.
+  vue-i18n@<11.5.2: ^11.5.2
   # ws (dev tooling: @nuxt/content > socket.io-client > engine.io-client, the live reload of the documentation pages), GHSA-37g9-w4hg-h9qr:
   # memory exhaustion by the pong responses a peer provokes. Fixed in 8.23.0 (and 7.5.14, 6.2.7, 5.2.8); engine.io-client 6.6.8 asks for
   # ~8.21.0, which admits only the vulnerable 8.21 line, and has no newer release. The lock file holds 8.23.0 for the other copy already.
