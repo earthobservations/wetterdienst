@@ -2,7 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """No way into the network leaks a raw network exception (GH-3120).
 
-AGENTS.md promises that a failed connection is a `NoInternetError` and any other failure of a download a
+The network layer (`docs/contribution/architecture.md`) promises that a failed connection is a `NoInternetError` and any other failure of a download a
 `DownloadError`, naming the URL with the failure as its `__cause__`: that is what the REST API answers with a 503, 502
 or 504, where a bare `ssl.SSLError`, `OSError`, `aiohttp.ClientError` or `TimeoutError` would be a 500, a defect of
 the server. Every place that performs the request is held to it here, against a local server that fails the five

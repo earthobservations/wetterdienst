@@ -357,6 +357,11 @@ The tests hold every provider to the same rules, and fail until a new one has wh
   through the provider's own reader. The rules of `tests/provider/station_catalogue.py` apply to it, and to the live
   list in `test_station_catalogues_live.py` (marker `remote`). A provider of one country adds its bounding box to
   `COUNTRY_BBOX` there, so that a station outside the country is found.
+- **Its station-id list**, if the station list fills `wmo_id`, `wigos_id` or `icao_id`: the network declares it as
+  `station_id_list` in its metadata (`StationIdList`: the resolution, the dataset and the id columns), which is what
+  [`station-ids`](../usage/station_ids.md#the-lists) asks. `tests/metadata/test_station_id_list.py` holds the
+  declaration to the stub of that list (a stub that fills an id of an undeclared network, or a declaration that names a
+  column its stub does not fill, fails) and to the table of that page.
 - **A stub of its values** in `tests/provider/value_stubs.py`, or the network and the reason it has none yet in
   `NO_STUB` (Step 3).
 - **An offline test** of the request, built from a response of the source as it is served, so that it runs without
