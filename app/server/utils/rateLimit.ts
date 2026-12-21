@@ -16,7 +16,7 @@
  * forecast and the snow), and two tabs of the Forecast opened at the same moment 10. 12 holds two such tabs with a few requests besides, and leaves the backend 8 of
  * its 20 places for the others: a client that holds all of its 12 leaves room for one more client, not for two (their requests past the 20 are refused by the backend
  * with a 503). A third tab opened in the same moment can meet the cap, whose 429 the reads wait out and ask once more (`fetch-retry.ts`).
- * The radar's frame images, the search of the header and the stream of `/mcp` are not counted (`holdsSlot`); the frames are 3 at a time (`PRELOAD_CONCURRENCY`).
+ * The radar's frame images, the search of the header and the stream of `/mcp` are not counted (`holdsSlot`); the frames are 5 at a time (`PRELOAD_CONCURRENCY`).
  */
 export const RATE_LIMIT_DEFAULTS = { tokens: 300, windowSeconds: 300, frameTokens: 1000, inFlight: 12 } as const
 
@@ -185,7 +185,7 @@ export function bucketOf(path: string): LimitBucket | null {
 /**
  * Whether a request holds one of the backend's places for as long as it is under way, which is what the cap on a client's requests in
  * flight counts (GH-4901). That is every counted route of `/api` but the radar's frame images (a bucket of their own, small
- * pictures that the backend keeps, which one page asks for 3 of at a time), the routes of `/_ghcn`, which read the backend, and the
+ * pictures that the backend keeps, which one page asks for 5 of at a time), the routes of `/_ghcn`, which read the backend, and the
  * requests of `/mcp` that are answered and end (`POST`, `DELETE`). Not `GET /mcp`, which opens the stream that the server writes to when
  * it has something to say, and stays open as long as the client does: a client with a stream open would have a place of its
  * cap for ever. Not `/_search` either, which reads the lists the server keeps and asks Photon, and asks nothing of the backend, nor a catalogue
