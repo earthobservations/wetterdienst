@@ -230,7 +230,7 @@ centres would be off by). A file of another grid is refused.
 | | one frame | the loop of 2 hours: 25 analysis frames and 24 forecast frames |
 | --- | --- | --- |
 | transfer | analysis: one range request of 400 KB (the file is about 320 KB); the `.tar` of a run is 7.7 MB (the analysis and 24 forecasts) | 25 x 400 KB = 10 MB for the analysis (the whole `.tar` of each would be 190 MB), and 7.7 MB once for the forecast |
-| time on the network | 0.3 to 0.9 s; the 7.7 MB `.tar` 1.5 to 16 s (DWD's server, its speed varies a lot) | 15 s one after the other for the analysis (a page asks 4 to 6 at a time, see below), once per run for the forecast |
+| time on the network | 0.3 to 0.9 s; the 7.7 MB `.tar` 1.5 to 16 s (DWD's server, its speed varies a lot) | 15 s one after the other for the analysis (a page asks 3 at a time, see below), once per run for the forecast |
 | CPU (decode, classify, warp, PNG) | 10 to 60 ms to read the file, 25 to 50 ms to draw it | about 2.5 s for 49 frames; each is drawn once, whoever asks |
 | memory | about 32 MB above what is held while a frame is drawn, at most two at a time; 18 MB for the warp, made once | 49 PNGs of 35 KB (1.7 MB) and up to four `.tar` files held (31 MB: the three runs whose forecast is served and the next, so a run's tar is read once however the frames of the runs are asked for); the cap is 400 frames (14 MB) |
 | size | PNG 34 KB | 1.7 MB |
