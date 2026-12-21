@@ -30,6 +30,9 @@ Types of changes:
   counted by twice its rows), nor does a request that waits count against the cap meanwhile.
   `GET /api/version` reports `limits.max_rows_in_flight`. The docs say what the defaults need (a
   backend of about 2.5 GB) and give the values for a host of 2 GB (GH-4899)
+- A setting `max_download_bytes` (`WD_MAX_DOWNLOAD_BYTES`; a number or a size such as `512MiB`) is the most
+  a single download may be, counted on the bytes as they arrive after a `Content-Encoding` is undone
+  (GH-4903)
 
 ### Changed
 
@@ -40,6 +43,12 @@ Types of changes:
   request waits for the budget: a large one that does not fit is a 503 at once, so a host that
   sets 32 or more also raises the budget or sets `WD_RESTAPI_MAX_ROWS_IN_FLIGHT=0` for the old
   behaviour (GH-4899)
+- A download is held to 256 MiB, where it was held to 2 GiB: a body that is larger, or inflates past it,
+  is cut there and is a `DownloadError` (REST 502) with nothing of it left in the cache. Four kinds of file
+  keep a ceiling of their own: NOAA's hourly record of one station (3 GiB; the largest measured is
+  1.44 GB), a month of DWD's RADOLAN grids (2 GiB), the readings of one `ea/hydrology` measure (1 GiB) and
+  a page of `rmi/observation` (320 MiB). Set `WD_MAX_DOWNLOAD_BYTES` to raise it. The page of a directory
+  and the answer of a post are held to the default, which they were not (GH-4903)
 
 ## [0.206.0] - 2026-12-21
 
