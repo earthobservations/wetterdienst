@@ -91,10 +91,17 @@ instantaneous values of the hour too, which could not be measured against the 10
 ## Request pattern
 
 The reader fetches only the
-archives of the stations asked for and of the periods the window reaches, the oldest first (so that a stamp in two
-releases is the one of the historical archive, which has the later checks), with a cache that keeps `historical` for
-a week, `recent` for an hour and `now`, which the server rewrites every 10 minutes (the 10-minute products) or every hour (the hourly one), for five
-minutes.
+archives of the stations asked for and of the periods the window reaches (and `recent` for a station that has closed,
+see above), the oldest first (so that a stamp in two releases is the one of the historical archive, which has the later
+checks), with a cache that keeps `historical` for a week, `recent` for an hour and `now`, which the server rewrites every
+10 minutes (the 10-minute products) or every hour (the hourly one), for five minutes.
+
+The archive is read beside the window too (2 days of 10 minutes, 7 of hourly, 400 of daily values), as the plausibility
+checks that look for a run of one value or a jump judge the series before the window is cut; the rows are not returned.
+The archives of a period the window does not reach are not read for it, so a run across the turn of the year is judged
+on the side the window is on. The closed station whose `recent` archive holds days its last `historical` one lacks has
+them for a lookup by its id, not for a lookup by its name, as the end of the station in the list is the one of the
+`historical` archive.
 
 ```{toctree}
 :hidden:

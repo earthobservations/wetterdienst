@@ -103,7 +103,7 @@ The usual reasons:
   A `file-skipped` of `dwd/observation`, `dwd/derived` or `hungaromet/observation` that names a directory and no
   station says that the provider's server listed it empty or not at all, or (`dwd/observation`) that it lists files and no description of its
   stations: the stations only it lists are not in the answer (a stations list, values or a history), and a later
-  request finds them once DWD has filled it again.
+  request finds them once the provider has filled it again.
 - **An estimate says that source data was left out.** The answer of `interpolate` or `summarize` carries one
   `source-data-left-out` warning with the number of the stations it read that lost something, and the causes: a file
   the provider could not use (a refused download, a maintenance page, a file that would not parse, a directory found
