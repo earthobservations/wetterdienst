@@ -8,12 +8,13 @@ answers of the old 500,000 rows were 3 GB). The budget (`WD_RESTAPI_MAX_ROWS_IN_
 hold in all, however many requests there are: a request that would pass it waits for the others to be sent.
 
 - **A request reserves once, where it knows its rows.** `hold_rows` is called by the limit checks of `values`,
-  `statistics`, `interpolate` and `summarize` (`ui.restapi`) with the rows the request holds at its peak, the estimate
+  `statistics`, `interpolate`, `summarize` and the listing of `stations` as one body (`ui.restapi`) with the rows the
+  request holds at its peak, the estimate
   of `ui.limits` (an upper bound, made before anything is downloaded): all the rows of an answer of one body, the rows
   of the largest station where the answer is read or streamed one station at a time (`statistics`, a stream), and where
   a `first` or a `filter` chooses rows, those of the largest station and the rows it keeps. A route that holds little
-  (`stations`, `providers`, `glossary`) reserves nothing, and neither does an answer of at most `UNCOUNTED_ROWS`: a
-  small request is never queued, and what is not counted is bounded by the cap.
+  (`providers`, `glossary`, a streamed listing) reserves nothing, and neither does an answer of at most
+  `UNCOUNTED_ROWS`: a small request is never queued, and what is not counted is bounded by the cap.
 - **The reservation is the request's, and ends with it.** The middleware (`ui.middleware`) gives each request a
   `RowTicket` in a context variable, as it gives it a `Cancellation`, and takes the rows back when the task of the
   request is done, whatever ended it: an answer, an error, the client that left, a stream that was cut, a cancellation,
@@ -28,8 +29,8 @@ hold in all, however many requests there are: a request that would pass it waits
 - **A request that waits does not count against the cap**, so that small requests are served while large ones wait,
   but no more wait than the cap lets work (`WD_RESTAPI_MAX_CONCURRENT`): one more is told the server is busy at once.
   Each of them holds a thread of the pool, so at most `waiters_allowed` of them wait: as many as work at the
-  default cap, fewer at a cap that leaves the pool of 40 little room, and always 8 threads for the routes that are not
-  counted and the chunks of the streams.
+  default cap, fewer at a cap that leaves the pool of 40 little room (none from 32 up), so that 8 threads are left for
+  the routes that are not counted and the chunks of the streams.
 - **A client that leaves while its request waits** is heard: the middleware listens for the disconnect for as long as
   a thread of the request waits, and sets its `Cancellation`, which the wait looks at every `POLL_SECONDS`.
 """
@@ -76,10 +77,10 @@ def waiters_allowed(cap: int) -> int:
     """Give how many requests may wait for rows at once under a cap of requests.
 
     Each holds a thread of the pool, as those that work do: as many wait as the cap lets work, as long as the pool keeps
-    `POOL_RESERVE` threads and the threads of the requests that work (at a cap of 32 of its 40, two wait). With no cap
-    (0) as many wait as the pool has room for.
+    `POOL_RESERVE` threads for the others. From a cap of 32 of the 40 up none wait: a request that does not fit is a 503
+    at once. With no cap (0) as many wait as the pool has room for.
     """
-    room = max(POOL_THREADS - POOL_RESERVE - cap, 2)
+    room = max(POOL_THREADS - POOL_RESERVE - cap, 0)
     return min(cap, room) if cap else POOL_THREADS - POOL_RESERVE
 
 

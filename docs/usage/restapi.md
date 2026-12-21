@@ -2313,7 +2313,8 @@ default, `0` for none: the rows the answers being built hold, over every request
   downloaded: all the rows of an answer sent as one body (`values` as `json`, `geojson` or `compact`, the MCP tools,
   `interpolate`, `summarize`), the rows of the largest station of a request read one station at a time (a stream,
   `statistics`), and, where a `first` or a `filter` chooses rows, those of the largest station and the rows it keeps.
-  `stations`, `providers`, `coverage` and the other routes hold little and are not counted, nor is an answer of up to
+  A listing of `stations` as one body is counted by twice its rows. `providers`, `coverage` and the other routes hold
+  little and are not counted, nor is a streamed listing, nor an answer of up to
   10,000 rows, which a server holds in the dozens.
 - **A request that does not fit waits its turn**: the rows of the answers ahead of it are sent first, in the order
   they came. It waits at most half of the [timeout](#timeout), counted from the start of the request, and then is
@@ -2324,7 +2325,7 @@ default, `0` for none: the rows the answers being built hold, over every request
   holds its rows until it has ended), a client that left a stream or a request that was cancelled give them back.
 - **A request that waits holds a thread**, so the requests that wait are bounded too: as many wait as are worked on
   (the cap), and no more than leave 8 of the pool's 40 threads for the routes that are not counted and the chunks of
-  the streams (at a cap of 32, two wait; one more is a 503 at once). `/health`, `/ready` and every route outside
+  the streams (from a cap of 32 up none wait: a request that does not fit is a 503 at once). `/health`, `/ready` and every route outside
   `/api` never wait.
 - **What is not counted**: a request is reserved after its refusals, so one that is refused is a 400 at once, but the
   estimate is empty for a request of a forecast network without a `timestamp` (it has no record to count), which is

@@ -838,9 +838,16 @@ def test_the_checks_of_interpolate_and_summarize_reserve_the_rows_of_the_window(
     """The point routes read the stations around the point, as many rows as the window of the estimate has."""
     monkeypatch.setattr(restapi, "estimated_parameters", lambda _request, _kind: ())
     monkeypatch.setattr(restapi, "estimate_point_rows", lambda *_args: 70_000)
-    check = restapi._geo_limit_check(_limits(max_rows=100_000), "interpolation")  # noqa: SLF001
+    limits = _limits(max_rows=100_000)
+    pending: list[int] = []
+    check = restapi._geo_limit_check(limits, "interpolation", pending)  # noqa: SLF001
+    reach = restapi._geo_reach_check(limits, "interpolation_station_distance", pending)  # noqa: SLF001
 
-    held = _held_by(lambda _: check(type("Request", (), {"start": None, "end": None})()))  # ty: ignore[invalid-argument-type]
+    def run(_: RowTicket) -> None:
+        check(type("Request", (), {"start": None, "end": None})())  # ty: ignore[invalid-argument-type]
+        reach(1)
+
+    held = _held_by(run)
 
     assert held == 70_000
 
@@ -849,9 +856,16 @@ def test_a_budget_without_a_row_limit_still_holds_what_the_point_routes_read(mon
     """With `WD_RESTAPI_MAX_ROWS=0` the budget is still kept: it bounds memory, which the row limit no longer does."""
     monkeypatch.setattr(restapi, "estimated_parameters", lambda _request, _kind: ())
     monkeypatch.setattr(restapi, "estimate_point_rows", lambda *_args: 70_000)
-    check = restapi._geo_limit_check(_limits(max_rows=0), "summary")  # noqa: SLF001
+    limits = _limits(max_rows=0)
+    pending: list[int] = []
+    check = restapi._geo_limit_check(limits, "summary", pending)  # noqa: SLF001
+    reach = restapi._geo_reach_check(limits, "summary_station_distance", pending)  # noqa: SLF001
 
-    held = _held_by(lambda _: check(type("Request", (), {"start": None, "end": None})()))  # ty: ignore[invalid-argument-type]
+    def run(_: RowTicket) -> None:
+        check(type("Request", (), {"start": None, "end": None})())  # ty: ignore[invalid-argument-type]
+        reach(1)
+
+    held = _held_by(run)
 
     assert held == 70_000
 
@@ -893,7 +907,7 @@ def test_a_statistics_request_with_too_many_series_is_refused_before_it_waits(mo
 
 @pytest.mark.parametrize(
     ("cap", "waiters"),
-    [(1, 1), (8, 8), (20, 12), (32, 2), (39, 2), (0, 32)],
+    [(1, 1), (8, 8), (20, 12), (31, 1), (32, 0), (39, 0), (0, 32)],
 )
 def test_the_requests_that_wait_leave_the_pool_room_for_the_others(cap: int, waiters: int) -> None:
     """Working and waiting requests each hold a thread of the pool of 40: the waiters are bounded by what is left."""
@@ -963,3 +977,70 @@ def test_a_first_is_a_bound_of_the_rows_kept_only_where_it_cannot_keep_ties(
 
     assert restapi._by_has_station(by) is has_station  # noqa: SLF001
     assert restapi._first_is_exact(request) is exact  # ty: ignore[invalid-argument-type]  # noqa: SLF001
+
+
+def test_the_station_of_a_geo_request_is_counted_in_reach_before_it_waits_for_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`interpolate` of a `station` is refused for the stations around it with the budget full, and does not wait."""
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    monkeypatch.setattr(restapi, "estimated_parameters", lambda _request, _kind: ())
+    monkeypatch.setattr(restapi, "estimate_point_rows", lambda *_args: 70_000)
+    limits = _limits(max_rows=100_000, max_stations=2)
+    budget = RowBudget()
+    holder = _ticket(budget)
+    holder.reserve(_BIG, limits)
+
+    def get(**kwargs: Any) -> None:  # noqa: ANN401
+        kwargs["check"](SimpleNamespace(start=None, end=None))
+        kwargs["check_reach"](3)
+
+    request = SimpleNamespace(latitude=None, longitude=None, station="01048")
+    started = time.monotonic()
+    with ticketed(_ticket(budget)), pytest.raises(ProblemError) as refused:
+        restapi._geo_values(get, None, request, None, None, what="interpolation", limits=limits)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # noqa: SLF001
+
+    assert refused.value.status_code == 400
+    assert time.monotonic() - started < 5
+    assert budget.held == _BIG
+
+
+@pytest.mark.parametrize(
+    ("params", "first", "per_station"),
+    [
+        ({}, None, True),
+        ({"first": "1", "sort": "timestamp"}, 1, True),
+        ({"first": "1", "sort": "-value"}, None, True),
+        ({"first": "1", "sort": "-value,timestamp"}, 1, True),
+        ({"first": "1", "by": "year", "sort": "timestamp"}, None, False),
+        ({"first": "1", "by": "station_id,year", "sort": "timestamp"}, None, True),
+    ],
+)
+def test_values_gives_the_limit_check_the_bounds_of_the_rows_it_keeps(
+    monkeypatch: pytest.MonkeyPatch,
+    params: dict[str, str],
+    first: int | None,
+    per_station: bool,  # noqa: FBT001
+) -> None:
+    """The route passes `first` only where it is a bound, and whether the groups of `by` are those of a station."""
+    from fastapi.testclient import TestClient  # noqa: PLC0415
+
+    seen: dict[str, Any] = {}
+
+    def check(_stations: object, _limits: Limits, **kwargs: Any) -> None:  # noqa: ANN401
+        seen.update(kwargs)
+
+    def get_values(*, check: Callable[[Any], None], **_kwargs: object) -> None:
+        check(object())
+        msg = "stop"
+        raise exceptions.RequestError(msg)
+
+    monkeypatch.setattr(restapi, "_check_values_limits", check)
+    monkeypatch.setattr(restapi, "get_values", get_values)
+
+    TestClient(restapi.app, raise_server_exceptions=False).get(
+        "/api/v1/values", params={**_OBSERVATION, "stations": "01048", **params}
+    )
+
+    assert (seen["first"], seen["per_station"]) == (first, per_station)

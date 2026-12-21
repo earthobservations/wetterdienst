@@ -2259,11 +2259,13 @@ _VALUES_RESPONSES: dict[int | str, dict[str, Any]] = {
 }
 
 
-#: a row of a listing is a station, some 300 bytes of JSON, a fifth of what a reading weighs while it is built
-#: (about 1 KB), so a listing may have as many rows as five answers of readings: the lists of the networks reach 133,000
-#: stations (`noaa/ghcn`), which the JSON of `all=true` has always been answered with, and the default limit of the
-#: rows of an answer (100,000) is under that (GH-4899)
+#: a listing may have five times the rows of an answer of readings: the lists of the networks reach 133,000 stations
+#: (`noaa/ghcn`), which the JSON of `all=true` has always been answered with, and the default limit of the rows of an
+#: answer (100,000) is under that. A listing is counted in the budget of rows in flight, by the rows it has times
+#: `_LISTING_ROW_WEIGHT`: a station is some 300 bytes of JSON next to a reading's 200, and built through dicts too
+#: (GH-4899)
 _LISTING_ROW_FACTOR = 5
+_LISTING_ROW_WEIGHT = 2
 
 
 def _listing_limits(limits: Limits) -> Limits:
@@ -2389,18 +2391,15 @@ def _rows_held(
     return min(estimate_largest_station_rows(stations, held=True) + kept, total)
 
 
-def _geo_limit_check(
-    limits: Limits, kind: Kind, pending: list[int] | None = None
-) -> Callable[[TimeseriesRequest], None]:
+def _geo_limit_check(limits: Limits, kind: Kind, pending: list[int]) -> Callable[[TimeseriesRequest], None]:
     """Give the check of `interpolate` and `summarize`: the readings of the window, for each parameter, at one point.
 
     Of the parameters the estimate reads alone (`kind` decides which: a summary covers more than an interpolation): one
     it leaves out has no rows, so it is no reason to refuse the request before `parameter-not-estimated` is told
     (GH-4808).
 
-    The rows are reserved from the budget here, or, where `pending` is given (a request that has a point, whose stations
-    are counted after this check: `_geo_reach_check`), put in it for that check to reserve, so that a request that
-    reaches too many stations is refused before it waits for rows.
+    The rows are not reserved here but put in `pending`, for `_geo_reach_check` to reserve once the stations in reach
+    are counted, so that a request that reaches too many stations is refused before it waits for rows.
     """
 
     def check(request: TimeseriesRequest) -> None:
@@ -2413,15 +2412,12 @@ def _geo_limit_check(
             check_point_rows(rows, limits)
             # the readings of the stations around the point are polars columns, lighter than a row of an answer: the
             # window's rows are what is reserved, not a multiple of them by the stations read (not measured separately)
-            if pending is None:
-                hold_rows(rows, limits)
-            else:
-                pending.append(rows)
+            pending.append(rows)
 
     return check
 
 
-def _geo_reach_check(limits: Limits, distance: str, pending: list[int] | None = None) -> Callable[[int], None]:
+def _geo_reach_check(limits: Limits, distance: str, pending: list[int]) -> Callable[[int], None]:
     """Give the check of `interpolate` and `summarize` of the stations within the radius around the point.
 
     `distance` is the name of the field that sets the radius of the endpoint, which a refusal names. It reserves the
@@ -2757,6 +2753,9 @@ def stations(
     # a tool's request is answered as one body in every format, held to `rows` (GH-3464)
     streamed = request.format in STREAM_FORMATS and not is_tool_request(http_request.scope)
     check_rows(stations_.df.height, _listing_limits(limits_of(settings)), streamed=streamed)
+    if not streamed and limits_of(settings).max_rows_in_flight:
+        # the listing is built as one body of dicts: a station is held as about twice a reading is (not measured)
+        hold_rows(stations_.df.height * _LISTING_ROW_WEIGHT, limits_of(settings))
 
     metadata = response_metadata(stations_, request)
     if streamed:
@@ -3564,7 +3563,7 @@ def _geo_values(
     kind: Kind = "interpolation" if isinstance(request, InterpolationRequest) else "summary"
     distance = f"{kind}_station_distance"
     # the stations around the point, or around the station, are counted after the first check (`hold_stations_in_reach`)
-    pending: list[int] | None = []
+    pending: list[int] = []
     try:
         return get(
             api=api,
