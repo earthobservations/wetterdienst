@@ -79,7 +79,9 @@ the hour that ends at the stamp at every date. The instantaneous values (`t`, `p
 temperatures) are, up to and including 2020-11-30, the 10-minute value that is stamped **20 minutes before** the hourly
 stamp, and from the stamp 2020-12-01 00:00 UTC on the 10-minute value of the same stamp (measured at five stations, the
 switch is exact at two). The library does not move them: the stamp is HungaroMet's, and the hour an instantaneous value
-belongs to is 20 minutes earlier than the stamp for the older data.
+belongs to is 20 minutes earlier than the stamp for the older data. The sea level pressure `p0` and the water temperature `tviz` are
+instantaneous values of the hour too, which could not be measured against the 10-minute files before 2020-12-01 (`p0` has no
+10-minute value, `tviz` is read at one station), so the shift is not stated for them.
 
 ## Request pattern
 
