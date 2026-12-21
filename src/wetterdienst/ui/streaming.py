@@ -157,14 +157,19 @@ async def _drive(
     context: contextvars.Context,
     seconds: float | None,
     on_timeout: Callable[[], bytes | None],
+    cancellation: Cancellation | None = None,
 ) -> AsyncIterator[bytes]:
     """Hand the chunks to the server, each produced in a thread of the pool in the context of the request.
 
     The timeout holds for every chunk. When one takes longer, `on_timeout` gives the bytes that end the answer, or
     None where there is nothing to say; the thread that was producing the chunk is left to finish, and is told to
-    end its work when the response ends (`_EndsItsWork`, GH-4429).
+    end its work when the response ends (`_EndsItsWork`, GH-4429). No chunk is asked for once the work of the request is
+    told to stop, which the client's leaving does (GH-4936): the middleware drops what is sent to a client that has
+    gone, so a server that tells it by an error on the next write (ASGI 2.4) no longer ends the stream by that.
     """
     while True:
+        if cancellation is not None and cancellation.is_set():
+            return
         step = run_in_threadpool(context.run, next, chunks, _DONE)
         try:
             chunk: bytes | object = await (asyncio.wait_for(step, seconds) if seconds else step)
@@ -191,7 +196,7 @@ def stream_response(
     """Answer with chunks as they are made. `context` is the request's, copied where its handler ran."""
     cancellation = context.run(current)
     return _EndsItsWork(
-        _drive(chunks, context, timeout, on_timeout),
+        _drive(chunks, context, timeout, on_timeout, cancellation),
         cancellation=cancellation,
         media_type=media_type,
         headers=dict(headers),

@@ -2218,7 +2218,8 @@ parse of one file and the readings of one station are not cut: a station that ta
 that does not get drawn has its own end, [the time it is given](#image-size). A reverse proxy in front of the server
 has a timeout of its own, usually 60 seconds too; set this one below it for the answer to be this problem.
 
-A stream whose client has gone stops in the same way, and so does one that a chunk of ran into the timeout. A server
+A client that leaves, at any time, stops the work in the same way (see [Concurrency](#concurrency)), for a stream as for
+a request that answers in one body, and so does a stream that a chunk of ran into the timeout. A server
 with `WD_RESTAPI_TIMEOUT=0` holds a stream to no time: it ends when it is read to the end or when its client leaves.
 Nothing of this is seen by Python or the command line, which have no timeout, and a request that ends in time is the
 answer it was.
@@ -2292,8 +2293,14 @@ are not counted. A tool of the MCP endpoint makes its request to the API in proc
 
 A request keeps its place until the work of its handler is done, not until its answer is sent: a request that timed
 out is told to stop and ends at the station in hand (see [Timeout](#timeout)), so the limit bounds the threads of the
-server, which the timeout alone does not. Only a tool call that its MCP client cancels gives its place back at once,
-and its thread ends with the station in hand. The default leaves the rest of the 40 threads of the pool to the routes
+server, which the timeout alone does not. So does a request whose client has left, however far it had come: the server
+hears the connection close (while the request waits for rows, while it reads and while it builds its answer), the work
+is told to stop and ends at its next check, and the place, and the rows of the [budget](#rows-in-flight), are given back
+when it has, and not before. A tool call that its MCP client cancels does the same. What a check does not reach is
+finished first: a download that was begun (up to the time and the size the library holds a file to), the parse of a file,
+the readings of one station, the pause before a retry (about a second), and the building of the answer once the last
+station is read (serialising, a chart, the statistics of what was read). A request that leaves while it is in one of
+those holds its place until it is out of it; that is the time of that step, not the time of the whole request. The default leaves the rest of the 40 threads of the pool to the routes
 that are not counted. Set it to what the host can take, and put a rate limit in front of the server; a cap is no
 protection against a client that sends requests faster than they are answered, it only keeps them from piling up.
 
@@ -2328,8 +2335,12 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   answered with the 503 problem of `server-busy` and `Retry-After` that the cap gives, with nothing downloaded. A
   request of more rows than the whole budget is served alone, when nothing else holds rows, not refused: the limit of
   its rows is `rows`. The wait ends when the client goes away or the request times out.
-- **The rows are the request's until it is over**: an answer, an error, a timeout (the work that goes on after a 504
-  holds its rows until it has ended), a client that left a stream or a request that was cancelled give them back.
+- **The rows are the request's until its work is over**: an answer, an error, a timeout, a client that left (a stream
+  or any request) or a request that was cancelled give them back when the work of the request has stopped, and the
+  budget never counts less than the answers being built hold: the work that goes on after a 504, a client that left or
+  a cancelled call holds its rows until it has ended. The exception is a stream: its response ends with the chunk
+  that ran into the timeout (and, on Python 3.11, with the client that left), and gives the rows back then, while the
+  thread of the station in hand may still hold them for a moment.
 - **A request that waits holds a thread**, so the requests that wait are bounded too: as many wait as are worked on
   (the cap), and no more than leave 8 of the pool's 40 threads for the routes that are not counted and the chunks of
   the streams: 12 at the default cap of 20, none from a cap of 32 up (a request that does not fit is then a 503 at

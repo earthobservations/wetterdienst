@@ -14,9 +14,10 @@ The request id, the host check, the cap on requests served at once, the request 
   the loopback interface.
 - **The cap** (`WD_RESTAPI_MAX_CONCURRENT`, 20 by default, 0 for none) counts the requests under `/api` being
   served. One past the cap is a 503 problem of the kind `server-busy`, with `Retry-After`, before anything starts.
-  A request keeps its slot until its handler is done, not until its answer is sent: see the timeout. A request that
-  is cancelled (an MCP client that gave up) gives it back at once, while its thread ends with the station in hand.
-  A request that waits for the rows budget (below) is not counted while it waits, so that the small requests are
+  A request keeps its slot until its handler is done, not until its answer is sent: see the timeout. So does a
+  request whose client has left or that is cancelled (an MCP client that gave up): its work is told to stop and ends
+  with the station in hand, and the slot is back then and not before (GH-4936). A request that waits for the rows
+  budget (below) is not counted while it waits, so that the small requests are
   served meanwhile, but no more of them wait than `waiters_allowed` (`ui.row_budget`: 12 at the default cap): one
   more is refused the same way.
 - **The rows budget** (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`, 500,000 by default, 0 for none) is what the answers being built
@@ -25,19 +26,26 @@ The request id, the host check, the cap on requests served at once, the request 
   rows from, and takes back what the request holds when its task is done, however it ended. A request that does not
   fit waits, for the
   rows of the others to be sent, and is refused as the cap refuses (a 503 `server-busy` with `Retry-After`) when
-  that takes half of its timeout; it waits no longer than its work lasts: the timeout, and a client that left (which the
-  middleware listens for while a request waits), end the wait.
-- **The timeout** (`WD_RESTAPI_TIMEOUT`, 60 seconds by default, 0 for none) holds for the routes under `/api`
-  until the response begins: a request that has not been answered by then is a 504 problem of the kind
-  `request-timeout`, with `Retry-After`. The thread of a handler cannot be cancelled, so the request is not
-  either: it is left to end with its answer dropped, and keeps its slot of the cap until it has. The work is told
-  to stop, though (`util.cancellation`, GH-4429): the middleware sets a flag as it answers (or as the request is
-  cancelled), and the walk over the stations ends at the next station, file or listing it would begin, so the slot is
-  back within the time of the station in hand and what had been fetched by then is cached for the retry. A single
-  download, the parse of a file and the readings of one station are not cut. So the cap bounds the threads, which a
-  timeout alone does not. A `values` or `statistics` request that holds its whole answer in one body does not wait
-  for the 504 where it has read some stations: a margin before the timeout (`answer_margin`) the walk stops at the
-  next station and the answer is what was read, with the `timeout-partial` warning (GH-4676); the 504 stays for a
+  that takes half of its timeout; it waits no longer than its work lasts: the timeout and a client that left end the
+  wait.
+- **A client that leaves** is heard for the whole of a request under `/api` that comes from a client
+  (`_Exchange.watch`): as the body of the request is read, the middleware reads for the client, and a disconnect sets
+  the `Cancellation` of the request, so that its work ends at its next check (`util.cancellation`) and its slot and
+  its rows are given back when it has, as after a timeout. What the app asks to receive after the body is answered
+  from here (the disconnect, once it has come), and what it sends to a client that has left is dropped, so that no
+  server answers the app with an error of a connection that is gone. The MCP endpoint and the probes are left as they
+  are, and so is a tool's request to the API, which is made in process and ends where its call is cancelled.
+- **The timeout** (`WD_RESTAPI_TIMEOUT`, 60 seconds by default, 0 for none) holds for the routes under `/api` until
+  the response begins: a request that has not been answered by then is a 504 problem of the kind `request-timeout`,
+  with `Retry-After`. The thread of a handler cannot be cancelled, so the request is not either: it is left to end
+  with its answer dropped, and keeps its slot of the cap until it has. The work is told to stop, though
+  (`util.cancellation`, GH-4429): the middleware sets a flag as it answers (or as the request is cancelled, or its
+  client has left), and the walk over the stations ends at the next station, file or listing it would begin, so the
+  slot is back within the time of the station in hand and what had been fetched by then is cached for the retry. A
+  single download, the parse of a file and the readings of one station are not cut. So the cap bounds the threads,
+  which a timeout alone does not. A `values` or `statistics` request that holds its whole answer in one body does not
+  wait for the 504 where it has read some stations: a margin before the timeout (`answer_margin`) the walk stops at
+  the next station and the answer is what was read, with the `timeout-partial` warning (GH-4676); the 504 stays for a
   request that has read no station by then. Once the response has begun, the middleware leaves it alone: a streamed
   answer holds the timeout between its chunks itself, and ends its work when it times out or its client has gone
   (`ui.streaming`).
@@ -51,7 +59,7 @@ The request id, the host check, the cap on requests served at once, the request 
 from __future__ import annotations
 
 import asyncio
-import contextlib
+from collections import deque
 from typing import TYPE_CHECKING
 
 from starlette.datastructures import Headers, MutableHeaders
@@ -73,8 +81,6 @@ from wetterdienst.util.hosts import host_of_header, host_of_origin, is_allowed
 from wetterdienst.util.logging import get_one_line_logger
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from starlette.responses import Response
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -89,6 +95,9 @@ _TIMED_PREFIX = "/api/"
 _MCP_PATH = "/mcp"
 #: the liveness probe and the readiness probe, which the host check and the cap leave alone
 _PROBE_PATHS = ("/health", "/ready")
+#: the reasons for which the answer of a request is given up (`util.cancellation`): a request that fails after one of
+#: them is told in the log, as one that fails after its response ended ("response-ended") is not
+_GIVEN_UP = ("client-left", "timeout", "cancelled")
 
 
 def request_timeout() -> float | None:
@@ -203,66 +212,116 @@ class _Exchange:
         self.dropped = False
         #: set when the answer is gone, for the work of the request to end (`util.cancellation`)
         self.cancellation = Cancellation()
-        self.loop = asyncio.get_running_loop()
-        #: the task that listens for the client to leave while the request waits for rows (`listen_for_the_client`)
-        self._listener: asyncio.Task[None] | None = None
+        #: whether the client was heard to leave, or the answer is over and nobody is left to read what is sent
+        self._gone = asyncio.Event()
+        #: set when a message was queued for the app or the client is gone, for a read of the app that waits for either
+        self._changed = asyncio.Event()
+        #: the task that hears the client leave, once the middleware is the one that reads for it (`watch`)
+        self._watcher: asyncio.Task[None] | None = None
+        #: whether the middleware is to hear the client leave: for a request of the API that comes from a client
+        self._to_watch = False
+        #: the messages of the body that were read for the app before it asked: the empty one of a request with no body
+        self._unread: deque[Message] = deque()
+        self._unread_bytes = 0
+        #: whether more of the body came than is kept, from which on none of it is
+        self._overflowed = False
 
-    def listen_for_the_client(self) -> _Listening:
-        """Give what hears the client leave while a thread of the request waits (`ui.row_budget`), from any thread.
+    def watch(self) -> None:
+        """Hear the client leave for the rest of the request, and end its work when it has (GH-4936).
 
-        Nothing else reads the request's messages then (a request of the API is a GET, and the handler is waiting), so a
-        message that is a disconnect ends the work of the request, as the answer of its timeout does.
+        A request of the API is a GET: its body is empty, or read by the app at its start. From the message that
+        ends the body on, the only message the server has for the request is the disconnect, and the middleware is the
+        one that reads for it, so that nothing is left to hear it where the app does not ask (a handler in its thread
+        never does). What the app asks for is answered from here: the body that was read for it, then the disconnect
+        when it came. A GET or a HEAD that declares a body is read for the app as well (the routes of the API read none,
+        and a client must not keep a place by sending a header): up to `_BUFFERED_BODY_BYTES` of it are kept for the
+        app and the rest is let go. Any other request with a body begins to be heard as the app has read it to its end.
         """
-        return _Listening(self)
+        self._to_watch = True
+        if _has_no_body(self.scope) or self.scope["method"] in ("GET", "HEAD"):
+            self._begin_watching()
 
-    def start_listening(self) -> None:
-        if self._listener is None and not self.dropped:
-            self._listener = asyncio.ensure_future(self._hear_disconnect())
+    def _begin_watching(self) -> None:
+        if self._watcher is None and not self.dropped:
+            self._watcher = asyncio.ensure_future(self._hear_disconnect())
 
-    def stop_listening(self) -> None:
-        """Stop hearing the client; in the loop."""
-        if self._listener is not None:
-            self._listener.cancel()
-            self._listener = None
+    def stop_watching(self) -> None:
+        """Stop hearing the client, and let a read of the app that waits for it end as a disconnect."""
+        if self._watcher is not None:
+            self._watcher.cancel()
+        self._gone.set()
+        self._changed.set()
 
     async def _hear_disconnect(self) -> None:
         try:
-            while (await self.client_receive())["type"] != "http.disconnect":
-                continue
+            while (message := await self.client_receive())["type"] != "http.disconnect":
+                self._keep(message)
         except Exception:  # noqa: BLE001
             log.debug(f"Request {self.request_id} could not hear its client: taken as gone.")
         self.cancellation.set("client-left")
+        self._gone.set()
+        self._changed.set()
+
+    def _keep(self, message: Message) -> None:
+        """Keep a message of the body for the app, which may ask for it: the empty one of a request with none."""
+        body = message.get("body", b"")
+        if (
+            not self._overflowed
+            and len(self._unread) < _BUFFERED_MESSAGES
+            and self._unread_bytes + len(body) <= _BUFFERED_BODY_BYTES
+        ):
+            self._unread_bytes += len(body)
+            self._unread.append(message)
+        else:
+            # a GET with a body that large is none the API reads: what comes after what was kept is let go, so that
+            # neither its bytes nor its messages are held, and the app is given the end of it, which says it is the end
+            self._overflowed = True
+            if not message.get("more_body"):
+                self._unread.append({"type": "http.request", "body": b"", "more_body": False})
+        self._changed.set()
 
     async def send(self, message: Message) -> None:
-        """Send to the client, with the request id and the deprecation headers, unless it was answered already."""
+        """Send to the client, with the request id and the deprecation headers, unless it was answered or has gone."""
         if message["type"] == "http.response.start":
             self.started.set()
             if not self.dropped:
                 _add_headers(message, self.request_id, deprecation_headers(self.deprecations))
-        if not self.dropped:
+        # what is sent to a client that has left is dropped here, as a server that tells it by an error would have it
+        if not self.dropped and not (self._watcher is not None and self._gone.is_set()):
             await self.client_send(message)
 
     async def receive(self) -> Message:
         """Receive from the client, or a disconnect where it was answered and has nothing more to say."""
-        return {"type": "http.disconnect"} if self.dropped else await self.client_receive()
+        if self.dropped:
+            return {"type": "http.disconnect"}
+        if self._watcher is not None:
+            while True:
+                if self._unread:
+                    return self._unread.popleft()
+                if self._gone.is_set():
+                    return {"type": "http.disconnect"}
+                self._changed.clear()
+                await self._changed.wait()
+        message = await self.client_receive()
+        if self._to_watch and message["type"] == "http.request" and not message.get("more_body"):
+            self._begin_watching()
+        elif message["type"] == "http.disconnect":
+            self.cancellation.set("client-left")
+        return message
 
 
-class _Listening:
-    """Hears the client of a request leave, for as long as one of its threads waits (`ui.row_budget.Listening`)."""
+#: how much of the body of a GET or a HEAD that declares one is kept for the app, which the routes of the API never read
+_BUFFERED_BODY_BYTES = 64 * 1024
+#: and in how many messages: a body of one-byte chunks is bounded as well
+_BUFFERED_MESSAGES = 64
 
-    def __init__(self, exchange: _Exchange) -> None:
-        self._exchange = exchange
 
-    def begin(self) -> None:
-        self._call_in_loop(self._exchange.start_listening)
-
-    def end(self) -> None:
-        self._call_in_loop(self._exchange.stop_listening)
-
-    def _call_in_loop(self, call: Callable[[], None]) -> None:
-        # the loop is closed where the server has stopped, and nobody is left to hear
-        with contextlib.suppress(RuntimeError):
-            self._exchange.loop.call_soon_threadsafe(call)
+def _has_no_body(scope: Scope) -> bool:
+    """Tell whether a request declares no body: no `Transfer-Encoding`, and a `Content-Length` of nothing or none."""
+    for name, value in scope["headers"]:
+        if name == b"transfer-encoding" or (name == b"content-length" and value.strip().strip(b"0")):
+            return False
+    return True
 
 
 class RequestContextMiddleware:
@@ -306,6 +365,12 @@ class RequestContextMiddleware:
         if not counted:
             await self.app(scope, exchange.receive, exchange.send)
             return
+        from wetterdienst.ui.mcp import is_tool_request  # noqa: PLC0415
+
+        # a tool's request is made in process: its receive says the client has left where the answer is over, and a tool
+        # call that its client gave up is the cancellation of the call (`_serve_within`)
+        if not is_tool_request(scope):
+            exchange.watch()
         self.in_flight += 1
         await self._serve_within(exchange, serving.timeout)
 
@@ -327,17 +392,23 @@ class RequestContextMiddleware:
             exchange.cancellation.answer_within(seconds)
         # the task copies the context it is made in: the work of the request, in the threads it starts, sees the
         # cancellation of this request and of no other
-        ticket = RowTicket(self.budget, exchange.cancellation, exchange.listen_for_the_client())
+        ticket = RowTicket(self.budget, exchange.cancellation)
         with cancellable(exchange.cancellation), ticketed(ticket):
             task = asyncio.ensure_future(self._run_app(exchange))
         waiter = asyncio.ensure_future(exchange.started.wait())
-        task.add_done_callback(lambda finished: self._finished(finished, exchange.request_id, scope["path"], ticket))
+        task.add_done_callback(lambda finished: self._finished(finished, exchange, ticket))
         try:
             await asyncio.wait({task, waiter}, timeout=seconds, return_when=asyncio.FIRST_COMPLETED)
-            if seconds is not None and not task.done() and not exchange.started.is_set():
-                # the timeout is over: the answer below is no response to hold to it
+            if (
+                seconds is not None
+                and not task.done()
+                and not exchange.started.is_set()
+                and not exchange.cancellation.is_set()
+            ):
+                # the timeout is over: the answer below is no response to hold to it. (A client that has left is told
+                # nothing: the work was told to stop when it left, and is waited for below)
                 exchange.dropped = True
-                exchange.stop_listening()
+                exchange.stop_watching()
                 exchange.cancellation.set("timeout")
                 self._abandoned.add(task)
                 log.warning(f"Request {exchange.request_id} to {scope['path']} timed out after {seconds:g} seconds.")
@@ -348,12 +419,17 @@ class RequestContextMiddleware:
             # the response has begun: what is left is a stream's, which times its own chunks
             await task
         except asyncio.CancelledError:
-            task.cancel()
+            # not `task.cancel()`: a handler in its thread does not hear it, and a task that is cancelled is done for
+            # the cap and the budget while its thread works on. The work is told to stop, and the task ends, and
+            # gives the place and the rows back, when it has (GH-4936)
+            exchange.dropped = True
             exchange.cancellation.set("cancelled")
+            if not task.done():
+                self._abandoned.add(task)
             raise
         finally:
             waiter.cancel()
-            exchange.stop_listening()
+            exchange.stop_watching()
 
     async def _run_app(self, exchange: _Exchange) -> None:
         """Run the app for a request of the API; the end of its work, when its answer was gone, is no failure."""
@@ -374,17 +450,23 @@ class RequestContextMiddleware:
                 f"{exchange.cancellation.reason}."
             )
 
-    def _finished(self, task: asyncio.Task[None], request_id: str, path: str, ticket: RowTicket) -> None:
-        """Give the slot and the rows back when the request is done, and say why one that nobody waited for failed."""
+    def _finished(self, task: asyncio.Task[None], exchange: _Exchange, ticket: RowTicket) -> None:
+        """Give the slot and the rows back when the work of the request is done, and say why one that is not read fails.
+
+        Only here, whatever ended the request for its client: the thread that did its work is done, so the cap and the
+        budget count what the server holds.
+        """
         self.in_flight -= 1
         ticket.release()
-        abandoned = task in self._abandoned
         self._abandoned.discard(task)
         if task.cancelled():
             return
         error = task.exception()
-        if abandoned and error is not None:
-            log.warning(f"Request {request_id} to {path} failed after its timeout: {type(error).__name__}.")
+        if error is not None and exchange.cancellation.reason in _GIVEN_UP:
+            log.warning(
+                f"Request {exchange.request_id} to {exchange.scope['path']} failed after its answer was given up "
+                f"({exchange.cancellation.reason}): {type(error).__name__}."
+            )
 
     @staticmethod
     def _refuse_host(scope: Scope, headers: Headers, allowed: tuple[str, ...]) -> Response | None:

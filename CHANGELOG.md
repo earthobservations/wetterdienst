@@ -51,6 +51,18 @@ Types of changes:
   `WD_MAX_DOWNLOAD_BYTES` to raise it. The page of a directory and the answer of a post are held
   to the default, which they were not (GH-4903)
 
+### Fixed
+
+- A REST request whose client has left (a closed connection, or the app's proxy that aborts its
+  request) no longer keeps its place under `WD_RESTAPI_MAX_CONCURRENT` and its rows of the budget
+  until its work is done: the server hears the client leave while the request reads, waits or is
+  built, tells its work to stop, and gives the place and the rows back when it has stopped, at its
+  next station, file or listing, not before. A download in hand, the parse of a file, the readings
+  of one station and the building of the answer are finished first. A tool call that the MCP
+  client cancels now gives its place and rows back then as well, not at once, so the cap and the
+  budget count what its thread still holds. A retry of a download is not begun for a request
+  whose client has left (GH-4936)
+
 ## [0.206.0] - 2026-12-21
 
 ### Added
