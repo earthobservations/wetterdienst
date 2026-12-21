@@ -142,7 +142,7 @@ DIRECTORIES: dict[str, list[str]] = {
         "HABP_1H_44625_20100407_20241017_hist.zip",
         "HABP_1H_56300_20020101_20200730_hist.zip",
         # the tar of 1.1 GB that the directory holds beside the archives of the stations
-        "HABP_1H_all_hist_20020101_20251231.tar",
+        "HABP_1H_all_hist_20260102004721.tar",
     ],
     "hourly/recent": [
         "HABP_1H_13704_akt.zip",

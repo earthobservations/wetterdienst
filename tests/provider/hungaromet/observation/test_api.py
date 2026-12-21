@@ -8,6 +8,7 @@ are the ones written in them, read off the lines by hand.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import io
 import logging
@@ -18,7 +19,7 @@ import pytest
 
 from tests.provider.hungaromet.observation import fixtures
 from wetterdienst import Options, Settings
-from wetterdienst.exceptions import DownloadError
+from wetterdienst.exceptions import DownloadError, StationListingIncompleteError
 from wetterdienst.metadata.period import Period
 from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest, api
 from wetterdienst.provider.hungaromet.observation.parser import UnreadableArchiveError, parse_stations, parse_values
@@ -293,6 +294,68 @@ def test_a_window_of_today_is_in_the_now_release_and_one_of_the_future_in_none(
     monkeypatch.setattr(api, "_utc_now", lambda: dt.datetime(2026, 12, 21, 12, tzinfo=UTC))
 
     assert _request([("10_minutes", "data")], start, end).periods == periods
+
+
+def test_a_window_of_today_lists_the_stations_of_every_dataset_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`daily` has no `now`: a request of 10-minute and daily data for today still lists the daily stations."""
+    monkeypatch.setattr(api, "_utc_now", lambda: dt.datetime(2026, 12, 21, 12, tzinfo=UTC))
+    request = _request([("10_minutes", "data"), ("daily", "data"), ("daily", "rain")], "2026-12-21", "2026-12-21T11:00")
+
+    df = request.all().df
+
+    assert set(df.filter(pl.col("dataset") == "rain").get_column("station_id")) >= {"13600", "13710"}
+    assert set(df.get_column("resolution")) == {"10_minutes", "daily"}
+    assert "13711" in set(df.filter(pl.col("resolution") == "daily").get_column("station_id"))
+
+
+def test_a_window_in_the_future_reads_no_archive(served: list[str]) -> None:
+    """No release reaches it: the stations are listed (from the newest release) and no archive is downloaded."""
+    df = _values([("10_minutes", "data", "temperature_air")], "2030-01-01", "2030-01-02", "13711")
+
+    assert df.is_empty()
+    assert served == []
+
+
+def test_a_station_only_an_empty_directory_lists_is_a_listing_gap_and_not_an_unknown_station(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """56300 has a historical archive only: with that directory empty it may be missing, which is not a typo."""
+    listed = api.list_remote_files_fsspec
+
+    def listing(url: str, *args: object, **kwargs: object) -> list[str]:
+        return [] if "/historical/" in url else listed(url, *args, **kwargs)
+
+    monkeypatch.setattr(api, "list_remote_files_fsspec", listing)
+
+    with pytest.raises(StationListingIncompleteError):
+        _request([("daily", "data", "temperature_air_mean")], "2010-01-01", "2026-12-05").interpolate_by_station_id(
+            "56300"
+        )
+
+
+def test_a_column_that_ends_the_header_is_read_with_its_crlf() -> None:
+    """The header of a CRLF file ends with the name of its last column and a CR, which polars does not give back."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zipped:
+        zipped.writestr("x.csv", b"##Meta\r\n\r\nStationNumber;Time;  t\r\n  13711;20261201;1.0\r\n")
+
+    df = parse_values(buffer.getvalue(), ["t"], resolution="daily")
+
+    assert df.get_column("value").to_list() == ["1.0"]
+
+
+def test_a_zip_damaged_at_any_bit_of_its_end_is_unreadable_or_read_and_never_a_raw_error() -> None:
+    """A body flipped in its end record (the offsets of the central directory) raises `UnreadableArchiveError` only."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zipped:
+        zipped.writestr("x.csv", b"StationNumber;Time;t;Q_t\r\n  13711;20261201;1.0;\r\n")
+    data = buffer.getvalue()
+    for position in range(len(data) - 22, len(data)):
+        for bit in range(8):
+            damaged = bytearray(data)
+            damaged[position] ^= 1 << bit
+            with contextlib.suppress(UnreadableArchiveError):
+                parse_values(bytes(damaged), ["t"], resolution="daily")
 
 
 def test_the_periods_of_a_window_are_read_oldest_first(served: list[str]) -> None:
