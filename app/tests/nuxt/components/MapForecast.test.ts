@@ -127,11 +127,25 @@ describe('the forecast of the panel', () => {
   })
 
   it('tells the failure where the second request is refused too, after two requests and no more', async () => {
-    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ detail: 'busy' }), { status: 503, headers: { 'retry-after': '30' } })) as typeof fetch
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ detail: 'busy' }), { status: 503 })) as typeof fetch
     const wrapper = await mountForecast('10384')
     await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
     expect(wrapper.find('[role="alert"]').text()).toContain('busy')
     expect(globalThis.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  // GH-4960: an answer that asks for more than 10 seconds, and a 504, are told at once: a second request would add load to what is busy or take as long
+  it.each([
+    [503, '30', 'The backend is busy.'],
+    [429, '60', 'This client has 12 requests under way already.'],
+    [504, undefined, 'The data source did not answer in time.'],
+  ])('tells a %i with Retry-After %j at once, with what the backend says, and asks no more', async (status, retryAfter, detail) => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ detail }), { status, headers: retryAfter ? { 'retry-after': retryAfter } : {} })) as typeof fetch
+    const wrapper = await mountForecast('10384')
+    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+    expect(wrapper.find('[role="alert"]').text()).toContain(detail)
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
   })
 
   it('does not show a station that is left while its 429 is waited for as a failure, nor ask for it again', async () => {
