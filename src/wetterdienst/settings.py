@@ -18,7 +18,7 @@ import threading
 from collections.abc import Iterable, Mapping
 from contextvars import ContextVar
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any, Self
 
 import platformdirs
 from pydantic import (
@@ -44,6 +44,7 @@ from wetterdienst.options import (
     _decode_nested_as_json_would,
 )
 from wetterdienst.util.hosts import normalize_host
+from wetterdienst.util.limits import DEFAULT_MAX_DOWNLOAD_BYTES, parse_bytes, register
 
 log = logging.getLogger(__name__)
 
@@ -529,6 +530,9 @@ class Settings(BaseSettings):
     fsspec_client_kwargs: dict[str, Any] = Field(default_factory=_default_fsspec_client_kwargs)
     auth: Auth = Field(default_factory=Auth)
     use_certifi: bool = Field(default=False)
+    # the most a single download may be, counted on the bytes as they arrive after a `Content-Encoding` is undone
+    # (GH-4903); a provider whose files are larger has a ceiling of its own that this cannot lower (`util/limits.py`)
+    max_download_bytes: int = Field(default=DEFAULT_MAX_DOWNLOAD_BYTES, gt=0)
     # the stations after the one a read is at that have their files fetched while it is parsed (GH-3454); each is one
     # connection to the host at once. 0 switches it off: the files are fetched one station after the other
     fetch_ahead: int = Field(default=FETCH_AHEAD, ge=0, le=FETCH_AHEAD_MAX)
@@ -601,6 +605,7 @@ class Settings(BaseSettings):
             fsspec_client_kwargs: Mapping[str, Any] = ...,
             auth: Auth | Mapping[str, Any] = ...,
             use_certifi: bool = ...,
+            max_download_bytes: int | str = ...,
             fetch_ahead: int = ...,
             restapi_max_stations: int = ...,
             restapi_max_rows: int = ...,
@@ -710,6 +715,12 @@ class Settings(BaseSettings):
         """
         return _merge_fsspec_client_kwargs(dict(value)) if isinstance(value, Mapping) else value
 
+    @field_validator("max_download_bytes", mode="before")
+    @classmethod
+    def read_bytes(cls, value: object) -> object:
+        """Read a size as it is written in an environment variable: `268435456`, `256MiB`, `10 GB` (GH-4903)."""
+        return parse_bytes(value)
+
     @field_validator("restapi_allowed_hosts", mode="before")
     @classmethod
     def read_allowed_hosts(cls, value: object) -> object:
@@ -724,6 +735,20 @@ class Settings(BaseSettings):
             items = (item for item in value if not isinstance(item, str) or item.strip())
             return tuple(dict.fromkeys(normalize_host(item) if isinstance(item, str) else item for item in items))
         return value
+
+    @model_validator(mode="after")
+    def register_the_download_ceiling(self) -> Self:
+        """Tell the download path the ceiling this was given, for the cache directory it names (GH-4903).
+
+        A model validator and not `model_post_init`, so that it holds for an assignment (`validate_assignment`) too.
+        What was given, by the caller or the environment, and not what is the default: a `Settings()` the library
+        builds beside one that was given a ceiling takes nothing back. The ceiling is the directory's and shared by
+        every `Settings` that names it: the last that was built or assigned decides (`util/limits.py`). A copy
+        (`model_copy`) or an unpickled one runs no validator and registers nothing.
+        """
+        if "max_download_bytes" in self.model_fields_set:
+            register(self.cache_dir, max_download_bytes=self.max_download_bytes)
+        return self
 
     def model_post_init(self, _context: object, /) -> None:
         """Log what the settings were built with, once, as they are built.
