@@ -236,6 +236,12 @@ back then, not at once (a download or a station in hand is finished first, so up
 a cold listing, longer for a very large station). The cap bounds the threads of the backend, so what a client can abandon
 and ask again holds a place only until the work has stopped (GH-4936).
 
+The pages of the app ask a failed read of stations, values, history and the like once more where the failure may pass, and say so where it will not (GH-4960): a `429` or a
+`503` that asks for 1 to 10 seconds in `Retry-After` is waited for, and asked once more; one that asks for more (this limit's
+window, the backend's `server-busy`, which says 30) and a `504` (the source was too slow, and a second request is as slow) are
+shown at once, with the `detail` of the answer and without a second request, which would only add load to what is busy. A `502`,
+and a `503` or `429` without `Retry-After`, are asked once more at once. The catalogue reads (providers, coverage, glossary, version) keep one immediate second try, and the radar's frames have a loop of their own (2 s and 6 s).
+
 What counts is what waits for the backend: the routes under `/api` that are counted above but for the radar's frame images, the
 `/_ghcn/*` routes, and the `POST` and `DELETE` requests of `/mcp` (they are answered and end). Not counted are the `GET` of
 `/mcp`, which opens the stream the server writes to for as long as the client stays and would use up a place for good, the frame

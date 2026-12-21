@@ -8,8 +8,9 @@ import { FORECAST_UNITS, forecastValues, SNOW_UNITS, snowForecastValues } from '
 
 // The requests of the Forecast that a quick change of the station overtakes (GH-4943): the forecast's `values` and the snow's are given up
 // with an abort, so that they do not keep their place under the server's cap on a client's requests in flight (the backend finishes
-// a request whose client has gone, GH-4936); the abort is no error, and an older answer never replaces a newer one; a 429 or 503 is asked for once more, as the requests
-// of `$fetch` are, and the wait for a 429 that asks for a few seconds ends with the pick that made it useless.
+// a request whose client has gone, GH-4936); the abort is no error, and an older answer never replaces a newer one; a 429, 502 or 503 is asked for once more, as the requests
+// of `$fetch` are (GH-4960: not a 504, nor a 429 or 503 that asks for more than 10 s), and the wait for a 429 or 503 that asks for a few seconds
+// ends with the pick that made it useless.
 
 const echarts = vi.hoisted(() => ({ ssr: null as any }))
 vi.mock('~/utils/echarts-loader', async () => {
@@ -180,10 +181,32 @@ describe('the forecast page\'s requests of values that a quick change overtakes'
   })
 
   it('asks once more for the snow that is refused with a 503, and shows the panel', async () => {
-    immediate = ({ kind, call }) => kind === 'snow' ? (call === 1 ? json({ detail: 'busy' }, 503, { 'retry-after': '30' }) : snowAnswer()) : forecastAnswer()
+    immediate = ({ kind, call }) => kind === 'snow' ? (call === 1 ? json({ detail: 'busy' }, 503) : snowAnswer()) : forecastAnswer()
     await pick(HOERMOOS)
     await until(() => expect(wrapper!.find('button[data-panel="snow"]').exists()).toBe(true))
     expect(calls.get('snow|Z901')).toBe(2)
+  })
+
+  // GH-4960: a 503 that asks for more than 10 seconds and a 504 are not asked again, the snow's as the forecast's
+  it('does not ask again for a snow that is refused with a 503 that asks for 30 seconds, and says nothing of it', async () => {
+    immediate = ({ kind }) => kind === 'snow' ? json({ detail: 'busy' }, 503, { 'retry-after': '30' }) : forecastAnswer()
+    await pick(HOERMOOS)
+    await until(() => expect(calls.get('snow|Z901')).toBe(1))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(calls.get('snow|Z901')).toBe(1)
+    expect(wrapper!.find('button[data-panel="snow"]').exists()).toBe(false)
+    expect(failureShown()).toBeNull()
+  })
+
+  it.each([
+    [503, '30', 'The backend is busy.'],
+    [504, undefined, 'The data source did not answer in time.'],
+  ])('tells the forecast that is refused with a %i (Retry-After %j) at once, and asks no more', async (status, retryAfter, detail) => {
+    immediate = ({ kind }) => kind === 'forecast' ? json({ detail }, status, retryAfter ? { 'retry-after': retryAfter } : {}) : snowAnswer()
+    await pick(HOERMOOS)
+    await until(() => expect(failureShown()).toEqual({ kind: 'backendDetail', status, detail }))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(calls.get('forecast|Z901')).toBe(1)
   })
 
   it('waits the second a 429 asks for, and does not ask again for a station that was left meanwhile', async () => {
@@ -198,14 +221,14 @@ describe('the forecast page\'s requests of values that a quick change overtakes'
     expect(heldFor('forecast', 'Z914')[0]!.signal!.aborted).toBe(false)
   })
 
-  it('waits the second a 429 asks for before the one more request, for the station that is still shown', async () => {
+  it.each([429, 503])('waits the second a %i asks for before the one more request, for the station that is still shown', async (status) => {
     let answeredAt = 0
     immediate = ({ kind, call }) => {
       if (kind !== 'forecast')
         return undefined
       if (call === 1) {
         answeredAt = Date.now()
-        return json({ detail: 'busy' }, 429, { 'retry-after': '1' })
+        return json({ detail: 'busy' }, status, { 'retry-after': '1' })
       }
       expect(Date.now() - answeredAt).toBeGreaterThanOrEqual(900)
       return forecastAnswer()

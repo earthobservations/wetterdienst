@@ -1,33 +1,83 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchRetrying, RETRY_TRANSIENT } from '../../app/utils/fetch-retry'
 
-// The one more try of a GET to the REST API (GH-4901): where the answer is a 429 that asks for a few seconds (the server's cap on
-// requests under way), the try waits for them
+// The one more try of a GET to the REST API (GH-4901, GH-4960): where the answer is a 429 or a 503 that asks for a few seconds (the
+// server's cap on requests under way, the backend's busy answer), the try waits for them; one that asks for more, and a 504, is not made
 function answered(status: number, retryAfter?: string) {
   return { response: { status, headers: new Headers(retryAfter === undefined ? {} : { 'retry-after': retryAfter }) } }
 }
 
+/** What ofetch hands the hook of an answer that is an error: the answer and the options of this request, which the hook may change */
+function failedWith(status: number, retryAfter?: string) {
+  return { ...answered(status, retryAfter), options: { retry: undefined as number | false | undefined } }
+}
+
 describe('the delay of the one more try', () => {
-  it('waits the seconds a 429 asks for, when they are a few', () => {
-    expect(RETRY_TRANSIENT.retryDelay(answered(429, '5'))).toBe(5000)
-    expect(RETRY_TRANSIENT.retryDelay(answered(429, '10'))).toBe(10_000)
+  it.each([429, 503])('waits the seconds a %i asks for, when they are a few', (status) => {
+    expect(RETRY_TRANSIENT.retryDelay(answered(status, '1'))).toBe(1000)
+    expect(RETRY_TRANSIENT.retryDelay(answered(status, '5'))).toBe(5000)
+    expect(RETRY_TRANSIENT.retryDelay(answered(status, '10'))).toBe(10_000)
   })
 
   it.each([
-    // the window of the rate limit: a second try does not wait that out, and is made at once as it was
+    // no wait for these: the long ones are not asked again at all (below), the others are asked at once
     ['300'],
     ['11'],
     ['0'],
     ['soon'],
     [undefined],
-  ])('does not wait for a 429 whose Retry-After is %j', (retryAfter) => {
+  ])('does not wait for a 429 or 503 whose Retry-After is %j', (retryAfter) => {
     expect(RETRY_TRANSIENT.retryDelay(answered(429, retryAfter))).toBe(0)
+    expect(RETRY_TRANSIENT.retryDelay(answered(503, retryAfter))).toBe(0)
   })
 
   it('does not wait for any other failure, whatever it says, nor without an answer', () => {
-    for (const status of [408, 409, 425, 502, 503, 504])
+    for (const status of [408, 409, 425, 502, 504])
       expect(RETRY_TRANSIENT.retryDelay(answered(status, '5')), String(status)).toBe(0)
     expect(RETRY_TRANSIENT.retryDelay({})).toBe(0)
+  })
+})
+
+describe('which answers are asked for once more', () => {
+  it('lists the statuses that are, without the 504 and the 500', () => {
+    expect(RETRY_TRANSIENT.retryStatusCodes).toEqual([408, 409, 425, 429, 502, 503])
+  })
+
+  it.each([
+    [429, '11'],
+    [429, '300'],
+    [503, '11'],
+    [503, '30'],
+  ])('turns the retry off for a %i with Retry-After %j: the page shows the answer it has', (status, retryAfter) => {
+    const context = failedWith(status, retryAfter)
+    RETRY_TRANSIENT.onResponseError(context)
+    expect(context.options.retry).toBe(false)
+  })
+
+  it.each([
+    [429, '1'],
+    [429, '10'],
+    [503, '1'],
+    [503, '10'],
+    [429, undefined],
+    [503, undefined],
+    [503, '0'],
+    [503, 'Wed, 21 Oct 2026 07:28:00 GMT'],
+    [502, undefined],
+    [502, '30'],
+    [408, '30'],
+    // not in the list of statuses at all, so ofetch does not ask again whatever the hook says
+    [504, undefined],
+  ])('leaves the retry for a %i with Retry-After %j', (status, retryAfter) => {
+    const context = failedWith(status, retryAfter)
+    RETRY_TRANSIENT.onResponseError(context)
+    expect(context.options.retry).toBeUndefined()
+  })
+
+  it('leaves a request that no answer came to alone', () => {
+    const context = { options: { retry: undefined as number | false | undefined } }
+    RETRY_TRANSIENT.onResponseError(context)
+    expect(context.options.retry).toBeUndefined()
   })
 })
 
@@ -60,8 +110,8 @@ describe('a plain fetch that asks once more', () => {
     }
   })
 
-  it('waits the few seconds a 429 asks for, and then asks once more', async () => {
-    answers = [answer(429, '5'), answer(200)]
+  it.each([429, 503])('waits the few seconds a %i asks for, and then asks once more', async (status) => {
+    answers = [answer(status, '5'), answer(200)]
     const result = fetchRetrying('/api/values')
     await vi.advanceTimersByTimeAsync(4999)
     expect(calls).toHaveLength(1)
@@ -71,19 +121,35 @@ describe('a plain fetch that asks once more', () => {
   })
 
   it.each([
-    ['300', 'a window of the rate limit'],
-    ['11', 'more than 10 seconds'],
-    ['0', 'none'],
-    ['soon', 'no number'],
-    [undefined, 'none given'],
-  ])('asks once more at once for a 429 with Retry-After %j (%s)', async (retryAfter, _why) => {
-    answers = [answer(429, retryAfter), answer(200)]
+    [429, '0'],
+    [429, 'soon'],
+    [429, undefined],
+    [503, '0'],
+    [503, 'soon'],
+    [503, undefined],
+  ])('asks once more at once for a %i with Retry-After %j', async (status, retryAfter) => {
+    answers = [answer(status, retryAfter), answer(200)]
     // no timer is advanced: a wait would never end
     expect((await fetchRetrying('/api/values')).status).toBe(200)
     expect(calls).toHaveLength(2)
   })
 
-  it.each([408, 409, 425, 502, 503, 504])('asks once more at once for a %i, whatever its Retry-After says, as the requests of $fetch do', async (status) => {
+  it.each([
+    [429, '11'],
+    [429, '300'],
+    [503, '11'],
+    [503, '30'],
+    [504, undefined],
+    [504, '5'],
+  ])('asks no more for a %i with Retry-After %j, and hands on that answer at once for the page to show', async (status, retryAfter) => {
+    answers = [answer(status, retryAfter), answer(200)]
+    const result = await fetchRetrying('/api/values')
+    expect(result.status).toBe(status)
+    expect(await result.json()).toEqual({ detail: 'x' })
+    expect(calls).toHaveLength(1)
+  })
+
+  it.each([408, 409, 425, 502])('asks once more at once for a %i, whatever its Retry-After says, as the requests of $fetch do', async (status) => {
     answers = [answer(status, '5'), answer(200)]
     expect((await fetchRetrying('/api/values')).status).toBe(200)
     expect(calls).toHaveLength(2)

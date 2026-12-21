@@ -43,9 +43,18 @@ Types of changes:
   way at the app's server: quick changes on a cold backend are far less likely to reach its cap
   of 12 requests per client (the backend finishes a request whose client has gone, GH-4936). The
   `values` of the Forecast, its snow, the map's forecast, the widget, the UV index and the pollen
-  ask once more for a 429, 503 or the other answers that the rest of the app asks once more for,
-  and wait the seconds a 429 asks for, instead of failing (or, for the snow, UV and pollen, going
-  missing) at once (GH-4943)
+  ask once more for the answers that the rest of the app asks once more for (a 429, 502, 503 and
+  others), and wait the seconds a 429 or 503 asks for, instead of failing (or, for the snow, UV
+  and pollen, going missing) at once (GH-4943)
+- `[All pages]` The reads of stations, values, history, statistics and the like that the server
+  answers with a 504, or with a 503 or 429 that asks for more than 10 seconds in `Retry-After`
+  (the backend's busy answer says 30), are not asked again: the page shows its error at once,
+  with the answer's own text where it has a place for one. The second request used to be made at
+  once, which added load to a busy backend and, for a slow source (a 504), doubled the wait
+  before the error. A 503 that asks for 1 to 10 seconds is waited for and asked once more, as a
+  429 was; a 502, and a 503 or 429 without `Retry-After`, are asked once more at once, as before.
+  The catalogue reads (providers, coverage, glossary, version) and the radar's frames keep their
+  own tries (GH-4960)
 - `[Query]` The editor asks for the coverages and station lists of the networks and datasets a
   query names 4 at a time instead of all at once, so that a query over many datasets is no longer
   partly refused by the server's cap of 12 requests per client (GH-4938)
