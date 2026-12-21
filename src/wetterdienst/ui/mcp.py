@@ -951,6 +951,33 @@ def _admit_text_answer(operation: dict[str, Any]) -> None:
     content["schema"] = {"anyOf": [schema, {"type": "string"}]}
 
 
+def _slim_answer(operation: dict[str, Any], tool: str) -> None:
+    """Give a tool's route the answer its output schema is made from: the JSON, and a string beside it for the text."""
+    _declare_the_json_answer_only(operation)
+    if tool in _TOOL_FORMAT_DEFAULTS:
+        _admit_text_answer(operation)
+
+
+def _declare_the_json_answer_only(operation: dict[str, Any]) -> None:
+    """Leave a tool's route the JSON as the one media type of its 2xx answers, so that the tool keeps its output schema.
+
+    The route declares the compact text as another media type of its 200 (REST's own document keeps it: this is a
+    copy). FastMCP 4.2.10 gives a tool no output schema where a success response can answer a body that is not JSON,
+    so a tool that answers the compact text by default advertised none, and `_return_bodies_as_content` answered no
+    structured content for it: both a change to the client (GH-4923). FastMCP 4.2.9 and before took the schema of the
+    JSON and left the other media types alone, which is what this copy is. The text is still carried
+    (`_carry_bodies_as_json`) and `_admit_text_answer` lets the schema admit it as a string.
+    """
+    for status, response in operation.get("responses", {}).items():
+        content = response.get("content")
+        if not status.startswith("2") or not content:
+            continue
+        # a response with no JSON member (none today) is left as it is, since an empty one is a bodiless success
+        json_only = {media: item for media, item in content.items() if _is_json(media.split(";")[0].strip().lower())}
+        if json_only:
+            response["content"] = json_only
+
+
 #: the keywords of a schema whose value is a map from a name to a schema: the keys are names, never keywords, so an
 #: option that is called `title` keeps it
 _SCHEMA_MAPS = frozenset({"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"})
@@ -1063,8 +1090,8 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(operation, dict) or "parameters" not in operation:
                 continue
             tool = _TOOL_NAMES.get(operation.get("operationId"))
-            if tool in _TOOL_FORMAT_DEFAULTS:
-                _admit_text_answer(operation)
+            if tool is not None:
+                _slim_answer(operation, tool)
             kept = []
             for parameter in operation["parameters"]:
                 if parameter.get("in") == "query" and parameter.get("name") in _REST_ONLY_ARGUMENTS:

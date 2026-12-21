@@ -303,14 +303,15 @@ Types of changes:
   (`pip install -U "crate>=2.5.0"`); pip does not remove orjson, so `pip uninstall orjson` if
   nothing else needs it. No API of wetterdienst changed (GH-4820)
 - The floors of four extras are raised for advisories of the last weeks: `mcp` needs
-  `fastmcp>=4.2.9` (the OpenAPI tools expanded an object argument for a string parameter into
-  extra query and cookie values, GHSA-6gh9-rqmj-453h, and others of 12 December in features this
-  server does not use) and `authlib>=1.9.12`, `influxdb` needs `msgpack>=1.2.4` (nested containers
+  `fastmcp>=4.2.10` (the OpenAPI tools expanded an object argument for a string parameter into
+  extra query and cookie values, GHSA-6gh9-rqmj-453h, and others of 12 and 15 December, four of
+  them fixed in 4.2.10: GHSA-39xr-fv37-m88f, GHSA-cvh9-vvj6-7pf6, GHSA-6755-568w-5m9m,
+  GHSA-jqv4-p99g-86r2) and `authlib>=1.9.12`, `influxdb` needs `msgpack>=1.2.4` (nested containers
   in the streaming unpacker, GHSA-j8c6-9vc5-hj6x) and `pdf` needs `pypdf>=7.4.2` (six
   memory-exhaustion advisories, among them the decoded streams and the ASCII85Decode filter that
-  `extract_text()` reads). `fastmcp` is capped below 4.2.10, which changes what a tool result
-  carries (GH-4923). `restapi` needs `starlette>=1.11.1`: a release
-  before 1.11.1 matches `/mcp%0A` as `/mcp` (GHSA-r9ph-x68w-rx5r), which the Origin check of the
+  `extract_text()` reads). The tools keep the output schema and the structured content of
+  their answers that 4.2.10 would otherwise have dropped (GH-4923). `restapi` needs
+  `starlette>=1.11.1`: a release before 1.11.1 matches `/mcp%0A` as `/mcp` (GHSA-r9ph-x68w-rx5r), which the Origin check of the
   allowed hosts does not see (the other three advisories of 1.10.0, among them a multipart charset denial of service,
   reach no route here). An existing installation upgrades all of them itself (GH-4907)
 
