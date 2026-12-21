@@ -184,6 +184,8 @@ export default defineNuxtConfig({
       windowSeconds: RATE_LIMIT_DEFAULTS.windowSeconds,
       // the images of the radar's frames have a bucket of their own (`NUXT_RATE_LIMIT_FRAME_TOKENS`, GH-3788)
       frameTokens: RATE_LIMIT_DEFAULTS.frameTokens,
+      // the requests of one client that wait for the backend at once (`NUXT_RATE_LIMIT_IN_FLIGHT`, GH-4901)
+      inFlight: RATE_LIMIT_DEFAULTS.inFlight,
       clientIpHeader: '',
     },
     // The origins whose pages may read the app's answers, a list separated by commas (`NUXT_CORS_ALLOWED_ORIGINS`):

@@ -43,7 +43,7 @@ beforeAll(async () => {
     defineEventHandler: h3.defineEventHandler,
     getRequestHeader: h3.getRequestHeader,
     readRawBody: h3.readRawBody,
-    sendProxy: h3.sendProxy,
+    createError: h3.createError,
     setResponseHeader: h3.setResponseHeader,
     setResponseStatus: h3.setResponseStatus,
     useRuntimeConfig: () => config,
