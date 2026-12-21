@@ -19,11 +19,11 @@ import polars as pl
 
 from wetterdienst.exceptions import DownloadError
 from wetterdienst.model.quality_flags import Sentinel, calm, clear_sentinels, join_quality_flags, unpivot_with_raw
-from wetterdienst.util.archive import check_zip, read_unpacked
+from wetterdienst.util.archive import check_zip
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Sequence
+    from collections.abc import Iterator, Sequence
 
 #: the one value the files write for "no value"
 MISSING = Sentinel("-999")
@@ -154,8 +154,22 @@ class UnreadableArchiveError(Exception):
     """An archive that is no zip of a file of the repository: an error page, a body cut short, no CSV in it."""
 
 
-def _csv_of(archive: bytes) -> bytes:
-    """Give the CSV of a zip, the one file the archives hold.
+#: how much of the CSV is parsed at once: blocks of whole lines of about this many bytes, so that the memory asked for
+#: is that of a block and of the rows kept, not of the file (measured on 18.6 years of 10 minutes of one station, one
+#: day: 213 MB at this size, 627 MB at 8 MB blocks, 994 MB for the whole file read at once)
+_BLOCK_BYTES = 1_000_000
+#: how much of the unpacked CSV is asked of the zip at a time
+_CHUNK_BYTES = 1 << 20
+#: the length of the `Time` of a row of each resolution (``YYYYMMDDHHMM``, ``YYYYMMDD``, ``YYYYMM``)
+_TIME_LENGTH = {"10_minutes": 12, "hourly": 12, "daily": 8, "monthly": 6}
+#: the format that writes a stamp as the `Time` of its resolution
+_TIME_TEXT = {"10_minutes": "%Y%m%d%H%M", "hourly": "%Y%m%d%H%M", "daily": "%Y%m%d", "monthly": "%Y%m"}
+
+
+def _blocks_of(archive: bytes) -> Iterator[bytes]:
+    """Give the CSV of a zip, the one file the archives hold, in blocks of whole lines.
+
+    The CSV is unpacked a megabyte at a time (a file of 24 years of 10 minutes is 370 MB) and never held whole.
 
     Raises:
         UnreadableArchiveError: if the body is no zip (a page of an outage answered with a 200, a body cut short or
@@ -169,10 +183,22 @@ def _csv_of(archive: bytes) -> bytes:
             if not members:
                 msg = "the archive holds no CSV"
                 raise UnreadableArchiveError(msg)
-            # stored or deflated only, and read in chunks up to the bound: the size a member claims bounds nothing
+            # stored or deflated only: the size a member claims bounds nothing, so the unpacked bytes are counted
             check_zip(zipped, url="the archive", limit=_MAX_UNPACKED)
             with zipped.open(members[0]) as member:
-                return read_unpacked(member, url="the archive", limit=_MAX_UNPACKED)
+                buffer = bytearray()
+                total = 0
+                while chunk := member.read(_CHUNK_BYTES):
+                    total += len(chunk)
+                    if total > _MAX_UNPACKED:
+                        msg = "the CSV of the archive is larger than any file of the repository"
+                        raise UnreadableArchiveError(msg)
+                    buffer += chunk
+                    if len(buffer) >= _BLOCK_BYTES and (cut := buffer.rfind(b"\n") + 1):
+                        yield bytes(buffer[:cut])
+                        del buffer[:cut]
+                if buffer:
+                    yield bytes(buffer)
     except DownloadError as error:
         msg = f"the archive is not read: {error}"
         raise UnreadableArchiveError(msg) from error
@@ -188,6 +214,79 @@ def _csv_of(archive: bytes) -> bytes:
     ) as error:
         msg = f"the body is no readable zip archive: {error}"
         raise UnreadableArchiveError(msg) from error
+
+
+def _header(block: bytes, wanted: Sequence[str]) -> tuple[bytes, bytes, list[str]]:
+    """Cut the header out of the first block: the line, what follows it, and the wanted columns as it writes them.
+
+    The data files have four lines of meta information (``##Meta``, ``#StationNumber...``, ``#13711;...``,
+    ``##Meta END``) and an empty line before the header, which begins with ``StationNumber``.
+
+    Raises:
+        UnreadableArchiveError: if the block has no header, or none with a ``Time``.
+
+    """
+    marker = b"StationNumber"
+    start = 0 if block.startswith(marker) else block.find(b"\n" + marker) + 1
+    if start <= 0 and not block.startswith(marker):
+        msg = "the CSV has no header with a Time column"
+        raise UnreadableArchiveError(msg)
+    end = block.find(b"\n", start)
+    end = len(block) if end < 0 else end
+    line = block[start:end]
+    by_name = {name.strip(): name for name in line.decode("utf-8", errors="replace").rstrip("\r").split(";")}
+    if "Time" not in by_name:
+        msg = "the CSV has no header with a Time column"
+        raise UnreadableArchiveError(msg)
+    return line, block[end + 1 :], [by_name[name] for name in wanted if name in by_name]
+
+
+def _tables(
+    archive: bytes,
+    wanted: Sequence[str],
+    *,
+    resolution: str,
+    start: dt.datetime | None,
+    end: dt.datetime | None,
+) -> Iterator[pl.DataFrame]:
+    """Give the wanted columns of the rows of the window of a station's archive, as tables of text, block by block.
+
+    Every block is parsed on its own, only in the wanted columns, and only the rows whose ``Time`` lies in the window
+    are kept, each asked, so that the order of the file is not relied on (it is not known to hold in every archive).
+
+    Raises:
+        UnreadableArchiveError: if the CSV has no header with a ``Time`` (or the archive is unreadable, `_blocks_of`).
+
+    """
+    header = b""
+    columns: list[str] = []
+    length = _TIME_LENGTH[resolution]
+    first = start.strftime(_TIME_TEXT[resolution]) if start is not None else None
+    last = end.strftime(_TIME_TEXT[resolution]) if end is not None else None
+    in_window = pl.col("Time").str.len_chars() == length
+    if first is not None:
+        in_window &= pl.col("Time") >= first
+    if last is not None:
+        in_window &= pl.col("Time") <= last
+    for block in _blocks_of(archive):
+        if not header:
+            header, block, columns = _header(block, wanted)
+        frame = pl.read_csv(
+            b"\n".join([header, block]),
+            separator=";",
+            infer_schema=False,
+            truncate_ragged_lines=True,
+            quote_char=None,
+            columns=columns,
+            encoding="utf8-lossy",
+        )
+        # the names of the columns are padded with spaces in the files, and so are the cells
+        frame = frame.rename(lambda column: column.strip()).with_columns(pl.all().str.strip_chars())
+        if not (kept := frame.filter(in_window)).is_empty():
+            yield kept
+    if not header:
+        msg = "the CSV has no header with a Time column"
+        raise UnreadableArchiveError(msg)
 
 
 def parse_values(
@@ -220,20 +319,37 @@ def parse_values(
         UnreadableArchiveError: if the archive is no zip of a CSV, or the CSV has no header with a ``Time``.
 
     """
-    content = _csv_of(archive)
     # the speed beside a direction is read for the calm, whether it was asked for or not
-    beside = {_SPEED_OF_DIRECTION[column] for column in columns if column in _SPEED_OF_DIRECTION} - set(columns)
-    table = _table(content, wanted=["Time", *columns, *sorted(beside)])
-    del content  # the table holds the columns read, the file is not needed any more
-    if "Time" not in table.columns:
-        msg = "the CSV has no header with a Time column"
-        raise UnreadableArchiveError(msg)
+    beside = sorted({_SPEED_OF_DIRECTION[column] for column in columns if column in _SPEED_OF_DIRECTION} - set(columns))
+    frames = [
+        long
+        for table in _tables(archive, ["Time", *columns, *beside], resolution=resolution, start=start, end=end)
+        if not (
+            long := _long(
+                table, columns, beside, resolution=resolution, start=start, end=end, snow_depth_codes=snow_depth_codes
+            )
+        ).is_empty()
+    ]
+    return pl.concat(frames) if frames else pl.DataFrame()
+
+
+def _long(
+    table: pl.DataFrame,
+    columns: Sequence[str],
+    beside: Sequence[str],
+    *,
+    resolution: str,
+    start: dt.datetime | None,
+    end: dt.datetime | None,
+    snow_depth_codes: Sequence[str],
+) -> pl.DataFrame:
+    """Make a block of rows of text into long ``(parameter, timestamp, value, quality_flags)`` rows."""
     present = [column for column in columns if column in table.columns]
     if not present:
         return pl.DataFrame()
     time = pl.col("Time") + "01" if resolution == "monthly" else pl.col("Time")
     stamp = time.str.to_datetime(_TIME_FORMATS[resolution], time_zone="UTC", strict=False).alias("timestamp")
-    wide = table.select(stamp, *present, *(column for column in sorted(beside) if column in table.columns)).drop_nulls(
+    wide = table.select(stamp, *present, *(column for column in beside if column in table.columns)).drop_nulls(
         "timestamp"
     )
     if start is not None:
