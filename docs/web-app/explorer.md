@@ -7,6 +7,8 @@
 
 Pick a provider and network, a resolution, dataset and parameters, then stations on the map. Three modes: **Station** reads the measurements of the stations, **Interpolation** estimates the values of a point (see [Interpolation & Summary](../usage/interpolation.md)), **Summary** takes the nearest station with data at each timestamp.
 
+Where the backend does not answer the coverage of the network picked (it is busy or unreachable), the selection says "The data of this network could not be loaded." with a **Retry** that asks for it again and, once it is in, restores the resolution, dataset and parameters of the link or of the choice made; a network that has no such data (an answer of "not found") stays silent as before.
+
 A data viewer shows the table and a chart and downloads the result as CSV, JSON or GeoJSON.
 
 ### Values details

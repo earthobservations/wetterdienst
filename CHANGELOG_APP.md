@@ -38,6 +38,17 @@ Types of changes:
 
 ### Fixed
 
+- `[Ask the weather, Forecast, Explorer, Query, widget]` A read that no answer came to (the
+  backend is busy or does not answer: a 503, 504, 429 or no connection) is no longer told as an
+  absence. Ask the weather says "The place could not be looked up just now." for the station of a
+  link, a town and the reader's position (not "not found"), the Forecast says "The station in the
+  link could not be looked up just now." and keeps the link as it is instead of showing another
+  station, the Explorer says "The data of this network could not be loaded." instead of an empty
+  list, the download question adds "Not every network could be checked, so the list may be
+  incomplete." (and asks again at the next question), and a run of the Query shows the backend's
+  own words for a coverage or station list that failed, not a raw message. Each has a **Retry**
+  that repeats only what failed (the Forecast's and the widget's failures too), is pressed once
+  at a time and keeps the keyboard's focus. "Not found" stays for what is not there (GH-4964)
 - `[Forecast]` A station picked while the one before is still loading ends the requests of the
   one before (the forecast, its snow, the UV index and the pollen) instead of leaving them under
   way at the app's server: quick changes on a cold backend are far less likely to reach its cap
