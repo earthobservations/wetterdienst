@@ -8212,7 +8212,7 @@
           "max_rows": {
             "type": "integer",
             "title": "Max Rows",
-            "description": "The most rows (estimated) of an answer sent as one body: json, geojson, a chart, and the answer of `interpolate` and `summarize`."
+            "description": "The most rows (estimated) of an answer sent as one body: json, geojson, a chart, and the answer of `interpolate` and `summarize`; a listing of `stations` may have five times as many."
           },
           "max_stream_rows": {
             "type": "integer",

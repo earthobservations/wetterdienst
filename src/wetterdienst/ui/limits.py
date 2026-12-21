@@ -60,7 +60,7 @@ class Limits(BaseModel):
     )
     max_rows: int = Field(
         description="The most rows (estimated) of an answer sent as one body: json, geojson, a chart, and the "
-        "answer of `interpolate` and `summarize`.",
+        "answer of `interpolate` and `summarize`; a listing of `stations` may have five times as many.",
     )
     max_stream_rows: int = Field(
         description="The most rows (estimated) of an answer streamed as `ndjson` or `csv` by `stations` or `values`.",

@@ -39,8 +39,9 @@ Types of changes:
   rows that was answered is now a 400 `limit-exceeded` (ask for a shorter `timestamp` window or
   `format=ndjson` or `csv`, which stream and allow 10,000,000), and a ninth request at once is a
   503 `server-busy`. A server with the memory sets the old values back with
-  `WD_RESTAPI_MAX_ROWS=500000` and `WD_RESTAPI_MAX_CONCURRENT=32`; the docs say how to size
-  them (GH-4899)
+  `WD_RESTAPI_MAX_ROWS=500000`, `WD_RESTAPI_MAX_CONCURRENT=32` and, as the new budget of
+  400,000 rows would hold them to one answer at a time, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT=0`; the
+  docs say how to size them (GH-4899)
 
 ## [0.206.0] - 2026-12-21
 

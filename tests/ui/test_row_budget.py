@@ -916,3 +916,50 @@ def test_the_listing_of_stations_is_held_to_more_rows_than_an_answer_of_readings
     """A station is a row of some 300 bytes: GHCN daily's 133,000 stations were answered as JSON and stay so."""
     assert restapi._listing_limits(_limits(max_rows=RESTAPI_MAX_ROWS)).max_rows >= 133_000  # noqa: SLF001
     assert restapi._listing_limits(_limits(max_rows=0)).max_rows == 0  # noqa: SLF001
+
+
+def test_a_wide_filter_keeps_up_to_the_limit_in_cells(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The limit counts the rows of a frame, a wide row is one: what a filter keeps is weighed as the estimate is."""
+    monkeypatch.setattr(restapi, "estimate_rows", lambda _stations, held=False: 600_000 if held else 100_000)
+    monkeypatch.setattr(restapi, "estimate_largest_station_rows", lambda _stations, **_kw: 10_000)
+    monkeypatch.setattr(restapi, "selected_station_count", lambda _stations: 10)
+
+    class Stations:
+        parameters = ("a",)
+
+    rows = restapi._rows_held(  # noqa: SLF001
+        Stations(),  # ty: ignore[invalid-argument-type]
+        _limits(max_rows=50_000),
+        one_body=True,
+        chooses=True,
+        first=None,
+        max_rows=None,
+    )
+
+    # 50,000 rows of the frame are six times as many rows of the budget
+    assert rows == 10_000 + 300_000
+
+
+@pytest.mark.parametrize(
+    ("by", "sort", "has_station", "exact"),
+    [
+        (None, None, True, True),
+        (None, "-value", True, False),
+        (None, "-value,timestamp", True, True),
+        ("station_id", "timestamp", True, True),
+        ("station_id,year", None, True, False),
+        ("year", None, False, False),
+        ("none", None, False, False),
+    ],
+)
+def test_a_first_is_a_bound_of_the_rows_kept_only_where_it_cannot_keep_ties(
+    by: str | None,
+    sort: str | None,
+    has_station: bool,  # noqa: FBT001
+    exact: bool,  # noqa: FBT001
+) -> None:
+    """`first` keeps the rows that tie with its last one, and counts in the groups of `by`: a bound where neither."""
+    request = type("Request", (), {"by": by, "sort": sort})()
+
+    assert restapi._by_has_station(by) is has_station  # noqa: SLF001
+    assert restapi._first_is_exact(request) is exact  # ty: ignore[invalid-argument-type]  # noqa: SLF001

@@ -2273,6 +2273,25 @@ def _listing_limits(limits: Limits) -> Limits:
     return limits.model_copy(update={"max_rows": limits.max_rows * _LISTING_ROW_FACTOR})
 
 
+def _by_groups(by: str | None) -> list[str]:
+    """Give the groups `first` counts in: `station_id` by default, else the names of `by` (`none` is no group)."""
+    return ["station_id"] if by is None else [part.strip() for part in by.split(",") if part.strip()]
+
+
+def _by_has_station(by: str | None) -> bool:
+    """Tell whether `first` counts in the groups of each station: `station_id` is among those of `by`."""
+    return "station_id" in _by_groups(by)
+
+
+def _first_is_exact(request: ValuesRequest) -> bool:
+    """Tell whether `first` keeps `first` rows of every series: its groups are the series and no tie is kept.
+
+    A `sort` that does not end at the timestamp keeps the rows that tie with the last one (every dry day of a rain
+    record), as many as the limit lets one body have.
+    """
+    return _by_groups(request.by) == ["station_id"] and (request.sort is None or "timestamp" in request.sort)
+
+
 def _check_values_limits(
     stations: StationsResult,
     limits: Limits,
@@ -2348,18 +2367,22 @@ def _rows_held(
     An answer of one body that chooses nothing holds all its rows. What is read one station at a time (a stream, and
     `statistics`) holds the rows of the largest station. A `first` or a `filter` of an answer of one body reads so, and
     holds as well the rows it keeps until the body is built: at most the limit of one body, and `max_rows`, and the
-    `first` rows of every series of the request. Those two bounds hold where the choice is made for each station
-    (`per_station`): where the groups of `by` reach over stations, or `by=none`, a station's rows are not cut to them,
-    and the answer may keep as many rows as it reads.
+    `first` rows of every series of the request (`first` is given only where that is a bound: a `sort` that ends in
+    ties keeps more, see the call). The limit and `max_rows` hold where the choice is made for each station
+    (`per_station`: `station_id` is among the groups of `by`): where it is not (`by=year`, `by=none`) a station's
+    rows are not cut to them, and the answer may keep as many rows as it reads.
     """
     if not one_body:
         return estimate_largest_station_rows(stations, held=True)
     if not chooses:
         return estimate_rows(stations, held=True)
     total = estimate_rows(stations, held=True)
-    kept = min(total, limits.max_rows or total) if per_station else total
+    # the limits and `max_rows` count the rows of the frame, a wide row is one: weighed as the estimate weighs them
+    plain = estimate_rows(stations)
+    weight = max(1, -(-total // plain)) if plain else 1
+    kept = min(total, (limits.max_rows or total) * weight) if per_station else total
     if per_station and max_rows is not None:
-        kept = min(kept, max_rows)
+        kept = min(kept, max_rows * weight)
     if per_station and first is not None:
         series = selected_station_count(stations) * len(stations.parameters)
         kept = min(kept, first * series)
@@ -3493,9 +3516,10 @@ def _values(
                     chooses=chooses,
                     holds=holds,
                     one_body=True,
-                    first=request.first,
+                    # `first` keeps every row that ties with the last one: a sort without the timestamp has ties
+                    first=request.first if _first_is_exact(request) else None,
                     max_rows=request.max_rows,
-                    per_station=request.by in (None, "station_id"),
+                    per_station=_by_has_station(request.by),
                 ),
                 held_rows_limit=limits.max_rows if chooses else None,
                 cut_rows=cut_rows,
@@ -3539,8 +3563,8 @@ def _geo_values(
     """
     kind: Kind = "interpolation" if isinstance(request, InterpolationRequest) else "summary"
     distance = f"{kind}_station_distance"
-    # a point has its stations counted after the first check; a station has one
-    pending: list[int] | None = [] if request.latitude is not None and request.longitude is not None else None
+    # the stations around the point, or around the station, are counted after the first check (`hold_stations_in_reach`)
+    pending: list[int] | None = []
     try:
         return get(
             api=api,

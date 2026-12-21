@@ -79,7 +79,7 @@ rows, were 16 GB of rows asked for at once, and a dozen of them took about 3 GB.
 | --- | --- | --- | --- |
 | `WD_RESTAPI_MAX_ROWS` | 100,000 | the rows of one answer sent as one body | about 100 MB for one |
 | `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 400,000 | the rows the answers being built hold together; the others wait their turn, see [Rows in flight](../usage/restapi.md#rows-in-flight) | about 0.4 GB at the peak |
-| `WD_RESTAPI_MAX_CONCURRENT` | 8 | the requests worked on at once, and so the threads | the small answers that are not counted: at most 8 of 10,000 rows, 80 MB |
+| `WD_RESTAPI_MAX_CONCURRENT` | 8 | the requests worked on at once (and as many more may wait for rows), so the threads | the small answers that are not counted: at most 8 of 10,000 rows, 80 MB |
 | `WD_RESTAPI_TIMEOUT` | 60 | the seconds a request may take, and, a half of it, the wait for the budget | |
 
 To size a host, take the memory the backend may have, subtract the server itself (about 0.5 GB with the lists of
