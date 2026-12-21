@@ -158,11 +158,11 @@ def test_smhi_values_offline_raise_where_a_404_is_a_station_without_the_paramete
     values = object.__new__(smhi_api.SmhiObservationValues)
 
     monkeypatch.setattr(smhi_api, "_fetch", lambda *_args, **_kwargs: FileNotFoundError("404"))
-    assert values._collect_parameter("1", parameter, Settings()).is_empty()  # noqa: SLF001
+    assert values._collect_parameter("1", parameter, Settings()).is_empty()
 
     monkeypatch.setattr(smhi_api, "_fetch", lambda *_args, **_kwargs: NoInternetError("offline"))
     with pytest.raises(NoInternetError):
-        values._collect_parameter("1", parameter, Settings())  # noqa: SLF001
+        values._collect_parameter("1", parameter, Settings())
 
 
 def test_frost_offline_raises_before_a_status_that_would_drop_the_file() -> None:
@@ -192,7 +192,7 @@ def test_hubeau_elevations_are_not_left_out_for_want_of_a_connection(monkeypatch
         raise DownloadError(url, "503")
 
     monkeypatch.setattr(hubeau_api, "_paged_rows", failing)
-    assert request._site_elevations().is_empty()  # noqa: SLF001
+    assert request._site_elevations().is_empty()
 
     def offline(*_args: object, **_kwargs: object) -> list[dict]:
         msg = "offline"
@@ -200,7 +200,7 @@ def test_hubeau_elevations_are_not_left_out_for_want_of_a_connection(monkeypatch
 
     monkeypatch.setattr(hubeau_api, "_paged_rows", offline)
     with pytest.raises(NoInternetError):
-        request._site_elevations()  # noqa: SLF001
+        request._site_elevations()
 
 
 def test_the_kml_reader_of_an_offline_library_raises_no_internet() -> None:

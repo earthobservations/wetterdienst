@@ -16,7 +16,7 @@ import functools
 import logging
 import math
 from collections import defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Iterator, Mapping
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Self, get_args
 
 from pydantic import Field, PrivateAttr, field_serializer, field_validator, model_validator
@@ -102,7 +102,7 @@ _QUIET: contextvars.ContextVar[bool] = contextvars.ContextVar("wetterdienst_opti
 
 
 @contextlib.contextmanager
-def _quiet() -> Iterator[None]:
+def _quiet() -> Generator[None]:
     """Build options without the notices they give as they are built, in this context alone."""
     token = _QUIET.set(True)
     try:

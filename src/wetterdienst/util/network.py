@@ -25,7 +25,7 @@ import tempfile
 import threading
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterator, Mapping, MutableMapping
+from collections.abc import AsyncGenerator, Callable, Generator, Iterator, Mapping, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
@@ -651,10 +651,11 @@ def _too_large(limit: int) -> DownloadRefusedError:
 
 
 @contextlib.asynccontextmanager
-async def _within_time(seconds: float) -> AsyncIterator[None]:
+async def _within_time(seconds: float) -> AsyncGenerator[None]:
     """Hold what runs inside to ``seconds`` in all, and say that it was this and not a timeout of the client."""
+    scope = asyncio.timeout(seconds)
     try:
-        async with asyncio.timeout(seconds) as scope:
+        async with scope:
             yield
     except TimeoutError:
         # the timeouts of the client (a silence on the socket) are `TimeoutError`s too, and are not this
@@ -1687,7 +1688,7 @@ def _acquire_while_it_moves(file_lock: FileLock, timeout: float) -> None:
 
 
 @contextlib.contextmanager
-def _locked_across_processes(directory: Path, *, otherwise: str, wait: float | None = None) -> Iterator[bool]:
+def _locked_across_processes(directory: Path, *, otherwise: str, wait: float | None = None) -> Generator[bool]:
     """Hold the lock of a cache directory against every other process (and thread) that shares it (GH-3485).
 
     `_cache_dir_lock` is taken first and kept to the end, always in that order, so that two threads cannot each hold
@@ -2273,7 +2274,8 @@ def _held_in_view(filesystem: object, url: str) -> Literal[False] | tuple[dict[s
 
 
 #: The `json` fsspec writes its metadata with: the standard one, or `ujson` where that is installed
-_fsspec_json = _fsspec_cache_metadata.json
+# fsspec binds `json` outside `TYPE_CHECKING`, so that a checker cannot see it
+_fsspec_json = _fsspec_cache_metadata.json  # ty: ignore[possibly-missing-attribute]
 
 
 #: What reading a metadata file that is empty, cut short or not what fsspec writes raises: the decoder's `ValueError`

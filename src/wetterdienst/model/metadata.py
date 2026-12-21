@@ -1284,7 +1284,7 @@ class DatasetModel(BaseModel):  # noqa: PLW1641
     # in the `quality_flags` column of the parameter they belong to and cannot be requested, so everything that lists
     # what a dataset offers (this iterator, `discover()`, the list in a not-found message) leaves them out, while a
     # name that is looked up is found whatever it is, and answered with the explanation of `search_parameter`
-    def __iter__(self) -> Iterator[ParameterModel]:  # ty: ignore[invalid-method-override]
+    def __iter__(self) -> Iterator[ParameterModel]:  # ty: ignore[incompatible-method-override]
         """Iterate over all parameters but the quality flags."""
         return iter(parameter for parameter in self.parameters if not is_quality_flag(parameter))
 
@@ -1360,7 +1360,7 @@ class ResolutionModel(BaseModel):
 
     # on purpose, not pydantic's iteration over (name, value) pairs of the fields: a model here is iterated
     # as the collection of its datasets
-    def __iter__(self) -> Iterator[DatasetModel]:  # ty: ignore[invalid-method-override]
+    def __iter__(self) -> Iterator[DatasetModel]:  # ty: ignore[incompatible-method-override]
         """Iterate over all datasets."""
         return iter(self.datasets)
 
@@ -1594,12 +1594,12 @@ class MetadataModel(BaseModel):
         resolution = _find(self.resolutions, item)
         if resolution is None:
             # pydantic defines `__getattr__` only outside `TYPE_CHECKING`, so a checker does not see it
-            return super().__getattr__(item)  # ty: ignore[unresolved-attribute]
+            return super().__getattr__(item)  # ty: ignore[missing-attribute]
         return resolution
 
     # on purpose, not pydantic's iteration over (name, value) pairs of the fields: a model here is iterated
     # as the collection of its resolutions
-    def __iter__(self) -> Iterator[ResolutionModel]:  # ty: ignore[invalid-method-override]
+    def __iter__(self) -> Iterator[ResolutionModel]:  # ty: ignore[incompatible-method-override]
         """Iterate over all resolutions."""
         return iter(self.resolutions)
 
@@ -2052,16 +2052,17 @@ def _parse_parameters(
     for parameter in entries:
         try:
             parameter_search = ParameterSearch.parse(parameter)
-            found = metadata.search_parameter(parameter_search)
+            try:
+                found = metadata.search_parameter(parameter_search)
+            except KeyError as e:
+                unknown[len(problems)] = parameter_search
+                problems.append(f"{parameter_search.concat()} not found in {metadata.name}: {e.args[0]}")
+                continue
         except ValueError as e:
             # malformed, e.g. a trailing separator
             form = _form_of_bare_resolution(parameter, metadata, listed=not bare_listed)
             bare_listed = bare_listed or bool(form)
             problems.append(f"{parameter!r} could not be parsed as a parameter: {e.args[0]}{form}")
-            continue
-        except KeyError as e:
-            unknown[len(problems)] = parameter_search
-            problems.append(f"{parameter_search.concat()} not found in {metadata.name}: {e.args[0]}")
             continue
         for parameter_found in found:
             # requests commonly overlap e.g. a dataset and one of its parameters, which would

@@ -70,6 +70,10 @@ Types of changes:
 - A directory listing that cannot be written to the listings cache because the disk is full no
   longer fails the request with a 500: it is told once an hour in the log and the request goes
   on with the listing it has (GH-4904)
+- `OperaRadarSitesGenerator.get_opera_radar_sites()`, which regenerates the list of OPERA radar
+  sites, gave every key that is no number (`country`, `location`, `band` and the rest) the value of
+  the key before it, or failed on a first key of that kind; a key now keeps its own text. The list
+  that ships with the package was made before and is unchanged (GH-4937)
 
 ### Security
 

@@ -740,19 +740,22 @@ class ResponseMetadata(BaseModel):
 class EstimateMetadata(ResponseMetadata):
     """The `metadata` block of the answer of `interpolate` and `summarize`: that of `values`, with the elevation."""
 
-    request: EstimateRequest
+    # a pydantic field narrowed by a subclass: read through the base, never assigned, and the schema needs it
+    request: EstimateRequest  # ty: ignore[incompatible-mutable-override]
 
 
 class KostraMetadata(ResponseMetadata):
     """The `metadata` block of the answer of `kostra`: that of `values`, with the version of KOSTRA-DWD."""
 
-    request: KostraRequestResolved
+    # a pydantic field narrowed by a subclass: read through the base, never assigned, and the schema needs it
+    request: KostraRequestResolved  # ty: ignore[incompatible-mutable-override]
 
 
 class StatisticsMetadata(ResponseMetadata):
     """The `metadata` block of the answer of `statistics`: that of `values`, with the search of the groups."""
 
-    search: StatisticsSearch | None = Field(
+    # the search of `statistics` is its own model, not a `Search` (the block of the row options): the schema says so
+    search: StatisticsSearch | None = Field(  # ty: ignore[incompatible-attribute-override]
         default=None,
         description="What the options looked at and made: the options as read (with their defaults), the window, and "
         "the totals of the values searched and the groups made, found and returned. The series themselves, with "
@@ -1070,10 +1073,10 @@ def _provider_terms(api: object) -> _ProviderTerms:
 
     if isinstance(api, ProviderTerms):
         # a frozen dataclass says what the protocol's attributes say, which the checker reads as writable
-        return api  # ty: ignore[invalid-return-type]
+        return api  # ty: ignore[invalid-explicit-return]
     metadata = getattr(api, "metadata", None)
     # a standalone network has no `metadata` and declares its `terms`, which the checker cannot know of `object`
-    return metadata if metadata is not None else api.terms  # ty: ignore[unresolved-attribute]
+    return metadata if metadata is not None else api.terms  # ty: ignore[missing-attribute]
 
 
 def _block_without_result(

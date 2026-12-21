@@ -55,7 +55,7 @@ from wetterdienst.util import cancellation as cancellation_module
 from wetterdienst.util.logging import get_one_line_logger
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
     from wetterdienst.ui.limits import Limits
     from wetterdienst.util.cancellation import Cancellation
@@ -281,7 +281,7 @@ def hold_rows(rows: int, limits: Limits) -> None:
 
 
 @contextmanager
-def ticketed(ticket: RowTicket) -> Iterator[RowTicket]:
+def ticketed(ticket: RowTicket) -> Generator[RowTicket]:
     """Run what is started inside, and its threads that copy the context, with `ticket` as the request's."""
     token = _TICKET.set(ticket)
     try:

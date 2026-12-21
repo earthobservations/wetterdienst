@@ -11,7 +11,7 @@ class DwdRadarParameter(Enum):
     """All available radar moments."""
 
     # /composites
-    # https://docs.wradlib.org/en/stable/notebooks/fileio/wradlib_radar_formats.html#German-Weather-Service:-RADOLAN-(quantitative)-composit  # noqa: E501
+    # https://docs.wradlib.org/en/stable/notebooks/fileio/wradlib_radar_formats.html#German-Weather-Service:-RADOLAN-(quantitative)-composit
 
     # https://opendata.dwd.de/weather/radar/composite/
     # one .tar of ODIM HDF5 files a run, the analysis and the forecasts of the next two hours

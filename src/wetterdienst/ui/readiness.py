@@ -47,7 +47,7 @@ from wetterdienst.settings import Settings, check_settings
 from wetterdienst.util.logging import get_one_line_logger
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 log = get_one_line_logger(__name__)
 
@@ -67,7 +67,7 @@ logging.getLogger("wetterdienst.settings").addFilter(_DropWhileQuiet())
 
 
 @contextlib.contextmanager
-def _quiet() -> Iterator[None]:
+def _quiet() -> Generator[None]:
     """Build the settings without a line in the log."""
     token = _QUIET.set(True)
     try:
