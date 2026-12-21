@@ -1,0 +1,456 @@
+import type { IncomingMessage, Server, ServerResponse } from 'node:http'
+import type { AddressInfo, Socket } from 'node:net'
+import { Buffer } from 'node:buffer'
+import { createServer, request as httpRequest } from 'node:http'
+import { createRequire } from 'node:module'
+import { connect } from 'node:net'
+import process from 'node:process'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { gzipSync } from 'node:zlib'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// `streamProxy` (GH-4900) run for real, behind the `/api` catch-all and the `/mcp` handler, against a backend of this
+// test that serves what the real one does: a large `values` answer, a problem, a stream that stays open. What
+// the clients see is read off real sockets: a client that never reads is a raw socket that sends the request and
+// then says nothing.
+const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
+const h3 = nuxtRequire('h3') as typeof import('h3')
+
+const servers: Server[] = []
+const sockets = new Set<Socket>()
+const config = { apiBase: '' }
+let app: string
+let backendOrigin: string
+
+// what the backend saw of the requests of a test
+const seen = {
+  /** bytes the backend handed to its socket, per path */
+  written: new Map<string, number>(),
+  /** the paths whose request was cut before the backend was done: the connection closed under it */
+  aborted: new Set<string>(),
+  /** the paths the backend answered completely */
+  finished: new Set<string>(),
+}
+
+const CHUNK = Buffer.alloc(64 * 1024, 'a')
+const MEGABYTE = 1024 * 1024
+
+function listen(server: Server): Promise<string> {
+  server.on('connection', (socket) => {
+    sockets.add(socket)
+    socket.on('close', () => sockets.delete(socket))
+  })
+  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)))
+}
+
+// the backend notes whether it was left alone to finish, or the connection closed under it
+function watch(path: string, response: ServerResponse): void {
+  response.on('finish', () => seen.finished.add(path))
+  response.on('close', () => {
+    if (!response.writableFinished)
+      seen.aborted.add(path)
+  })
+}
+
+// `size` megabytes, written the way a well-behaved server does: as the socket takes them (it waits for 'drain')
+function bigBody(path: string, size: number, response: ServerResponse): void {
+  response.writeHead(200, { 'content-type': 'text/csv' })
+  let left = size * MEGABYTE
+  function write(): void {
+    while (left > 0 && !response.destroyed) {
+      left -= CHUNK.length
+      seen.written.set(path, (seen.written.get(path) ?? 0) + CHUNK.length)
+      if (!response.write(CHUNK))
+        return void response.once('drain', write)
+    }
+    if (!response.destroyed)
+      response.end()
+  }
+  write()
+}
+
+function backend(request: IncomingMessage, response: ServerResponse): void {
+  const path = (request.url ?? '').split('?')[0]!
+  watch(path, response)
+  const route = path.replace(/^\/api/, '')
+  if (route === '/big') {
+    bigBody(path, 256, response)
+  }
+  else if (route === '/data') {
+    response.writeHead(200, {
+      'content-type': 'application/json',
+      'content-disposition': 'attachment; filename="values.json"',
+      'cache-control': 'public, max-age=60',
+      'etag': '"abc"',
+      'x-request-id': String(request.headers['x-request-id']),
+      'x-wetterdienst-license': 'CC-BY-4.0',
+      'x-wetterdienst-attribution': 'DWD',
+      'x-ratelimit-limit': '5',
+      'retry-after': '3',
+      'server': 'uvicorn',
+      'set-cookie': 'session=1',
+      'alt-svc': 'h3=":443"',
+    })
+    response.end('{"values":[1,2,3]}')
+  }
+  else if (route === '/gzip') {
+    const body = gzipSync('x'.repeat(10_000))
+    response.writeHead(200, { 'content-type': 'text/plain', 'content-encoding': 'gzip', 'content-length': body.length })
+    response.end(body)
+  }
+  else if (route === '/empty') {
+    response.writeHead(204)
+    response.end()
+  }
+  else if (route === '/problem') {
+    response.writeHead(422, { 'content-type': 'application/problem+json' })
+    response.end('{"type":"urn:wetterdienst:problem:validation","status":422}')
+  }
+  else if (route === '/ndjson') {
+    // a line every 40 ms: a stream is relayed as it arrives
+    response.writeHead(200, { 'content-type': 'application/x-ndjson' })
+    let n = 0
+    const timer = setInterval(() => {
+      response.write(`{"n":${n}}\n`)
+      if (++n === 5) {
+        clearInterval(timer)
+        response.end()
+      }
+    }, 40)
+    response.on('close', () => clearInterval(timer))
+  }
+  else if (route === '/slow-headers') {
+    // never answers: it waits for the client to leave
+  }
+  else if (route === '/long') {
+    // some bytes, then more for as long as the client stays
+    response.writeHead(200, { 'content-type': 'text/csv' })
+    response.write('first,piece\n')
+    const timer = setInterval(() => response.write('more\n'), 25)
+    response.on('close', () => clearInterval(timer))
+  }
+  else if (route === '/broken') {
+    // the backend dies in the middle of its answer: the connection is cut with the body not done
+    response.writeHead(200, { 'content-type': 'text/csv' })
+    response.write('first,piece\n')
+    setTimeout(() => request.socket.destroy(), 50)
+  }
+  else if (path === '/mcp/v1') {
+    response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
+    let n = 0
+    // events that come as the server has them, and then the stream stays open until the client leaves
+    const timer = setInterval(() => response.write(`event: message\ndata: ${n++}\n\n`), 60)
+    response.on('close', () => clearInterval(timer))
+  }
+  else {
+    response.writeHead(404)
+    response.end()
+  }
+}
+
+const unhandled: unknown[] = []
+const onUnhandled = (reason: unknown): void => void unhandled.push(reason)
+
+beforeAll(async () => {
+  for (const [name, value] of Object.entries({
+    createError: h3.createError,
+    defineEventHandler: h3.defineEventHandler,
+    getQuery: h3.getQuery,
+    getRequestHeader: h3.getRequestHeader,
+    setResponseHeader: h3.setResponseHeader,
+    setResponseStatus: h3.setResponseStatus,
+    useRuntimeConfig: () => config,
+  }))
+    vi.stubGlobal(name, value)
+  const { default: apiHandler } = await import('../../server/api/[...].get')
+  const { mcpProxyHandler } = await import('../../server/utils/mcpProxy')
+  const router = h3.createApp()
+  // as Nitro routes them: the path is left whole for the handler
+  const mcp = mcpProxyHandler()
+  router.use(h3.defineEventHandler(event => event.path.startsWith('/mcp') ? mcp(event) : apiHandler(event)))
+  const proxy = createServer(h3.toNodeListener(router))
+  const stub = createServer(backend)
+  servers.push(proxy, stub)
+  app = await listen(proxy)
+  backendOrigin = await listen(stub)
+  config.apiBase = `${backendOrigin}/api`
+  process.on('unhandledRejection', onUnhandled)
+})
+
+beforeEach(() => {
+  seen.written.clear()
+  seen.aborted.clear()
+  seen.finished.clear()
+  unhandled.length = 0
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+afterAll(async () => {
+  process.off('unhandledRejection', onUnhandled)
+  vi.unstubAllGlobals()
+  for (const socket of sockets)
+    socket.destroy()
+  await Promise.all(servers.map(server => new Promise(resolve => server.close(resolve))))
+})
+
+// Waits until `condition` holds, for at most `ms`; the check of a test, which names what it waited for
+async function until(condition: () => boolean, ms = 3000): Promise<void> {
+  const end = Date.now() + ms
+  while (!condition() && Date.now() < end)
+    await sleep(10)
+}
+
+// a client that sends its request and never reads the answer
+function silentClient(path: string): Promise<Socket> {
+  return new Promise((resolve) => {
+    const { port } = new URL(app)
+    const socket = connect(Number(port), '127.0.0.1', () => {
+      socket.pause()
+      socket.write(`GET ${path} HTTP/1.1\r\nHost: localhost\r\n\r\n`)
+      resolve(socket)
+    })
+    socket.on('error', () => {})
+  })
+}
+
+describe('a client that asks and does not read (GH-4900)', () => {
+  it('holds the backend at the socket buffers: the server keeps no more of the answer than it can hand over', async () => {
+    const client = await silentClient('/api/big')
+    // the backend writes as the proxy takes the answer: with a client that reads nothing, it must stop
+    await until(() => (seen.written.get('/api/big') ?? 0) > 0)
+    await sleep(1500)
+    const first = seen.written.get('/api/big') ?? 0
+    await sleep(1000)
+    const second = seen.written.get('/api/big') ?? 0
+
+    // the answer is 256 MB: the old relay took all of it in a few hundred ms, whatever the client did
+    expect(second).toBeLessThan(64 * MEGABYTE)
+    // and it is stalled, not slowly creeping on
+    expect(second - first).toBeLessThan(MEGABYTE)
+    expect(seen.finished.has('/api/big')).toBe(false)
+    client.destroy()
+  })
+
+  it('aborts the request to the backend when that client goes away, and logs nothing of it', async () => {
+    const client = await silentClient('/api/big')
+    await until(() => (seen.written.get('/api/big') ?? 0) > 0)
+    await sleep(200)
+    client.destroy()
+    await until(() => seen.aborted.has('/api/big'))
+
+    expect(seen.aborted.has('/api/big')).toBe(true)
+    expect(console.error).not.toHaveBeenCalled()
+    await sleep(100)
+    expect(unhandled).toEqual([])
+  })
+})
+
+describe('a client that stays and reads nothing', () => {
+  it('is given up after the time it is allowed, so that it does not hold the request to the backend for ever', async () => {
+    // the catch-all of the other tests has the time of the app (two minutes): this one is a proxy with a short one
+    const { streamProxy } = await import('../../server/utils/streamProxy')
+    const router = h3.createApp()
+    router.use(h3.defineEventHandler(event => streamProxy(event, `${backendOrigin}/api/big`, { stalledAfterMs: 400 })))
+    const impatient = createServer(h3.toNodeListener(router))
+    servers.push(impatient)
+    const base = await listen(impatient)
+    const client = await new Promise<Socket>((resolve) => {
+      const socket = connect(Number(new URL(base).port), '127.0.0.1', () => {
+        socket.pause()
+        socket.write('GET / HTTP/1.1\r\nHost: localhost\r\n\r\n')
+        resolve(socket)
+      })
+      socket.on('error', () => {})
+    })
+    await until(() => seen.aborted.has('/api/big'), 6000)
+
+    expect(seen.aborted.has('/api/big')).toBe(true)
+    expect(console.error).not.toHaveBeenCalled()
+    client.destroy()
+  })
+
+  it('is not hurried by a client that reads slowly', async () => {
+    const { streamProxy } = await import('../../server/utils/streamProxy')
+    const router = h3.createApp()
+    router.use(h3.defineEventHandler(event => streamProxy(event, `${backendOrigin}/api/big`, { stalledAfterMs: 400 })))
+    const patient = createServer(h3.toNodeListener(router))
+    servers.push(patient)
+    const base = await listen(patient)
+    const reader = (await fetch(base)).body!.getReader()
+    // a few megabytes, with a pause of 150 ms between reads: much slower than the backend writes, and never 400 ms without a read
+    let received = 0
+    for (let i = 0; i < 20; i++) {
+      received += (await reader.read()).value!.length
+      await sleep(150)
+    }
+    await reader.cancel()
+
+    expect(received).toBeGreaterThan(0)
+    await until(() => seen.aborted.has('/api/big'))
+  })
+})
+
+describe('a client that leaves', () => {
+  it('before the headers: the backend is told, and the server has no fault to log', async () => {
+    const client = await silentClient('/api/slow-headers')
+    await sleep(150)
+    client.destroy()
+    await until(() => seen.aborted.has('/api/slow-headers'))
+
+    expect(seen.aborted.has('/api/slow-headers')).toBe(true)
+    await sleep(100)
+    expect(console.error).not.toHaveBeenCalled()
+    expect(unhandled).toEqual([])
+  })
+
+  it('in the middle of the body: the backend is told, and the server has no fault to log', async () => {
+    const controller = new AbortController()
+    const response = await fetch(`${app}/api/long`, { signal: controller.signal })
+    const reader = response.body!.getReader()
+    expect(Buffer.from((await reader.read()).value!).toString()).toContain('first,piece')
+    controller.abort()
+    await reader.cancel().catch(() => {})
+    await until(() => seen.aborted.has('/api/long'))
+
+    expect(seen.aborted.has('/api/long')).toBe(true)
+    await sleep(100)
+    expect(console.error).not.toHaveBeenCalled()
+    expect(unhandled).toEqual([])
+  })
+
+  it('from /mcp, which stays open: the backend is told as well', async () => {
+    const controller = new AbortController()
+    const response = await fetch(`${app}/mcp/v1`, { signal: controller.signal, headers: { accept: 'text/event-stream' } })
+    const reader = response.body!.getReader()
+    await reader.read()
+    controller.abort()
+    await reader.cancel().catch(() => {})
+    await until(() => seen.aborted.has('/mcp/v1'))
+
+    expect(seen.aborted.has('/mcp/v1')).toBe(true)
+    expect(console.error).not.toHaveBeenCalled()
+    expect(unhandled).toEqual([])
+  })
+})
+
+describe('a backend that fails in the middle of its answer', () => {
+  it('ends the connection of the client as broken, never as a complete answer, and logs it', async () => {
+    const outcome = await new Promise<{ complete: boolean, error: boolean, text: string }>((resolve) => {
+      const { port } = new URL(app)
+      httpRequest({ host: '127.0.0.1', port, path: '/api/broken', agent: false }, (response) => {
+        let text = ''
+        let error = false
+        response.on('data', chunk => text += chunk)
+        response.on('error', () => {
+          error = true
+        })
+        response.on('close', () => resolve({ complete: response.complete, error, text }))
+      }).on('error', () => resolve({ complete: false, error: true, text: '' })).end()
+    })
+
+    expect(outcome.complete).toBe(false)
+    expect(outcome.text).toBe('first,piece\n')
+    // the server notes it as its own socket goes, which may be after the client's
+    await until(() => vi.mocked(console.error).mock.calls.length > 0)
+    const logged = vi.mocked(console.error).mock.calls.map(call => String(call[0]))
+    expect(logged).toHaveLength(1)
+    expect(logged[0]).toContain('/broken')
+    expect(logged[0]).toContain('broke off')
+  })
+})
+
+describe('what the client is answered', () => {
+  it('relays status, the headers of the data and the body, and none that describe the backend', async () => {
+    const response = await fetch(`${app}/api/data`, { headers: { 'x-request-id': 'req-1' } })
+
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe('{"values":[1,2,3]}')
+    const headers = response.headers
+    expect(headers.get('content-type')).toBe('application/json')
+    expect(headers.get('content-disposition')).toBe('attachment; filename="values.json"')
+    expect(headers.get('cache-control')).toBe('public, max-age=60')
+    expect(headers.get('etag')).toBe('"abc"')
+    expect(headers.get('x-request-id')).toBe('req-1')
+    expect(headers.get('x-wetterdienst-license')).toBe('CC-BY-4.0')
+    expect(headers.get('x-wetterdienst-attribution')).toBe('DWD')
+    expect(headers.get('x-ratelimit-limit')).toBe('5')
+    expect(headers.get('retry-after')).toBe('3')
+    for (const name of ['server', 'set-cookie', 'alt-svc'])
+      expect(headers.get(name), name).toBeNull()
+  })
+
+  it('relays an answer the backend compressed decoded, with neither its encoding nor its length', async () => {
+    // `fetch` has decoded the body: the length and the encoding of the backend's bytes are no longer the body's
+    const { status, headers, text } = await new Promise<{ status: number, headers: IncomingMessage['headers'], text: string }>((resolve) => {
+      const { port } = new URL(app)
+      httpRequest({ host: '127.0.0.1', port, path: '/api/gzip', headers: { 'accept-encoding': 'gzip' }, agent: false }, (response) => {
+        let text = ''
+        response.on('data', chunk => text += chunk)
+        response.on('end', () => resolve({ status: response.statusCode!, headers: response.headers, text }))
+      }).end()
+    })
+
+    expect(status).toBe(200)
+    expect(text).toBe('x'.repeat(10_000))
+    expect(headers['content-encoding']).toBeUndefined()
+    expect(headers['content-length']).toBeUndefined()
+    expect(headers['content-type']).toBe('text/plain')
+  })
+
+  it('relays the status and the problem of a failed request, and an answer with no body', async () => {
+    const problem = await fetch(`${app}/api/problem`)
+    expect(problem.status).toBe(422)
+    expect(problem.headers.get('content-type')).toBe('application/problem+json')
+    expect((await problem.json()).type).toBe('urn:wetterdienst:problem:validation')
+
+    const empty = await fetch(`${app}/api/empty`)
+    expect(empty.status).toBe(204)
+    expect(await empty.text()).toBe('')
+  })
+
+  it('hands on a stream line by line, as the backend writes it', async () => {
+    const response = await fetch(`${app}/api/ndjson`)
+    const reader = response.body!.getReader()
+    const arrivals: number[] = []
+    const started = Date.now()
+    let text = ''
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      arrivals.push(Date.now() - started)
+      text += Buffer.from(part.value).toString()
+    }
+
+    expect(text.trim().split('\n')).toHaveLength(5)
+    // the backend writes the five lines over 200 ms: they do not arrive together at the end
+    expect(arrivals.length).toBeGreaterThan(2)
+    expect(arrivals.at(-1)! - arrivals[0]!).toBeGreaterThan(80)
+  })
+})
+
+describe('the /mcp stream', () => {
+  it('arrives piece by piece and stays open, with no end the proxy put on it', async () => {
+    const controller = new AbortController()
+    const response = await fetch(`${app}/mcp/v1`, { signal: controller.signal, headers: { accept: 'text/event-stream' } })
+    expect(response.headers.get('content-type')).toBe('text/event-stream')
+    const reader = response.body!.getReader()
+    const events: string[] = []
+    const started = Date.now()
+    const times: number[] = []
+    while (events.length < 5) {
+      const part = await reader.read()
+      expect(part.done).toBe(false)
+      events.push(Buffer.from(part.value!).toString())
+      times.push(Date.now() - started)
+    }
+    controller.abort()
+    await reader.cancel().catch(() => {})
+
+    expect(events.join('')).toContain('data: 0')
+    expect(events.join('')).toContain('data: 4')
+    // five events 60 ms apart reach the client over 240 ms, not as one piece at the end
+    expect(times.at(-1)! - times[0]!).toBeGreaterThan(120)
+  })
+})

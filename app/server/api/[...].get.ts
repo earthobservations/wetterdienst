@@ -1,5 +1,6 @@
 import { describeWrongKind, HTML_TYPE, UNEXPECTED_ANSWER_TYPE } from '../../app/utils/api-answer'
 import { useApiBase } from '../utils/apiBase'
+import { streamProxy } from '../utils/streamProxy'
 
 type QueryValue = string | number | boolean | undefined | null
 type QueryObject = Record<string, QueryValue | QueryValue[]>
@@ -22,7 +23,7 @@ function buildSearchParams(query: QueryObject): URLSearchParams {
 // The problem the app answers with when it cannot reach the backend, as the backend's own are written
 // (docs/usage/restapi.md, "Errors"): a `type` that names the kind, `instance` and `request_id`, and the
 // `Retry-After` of a 502, 503 or 504. The kind is the app's, not one of the backend's: the backend is what
-// could not be reached, so it cannot answer it. It is always a 502, as `sendProxy` answers every failure to
+// could not be reached, so it cannot answer it. It is always a 502, as `streamProxy` answers every failure to
 // reach the backend, and a kind keeps its status.
 const BACKEND_UNREACHABLE_TYPE = 'urn:wetterdienst:problem:backend-unreachable'
 const RETRY_AFTER_SECONDS = 30
@@ -84,17 +85,19 @@ export default defineEventHandler(async (event): Promise<unknown> => {
     // three times the payload in heap -- and this route forwards anything under `/api`, so that
     // payload is bounded by what the backend will return, not by what the UI asks for.
     //
-    // `sendProxy` rather than `proxyRequest`: the latter also forwards the client's request
+    // `streamProxy` rather than `proxyRequest`: the latter also forwards the client's request
     // headers (including `cookie` and `authorization`) to the backend, which `$fetch` never did.
-    // This route is GET-only, so there is no request body to carry over either.
+    // This route is GET-only, so there is no request body to carry over either. It pipes the body
+    // with backpressure and aborts the request to the backend when the client goes away (GH-4900),
+    // and it does not relay what describes the backend (`set-cookie`, `alt-svc`, `server`).
     //
-    // Backend errors need no special handling anymore: the backend's error body (an RFC 9457
-    // problem) is already the shape we want, and `sendProxy` forwards a non-2xx status and body
-    // verbatim instead of throwing.
-    return await sendProxy(event, url, {
+    // Backend errors need no special handling: the backend's error body (an RFC 9457 problem) is
+    // already the shape we want, and a non-2xx status and body are forwarded verbatim.
+    return await streamProxy(event, url, {
       headers: { 'x-request-id': requestId },
+      label: `Request ${requestId} to the backend for ${path}`,
       // The answer is looked at before it is streamed: a page of HTML for data becomes the problem, and every other
-      // answer is the backend's, untouched. `globalThis.fetch` as h3 takes it where none is given.
+      // answer is the backend's, untouched.
       fetch: async (input, init) => {
         const response = await globalThis.fetch(input, init)
         if (!htmlForData(response, query))
@@ -114,33 +117,9 @@ export default defineEventHandler(async (event): Promise<unknown> => {
           headers: { 'content-type': 'application/problem+json', 'x-request-id': requestId, 'retry-after': String(RETRY_AFTER_SECONDS) },
         })
       },
-      // Streaming also relays the backend's response headers, which buffering never did. Most are
-      // harmless, but a few are the backend's to own rather than ours to republish under this
-      // origin. `onResponse` runs after `sendProxy` has set them and before the first chunk, so
-      // they can still be removed.
-      onResponse() {
-        // The backend sets no cookies today, but if that ever changes they would land scoped to the
-        // app's origin instead of the backend's -- a session boundary we should not move by
-        // accident.
-        event.node.res.removeHeader('set-cookie')
-        // Advertises HTTP/3 for whatever origin serves the response, so relaying it here would
-        // claim support on the app's behalf.
-        event.node.res.removeHeader('alt-svc')
-        // No reason to tell clients which server stack sits behind the proxy.
-        event.node.res.removeHeader('server')
-      },
     })
   }
   catch (error: unknown) {
-    // A failure part-way through the body cannot be reported as an error. `sendProxy` writes the
-    // status line with the first chunk, after which `setResponseStatus` is a no-op and h3 skips
-    // `res.end()` for an already-handled event -- leaving the client on a truncated 200 that hangs
-    // until it times out. Destroy the socket instead, so the transfer visibly breaks.
-    if (event.handled) {
-      event.node.res.destroy()
-      return
-    }
-
     // Backend unreachable. h3 wraps the connection failure as a 502 whose `message` is the constant
     // "Bad Gateway"; the diagnostic worth having (ECONNREFUSED, DNS failure) is on `cause`, and it
     // names the backend's host and port. That is for whoever runs this app, so it goes to the server

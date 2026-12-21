@@ -39,7 +39,7 @@ beforeAll(async () => {
   for (const [name, value] of Object.entries({
     defineEventHandler: h3.defineEventHandler,
     getRequestHeader: h3.getRequestHeader,
-    sendProxy: h3.sendProxy,
+    createError: h3.createError,
     setResponseHeader: h3.setResponseHeader,
     setResponseStatus: h3.setResponseStatus,
     useRuntimeConfig: () => config,

@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+const proxied = vi.hoisted(() => vi.fn())
+vi.mock('../../server/utils/streamProxy', () => ({ streamProxy: proxied }))
+
 // The three proxies and the start-up plugin, with the runtime config's `apiBase` empty, which is what the app has
 // when a deployment still sets only the old `NUXT_PUBLIC_API_BASE` (GH-3096). A proxy that reads the runtime
 // config directly, and not through `useApiBase`, would send the request to nowhere, and the plugin that is
@@ -8,7 +11,7 @@ const OLD = 'http://old.internal:7890/api'
 const NEW = 'http://new.internal:7890/api'
 
 function stubNitro(apiBase: string) {
-  const sendProxy = vi.fn().mockResolvedValue('proxied')
+  const sendProxy = proxied.mockReset().mockResolvedValue('proxied')
   vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
   vi.stubGlobal('defineNitroPlugin', (plugin: unknown) => plugin)
   vi.stubGlobal('useRuntimeConfig', () => ({ apiBase }))
@@ -17,7 +20,6 @@ function stubNitro(apiBase: string) {
   vi.stubGlobal('readRawBody', () => Promise.resolve(undefined))
   vi.stubGlobal('setResponseStatus', vi.fn())
   vi.stubGlobal('setResponseHeader', vi.fn())
-  vi.stubGlobal('sendProxy', sendProxy)
   return sendProxy
 }
 

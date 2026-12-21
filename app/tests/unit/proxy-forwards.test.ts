@@ -71,7 +71,7 @@ beforeAll(async () => {
   vi.stubGlobal('defineEventHandler', h3.defineEventHandler)
   vi.stubGlobal('getQuery', h3.getQuery)
   vi.stubGlobal('getRequestHeader', h3.getRequestHeader)
-  vi.stubGlobal('sendProxy', h3.sendProxy)
+  vi.stubGlobal('createError', h3.createError)
   vi.stubGlobal('setResponseStatus', h3.setResponseStatus)
   vi.stubGlobal('setResponseHeader', h3.setResponseHeader)
   vi.stubGlobal('useRuntimeConfig', () => config)

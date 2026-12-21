@@ -1,4 +1,5 @@
 import { useApiBase } from './apiBase'
+import { streamProxy } from './streamProxy'
 
 // Proxies the backend's `/openapi.json` onto this origin: the page of the REST API's reference at
 // `/docs/rest-api/reference` is the app's own, but the Swagger UI it runs asks for the schema at the origin root
@@ -11,13 +12,6 @@ export function backendDocsProxyHandler() {
     const apiBase = useApiBase()
     // `apiBase` ends in /api; the schema lives at the backend root next to it.
     const target = `${new URL(apiBase).origin}${event.path}`
-    return sendProxy(event, target, {
-      onResponse() {
-        // Same hygiene as the data proxy: these headers describe the backend, not this origin.
-        event.node.res.removeHeader('set-cookie')
-        event.node.res.removeHeader('alt-svc')
-        event.node.res.removeHeader('server')
-      },
-    })
+    return streamProxy(event, target, { label: `Request for ${event.path}` })
   })
 }

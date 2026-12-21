@@ -49,7 +49,7 @@ beforeAll(async () => {
     defineEventHandler: h3.defineEventHandler,
     getQuery: h3.getQuery,
     getRequestHeader: h3.getRequestHeader,
-    sendProxy: h3.sendProxy,
+    createError: h3.createError,
     setResponseHeader: h3.setResponseHeader,
     setResponseStatus: h3.setResponseStatus,
     useRuntimeConfig: () => config,

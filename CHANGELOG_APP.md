@@ -16,6 +16,17 @@ Types of changes:
 
 ## [Unreleased]
 
+### Fixed
+
+- `[Server]` The `/api`, `/mcp` and `/openapi.json` proxies of the server hand the answer of the
+  backend on as fast as the client reads it, not faster, and close the request to the backend when
+  the client goes away, before the headers or in the middle of the answer. A client that asked for a
+  large answer and did not read it made the server hold the whole body in memory (three of them,
+  with a `values` of 90 MB: 101 MB to 452 MB of the process, now at most 114 MB), and a client that
+  left left the request to the backend open; a client that takes nothing for two minutes is let go.
+  Status, headers and the streams of CSV, NDJSON and `/mcp` are as they were, and a backend that
+  fails in the middle of an answer still ends the connection as broken (GH-4900)
+
 ## [0.65.0] - 2026-12-21
 
 Paired with backend 0.206.0, which it needs: it reads the envelope of `coverage` and `glossary` and
