@@ -91,6 +91,7 @@ jobs:
         run: uv sync
 
       - name: Install extras for testing
+        id: extras
         run: .github/workflows/install.sh testing
 
       # deliberately without the provider credentials: nothing this selects may reach a provider
@@ -99,19 +100,24 @@ jobs:
         run: uv run poe coverage:offline
 
       # the provider keys are given to the two test steps alone, not to `uv sync` or to the
-      # third-party Codecov action. No KNMI EDR key: its quota is 1,000 requests an hour and the remote tests of
-      # `knmi/observation` run in one leg of tests.yml (GH-4046), so they are skipped here
+      # third-party Codecov action, and `UV_NO_SYNC` keeps `uv run` from syncing the environment (which builds packages of
+      # the lock) in a step that holds them (GH-4949). No KNMI EDR key: its quota is 1,000 requests an hour and the remote
+      # tests of `knmi/observation` run in one leg of tests.yml (GH-4046), so they are skipped here
       - name: Run tests, with coverage (parallel)
         if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         env:
+          UV_NO_SYNC: "1"
           WD_AUTH__METNO_FROST: ${{ secrets.WD_AUTH__METNO_FROST }}
           WD_AUTH__AEMET: ${{ secrets.WD_AUTH__AEMET }}
           WD_AUTH__CEDA: ${{ secrets.WD_AUTH__CEDA }}
         run: uv run poe coverage:parallel
 
+      # runs after a failed `parallel` step, but not after a failed install: the environment is not there then, and
+      # nothing that reads the keys may be the step that installs it
       - name: Run tests, with coverage (cflakes)
-        if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ !cancelled() && steps.extras.outcome == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         env:
+          UV_NO_SYNC: "1"
           WD_AUTH__METNO_FROST: ${{ secrets.WD_AUTH__METNO_FROST }}
           WD_AUTH__AEMET: ${{ secrets.WD_AUTH__AEMET }}
           WD_AUTH__CEDA: ${{ secrets.WD_AUTH__CEDA }}

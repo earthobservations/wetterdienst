@@ -111,8 +111,8 @@ It starts with `uv lock --check` (GH-4906), the one place that fails where `uv.l
 passes. It is a step of this job, which runs on every change of either file, and not `UV_LOCKED` in the `env` of every
 workflow, because `Minimum dependency versions` resolves again on purpose (`UV_RESOLUTION: lowest-direct`, which a locked
 sync refuses), and because the steps that hold the provider keys run after a `uv sync` that has already settled the
-lock (the keys are on the test steps alone, see "Credentials"), so they resolve nothing, bar the `always()` step of
-`coverage.yml` that runs after a failed install (GH-4949). The image's `uv sync --frozen` reads the lock as it is.
+lock (the keys are on the test steps alone, and those run with `UV_NO_SYNC`, see "Credentials"), so they resolve
+nothing. The image's `uv sync --frozen` reads the lock as it is.
 
 ## Docs CI
 
@@ -225,7 +225,10 @@ its limit, raise it in the workflow and here.
 A secret goes in the `env:` of the step that reads it, never of the job or the workflow: `uv sync`,
 the package managers and third-party actions run code that is not ours and would be handed it. The
 provider keys (`WD_AUTH__*`) are therefore on the test steps of `tests.yml` and `coverage.yml`
-only. In `release.yml` the `build` job runs the project's build code and has no `id-token`; the
+only, and those steps run with `UV_NO_SYNC: "1"`: `uv run` would otherwise sync the environment first, which builds
+packages of the lock (h5py, numcodecs and pyyaml from source on Python 3.15) with the keys in its environment (GH-4949).
+The step of `coverage.yml` that runs after a failed step is conditioned on the outcome of the install step, not on
+`always()`. In `release.yml` the `build` job runs the project's build code and has no `id-token`; the
 `publish` job has it and runs only the PyPA publish action (which signs a PEP 740 attestation of
 each file and uploads it with the file) on the artifact `build` uploaded. `app-release.yml`
 is split the same way: `build` installs and builds the app without a token that can write, `upload`
