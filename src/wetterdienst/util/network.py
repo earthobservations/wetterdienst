@@ -2596,6 +2596,10 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
         fetch_url = kwargs.pop("fetch_url", None)
         path = self._strip_protocol(path)
         cached = super()._check_file(path) if checked else self._check_file(path, refetch_before)
+        if cached:
+            # a copy that is to be replaced is still the one a caller falls back to where the new one does not arrive
+            # (`refetch_before`, `refetch_undated`): it is in use for the time of the fetch, or a pass could take it
+            _note_use(Path(cached[1]))
         if cached and refetch_before is not None and cached[0]["time"] < refetch_before:
             cached = False
         if cached and refetch_undated and not _has_sidecar_record(Path(cached[1])):
@@ -3978,7 +3982,11 @@ def cached_copy_is_held(
             cache_disable=cache_disable,
             use_certifi=use_certifi,
         )
-        return isinstance(filesystem, WholeFileCacheFileSystem) and bool(filesystem._check_file(url))  # noqa: SLF001
+        found = filesystem._check_file(url) if isinstance(filesystem, WholeFileCacheFileSystem) else None  # noqa: SLF001
+        if found:
+            # the caller depends on it from here, and a cache held to a size takes what was used least recently
+            _note_use(Path(found[1]))
+        return bool(found)
     except Exception:  # noqa: BLE001 -- best effort, a copy not seen is a download made
         return False
 

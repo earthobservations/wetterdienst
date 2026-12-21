@@ -104,6 +104,17 @@ _lock = threading.Lock()
 _accounts: dict[Path, _Account] = {}
 
 
+def _after_fork_in_child() -> None:
+    """Start a forked process with no pass under way and a lock that no thread of the parent holds."""
+    global _lock  # noqa: PLW0603
+    _lock = threading.Lock()
+    _accounts.clear()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
+
+
 def forget() -> None:
     """Forget what every pass knows: for a test."""
     with _lock:

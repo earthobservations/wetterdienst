@@ -9,6 +9,7 @@ a blob is made old with `os.utime` and no test waits for time to pass.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -1191,3 +1192,53 @@ def test_a_blob_that_is_gone_the_moment_it_was_fetched_is_fetched_again_and_not_
 
     assert (file.status, file.content.getvalue()) == (200, _body(SIZE, "a"))
     assert taken == [1]
+
+
+def test_a_process_forked_in_the_middle_of_a_pass_makes_its_own_passes(tmp_path: Path) -> None:
+    """The thread that would end the pass is not in the child: no pass is due again: the limit would be off."""
+    root = tmp_path / "fsspec"
+    assert cache_eviction.pass_is_due(root, 10, now=100.0)  # running, as in the parent at the fork
+    cache_eviction._lock.acquire()  # noqa: SLF001 -- held by a thread of the parent, which the child has not
+    try:
+        cache_eviction._after_fork_in_child()  # noqa: SLF001
+        assert cache_eviction._lock.acquire(timeout=1)  # noqa: SLF001
+        cache_eviction._lock.release()  # noqa: SLF001
+    finally:
+        with contextlib.suppress(RuntimeError):
+            cache_eviction._lock.release()  # noqa: SLF001
+    assert cache_eviction.pass_is_due(root, 10, now=100.0 + 1e6, asked=True)
+
+
+def test_a_held_copy_that_is_to_be_replaced_is_in_use_while_the_new_one_is_fetched(
+    source: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """A provider that falls back to it where the host is down must find it: a pass in between does not take it."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    _age(blob, HOUR)
+    url = _url(source, "a")
+    source.shutdown()  # the host is down, as it is where a provider relies on the copy it holds
+    source.server_close()
+
+    with contextlib.suppress(Exception):
+        download_file(url, tmp_path, TTL, attempts=1, refetch_before=time.time() + 1000)
+
+    assert time.time() - network._sidecar_of(blob).stat().st_mtime < 60  # noqa: SLF001
+    assert _evict(tmp_path, limit=10) == 0
+    assert blob.exists()
+
+
+def test_a_copy_that_a_provider_asks_whether_it_holds_is_in_use_from_then_on(
+    source: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """The next thing it does may be a pass, and it depends on what it was told is there."""
+    _fetch(source, tmp_path, "a")
+    storage = _storage(tmp_path)
+    blob = _blob_of(storage, _url(source, "a"))
+    _age(blob, HOUR)
+
+    assert network.cached_copy_is_held(_url(source, "a"), tmp_path, TTL)
+
+    assert _evict(tmp_path, limit=10) == 0
+    assert blob.exists()
