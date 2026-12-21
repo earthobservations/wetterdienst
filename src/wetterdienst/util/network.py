@@ -63,6 +63,7 @@ from fsspec.utils import atomic_write, isfilelike
 
 from wetterdienst.exceptions import CredentialRejectedError, DownloadError, NoInternetError, ProviderRateLimitError
 from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.util.cancellation import cancellable
 from wetterdienst.util.cancellation import check as check_cancelled
 from wetterdienst.util.cancellation import current as current_cancellation
 from wetterdienst.util.datetime import parse_http_date
@@ -3094,6 +3095,8 @@ def _list_with_retries(list_once: Callable[[], _T], url: str) -> _T:
         # The same policy as before: stamina's default time budget, `_LISTING_ATTEMPTS` attempts.
         for attempt in stamina.retry_context(on=_worth_retrying_listing, attempts=_LISTING_ATTEMPTS):
             with attempt:
+                # a retry is not begun, after its pause, for a request whose answer has gone in the meantime
+                check_cancelled()
                 return list_once()
     except ClientConnectorError as e:
         offline = e
@@ -3571,6 +3574,9 @@ def download_file(
         # timeout no longer ends an attempt after that many seconds (GH-2258)
         for attempt in stamina.retry_context(on=_worth_retrying_download, attempts=attempts, timeout=None):
             with attempt:
+                # a retry is not begun, after its pause, for a request whose answer has gone in the meantime. The
+                # pause itself is the retry library's and is not cut: a second or so
+                check_cancelled()
                 try:
                     # asked per attempt and before the read, because reading is what populates the
                     # cache -- and because an attempt that re-downloads after a cached read failed
@@ -4054,6 +4060,8 @@ def post_file(
         # attempt, so one can outlast stamina's default of 45 seconds and leave no room (GH-2258)
         for attempt in stamina.retry_context(on=_worth_retrying, attempts=2, timeout=None):
             with attempt:
+                # as for a download: not begun, nor begun again, for a request whose answer is gone
+                check_cancelled()
                 try:
                     status, payload = sync(filesystem.loop, _post)
                 except Exception as e:  # noqa: BLE001 -- re-raised, never swallowed
@@ -4209,15 +4217,18 @@ def download_files(
             cancellation.check()
         if limited:
             return File(url=url, content=limited[0].content, status=limited[0].status, refusal=limited[0].refusal)
-        file = download_file(
-            url=url,
-            cache_dir=cache_dir,
-            ttl=ttl,
-            client_kwargs=client_kwargs,
-            cache_disable=cache_disable,
-            use_certifi=use_certifi,
-            refetch_before=(refetch_before or {}).get(url),
-        )
+        # the download looks at the cancellation of the request itself, before it begins and before a retry: it is given
+        # to this thread, which no copy of the context started
+        with cancellable(cancellation) if cancellation is not None else contextlib.nullcontext():
+            file = download_file(
+                url=url,
+                cache_dir=cache_dir,
+                ttl=ttl,
+                client_kwargs=client_kwargs,
+                cache_disable=cache_disable,
+                use_certifi=use_certifi,
+                refetch_before=(refetch_before or {}).get(url),
+            )
         if file.is_rate_limited:
             limited.append(file)
         return file
