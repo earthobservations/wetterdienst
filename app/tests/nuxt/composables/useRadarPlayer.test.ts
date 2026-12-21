@@ -61,26 +61,26 @@ afterEach(() => {
 })
 
 describe('loading the frames', () => {
-  it('asks for the frame the loop opens on first, then the others in time order, and never more than 3 at once', async () => {
+  it('asks for the frame the loop opens on first, then the others in time order, and never more than 5 at once', async () => {
     const loader = holdingLoader()
     const { player } = mount({ load: loader.load })
     await settle()
-    // the first three: the newest frame of the analysis, then the oldest two (GH-4938: the backend serves 20 requests for everyone)
-    expect(loader.asked).toHaveLength(3)
+    // the first five: the newest frame of the analysis, then the oldest four
+    expect(loader.asked).toHaveLength(5)
     expect(loader.asked[0]).toContain('time=2026-11-19T21%3A25%3A00Z')
     expect(loader.asked[1]).toContain('time=2026-11-19T19%3A25%3A00Z')
     expect(player.shown.value).toBeNull()
-    // as one is answered, the next is asked for: the open requests stay at 3
+    // as one is answered, the next is asked for: the open requests stay at 5
     loader.pending.shift()!.resolve(true)
     await settle()
-    expect(loader.asked).toHaveLength(4)
+    expect(loader.asked).toHaveLength(6)
     expect(player.shown.value?.time).toBe('2026-11-19T21:25:00Z')
     for (let step = 0; step < 60; step++) {
       loader.pending.shift()?.resolve(true)
       await settle()
     }
     expect(loader.asked).toHaveLength(49)
-    expect(loader.mostAtOnce()).toBe(3)
+    expect(loader.mostAtOnce()).toBe(5)
     expect(new Set(loader.asked).size).toBe(49)
   })
 
@@ -128,14 +128,14 @@ describe('loading the frames', () => {
     expect(player.settled.value).toBe(true)
   })
 
-  it('does not let a frame that waits for its next try hold one of the 3 places: the others go on, and a loop that fails altogether is given up after its tries, not after 49 of them in turn', async () => {
+  it('does not let a frame that waits for its next try hold one of the 5 places: the others go on, and a loop that fails altogether is given up after its tries, not after 49 of them in turn', async () => {
     const asked: string[] = []
     const { player } = mount({ autoplay: false, load: async (url) => {
       asked.push(url)
       return false
     } })
     await settle()
-    // every frame has had its first try at once, though 3 are asked for at a time: a failure frees its place
+    // every frame has had its first try at once, though 5 are asked for at a time: a failure frees its place
     expect(new Set(asked).size).toBe(49)
     await vi.advanceTimersByTimeAsync(1100)
     await vi.advanceTimersByTimeAsync(3100)
@@ -232,7 +232,7 @@ describe('the request of a frame (N2)', () => {
       return new Promise<boolean>(() => {})
     } })
     await settle()
-    expect(signals).toHaveLength(3)
+    expect(signals).toHaveLength(5)
     expect(signals.every(signal => !signal.aborted)).toBe(true)
     scope.stop()
     expect(signals.every(signal => signal.aborted)).toBe(true)

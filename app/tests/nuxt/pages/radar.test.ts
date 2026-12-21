@@ -166,12 +166,12 @@ describe('the radar page', () => {
 })
 
 describe('loading the frames', () => {
-  it('asks for all 49 frames, each once, and never more than 3 at a time (the backend serves 20 at once, for everyone)', async () => {
+  it('asks for all 49 frames, each once, and never more than 5 at a time (the backend serves 20 at once, for everyone)', async () => {
     const wrapper = await mountRadar()
     await loaded(wrapper)
     expect(new Set(imagesAsked).size).toBe(49)
     expect(imagesAsked).toHaveLength(49)
-    expect(imagesMostAtOnce).toBe(3)
+    expect(imagesMostAtOnce).toBe(5)
     // the forecast frames are of the newest run
     const forecast = imagesAsked.filter(url => url.includes(`run=${encodeURIComponent(radarAnswer().run)}`) && !url.includes(`time=${encodeURIComponent(radarAnswer().run)}&`))
     expect(forecast).toHaveLength(24)

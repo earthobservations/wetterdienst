@@ -18,8 +18,8 @@ import { cellView } from '~/utils/storm-cells'
 // KONRAD3D thunderstorm cells on top (GH-4208), each in a list of its own with where it is and a press that centres the map on it.
 //
 // The frames are PNG images the backend draws (`GET /api/radar/frames` lists them, `GET /api/radar/frame` is one): the player loads them
-// 3 at a time into the browser's cache (the backend serves 20 requests at once, for everyone), drops a frame that fails, and the loop starts by itself
-// once they are all in hand, unless the system asks for less motion. The list is asked for again every 5 minutes, the cells every 5
+// 5 at a time into the browser's cache (the backend serves 20 requests at once, for everyone), drops a frame that fails, and the loop
+// starts by itself once they are all in hand, unless the system asks for less motion. The list is asked for again every 5 minutes, the cells every 5
 // minutes while they are on. A radar that is more than 20 minutes behind is told stale, and cells of a scan over 20 minutes old are not
 // drawn. The forecast is an extrapolation of the recent movement of the rain, not a weather model, and the page says so.
 //

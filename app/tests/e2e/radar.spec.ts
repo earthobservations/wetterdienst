@@ -127,7 +127,7 @@ test.describe('the radar on a wide screen', () => {
     await expect(picture).toHaveAttribute('src', /time=/)
   })
 
-  test('asks for the frames 3 at a time, never all of them at once', async ({ page, baseURL }) => {
+  test('asks for the frames 5 at a time, never all of them at once', async ({ page, baseURL }) => {
     let inFlight = 0
     let most = 0
     let asked = 0
@@ -145,8 +145,7 @@ test.describe('the radar on a wide screen', () => {
     })
     await loaded(page)
     expect(asked).toBeGreaterThanOrEqual(49)
-    // 3 lanes of the player; the handler sees a fourth for a moment where a frame is answered and the next asked for (GH-4938)
-    expect(most).toBeLessThanOrEqual(4)
+    expect(most).toBeLessThanOrEqual(6)
     expect(most).toBeGreaterThan(1)
   })
 

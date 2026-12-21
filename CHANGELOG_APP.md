@@ -46,11 +46,6 @@ Types of changes:
   ask once more for a 429, 503 or the other answers that the rest of the app asks once more for,
   and wait the seconds a 429 asks for, instead of failing (or, for the snow, UV and pollen, going
   missing) at once (GH-4943)
-- `[Radar]` The loop loads its frames 3 at a time instead of 5, so that readers who open the radar
-  together no longer take all of the backend's 20 places: with 5 readers at 5 at a time half of
-  the frame requests were refused (a 503); at 3 at a time six readers get all of them. A loop
-  takes about 0.8 s longer to be in hand at a round trip of 80 ms, and the frame it opens on shows
-  at once as before (GH-4938)
 - `[Query]` The editor asks for the coverages and station lists of the networks and datasets a
   query names 4 at a time instead of all at once, so that a query over many datasets is no longer
   partly refused by the server's cap of 12 requests per client (GH-4938)

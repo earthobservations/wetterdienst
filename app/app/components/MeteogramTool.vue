@@ -98,9 +98,10 @@ const runItems = computed(() => [
 // newer pick has left behind, is not applied (GH-3732)
 let issuesTicket = 0
 let valuesTicket = 0
-// What the requests of the values (the forecast's and the snow's) of the newest pick are aborted with: a pick, a change of the run or the units, the page being
-// emptied or left ends the ones before, which would keep their place under the server's cap on a client's requests in flight (GH-4901, GH-4943). Only that place is
-// given back: the app closes its request to the backend, which finishes a request whose client has gone before it gives its own place back (GH-4936)
+// What the requests of the values (the forecast's and the snow's) of the newest pick are aborted with: a pick, a change of the run or
+// the units, the page being emptied or left ends the ones before, which would keep a place under the server's cap on a client's
+// requests in flight (GH-4901, GH-4943). Only that place is given back: the backend finishes a request whose client has gone before
+// it frees its own (GH-4936)
 let valuesController: AbortController | null = null
 function endValueRequests() {
   valuesController?.abort()

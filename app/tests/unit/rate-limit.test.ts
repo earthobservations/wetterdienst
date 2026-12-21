@@ -209,7 +209,7 @@ describe('what holds a place of the backend (GH-4901)', () => {
     // the stream that the server writes to as long as the client stays: it would use up a place for ever
     ['GET', '/mcp/v1'],
     ['GET', '/mcp'],
-    // the frame images have a bucket of their own: one page of the Radar asks for 3 at a time, and the tool is open for as long as the reader looks
+    // the frame images have a bucket of their own: one page of the Radar asks for 5 at a time, and the tool is open for as long as the reader looks
     ['GET', '/api/radar/frame?product=rv'],
     ['GET', '/api/v1/radar/frame'],
     // the search reads the lists the server keeps, and Photon
