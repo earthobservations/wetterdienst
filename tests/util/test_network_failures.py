@@ -2,11 +2,12 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """No way into the network leaks a raw network exception (GH-3120).
 
-AGENTS.md promises that a failed connection is a `NoInternetError` and any other failure of a download a
-`DownloadError`, naming the URL with the failure as its `__cause__`: that is what the REST API answers with a 503, 502
-or 504, where a bare `ssl.SSLError`, `OSError`, `aiohttp.ClientError` or `TimeoutError` would be a 500, a defect of
-the server. Every place that performs the request is held to it here, against a local server that fails the five
-ways a network does: a connection reset, a TLS handshake that fails, a silence, a 5xx and a refused connection.
+The network layer (`docs/contribution/architecture.md`) promises that a failed connection is a `NoInternetError` and
+any other failure of a download a `DownloadError`, naming the URL with the failure as its `__cause__`: that is what the
+REST API answers with a 503, 502 or 504, where a bare `ssl.SSLError`, `OSError`, `aiohttp.ClientError` or
+`TimeoutError` would be a 500, a defect of the server. Every place that performs the request is held to it here,
+against a local server that fails the five ways a network does: a connection reset, a TLS handshake that fails, a
+silence, a 5xx and a refused connection.
 
 The places are the shared helpers of `util/network.py` and the one reader of a provider that does not go through
 them (`KMLReader`, which `dwd/mosmix` and `dwd/dmo` read their runs with). `test_no_provider_meets_the_network_itself`

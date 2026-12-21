@@ -73,7 +73,7 @@ checks where a run comes from, the ruleset checks who can make the tag.
 The two are different documents with different jobs, and a release needs both:
 
 - The **`CHANGELOG.md` section** is the record: what changed, what it means for a caller, and
-  `(GH-####)`. Terse by convention — see the changelog bullet under Conventions in `AGENTS.md`.
+  `(GH-####)`. Terse by convention — see the Changelog section of `AGENTS.md`.
 - The **GitHub release body** is the narrative: what this release is about, which breaking changes
   need action and what to do instead, and why anything surprising was done. This is where the
   reasoning belongs, and it is the only place it is written for a reader deciding whether to upgrade.

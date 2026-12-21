@@ -357,13 +357,19 @@ The tests hold every provider to the same rules, and fail until a new one has wh
   through the provider's own reader. The rules of `tests/provider/station_catalogue.py` apply to it, and to the live
   list in `test_station_catalogues_live.py` (marker `remote`). A provider of one country adds its bounding box to
   `COUNTRY_BBOX` there, so that a station outside the country is found.
+- **Its station-id list**, if the station list fills `wmo_id`, `wigos_id` or `icao_id`: the network declares it as
+  `station_id_list` in its metadata (`StationIdList`: the resolution, the dataset and the id columns), which is what
+  [`station-ids`](../usage/station_ids.md#the-lists) asks. `tests/metadata/test_station_id_list.py` holds the
+  declaration to the stub of that list (a stub that fills an id of an undeclared network, or a declaration that names a
+  column its stub does not fill, fails) and to the table of that page.
 - **A stub of its values** in `tests/provider/value_stubs.py`, or the network and the reason it has none yet in
   `NO_STUB` (Step 3).
 - **An offline test** of the request, built from a response of the source as it is served, so that it runs without
   the network (`uv run poe "test:offline"` runs the selection on its own; a test that reaches upstream carries the
   `remote` marker). A test under `tests/provider` that goes through `TimeseriesValues` is held to the generous
   ranges of `tests/provider/physical_ranges.py`; one that serves numbers that are no readings carries
-  `@pytest.mark.synthetic_values`. A network with no offline fixture is named with the reason in
+  `@pytest.mark.synthetic_values`, and `Options(plausibility="soft")` where the test wants those numbers returned, as the
+  core would reject them. A network with no offline fixture is named with the reason in
   `NO_VALUES_FIXTURE` or `NO_STATIONS_FIXTURE` of `tests/provider/test_frames_snapshot.py`.
 - **The snapshots**: `uv run poe "frames:snapshot"` records the frames the core handed out for the new tests, and
   `uv run poe "contracts:snapshot"` the Python surface, which lists the request class, and the OpenAPI document and
