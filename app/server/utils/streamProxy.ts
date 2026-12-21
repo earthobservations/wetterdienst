@@ -19,7 +19,7 @@ export interface StreamProxyOptions {
   fetch?: typeof globalThis.fetch
   /**
    * How long the socket of the client may take nothing of the answer before the client is given up, in milliseconds. With the body
-   * piped with backpressure, a client that asked and does not read holds the request to the backend open (a place of its 32, and of the
+   * piped with backpressure, a client that asked and does not read holds the request to the backend open (a place of its 20, and of the
    * client's cap on requests in flight) where the buffering `sendProxy` freed it by taking the whole body into memory.
    *
    * The socket takes what it is handed in steps: Node hands it the next chunk when the kernel has accepted the one before, which is

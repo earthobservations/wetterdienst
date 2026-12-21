@@ -28,8 +28,11 @@ export const RADAR_VIEW: [[number, number], [number, number]] = [[47.2, 5.8], [5
 export const RADAR_REFRESH_MS = 5 * 60 * 1000
 
 /**
- * How many frames are loaded at once. The server answers a 33rd request at once with a 503 (it serves 32), and a page that
- * asked for all 49 frames together would crowd out its own list, the cells and the tab beside it: 5 at a time.
+ * How many frames are loaded at once: 5. The backend serves 20 requests at once for everyone (a 21st is a 503), and the frames are not
+ * counted against a client's own cap, so this is what one reader's loop takes of those 20. With 3 six readers who open the radar in the
+ * same moment (49 frames each, none drawn yet) get every frame, where five readers at 5 saw about half of their requests refused
+ * (measured against a local backend). But 3 makes the loop of every reader slower, always: 1.7 s instead of 0.9 s at a round trip of 80 ms,
+ * 3.8 s instead of 2.3 s at 200 ms. A refused frame is asked for again after 2 s and 6 s, so the rare crowd costs a few seconds (GH-4938).
  */
 export const PRELOAD_CONCURRENCY = 5
 

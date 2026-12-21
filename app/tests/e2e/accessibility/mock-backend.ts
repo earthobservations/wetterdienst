@@ -547,7 +547,7 @@ export function defaultHandlers(now: Date = new Date()): Handlers {
     'version': () => ({
       version: '0.0.0-accessibility',
       mcp_enabled: false,
-      limits: { max_stations: 100, max_rows: 500_000, max_stream_rows: 10_000_000, timeout: 60, max_concurrent: 32 },
+      limits: { max_stations: 100, max_rows: 500_000, max_stream_rows: 10_000_000, timeout: 60, max_concurrent: 20 },
     }),
     // the envelope of every data answer (GH-4890): the block, and the resolutions the app reads
     'coverage': () => ({ metadata: { api_version: '1', schema_version: '1', warnings: [] }, resolutions: OBSERVATION_COVERAGE }),

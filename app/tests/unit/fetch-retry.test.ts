@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { RETRY_TRANSIENT } from '../../app/utils/fetch-retry'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fetchRetrying, RETRY_TRANSIENT } from '../../app/utils/fetch-retry'
 
 // The one more try of a GET to the REST API (GH-4901): where the answer is a 429 that asks for a few seconds (the server's cap on
 // requests under way), the try waits for them
@@ -28,5 +28,133 @@ describe('the delay of the one more try', () => {
     for (const status of [408, 409, 425, 502, 503, 504])
       expect(RETRY_TRANSIENT.retryDelay(answered(status, '5')), String(status)).toBe(0)
     expect(RETRY_TRANSIENT.retryDelay({})).toBe(0)
+  })
+})
+
+// The plain `fetch` reads of `/api/values` (GH-4943): the same one more try, with the same statuses and the same wait as the requests of `$fetch`
+describe('a plain fetch that asks once more', () => {
+  const answer = (status: number, retryAfter?: string) => new Response(status === 200 ? '{}' : '{"detail":"x"}', { status, headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter } })
+  let calls: Array<RequestInit | undefined>
+  let answers: Response[]
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    calls = []
+    answers = []
+    vi.stubGlobal('fetch', vi.fn(async (_input: string, init?: RequestInit) => {
+      calls.push(init)
+      return answers.shift()!
+    }))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('makes one request for an answer that is not to be asked again, whatever its status', async () => {
+    for (const status of [200, 400, 404, 422, 500]) {
+      calls = []
+      answers = [answer(status)]
+      expect((await fetchRetrying('/api/values')).status).toBe(status)
+      expect(calls, String(status)).toHaveLength(1)
+    }
+  })
+
+  it('waits the few seconds a 429 asks for, and then asks once more', async () => {
+    answers = [answer(429, '5'), answer(200)]
+    const result = fetchRetrying('/api/values')
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(calls).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect((await result).status).toBe(200)
+    expect(calls).toHaveLength(2)
+  })
+
+  it.each([
+    ['300', 'a window of the rate limit'],
+    ['11', 'more than 10 seconds'],
+    ['0', 'none'],
+    ['soon', 'no number'],
+    [undefined, 'none given'],
+  ])('asks once more at once for a 429 with Retry-After %j (%s)', async (retryAfter, _why) => {
+    answers = [answer(429, retryAfter), answer(200)]
+    // no timer is advanced: a wait would never end
+    expect((await fetchRetrying('/api/values')).status).toBe(200)
+    expect(calls).toHaveLength(2)
+  })
+
+  it.each([408, 409, 425, 502, 503, 504])('asks once more at once for a %i, whatever its Retry-After says, as the requests of $fetch do', async (status) => {
+    answers = [answer(status, '5'), answer(200)]
+    expect((await fetchRetrying('/api/values')).status).toBe(200)
+    expect(calls).toHaveLength(2)
+  })
+
+  it('asks only once more, and hands on the answer of the second request, whatever it is', async () => {
+    answers = [answer(429, '2'), answer(429, '2'), answer(200)]
+    const result = fetchRetrying('/api/values')
+    await vi.advanceTimersByTimeAsync(60_000)
+    const second = await result
+    expect(second.status).toBe(429)
+    expect(await second.json()).toEqual({ detail: 'x' })
+    expect(calls).toHaveLength(2)
+    expect(answers).toHaveLength(1)
+  })
+
+  it('ends the wait with the abort, as fetch fails for one, and asks no more', async () => {
+    answers = [answer(429, '5'), answer(200)]
+    const controller = new AbortController()
+    const result = fetchRetrying('/api/values', { signal: controller.signal })
+    const failed = result.catch((error: Error) => error)
+    await vi.advanceTimersByTimeAsync(2000)
+    controller.abort()
+    expect(await failed).toMatchObject({ name: 'AbortError' })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('asks no more where the signal aborted while the first request was under way', async () => {
+    answers = [answer(503), answer(200)]
+    const controller = new AbortController()
+    ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => {
+      controller.abort()
+      return answer(503)
+    })
+    await expect(fetchRetrying('/api/values', { signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' })
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks no more where the answer is no longer wanted when the wait is over, and says so as an abort', async () => {
+    answers = [answer(429, '3'), answer(200)]
+    let wanted = true
+    const failed = fetchRetrying('/api/values', { wanted: () => wanted }).catch((error: Error) => error)
+    await vi.advanceTimersByTimeAsync(1000)
+    wanted = false
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(await failed).toMatchObject({ name: 'AbortError' })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('does not ask `wanted` of a request that is not asked again, and does not hand it to fetch', async () => {
+    answers = [answer(200)]
+    const wanted = vi.fn(() => true)
+    await fetchRetrying('/api/values', { wanted, headers: { accept: 'application/json' } })
+    expect(wanted).not.toHaveBeenCalled()
+    expect(calls[0]).toEqual({ headers: { accept: 'application/json' } })
+  })
+
+  it('does not ask again for a request no answer came to', async () => {
+    ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(fetchRetrying('/api/values')).rejects.toThrow('Failed to fetch')
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives the connection of the answer it does not use back', async () => {
+    const first = answer(429, '1')
+    const cancel = vi.spyOn(first.body!, 'cancel')
+    answers = [first, answer(200)]
+    const result = fetchRetrying('/api/values')
+    await vi.advanceTimersByTimeAsync(1000)
+    await result
+    expect(cancel).toHaveBeenCalled()
   })
 })

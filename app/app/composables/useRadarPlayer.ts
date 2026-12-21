@@ -51,8 +51,8 @@ export interface RadarPlayerOptions {
 }
 
 /**
- * The loop of the Radar tool (GH-3788): the frames of the list, loaded a few at a time into the browser's cache (the server serves
- * 32 requests at once), the one shown, and the controls that move it.
+ * The loop of the Radar tool (GH-3788): the frames of the list, loaded a few at a time into the browser's cache (the backend serves
+ * 20 requests at once, for everyone), the one shown, and the controls that move it.
  *
  * - **Loading.** The frame the loop opens on is asked for first, then the others in time order, `concurrency` at a time, so there
  *   is a picture at once and the loop plays smoothly from the cache. A frame that fails is asked for twice more, after 2 s and 6 s,

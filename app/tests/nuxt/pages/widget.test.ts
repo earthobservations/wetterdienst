@@ -254,6 +254,39 @@ describe('widget Page station lookup', () => {
     expect(wrapper.text()).not.toContain('Station not found')
   })
 
+  // The forecast is a plain fetch that asks once more for an answer the requests of $fetch ask once more for (GH-4943)
+  it('asks once more for the forecast that is refused with a 429, and shows the answer of the second request', async () => {
+    onTestFinished(registerEndpoint('/api/stations', () => ({
+      stations: [{ station_id: '01001', name: 'Jan Mayen', latitude: 70.9, longitude: -8.7 }],
+    })))
+    let calls = 0
+    globalThis.fetch = vi.fn().mockImplementation(async () => ++calls === 1
+      ? new Response(JSON.stringify({ detail: 'busy' }), { status: 429, headers: { 'retry-after': 'soon' } })
+      : new Response(JSON.stringify({ values: [] }), { status: 200 }))
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=01001' })
+    onTestFinished(() => wrapper.unmount())
+    const vm = wrapper.vm as any
+
+    await vi.waitFor(() => expect(calls).toBe(2))
+    await vi.waitFor(() => expect(vm.pending).toBe(false))
+    expect(vm.error).toBeNull()
+  })
+
+  it('tells the failure where the second request is refused too, after two requests and no more', async () => {
+    onTestFinished(registerEndpoint('/api/stations', () => ({
+      stations: [{ station_id: '01001', name: 'Jan Mayen', latitude: 70.9, longitude: -8.7 }],
+    })))
+    globalThis.fetch = vi.fn().mockImplementation(async () =>
+      new Response(JSON.stringify({ detail: 'This client has 12 requests under way already.' }), { status: 429 }),
+    )
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=01001' })
+    onTestFinished(() => wrapper.unmount())
+    const vm = wrapper.vm as any
+
+    await vi.waitFor(() => expect(vm.error).toBe('Backend error 429: This client has 12 requests under way already.'))
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('tells a 200 page of HTML for the forecast as a failure, not as a forecast with no values (GH-3841)', async () => {
     onTestFinished(registerEndpoint('/api/stations', () => ({
       stations: [{ station_id: '01001', name: 'Jan Mayen', latitude: 70.9, longitude: -8.7 }],
@@ -326,7 +359,7 @@ describe('widget Page values request', () => {
     globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ values: [] }), { status: 200 }))
     const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=01001' })
     onTestFinished(() => wrapper.unmount())
-    await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/values?')))
+    await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/values?'), expect.anything()))
 
     const asked = vi.mocked(globalThis.fetch).mock.calls.map(([input]) => String(input)).find(input => input.includes('/api/values?'))!
     const query = new URL(asked, 'http://localhost').searchParams
@@ -432,6 +465,27 @@ describe('widget Page units', () => {
     expect(valuesRequests()).toHaveLength(2)
     expect((wrapper.vm as any).values[0].value).toBe(50)
   })
+
+  // the wait for a 429 that asks for a second (GH-4943): the request that was refused is asked once more only if its answer is still wanted
+  it('does not ask once more for a request that a change of the units overtook while its 429 was waited for', async () => {
+    let first = true
+    globalThis.fetch = vi.fn(async (input) => {
+      const url = new URL(String(input), 'http://localhost')
+      if (first) {
+        first = false
+        return new Response(JSON.stringify({ detail: 'busy' }), { status: 429, headers: { 'retry-after': '1' } })
+      }
+      return new Response(JSON.stringify(answer(url.searchParams)), { status: 200 })
+    })
+    wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=70001' })
+    await vi.waitFor(() => expect(valuesRequests()).toHaveLength(1))
+    useSettings().settings.value.units.temperature = 'degree_fahrenheit'
+    await vi.waitFor(() => expect(chartUnits()).toEqual({ temperature_air_2m: '°F' }))
+    // past the second the overtaken request was to be asked once more: it is not
+    await new Promise(resolve => setTimeout(resolve, 1300))
+    expect(valuesRequests()).toHaveLength(2)
+    expect((wrapper.vm as any).error).toBeNull()
+  })
 })
 
 describe('widget Page failures in the active language', () => {
@@ -484,7 +538,8 @@ describe('widget Page failures in the active language', () => {
     onTestFinished(() => wrapper.unmount())
     await vi.waitFor(() => expect((wrapper.vm as any).error).toBe(withDetail))
 
-    vi.mocked(globalThis.fetch).mockImplementationOnce(async () =>
+    // a 502 is asked for once more (GH-4943), so both requests are answered with it
+    vi.mocked(globalThis.fetch).mockImplementation(async () =>
       new Response('<html>proxy page</html>', { status: 502, statusText: 'Bad Gateway' }),
     )
     const refused = await mountSuspended(WidgetPage, { route: '/widget?station=00001' })

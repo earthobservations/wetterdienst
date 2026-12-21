@@ -4,6 +4,7 @@ import type { Suggestions } from '~/utils/query-completion'
 import type { ListedStation } from '~/utils/query-planner'
 import { API_ANSWER, API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
+import { createLimiter } from '~/utils/limiter'
 import { catalogOf, datasetsOf, networkKey } from '~/utils/query-catalog'
 import { mergeStations } from '~/utils/query-tables'
 
@@ -23,6 +24,16 @@ const needsFailed = new Map<string, number>()
 /** How long the suggestions leave a failed read alone; a run of the query, which always asks, and Ctrl+Space, which is asked for, do not wait */
 export const SUGGESTION_RETRY_MS = 30_000
 let glossaryAsked: Promise<readonly GlossaryEntry[]> | null = null
+
+/**
+ * How many coverages and station lists the catalogue asks for at once (GH-4938). A query that names several networks, or a network with
+ * many datasets, asked for all of them together, and the lists are the large reads (`all`, thousands of stations). The lists count against
+ * the server's cap on a client's requests under way (12) and, with the coverages, take places of the backend's own (20, for everyone), so
+ * more than a few at once are refused with a 429 (the lists) or a 503 where they would have been served a moment later. The limit is
+ * module-level, like what is asked for, so it holds across callers.
+ */
+export const CATALOG_REQUESTS_AT_ONCE = 4
+const catalogRequests = createLimiter(CATALOG_REQUESTS_AT_ONCE)
 
 /** The list of providers could not be read: what the request said, in the words of the server or the browser (GH-4721) */
 export class ProvidersUnavailableError extends Error {}
@@ -88,7 +99,7 @@ export function useQueryCatalog() {
     if (!asked) {
       asked = (async () => {
         const [coverage, entries] = await Promise.all([
-          $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query: { provider: network.provider, network: network.network }, ...API_FETCH }),
+          catalogRequests(() => $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query: { provider: network.provider, network: network.network }, ...API_FETCH })),
           glossary(),
         ])
         const current = catalog.value[key]
@@ -110,7 +121,7 @@ export function useQueryCatalog() {
     const id = `${key}|${dataset}`
     let asked = listsAsked.get(id)
     if (!asked) {
-      asked = $fetch<StationsResponse>('/api/stations', { query: { provider: network.provider, network: network.network, parameters: dataset, all: true }, ...API_FETCH })
+      asked = catalogRequests(() => $fetch<StationsResponse>('/api/stations', { query: { provider: network.provider, network: network.network, parameters: dataset, all: true }, ...API_FETCH }))
         .then((answer) => {
           const stations = answer.stations ?? []
           listsHeld.set(id, stations)

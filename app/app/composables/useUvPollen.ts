@@ -1,8 +1,9 @@
 import type { MaybeRefOrGetter } from 'vue'
 import type { Station, StationsResponse, Value, ValuesResponse } from '#shared/types/api'
 import type { PollenPart, UvPlace } from '~/utils/uv-pollen'
-import { shallowRef, toValue, watch } from 'vue'
+import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import { API_FETCH, readJsonAnswer } from '~/utils/api-answer'
+import { fetchRetrying } from '~/utils/fetch-retry'
 import { pollenRegions } from '~/utils/pollen-regions'
 import { inGermany, nearestUvPlace, pollenPartsOfState, pollenRegionsQuery, pollenValuesQuery, stateOfStation, stateQuery, uvPlaceQuery, uvValuesQuery } from '~/utils/uv-pollen'
 
@@ -40,22 +41,25 @@ export function useUvPollen(point: MaybeRefOrGetter<ForecastPoint | null>) {
   const pollen = shallowRef<PollenAnswer | null>(null)
   let uvTicket = 0
   let pollenTicket = 0
+  // what the requests of the station now asked for are aborted with: a new station (or position) gives up the ones of the station before, and so does leaving the page
+  let controller: AbortController | null = null
+  onScopeDispose(() => controller?.abort())
 
-  async function readValues(query: Record<string, string>): Promise<Value[] | null> {
-    const res = await fetch(`/api/values?${new URLSearchParams(query)}`)
+  async function readValues(query: Record<string, string>, signal: AbortSignal, wanted: () => boolean): Promise<Value[] | null> {
+    const res = await fetchRetrying(`/api/values?${new URLSearchParams(query)}`, { signal, wanted })
     if (!res.ok)
       return null
     const json = await readJsonAnswer<ValuesResponse>('/api/values', res)
     return json.values ?? []
   }
 
-  async function fetchUv(here: { latitude: number, longitude: number }, ticket: number) {
+  async function fetchUv(here: { latitude: number, longitude: number }, ticket: number, signal: AbortSignal) {
     try {
-      const res = await $fetch<StationsResponse>('/api/stations', { query: uvPlaceQuery(here), ...API_FETCH })
+      const res = await $fetch<StationsResponse>('/api/stations', { query: uvPlaceQuery(here), signal, ...API_FETCH })
       const place = nearestUvPlace(here, res.stations ?? [])
       if (!place || ticket !== uvTicket)
         return
-      const rows = await readValues(uvValuesQuery(place.station.station_id))
+      const rows = await readValues(uvValuesQuery(place.station.station_id), signal, () => ticket === uvTicket)
       if (ticket === uvTicket && rows?.length)
         uv.value = { place, rows }
     }
@@ -64,9 +68,9 @@ export function useUvPollen(point: MaybeRefOrGetter<ForecastPoint | null>) {
     }
   }
 
-  async function fetchPollen(here: { latitude: number, longitude: number }, ticket: number) {
+  async function fetchPollen(here: { latitude: number, longitude: number }, ticket: number, signal: AbortSignal) {
     try {
-      const nearest = await $fetch<StationsResponse>('/api/stations', { query: stateQuery(here), ...API_FETCH })
+      const nearest = await $fetch<StationsResponse>('/api/stations', { query: stateQuery(here), signal, ...API_FETCH })
       const state = stateOfStation(here, nearest.stations ?? [])
       if (!state || ticket !== pollenTicket)
         return
@@ -74,7 +78,7 @@ export function useUvPollen(point: MaybeRefOrGetter<ForecastPoint | null>) {
       const parts = pollenPartsOfState(state, regions)
       if (!parts.length || ticket !== pollenTicket)
         return
-      const rows = await readValues(pollenValuesQuery(parts.map(part => part.id)))
+      const rows = await readValues(pollenValuesQuery(parts.map(part => part.id)), signal, () => ticket === pollenTicket)
       if (ticket === pollenTicket && rows?.length)
         pollen.value = { state, parts, rows }
     }
@@ -94,6 +98,8 @@ export function useUvPollen(point: MaybeRefOrGetter<ForecastPoint | null>) {
       // the answers of the station before are not applied, whatever they are
       const ticketOfUv = ++uvTicket
       const ticketOfPollen = ++pollenTicket
+      controller?.abort()
+      controller = null
       uv.value = null
       pollen.value = null
       if (!here || here.latitude == null || here.longitude == null)
@@ -101,8 +107,9 @@ export function useUvPollen(point: MaybeRefOrGetter<ForecastPoint | null>) {
       const position = { latitude: here.latitude, longitude: here.longitude }
       if (!inGermany(position))
         return
-      void fetchUv(position, ticketOfUv)
-      void fetchPollen(position, ticketOfPollen)
+      const own = controller = new AbortController()
+      void fetchUv(position, ticketOfUv, own.signal)
+      void fetchPollen(position, ticketOfPollen, own.signal)
     },
     { immediate: true },
   )
