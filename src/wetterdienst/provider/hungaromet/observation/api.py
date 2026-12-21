@@ -192,6 +192,33 @@ def _load_stations(name: str, settings: Settings) -> pl.DataFrame:
     return stations
 
 
+def _with_the_stations_of_other_lists(
+    stations: pl.DataFrame, ids: set[str], lists: dict[str, pl.DataFrame], settings: Settings
+) -> pl.DataFrame:
+    """Add the stations that have an archive and that the list of the product has no row for.
+
+    The lists are not complete: the archives of a rain gauge that the list of the rain stations does not carry (23201
+    and 56300 in 2026-12) belong to a station of the list of the automatic stations, which has it. The dates of that
+    list are those of the automatic station, not of its rain gauge: no date is given.
+    """
+    missing = ids - set(stations["station_id"])
+    if not missing:
+        return stations
+    if _AUTOMATIC not in lists:
+        lists[_AUTOMATIC] = _load_stations(_AUTOMATIC, settings)
+    return pl.concat(
+        [
+            stations,
+            lists[_AUTOMATIC]
+            .filter(pl.col("station_id").is_in(missing))
+            .with_columns(
+                pl.lit(None, dtype=pl.Datetime("us", "UTC")).alias("start_timestamp"),
+                pl.lit(None, dtype=pl.Datetime("us", "UTC")).alias("end_timestamp"),
+            ),
+        ]
+    )
+
+
 def _utc_now() -> dt.datetime:
     """Give the time the periods of a window are taken against (a seam for a test, which pins it)."""
     return dt.datetime.now(dt.UTC)
@@ -206,6 +233,8 @@ class HungaroMetObservationValues(TimeseriesValues):
         self._archives: dict[tuple[str, Period], dict[str, list[_Archive]]] = {}
         # when HungaroMet wrote each archive that `_download` returned (its `Last-Modified`), by URL
         self._written: dict[str, dt.datetime | None] = {}
+        # the directories whose listing was dropped for a 404 in this walk, once each (GH-3892)
+        self._dropped: set[tuple[str, Period]] = set()
 
     def _periods(self, dataset: DatasetModel) -> list[Period]:
         """Give the periods to read of a dataset, oldest first."""
@@ -263,10 +292,12 @@ class HungaroMetObservationValues(TimeseriesValues):
             # the same name (GH-3892)
             note_skipped_download(SkipCause.WITHDRAWN)
             directory = archive.url.rsplit("/", 1)[0]
-            for key in (f"{directory}/", directory):
-                forget_remote_listing(key, settings, _LISTING_EXPIRY[period])
-            # and the one this walk holds, so that its next station lists the directory afresh
-            self._archives.pop((archive.url.split("/")[-3], period), None)
+            if (directory, period) not in self._dropped:
+                self._dropped.add((directory, period))
+                for key in (f"{directory}/", directory):
+                    forget_remote_listing(key, settings, _LISTING_EXPIRY[period])
+                # and the one this walk holds, so that its next station lists the directory afresh
+                self._archives.pop((archive.url.split("/")[-3], period), None)
             log.warning(f"The archive {archive.url} that the listing names is not on the server (404): it is left out")
             return None
         self._written[archive.url] = file.last_modified
@@ -381,8 +412,8 @@ class HungaroMetObservationRequest(TimeseriesRequest):
         periods = set()
         if start < this_year:
             periods.add(Period.HISTORICAL)
-        # `recent` ends with yesterday: a window that begins today is in `now` alone (and the whole-year archive of
-        # every station is not downloaded for no row)
+        # `recent` ends with yesterday: a window that begins today is in `now` alone, for the datasets that have one
+        # (the whole-year archive of every station is not downloaded for no row)
         if end >= recent_from and start < today:
             periods.add(Period.RECENT)
         if end >= now_from:
@@ -406,6 +437,9 @@ class HungaroMetObservationRequest(TimeseriesRequest):
             product = _PRODUCTS[(dataset.resolution.name, dataset.name)]
             periods = sorted(set(dataset.periods) & requested) if requested is not None else sorted(dataset.periods)
             if not periods:
+                if self._periods_narrowed:
+                    # the periods were asked for by name and the dataset has none of them: it has no station here
+                    continue
                 # a dataset with no release in the periods derived for the window (`daily` has no `now`, a window in
                 # the future has none) still has its stations, listed in its newest release; the values read nothing
                 periods = [max(dataset.periods)]
@@ -439,24 +473,7 @@ class HungaroMetObservationRequest(TimeseriesRequest):
                     "and a station that only that release lists is not in the answer, which may be partial. "
                     "Try again later.",
                 )
-            stations = lists[product.stations]
-            # the lists are not complete: the archives of a rain gauge that the list of the rain stations does not
-            # carry (23201 and 56300 in 2026-12) belong to a station of the list of the automatic stations, which has it
-            if missing := ids - set(stations["station_id"]):
-                if _AUTOMATIC not in lists:
-                    lists[_AUTOMATIC] = _load_stations(_AUTOMATIC, settings)
-                # (the dates of the list are those of the automatic station, not of its rain gauge: no date is given)
-                stations = pl.concat(
-                    [
-                        stations,
-                        lists[_AUTOMATIC]
-                        .filter(pl.col("station_id").is_in(missing))
-                        .with_columns(
-                            pl.lit(None, dtype=pl.Datetime("us", "UTC")).alias("start_timestamp"),
-                            pl.lit(None, dtype=pl.Datetime("us", "UTC")).alias("end_timestamp"),
-                        ),
-                    ]
-                )
+            stations = _with_the_stations_of_other_lists(lists[product.stations], ids, lists, settings)
             frames.append(
                 stations.filter(pl.col("station_id").is_in(ids)).with_columns(
                     pl.lit(dataset.resolution.name, dtype=pl.String).alias("resolution"),

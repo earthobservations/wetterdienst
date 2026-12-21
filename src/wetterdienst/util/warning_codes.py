@@ -256,9 +256,10 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "refused, a file withdrawn since the listing, an error page or an empty body answered in its place, a file "
         "that would not parse, a file that holds nothing of the station (`dwd/pollen`, `dwd/uvi`), or a directory "
         "found empty. The walk of values tells one warning for the request, with the stations whose file was let go "
-        "(the first ten) and the datasets read at them. The lookup of the stations of `dwd/observation` and "
-        "`dwd/derived` also tells it, without stations and once for each directory, for a directory of the source "
-        "that is missing or empty, and for `dwd/observation` one that lists no description of its stations. "
+        "(the first ten) and the datasets read at them. The lookup of the stations of `dwd/observation`, "
+        "`dwd/derived` and `hungaromet/observation` also tells it, without stations and once for each directory, "
+        "for a directory of the source that is missing or empty, and for `dwd/observation` one that lists no "
+        "description of its stations. "
         "`history` of `dwd/observation` tells it once for each directory that came back empty or missing, with the "
         "stations whose history was not read (the first ten). `dwd/road` tells it, without stations, for a group "
         "report withdrawn since it was listed.",
