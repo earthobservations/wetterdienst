@@ -311,8 +311,7 @@ Types of changes:
   memory-exhaustion advisories, among them the decoded streams and the ASCII85Decode filter that
   `extract_text()` reads). The tools keep the output schema and the structured content of
   their answers that 4.2.10 would otherwise have dropped (GH-4923). `restapi` needs
-  `starlette>=1.11.1`: a release
-  before 1.11.1 matches `/mcp%0A` as `/mcp` (GHSA-r9ph-x68w-rx5r), which the Origin check of the
+  `starlette>=1.11.1`: a release before 1.11.1 matches `/mcp%0A` as `/mcp` (GHSA-r9ph-x68w-rx5r), which the Origin check of the
   allowed hosts does not see (the other three advisories of 1.10.0, among them a multipart charset denial of service,
   reach no route here). An existing installation upgrades all of them itself (GH-4907)
 
