@@ -7,8 +7,8 @@ import { forgetSnowStations } from '~/utils/snow-stations'
 import { FORECAST_UNITS, forecastValues, SNOW_UNITS, snowForecastValues } from '../../helpers/meteogram-forecast'
 
 // The requests of the Forecast that a quick change of the station overtakes (GH-4943): the forecast's `values` and the snow's are given up
-// with an abort, so that they do not keep their place under the server's cap on a client's requests in flight (and, on a cold cache,
-// in the backend); the abort is no error, and an older answer never replaces a newer one; a 429 or 503 is asked for once more, as the requests
+// with an abort, so that they do not keep their place under the server's cap on a client's requests in flight (the backend finishes
+// a request whose client has gone, GH-4936); the abort is no error, and an older answer never replaces a newer one; a 429 or 503 is asked for once more, as the requests
 // of `$fetch` are, and the wait for a 429 that asks for a few seconds ends with the pick that made it useless.
 
 const echarts = vi.hoisted(() => ({ ssr: null as any }))
@@ -33,6 +33,8 @@ interface Held {
   signal: AbortSignal | undefined
   answer: (response: Response) => void
 }
+/** Whether the held requests reject when their signal aborts, as `fetch` does; off for the test of an answer that no abort reaches */
+let rejectsOnAbort = true
 
 describe('the forecast page\'s requests of values that a quick change overtakes', () => {
   let wrapper: VueWrapper | undefined
@@ -51,6 +53,7 @@ describe('the forecast page\'s requests of values that a quick change overtakes'
     held = []
     calls.clear()
     immediate = undefined
+    rejectsOnAbort = true
     endpoints.push(registerEndpoint('/api/stations', () => ({ stations: [HOERMOOS, ZUGSPITZPLATT] })))
     globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const params = new URL(String(input), 'http://localhost').searchParams
@@ -65,7 +68,10 @@ describe('the forecast page\'s requests of values that a quick change overtakes'
       return new Promise<Response>((resolve, reject) => {
         const signal = init?.signal ?? undefined
         held.push({ kind, station, signal, answer: resolve })
-        signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')), { once: true })
+        signal?.addEventListener('abort', () => {
+          if (rejectsOnAbort)
+            reject(new DOMException('The operation was aborted.', 'AbortError'))
+        }, { once: true })
       })
     }) as typeof fetch
   })
@@ -113,6 +119,7 @@ describe('the forecast page\'s requests of values that a quick change overtakes'
   })
 
   it('does not let the answer of the station before replace the newer one, which a fetch that no abort reaches may still deliver', async () => {
+    rejectsOnAbort = false
     await pick(HOERMOOS)
     await pick(ZUGSPITZPLATT)
     heldFor('forecast', 'Z914')[0]!.answer(forecastAnswer())

@@ -40,8 +40,8 @@ Types of changes:
 
 - `[Forecast]` A station picked while the one before is still loading ends the requests of the
   one before (the forecast, its snow, the UV index and the pollen) instead of leaving them under
-  way: about seven quick changes on a cold backend no longer reach the server's cap of 12
-  requests per client. The `values` of the Forecast, its snow, the map's forecast, the widget, the
+  way at the app's server: about seven quick changes on a cold backend no longer reach its cap of
+  12 requests per client (the backend finishes a request whose client has gone, GH-4936). The `values` of the Forecast, its snow, the map's forecast, the widget, the
   UV index and the pollen ask once more for a 429, 503 or the other answers that the rest of the
   app asks once more for, and wait the seconds a 429 asks for, instead of failing (or, for the
   snow, UV and pollen, going missing) at once (GH-4943)
