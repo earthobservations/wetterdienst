@@ -272,8 +272,8 @@ What counts is what waits for the backend: the routes under `/api` that are coun
 `/mcp`, which opens the stream the server writes to for as long as the client stays and would use up a place for good, the frame
 images of the Radar (a bucket of their own, small pictures that the backend keeps), `/_search/*` (it asks the backend for nothing)
 and the catalogue routes. The default is 12: no page of the app has more than 5 requests of this kind under way at once (the
-Forecast, with its station lists and values), two tabs opened at the same moment have 10 and three have 12, so a reader who loads the pages never meets
-the cap, and a client that holds all of its own leaves the backend 8 of its 20 places to the others. Where a whole network reaches the
+Forecast, with its station lists and values), two tabs opened at the same moment have 10, so a reader who loads the pages meets the cap only with a third tab opened in the same moment
+(its 429 is waited for and asked once more), and a client that holds all of its own leaves the backend 8 of its 20 places to the others. Where a whole network reaches the
 app as one address (see [Who the client is](#who-the-client-is)), those readers share one cap, and a number that fits the size
 of that group is the operator's to choose.
 

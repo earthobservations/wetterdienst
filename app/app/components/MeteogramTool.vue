@@ -10,6 +10,7 @@ import PlaceStations from '~/components/PlaceStations.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import StationPicker from '~/components/StationPicker.vue'
 import UvPollenPanel from '~/components/UvPollenPanel.vue'
+import { fetchRetrying } from '~/utils/fetch-retry'
 import { formatRunTime } from '~/utils/format'
 import { meteogramSnowQuery, meteogramUnitsKey, meteogramValuesQuery, MOSMIX_METEOGRAM, snowStationsQuery } from '~/utils/meteogram'
 import { placeOfQuery, queryOfPlace } from '~/utils/place-link'
@@ -97,6 +98,16 @@ const runItems = computed(() => [
 // newer pick has left behind, is not applied (GH-3732)
 let issuesTicket = 0
 let valuesTicket = 0
+// What the requests of the values (the forecast's and the snow's) of the newest pick are aborted with: a pick, a change of the run or
+// the units, the page being emptied or left ends the ones before, which would keep a place under the server's cap on a client's
+// requests in flight (GH-4901, GH-4943). Only that place is given back: the backend finishes a request whose client has gone before
+// it frees its own (GH-4936)
+let valuesController: AbortController | null = null
+function endValueRequests() {
+  valuesController?.abort()
+  valuesController = null
+}
+onBeforeUnmount(endValueRequests)
 
 async function loadAvailableIssues(stationId: string) {
   const ticket = ++issuesTicket
@@ -242,7 +253,7 @@ const placeQuery = () => place.value ? queryOfPlace(place.value) : {}
  * for any other failure of this request, there is no snow panel and nothing is said of it: the forecast is not the snow's to
  * break, and a station with no snow forecast in summer is no fault.
  */
-async function fetchSnow(station: Station, ticket: number) {
+async function fetchSnow(station: Station, ticket: number, signal: AbortSignal) {
   // what the request comes to: none, until its answer says otherwise
   let found: Value[] = []
   let units: Record<string, string> = {}
@@ -252,7 +263,7 @@ async function fetchSnow(station: Station, ticket: number) {
       const rawParams = meteogramSnowQuery(station.station_id, unitSettings.value)
       if (selectedIssue.value)
         rawParams.issue = selectedIssue.value
-      const res = await fetch(`/api/values?${new URLSearchParams(rawParams)}`)
+      const res = await fetchRetrying(`/api/values?${new URLSearchParams(rawParams)}`, { signal, wanted: () => ticket === valuesTicket })
       if (ticket === valuesTicket && res.ok) {
         const json = await readJsonAnswer<ValuesResponse>('/api/values', res)
         units = unitsOfAnswer(json)
@@ -273,12 +284,15 @@ async function fetchSnow(station: Station, ticket: number) {
 
 async function fetchMeteogram(station: Station) {
   const ticket = ++valuesTicket
+  // the requests of the pick before are given up: nobody reads their answers
+  endValueRequests()
+  const controller = valuesController = new AbortController()
   pending.value = true
   failure.value = null
   values.value = []
   snowValues.value = null
   snowUnits.value = {}
-  void fetchSnow(station, ticket)
+  void fetchSnow(station, ticket, controller.signal)
 
   const rawParams = meteogramValuesQuery(station.station_id, unitSettings.value)
   if (selectedIssue.value)
@@ -286,7 +300,7 @@ async function fetchMeteogram(station: Station) {
   const params = new URLSearchParams(rawParams)
 
   try {
-    const res = await fetch(`/api/values?${params}`)
+    const res = await fetchRetrying(`/api/values?${params}`, { signal: controller.signal, wanted: () => ticket === valuesTicket })
     if (ticket !== valuesTicket)
       return
     if (!res.ok) {
@@ -302,7 +316,8 @@ async function fetchMeteogram(station: Station) {
     }
   }
   catch (e: any) {
-    if (ticket === valuesTicket)
+    // a request that was given up is no failure: it was not asked for any more
+    if (ticket === valuesTicket && !controller.signal.aborted)
       failure.value = failureOfError(e)
   }
   finally {
@@ -378,6 +393,7 @@ watch([selectedStation, selectedIssue, unitsAsked], ([station]) => {
   }
   // a request that is under way answers a station that is no longer there
   valuesTicket++
+  endValueRequests()
   pending.value = false
 })
 

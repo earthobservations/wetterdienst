@@ -7,7 +7,7 @@ import type { H3Event } from 'h3'
 // `~/server/utils/rateLimit`; the limit, its window and the header to read the client from are
 // `runtimeConfig.rateLimit` (`nuxt.config.ts`), set at run time with `NUXT_RATE_LIMIT_*`.
 //
-// It also caps how many requests of a client are under way at once (`holdsSlot`, GH-4901): the backend has 32 places for
+// It also caps how many requests of a client are under way at once (`holdsSlot`, GH-4901): the backend has 20 places for
 // everyone, and a client within its limit of 300 requests could still hold every one of them with requests that are slow.
 // A request takes a place when it starts and gives it back when its response is done or its connection is gone, whichever way
 // it ends: the answer, an error of the backend, a client that leaves.

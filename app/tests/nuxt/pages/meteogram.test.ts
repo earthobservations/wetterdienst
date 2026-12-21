@@ -68,8 +68,10 @@ describe('meteogram Page', () => {
     await wrapper.vm.$nextTick()
     await new Promise(resolve => setTimeout(resolve, 0))
 
+    // with the signal the next pick aborts it with (GH-4943)
     expect(globalThis.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/values?'),
+      { signal: expect.any(AbortSignal) },
     )
   })
 
@@ -367,7 +369,7 @@ describe('meteogram Page values request', () => {
     onTestFinished(() => wrapper.unmount())
     const vm = wrapper.vm as any
     vm.selectedStation = { station_id: '01001', name: 'Jan Mayen', latitude: 70.9, longitude: -8.7 }
-    await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/values?')))
+    await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/values?'), expect.anything()))
 
     const asked = vi.mocked(globalThis.fetch).mock.calls.map(([input]) => String(input)).find(input => input.includes('/api/values?'))!
     const query = new URL(asked, 'http://localhost').searchParams

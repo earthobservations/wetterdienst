@@ -114,6 +114,45 @@ describe('the forecast of the panel', () => {
     expect(signals[10147]?.aborted).toBe(true)
   })
 
+  // The forecast is a plain fetch that asks once more for an answer the requests of $fetch ask once more for (GH-4943)
+  it('asks once more for the forecast that is refused with a 429, and shows the answer of the second request', async () => {
+    let calls = 0
+    globalThis.fetch = vi.fn(async () => ++calls === 1
+      ? new Response(JSON.stringify({ detail: 'busy' }), { status: 429 })
+      : new Response(JSON.stringify({ values: values('10384') }), { status: 200 })) as typeof fetch
+    const wrapper = await mountForecast('10384')
+    await vi.waitFor(() => expect(shownFor(wrapper)).toBe('10384'))
+    expect(calls).toBe(2)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('tells the failure where the second request is refused too, after two requests and no more', async () => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ detail: 'busy' }), { status: 503, headers: { 'retry-after': '30' } })) as typeof fetch
+    const wrapper = await mountForecast('10384')
+    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+    expect(wrapper.find('[role="alert"]').text()).toContain('busy')
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not show a station that is left while its 429 is waited for as a failure, nor ask for it again', async () => {
+    const asked: string[] = []
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const id = new URL(String(input), 'http://localhost').searchParams.get('stations')!
+      asked.push(id)
+      return id === '10384' && asked.filter(entry => entry === '10384').length === 1
+        ? new Response(JSON.stringify({ detail: 'busy' }), { status: 429, headers: { 'retry-after': '1' } })
+        : new Response(JSON.stringify({ values: values(id) }), { status: 200 })
+    }) as typeof fetch
+    const wrapper = await mountForecast('10384')
+    await vi.waitFor(() => expect(asked).toEqual(['10384']))
+    await wrapper.setProps({ station: station('10147', 'HAMBURG') })
+    await vi.waitFor(() => expect(shownFor(wrapper)).toBe('10147'))
+    // past the second the first station's request was to be made again: it is not
+    await new Promise(resolve => setTimeout(resolve, 1300))
+    expect(asked).toEqual(['10384', '10147'])
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
   it('tells a 200 page of HTML as a failure, not as a forecast with no values (GH-3841)', async () => {
     const wrapper = await mountForecast('10384')
     held[10384]!.release({ status: 200, body: '<!doctype html><html><body>Bad gateway</body></html>' })
