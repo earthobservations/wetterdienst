@@ -4,6 +4,7 @@ import type { RequestError } from '~/utils/request-error'
 import Meteogram from '~/components/Meteogram.vue'
 import { UnexpectedAnswerError } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
+import { fetchRetrying } from '~/utils/fetch-retry'
 import { FORECAST_QUANTITIES, meteogramUnitsKey, meteogramValuesSettings, MOSMIX_METEOGRAM } from '~/utils/meteogram'
 import { backendFailure, describeRequestError, failureOfError } from '~/utils/request-error'
 import { unitsOfAnswer } from '~/utils/units'
@@ -99,7 +100,7 @@ async function fetchValues(s: Station) {
     ...meteogramValuesSettings(unitSettings.value),
   })
   try {
-    const res = await fetch(`/api/values?${params}`)
+    const res = await fetchRetrying(`/api/values?${params}`, { wanted: () => ticket === valuesTicket })
     if (ticket !== valuesTicket)
       return
     if (!res.ok) {
