@@ -106,8 +106,8 @@ diff.
 | After | Run |
 | --- | --- |
 | a REST, CLI or Python-surface change | `uv run poe "contracts:snapshot"`; for REST also `cd app && pnpm typecheck` (types are generated from the OpenAPI snapshot, so a change the app does not follow fails there) |
-| a change to what a provider test hands the core (new offline test, new fixture) | `uv run poe "frames:snapshot"` (`tests/provider/frames.snapshot.json`); a refactor must leave its diff empty |
-| renaming or removing a parameter of 0.139.0 | `uv run poe "renames:baseline"` (add a removed name to `REMOVED`) |
+| a new offline provider test or fixture, or a change to the core that alters the frames it hands out | `uv run poe "frames:snapshot"` (`tests/provider/frames.snapshot.json`); a refactor must leave its diff empty |
+| renaming, removing or bringing back a parameter of 0.139.0 | `uv run poe "renames:baseline"` (add a removed name to `REMOVED`) |
 | a REST parameter or CLI option of 0.139.0 renamed | the old name goes in `OLD_NAMES_OF_ROUTE` / `RENAMED_REQUEST_PARAMETERS` of `ui/core.py`, which `tests/ui/test_renamed_routes.py` holds to `tests/ui/routes_0_139_0.json` (`uv run poe "routes:baseline"` rebuilds that file from the tag; rarely needed) |
 | a release only | `uv run poe "contracts:baseline"`, in the release commit (`.github/RELEASE_STRATEGY.md`) |
 
