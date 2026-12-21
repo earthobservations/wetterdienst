@@ -137,6 +137,9 @@ def _cache_problem() -> str | None:
 #: that watch the server, and each answer is a write
 PROBE_KEPT_SECONDS = 30.0
 
+#: How long the check that makes the probe waits for it (seconds), the health check of the image giving up after 3
+PROBE_WAIT_SECONDS = 1.0
+
 #: The error numbers of a volume that is full, over its quota or past the size a file may be
 _FULL_ERRNOS = frozenset(
     code for code in (errno.ENOSPC, getattr(errno, "EDQUOT", None), errno.EFBIG) if code is not None
@@ -187,7 +190,7 @@ def cache_is_full(directory: Path, *, now: float | None = None) -> bool:
     permitted, none up the path that exists) is not full: that is as it always was, and the library goes on without it.
     One line is logged when the volume is found full, and the next one when it was found not to be and is again.
     """
-    global _probed, _probing  # noqa: PLW0603
+    global _probing  # noqa: PLW0603
     now = time.monotonic() if now is None else now
     with _probe_lock:
         kept = _probed if _probed is not None and _probed[0] == directory else None
@@ -197,22 +200,34 @@ def cache_is_full(directory: Path, *, now: float | None = None) -> bool:
             # on a slow or network disk a flush takes long, and a probe that has 3 s in all waits for none
             return kept[2] if kept is not None else False
         _probing = True
+    # the probe is a thread of its own, and the check that asks for it waits for it a second at the most: a flush that
+    # takes longer is no reason to fail the health check of a server that works, and its answer is kept when it comes
+    probe = threading.Thread(target=_probe_and_keep, args=(directory, now, kept), daemon=True, name="ready-probe")
+    probe.start()
+    probe.join(PROBE_WAIT_SECONDS)
+    with _probe_lock:
+        done = _probed is not None and _probed[0] == directory and _probed[1] == now
+        return _probed[2] if done and _probed is not None else (kept[2] if kept is not None else False)
+
+
+def _probe_and_keep(directory: Path, now: float, kept: tuple[Path, float, bool] | None) -> None:
+    """Write the probe, keep its answer, and say once that the volume is full."""
+    global _probed, _probing  # noqa: PLW0603
+    full = False
     try:
         target = _probe_directory(directory)
         full = target is not None and _write_probe(target)
-    finally:
-        with _probe_lock:
-            _probing = False
-    was_full = kept is not None and kept[2]
+    except Exception:
+        log.debug("The cache could not be probed", exc_info=True)
     with _probe_lock:
         _probed = (directory, now, full)
-    if full and not was_full:
+        _probing = False
+    if full and not (kept is not None and kept[2]):
         log.warning(
             f"The disk under the cache directory {directory} is full: the server stays ready and answers from the "
             "sources without keeping the files, which is slower. Free room, or set WD_CACHE_MAX_BYTES below the room "
             "the disk has"
         )
-    return full
 
 
 def degraded_checks() -> list[str]:

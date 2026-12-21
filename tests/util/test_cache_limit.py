@@ -81,7 +81,7 @@ def source() -> Iterator[ThreadingHTTPServer]:
 
 
 def _forget_state() -> None:
-    for table in (network._swept_dirs, network._cache_dirs_unwritable_until):  # noqa: SLF001
+    for table in (network._swept_dirs, network._cache_dirs_unwritable_until, network._full_pass_asked_until):  # noqa: SLF001
         table.clear()
     for names in (network._damaged_metadata_told, network._cache_unwritable_told, network._listing_not_stored_told):  # noqa: SLF001
         names.clear()
@@ -863,6 +863,7 @@ def test_a_directory_that_cannot_be_made_for_want_of_room_is_read_without_the_ca
     # and when there is room again the cache is the one that is used
     monkeypatch.undo()
     network._cache_dirs_unwritable_until.clear()  # noqa: SLF001
+    network._full_pass_asked_until.clear()  # noqa: SLF001
     assert not _fetch(source, tmp_path, "a").from_cache
     assert _fetch(source, tmp_path, "a").from_cache
 
@@ -967,3 +968,107 @@ def test_a_directory_made_again_for_want_of_room_is_private(
         os.umask(old_umask)
     assert (tmp_path / "cache" / "fsspec" / "v2-ttl-ONE_HOUR").stat().st_mode & 0o077 == 0
     assert (tmp_path / "cache" / "fsspec").stat().st_mode & 0o077 == 0
+
+
+def test_a_removal_lets_go_of_the_lock_of_the_directory_between_batches(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cache far over its limit takes seconds to empty: the downloads of others wait for a batch, not for all."""
+    for name in "abcde":
+        _fetch(source, tmp_path, name)
+    storage = _storage(tmp_path)
+    for blob in _blobs(storage):
+        _age(blob_path := storage / blob, HOUR)
+        del blob_path
+    monkeypatch.setattr(cache_eviction, "REMOVAL_BATCH", 2)
+    sizes: list[int] = []
+    real = cache_eviction._remove_batch  # noqa: SLF001
+
+    def counting(directory: Path, group: list[object]) -> int | None:
+        sizes.append(len(group))
+        return real(directory, group)  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(cache_eviction, "_remove_batch", counting)
+
+    assert _evict(tmp_path, limit=10) >= 5 * SIZE
+
+    assert sizes == [2, 2, 1]
+    assert _blobs(storage) == set()
+
+
+def test_a_removal_that_finds_the_directory_held_leaves_the_rest_to_the_next_pass(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another process that took the lock between two batches keeps it: the pass goes on to the next directory."""
+    for name in "abcde":
+        _fetch(source, tmp_path, name)
+    storage = _storage(tmp_path)
+    for blob in _blobs(storage):
+        _age(storage / blob, HOUR)
+    monkeypatch.setattr(cache_eviction, "REMOVAL_BATCH", 2)
+    calls: list[int] = []
+    real = cache_eviction._remove_batch  # noqa: SLF001
+
+    def second_is_held(directory: Path, group: list[object]) -> int | None:
+        calls.append(len(group))
+        return real(directory, group) if len(calls) == 1 else None  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(cache_eviction, "_remove_batch", second_is_held)
+
+    assert 2 * SIZE <= _evict(tmp_path, limit=10) < 3 * SIZE
+    assert calls == [2, 2]
+    assert len(_blobs(storage)) == 3
+
+
+def test_the_note_of_a_listing_that_was_not_kept_does_not_wait_for_the_lock_of_the_cache_directories() -> None:
+    """It is made on the thread of fsspec's event loop, where a wait stops every download of the process."""
+    done = threading.Event()
+
+    def note() -> None:
+        network._note_listing_not_stored(Path("/nowhere"), sqlite3.OperationalError("database or disk is full"))  # noqa: SLF001
+        done.set()
+
+    with network._cache_dir_lock:  # noqa: SLF001
+        thread = threading.Thread(target=note, daemon=True)
+        thread.start()
+        assert done.wait(5)
+    thread.join(5)
+
+
+def test_a_retry_of_the_store_makes_no_pass_and_no_stand_in_directory(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It runs on the event loop of fsspec: one open, and what it meets is a minute without listings."""
+    for name in "abc":
+        _fetch(source, tmp_path, name)
+    limits.register(tmp_path, cache_max_bytes=150_000)
+    monkeypatch.setattr(network, "ListingStore", _full())
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path)
+    assert cache._store is None  # noqa: SLF001
+    passes: list[Path] = []
+    monkeypatch.setattr(cache_eviction, "evict_when_asked", lambda root, _limit: passes.append(root))
+    monkeypatch.setattr(network, "ListingStore", _full("database is locked"))
+    cache._retry_open_at = 0.0  # noqa: SLF001
+
+    assert cache.get("http://example.invalid/a/") is None
+
+    assert passes == []
+    assert network._cache_dir_fallbacks == {}  # noqa: SLF001
+    assert cache._retry_open_at > time.monotonic()  # noqa: SLF001
+
+
+def test_a_directory_that_exists_and_takes_no_file_is_not_emptied_again_for_every_download(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No inodes or quota left: the directory is used, and the pass is asked for once a minute, not by each thread."""
+    limits.register(tmp_path, cache_max_bytes=10**9)
+    _refuse_the_directory(monkeypatch, times=100)
+    passes: list[Path] = []
+    monkeypatch.setattr(cache_eviction, "evict_when_asked", lambda root, _limit: passes.append(root))
+
+    for index in range(5):
+        # a new filesystem for each, as a new thread has
+        NetworkFilesystemManager._get_filesystems().clear()  # noqa: SLF001
+        assert download_file(_url(source, f"e{index}"), tmp_path, TTL, attempts=1).status == 200
+
+    assert len(passes) == 1

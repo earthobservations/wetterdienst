@@ -1052,3 +1052,34 @@ def test_a_download_that_failed_for_want_of_room_says_cache_full_where_the_probe
     finally:
         network._cache_dirs_full_until.clear()  # noqa: SLF001
         network._cache_dirs_unwritable_until.clear()  # noqa: SLF001
+
+
+@pytest.mark.usefixtures("_no_probe_kept")
+def test_a_flush_that_takes_long_does_not_hold_the_check_that_asked_for_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The health check of the image gives up after 3 s: it gets the last answer, and the probe's own is kept."""
+    from wetterdienst.ui import readiness  # noqa: PLC0415
+
+    release = threading.Event()
+    started = threading.Event()
+
+    def slow(_directory: object) -> bool:
+        started.set()
+        release.wait(10)
+        return True
+
+    monkeypatch.setattr(readiness, "_write_probe", slow)
+    monkeypatch.setattr(readiness, "PROBE_WAIT_SECONDS", 0.05)
+    directory = tmp_path
+
+    assert readiness.cache_is_full(directory) is False  # not known yet: not full
+    assert started.wait(5)
+    release.set()
+    deadline = threading.Event()
+    for _ in range(100):
+        with readiness._probe_lock:  # noqa: SLF001
+            if not readiness._probing:  # noqa: SLF001
+                break
+        deadline.wait(0.05)
+    assert readiness.cache_is_full(directory) is True

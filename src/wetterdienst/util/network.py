@@ -1159,13 +1159,17 @@ class FileDirCache(MutableMapping):
         self._store = ListingStore(location / STORE_FILENAME)
         self.cache_location = location
 
-    def _open_the_store(self) -> None:
+    def _open_the_store(self, *, retry: bool = False) -> None:
         """Open the database: where the cache is, in a stand-in where that is unusable, in none where it is full.
 
         A volume that has no room is not a directory that cannot be used (GH-4904): the process does not move to a
         temporary directory for good, which would hide the full disk from the pass that the limit makes. The files the
         limit lets go are removed first and the open asked again; where it still fails there are no listings, which
         every request does without, and the open is tried again after `_CACHE_UNWRITABLE_SECONDS` (`_the_store`).
+
+        A retry is made on the thread of the event loop of fsspec, where every download of the process waits: it makes
+        one open and no pass, and what it meets is raised for `_the_store` to ask again a minute later, with no
+        stand-in directory (the first open has had the choice of one).
         """
         root = self._cache_root
         if root is None:
@@ -1174,6 +1178,8 @@ class FileDirCache(MutableMapping):
         try:
             self._open_store_in(_effective_cache_dir(root))
         except _CACHE_DIR_ERRORS as error:
+            if retry:
+                raise
             if not _is_no_room(error, _effective_cache_dir(root)):
                 self._open_store_in(_fallback_cache_dir(root, error))
                 return
@@ -1193,9 +1199,9 @@ class FileDirCache(MutableMapping):
         """Give the database, opened again where it was dropped for want of room and the time to ask again is over."""
         if self._store is None and self._retry_open_at is not None and time.monotonic() >= self._retry_open_at:
             try:
-                self._open_the_store()
+                self._open_the_store(retry=True)
             except _CACHE_DIR_ERRORS as error:
-                # the stand-in directory that cannot be made either: asked again in a minute, as above
+                # still no room, a lock that stays: asked again in a minute
                 self._retry_open_at = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
                 _note_listing_not_stored(self._cache_root, error)
         return self._store
@@ -2277,6 +2283,12 @@ def _warn_damaged_metadata(fn: str, error: Exception) -> None:
 
 #: The listings stores whose write failed and have been told about, and when (`time.monotonic()`)
 _listing_not_stored_told: dict[str, float] = {}
+#: The lock of that table, and no other: it is taken on the thread of the event loop of fsspec, where `_cache_dir_lock`
+#: (which a thread holds for the seconds it waits on another process) would stop every download of the process
+_listing_told_lock = threading.Lock()
+#: When the directory of a cache was last emptied by a pass for want of room, so that a thread after another does not
+#: scan the whole cache again (`register`)
+_full_pass_asked_until: dict[Path, float] = {}
 
 
 def _note_listing_not_stored(location: Path | None, error: Exception) -> None:
@@ -2287,7 +2299,7 @@ def _note_listing_not_stored(location: Path | None, error: Exception) -> None:
     (`_note_cache_unwritable`). Said again after `_TELL_AGAIN_SECONDS`, at debug in between.
     """
     key = str(location)
-    with _cache_dir_lock:
+    with _listing_told_lock:
         told = _listing_not_stored_told.get(key)
         first = told is None or time.monotonic() - told >= _TELL_AGAIN_SECONDS
         if first:
@@ -3054,12 +3066,13 @@ class NetworkFilesystemManager:
                         # process that starts on a full disk gets its room back; a directory that is there is then
                         # used (its reads work and its writes are answered as they fail, `_note_cache_unwritable`),
                         # and one that cannot be made is read without, for this request, and asked again by the next
-                        asked_lately = time.monotonic() < _cache_dirs_unwritable_until.get(real_cache_dir, 0.0)
+                        asked_lately = time.monotonic() < _full_pass_asked_until.get(real_cache_dir, 0.0)
                         if asked_lately and not real_cache_dir.is_dir():
                             # a directory that cannot be made was found so within the minute: not asked again and
                             # again for every download, which each would scan the whole cache
                             return fs
-                        if limit := cache_limit(cache_dir):
+                        if (limit := cache_limit(cache_dir)) and not asked_lately:
+                            _full_pass_asked_until[real_cache_dir] = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
                             cache_eviction.evict_when_asked(real_cache_dir.parent, limit)
                         if not real_cache_dir.is_dir():
                             with contextlib.suppress(OSError):

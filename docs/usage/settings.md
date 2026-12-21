@@ -170,7 +170,8 @@ open cannot be removed, it is left). A reader that finds a file gone the moment 
 so that it is no 404 (that download can fail as any other can).
 
 There is no background thread: the download that finds a pass due makes it, which costs it 0.1 second to look at a cache of
-10,000 files, and 0.3 second to remove a tenth of them. A pass is due when a process asks for the cache directory for the first time (so a limit that
+10,000 files, and 0.3 second to remove a tenth of them; the other downloads wait for the removal of 500 files at a time
+at the most. A pass is due when a process asks for the cache directory for the first time (so a limit that
 was lowered takes effect at the next start), after it has downloaded a tenth of the limit since the last pass, and every
 hour, and when a write failed for want of room. So the cache can pass its limit by about a tenth of it, what other
 processes add in the meantime, and what was used within 5 minutes or sat in a directory another process held at the
