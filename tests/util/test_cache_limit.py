@@ -984,9 +984,9 @@ def test_a_removal_lets_go_of_the_lock_of_the_directory_between_batches(
     sizes: list[int] = []
     real = cache_eviction._remove_batch  # noqa: SLF001
 
-    def counting(directory: Path, group: list[object]) -> int | None:
+    def counting(directory: Path, group: list[object], **kwargs: float) -> int | None:
         sizes.append(len(group))
-        return real(directory, group)  # ty: ignore[invalid-argument-type]
+        return real(directory, group, **kwargs)  # ty: ignore[invalid-argument-type]
 
     monkeypatch.setattr(cache_eviction, "_remove_batch", counting)
 
@@ -1009,9 +1009,9 @@ def test_a_removal_that_finds_the_directory_held_leaves_the_rest_to_the_next_pas
     calls: list[int] = []
     real = cache_eviction._remove_batch  # noqa: SLF001
 
-    def second_is_held(directory: Path, group: list[object]) -> int | None:
+    def second_is_held(directory: Path, group: list[object], **kwargs: float) -> int | None:
         calls.append(len(group))
-        return real(directory, group) if len(calls) == 1 else None  # ty: ignore[invalid-argument-type]
+        return real(directory, group, **kwargs) if len(calls) == 1 else None  # ty: ignore[invalid-argument-type]
 
     monkeypatch.setattr(cache_eviction, "_remove_batch", second_is_held)
 
@@ -1072,3 +1072,28 @@ def test_a_directory_that_exists_and_takes_no_file_is_not_emptied_again_for_ever
         assert download_file(_url(source, f"e{index}"), tmp_path, TTL, attempts=1).status == 200
 
     assert len(passes) == 1
+
+
+def test_the_pass_a_full_directory_asks_for_is_made_without_the_lock_of_the_cache_directories(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lock is reentrant: a pass made under it would keep every other thread out for all its batches."""
+    limits.register(tmp_path, cache_max_bytes=10**9)
+    _refuse_the_directory(monkeypatch, times=100)
+    got: list[bool] = []
+
+    def pass_in_which_another_thread_wants_the_lock(_root: Path, _limit: int) -> None:
+        def other() -> None:
+            got.append(network._cache_dir_lock.acquire(timeout=5))  # noqa: SLF001
+            if got[-1]:
+                network._cache_dir_lock.release()  # noqa: SLF001
+
+        thread = threading.Thread(target=other, daemon=True)
+        thread.start()
+        thread.join(10)
+
+    monkeypatch.setattr(cache_eviction, "evict_when_asked", pass_in_which_another_thread_wants_the_lock)
+
+    assert download_file(_url(source, "a"), tmp_path, TTL, attempts=1).status == 200
+
+    assert got == [True]

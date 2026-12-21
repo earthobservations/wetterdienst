@@ -2879,6 +2879,25 @@ def _check_cache_dir_writable(cache_path: Path) -> None:
         pass
 
 
+def _take_the_room_the_limit_gives(cache_dir: Path, real_cache_dir: Path) -> None:
+    """Make the room the limit gives where the directory of a cache cannot be written to for want of it (GH-4904).
+
+    This is how a process that starts on a full disk gets its room back. It is made before and outside the lock of the
+    cache directories, as a pass of a cache far over its limit takes seconds, which the lock would hold for every other
+    thread (the lock of one directory is let go between the batches, and this one, an `RLock`, would not be). The pass
+    is asked once a minute for a directory, not by each thread that finds it full.
+    """
+    if not (limit := cache_limit(cache_dir)):
+        return
+    try:
+        _check_cache_dir_writable(real_cache_dir)
+    except _CACHE_DIR_ERRORS as error:
+        if not _volume_is_full(error) or time.monotonic() < _full_pass_asked_until.get(real_cache_dir, 0.0):
+            return
+        _full_pass_asked_until[real_cache_dir] = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
+        cache_eviction.evict_when_asked(real_cache_dir.parent, limit)
+
+
 class NetworkFilesystemManager:
     """Manage multiple FSSPEC instances keyed by cache expiration time.
 
@@ -3056,24 +3075,21 @@ class NetworkFilesystemManager:
             # metadata file, and the sweep and the reclaim below delete metadata files. On POSIX an
             # unlink leaves an open handle readable and this was invisible; on Windows the builder
             # gets `PermissionError` from fsspec's `CacheMetadata._load`
+            _take_the_room_the_limit_gives(cache_dir, real_cache_dir)
             with _cache_dir_lock:
                 try:
                     _check_cache_dir_writable(real_cache_dir)
                 except _CACHE_DIR_ERRORS as error:
                     if _volume_is_full(error):
                         # a volume that has no room is no directory that cannot be used: the process does not move to
-                        # a temporary one for good (GH-4904). What the limit says can go goes first, which is how a
-                        # process that starts on a full disk gets its room back; a directory that is there is then
-                        # used (its reads work and its writes are answered as they fail, `_note_cache_unwritable`),
-                        # and one that cannot be made is read without, for this request, and asked again by the next
-                        asked_lately = time.monotonic() < _full_pass_asked_until.get(real_cache_dir, 0.0)
+                        # a temporary one for good (GH-4904). A directory that is there is used (its reads work and
+                        # its writes are answered as they fail, `_note_cache_unwritable`), and one that cannot be
+                        # made is read without, for this request, and asked again by the next
+                        asked_lately = time.monotonic() < _cache_dirs_unwritable_until.get(real_cache_dir, 0.0)
                         if asked_lately and not real_cache_dir.is_dir():
                             # a directory that cannot be made was found so within the minute: not asked again and
-                            # again for every download, which each would scan the whole cache
+                            # again for every download
                             return fs
-                        if (limit := cache_limit(cache_dir)) and not asked_lately:
-                            _full_pass_asked_until[real_cache_dir] = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
-                            cache_eviction.evict_when_asked(real_cache_dir.parent, limit)
                         if not real_cache_dir.is_dir():
                             with contextlib.suppress(OSError):
                                 make_private_dir(real_cache_dir)

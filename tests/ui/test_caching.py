@@ -1083,3 +1083,29 @@ def test_a_flush_that_takes_long_does_not_hold_the_check_that_asked_for_it(
                 break
         deadline.wait(0.05)
     assert readiness.cache_is_full(directory) is True
+
+
+@pytest.mark.usefixtures("_no_probe_kept")
+def test_a_probe_that_could_not_be_started_is_made_by_the_next_check(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """No thread to be had once (a pid limit) must not turn the probe off for the life of the process."""
+    from wetterdienst.ui import readiness  # noqa: PLC0415
+
+    real_start = threading.Thread.start
+    refused: list[int] = []
+
+    def start(self: threading.Thread) -> None:
+        if self.name == "ready-probe" and not refused:
+            refused.append(1)
+            message = "can't start new thread"
+            raise RuntimeError(message)
+        real_start(self)
+
+    monkeypatch.setattr(threading.Thread, "start", start)
+    monkeypatch.setattr(readiness, "_write_probe", lambda _directory: True)
+
+    with pytest.raises(RuntimeError):
+        readiness.cache_is_full(tmp_path)
+
+    assert readiness.cache_is_full(tmp_path) is True

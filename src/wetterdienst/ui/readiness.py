@@ -203,7 +203,13 @@ def cache_is_full(directory: Path, *, now: float | None = None) -> bool:
     # the probe is a thread of its own, and the check that asks for it waits for it a second at the most: a flush that
     # takes longer is no reason to fail the health check of a server that works, and its answer is kept when it comes
     probe = threading.Thread(target=_probe_and_keep, args=(directory, now, kept), daemon=True, name="ready-probe")
-    probe.start()
+    try:
+        probe.start()
+    except RuntimeError:
+        # no thread to be had: the probe is not running, and the next check makes it
+        with _probe_lock:
+            _probing = False
+        raise
     probe.join(PROBE_WAIT_SECONDS)
     with _probe_lock:
         done = _probed is not None and _probed[0] == directory and _probed[1] == now

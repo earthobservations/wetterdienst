@@ -20,15 +20,15 @@ between its check and its open is fetched again, once (`_LockedWholeFileCacheFil
 
 **When.** There is no thread: a pass is made by the request that finds it due, in `NetworkFilesystemManager.get`, so it
 is a cost of that request (0.08 s to look at 10,000 files, 0.3 s to remove a tenth of them, measured on a laptop), and
-of the others for no more than the removal of `REMOVAL_BATCH` files at a time, as the lock of the directory is let go
-between the batches. It is due the first time a process asks for the directory (a limit that was lowered), after the
-bytes this process has fetched since the last pass reach a tenth of the limit (at least `MIN_GROWTH_BYTES`, and at most
-one pass in `MIN_PASS_SECONDS`), where a write failed for want of room (`pass_wanted`), when a cache directory has no
-room for the filesystem of a process that starts on a full disk (`evict_when_asked`), and an hour after the last pass.
-So the cache overshoots its limit by no more than a tenth of it, what the other processes sharing the directory add in
-that time, and what was young or in a directory another process held at the last pass: that stays, if less than a tenth
-of the limit is fetched meanwhile, until the pass of the hour. A pass takes no lock but for the directory it removes
-from, one at a time and only tried (`wait=0`): a directory another process holds is left to the next pass.
+of the others for the removal of `REMOVAL_BATCH` files at a time, as the lock of the directory is let go, and a pause
+made, between the batches. It is due the first time a process asks for the directory (a limit that was lowered), after
+the bytes this process has fetched since the last pass reach a tenth of the limit (at least `MIN_GROWTH_BYTES`, and at
+most one pass in `MIN_PASS_SECONDS`), where a write failed for want of room (`pass_wanted`), when a cache directory has
+no room for the filesystem of a process that starts on a full disk (`evict_when_asked`), and an hour after the last
+pass. So the cache overshoots its limit by no more than a tenth of it, what the other processes sharing the directory
+add in that time, and what was young or in a directory another process held at the last pass: that stays, if less than a
+tenth of the limit is fetched meanwhile, until the pass of the hour. A pass takes no lock but for the directory it
+removes from, one at a time and only tried (`wait=0`): a directory another process holds is left to the next pass.
 
 **A file larger than the limit** is kept while it is young, so that the request that fetched it can read it again, and
 goes with the next pass after that: the cache then holds nothing of it, and each use fetches it again. That is a
@@ -72,6 +72,9 @@ LEFTOVER_SECONDS = 3600.0
 #: How many blobs one hold of a directory's lock removes: 10,000 files took 2 s in one hold, which is what every other
 #: download that wants the lock waits for. The metadata file is rewritten once for each batch
 REMOVAL_BATCH = 500
+
+#: How long a pass waits, with no lock held, between two batches: more than a process that polls for the lock pauses
+PAUSE_BETWEEN_BATCHES_SECONDS = 0.02
 
 #: How often the limit that a file is larger than is said (seconds)
 _TELL_AGAIN_SECONDS = 3600.0
@@ -329,15 +332,18 @@ def _remove(directory: Path, group: list[_Blob]) -> int:
     """
     freed = 0
     for start in range(0, len(group), REMOVAL_BATCH):
-        batch = group[start : start + REMOVAL_BATCH]
-        removed = _remove_batch(directory, batch)
+        if start:
+            # a process that waits for the lock file polls every few milliseconds and would miss it if it were let go
+            # and taken again at once: it gets the pause, and this pass, which was started, a second to get it back
+            time.sleep(PAUSE_BETWEEN_BATCHES_SECONDS)
+        removed = _remove_batch(directory, group[start : start + REMOVAL_BATCH], wait=1.0 if start else 0)
         if removed is None:
             break
         freed += removed
     return freed
 
 
-def _remove_batch(directory: Path, group: list[_Blob]) -> int | None:
+def _remove_batch(directory: Path, group: list[_Blob], *, wait: float = 0) -> int | None:
     """Remove blobs of one directory, their rows first, under the lock the processes sharing it take turns on.
 
     The lock is only tried: a directory that another process holds is left to the next pass (None). A blob is left that
@@ -348,7 +354,7 @@ def _remove_batch(directory: Path, group: list[_Blob]) -> int | None:
     from wetterdienst.util.network import _locked_across_processes  # noqa: PLC0415
 
     freed = 0
-    with _locked_across_processes(directory, otherwise="its files are left to the next pass", wait=0) as free:
+    with _locked_across_processes(directory, otherwise="its files are left to the next pass", wait=wait) as free:
         if not free:
             return None
         still = _unchanged_and_unused(directory, group)
