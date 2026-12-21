@@ -12,6 +12,6 @@ export function backendDocsProxyHandler() {
     const apiBase = useApiBase()
     // `apiBase` ends in /api; the schema lives at the backend root next to it.
     const target = `${new URL(apiBase).origin}${event.path}`
-    return streamProxy(event, target, { label: `Request for ${event.path}` })
+    return streamProxy(event, target, { label: `Request for ${new URL(target).pathname}` })
   })
 }

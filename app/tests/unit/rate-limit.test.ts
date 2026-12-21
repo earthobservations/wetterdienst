@@ -638,6 +638,18 @@ describe('the cap on the requests of a client under way (GH-4901)', () => {
     expect(statuses).toEqual(Array.from({ length: 6 }).fill(undefined))
   })
 
+  it('gives the place back at once for a response that is already gone when the request is taken', async () => {
+    config.rateLimit.clientIpHeader = ''
+    const answers: unknown[] = []
+    for (let i = 0; i < 6; i++) {
+      const res = Object.assign(new EventEmitter(), { statusCode: 200, destroyed: true, writableEnded: false, setHeader: () => {} })
+      answers.push(middlewareHandler({ method: 'GET', path: '/api/values', context: {}, node: { req: { headers: {}, socket: { remoteAddress: '192.0.2.88' } }, res } }))
+    }
+
+    // more than the cap of two, none refused: a place that was never given back would be
+    expect(answers).toEqual(Array.from({ length: 6 }).fill(undefined))
+  })
+
   it('takes the cap from the config, and falls back to the default for a value that is none', async () => {
     const client = newClient()
     config.rateLimit.inFlight = 'not a number' as unknown as number

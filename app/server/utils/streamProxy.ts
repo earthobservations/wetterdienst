@@ -65,7 +65,7 @@ function readable(reader: ReadableStreamDefaultReader<Uint8Array>, first: Uint8A
  * The request to the backend is aborted when the client's connection closes before the answer is complete, before
  * the headers or during the body: that is no fault of the server and nothing is logged. A backend that cannot be
  * reached, or whose answer breaks off before the first byte of it has been sent to the client, throws a 502 (the
- * caller answers a problem). A backend whose answer breaks off after that ends the client's connection without
+ * `/api` handler answers it as a problem, h3 answers it for the others). A backend whose answer breaks off after that ends the client's connection without
  * the end of the body, so that the transfer visibly broke and a truncated body never reads as a complete one, and
  * is logged.
  *
@@ -187,8 +187,8 @@ export async function streamProxy(event: H3Event, target: string, options: Strea
       if (!clientGone) {
         if (!res.headersSent) {
           // Nothing has reached the client yet (the first part is being written, or the response is no socket, as for a request the
-          // server makes to itself, which never says it has sent anything): it is answered as a backend that could not be reached is,
-          // not with the headers of the answer that did not come
+          // server makes to itself, which never says it has sent anything, and whose first chunk stays in its body): it is answered
+          // as a backend that could not be reached is, not with the headers of the answer that did not come
           for (const name of relayed)
             res.removeHeader(name)
           res.statusMessage = ''

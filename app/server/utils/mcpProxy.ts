@@ -123,6 +123,6 @@ export function mcpProxyHandler() {
       console.error(`Request ${requestId} to ${event.path}: a middleware read the body before the /mcp proxy, which cannot forward it.`)
       return answerInternalError(event, requestId)
     }
-    return streamProxy(event, target, { fetchOptions: { method: event.method, body, headers }, label: `Request ${event.method} ${event.path}` })
+    return streamProxy(event, target, { fetchOptions: { method: event.method, body, headers }, label: `Request ${event.method} ${new URL(target).pathname}` })
   })
 }

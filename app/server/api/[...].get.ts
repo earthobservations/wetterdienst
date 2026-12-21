@@ -95,7 +95,7 @@ export default defineEventHandler(async (event): Promise<unknown> => {
     // already the shape we want, and a non-2xx status and body are forwarded verbatim.
     return await streamProxy(event, url, {
       headers: { 'x-request-id': requestId },
-      label: `Request ${requestId} to the backend for ${path}`,
+      label: `Request ${requestId} to the backend for ${target.pathname}`,
       // the catch below logs the cause, with the request id
       logFailure: false,
       // The answer is looked at before it is streamed: a page of HTML for data becomes the problem, and every other

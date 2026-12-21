@@ -138,6 +138,11 @@ function backend(request: IncomingMessage, response: ServerResponse): void {
     response.write('first;')
     setTimeout(() => response.end('second'), 1200)
   }
+  else if (route === '/headers-only') {
+    // the headers, and then nothing for as long as the client stays: what an idle stream of /mcp is
+    response.writeHead(200, { 'content-type': 'text/event-stream' })
+    response.flushHeaders()
+  }
   else if (route === '/dies-early') {
     // the headers of a good answer, then nothing: the connection is cut before the first byte of the body
     response.writeHead(200, { 'content-type': 'text/csv', 'etag': '"gone"', 'x-wetterdienst-license': 'CC-BY-4.0' })
@@ -370,6 +375,26 @@ describe('a backend that breaks off before the first byte of its answer', () => 
     expect(response.headers.get('etag')).toBeNull()
     expect(response.headers.get('x-wetterdienst-license')).toBeNull()
     expect(await response.json()).toMatchObject({ type: 'urn:wetterdienst:problem:backend-unreachable', status: 502, request_id: 'early-1' })
+    // the /api handler logs its failure itself, and the proxy does not log it a second time
+    expect(vi.mocked(console.error)).toHaveBeenCalledTimes(1)
+  })
+
+  it('is logged by the proxy where the caller does not log it itself: the /mcp proxy with the backend gone', async () => {
+    const closed = createServer()
+    const gone = await listen(closed)
+    await new Promise(resolve => closed.close(resolve))
+    const before = config.apiBase
+    config.apiBase = `${gone}/api`
+    try {
+      const response = await fetch(`${app}/mcp/v1`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+
+      expect(response.status).toBe(502)
+      expect(vi.mocked(console.error)).toHaveBeenCalledTimes(1)
+      expect(String(vi.mocked(console.error).mock.calls[0]![0])).toContain('/mcp/v1')
+    }
+    finally {
+      config.apiBase = before
+    }
   })
 })
 
@@ -394,6 +419,21 @@ describe('a request the server makes to itself', () => {
 })
 
 describe('a client that leaves', () => {
+  it('while the first part of the answer is awaited: the backend is told, quietly (the stream of /mcp that has nothing to say yet)', async () => {
+    const controller = new AbortController()
+    const asked = fetch(`${app}/api/headers-only`, { signal: controller.signal }).catch(() => null)
+    await until(() => seen.asked.has('/api/headers-only'))
+    await sleep(100)
+    controller.abort()
+    await asked
+    await until(() => seen.aborted.has('/api/headers-only'))
+
+    expect(seen.aborted.has('/api/headers-only')).toBe(true)
+    await sleep(100)
+    expect(console.error).not.toHaveBeenCalled()
+    expect(unhandled).toEqual([])
+  })
+
   it('before the headers: the backend is told, and the server has no fault to log', async () => {
     const client = await silentClient('/api/slow-headers')
     await sleep(150)

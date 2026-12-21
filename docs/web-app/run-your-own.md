@@ -160,7 +160,7 @@ separately.
 
 The backend serves a limited number of requests at the same time for everyone (`WD_RESTAPI_MAX_CONCURRENT`, 32 by default), and a
 request that is slow by nature (a hundred stations on a cold cache, a provider that is slow that day) holds one of those places
-for as long as it is under way, a minute or more. A client within its 300 requests could take them all. So the server also caps
+for as long as it is under way, a minute or more. A client within its 300 requests could take them all with slow data requests (the Radar's frame images are not counted below). So the server also caps
 the requests of one client that are under way at once, and answers the one past the cap with the same `429 Too Many Requests`
 and the same problem kind, `urn:wetterdienst:problem:rate-limited`, whose `detail` says that the client has as many requests
 under way as it may, and with `Retry-After: 5`. A request that is refused for it is not counted against the 300. A place is given back when the answer is done, when the backend fails, or when the

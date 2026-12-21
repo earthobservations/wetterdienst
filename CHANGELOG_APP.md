@@ -19,12 +19,13 @@ Types of changes:
 ### Security
 
 - `[Server]` The server caps the requests one client has under way at once at 12
-  (`NUXT_RATE_LIMIT_IN_FLIGHT`), so that a client cannot fill the backend's 32 places with slow
+  (`NUXT_RATE_LIMIT_IN_FLIGHT`), so that a client cannot fill the backend's 32 places with slow data
   requests: the next one is answered with the 429 `urn:wetterdienst:problem:rate-limited` of the
-  rate limit, whose `detail` says so, and `Retry-After: 5`. The app's own pages ask for at most 5 at
-  once (two tabs opened together 10, three 12). The radar's frame images, the search, the catalogue
-  routes and `GET /mcp` are not counted. A request the client abandoned keeps its place in the
-  backend until the backend has finished it (GH-4901, GH-4936)
+  rate limit, whose `detail` says so, and `Retry-After: 5`, which the pages wait for before their
+  one more try. A refused request does not count against the window's 300. The app's own pages ask
+  for at most 5 at once when they load (two tabs opened together 10, three 12). The radar's frame
+  images, the search, the catalogue routes and `GET /mcp` are not counted. A request the client
+  abandoned keeps its place in the backend until the backend has finished it (GH-4901, GH-4936)
 
 ### Fixed
 
@@ -33,7 +34,7 @@ Types of changes:
   clients that asked for a 90 MB `values` and did not read it took the server from 101 MB to 452 MB;
   now it stays under 120 MB, and a client whose socket takes nothing for five minutes is let go.
   Status, headers and streams are as they were; a backend that fails before the first byte is a 502
-  problem, after it a broken connection (GH-4900)
+  (on `/api` the `backend-unreachable` problem), after it a broken connection (GH-4900)
 
 ## [0.65.0] - 2026-12-21
 
