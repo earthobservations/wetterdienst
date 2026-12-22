@@ -291,18 +291,17 @@ def _random_entries(seed: int) -> tuple[list[dict[str, Any]], list[dict[str, Any
         "unit_symbol": rnd.choice(["°C", text()]),
         "aggregation": rnd.choice([None, "mean", text()]),
     }
-    entries = []
-    for index in range(rnd.randint(0, 7)):
-        entries.append(
-            {
-                "name": text() if rnd.random() < 0.5 else f"p{index}",
-                "unit_type": shared["unit_type"] if rnd.random() < 0.6 else text(),
-                "unit": shared["unit"] if rnd.random() < 0.6 else text(),
-                "unit_symbol": shared["unit_symbol"] if rnd.random() < 0.6 else text(),
-                "description": text(),
-                "aggregation": shared["aggregation"] if rnd.random() < 0.6 else rnd.choice([None, text()]),
-            }
-        )
+    entries = [
+        {
+            "name": text() if rnd.random() < 0.5 else f"p{index}",
+            "unit_type": shared["unit_type"] if rnd.random() < 0.6 else text(),
+            "unit": shared["unit"] if rnd.random() < 0.6 else text(),
+            "unit_symbol": shared["unit_symbol"] if rnd.random() < 0.6 else text(),
+            "description": text(),
+            "aggregation": shared["aggregation"] if rnd.random() < 0.6 else rnd.choice([None, text()]),
+        }
+        for index in range(rnd.randint(0, 7))
+    ]
     warnings = [
         {"code": text(), "message": text() or "x", **({"parameter": text()} if rnd.random() < 0.3 else {})}
         for _ in range(rnd.randint(0, 3))

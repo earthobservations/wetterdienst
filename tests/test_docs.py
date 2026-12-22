@@ -855,12 +855,12 @@ def test_docs_descriptions_do_not_misstate_a_parameter_count() -> None:
     # count-bearing descriptions being checked at all
     for provider, network, resolution, _ in _resolution_pages()[0]:
         for dataset in resolution:
-            for count in re.findall(r"(\d+) parameters", dataset.description or ""):
-                if int(count) != len(dataset.parameters):
-                    wrong.append(
-                        f"{provider}/{network}/{resolution.name}/{dataset.name}: the description says "
-                        f"{count} parameters, the dataset declares {len(dataset.parameters)}",
-                    )
+            wrong.extend(
+                f"{provider}/{network}/{resolution.name}/{dataset.name}: the description says "
+                f"{count} parameters, the dataset declares {len(dataset.parameters)}"
+                for count in re.findall(r"(\d+) parameters", dataset.description or "")
+                if int(count) != len(dataset.parameters)
+            )
     assert not wrong, "\n".join(_capped(wrong, 20, "the report"))
 
 
@@ -1400,8 +1400,7 @@ def test_time_reference_has_a_row_for_every_resolution() -> None:
                 f"{provider}/{network}/{resolution.name} has no row for the dataset {name!r}"
                 for name in sorted(names - shown)
             )
-    for key in sorted(declared - set(documented)):
-        errors.append(f"{'/'.join(key)} has no row")
+    errors.extend(f"{'/'.join(key)} has no row" for key in sorted(declared - set(documented)))
     errors.extend(f"{'/'.join(key)} has a row but is not declared" for key in sorted(set(documented) - declared))
     assert not errors, "\n".join(_capped(errors, 40, "the report"))
 

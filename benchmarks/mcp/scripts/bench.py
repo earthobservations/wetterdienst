@@ -1448,10 +1448,11 @@ def compare_with_status(  # noqa: C901
     whatever the verdict.
     """
     meta_p, meta_c = previous["meta"], current["meta"]
-    out = []
-    for key in ("models", "server", "server_version", "reference_version", "claude_version", "cases_file"):
-        if meta_p.get(key) != meta_c.get(key):
-            out.append(f"differs: {key}: {meta_p.get(key)!r} -> {meta_c.get(key)!r}")
+    out = [
+        f"differs: {key}: {meta_p.get(key)!r} -> {meta_c.get(key)!r}"
+        for key in ("models", "server", "server_version", "reference_version", "claude_version", "cases_file")
+        if meta_p.get(key) != meta_c.get(key)
+    ]
     reasons = []
     for key, what in (
         ("logic", "the logic version of bench.py"),
@@ -2639,9 +2640,11 @@ def _check_record(record: dict[str, Any], meta: dict[str, Any]) -> list[str]:  #
         problems.append(f"it lacks {missing}")
     if record.get("needs_judging"):
         problems.append("it still needs judging: judge it first")
-    for key in ("passed", "facts_ok", "is_answer"):
-        if key in record and not isinstance(record[key], bool):
-            problems.append(f"{key} is {record[key]!r}, not a boolean")
+    problems.extend(
+        f"{key} is {record[key]!r}, not a boolean"
+        for key in ("passed", "facts_ok", "is_answer")
+        if key in record and not isinstance(record[key], bool)
+    )
     if "invalid" in record and not isinstance(record["invalid"], bool):
         problems.append(f"invalid is {record['invalid']!r}, not a boolean")
     if "repeat" in record and not (_is_int(record["repeat"]) and record["repeat"] >= 1):

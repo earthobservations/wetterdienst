@@ -460,9 +460,11 @@ def _check_code(where: str, match: dict[str, Any]) -> list[str]:
         f"{where}: no provider {p!r} (the registry has {sorted(registry)})" for p in providers if p not in registry
     )
     known = [p for p in providers if p in registry]
-    for network in networks:
-        if known and not any(network in registry[p] for p in known):
-            found.append(f"{where}: none of {known} has the network {network!r}")
+    found.extend(
+        f"{where}: none of {known} has the network {network!r}"
+        for network in networks
+        if known and not any(network in registry[p] for p in known)
+    )
     if found:
         return found
     pairs = [(p, n) for p in known for n in networks if n in registry[p] and (p, n) not in Wetterdienst.standalone]
@@ -555,9 +557,11 @@ def _check_fact(cid: str, fact: dict[str, Any]) -> list[str]:  # noqa: C901
         isinstance(fact["answer_matches_any_of"], list) and fact["answer_matches_any_of"]
     ):
         found.append(f"{fid} has an empty answer_matches_any_of")
-    for name in ("tolerance", "margin"):
-        if name in fact and not (_is_number(fact[name]) and fact[name] >= 0):
-            found.append(f"{fid} has {name} {fact[name]!r}, not a number from 0")
+    found.extend(
+        f"{fid} has {name} {fact[name]!r}, not a number from 0"
+        for name in ("tolerance", "margin")
+        if name in fact and not (_is_number(fact[name]) and fact[name] >= 0)
+    )
     if "sanity" in fact:
         sanity = fact["sanity"]
         if not (
