@@ -218,8 +218,10 @@ def test_a_week_of_one_parameter_of_a_long_record_reads_the_record_it_is_in() ->
 
 def test_the_recent_release_is_read_for_a_window_that_only_it_holds() -> None:
     """A week of this year reads the `recent` archive, which holds about 500 days: the span of the estimate."""
+    # the period is named: which one a window of fixed dates reaches changes with the clock
     request = DwdObservationRequest(
         parameters="daily/climate_summary/temperature_air_mean_2m",
+        periods="recent",
         start=dt.datetime(2026, 12, 1, tzinfo=_UTC),
         end=dt.datetime(2026, 12, 7, tzinfo=_UTC),
     )
@@ -364,9 +366,70 @@ def test_a_request_that_reads_a_small_file_is_not_counted_and_a_long_record_is()
 
     recent = DwdObservationRequest(
         parameters="daily/climate_summary/temperature_air_mean_2m",
+        periods="recent",
         start=dt.datetime(2026, 12, 1, tzinfo=_UTC),
         end=dt.datetime(2026, 12, 7, tzinfo=_UTC),
     )
     assert reserved(_stations_of(recent, 1, **_RECORD)) == 0
     assert reserved(_week_of("daily/climate_summary/temperature_air_mean_2m", 2000)) > 0
     assert Period.HISTORICAL in _week_of("daily/climate_summary", 2000).request.periods
+
+
+@pytest.mark.parametrize(
+    "parameters",
+    ["1_minute/precipitation/precipitation_amount", "5_minutes/precipitation/precipitation_amount"],
+)
+def test_a_window_over_historical_and_recent_reads_the_recent_archive_too(parameters: str) -> None:
+    """The cut `historical` archives of the window, and the whole `recent` one beside them."""
+    window = {"start": dt.datetime(2025, 10, 1, tzinfo=_UTC), "end": dt.datetime(2025, 10, 7, tzinfo=_UTC)}
+
+    def read(periods: str | list[str]) -> int:
+        request = DwdObservationRequest(parameters=parameters, periods=periods, **window)
+        return estimate_largest_station_rows_read(_stations_of(request, 1, **_RECORD))
+
+    assert read(["historical", "recent"]) >= read("historical") + read("recent") - 1
+    assert read("recent") > 50 * read("historical")
+
+
+@pytest.mark.parametrize(
+    "parameters", ["10_minutes/temperature_air/temperature_air_2m", "1_minute/precipitation/precipitation_amount"]
+)
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [((1, 1, 1), (2026, 1, 1)), ((2020, 1, 1), (9998, 12, 31)), ((1, 1, 1), (1, 12, 31))],
+)
+def test_a_window_of_any_year_is_estimated(parameters: str, start: tuple, end: tuple) -> None:
+    """The bounds of the archives are those of the window within the record: no year overflows."""
+    request = DwdObservationRequest(
+        parameters=parameters,
+        periods="historical",
+        start=dt.datetime(*start, tzinfo=_UTC),
+        end=dt.datetime(*end, tzinfo=_UTC),
+    )
+
+    assert estimate_largest_station_rows_read(_stations_of(request, 1, **_RECORD)) >= 0
+
+
+def test_an_urban_dataset_of_10_minutes_is_one_archive_of_the_whole_record() -> None:
+    """DWD does not cut `climate_urban` by decade."""
+    parameters = "10_minutes/urban_temperature_air"
+
+    read = estimate_largest_station_rows_read(_week_of(parameters, 2019))
+
+    dataset = DwdObservationRequest(parameters=parameters).parameters[0].dataset
+    assert read == _cells(len(dataset.parameters), _RECORD["start"], _RECORD["end"], dataset.resolution.value)
+
+
+def test_a_dataset_without_a_requested_period_is_read_from_its_newest_release(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A window that only `now` holds reads `recent` of a daily dataset, not its whole record (GH-4976)."""
+    request = DwdObservationRequest(
+        parameters=["daily/climate_summary/temperature_air_mean_2m"],
+        start=dt.datetime(2000, 1, 1, tzinfo=_UTC),
+        end=dt.datetime(2000, 1, 7, tzinfo=_UTC),
+    )
+    monkeypatch.setattr(request, "periods", {Period.NOW})
+    dataset = request.parameters[0].dataset
+
+    assert estimate_largest_station_rows_read(_stations_of(request, 1, **_RECORD)) == _cells(
+        len(dataset.parameters), _RECORD["end"] - dt.timedelta(days=731), _RECORD["end"], dataset.resolution.value
+    )

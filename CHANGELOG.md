@@ -84,7 +84,8 @@ Types of changes:
   reads, not only the rows it returns: a week of one parameter of a long record parses the whole
   archive of its station (20 such requests for 10 minute data at once took 4.9 GB). Requests with
   large files now wait their turn, or are a 503 `server-busy` with `Retry-After` where too many
-  wait. The row limit is unchanged, so none is refused for what it reads (GH-4946)
+  wait. A current window of the 1 or 5 minute data reads years of readings and is served alone.
+  The row limit is unchanged, so none is refused for what it reads (GH-4946)
 - `dwd/observation`: a request for several datasets reads each one the periods it reads asked alone.
   For a window wholly after the local midnight of today (`now` alone), a dataset without a `now`
   release (`daily/climate_summary`) in a request with 10-minute data listed no stations and read

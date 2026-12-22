@@ -678,6 +678,14 @@ class TimeseriesRequest:
         """
         return None
 
+    def _periods_of(self, dataset: DatasetModel) -> set[Period]:
+        """Give the periods the request reads for one dataset, for a provider that selects by period.
+
+        The ones of the request it publishes, else all it publishes. A provider that falls back otherwise overrides it.
+        """
+        published = set(dataset.periods)
+        return published & cast("set[Period]", self.periods) or published
+
     def _periods_read(self) -> set[Period]:
         """Give the periods the request reads, which the response says it read.
 

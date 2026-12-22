@@ -2359,8 +2359,11 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   returns and what its files hold, a cell of a file (a reading of a parameter of the dataset, the flags with it) counting
   0.12 of a row (77 to 100 bytes a cell, measured for `daily/kl`, `10_minutes/temperature_air` and
   `hourly/temperature_air`), and the threshold of 10,000 is on that larger number. The files are those of the station
-  from where the periods read begin (the last two years for `recent`, the record for `historical`); for the 1 and 5
-  minute data, which DWD cuts by month, and the 10 minute data, cut by decade, the archives that overlap the window. A
+  from where the periods read begin (for `recent` the last two years, six for annual data and eight for the 1 and 5
+  minute data; the whole record for `historical` and for the solar and hourly urban data); for the 1 and 5 minute data,
+  which DWD cuts by month, and the 10 minute data, cut by decade (the urban datasets are not cut), the `historical`
+  archives that overlap the window, and the `recent` one beside them where both are read. So a current window of the 1
+  or 5 minute data is more than the whole default budget, and such a request is served alone. A
   week of the 10 minute data of 2005 holds its decade (about 0.25 GB): twenty of them at once took 4.9 GB over an idle
   server before and 0.3 GB now, with 13 served and the rest a 503 `server-busy` that asks to be retried. The limit of the
   rows (`WD_RESTAPI_MAX_ROWS`) stays on the rows returned: no request is refused for what it reads. Other

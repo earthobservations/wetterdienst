@@ -495,14 +495,7 @@ def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tup
         if narrowed is not None:
             starts.append(narrowed)
         station_id = row["station_id"]
-        read_rows = _rows_read_of(
-            request,
-            dataset,
-            requested_periods and read_periods,
-            (record_start, record_end),
-            (window_start, window_end),
-            now=now,
-        )
+        read_rows = _rows_read_of(request, dataset, (record_start, record_end), (window_start, window_end), now=now)
         if read_rows:
             read[station_id] = read.get(station_id, 0) + read_rows
         if not starts:
@@ -546,7 +539,6 @@ def _span_returned(
 def _rows_read_of(
     request: TimeseriesRequest,
     dataset: DatasetModel,
-    periods: set[Period],
     record: tuple[dt.datetime | None, dt.datetime | None],
     window: tuple[dt.datetime | None, dt.datetime | None],
     *,
@@ -554,15 +546,22 @@ def _rows_read_of(
 ) -> int:
     """Estimate, in rows of the budget, what the files of a station and dataset hold while they are parsed, 0 if none.
 
-    A provider that reads whole files (`_reads_whole_files`) parses the files of the periods read whatever the window:
-    the record of the station, from where the release of the periods begins (`_start_of_periods_read`; for a station
-    whose record is not published, from the start its dataset assumes, as the rows returned count it) to its end.
-    Where `historical` is read and the provider cuts it into files (`_historical_files_of`), only the files that overlap
-    the window. A cell of a file weighs `READ_CELL_WEIGHT`, the cells being the readings times the parameters of the
-    dataset (the files hold all of them, whichever were asked for).
+    A provider that reads whole files (`_reads_whole_files`) parses the files of the periods it reads for the dataset
+    (`_periods_of`) whatever the window: the record of the station, from where the release of the periods begins
+    (`_start_of_periods_read`; for a station whose record is not published, from the start its dataset assumes, as the
+    rows returned count it) to its end. Where `historical` is read and the provider cuts it into files
+    (`_historical_files_of`), only those that overlap the window, and the files of the other periods read, which are
+    parsed whole as well. A cell of a file weighs `READ_CELL_WEIGHT`, the cells being the readings times the parameters
+    of the dataset (the files hold all of them, whichever were asked for).
     """
     if not request._reads_whole_files:  # noqa: SLF001
         return 0
+    periods: set[Period] = set()
+    if request._selects_by_period:  # noqa: SLF001
+        periods = request._periods_of(dataset)  # noqa: SLF001
+        if not periods:
+            # the window reaches no release: nothing is read
+            return 0
     record_start, record_end = record
     end = record_end or now
     start = record_start
@@ -570,18 +569,40 @@ def _rows_read_of(
         span = request._recent_span_of(dataset)  # noqa: SLF001
         assumed = _assumed_start(set(dataset.periods), end, span or _ASSUMED_RECENT_SPAN)
         start = None if assumed is None else (assumed if span is not None else _ASSUMED_RECORD_START)
-    narrowed = _start_of_periods_read(request, dataset, periods, end) if periods else None
-    if narrowed is not None and start is not None:
-        start = max(start, narrowed)
-    window_start, window_end = window
-    if Period.HISTORICAL in periods and start is not None and window_start and window_end:
-        files = request._historical_files_of(dataset, window_start, window_end)  # noqa: SLF001
-        if files is not None:
-            start, end = max(start, files[0]), min(end, files[1])
     if start is None:
         return 0
-    readings = count_readings(dataset.resolution.value, start, end) or 0
+    spans = _spans_read(request, dataset, periods, (start, end), window)
+    readings = sum(count_readings(dataset.resolution.value, first, last) or 0 for first, last in spans)
     return math.ceil(readings * len(dataset.parameters) * READ_CELL_WEIGHT)
+
+
+def _spans_read(
+    request: TimeseriesRequest,
+    dataset: DatasetModel,
+    periods: set[Period],
+    record: tuple[dt.datetime, dt.datetime],
+    window: tuple[dt.datetime | None, dt.datetime | None],
+) -> list[tuple[dt.datetime, dt.datetime]]:
+    """Give the spans of time the files of the periods read cover: one, or the cut `historical` files and the rest."""
+
+    def since_release(read: set[Period]) -> tuple[dt.datetime, dt.datetime]:
+        start, end = record
+        narrowed = _start_of_periods_read(request, dataset, read, end) if read else None
+        return (max(start, narrowed) if narrowed is not None else start), end
+
+    window_start, window_end = window
+    if Period.HISTORICAL not in periods or window_start is None or window_end is None:
+        return [since_release(periods)]
+    # the window within the record: a window may reach any year, which the bounds of a file cannot
+    start, end = record
+    first, last = max(start, window_start), min(end, window_end)
+    files = request._historical_files_of(dataset, first, last) if first <= last else None  # noqa: SLF001
+    if first <= last and files is None:
+        return [since_release(periods)]
+    spans = [(max(start, files[0]), min(end, files[1]))] if files is not None else []
+    if others := periods - {Period.HISTORICAL}:
+        spans.append(since_release(others))
+    return spans
 
 
 def _forecast_span(

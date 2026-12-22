@@ -910,8 +910,10 @@ class DwdObservationRequest(TimeseriesRequest):
         The 1 and 5 minute archives hold a month, the 10 minute ones a decade (listing of the stations 00044 and
         01975, 2026-12-22: `20070301_20070331`, `20000101_20091231`, `20100101_20191231`); a request reads those that
         overlap its window (`_get_historical_date_ranges`). The files begin a local hour before their date, so a day is
-        added on each side. Every other resolution has the whole record in one archive: None.
+        added on each side. The urban datasets and every other resolution have the whole record in one archive: None.
         """
+        if dataset in DWD_URBAN_DATASETS:
+            return None
         day = dt.timedelta(days=1)
         match dataset.resolution.value:
             case Resolution.MINUTE_1 | Resolution.MINUTE_5:
