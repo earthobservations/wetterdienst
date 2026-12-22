@@ -135,13 +135,13 @@ describe('stationSelection', () => {
     const vm = wrapper.vm as any
     vm.selectOpen = true
     await wrapper.vm.$nextTick()
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Failed to load stations'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('The stations could not be loaded.'))
 
     // A failed request must not be treated as "loaded" -- otherwise reopening
     // the picker would never retry, and the empty result would misleadingly
     // look like a confirmed "no stations found" instead of a failed request.
     expect(vm.stationsLoaded).toBe(false)
-    expect(wrapper.text()).toContain('Failed to load stations')
+    expect(wrapper.text()).toContain('The stations could not be loaded.')
 
     failing = false
     vm.selectOpen = false
@@ -151,7 +151,7 @@ describe('stationSelection', () => {
     await vi.waitFor(() => expect(vm.allStations).toEqual(stationsResponse.stations))
 
     expect(vm.stationsLoaded).toBe(true)
-    expect(wrapper.text()).not.toContain('Failed to load stations')
+    expect(wrapper.text()).not.toContain('The stations could not be loaded.')
     expect(vm.allStations).toEqual(stationsResponse.stations)
   })
 
@@ -427,7 +427,7 @@ describe('stationSelection station list that could not be fetched', () => {
     })
     onTestFinished(() => wrapper.unmount())
     ;(wrapper.vm as any).selectOpen = true
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Failed to load stations'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('The stations could not be loaded.'))
     expect(asked).toBe(1)
   })
 })
@@ -454,7 +454,7 @@ describe('stationSelection station list answered with a 503 once', () => {
     vm.selectOpen = true
     await vi.waitFor(() => expect(vm.allStations).toEqual(stationsResponse.stations))
     expect(asked).toBe(2)
-    expect(wrapper.text()).not.toContain('Failed to load stations')
+    expect(wrapper.text()).not.toContain('The stations could not be loaded.')
   })
 })
 
@@ -467,5 +467,103 @@ describe('stationSelection pick', () => {
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(wrapper.emitted('update:modelValue')).toHaveLength(1)
     expect(wrapper.emitted('update:selectedStations')).toHaveLength(1)
+  })
+})
+
+// A list that no answer came to (GH-4866) is told as that, with a Retry that asks for it again once, and again when the connection returns; an answer that says no
+// (a 404, a 400) is the request's own, which asking again does not change: it keeps its words and has no Retry.
+describe('stationSelection, the Retry of a list that could not be fetched', () => {
+  const retryButton = (wrapper: VueWrapper) => wrapper.find('[data-testid="station-list-retry"]')
+  // the wait that follows a gate, as above: a request made after it can only be missed under load, never fail a test that holds
+  const settle = () => new Promise(resolve => setTimeout(resolve, 50))
+
+  /** What the endpoint answers: `status` while it is not 200; `asked` counts the requests; `gate` holds the answer */
+  function listEndpoint(initial: number) {
+    const state = { status: initial, asked: 0, gate: null as Promise<void> | null }
+    onTestFinished(registerEndpoint('/api/stations', async (event) => {
+      state.asked++
+      if (state.gate)
+        await state.gate
+      if (state.status !== 200) {
+        setResponseStatus(event, state.status)
+        return { detail: 'The backend is busy.' }
+      }
+      return stationsResponse
+    }))
+    return state
+  }
+  // a dataset of its own for each test, so the list is not one another test leaves mounted
+  let dataset = 0
+  async function mountFor(state: ReturnType<typeof listEndpoint>) {
+    const wrapper = await mountSuspended(StationSelection, {
+      props: { tool: 'explorer', parameterSelection: { ...parameterSelection, dataset: `retry${dataset++}` }, multiple: true },
+      attachTo: document.body,
+    })
+    onTestFinished(() => wrapper.unmount())
+    ;(wrapper.vm as any).selectOpen = true
+    await vi.waitFor(() => expect(state.asked).toBeGreaterThan(0))
+    return wrapper
+  }
+
+  it('asks for the list again, once, however often it is pressed, and lists what comes', async () => {
+    const state = listEndpoint(502)
+    const wrapper = await mountFor(state)
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(true))
+    const before = state.asked
+    state.status = 200
+    let open!: () => void
+    state.gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    await retryButton(wrapper).trigger('click')
+    await vi.waitFor(() => expect(state.asked).toBe(before + 1))
+    expect(retryButton(wrapper).attributes('aria-busy')).toBe('true')
+    await retryButton(wrapper).trigger('click')
+    await retryButton(wrapper).trigger('click')
+    await settle()
+    expect(state.asked).toBe(before + 1)
+    open()
+    await vi.waitFor(() => expect((wrapper.vm as any).allStations).toEqual(stationsResponse.stations))
+    expect(state.asked).toBe(before + 1)
+    expect(wrapper.find('[data-testid="station-list-failed"]').exists()).toBe(false)
+  })
+
+  it('keeps the notice, and says it again, when the Retry fails too', async () => {
+    const state = listEndpoint(500)
+    const wrapper = await mountFor(state)
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(true))
+    const first = wrapper.find('[data-testid="station-list-failed-text"]').element
+    const button = retryButton(wrapper).element as HTMLElement
+    button.focus()
+    const before = state.asked
+    await retryButton(wrapper).trigger('click')
+    await vi.waitFor(() => expect(state.asked).toBe(before + 1))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="station-list-failed-text"]').exists()).toBe(true))
+    expect(wrapper.find('[data-testid="station-list-failed-text"]').element).not.toBe(first)
+    expect(retryButton(wrapper).element).toBe(button)
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('has no Retry for an answer that says no', async () => {
+    const state = listEndpoint(404)
+    const wrapper = await mountFor(state)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Failed to load stations. Try reopening the picker.'))
+    expect(retryButton(wrapper).exists()).toBe(false)
+  })
+
+  it('asks again when the connection returns, once, and not when there was no failure', async () => {
+    const state = listEndpoint(503)
+    const wrapper = await mountFor(state)
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(true))
+    await settle()
+    const before = state.asked
+    state.status = 200
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect((wrapper.vm as any).allStations).toEqual(stationsResponse.stations))
+    expect(state.asked).toBe(before + 1)
+    // the list is in: another `online` asks for nothing
+    window.dispatchEvent(new Event('online'))
+    await settle()
+    expect(state.asked).toBe(before + 1)
   })
 })

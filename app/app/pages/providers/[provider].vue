@@ -14,6 +14,8 @@ const { data, pending, error, refresh } = asked
 const id = computed(() => String(route.params.provider ?? '').toLowerCase())
 const provider = computed(() => data.value?.providers.find(candidate => candidate.provider === id.value))
 const failure = computed(() => error.value ? describeFetchError(error.value) : '')
+// asked again when the connection returns (GH-4866), as the Retry would
+useRetryWhenOnline(() => !!failure.value, () => refresh())
 
 // What the server answers a crawler is told by the status (GH-4668): a provider the backend does not have is a 404, and a list that could not be read is a
 // 503 (try again), so that neither is taken for the page of a provider with an error on it

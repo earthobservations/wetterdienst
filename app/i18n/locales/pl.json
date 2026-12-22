@@ -13,6 +13,7 @@
     "documentation": "Dokumentacja",
     "stationSearch": "Szukaj według nazwy lub identyfikatora stacji (np. München, 10738)",
     "requestFailed": "Żądanie nie powiodło się",
+    "offline": "Jesteś offline. To, czego nie udało się wczytać, zostanie pobrane ponownie, gdy połączenie wróci.",
     "backendError": "Błąd backendu {status}",
     "backendErrorDetail": "Błąd backendu {status}: {detail}",
     "chartTableHint": "Wartości są w tabeli pod wykresem.",
@@ -1185,6 +1186,7 @@
     "noneFound": "Nie znaleziono stacji dla wybranych parametrów",
     "loadError": "Nie udało się załadować stacji. Spróbuj ponownie otworzyć selektor.",
     "loadErrorList": "Nie udało się załadować stacji. Zmień źródło danych lub element pogodowy albo odśwież stronę.",
+    "loadFailed": "Nie udało się załadować stacji.",
     "selectStations": "Wybierz stacje",
     "selectStation": "Wybierz stację",
     "selectedStations": "Wybrane stacje:",
@@ -1337,7 +1339,8 @@
     "centerAll": "Wyśrodkuj na wszystkich stacjach",
     "centerSelected": "Wyśrodkuj na wybranej stacji",
     "centerSelectedPlural": "Wyśrodkuj na wybranych stacjach",
-    "markersNotShown": "Nie udało się pokazać stacji na mapie. Odśwież stronę, aby spróbować ponownie."
+    "markersNotShown": "Nie udało się pokazać stacji na mapie. Odśwież stronę, aby spróbować ponownie.",
+    "notLoaded": "Nie udało się wczytać mapy. Odśwież stronę, aby spróbować ponownie."
   },
   "mapTool": {
     "title": "Mapa stacji",
@@ -1777,7 +1780,10 @@
     "insertParameter": "Wstaw kolumnę {name} do zapytania",
     "parametersOf": "Pokaż parametry {name} ({count})",
     "loadingDatasets": "Odczytywanie zbiorów danych…",
+    "loadingTables": "Odczytywanie tabel…",
     "nothingMatches": "Nic nie pasuje.",
+    "tablesFailed": "Nie udało się wczytać tabel.",
+    "datasetsFailed": "Nie udało się wczytać zbiorów danych tej sieci.",
     "editorLabel": "Zapytanie SQL",
     "editorHint": "{keys} uruchamia zapytanie. Ctrl+Spacja otwiera podpowiedzi, a Escape je zamyka. Tab przyjmuje podpowiedź albo wcina tekst; aby opuścić edytor, naciśnij Escape, a potem Tab.",
     "run": "Uruchom",

@@ -4,7 +4,7 @@ import type { RequestError } from '~/utils/request-error'
 import Meteogram from '~/components/Meteogram.vue'
 import { fetchRetrying } from '~/utils/fetch-retry'
 import { meteogramUnitsKey, meteogramValuesQuery, MOSMIX_DAY_ROWS_PARAMETERS } from '~/utils/meteogram'
-import { backendFailure, describeRequestError, failureOfError } from '~/utils/request-error'
+import { backendFailure, describeRequestError, failureOfFetch } from '~/utils/request-error'
 import { unitsOfAnswer } from '~/utils/units'
 
 // The days ahead at a forecast point, as day rows in the map's panel (GH-3650): the request of the forecast page,
@@ -53,7 +53,7 @@ async function load(stationId: string) {
   }
   catch (e: any) {
     if (!mine.signal.aborted)
-      failure.value = failureOfError(e)
+      failure.value = failureOfFetch(e)
   }
   finally {
     if (controller === mine) {

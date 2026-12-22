@@ -432,3 +432,70 @@ describe('a saved town', () => {
     expect(wrapper.find('[data-testid="place-outage"]').exists()).toBe(false)
   })
 })
+
+// The station of a link is looked up before anything is answered (GH-4981): until it has answered, the page shows the place before (the default), which is not the one the link asks
+// about, so nothing is asked for it and no answer is drawn: the answers are the link's place's, or none (as a town of a link is held, `townPending`).
+describe('the station of a link while it is looked up', () => {
+  it('answers nothing for the place before, and answers for the link\'s place once it is in', async () => {
+    const lookup = gate()
+    answer = async () => {
+      await lookup.closed
+      return 'ok'
+    }
+    const wrapper = await mountAsk('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(asked('stations').length).toBeGreaterThan(0))
+    await settle()
+    // no panel, no question about the place before, and none of the request for its values
+    expect(wrapper.find('[data-testid="answer"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="ask-idle"]').exists()).toBe(false)
+    expect(asked('values')).toHaveLength(0)
+    expect(placeName(wrapper)).toContain('Kiel-Holtenau')
+    lookup.open()
+    await vi.waitFor(() => expect(placeName(wrapper)).toContain('Hamburg-Fuhlsbüttel'))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+    await vi.waitFor(() => expect(asked('values').length).toBeGreaterThan(0))
+    // every request for values was for the link's station, none for the default's
+    expect(new Set(asked('values').map(request => request.query.get('stations')))).toEqual(new Set(['01975']))
+  })
+
+  it('answers for the place the reader picks while the link\'s is looked up, and not for the link\'s', async () => {
+    const lookup = gate()
+    answer = async () => {
+      await lookup.closed
+      return 'ok'
+    }
+    const wrapper = await mountAsk('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(asked('stations').length).toBeGreaterThan(0))
+    // the reader picks a place of the dialog, or a saved one: the lookup is overtaken, and what holds the answers goes with it
+    await (wrapper.vm as any).onPlace({ id: '03987' })
+    lookup.open()
+    await vi.waitFor(() => expect(placeName(wrapper)).toContain('Potsdam'))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+  })
+
+  it('has the answers back when a lookup that no answer came to has its Retry, and not before', async () => {
+    answer = inTurn('outage', 'ok')
+    const wrapper = await mountAsk('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(true))
+    expect(wrapper.find('[data-testid="answer"]').exists()).toBe(false)
+    await retryButton(wrapper).trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+  })
+})
+
+// A lookup that no answer came to is asked again when the connection returns (GH-4866), once, as its Retry would
+describe('the lookup of a place when the connection returns', () => {
+  it('asks again, once, and has the place; not when nothing failed', async () => {
+    answer = inTurn('outage', 'ok')
+    const wrapper = await mountAsk('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(true))
+    expect(asked('stations')).toHaveLength(1)
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(placeName(wrapper)).toContain('Hamburg-Fuhlsbüttel'))
+    expect(asked('stations')).toHaveLength(2)
+    window.dispatchEvent(new Event('online'))
+    await settle()
+    expect(asked('stations')).toHaveLength(2)
+  })
+})

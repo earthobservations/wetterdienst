@@ -207,6 +207,8 @@ describe('widget Page station lookup answered with a 503 once', () => {
 
 // what the backend answers a failure of its own: the exception's type, never its text (GH-2767)
 const backendDetail = 'Internal server error (RuntimeError). The cause is in the server log.'
+// what a visitor reads of it: the sentence for the operator is left out (GH-4866)
+const readDetail = 'Internal server error (RuntimeError).'
 
 describe('widget Page station lookup', () => {
   it('tells a failed lookup by the backend\'s detail, not as a station not found', async () => {
@@ -219,8 +221,9 @@ describe('widget Page station lookup', () => {
     onTestFinished(() => wrapper.unmount())
     const vm = wrapper.vm as any
 
-    await vi.waitFor(() => expect(vm.error).toBe(`Backend error 500: ${backendDetail}`))
-    expect(wrapper.text()).toContain(`Backend error 500: ${backendDetail}`)
+    await vi.waitFor(() => expect(vm.error).toBe(`Backend error 500: ${readDetail}`))
+    expect(wrapper.text()).toContain(`Backend error 500: ${readDetail}`)
+    expect(wrapper.text()).not.toContain('server log')
     expect(wrapper.text()).not.toContain('Station not found')
   })
 
@@ -326,7 +329,9 @@ describe('widget Page station lookup', () => {
     onTestFinished(() => wrapper.unmount())
     const vm = wrapper.vm as any
 
-    await vi.waitFor(() => expect(vm.error).toBe('Failed to fetch'))
+    // in the app's words, not the browser's or ofetch's (GH-4981)
+    await vi.waitFor(() => expect(vm.error).toBe('Request failed'))
+    expect(wrapper.text()).not.toContain('Failed to fetch')
     expect(wrapper.text()).not.toContain('Station not found')
   })
 
@@ -618,10 +623,11 @@ describe('widget Page failure after a language switch', () => {
     expect(after).not.toBe(before)
   })
 
-  it('leaves a message of the browser\'s own as it is', async () => {
+  it('writes a request that nothing answered in the app\'s words, not the browser\'s, and in the language of the moment (GH-4981)', async () => {
     const { before, after } = await failedThenSwitched('de', async () => Promise.reject(new TypeError('Failed to fetch')))
-    expect(before).toBe('Failed to fetch')
-    expect(after).toBe('Failed to fetch')
+    expect(before).toBe('Request failed')
+    expect(after).toBe(messages('de').requestFailed)
+    expect(after).not.toBe('Failed to fetch')
   })
 })
 
@@ -687,6 +693,28 @@ describe('widget Page Retry', () => {
     await vi.waitFor(() => expect(vi.mocked(globalThis.fetch).mock.calls.length).toBe(forecasts + 1))
     await vi.waitFor(() => expect(wrapper.find('[data-testid="widget-failure"]').exists()).toBe(false))
     expect(stations.asked).toBe(lookups)
+  })
+
+  it('asks again, once, when the connection returns (GH-4866), as the Retry would, and not when nothing failed', async () => {
+    let forecasts = 0
+    globalThis.fetch = vi.fn().mockImplementation(async () => {
+      forecasts++
+      return new Response(JSON.stringify({ values: [] }), { status: 200 })
+    })
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=01001', attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await vi.waitFor(() => expect(retry(wrapper).exists()).toBe(true))
+    const before = stations.asked
+    stations.down = false
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(forecasts).toBe(1))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="widget-failure"]').exists()).toBe(false))
+    expect(stations.asked).toBe(before + 1)
+    window.dispatchEvent(new Event('online'))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(stations.asked).toBe(before + 1)
+    expect(forecasts).toBe(1)
   })
 
   it('gives the focus to the Retry of the notice that comes back after a Retry that fails too', async () => {

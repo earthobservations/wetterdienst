@@ -138,6 +138,22 @@ describe('the forecast page, a link\'s station that could not be looked up', () 
     expect(document.activeElement).toBe(wrapper!.find({ ref: 'resultRegion' }).element)
   })
 
+  it('looks the station up again, once, when the connection returns (GH-4866), as the Retry would', async () => {
+    await mount('/meteogram?station=M0818')
+    await vi.waitFor(() => expect(retry().exists()).toBe(true))
+    const before = lookup.asked
+    lookup.up = true
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(vm().selectedStation?.station_id).toBe('M0818'))
+    expect(lookup.asked).toBe(before + 1)
+    expect(notice().exists()).toBe(false)
+    // nothing failed any more: another `online` asks for nothing
+    window.dispatchEvent(new Event('online'))
+    await settle()
+    expect(lookup.asked).toBe(before + 1)
+  })
+
   it('keeps the notice and its button, with the text said again, after a Retry that fails too', async () => {
     await mount('/meteogram?station=M0818')
     await vi.waitFor(() => expect(retry().exists()).toBe(true))
@@ -297,6 +313,30 @@ describe('the forecast page, a forecast whose values could not be read', () => {
     expect(asked.at(-1)).toContain('stations=M0818')
     await vi.waitFor(() => expect(failed().exists()).toBe(false))
     expect((wrapper.vm as any).selectedStation.station_id).toBe('M0818')
+  })
+
+  it('asks for the values again, once, when the connection returns (GH-4866), and not when nothing failed', async () => {
+    wrapper = await mountSuspended(MeteogramPage, { route: '/meteogram?station=M0818', attachTo: document.body })
+    await vi.waitFor(() => expect(retry().exists()).toBe(true))
+    const before = asked.length
+    up = true
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(failed().exists()).toBe(false))
+    expect(asked.length).toBe(before + 1)
+    window.dispatchEvent(new Event('online'))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(asked.length).toBe(before + 1)
+  })
+
+  it('says that the request failed, in the app\'s words, where nothing answered (GH-4981), and not the browser\'s', async () => {
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    wrapper = await mountSuspended(MeteogramPage, { route: '/meteogram?station=M0818', attachTo: document.body })
+    await vi.waitFor(() => expect(failed().text()).toContain('Request failed'))
+    expect(failed().text()).not.toContain('Failed to fetch')
+    expect(retry().exists()).toBe(true)
   })
 
   it('moves the focus to the result when a Retry that works takes the button it was on away', async () => {

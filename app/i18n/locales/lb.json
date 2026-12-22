@@ -13,6 +13,7 @@
     "documentation": "Dokumentatioun",
     "stationSearch": "No Numm oder Statiouns-ID sichen (z.B. München, 10738)",
     "requestFailed": "Ufro huet net geklappt",
+    "offline": "Dir sidd offline. Wat net konnt geluede ginn, gëtt nei ugefrot, soubal d'Verbindung erëm do ass.",
     "backendError": "Backend-Feeler {status}",
     "backendErrorDetail": "Backend-Feeler {status}: {detail}",
     "chartTableHint": "D'Wäerter stinn an der Tabell ënner dem Diagramm.",
@@ -1185,6 +1186,7 @@
     "noneFound": "Keng Statioune fonnt fir déi ausgewielt Parameteren",
     "loadError": "Konnt d'Statiounen net lueden. Probéier d'Auswiel nach eng Kéier opzemaachen.",
     "loadErrorList": "Konnt d'Statiounen net lueden. Ännere d'Datequell oder d'Wiederelement, oder lued d'Säit nei.",
+    "loadFailed": "D'Statioune konnten net geluede ginn.",
     "selectStations": "Statiounen auswielen",
     "selectStation": "Wiel eng Statioun",
     "selectedStations": "Ausgewielt Statiounen:",
@@ -1337,7 +1339,8 @@
     "centerAll": "Op all Statiounen zentréieren",
     "centerSelected": "Op déi ausgewielt Statioun zentréieren",
     "centerSelectedPlural": "Op déi ausgewielt Statiounen zentréieren",
-    "markersNotShown": "D'Statioune konnten net op der Kaart gewise ginn. Luet d'Säit nei fir et nach eng Kéier ze probéieren."
+    "markersNotShown": "D'Statioune konnten net op der Kaart gewise ginn. Luet d'Säit nei fir et nach eng Kéier ze probéieren.",
+    "notLoaded": "D'Kaart konnt net geluede ginn. Luet d'Säit nei fir et nach eng Kéier ze probéieren."
   },
   "mapTool": {
     "title": "Statiounskaart",
@@ -1777,7 +1780,10 @@
     "insertParameter": "D'Kolonn {name} an d'Ufro setzen",
     "parametersOf": "D'Parameter vun {name} weisen ({count})",
     "loadingDatasets": "D'Datesäz gi gelies…",
+    "loadingTables": "D'Tabellen gi gelies…",
     "nothingMatches": "Näischt passt.",
+    "tablesFailed": "D'Tabellen konnten net geluede ginn.",
+    "datasetsFailed": "D'Datesäz vun dësem Netzwierk konnten net geluede ginn.",
     "editorLabel": "SQL-Ufro",
     "editorHint": "{keys} féiert d'Ufro aus. Ctrl+Leerzeeche mécht d'Virschléi op an Escape mécht se zou. Tab akzeptéiert e Virschlag oder rénkt an; fir den Editor ze verloossen, dréck Escape an duerno Tab.",
     "run": "Ausféieren",

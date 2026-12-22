@@ -13,6 +13,7 @@
     "documentation": "Documentation",
     "stationSearch": "Search by name or station ID (e.g. München, 10738)",
     "requestFailed": "Request failed",
+    "offline": "You are offline. What could not be loaded is asked for again when the connection is back.",
     "backendError": "Backend error {status}",
     "backendErrorDetail": "Backend error {status}: {detail}",
     "chartTableHint": "The values are in the table below the chart.",
@@ -1185,6 +1186,7 @@
     "noneFound": "No stations found for the selected parameters",
     "loadError": "Failed to load stations. Try reopening the picker.",
     "loadErrorList": "The stations could not be loaded. Change the data source or the weather element, or reload the page.",
+    "loadFailed": "The stations could not be loaded.",
     "selectStations": "Select stations",
     "selectStation": "Select a station",
     "selectedStations": "Selected Stations:",
@@ -1337,7 +1339,8 @@
     "centerAll": "Center on all stations",
     "centerSelected": "Center on selected station",
     "centerSelectedPlural": "Center on selected stations",
-    "markersNotShown": "The stations could not be shown on the map. Reload the page to try again."
+    "markersNotShown": "The stations could not be shown on the map. Reload the page to try again.",
+    "notLoaded": "The map could not be loaded. Reload the page to try again."
   },
   "mapTool": {
     "title": "Station map",
@@ -1777,7 +1780,10 @@
     "insertParameter": "Put the column {name} into the query",
     "parametersOf": "Show the parameters of {name} ({count})",
     "loadingDatasets": "Reading the datasets…",
+    "loadingTables": "Reading the tables…",
     "nothingMatches": "Nothing matches.",
+    "tablesFailed": "The tables could not be loaded.",
+    "datasetsFailed": "The datasets of this network could not be loaded.",
     "editorLabel": "SQL query",
     "editorHint": "{keys} runs the query. Ctrl+Space opens the suggestions and Escape closes them. Tab accepts a suggestion or indents; to leave the editor, press Escape, then Tab.",
     "run": "Run",

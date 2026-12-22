@@ -13,6 +13,7 @@
     "documentation": "Dokumentatschoon",
     "stationSearch": "Na Naam oder Stations-ID söken (t. B. München, 10738)",
     "requestFailed": "Afraag is scheefgahn",
+    "offline": "Du büst offline. Wat nich laadt warrn kunn, warrt nee anfraagt, sobald de Verbinnen wedder dor is.",
     "backendError": "Backend-Fehler {status}",
     "backendErrorDetail": "Backend-Fehler {status}: {detail}",
     "chartTableHint": "De Weerten staht in de Tabell ünner dat Diagramm.",
@@ -1185,6 +1186,7 @@
     "noneFound": "Keen Stationen för de utsöchten Parameter funnen",
     "loadError": "De Stationen leten sik nich laden. Maak de Utwahl noch eenmal apen.",
     "loadErrorList": "De Stationen leten sik nich laden. Ännere de Datenquell oder dat Wedderelement oder laad de Siet nieg.",
+    "loadFailed": "De Stationen leten sik nich laden.",
     "selectStations": "Stationen utsöken",
     "selectStation": "Station utsöken",
     "selectedStations": "Utsöchte Stationen:",
@@ -1337,7 +1339,8 @@
     "centerAll": "Op all Stationen zentreren",
     "centerSelected": "Op utsöchte Station zentreren",
     "centerSelectedPlural": "Op utsöchte Stationen zentreren",
-    "markersNotShown": "De Stationen leten sik nich op de Kaart wiesen. Laad de Siet noch eenmal nee."
+    "markersNotShown": "De Stationen leten sik nich op de Kaart wiesen. Laad de Siet noch eenmal nee.",
+    "notLoaded": "De Kaart leet sik nich laden. Laad de Siet noch eenmal nee."
   },
   "mapTool": {
     "title": "Stationskaart",
@@ -1777,7 +1780,10 @@
     "insertParameter": "De Spalt {name} in de Afraag insetten",
     "parametersOf": "Parameter vun {name} wiesen ({count})",
     "loadingDatasets": "De Datensätz warrt lest …",
+    "loadingTables": "De Tabellen warrt lest …",
     "nothingMatches": "Nix passt.",
+    "tablesFailed": "De Tabellen leten sik nich laden.",
+    "datasetsFailed": "De Datensätz vun dit Nettwark kunnen nich laadt warrn.",
     "editorLabel": "SQL-Afraag",
     "editorHint": "{keys} föhrt de Afraag ut. Strg+Leertast maakt de Vörslääg apen, Esc maakt se to. Tab nimmt en Vörslag an oder rückt in; üm den Editor to verlaten, Esc drücken un denn Tab.",
     "run": "Utföhren",

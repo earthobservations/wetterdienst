@@ -54,6 +54,15 @@ export function failureOfRead(error: unknown): RequestError {
 }
 
 /**
+ * The failure of a read of the values made with a plain `fetch` (the Forecast's, the widget's, the map's) or with `$fetch`, as the page tells it (GH-4981): the backend's own words
+ * where it answered, and that the request failed where nothing did. A plain `fetch` that nothing answered rejects with a `TypeError` whose message is the browser's, in the browser's
+ * language and its own wording ("Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."), which is no sentence of the app.
+ */
+export function failureOfFetch(error: unknown): RequestError {
+  return error instanceof TypeError ? { kind: 'requestFailed' } : failureOfRead(error)
+}
+
+/**
  * The failure of a request that threw: a failure that {@link UnexpectedAnswerError} is is told as the backend's own
  * problem of that status (a proxy that caught the same answer gives that), any other by its message, or by the fact
  * that nothing answered where it has none.

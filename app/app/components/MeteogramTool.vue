@@ -15,7 +15,7 @@ import { formatRunTime } from '~/utils/format'
 import { meteogramSnowQuery, meteogramUnitsKey, meteogramValuesQuery, MOSMIX_METEOGRAM, snowStationsQuery } from '~/utils/meteogram'
 import { placeOfQuery, queryOfPlace } from '~/utils/place-link'
 import { NEAR_STATIONS_COUNT, stationForPlace, stationsNear } from '~/utils/place-stations'
-import { backendFailure, describeRequestError, failureOfError, isOutage } from '~/utils/request-error'
+import { backendFailure, describeRequestError, failureOfFetch, isOutage } from '~/utils/request-error'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { snowStationIds } from '~/utils/snow-stations'
 import { zoneOfPosition } from '~/utils/station-zone'
@@ -321,7 +321,7 @@ async function fetchMeteogram(station: Station) {
   catch (e: any) {
     // a request that was given up is no failure: it was not asked for any more
     if (ticket === valuesTicket && !controller.signal.aborted)
-      failure.value = failureOfError(e)
+      failure.value = failureOfFetch(e)
   }
   finally {
     if (ticket === valuesTicket)
@@ -347,12 +347,15 @@ const { busy: stationRetryBusy, retry: retryStation } = useRetry(() => {
 const stationRetrying = computed(() => stationRetryBusy.value && stationRetryCurrent.value)
 const stationNoticeShown = computed(() => stationOutage.value || stationRetrying.value)
 const stationNotice = useTemplateRef<HTMLElement>('stationNotice')
+// asked again when the connection returns (GH-4866), as the Retry would
+useRetryWhenOnline(() => stationOutage.value, retryStation)
 // the forecast's values could not be read: the Retry asks for them again, for the station that is shown
 const { busy: valuesRetryBusy, retry: retryValues } = useRetry(async () => {
   if (selectedStation.value)
     await fetchMeteogram(selectedStation.value)
 })
 const valuesNotice = useTemplateRef<HTMLElement>('valuesNotice')
+useRetryWhenOnline(() => !!failure.value && !pending.value, retryValues)
 // a Retry that works takes its notice, and the focus in it, away: the focus goes on to the result, where the forecast comes
 const resultRegion = useTemplateRef<HTMLElement>('resultRegion')
 useFocusAfterRetry(() => stationNoticeShown.value, stationNotice, resultRegion)

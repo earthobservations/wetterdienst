@@ -105,12 +105,14 @@ const shownOutage = computed(() => outage.value ?? (retrying.value ? lastFailed.
 // the place the reader asked about is not known, so nothing is answered, and no question is offered that would get no answer: the questions are named for the place before, which is not it
 const answersHeld = computed(() => !!shownOutage.value?.holdsAnswer)
 const outageNotice = useTemplateRef<HTMLElement>('outageNotice')
+// the lookup is asked again when the connection returns (GH-4866), as the Retry would
+useRetryWhenOnline(() => !!outage.value, retryLookup)
 
 // What puts a place on the page is one action at a time (GH-4618): a link, a choice in the search or the list, the page's start at the default
 // entry, "Use my location". Each takes the next ticket (`claim`) as it begins, and an answer whose ticket is no longer the latest is dropped
 // whole: it sets no place (so it takes nothing out of the browser either) and no status, and the button names the place chosen last.
 let latestPlace = 0
-/** The town of the link, or the default entry at the page's start, is being looked up: no question is asked about the place before it, which is not its */
+/** The place or town of the link, or the default entry at the page's start, is being looked up: no question is asked about the place before it, which is not its */
 const townPending = ref(false)
 /** The name of the default entry that the page starts at while its station is looked up: the button names it, not the place before */
 const startingName = ref('')
@@ -128,6 +130,8 @@ const placeFailed = ref(false)
 async function lookUpPlace(id: string) {
   const ticket = claim()
   placeFailed.value = false
+  // nothing is answered for the place before while the link's is looked up (GH-4981): it is not the one the link asks about
+  townPending.value = true
   try {
     const response = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, stations: id }, ...API_FETCH })
     if (ticket !== latestPlace)
@@ -146,6 +150,10 @@ async function lookUpPlace(id: string) {
       outage.value = { kind: 'link', holdsAnswer: true, again: () => lookUpPlace(id) }
     else
       placeFailed.value = true
+  }
+  finally {
+    if (ticket === latestPlace)
+      townPending.value = false
   }
 }
 watch(() => route.query.place, (id) => {

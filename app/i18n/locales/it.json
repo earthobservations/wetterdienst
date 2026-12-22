@@ -13,6 +13,7 @@
     "documentation": "Documentazione",
     "stationSearch": "Cerca per nome o ID stazione (es. München, 10738)",
     "requestFailed": "Richiesta non riuscita",
+    "offline": "Sei offline. Ciò che non è stato possibile caricare viene richiesto di nuovo quando la connessione torna.",
     "backendError": "Errore del backend {status}",
     "backendErrorDetail": "Errore del backend {status}: {detail}",
     "chartTableHint": "I valori sono nella tabella sotto il grafico.",
@@ -1185,6 +1186,7 @@
     "noneFound": "Nessuna stazione trovata per i parametri selezionati",
     "loadError": "Impossibile caricare le stazioni. Riprova riaprendo il selettore.",
     "loadErrorList": "Impossibile caricare le stazioni. Cambia la fonte dei dati o l'elemento meteorologico, oppure ricarica la pagina.",
+    "loadFailed": "Non è stato possibile caricare le stazioni.",
     "selectStations": "Seleziona le stazioni",
     "selectStation": "Seleziona una stazione",
     "selectedStations": "Stazioni selezionate:",
@@ -1337,7 +1339,8 @@
     "centerAll": "Centra su tutte le stazioni",
     "centerSelected": "Centra sulla stazione selezionata",
     "centerSelectedPlural": "Centra sulle stazioni selezionate",
-    "markersNotShown": "Impossibile mostrare le stazioni sulla mappa. Ricarica la pagina per riprovare."
+    "markersNotShown": "Impossibile mostrare le stazioni sulla mappa. Ricarica la pagina per riprovare.",
+    "notLoaded": "Impossibile caricare la mappa. Ricarica la pagina per riprovare."
   },
   "mapTool": {
     "title": "Mappa delle stazioni",
@@ -1777,7 +1780,10 @@
     "insertParameter": "Inserisci la colonna {name} nella query",
     "parametersOf": "Mostra i parametri di {name} ({count})",
     "loadingDatasets": "Lettura dei dataset…",
+    "loadingTables": "Lettura delle tabelle…",
     "nothingMatches": "Nessuna corrispondenza.",
+    "tablesFailed": "Non è stato possibile caricare le tabelle.",
+    "datasetsFailed": "Non è stato possibile caricare i dataset di questa rete.",
     "editorLabel": "Query SQL",
     "editorHint": "{keys} esegue la query. Ctrl+Spazio apre i suggerimenti ed Esc li chiude. Tab accetta un suggerimento o rientra il testo; per uscire dall'editor premi Esc, poi Tab.",
     "run": "Esegui",

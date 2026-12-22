@@ -116,6 +116,8 @@ const isWidget = computed(() => isWidgetPath(route.path))
       <AppTabBar />
       <!-- the target of the skip link takes the focus, so the next Tab is the page's first control -->
       <main id="content" class="app-main" tabindex="-1">
+        <!-- the connection is gone (GH-4866): said once, for every page -->
+        <OfflineNotice />
         <!-- a page names a layout it is shown in (`definePageMeta({ layout })`): the documentation's keeps its sidebar from page to page (GH-4653); the others have none -->
         <NuxtLayout>
           <!-- keyed by the page without the prefix of its language: the same page in another language is patched, not made anew, so that a pick in the menu keeps the tool's state, the focus and the scroll (GH-4669) -->

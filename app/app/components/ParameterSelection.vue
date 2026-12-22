@@ -185,7 +185,7 @@ const { data: providerNetworkCoverage, pending: networkCoveragePending, status: 
     watch: false,
     // the resolutions, beside the `metadata` block the answer has
     transform: (answer: ProviderNetworkCoverageAnswer): ProviderNetworkCoverageResponse => answer.resolutions,
-    ...API_ANSWER,
+    ...API_FETCH,
   },
 )
 
@@ -213,6 +213,8 @@ const { busy: networkCoverageRetrying, retry: retryNetworkCoverage } = useRetry(
 // the notice stays while its Retry is under way, which keeps the button, and the focus it holds, where they are
 const networkCoverageNoticeShown = computed(() => !!network.value && (networkCoverageFailed.value || networkCoverageRetrying.value))
 const networkCoverageNotice = useTemplateRef<HTMLElement>('networkCoverageNotice')
+// asked again when the connection returns (GH-4866), as the Retry would
+useRetryWhenOnline(() => networkCoverageFailed.value, retryNetworkCoverage)
 const resolutionSelect = useTemplateRef<{ triggerRef?: HTMLElement }>('resolutionSelect')
 useFocusAfterRetry(networkCoverageNoticeShown, networkCoverageNotice, () => resolutionSelect.value?.triggerRef)
 

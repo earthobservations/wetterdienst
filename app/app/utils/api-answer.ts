@@ -176,6 +176,17 @@ export const API_ANSWER_FOR_PAGE = { ...API_ANSWER, ...(import.meta.server ? { t
 export const API_FETCH = { ...RETRY_TRANSIENT, ...API_ANSWER }
 
 /**
+ * {@link API_FETCH} for what a page is drawn from by `useFetch` (the catalogue reads: providers, coverage, glossary, version): the retry of
+ * {@link RETRY_TRANSIENT} and the limit of {@link API_ANSWER_FOR_PAGE}, so that a 500 and a 504 are not asked for again at once, as ofetch's own default would (GH-4981).
+ * On the server the one more try does not wait for a `Retry-After`: the page is drawn within about {@link SERVER_TIMEOUT_MS}, and the browser asks again once it has the page.
+ */
+export const API_FETCH_FOR_PAGE = {
+  ...API_ANSWER_FOR_PAGE,
+  ...RETRY_TRANSIENT,
+  ...(import.meta.server ? { retryDelay: () => 0 } : {}),
+}
+
+/**
  * For a request made with `fetch`, which has no hook: the answer's body as JSON, or the failure where it is not the
  * endpoint's JSON. An error status is the caller's to tell, so it is not looked at here.
  *
