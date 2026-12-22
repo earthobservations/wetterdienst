@@ -75,6 +75,11 @@ Types of changes:
 
 ### Fixed
 
+- `Settings(cache_max_bytes=...)` and `Settings(max_download_bytes=...)` in a script are no longer
+  undone by the next plain `Settings()` when `WD_CACHE_MAX_BYTES` or `WD_MAX_DOWNLOAD_BYTES` is set
+  (as in the Docker image): an argument or an assignment beats the environment for its cache
+  directory, the last one deciding, and a process with only the environment value is held to it as
+  before (GH-4974).
 - A REST request whose client has left (a closed connection, or the app's proxy that aborts its
   request) no longer keeps its place under `WD_RESTAPI_MAX_CONCURRENT` and its rows of the budget
   until its work is done: the server hears the client leave while the request reads, waits or is

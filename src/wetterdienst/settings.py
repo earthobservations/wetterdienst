@@ -148,6 +148,9 @@ def reveal(secret: SecretStr | None) -> str | None:
 _OPEN_DATA_KEY_WARNED = threading.Event()
 #: whether the settings being built were given an Open Data key of KNMI (`Settings.note_the_open_data_key`)
 _OPEN_DATA_KEY_GIVEN: ContextVar[bool] = ContextVar("_open_data_key_given", default=False)
+#: the names of the settings that the caller passed to the `Settings` being built, not those the environment or `.env`
+#: gave (`Settings.settings_customise_sources`, read by `model_post_init`); None where nothing is being built
+_ARGUMENTS_GIVEN: ContextVar[frozenset[str] | None] = ContextVar("_arguments_given", default=None)
 
 
 def _warn_about_the_open_data_key() -> None:
@@ -568,6 +571,9 @@ class Settings(BaseSettings):
 
     # whether the settings were given a key of KNMI's Open Data API, which is dropped (`note_the_open_data_key`)
     _open_data_key_set: bool = PrivateAttr(default=False)
+    #: the settings this was given as arguments, or assigned: what `register_the_download_ceiling` keeps apart from
+    #: what the environment gave
+    _arguments: frozenset[str] = PrivateAttr(default_factory=frozenset)
 
     @property
     def open_data_key_set(self) -> bool:
@@ -586,7 +592,13 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """Take the sources as they are, but have the environment and `.env` refuse a value nested too deeply."""
+        """Take the sources as they are, but have the environment and `.env` refuse a value nested too deeply.
+
+        And note which settings the caller passed: `model_fields_set` holds a value of the environment as well, and
+        nothing in the validated model says which it was (`model_post_init` reads this).
+        """
+        given = getattr(init_settings, "init_kwargs", None)
+        _ARGUMENTS_GIVEN.set(frozenset(given) if isinstance(given, Mapping) else None)
         return (
             init_settings,
             _decode_nested_as_json_would(env_settings),
@@ -750,15 +762,32 @@ class Settings(BaseSettings):
         A model validator and not `model_post_init`, so that it holds for an assignment (`validate_assignment`) too.
         What was given, by the caller or the environment, and not what is the default: a `Settings()` the library
         builds beside one that was given a ceiling takes nothing back. The ceiling is the directory's and shared by
-        every `Settings` that names it: the last that was built or assigned decides (`util/limits.py`). A copy
-        (`model_copy`) or an unpickled one runs no validator and registers nothing.
+        every `Settings` that names it: the last that was built or assigned decides, but a value that only the
+        environment gave never replaces one that an argument or an assignment gave (GH-4974: in the image, where the
+        environment sets the limit, `Settings(cache_max_bytes=0)` in a script is not undone by the next plain
+        `Settings()`). A copy (`model_copy`) or an unpickled one runs no validator and registers nothing.
         """
-        register(
-            self.cache_dir,
-            max_download_bytes=self.max_download_bytes if "max_download_bytes" in self.model_fields_set else None,
-            cache_max_bytes=self.cache_max_bytes if "cache_max_bytes" in self.model_fields_set else None,
-        )
+        from_argument: dict[str, int] = {}
+        from_environment: dict[str, int] = {}
+        for name in ("max_download_bytes", "cache_max_bytes"):
+            if name in self.model_fields_set:
+                (from_argument if name in self._arguments else from_environment)[name] = getattr(self, name)
+        register(self.cache_dir, **from_environment, argument=False)
+        register(self.cache_dir, **from_argument, argument=True)
         return self
+
+    def __setattr__(self, name: str, value: Any) -> None:  # noqa: ANN401
+        """Count an assigned setting as given, for what `register_the_download_ceiling` registers: as an argument is."""
+        if name not in type(self).model_fields:
+            super().__setattr__(name, value)
+            return
+        before = self._arguments
+        self._arguments = before | {name}
+        try:
+            super().__setattr__(name, value)
+        except BaseException:
+            self._arguments = before
+            raise
 
     def model_post_init(self, _context: object, /) -> None:
         """Log what the settings were built with, once, as they are built.
@@ -767,6 +796,10 @@ class Settings(BaseSettings):
         `Settings.model_validate(settings)`, and logged these lines each time. So a field assigned
         afterwards logs nothing; the lines say how the settings began.
         """
+        given = _ARGUMENTS_GIVEN.get()
+        _ARGUMENTS_GIVEN.set(None)
+        # no sources were asked (`model_validate`), so what is set was given
+        self._arguments = frozenset(self.model_fields_set if given is None else given)
         if self.cache_disable:
             log.info("Wetterdienst cache is disabled")
         else:
