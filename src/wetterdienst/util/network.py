@@ -4136,16 +4136,26 @@ class _Read:
     """The copy of the body whose bytes a reader took last: None where none was taken yet, and where that body was held
     in no cache (the cache is off, `NO_CACHE`, a volume that is full)."""
 
+    last_body: BytesIO | None = None
+    """The body whose bytes were taken last, to tell a change of body from the next take of the same one."""
+
+    bodies: int = 0
+    """How often the bytes taken were those of another body than the one before: more than one where the read took more
+    than one file."""
+
 
 #: The read that is going on in this context; none where no read asked to be told
 _READ: ContextVar[_Read | None] = ContextVar("wetterdienst_read_of_downloads", default=None)
 
 
-def _took(copy: _Copy | None) -> None:
+def _took(body: _ServedBody) -> None:
     """Tell the read that is going on, if one asked, that a reader has taken the bytes of a body."""
     read = _READ.get()
     if read is not None:
-        read.last = copy
+        if read.last_body is not body:
+            read.bodies += 1
+            read.last_body = body
+        read.last = body.copy
 
 
 class _ServedBody(BytesIO):
@@ -4163,43 +4173,43 @@ class _ServedBody(BytesIO):
         """The copy of the file the cache holds, None where it holds none."""
 
     def read(self, size: int | None = -1, /) -> bytes:
-        _took(self.copy)
+        _took(self)
         return super().read(size)
 
     def read1(self, size: int | None = -1, /) -> bytes:
-        _took(self.copy)
+        _took(self)
         return super().read1(size)
 
     def readline(self, size: int | None = -1, /) -> bytes:
-        _took(self.copy)
+        _took(self)
         return super().readline(size)
 
     def readlines(self, hint: int | None = None, /) -> list[bytes]:
-        _took(self.copy)
+        _took(self)
         return super().readlines(hint)
 
     def readinto(self, buffer: Any, /) -> int:  # noqa: ANN401
-        _took(self.copy)
+        _took(self)
         return super().readinto(buffer)
 
     def readinto1(self, buffer: Any, /) -> int:  # noqa: ANN401
-        _took(self.copy)
+        _took(self)
         return super().readinto1(buffer)
 
     def getvalue(self) -> bytes:
-        _took(self.copy)
+        _took(self)
         return super().getvalue()
 
     def getbuffer(self) -> memoryview:
-        _took(self.copy)
+        _took(self)
         return super().getbuffer()
 
     def __iter__(self) -> Iterator[bytes]:
-        _took(self.copy)
+        _took(self)
         return super().__iter__()
 
     def __next__(self) -> bytes:
-        _took(self.copy)
+        _took(self)
         return super().__next__()
 
 
@@ -4249,6 +4259,17 @@ def _is_failure_of_the_files(error: Exception) -> bool:
     return not (isinstance(error, OSError) and error.errno is not None)
 
 
+def _may_be_lazy(read: _Read, error: Exception) -> bool:
+    """Tell whether a failure of a read of several files may be the evaluation of a plan that was built earlier.
+
+    A polars `scan_csv` takes the bytes of a body when it is built and parses them when the plan is collected, which a
+    provider does after it has unpacked every file (`dwd/observation`, `dwd/derived`): the file whose bytes were taken
+    last is then no more the file that failed. A failure of polars in a read that took more than one file names none of
+    them, and the copies stay (a miss, as before); one file is named whatever failed.
+    """
+    return read.bodies > 1 and any(cls.__module__.partition(".")[0] == "polars" for cls in type(error).__mro__)
+
+
 @contextlib.contextmanager
 def dropping_unreadable_downloads() -> Generator[None]:
     """Drop from the cache the file a read could not parse, if it fails on one (GH-4957).
@@ -4260,7 +4281,8 @@ def dropping_unreadable_downloads() -> Generator[None]:
     for the whole TTL of its directory (12 hours for a catalogue, a week for the largest files).
 
     The file dropped is the one whose bytes the reader took last (`_ServedBody`), and no other: a good copy is never
-    dropped because another file failed, however many files the read took, in whatever order they were fetched. A
+    dropped because another file failed, however many files the read took, in whatever order they were fetched. Where
+    that cannot be told (`_may_be_lazy`) none is dropped. A
     failure that is not the file's (`_NOT_THE_FILES`) drops nothing: the request was wrong, or the network or the
     machine was. Each copy is dropped at most once in `_UNREADABLE_COOLDOWN_SECONDS`: a reader with a bug that fails on
     a good file would otherwise have every request fetch it from the provider again. Within that time the copy stays
@@ -4277,7 +4299,7 @@ def dropping_unreadable_downloads() -> Generator[None]:
     try:
         yield
     except Exception as error:
-        if read.last is not None and _is_failure_of_the_files(error):
+        if read.last is not None and _is_failure_of_the_files(error) and not _may_be_lazy(read, error):
             _drop_copy(read.last, error)
         raise
     finally:

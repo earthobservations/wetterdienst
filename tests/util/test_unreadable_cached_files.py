@@ -75,6 +75,8 @@ class _Source(BaseHTTPRequestHandler):
         broken = self.path in self.server.broken  # ty: ignore[unresolved-attribute]
         if self.path.startswith("/unannounced"):
             body = gzip.compress(GOOD)
+        elif self.path.startswith("/ragged"):
+            body = b"a;b\n1;2;3;4\n5;6\n"
         elif self.path.startswith("/cut"):
             packed = gzip.compress(GOOD)
             body = packed[:-12] if broken else packed
@@ -341,6 +343,34 @@ def test_a_file_kept_for_good_is_dropped_only_if_it_is_the_one_that_failed(
     assert cached_copy_is_held(urls[1], tmp_path, CacheExpiry.INFINITE)
     assert cached_copy_is_held(urls[2], tmp_path, CacheExpiry.INFINITE)
     assert _held(urls[3], tmp_path)
+
+
+def test_a_polars_failure_of_a_read_of_several_files_names_none(server: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """A plan built by `scan_csv` takes the bytes of each file at once and fails when it is collected, at the end.
+
+    `dwd/observation` unpacks every archive of a station and collects after that: the file taken last is then not the
+    file that failed, and no copy is dropped (a miss, and never a good file for a bad one).
+    """
+    settings = Settings(cache_dir=tmp_path)
+    urls = [_url(server, "ragged-1.csv"), _url(server, "ok-2.csv"), _url(server, "ok-3.csv")]
+    with pytest.raises(pl.exceptions.PolarsError), dropping_unreadable_downloads():
+        plans = [pl.scan_csv(_fetch(url, settings).content, separator=";", infer_schema=False) for url in urls]
+        pl.concat(plans).collect()
+    assert all(_held(url, tmp_path) for url in urls)
+    assert network._unreadable_dropped == {}  # noqa: SLF001
+
+
+def test_a_failure_that_is_not_polars_names_the_last_of_several_files(
+    server: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """The exception to the rule above is polars only: a bad archive of three is still the one that was being read."""
+    settings = Settings(cache_dir=tmp_path)
+    urls = [_url(server, f"ok-{number}.csv") for number in range(3)]
+    with pytest.raises(gzip.BadGzipFile), dropping_unreadable_downloads():
+        for url in urls:
+            _fetch(url, settings).content.read()  # ty: ignore[unresolved-attribute]
+        raise gzip.BadGzipFile
+    assert [_held(url, tmp_path) for url in urls] == [True, True, False]
 
 
 def test_a_read_of_many_files_fetches_one_again(server: ThreadingHTTPServer, tmp_path: Path) -> None:

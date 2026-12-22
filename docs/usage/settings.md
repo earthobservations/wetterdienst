@@ -182,7 +182,10 @@ dropped when the read fails on it, and the next request asks the provider again.
 
 - **Which file.** The one whose bytes the reader took last when it failed: a read of 480 monthly files that fails on one
   drops that one, and a good file read before or fetched beside it stays, whichever order the files arrived in. A read
-  that took no file's bytes drops nothing.
+  that took no file's bytes drops nothing, and so does a polars failure of a read of several files: `scan_csv` takes
+  the bytes of a file when the plan is built and fails when it is collected, after the other files were taken too
+  (`dwd/observation` and `dwd/derived` do so), so the file taken last is not known to be the one that failed. A
+  failure of an archive or of a polars read of one file is named.
 - **Which failures.** A failure of the file: whatever the reader raises for it (a `ValueError`, a polars error, a bad
   archive, a member the archive does not hold), but not a failure of the request (a name the provider does not have, a
   missing extra), of the network (`NoInternetError`, a timeout, a refused connection), of the machine (a full volume, no
