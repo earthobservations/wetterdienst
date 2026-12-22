@@ -181,7 +181,6 @@ def test_the_stations_of_a_mixed_request_are_those_of_the_single_ones(monkeypatc
     asked = _serve_stations(
         monkeypatch,
         {
-            ("air_temperature", Period.NOW): ["00003"],
             ("temperature_air", Period.NOW): ["00003"],
             ("climate_summary", Period.RECENT): ["00001", "00002"],
         },
@@ -208,3 +207,16 @@ def test_the_values_of_a_mixed_request_read_the_periods_of_each_dataset() -> Non
     settings = Settings(cache_disable=True)
     assert values._periods_and_date_ranges("00001", DAILY_DATASET, settings) == [(Period.RECENT, None)]  # noqa: SLF001
     assert values._periods_and_date_ranges("00001", TEN_MINUTES_DATASET, settings) == [(Period.NOW, None)]  # noqa: SLF001
+
+
+@freeze_time(CLOCK)
+def test_the_periods_read_are_those_of_all_datasets_and_the_request_keeps_its_own() -> None:
+    """The response says it read `recent` for the daily dataset, while the 10-minute one does not read it."""
+    start, end = dt.datetime(2026, 6, 15, 0, 10, tzinfo=BERLIN), dt.datetime(2026, 6, 15, 0, 30, tzinfo=BERLIN)
+    mixed = _request([TEN_MINUTES, DAILY], start, end)
+    assert mixed.periods == {Period.NOW}
+    assert mixed._periods_read() == {Period.RECENT, Period.NOW}  # noqa: SLF001
+    assert _request([TEN_MINUTES], start, end)._periods_read() == {Period.NOW}  # noqa: SLF001
+    assert _request([TEN_MINUTES, DAILY], start, end, periods="now")._periods_read() == {Period.NOW}  # noqa: SLF001
+    future = _request([TEN_MINUTES, DAILY], start + dt.timedelta(days=30), end + dt.timedelta(days=30))
+    assert future._periods_read() == set()  # noqa: SLF001

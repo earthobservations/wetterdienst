@@ -1026,6 +1026,14 @@ class DwdObservationRequest(TimeseriesRequest):
             return read
         return {max(published)}
 
+    def _periods_read(self) -> set[Period]:
+        """Give the periods any dataset of the request reads, the fallback of a dataset included (GH-4976)."""
+        read: set[Period] = set()
+        for parameter in self.parameters:
+            if isinstance(parameter, ParameterModel):
+                read |= self._periods_of(parameter.dataset)
+        return read
+
     @staticmethod
     def _parse_station_id(series: pl.Series) -> pl.Series:
         return series.cast(pl.String).str.pad_start(5, "0")

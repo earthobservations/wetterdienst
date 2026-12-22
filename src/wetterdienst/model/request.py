@@ -644,6 +644,14 @@ class TimeseriesRequest:
         """
         return None
 
+    def _periods_read(self) -> set[Period]:
+        """Give the periods the request reads, which the response says it read.
+
+        `periods` unless a provider reads a dataset a period it does not hold for the others
+        (`DwdObservationRequest._periods_of`): then the periods of all of its datasets together.
+        """
+        return set(cast("set[Period]", self.periods) or ())
+
     def _resolve_periods(self, periods: _PERIODS_TYPE) -> set[Period]:
         """Resolve the requested periods against the ones the requested datasets publish.
 

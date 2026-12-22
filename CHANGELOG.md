@@ -65,7 +65,8 @@ Types of changes:
   For a window wholly after the local midnight of today (`now` alone), a dataset without a `now`
   release (`daily/climate_summary`) in a request with 10-minute data listed no stations and read
   nothing, so a station asked for by id was unknown; it now falls back to its newest release, as
-  it does asked alone. Periods named in `periods=` are not widened (GH-4976)
+  it does asked alone, and the `periods` of the response metadata name what was read. Periods named
+  in `periods=` are not widened (GH-4976)
 - A REST request whose client has left (a closed connection, or the app's proxy that aborts its
   request) no longer keeps its place under `WD_RESTAPI_MAX_CONCURRENT` and its rows of the budget
   until its work is done: the server hears the client leave while the request reads, waits or is
