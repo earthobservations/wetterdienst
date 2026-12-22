@@ -609,8 +609,12 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
             "the daily mean: the plain average of the observations at 06:00, 13:00 and 20:00 UTC."
         ),
         ("daily", "data", "Fmax"): (
-            "Maximum wind speed at 10 m by convention (the source gives each series its own height: 10 m at most "
-            "stations) of the day it is dated. The source states no window and calls it the maximum speed, not a gust."
+            "Strongest gust of the day it is dated, at 10 m by convention (the source gives each series its own "
+            'height: 10 m at most stations). The source calls it "Max rychlost", the maximum speed, and states no '
+            "window; its values are the highest of the day's readings of the finer series of the same element "
+            "(14 of 14 days at Praha-Ruzyně and Brno-Tuřany, 12 to 18 August 2025), which are above the highest "
+            "reading of the finer series of the mean wind (`Fprum`) by a factor of 1.4 to 2.2, so it is a gust and "
+            "no mean."
         ),
         ("daily", "data", "H"): (
             "Relative humidity at 2 m, the daily mean: the plain average of the observations at 06:00, 13:00 and "
