@@ -917,9 +917,11 @@ class DwdObservationRequest(TimeseriesRequest):
         day = dt.timedelta(days=1)
         match dataset.resolution.value:
             case Resolution.MINUTE_1 | Resolution.MINUTE_5:
-                return _start_of_month(start) - day, _start_of_month(_start_of_month(end) + dt.timedelta(days=32)) + day
+                return _start_of_month(start) - day, _start_of_month(
+                    _start_of_month(end + day) + dt.timedelta(days=32)
+                ) + day
             case Resolution.MINUTE_10:
-                return _start_of_decade(start) - day, _start_of_decade(end, after=True) + day
+                return _start_of_decade(start) - day, _start_of_decade(end + day, after=True) + day
             case _:
                 return None
 

@@ -704,14 +704,19 @@ class DwdDmoRequest(TimeseriesRequest):
     )
 
     def _forecast_horizon_of(self, dataset: DatasetModel) -> dt.timedelta:
-        """Give how far the run the request reads reaches: +78 h, or +168 h for the long run of `icon` (GH-4939).
+        """Give how long the run the request reads is: 78 h, or 90 h for the long run of `icon` (GH-4939).
+
+        The long run is a file of its own, 3-hourly from +78 to +168 h: its 31 steps are fewer than 91 hourly ones.
 
         A lead time the product publishes no run of (`icon_eu` has the short one alone) is refused before this is asked,
         and counts as the longest it publishes.
         """
         published = _LEAD_TIMES_PUBLISHED.get(dataset.name, (DwdDmoLeadTime.LONG,))
         lead_time = self._resolved_lead_time()
-        return dt.timedelta(hours=(lead_time if lead_time in published else published[-1]).value)
+        lead_time = lead_time if lead_time in published else published[-1]
+        if lead_time is DwdDmoLeadTime.LONG:
+            return dt.timedelta(hours=DwdDmoLeadTime.LONG.value - DwdDmoLeadTime.SHORT.value)
+        return dt.timedelta(hours=lead_time.value)
 
     @staticmethod
     def adjust_datetime(datetime_: dt.datetime) -> dt.datetime:

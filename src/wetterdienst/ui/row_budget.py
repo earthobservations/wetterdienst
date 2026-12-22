@@ -217,6 +217,7 @@ def _busy(rows: int, total: int, *, waited: float | None = None, waiting: int | 
     detail = (
         f"The server is holding the rows of the answers it is building, as many as it allows at once "
         f"(`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`, {total:,}), and this request would hold about {rows:,}: {why}. "
+        "A request is counted by the files it reads where those hold more than the rows it returns. "
         "This one was not started: retry it after the time `Retry-After` gives, or ask for fewer rows (a shorter "
         "`timestamp` window, fewer parameters or stations)."
     )

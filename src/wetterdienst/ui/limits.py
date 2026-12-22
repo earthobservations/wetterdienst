@@ -43,7 +43,7 @@ from typing import TYPE_CHECKING, cast
 from pydantic import BaseModel, ConfigDict, Field
 
 from wetterdienst.metadata.period import Period
-from wetterdienst.metadata.resolution import count_readings
+from wetterdienst.metadata.resolution import Resolution, count_readings
 from wetterdienst.ui.problems import ProblemError, ProblemKind
 
 if TYPE_CHECKING:
@@ -356,8 +356,8 @@ def _assumed_start(
     """Give where the data of the periods is assumed to begin, to count what a request reads from them.
 
     The widest period counts: historical data from `_ASSUMED_RECORD_START`, recent data `recent_span` (two years,
-    unless the provider says otherwise) and current data two days before `end`. Forecasts (`future`) have no record:
-    what they hold is bounded by the horizon of the model, which no limit of this module needs to count, so None.
+    unless the provider says otherwise) and current data two days before `end`. Forecasts (`future`) have no record,
+    so None: they are counted from the horizon of their run (`_span_returned`).
     """
     periods = set(periods)
     if Period.HISTORICAL in periods:
@@ -572,7 +572,14 @@ def _rows_read_of(
     if start is None:
         return 0
     spans = _spans_read(request, dataset, periods, (start, end), window)
-    readings = sum(count_readings(dataset.resolution.value, first, last) or 0 for first, last in spans)
+    # `subdaily` names no interval (three readings a day, four of the extreme wind): counted at 6 hours
+    resolution = dataset.resolution.value
+    resolution = Resolution.HOUR_6 if resolution is Resolution.SUBDAILY else resolution
+    readings = sum(count_readings(resolution, first, last) or 0 for first, last in spans)
+    # a dataset with no release of its own (the solar and hourly urban data) has one file under every period, which is
+    # parsed once for each period read
+    if len(spans) == 1 and request._recent_span_of(dataset) is None:  # noqa: SLF001
+        readings *= max(len(periods & set(dataset.periods)), 1)
     return math.ceil(readings * len(dataset.parameters) * READ_CELL_WEIGHT)
 
 
@@ -593,13 +600,15 @@ def _spans_read(
     window_start, window_end = window
     if Period.HISTORICAL not in periods or window_start is None or window_end is None:
         return [since_release(periods)]
-    # the window within the record: a window may reach any year, which the bounds of a file cannot
+    # the window brought into the record: a window may reach any year, which the bounds of a file cannot, and a station
+    # named by id is read whatever its record says, so one outside of it counts the file at that end
     start, end = record
-    first, last = max(start, window_start), min(end, window_end)
-    files = request._historical_files_of(dataset, first, last) if first <= last else None  # noqa: SLF001
-    if first <= last and files is None:
+    first = min(max(start, window_start), end)
+    last = max(min(end, window_end), first)
+    files = request._historical_files_of(dataset, first, last)  # noqa: SLF001
+    if files is None:
         return [since_release(periods)]
-    spans = [(max(start, files[0]), min(end, files[1]))] if files is not None else []
+    spans = [(max(start, files[0]), min(end, files[1]))]
     if others := periods - {Period.HISTORICAL}:
         spans.append(since_release(others))
     return spans

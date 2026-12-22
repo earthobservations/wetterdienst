@@ -20,6 +20,7 @@ from tests.ui.test_operations import _selection_of, _values_result_of_shape
 from wetterdienst import Settings, Wetterdienst
 from wetterdienst.metadata.period import Period
 from wetterdienst.metadata.resolution import count_readings
+from wetterdienst.model.result import StationsFilter
 from wetterdienst.provider.dwd.dmo import DwdDmoRequest
 from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
@@ -118,7 +119,7 @@ def test_every_forecast_dataset_of_the_registry_states_its_horizon() -> None:
         (DwdMosmixRequest, "hourly/small", {}, 240),
         (DwdMosmixRequest, "hourly/snow", {}, 48),
         (DwdDmoRequest, "hourly/icon", {}, 78),
-        (DwdDmoRequest, "hourly/icon", {"lead_time": "long"}, 168),
+        (DwdDmoRequest, "hourly/icon", {"lead_time": "long"}, 90),
         (DwdDmoRequest, "hourly/icon_eu", {}, 78),
         (DwdSwsmosRequest, "hourly/data", {}, 167),
     ],
@@ -155,12 +156,9 @@ def test_a_hundred_stations_of_mosmix_large_are_refused_by_the_rows_limit_and_he
         check_rows(rows, limits, streamed=False)
     assert error.value.status_code == 400
     # a stream reads one station at a time: the largest station is what it holds, and is no longer 0
-    assert (
-        restapi._rows_held(  # noqa: SLF001
-            stations, limits, one_body=False, chooses=False, first=None, max_rows=None
-        )
-        == 248 * len(stations.request.parameters) * 8 // 8
-    )
+    assert restapi._rows_held(  # noqa: SLF001
+        stations, limits, one_body=False, chooses=False, first=None, max_rows=None
+    ) == 248 * len(stations.request.parameters)
 
 
 def test_a_forecast_with_a_window_is_counted_from_the_window_as_before() -> None:
@@ -432,4 +430,54 @@ def test_a_dataset_without_a_requested_period_is_read_from_its_newest_release(mo
 
     assert estimate_largest_station_rows_read(_stations_of(request, 1, **_RECORD)) == _cells(
         len(dataset.parameters), _RECORD["end"] - dt.timedelta(days=731), _RECORD["end"], dataset.resolution.value
+    )
+
+
+@pytest.mark.parametrize("parameters", ["hourly/temperature_air", "10_minutes/temperature_air"])
+def test_a_station_whose_record_ends_before_the_window_still_reads_a_file(parameters: str) -> None:
+    """A station named by id is read whatever its record says."""
+    request = DwdObservationRequest(
+        parameters=parameters,
+        periods="historical",
+        start=dt.datetime(1995, 6, 1, tzinfo=_UTC),
+        end=dt.datetime(1995, 6, 7, tzinfo=_UTC),
+    )
+    closed = _stations_of(
+        request, 1, start=dt.datetime(1936, 1, 1, tzinfo=_UTC), end=dt.datetime(1990, 1, 1, tzinfo=_UTC)
+    )
+
+    closed = replace(closed, _stations_filter=StationsFilter.BY_STATION_ID)
+
+    assert estimate_largest_station_rows_read(closed) > 0
+
+
+def test_a_dataset_with_one_file_for_every_period_is_counted_once_for_each_read() -> None:
+    """The solar data have no `recent` release: the same file is parsed for `historical` and for `recent`."""
+
+    def read(periods: list[str]) -> int:
+        request = DwdObservationRequest(parameters="hourly/solar", periods=periods)
+        return estimate_largest_station_rows_read(_stations_of(request, 1, **_RECORD))
+
+    assert read(["historical", "recent"]) >= 2 * read(["historical"]) - 1
+
+
+def test_a_subdaily_file_is_counted() -> None:
+    """`subdaily` names no interval, so its rows returned are uncounted, but its file is held."""
+    assert estimate_largest_station_rows_read(_week_of("subdaily/moisture", 2000)) > 10_000
+
+
+def test_a_window_at_the_end_of_a_decade_reads_both_archives() -> None:
+    """The archive of 2000 begins at 22:00 UTC of the last day of 1999."""
+    request = DwdObservationRequest(
+        parameters="10_minutes/temperature_air/temperature_air_2m",
+        start=dt.datetime(1999, 12, 25, tzinfo=_UTC),
+        end=dt.datetime(1999, 12, 31, 23, tzinfo=_UTC),
+    )
+    dataset = request.parameters[0].dataset
+
+    assert estimate_largest_station_rows_read(_stations_of(request, 1, **_RECORD)) == _cells(
+        len(dataset.parameters),
+        dt.datetime(1989, 12, 31, tzinfo=_UTC),
+        dt.datetime(2010, 1, 2, tzinfo=_UTC),
+        dataset.resolution.value,
     )

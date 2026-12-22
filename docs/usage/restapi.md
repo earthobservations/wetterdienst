@@ -2051,7 +2051,7 @@ assumed from the periods of the dataset: 1 January 1950 for one with historical 
 reaches back years, as the phenology's does), which is before the oldest archive of this kind that the library reads
 (IMGW's begins in 1951), two years before the end for recent data and two days for current data. A forecast has no
 record to assume: a forecast request without a `timestamp` is counted from the steps of one run, from now to the
-horizon its network states (MOSMIX-L 247 hours, MOSMIX-S 240, MOSMIX-SNOW 48, DMO 78, or 168 for the long run of `icon`,
+horizon its network states (MOSMIX-L 247 hours, MOSMIX-S 240, MOSMIX-SNOW 48, DMO 78, or 90 for the long run of `icon` (a file of +78 to +168 h),
 SWSMOS 167, the UV index and pollen three days), so 100 stations of MOSMIX-L with all their parameters are over 2
 million rows and a 400 `limit-exceeded`; a network that states none is counted over 16 days. `drop_nulls` or a station
 with less data than its record makes the answer smaller. For `interpolate` and
@@ -2337,7 +2337,8 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   `timestamp` to the `sort`, or a `max_rows`, to hold less).
   A listing of `stations` as one body is counted by twice its rows. `providers`, `coverage` and the other routes hold
   little and are not counted, nor is a streamed listing, nor an answer of up to
-  10,000 rows (a tenth of the budget where that is less than 100,000), which a server holds in the dozens.
+  10,000 rows (a tenth of the budget where that is less than 100,000; the larger of the rows returned and read,
+  below), which a server holds in the dozens.
 - **A request that does not fit waits its turn**: the rows of the answers ahead of it are sent first, in the order
   they came. It waits at most half of the [timeout](#timeout) (30 seconds where the timeout is 0), counted from the start of the request, and then is
   answered with the 503 problem of `server-busy` and `Retry-After` that the cap gives, with nothing downloaded. A
@@ -2366,7 +2367,8 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   or 5 minute data is more than the whole default budget, and such a request is served alone. A
   week of the 10 minute data of 2005 holds its decade (about 0.25 GB): twenty of them at once took 4.9 GB over an idle
   server before and 0.3 GB now, with 13 served and the rest a 503 `server-busy` that asks to be retried. The limit of the
-  rows (`WD_RESTAPI_MAX_ROWS`) stays on the rows returned: no request is refused for what it reads. Other
+  rows (`WD_RESTAPI_MAX_ROWS`) stays on the rows returned: no request is refused for what it reads. A `rank` request is counted
+  from its first `rank` stations though it may read farther ones ([#5002](https://github.com/earthobservations/wetterdienst/issues/5002)). Other
   providers are not counted by what they read, only by what they return
   ([#4997](https://github.com/earthobservations/wetterdienst/issues/4997)).
 - **What is not counted**: a request is reserved after the refusals of its limits (not after those of a `filter` or
