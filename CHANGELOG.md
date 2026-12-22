@@ -80,6 +80,10 @@ Types of changes:
   (as in the Docker image): an argument or an assignment beats the environment for its cache
   directory, the last one deciding, and a process with only the environment value is held to it as
   before (GH-4974).
+- `eaufrance/hubeau`: every values request failed with a 400 (`DownloadError`), as Hub'Eau now
+  refuses a window starting more than 30 days ago and ours started up to five minutes before that.
+  The window now starts 30 minutes later, so the oldest 30 minutes of the 30 days are no longer
+  returned. (GH-5000)
 - `dwd/observation`: a request for several datasets reads each one the periods it reads asked alone.
   For a window wholly after the local midnight of today (`now` alone), a dataset without a `now`
   release (`daily/climate_summary`) in a request with 10-minute data listed no stations and read
