@@ -1,4 +1,5 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -493,6 +494,19 @@ describe('a failure', () => {
     status = 200
     window.dispatchEvent(new Event('online'))
     await shown(wrapper)
+  })
+
+  it('keeps a comparison on the screen where the asking on reconnect fails (GH-4866)', async () => {
+    failWith = 504
+    respond = query => statisticsAnswer(query.stations!.split(','), { timestamp: query.timestamp!, unread: ['03379'] })
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-partial').exists()).toBe(true))
+    const before = asked.length
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(asked.length).toBeGreaterThan(before))
+    await flushPromises()
+    expect(byId(wrapper, 'compare-partial').exists()).toBe(true)
+    expect(byId(wrapper, 'compare-failed').exists()).toBe(false)
   })
 
   it('tells that the list of stations could not be loaded, with Retry', async () => {
