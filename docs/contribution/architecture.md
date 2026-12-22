@@ -235,7 +235,9 @@ TTL (GH-4957). The body `download_file` returns is a `_ServedBody`, a `BytesIO` 
 a reader took the bytes of (`read`, `getvalue`, `getbuffer`, iterating; not the size, not a seek).
 `dropping_unreadable_downloads()` is that read, around `TimeseriesRequest.all`, each parameter or dataset a provider
 collects for a station, and a history; if it ends in a failure that is the file's (`_is_failure_of_the_files`) it drops
-the copy taken last, once in `_UNREADABLE_COOLDOWN_SECONDS`. A provider does not wrap its parser; a reader that catches the
+the copy taken last, once in `_UNREADABLE_COOLDOWN_SECONDS`. A provider that parses one body after
+another wraps each parse in `naming_unreadable_download()`, so that a later polars step (a column that is not there)
+names that file; any other wraps nothing. A reader that catches the
 failure itself, or raises a `DownloadError` for a body, calls `drop_unreadable_download`. The rules and what is not covered
 are in [Files that cannot be read](../usage/settings.md#files-that-cannot-be-read).
 

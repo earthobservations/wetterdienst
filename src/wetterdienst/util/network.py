@@ -4167,6 +4167,13 @@ def _took(body: _ServedBody) -> None:
         read.last = body.copy
 
 
+def _plain_body(payload: bytes, position: int) -> BytesIO:
+    """Rebuild the body of a download as the plain `BytesIO` a copy of it is (`_ServedBody.__reduce_ex__`)."""
+    body = BytesIO(payload)
+    body.seek(position)
+    return body
+
+
 class _ServedBody(BytesIO):
     """The body of a download, which tells the read that is going on when a reader takes its bytes (GH-4957).
 
@@ -4180,6 +4187,11 @@ class _ServedBody(BytesIO):
         super().__init__(payload)
         self.copy = copy
         """The copy of the file the cache holds, None where it holds none."""
+
+    def __reduce_ex__(self, protocol: object) -> tuple:
+        # a pickle or a deep copy is the bytes alone: `copy` holds the client's settings, credentials among them, and
+        # may hold what cannot be pickled (an `SSLContext`). Not a read of the body.
+        return _plain_body, (BytesIO.getvalue(self), self.tell())
 
     def read(self, size: int | None = -1, /) -> bytes:
         _took(self)
@@ -4305,7 +4317,9 @@ def dropping_unreadable_downloads() -> Generator[None]:
     """Drop from the cache the file a read could not parse, if it fails on one (GH-4957).
 
     Around the places where a provider's bodies become a frame (`TimeseriesRequest.all`, and each parameter or dataset
-    of a station that a provider collects), so that every provider is covered and none wraps its parsers: a file that
+    of a station that a provider collects), so that every provider is covered without wrapping its parsers (a
+    provider that parses one body after another may
+    wrap each parse in `naming_unreadable_download`): a file that
     arrived whole as far as the download could tell and cannot be read (an outage page the provider answered with a 200,
     a body that was cut, one that is not what its name says) would else be served from the cache, and fail the same way,
     for the whole TTL of its directory (12 hours for a catalogue, a week for the largest files).
