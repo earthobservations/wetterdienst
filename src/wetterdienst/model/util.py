@@ -99,7 +99,6 @@ def filter_by_date(df: pl.DataFrame, date: str) -> pl.DataFrame:
         Filtered DataFrame.
 
     """
-    # TODO: datetimes should be aware of tz
     # Filter by date interval.
     parts = timestamp_parts(date)
     if len(parts) == 2:

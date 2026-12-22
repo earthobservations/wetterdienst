@@ -877,7 +877,7 @@ def _write_cratedb(result: ExportMixin, target: str, connspec: ConnectionString,
     ).render_as_string(hide_password=False)
 
     # Convert timezone-aware datetime fields to naive ones.
-    # FIXME: Omit this as soon as the CrateDB driver is capable of supporting timezone-qualified timestamps.
+    # The CrateDB driver does not write timezone-qualified timestamps, so the instants are written as UTC without one.
     # Cast an Enum or a Categorical column, which a caller may have made of the frame's own, to String so
     # the pandas/SQLAlchemy write gets plain text, not a pandas Categorical (GH-3694).
     df = result.df.with_columns(

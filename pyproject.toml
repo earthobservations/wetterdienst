@@ -493,10 +493,6 @@ extend-include = [
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-    # flake8-todos
-    "TD",
-    # flake8-fixme
-    "FIX",
     # Pylint
     "PLR0911",
     "PLR0912",

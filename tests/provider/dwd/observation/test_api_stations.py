@@ -123,7 +123,6 @@ def test_dwd_observations_stations_filter_name_rank(default_settings: Settings) 
     assert all("Kiel" in name for name in names)
 
 
-# TODO: move this test to test_io.py
 @pytest.mark.remote
 def test_dwd_observations_stations_geojson(default_settings: Settings) -> None:
     """Test fetching of DWD observation stations."""

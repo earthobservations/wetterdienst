@@ -120,7 +120,6 @@ def _as_utc(timestamp: dt.datetime) -> dt.datetime:
     return timestamp.replace(tzinfo=utc) if timestamp.tzinfo is None else timestamp.astimezone(utc)
 
 
-# TODO: add core class information
 class DwdRadarValues:  # noqa: PLW1641
     """API for DWD radar data requests.
 
@@ -499,7 +498,6 @@ class DwdRadarValues:  # noqa: PLW1641
             file_index = pl.concat(results)
 
             if file_index.is_empty():
-                # TODO: Extend this log message.
                 log.warning(f"No radar file found for {self.parameter}, {self.site}, {self.format}")
                 return
 
