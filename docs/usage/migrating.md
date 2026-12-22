@@ -204,6 +204,11 @@ rule is [The statistic in a name](../data/parameters.md#the-statistic-in-a-name)
 
 Moves of the same parameter between 0.145.0 and 0.192.0 are shown from the name of 0.139.0 to the name of 0.206.0.
 
+A name that went back: the daily `Fmax` of `chmi/observation` was `wind_gust_max` in 0.139.0, `wind_speed_max` from 0.166.0
+to 0.206.0 (GH-3264) and is `wind_gust_max` again (GH-4863), so it has no row below. A stored series or a request that
+reads `wind_speed_max` of this dataset must read `wind_gust_max`; the old name is refused with that hint. The values
+and the unit are unchanged.
+
 These are hard breaks of the 0.x releases and stay refused, with their hint, after 1.0. A rename after 1.0 is different:
 the old name keeps working as an alias, with a warning, for at least two minor releases and goes only in a major
 release ([Parameter names](compatibility.md#parameter-names-units-and-timestamps)).
@@ -272,7 +277,6 @@ A mean that a source states keeps its `_mean_` name in sub-daily rows too (IPMA,
 | `temperature_dew_point_2m` (and `temperature_dew_point_mean_2m` of 0.139.0) | `temperature_dew_point` | `dwd/swsmos` (`TD`, "Taupunkttemperatur": the sheet states no height); the values and the unit are unchanged | 0.166.0, GH-3263 |
 | `road_surface_condition` | `road_surface_condition_forecast` | `dwd/swsmos` (`RC`: 1 dry, 2 moist, 3 snow, 4 hoar frost, 5 freezing wetness, 6 glaze ice); `dwd/road` keeps `road_surface_condition` with the BUFR codes (0 dry, 1 moist, 2 wet, ...), so the two are never one parameter | 0.166.0, GH-3263 |
 | `soil_moisture_winter_wheat_<soil>_00cm_60cm`, `soil_moisture_mean_winter_wheat_<soil>_00cm_60cm`, `evaporation_amount_winter_wheat_<soil>` | `soil_moisture_winter_cereals_<soil>_00cm_60cm`, `soil_moisture_mean_winter_cereals_<soil>_00cm_60cm`, `evaporation_amount_winter_cereals_<soil>` | `dwd/derived` daily and monthly (`bfws_ag`, `bfwl_ag`, `vrws_ag`, `vrwl_ag` and their monthly `mittel von` and `summe von`: DWD's sheets say "Wintergetreide", winter cereals; the monthly `soil_moisture_winter_wheat_<soil>_00cm_60cm` is answered with `soil_moisture_mean_winter_cereals_<soil>_00cm_60cm`); `<soil>` is `sand` or `loamy_silt`; the values and the unit are unchanged. The `winter_wheat` of `dwd/phenology` is a crop and stays | 0.166.0, GH-3263 |
-| `wind_gust_max` | `wind_speed_max` | `chmi/observation` daily (`Fmax`, "Max rychlost": the source says maximum speed and nothing of a gust); the values and the unit are unchanged | 0.166.0, GH-3264 |
 | `radiation_sky_short_wave_direct_intensity` | `radiation_sky_short_wave_direct_perpendicular_intensity` | `dwd/poi` (`direct_solar_radiation_last_hour`: above the global radiation at French stations, 603 against 297 W/m2 at 07280 on 2026-10-22, because it is the irradiance on a plane perpendicular to the sun's rays, not the component on a horizontal surface); the values and the unit are unchanged | 0.169.0, GH-3263 |
 | `radiation_global_intensity`, `radiation_sky_short_wave_diffuse_intensity`, `radiation_sky_short_wave_direct_perpendicular_intensity` (and `radiation_sky_short_wave_direct_intensity` of 0.139.0) | `radiation_global_intensity_mean`, `radiation_sky_short_wave_diffuse_intensity_mean`, `radiation_sky_short_wave_direct_perpendicular_intensity_mean` | `dwd/poi` (`global_radiation_last_hour`, `diffuse_solar_radiation_last_hour`, `direct_solar_radiation_last_hour`: the energy of the hour divided by 3600 s, the hour's mean); the values and the unit are unchanged | 0.186.0, GH-3134 |
 | `visibility` | `visibility_mean_last_10min` | `nws/observation` hourly (the ASOS's "running 10-minute harmonic mean" of the 1-minute visibilities); `visibility` is the API's own field name, so a request for it still selects the row and the values come back under the new name; the values and the unit are unchanged | 0.186.0, GH-3134 |
@@ -530,10 +534,10 @@ arguments are the query parameters. In addition:
 
 ## Verified
 
-The parameter tables above were checked against the code of both releases. 411 parameters that a dataset of 0.139.0
+The parameter tables above were checked against the code of both releases. 410 parameters that a dataset of 0.139.0
 has are not in the current release under the same name; each is requested from it, and a test
 (`tests/metadata/test_gone_since_0_139_0.py`) holds each to the answer below; the numbers of this paragraph are
-computed from the same list. 378 of the refusals name a replacement, and that replacement exists in the same network, resolution
+computed from the same list. 377 of the refusals name a replacement, and that replacement exists in the same network, resolution
 and dataset. The other 33 are:
 
 - the removals, with no replacement: `temperature_soil_mean_1m` of DWD daily (GH-2700), `wind_direction_gust_max` of

@@ -45,7 +45,10 @@ _DAILY_PARAMETERS = [
     {"name": "humidity_relative_mean", "name_original": "H", **_HUMIDITY},
     {"name": "pressure_air_site_mean", "name_original": "P", **_PRESSURE},
     {"name": "wind_speed_mean", "name_original": "F", **_WIND_SPEED},
-    {"name": "wind_speed_max", "name_original": "Fmax", **_WIND_SPEED},
+    # "Max rychlost" is the source's word for the day's strongest gust: the day's value equals the highest of the day's
+    # 10-minute `Fmax` readings on 14 of 14 days at Praha-Ruzyně and Brno-Tuřany (12 to 18 August 2025) and is 1.4 to
+    # 2.2 times the highest 10-minute mean (`Fprum`) (GH-4863)
+    {"name": "wind_gust_max", "name_original": "Fmax", **_WIND_SPEED},
     {"name": "snow_depth", "name_original": "SCE", "unit": "centimeter", "aggregation": "instant"},
     {"name": "sunshine_duration", "name_original": "SSV", "unit": "hour"},
 ]

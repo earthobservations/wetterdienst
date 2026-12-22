@@ -472,8 +472,8 @@ def test_a_rename_in_a_dataset_is_declared_for_a_dataset_of_the_provider() -> No
         ),
         (
             ChmiObservationMetadata,
-            "daily/data/wind_gust_max",
-            "It was renamed to 'wind_speed_max' in this dataset.",
+            "daily/data/wind_speed_max",
+            "It was renamed to 'wind_gust_max' in this dataset.",
         ),
         # GH-2614: Geosphere's nine means that kept the plain name of a reading
         (
@@ -747,7 +747,7 @@ def test_the_swsmos_road_condition_is_not_the_road_stations_and_the_names_say_wh
     A caller reading `road_surface_condition` = 2 got "moist" from SWSMOS (1 dry, 2 moist, 3 snow, ...) and "wet" from
     the road stations (0 dry, 1 moist, 2 wet, ...). Each name carries its own table in its canonical description and in
     the provider's description of the field. DWD's SWSMOS sheet names no height for `TL` and `TD`, the derived sheets
-    say "Wintergetreide", and CHMI's `Fmax` is "Max rychlost", the maximum speed, with no word of a gust.
+    say "Wintergetreide". (CHMI's `Fmax` was named a speed in between, and is a gust again: GH-4863, below.)
     """
     swsmos = {p.name_original: p for p in DwdSwsmosMetadata["hourly"]["data"]}
     road = {p.name_original: p for p in DwdRoadMetadata["15_minutes"]["data"]}
@@ -774,18 +774,32 @@ def test_the_swsmos_road_condition_is_not_the_road_stations_and_the_names_say_wh
     assert derived
     assert all("winter_cereals" in name and "winter_wheat" not in name for name in derived)
     assert sorted(name for name in PARAMETERS if "winter_wheat" in name) == []
-    # CHMI's maximum is a speed and no gust, and no other CHMI row has the name
+
+
+def test_the_chmi_daily_maximum_wind_is_a_gust_again_and_the_speed_name_is_refused(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """CHMI's daily `Fmax` was `wind_gust_max`, then `wind_speed_max` (0.166.0 to 0.206.0), and is a gust (GH-4863).
+
+    The day's value is the highest of the day's 10-minute `Fmax` readings on 14 of 14 days at Praha-Ruzyně and
+    Brno-Tuřany (12 to 18 August 2025) and 1.4 to 2.2 times the highest 10-minute mean `Fprum`, so the name of a
+    maximum speed said what the number is not. No other CHMI row has either name, the name of 0.139.0 is a name of the
+    dataset (no rename leads from it), and the one of 0.166.0 is refused with it.
+    """
     chmi = [
-        (resolution.name, parameter.name_original)
+        (resolution.name, parameter.name_original, parameter.name)
         for resolution in ChmiObservationMetadata
         for dataset in resolution
         for parameter in dataset.parameters
-        if parameter.name == "wind_speed_max"
+        if parameter.name in {"wind_gust_max", "wind_speed_max"}
     ]
-    assert chmi == [("daily", "Fmax")]
-    assert "wind_gust_max" not in {
-        parameter.name for resolution in ChmiObservationMetadata for dataset in resolution for parameter in dataset
-    }
+    assert chmi == [("daily", "Fmax", "wind_gust_max")]
+    renames = RENAMED_PARAMETERS_IN_DATASET["ChmiObservationMetadata"][("daily", "data")]
+    assert renames["wind_speed_max"] == "wind_gust_max"
+    assert "wind_gust_max" not in renames
+    assert [p.name for p in parse_parameters("daily/data/wind_gust_max", ChmiObservationMetadata)] == ["wind_gust_max"]
+    assert parse_parameters("daily/data/wind_speed_max", ChmiObservationMetadata, on_unknown="warn") == []
+    assert "It was renamed to 'wind_gust_max' in this dataset." in caplog.text
 
 
 def test_the_metoffice_direct_irradiation_is_named_for_its_plane_and_the_old_name_is_refused(

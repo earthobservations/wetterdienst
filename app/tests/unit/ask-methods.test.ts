@@ -203,7 +203,7 @@ describe('the numbers of an answer', () => {
     cold: { result: { measure: 'temperature', answer: temperatureOnDay([...dayReadings(DAY_PARAMETERS.tmax, 12), ...dayReadings(DAY_PARAMETERS.tmin, 4)], '2025-12-26')! }, loaded: null, choices: { measure: 'temperature', day: '2025-12-26' }, id: 'day' },
     snow: { result: { measure: 'snow', answer: snowOnDay([...dayReadings(DAY_PARAMETERS.snow, 12), ...dayReadings(DAY_PARAMETERS.newSnow, 4)], '2025-12-26')! }, loaded: null, choices: { measure: 'snow', day: '2025-12-26' }, id: 'day' },
     snowNoFresh: { result: { measure: 'snow', answer: snowOnDay(dayReadings(DAY_PARAMETERS.snow, 0), '2025-12-26')! }, loaded: null, choices: { measure: 'snow', day: '2025-12-26' }, id: 'day' },
-    download: { result: [{ provider: 'dwd' }, { provider: 'noaa' }], loaded: [{ provider: 'dwd' }, { provider: 'noaa' }], choices: {} },
+    download: { result: { sources: [{ provider: 'dwd' }, { provider: 'noaa' }], unchecked: 0 }, loaded: { sources: [{ provider: 'dwd' }, { provider: 'noaa' }], unchecked: 0 }, choices: {} },
   } as Record<string, { result: unknown, loaded: unknown, choices: Record<string, string>, id?: string }>
 
   describe.each(Object.entries(cases))('%s', (name, fixture) => {

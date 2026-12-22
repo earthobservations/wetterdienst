@@ -13,6 +13,7 @@ import { chipIdOf, chipOf, CHIPS } from '~/utils/ask/registry'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { PLACE_QUERY_KEYS, placeOfQuery, queryOfPlace } from '~/utils/place-link'
 import { PLACE_REACH_KM } from '~/utils/place-stations'
+import { isOutage } from '~/utils/request-error'
 import { originOf, pinnedPosition } from '~/utils/saved-places'
 
 // Ask the weather (GH-3518): the questions people bring to a weather service, as suggestions on the home page, each
@@ -72,6 +73,39 @@ watch(question, async (id) => {
   answer.value?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 })
 
+// A lookup that no answer came to (GH-4964: nobody answered, a 429 or a 5xx, or an answer that is not the API's) says nothing of whether the place is there, so it is
+// told as what it is, with a Retry that repeats that lookup, and never as "not found" (an empty list or a 404, which keep their texts). A notice belongs to the action that
+// failed: the next action (`claim`) takes it away, and the answer of an action that was overtaken sets none.
+interface LookupOutage {
+  /** What the Retry repeats: the same lookup, as a new action */
+  again: () => Promise<unknown>
+  /** Whether the answer of the place before is held back, as it is for a town with no station: the place the reader asked about is not known, and the one before is not it */
+  holdsAnswer: boolean
+  kind: 'link' | 'town' | 'position'
+}
+const outage = shallowRef<LookupOutage | null>(null)
+const lastFailed = shallowRef<LookupOutage | null>(null)
+// the ticket of the action the Retry made, and the latest ticket as a reactive value: a Retry that a later action has overtaken no longer holds its notice
+const retryTicket = ref(0)
+const currentTicket = ref(0)
+// the notice stays while its Retry is under way, and keeps the focus the button holds
+const { busy: retryBusy, retry: retryLookup } = useRetry(async () => {
+  const failed = outage.value
+  if (!failed)
+    return
+  lastFailed.value = failed
+  const run = failed.again()
+  // the action takes its ticket as it begins
+  retryTicket.value = currentTicket.value
+  await run
+}, () => retryTicket.value === currentTicket.value)
+// a Retry that a later action has overtaken is under way, but it is not what the notice shows
+const retrying = computed(() => retryBusy.value && retryTicket.value === currentTicket.value)
+const shownOutage = computed(() => outage.value ?? (retrying.value ? lastFailed.value : null))
+// the place the reader asked about is not known, so nothing is answered, and no question is offered that would get no answer: the questions are named for the place before, which is not it
+const answersHeld = computed(() => !!shownOutage.value?.holdsAnswer)
+const outageNotice = useTemplateRef<HTMLElement>('outageNotice')
+
 // What puts a place on the page is one action at a time (GH-4618): a link, a choice in the search or the list, the page's start at the default
 // entry, "Use my location". Each takes the next ticket (`claim`) as it begins, and an answer whose ticket is no longer the latest is dropped
 // whole: it sets no place (so it takes nothing out of the browser either) and no status, and the button names the place chosen last.
@@ -83,15 +117,15 @@ const startingName = ref('')
 function claim(): number {
   townPending.value = false
   startingName.value = ''
-  return ++latestPlace
+  outage.value = null
+  currentTicket.value = ++latestPlace
+  return latestPlace
 }
 
 // A link that names a place (`?place=02564`) asks about that station: it is looked up once, by its id, and is the
 // place of the visit (it writes nothing)
 const placeFailed = ref(false)
-watch(() => route.query.place, async (id) => {
-  if (typeof id !== 'string' || !/^\w+$/.test(id) || id === place.value.id)
-    return
+async function lookUpPlace(id: string) {
   const ticket = claim()
   placeFailed.value = false
   try {
@@ -104,10 +138,24 @@ watch(() => route.query.place, async (id) => {
     else
       placeFailed.value = true
   }
-  catch {
-    if (ticket === latestPlace)
+  catch (error) {
+    if (ticket !== latestPlace)
+      return
+    // no answer is no "not found": the link may well name a station, which the Retry asks about again
+    if (isOutage(error))
+      outage.value = { kind: 'link', holdsAnswer: true, again: () => lookUpPlace(id) }
+    else
       placeFailed.value = true
   }
+}
+watch(() => route.query.place, (id) => {
+  if (typeof id !== 'string' || !/^\w+$/.test(id) || id === place.value.id) {
+    // the link no longer names the station that could not be looked up (it names none, or the place that is shown): its notice goes, and the answers of the place come back
+    if (outage.value?.kind === 'link')
+      outage.value = null
+    return
+  }
+  return lookUpPlace(id)
 }, { immediate: true })
 
 /** The keys of the link that name a town, taken out where the place is a station or the reader's position */
@@ -138,14 +186,7 @@ async function resolveTown(town: PlaceInLink, ticket: number, label?: string): P
   setPlace(label && label !== town.name ? { ...found, name: label, origin: town.name } : found)
   return true
 }
-watch(() => [route.query.lat, route.query.lon, route.query.placeName, route.query.placeRegion].join('\n'), async () => {
-  const named = placeOfQuery(route.query)
-  if (!named)
-    return
-  const current = place.value
-  // the town that is the place already is not looked up again (a renamed entry's own name is the link's)
-  if (current.town && (current.origin ?? current.name) === named.name && Math.abs(current.latitude - named.latitude) < 0.00006 && Math.abs(current.longitude - named.longitude) < 0.00006)
-    return
+async function lookUpLinkTown(named: PlaceInLink) {
   const ticket = claim()
   townProblem.value = false
   townProblemName.value = named.name
@@ -155,14 +196,34 @@ watch(() => [route.query.lat, route.query.lon, route.query.placeName, route.quer
     if (found !== null)
       townProblem.value = !found
   }
-  catch {
-    if (ticket === latestPlace)
-      townProblem.value = true
+  catch (error) {
+    if (ticket === latestPlace) {
+      if (isOutage(error))
+        outage.value = { kind: 'town', holdsAnswer: true, again: () => lookUpLinkTown(named) }
+      else
+        townProblem.value = true
+    }
   }
   finally {
     if (ticket === latestPlace)
       townPending.value = false
   }
+}
+watch(() => [route.query.lat, route.query.lon, route.query.placeName, route.query.placeRegion].join('\n'), () => {
+  const named = placeOfQuery(route.query)
+  if (!named) {
+    if (outage.value?.kind === 'town')
+      outage.value = null
+    return
+  }
+  const current = place.value
+  // the town that is the place already is not looked up again (a renamed entry's own name is the link's)
+  if (current.town && (current.origin ?? current.name) === named.name && Math.abs(current.latitude - named.latitude) < 0.00006 && Math.abs(current.longitude - named.longitude) < 0.00006) {
+    if (outage.value?.kind === 'town')
+      outage.value = null
+    return
+  }
+  return lookUpLinkTown(named)
 }, { immediate: true })
 
 // "Here" (GH-3651): the reader's own position, given by "Use my location" and rounded to about 1 km, takes the DWD station
@@ -191,6 +252,8 @@ watch(position, (now) => {
   locating.value = false
   locatedText.value = ''
   locateProblem.value = ''
+  if (outage.value?.kind === 'position')
+    outage.value = null
 }, { flush: 'sync' })
 async function onPosition(point: { latitude: number, longitude: number }) {
   const mine = ++locateRequest
@@ -217,9 +280,14 @@ async function onPosition(point: { latitude: number, longitude: number }) {
     if (route.query.place || PLACE_QUERY_KEYS.some(key => route.query[key]))
       void router.replace({ query: queryWithChanges({ place: null, ...NO_TOWN }) }).catch(() => {})
   }
-  catch {
-    if (mine === locateRequest && ticket === latestPlace)
-      locateProblem.value = t('location.lookupFailed')
+  catch (error) {
+    if (mine === locateRequest && ticket === latestPlace) {
+      // the position is the reader's, and the place before stays the place: what failed is the lookup of the station, which the Retry asks for again
+      if (isOutage(error))
+        outage.value = { kind: 'position', holdsAnswer: false, again: () => onPosition(point) }
+      else
+        locateProblem.value = t('location.lookupFailed')
+    }
   }
   finally {
     if (mine === locateRequest)
@@ -232,6 +300,8 @@ const placeOpen = ref(false)
 // the page behind the open place dialog is held on iOS, and a finger in it moves nothing behind it (GH-3761)
 const placeHold = useModalDialogHold(placeOpen)
 const placeButton = ref<HTMLButtonElement | null>(null)
+// a Retry that works takes its notice, and the focus in it, away: the focus goes on to the place, whose lookup it was
+useFocusAfterRetry(() => !!shownOutage.value, outageNotice, placeButton)
 function onPlace(chosen: { id: string }) {
   claim()
   placeOpen.value = false
@@ -245,7 +315,7 @@ function onPlace(chosen: { id: string }) {
  * and is in the link, by its own name (`town.name`; `label` is the reader's name for a saved one, which is shown and never put in a link). True where
  * the town is the place now.
  */
-async function chooseTown(town: PlaceInLink, label?: string): Promise<boolean> {
+async function chooseTown(town: PlaceInLink, label?: string, again: () => Promise<unknown> = () => chooseTown(town, label)): Promise<boolean> {
   placeOpen.value = false
   const ticket = claim()
   placeFailed.value = false
@@ -256,8 +326,16 @@ async function chooseTown(town: PlaceInLink, label?: string): Promise<boolean> {
   try {
     found = await resolveTown(town, ticket, label)
   }
-  catch {
-    found = ticket === latestPlace ? false : null
+  catch (error) {
+    if (ticket !== latestPlace)
+      return false
+    // no answer: the town is not said to have no station, and the link of the place before stays; the Retry chooses it again
+    if (isOutage(error)) {
+      townPending.value = false
+      outage.value = { kind: 'town', holdsAnswer: true, again }
+      return false
+    }
+    found = false
   }
   if (found === null || ticket !== latestPlace)
     return false
@@ -299,8 +377,9 @@ async function applyEntry(entry: SavedPlace, writeLink = true): Promise<boolean>
   }
   const town: PlaceInLink = { name: originOf(entry), region: entry.region, ...pinnedPosition(entry.latitude, entry.longitude) }
   const label = entry.name === town.name ? undefined : entry.name
+  // the Retry of a lookup that failed makes the entry the default as well, as the choice that failed would have
   if (writeLink)
-    return chooseTown(town, label)
+    return chooseTown(town, label, () => onSavedChoose(entry))
   const ticket = claim()
   townProblemName.value = town.name
   startingName.value = entry.name
@@ -312,9 +391,13 @@ async function applyEntry(entry: SavedPlace, writeLink = true): Promise<boolean>
     townProblem.value = !found
     return found
   }
-  catch {
-    if (ticket === latestPlace)
-      townProblem.value = true
+  catch (error) {
+    if (ticket === latestPlace) {
+      if (isOutage(error))
+        outage.value = { kind: 'town', holdsAnswer: true, again: () => applyEntry(entry, false) }
+      else
+        townProblem.value = true
+    }
     return false
   }
   finally {
@@ -377,6 +460,14 @@ const stationLine = computed(() => {
       <span v-if="townProblem" class="text-sm text-error" role="status" data-testid="town-problem">{{ t('ask.townNoStation', { place: townProblemName }) }}</span>
     </div>
 
+    <!-- a lookup that no answer came to (GH-4964): not told as a place that is not there; the notice stays while its Retry is under way and is mounted anew for each failure, so that a failure that follows is announced again -->
+    <div v-if="shownOutage" ref="outageNotice" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="place-outage">
+      <p v-if="!retrying" role="alert" class="min-w-0 text-sm text-error" data-testid="place-outage-text">
+        {{ t('ask.placeLookupFailed') }}
+      </p>
+      <RetryButton :busy="retrying" data-testid="place-outage-retry" @retry="retryLookup" />
+    </div>
+
     <!-- in the tree from the start, so that the station a town is read at, and how far it is, is announced when it is known -->
     <p class="text-sm text-muted empty:sr-only" :class="stationLine && !townPending ? 'mt-2' : ''" role="status" aria-live="polite" data-testid="place-station-line">
       {{ townPending ? '' : stationLine }}
@@ -391,7 +482,8 @@ const stationLine = computed(() => {
         <button
           type="button"
           class="ask-chip"
-          :aria-pressed="entry.id === question"
+          :aria-pressed="!answersHeld && entry.id === question"
+          :disabled="answersHeld"
           :data-testid="`question-${entry.id}`"
           @click="toggle(entry.id)"
         >
@@ -404,8 +496,8 @@ const stationLine = computed(() => {
     <div ref="answer" class="ask-answer">
       <!-- while the stored position is checked against the browser's permission (GH-4014), nothing is asked about the station it made -->
       <!-- a town that could not be given a station is no reason to answer for the place before: nothing is said of it until the reader picks -->
-      <AnswerPanel v-if="question && !checking && !townPending && !townProblem" :question="question" :choices="choices[question]!" :explicit="explicit" @update:choice="setChoice" @effective="settled = $event" />
-      <p v-else-if="!question" class="ask-idle" data-testid="ask-idle">
+      <AnswerPanel v-if="question && !checking && !townPending && !townProblem && !answersHeld" :question="question" :choices="choices[question]!" :explicit="explicit" @update:choice="setChoice" @effective="settled = $event" />
+      <p v-else-if="!question && !answersHeld" class="ask-idle" data-testid="ask-idle">
         <UIcon name="i-ph-cursor-click" class="size-5 shrink-0" aria-hidden="true" />
         {{ t('ask.idle') }}
       </p>
@@ -465,9 +557,14 @@ const stationLine = computed(() => {
   color: var(--ui-text-toned);
   transition: border-color 150ms, background-color 150ms, color 150ms;
 }
-.ask-chip:hover {
+.ask-chip:hover:not(:disabled) {
   border-color: var(--ui-primary);
   color: var(--ui-text-highlighted);
+}
+/* while the place the reader asked about could not be looked up: nothing can be asked until it is, or another is chosen */
+.ask-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .ask-chip[aria-pressed="true"] {
   border-color: var(--ui-primary);

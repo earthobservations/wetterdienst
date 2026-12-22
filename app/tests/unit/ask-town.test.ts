@@ -103,7 +103,8 @@ describe('the download question for a town (GH-3791)', () => {
     { provider: 'dwd', name: 'DWD', countryCode: 'DE', network: 'observation', dataset: 'temperature_air', parameter: 'temperature_air_mean_2m' },
     { provider: 'noaa', name: 'NOAA', countryCode: 'US', network: 'ghcn', dataset: 'data', parameter: 'temperature_air_mean_2m' },
   ] as never
-  const view = (place: Parameters<typeof env>[0]) => download.present(sources, sources, env(place), {})
+  const found = { sources, unchecked: 0 } as never
+  const view = (place: Parameters<typeof env>[0]) => download.present(found, found, env(place), {})
   const itemOf = (place: Parameters<typeof env>[0], provider: string) => view(place).list!.items.find(item => item.key.startsWith(provider))!
 
   it('labels the DWD row with the station, its distance and the town, and opens that station, where the station is within reach', () => {

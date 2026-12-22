@@ -164,6 +164,36 @@ def test_chmi_daily_values_come_out_as_the_long_form(monkeypatch: pytest.MonkeyP
     ]
 
 
+_DAILY_F = (
+    "STATION,ELEMENT,TIMEFUNC,DT,VALUE,FLAG,QUALITY,\n"
+    f"{CHEB},F,AVG,2025-08-12T00:00Z,2.2,,0.0,\n"
+    f"{CHEB},F,AVG,2025-08-13T00:00Z,2.5,,0.0,\n"
+    f"{CHEB},F,AVG,2025-08-14T00:00Z,2.0,,0.0,\n"
+)
+# the daily maxima of Praha-Ruzyně (0-20000-0-11518), 12 and 13 August 2025, read from the portal on 2026-12-21: each is
+# the highest of the day's 10-minute `Fmax` readings, and 2.1 and 1.4 times the highest 10-minute mean `Fprum` (5.7 and
+# 4.8 m/s) of the day. The value of the 14th (6.3 at Praha) is written as 1.5, below the mean of the day, to show the
+# check of the gust against the mean wind (GH-4863).
+_DAILY_FMAX = (
+    "STATION,ELEMENT,TIMEFUNC,DT,VALUE,FLAG,QUALITY,\n"
+    f"{CHEB},Fmax,00:00,2025-08-12T00:00Z,12.0,,0.0,\n"
+    f"{CHEB},Fmax,00:00,2025-08-13T00:00Z,6.9,,0.0,\n"
+    f"{CHEB},Fmax,00:00,2025-08-14T00:00Z,1.5,,0.0,\n"
+)
+
+
+def test_chmi_daily_maximum_wind_is_the_gust_and_is_held_to_the_mean_wind(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`Fmax` of the daily files is `wind_gust_max`, so the gust below the mean of its day is flagged (GH-4863)."""
+    _serve(monkeypatch, {f"dly-{CHEB}-F.csv": _DAILY_F, f"dly-{CHEB}-Fmax.csv": _DAILY_FMAX})
+    df = _values("daily", start=dt.datetime(2025, 8, 12, tzinfo=UTC), end=dt.datetime(2025, 8, 14, tzinfo=UTC))
+
+    assert sorted(df["parameter"].unique().to_list()) == ["wind_gust_max", "wind_speed_mean"]
+    gust = df.filter(pl.col("parameter").eq("wind_gust_max")).sort("timestamp")
+    assert gust["value"].to_list() == [12.0, 6.9, 1.5]
+    flags = gust["quality_flags"].to_list()
+    assert [flag is not None and "relations" in flag for flag in flags] == [False, False, True]
+
+
 def test_chmi_monthly_values_come_out_as_the_long_form(monkeypatch: pytest.MonkeyPatch) -> None:
     """The monthly files pin TIMEFUNCTION and MDFUNCTION, and the period start is the stamp."""
     _serve(monkeypatch, {f"mly-{CHEB}-T.csv": _MONTHLY_T, f"mly-{CHEB}-SRA.csv": _MONTHLY_SRA})

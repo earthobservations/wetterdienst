@@ -120,9 +120,10 @@ export interface ChipApi {
   alerts: (product: string) => Promise<WarningSnapshot>
   /**
    * What a chip looks up once for the visit and keeps (the promise is kept, under `key`): a lookup that does not depend
-   * on the place. One that fails is forgotten, so that the next question asks again.
+   * on the place. One that fails is forgotten, so that the next question asks again, and so is one that `keep` says is not to be kept (an answer that
+   * is known to be short, GH-4964).
    */
-  kept: <T>(key: string, load: () => Promise<T>) => Promise<T>
+  kept: <T>(key: string, load: () => Promise<T>, keep?: (value: T) => boolean) => Promise<T>
 }
 
 /** The chart that backs an answer (components/AnswerBars.vue) */

@@ -25,6 +25,8 @@ A row of a wide table is a station and a timestamp at which one of the parameter
 
 ## The plan and the refusals
 
+Where the coverage of a network or its station list cannot be read during a run, the panel shows the backend's own words ("Backend error 503: The server is busy, try again in 30 seconds."), as it does for the values, and the next run asks again; a query that DuckDB could not run keeps "The query failed: …".
+
 A plan under the editor shows the request, the parameters and an upper bound of its values and of the rows of the table before it is made, and which conditions were sent and which only filter in the browser.
 
 A query is refused, naming what to add, where a values table has no condition that names stations, or (for a network of observations) no time window, where a name is none of the tables (with the names that are close to it), where a table is named anywhere but as a source of a `FROM` or a `JOIN` or as the qualifier of one of its columns (`(TABLE t)`, `WITH … TABLE t`, `UNION ALL BY NAME TABLE t`, `(SUMMARIZE t)`, `(DESCRIBE t)`, `PIVOT t …`, `(SHOW t)`, the name alone as a value: the page would plan no request for it, so write a `SELECT`), or where the stations or the rows are over the server's limits: the server is never asked for everything, and nothing is cut silently.

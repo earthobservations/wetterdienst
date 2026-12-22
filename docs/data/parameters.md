@@ -490,11 +490,10 @@ height for it, so the 2 m of the name was an assumption (0.166.0, GH-3242). Thre
 `precipitation_intensity` stay names of the datasets of the other providers that declare them. Values and units of the
 air temperature are unchanged, and the request for the old name is refused with the new one named.
 
-#### DWD SWSMOS, DWD derived and CHMI: names that did not say what the source's number is
+#### DWD SWSMOS and DWD derived: names that did not say what the source's number is
 
-Ten names of three networks (DWD SWSMOS, DWD derived, CHMI) were changed before 1.0 (0.166.0, GH-3263,
-GH-3264). Values and units are unchanged, and
-a request for an old name is refused with the new one named.
+Nine names of two networks (DWD SWSMOS, DWD derived) were changed before 1.0 (0.166.0, GH-3263). Values and units are
+unchanged, and a request for an old name is refused with the new one named.
 
 - DWD's SWSMOS sheet (`swis_swsmos_beschreibung.pdf`) says "Lufttemperatur" and "Taupunkttemperatur" and states no
   height, so `_2m` was an assumption (MOSMIX's `TTT` is 2 m; SWSMOS's `TL` is not said to be). The 0.139.0 names
@@ -504,8 +503,6 @@ a request for an old name is refused with the new one named.
   one and "wet" from the other. The SWSMOS forecast is `road_surface_condition_forecast`; `dwd/road` keeps
   `road_surface_condition`. The two are different parameters in the glossary, and each description lists its own codes.
 - The derived sheets of DWD say "Wintergetreide" ("winter cereals" in English) and no wheat.
-- CHMI's `Fmax` is "Max rychlost", the maximum speed, with `Dmax` "Směr Fmax" its direction; the source says nothing of
-  a gust, which `wind_gust_max` claims. `wind_speed_max` is the maximum of the speed where the source states no gust and no averaging window.
 
 | network | resolution/dataset | field | old name | new name | what the number is |
 | --- | --- | --- | --- | --- | --- |
@@ -516,10 +513,15 @@ a request for an old name is refused with the new one named.
 | dwd/derived | daily/soil | `vrws_ag`, `vrwl_ag` | `evaporation_amount_winter_wheat_<soil>` | `evaporation_amount_winter_cereals_<soil>` | the same |
 | dwd/derived | monthly/soil | `mittel von bfws_ag`, `mittel von bfwl_ag` | `soil_moisture_mean_winter_wheat_<soil>_00cm_60cm` | `soil_moisture_mean_winter_cereals_<soil>_00cm_60cm` | the same |
 | dwd/derived | monthly/soil | `summe von vrws_ag`, `summe von vrwl_ag` | `evaporation_amount_winter_wheat_<soil>` | `evaporation_amount_winter_cereals_<soil>` | the same |
-| chmi/observation | daily/data | `Fmax` | `wind_gust_max` | `wind_speed_max` | "Max rychlost", the maximum speed |
 
 The `winter_wheat` of `dwd/phenology` (the plant of the phenological stations, and the `annual_winter_wheat` and
 `immediate_winter_wheat` reporters) is a crop and keeps its name.
+
+CHMI's daily `Fmax` ("Max rychlost", with `Dmax`, "Směr Fmax", its direction) was renamed from `wind_gust_max` to
+`wind_speed_max` in 0.166.0 (GH-3264), because the source says "maximum speed" and nothing of a gust, and is
+`wind_gust_max` again (GH-4863): the day's value equals the highest of the day's 10-minute `Fmax` readings on 14 of 14
+days at Praha-Ruzyně and Brno-Tuřany (12 to 18 August 2025) and is 1.4 to 2.2 times the highest 10-minute mean
+(`Fprum`), so it is the day's strongest gust. The name `wind_speed_max` is refused in the dataset with that hint.
 
 #### DWD POI: the direct radiation is the irradiance perpendicular to the sun's rays
 

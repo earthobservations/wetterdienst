@@ -760,8 +760,9 @@ _WHAT_IT_IS_IN_DATASET: dict[str, dict[tuple[str, str], dict[str, str]]] = {
             "temperature_dew_point_mean_2m": "temperature_dew_point",
         },
     },
-    # CHMI's `Fmax` is "Max rychlost", the maximum speed, and the source says nothing of a gust
-    "ChmiObservationMetadata": {("daily", "data"): {"wind_gust_max": "wind_speed_max"}},
+    # CHMI's daily `Fmax` ("Max rychlost") is the day's strongest gust: it was `wind_gust_max` in 0.139.0,
+    # `wind_speed_max` from 0.166.0 to 0.206.0 (GH-3264) and is `wind_gust_max` again (GH-4863)
+    "ChmiObservationMetadata": {("daily", "data"): {"wind_speed_max": "wind_gust_max"}},
     # IPMA's `humidade` and `pressao` are, as `temperatura` is, the mean of the hour ("media da hora")
     "IpmaObservationMetadata": {
         ("hourly", "data"): {

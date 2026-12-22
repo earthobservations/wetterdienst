@@ -70,6 +70,7 @@
     "placeLabel": "Pytania o",
     "placeChange": "zmień miejsce",
     "placeNotFound": "Nie znaleziono miejsca z linku.",
+    "placeLookupFailed": "Nie udało się teraz sprawdzić miejsca.",
     "placeDialogTitle": "Wybierz miejsce",
     "placePlaceholder": "Nazwa miejscowości lub stacji meteorologicznej …",
     "placeHint": "Wpisz nazwę miejscowości lub stacji meteorologicznej.",
@@ -264,6 +265,7 @@
       "answer": "Służby meteorologiczne publikujące godzinową temperaturę powietrza: {count}.",
       "detail": "Każda otwiera się w Eksploratorze, gotowa do pobrania jako CSV, JSON lub GeoJSON.",
       "none": "Obecnie żadna służba meteorologiczna nie publikuje godzinowej temperatury powietrza.",
+      "incomplete": "Nie udało się sprawdzić wszystkich sieci, więc lista może być niekompletna.",
       "api": "Albo użyj REST API",
       "station": "{station}, {distance} km od miejsca {place}"
     },
@@ -925,7 +927,8 @@
       }
     },
     "runLabel": "Uruchomienie modelu",
-    "runLatest": "Najnowsza (auto)"
+    "runLatest": "Najnowsza (auto)",
+    "stationLookupFailed": "Nie udało się teraz sprawdzić stacji z linku."
   },
   "uvPollen": {
     "title": "UV i pyłki",
@@ -1174,7 +1177,8 @@
     "parametersLabel": "Parametry",
     "providerRestrictionUnavailable": "Skonfigurowany dostawca „{provider}” nie jest dostępny dla tego backendu.",
     "networkRestrictionUnavailable": "Skonfigurowana sieć „{network}” nie jest dostępna dla tego dostawcy.",
-    "backendUnreachable": "Nie udało się połączyć z backendem, więc nie można wyświetlić dostawców."
+    "backendUnreachable": "Nie udało się połączyć z backendem, więc nie można wyświetlić dostawców.",
+    "networkDataFailed": "Nie udało się wczytać danych tej sieci."
   },
   "stationSelection": {
     "loading": "Ładowanie stacji …",
