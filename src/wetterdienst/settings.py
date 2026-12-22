@@ -149,7 +149,8 @@ _OPEN_DATA_KEY_WARNED = threading.Event()
 #: whether the settings being built were given an Open Data key of KNMI (`Settings.note_the_open_data_key`)
 _OPEN_DATA_KEY_GIVEN: ContextVar[bool] = ContextVar("_open_data_key_given", default=False)
 #: the names of the settings that the caller passed to the `Settings` being built, not those the environment or `.env`
-#: gave (`Settings.settings_customise_sources`, read by `model_post_init`); None where nothing is being built
+#: gave (`Settings.settings_customise_sources`, read by `model_post_init`, cleared when a construction ends); None where
+#: nothing is being built
 _ARGUMENTS_GIVEN: ContextVar[frozenset[str] | None] = ContextVar("_arguments_given", default=None)
 
 
@@ -636,6 +637,15 @@ class Settings(BaseSettings):
         ) -> None:
             """Build the settings from the fields, which the environment and `.env` fill where they are not given."""
 
+    else:
+
+        def __init__(self, /, **values: Any) -> None:  # noqa: ANN401
+            """Build the settings, and leave the arguments noted for the next one to no one, built or refused."""
+            try:
+                super().__init__(**values)
+            finally:
+                _ARGUMENTS_GIVEN.set(None)
+
     @model_validator(mode="before")
     @classmethod
     def note_the_open_data_key(cls, data: object) -> object:
@@ -798,7 +808,7 @@ class Settings(BaseSettings):
         """
         given = _ARGUMENTS_GIVEN.get()
         _ARGUMENTS_GIVEN.set(None)
-        # no sources were asked (`model_validate`), so what is set was given
+        # no sources were asked (`model_construct`), so what is set was given
         self._arguments = frozenset(self.model_fields_set if given is None else given)
         if self.cache_disable:
             log.info("Wetterdienst cache is disabled")

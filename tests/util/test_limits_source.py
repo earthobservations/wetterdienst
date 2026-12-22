@@ -174,3 +174,13 @@ def test_the_rest_server_alone_is_held_to_the_environment(image_environment: Pat
     with TestClient(restapi.app) as client:
         assert client.get("/ready").status_code == 200
     assert _held_to(image_environment) == (5 * GIB, 100 * 1024**2)
+
+
+@pytest.mark.usefixtures("image_environment")
+def test_a_failed_construction_leaves_no_arguments_for_the_next(tmp_path: Path) -> None:
+    """The names a refused `Settings(...)` was given are not read by a settings object built without the sources."""
+    with pytest.raises(ValueError, match="max_download_bytes"):
+        Settings(max_download_bytes=-1)
+    constructed = Settings.model_construct(cache_max_bytes=0, cache_dir=tmp_path)
+    constructed.model_post_init(None)
+    assert constructed._arguments == {"cache_max_bytes", "cache_dir"}  # noqa: SLF001
