@@ -464,9 +464,11 @@ def test_every_reference_entry_is_quoted_and_used() -> None:
             if entry.source == "description" and entry.quote not in (parameter.description or ""):
                 problems.append(f"{_site(metadata, resolution, dataset, parameter)}: its description does not say it")
         # an entry names the fields it speaks for: a name that matches no row is a typo
-        for original in entry.originals:
-            if not any(row[0] == entry.provider and row[3].name_original == original for row in _rows()):
-                problems.append(f"{label}: no row has the field {original!r}")
+        problems.extend(
+            f"{label}: no row has the field {original!r}"
+            for original in entry.originals
+            if not any(row[0] == entry.provider and row[3].name_original == original for row in _rows())
+        )
     assert not problems, "\n".join(problems)
 
 

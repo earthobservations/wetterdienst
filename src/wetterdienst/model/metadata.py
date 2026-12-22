@@ -1857,10 +1857,11 @@ def _say_brackets_once(texts: list[str]) -> list[str]:
     seen = False
     said = []
     for text in texts:
+        said_text = text
         if _CODE_HEADER in text:
-            text = text.replace(f" {_CODE_HEADER}:", ":") if seen else text
+            said_text = text.replace(f" {_CODE_HEADER}:", ":") if seen else text
             seen = True
-        said.append(text)
+        said.append(said_text)
     return said
 
 

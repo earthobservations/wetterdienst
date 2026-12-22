@@ -146,9 +146,11 @@ def test_no_parameter_of_any_provider_is_named_like_a_column_or_a_word_that_is_t
             for resolution in Wetterdienst.resolve(provider, network).metadata:
                 for dataset in resolution:
                     for parameter in dataset:
-                        for name in (parameter.name, parameter.name_original):
-                            if name and name.lower() in RESERVED_WORDS:
-                                clashes.append((provider, network, dataset.name, name))
+                        clashes.extend(
+                            (provider, network, dataset.name, name)
+                            for name in (parameter.name, parameter.name_original)
+                            if name and name.lower() in RESERVED_WORDS
+                        )
                         unwritable += not parameter.name.isidentifier()
                         checked += 1
     assert checked > 2000  # the registry is read, not an empty loop

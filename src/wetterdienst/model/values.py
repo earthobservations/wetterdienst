@@ -681,7 +681,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             if ahead is not None:
                 ahead.close()
 
-    def _query_stations(  # noqa: C901
+    def _query_stations(  # noqa: C901, PLR0915
         self,
         groups: list[tuple[Any, pl.DataFrame]],
         ahead: FetchAhead | None,
@@ -1829,11 +1829,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             max_rows=max_rows,
         )
         run = StatisticsRun.for_stations(self._sr, plan, unit_of=self._unit_of, held_groups_limit=self._held_rows_limit)
-        updated: list[dt.datetime] = []
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
-        for result in tqdm(self._walk(None, run), total=len(self._sr.station_id), file=tqdm_out):
-            if result.data_updated_at is not None:
-                updated.append(result.data_updated_at)
+        updated: list[dt.datetime] = [
+            result.data_updated_at
+            for result in tqdm(self._walk(None, run), total=len(self._sr.station_id), file=tqdm_out)
+            if result.data_updated_at is not None
+        ]
         return run.finish(self._sr, stations_read=self._stations_read, data_updated_at=newest(updated))
 
     #: the cells of the rows chosen that `all` lets pile up before it makes the first rows of the groups that span

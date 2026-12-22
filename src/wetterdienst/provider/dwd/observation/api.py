@@ -9,7 +9,7 @@ import logging
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Literal, NamedTuple, cast
 from zoneinfo import ZoneInfo
 
 import polars as pl
@@ -181,7 +181,7 @@ class DwdObservationValues(TimeseriesValues):
         """
         stations = cast("DwdObservationRequest", self._sr.request)
         periods_and_date_ranges: list[tuple[Period, list[str] | None]] = []
-        for period in sorted(cast("set[Period]", stations.periods)):
+        for period in sorted(stations._periods_of(dataset)):  # noqa: SLF001
             if dataset.resolution.value in HIGH_RESOLUTIONS and period == Period.HISTORICAL:
                 try:
                     date_ranges = self._get_historical_date_ranges(
@@ -475,6 +475,16 @@ class DwdObservationValues(TimeseriesValues):
 _MAX_STATIONS_LISTED = 10
 
 
+class _ArchiveHistories(NamedTuple):
+    """The five histories one historical archive of a station holds."""
+
+    name: _NameHistory
+    parameter: list[_ParameterHistory]
+    device: list[_DeviceHistory]
+    geography: list[_GeographyHistory]
+    missing_data: _MissingDataHistory
+
+
 @dataclass
 class DwdObservationHistory(TimeseriesHistory):
     """History class for DWD observation data.
@@ -578,52 +588,24 @@ class DwdObservationHistory(TimeseriesHistory):
 
             if dataset.resolution.value == Resolution.SUBDAILY and dataset.name == "wind_extreme":
                 # subdaily extreme wind dataset has one file for FX3 and one for FX6
-                name_histories = []
-                parameter_histories = []
-                device_histories = []
-                geography_histories = []
-                missing_data_histories = []
-
-                for file_url in file_index.get_column("url"):
-                    downloaded_file: File = download_file(
-                        url=file_url,
-                        cache_dir=settings.cache_dir,
-                        ttl=CacheExpiry.METAINDEX,
-                        client_kwargs=settings.fsspec_client_kwargs,
-                        cache_disable=settings.cache_disable,
-                        use_certifi=settings.use_certifi,
-                    )
-                    # a lost connection (GH-2640) or any failed download is raised, not read as an archive
-                    downloaded_file.raise_if_exception()
-                    # Use a single ZipFileSystem for all reads from the same file.
-                    # ZipFileSystem.__del__ closes the underlying BytesIO via
-                    # self.of.__exit__(), so we must not create a new ZipFileSystem
-                    # per read_*_history call on the same file.content BytesIO.
-                    zfs = open_zip(downloaded_file)
-                    name_history = self.read_name_history(zfs)
-                    name_histories.append(name_history)
-                    parameter_history_list = self.read_parameter_history(zfs)
-                    parameter_histories.append(parameter_history_list)
-                    device_history_list = self.read_device_history(zfs)
-                    device_histories.append(device_history_list)
-                    geography_history_list = self.read_geography_history(zfs)
-                    geography_histories.append(geography_history_list)
-                    missing_data_history = self.read_missing_data_history(zfs, dataset.resolution.value)
-                    missing_data_histories.append(missing_data_history)
+                archives = [
+                    self._read_archive(file_url, settings, dataset.resolution.value)
+                    for file_url in file_index.get_column("url")
+                ]
                 yield History(
                     station_id=station_id,
                     resolution=dataset.resolution.name,
                     dataset=dataset.name,
                     name=_NameHistory(
-                        station=[station for nh in name_histories for station in nh.station],
-                        operator=[operator for nh in name_histories for operator in nh.operator],
+                        station=[station for archive in archives for station in archive.name.station],
+                        operator=[operator for archive in archives for operator in archive.name.operator],
                     ),
-                    parameter=[ph for sublist in parameter_histories for ph in sublist],
-                    device=[dh for sublist in device_histories for dh in sublist],
-                    geography=[gh for sublist in geography_histories for gh in sublist],
+                    parameter=[ph for archive in archives for ph in archive.parameter],
+                    device=[dh for archive in archives for dh in archive.device],
+                    geography=[gh for archive in archives for gh in archive.geography],
                     missing_data=_MissingDataHistory(
-                        summary=[summary for mdh in missing_data_histories for summary in mdh.summary],
-                        periods=[periods for mdh in missing_data_histories for periods in mdh.periods],
+                        summary=[summary for archive in archives for summary in archive.missing_data.summary],
+                        periods=[periods for archive in archives for periods in archive.missing_data.periods],
                     ),
                 )
             else:
@@ -637,35 +619,42 @@ class DwdObservationHistory(TimeseriesHistory):
                         f"{len(urls)}: {', '.join(urls)}"
                     )
                     raise ValueError(msg)
-                downloaded_file: File = download_file(
-                    url=file_index.get_column("url").item(),
-                    cache_dir=settings.cache_dir,
-                    ttl=CacheExpiry.METAINDEX,
-                    client_kwargs=settings.fsspec_client_kwargs,
-                    cache_disable=settings.cache_disable,
-                    use_certifi=settings.use_certifi,
-                )
-                downloaded_file.raise_if_exception()
-                # Use a single ZipFileSystem for all reads from the same file.
-                # ZipFileSystem.__del__ closes the underlying BytesIO via
-                # self.of.__exit__(), so we must not create a new ZipFileSystem
-                # per read_*_history call on the same file.content BytesIO.
-                zfs = open_zip(downloaded_file)
-                name_history = self.read_name_history(zfs)
-                parameter_history_list = self.read_parameter_history(zfs)
-                device_history_list = self.read_device_history(zfs)
-                geography_history_list = self.read_geography_history(zfs)
-                missing_data_history = self.read_missing_data_history(zfs, dataset.resolution.value)
+                archive = self._read_archive(file_index.get_column("url").item(), settings, dataset.resolution.value)
                 yield History(
                     station_id=station_id,
                     resolution=dataset.resolution.name,
                     dataset=dataset.name,
-                    name=name_history,
-                    parameter=parameter_history_list,
-                    device=device_history_list,
-                    geography=geography_history_list,
-                    missing_data=missing_data_history,
+                    name=archive.name,
+                    parameter=archive.parameter,
+                    device=archive.device,
+                    geography=archive.geography,
+                    missing_data=archive.missing_data,
                 )
+
+    def _read_archive(self, url: str, settings: Settings, resolution: Resolution) -> _ArchiveHistories:
+        """Download one history archive and read the five histories in it."""
+        downloaded_file: File = download_file(
+            url=url,
+            cache_dir=settings.cache_dir,
+            ttl=CacheExpiry.METAINDEX,
+            client_kwargs=settings.fsspec_client_kwargs,
+            cache_disable=settings.cache_disable,
+            use_certifi=settings.use_certifi,
+        )
+        # a lost connection (GH-2640) or any failed download is raised, not read as an archive
+        downloaded_file.raise_if_exception()
+        # Use a single ZipFileSystem for all reads from the same file.
+        # ZipFileSystem.__del__ closes the underlying BytesIO via
+        # self.of.__exit__(), so we must not create a new ZipFileSystem
+        # per read_*_history call on the same file.content BytesIO.
+        zfs = open_zip(downloaded_file)
+        return _ArchiveHistories(
+            name=self.read_name_history(zfs),
+            parameter=self.read_parameter_history(zfs),
+            device=self.read_device_history(zfs),
+            geography=self.read_geography_history(zfs),
+            missing_data=self.read_missing_data_history(zfs, resolution),
+        )
 
     @staticmethod
     def read_name_history(zfs: ZipFileSystem) -> _NameHistory:
@@ -1040,6 +1029,31 @@ class DwdObservationRequest(TimeseriesRequest):
             periods.add(Period.NOW)
         return periods
 
+    def _periods_of(self, dataset: DatasetModel) -> set[Period]:
+        """Give the periods one dataset of the request reads: the ones of the request it publishes, else its newest.
+
+        `periods` holds what the window reaches for the datasets together, so a dataset that publishes none of them
+        (`daily/climate_summary` has no `now`, which a window wholly after local midnight reaches alone) would read
+        nothing and list no station, while asked alone it falls back to its newest release
+        (`TimeseriesRequest._resolve_periods`). The same fallback per dataset makes a request for several agree with
+        one for each (GH-4976). Periods the caller named are not widened (`_periods_narrowed`): a dataset that has none
+        of them has nothing to read, and a window that reaches no release (`periods` empty) reads nothing.
+        """
+        published = set(dataset.periods)
+        requested = cast("set[Period]", self.periods)
+        read = published & requested
+        if read or not requested or self._periods_narrowed:
+            return read
+        return {max(published)}
+
+    def _periods_read(self) -> set[Period]:
+        """Give the periods any dataset of the request reads, the fallback of a dataset included (GH-4976)."""
+        read: set[Period] = set()
+        for parameter in self.parameters:
+            if isinstance(parameter, ParameterModel):
+                read |= self._periods_of(parameter.dataset)
+        return read
+
     @staticmethod
     def _parse_station_id(series: pl.Series) -> pl.Series:
         return series.cast(pl.String).str.pad_start(5, "0")
@@ -1141,7 +1155,7 @@ class DwdObservationRequest(TimeseriesRequest):
             # An empty period set means the interval reaches no release at all; the stations
             # themselves do not depend on that, so discovery reads every period the dataset has
             # and the values stay empty, rather than the request reporting no stations
-            periods = set(dataset.periods) & cast("set[Period]", self.periods) if self.periods else dataset.periods
+            periods = self._periods_of(dataset) if self.periods else set(dataset.periods)
             # newest period first, so the `keep="first"` below settles a station on the most current
             # of its descriptions. Period is orderable; iterating the set directly left the winner
             # to the set's own iteration order, which varies from one interpreter run to the next

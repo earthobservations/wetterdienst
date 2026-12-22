@@ -767,9 +767,10 @@ class StationsResult(_EqualByFields, ExportMixin):
 
         """
         extra_columns = self._ogc_extra_columns()
-        features = []
-        for station in timestamps_to_string(self.df, ["start_timestamp", "end_timestamp"]).iter_rows(named=True):
-            features.append(self._to_ogc_feature(station, extra_columns))
+        features = [
+            self._to_ogc_feature(station, extra_columns)
+            for station in timestamps_to_string(self.df, ["start_timestamp", "end_timestamp"]).iter_rows(named=True)
+        ]
         if with_metadata:
             return {"type": "FeatureCollection", "metadata": _result_block(self), "features": features}
         return {"type": "FeatureCollection", "features": features}

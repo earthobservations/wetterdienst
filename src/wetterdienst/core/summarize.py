@@ -344,9 +344,10 @@ def calculate_summary(stations_dict: dict, param_dict: dict) -> pl.DataFrame:
             # parameter either -- which is not a result for the parameter, it is noise
             continue
         param_df = pl.DataFrame({"timestamp": param_data.values.get_column("timestamp")})
-        results = []
-        for row in param_data.values.select(pl.all().exclude("timestamp")).iter_rows(named=True):
-            results.append(apply_summary(row, stations_dict, resolution, dataset, parameter))
+        results = [
+            apply_summary(row, stations_dict, resolution, dataset, parameter)
+            for row in param_data.values.select(pl.all().exclude("timestamp")).iter_rows(named=True)
+        ]
         results = pl.DataFrame(
             results,
             schema=select_schema(

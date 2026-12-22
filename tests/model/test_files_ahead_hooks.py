@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """The files a provider names for the fetch-ahead are the files its own collection downloads (GH-3454).
 
 A hook that names a URL the collection does not ask for fetches it for nothing, and one that leaves a URL out leaves it

@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """Start several processes together on one empty cache directory, and count what goes wrong (GH-3467).
 
 Used by `test_cache_first_start.py`, and runnable on its own to try a machine:

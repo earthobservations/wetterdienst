@@ -85,6 +85,12 @@ Types of changes:
   archive of its station (20 such requests for 10 minute data at once took 4.9 GB). Requests with
   large files now wait their turn, or are a 503 `server-busy` with `Retry-After` where too many
   wait. The row limit is unchanged, so none is refused for what it reads (GH-4946)
+- `dwd/observation`: a request for several datasets reads each one the periods it reads asked alone.
+  For a window wholly after the local midnight of today (`now` alone), a dataset without a `now`
+  release (`daily/climate_summary`) in a request with 10-minute data listed no stations and read
+  nothing, so a station asked for by id was unknown; it now falls back to its newest release, as
+  it does asked alone, and the `periods` of the response metadata name what was read. Periods named
+  in `periods=` are not widened (GH-4976)
 - A REST request whose client has left (a closed connection, or the app's proxy that aborts its
   request) no longer keeps its place under `WD_RESTAPI_MAX_CONCURRENT` and its rows of the budget
   until its work is done: the server hears the client leave while the request reads, waits or is
