@@ -181,7 +181,7 @@ class DwdObservationValues(TimeseriesValues):
         """
         stations = cast("DwdObservationRequest", self._sr.request)
         periods_and_date_ranges: list[tuple[Period, list[str] | None]] = []
-        for period in sorted(cast("set[Period]", stations.periods)):
+        for period in sorted(stations._periods_of(dataset)):  # noqa: SLF001
             if dataset.resolution.value in HIGH_RESOLUTIONS and period == Period.HISTORICAL:
                 try:
                     date_ranges = self._get_historical_date_ranges(
@@ -1009,6 +1009,23 @@ class DwdObservationRequest(TimeseriesRequest):
             periods.add(Period.NOW)
         return periods
 
+    def _periods_of(self, dataset: DatasetModel) -> set[Period]:
+        """Give the periods one dataset of the request reads: the ones of the request it publishes, else its newest.
+
+        `periods` holds what the window reaches for the datasets together, so a dataset that publishes none of them
+        (`daily/climate_summary` has no `now`, which a window wholly after local midnight reaches alone) would read
+        nothing and list no station, while asked alone it falls back to its newest release
+        (`TimeseriesRequest._resolve_periods`). The same fallback per dataset makes a request for several agree with
+        one for each (GH-4976). Periods the caller named are not widened (`_periods_narrowed`): a dataset that has none
+        of them has nothing to read, and a window that reaches no release (`periods` empty) reads nothing.
+        """
+        published = set(dataset.periods)
+        requested = cast("set[Period]", self.periods)
+        read = published & requested
+        if read or not requested or self._periods_narrowed:
+            return read
+        return {max(published)}
+
     @staticmethod
     def _parse_station_id(series: pl.Series) -> pl.Series:
         return series.cast(pl.String).str.pad_start(5, "0")
@@ -1110,7 +1127,7 @@ class DwdObservationRequest(TimeseriesRequest):
             # An empty period set means the interval reaches no release at all; the stations
             # themselves do not depend on that, so discovery reads every period the dataset has
             # and the values stay empty, rather than the request reporting no stations
-            periods = set(dataset.periods) & cast("set[Period]", self.periods) if self.periods else dataset.periods
+            periods = self._periods_of(dataset) if self.periods else set(dataset.periods)
             # newest period first, so the `keep="first"` below settles a station on the most current
             # of its descriptions. Period is orderable; iterating the set directly left the winner
             # to the set's own iteration order, which varies from one interpreter run to the next
