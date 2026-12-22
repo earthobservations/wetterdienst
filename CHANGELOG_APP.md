@@ -56,6 +56,23 @@ Types of changes:
   at a time and keeps the keyboard's focus. While the place of a link or a town is not known, the
   questions, which are worded for the place before, cannot be picked. "Not found" stays for what
   is not there (GH-4964)
+- `[All pages]` A notice "You are offline" is shown while the browser has no connection, and what
+  failed and has a Retry is asked for again when the connection returns (GH-4866)
+- `[Explorer, History]` A station list that no answer came to says "The stations could not be
+  loaded." with a **Retry**, in the open search too, instead of "No matching data" (GH-4866)
+- `[Query]` Tables or datasets that could not be read say so, with a **Retry**, instead of
+  "Nothing matches." or a datasets line that stayed for ever (GH-4866)
+- `[Radar, Heavy rainfall]` A map that could not be loaded is told as the map, not as stations
+  that could not be shown (GH-4866)
+- `[All pages]` The sentence "The cause is in the server log." is left out of what a page shows;
+  the answers of the server keep it (GH-4866)
+- `[All pages]` The catalogue reads (providers, coverage, glossary, version) follow the rule of the
+  other reads: no second request at once for a 500 or a 504, or for a 503 or 429 that asks for
+  more than 10 seconds (GH-4981)
+- `[Ask the weather]` While the station of a link is looked up, nothing is answered for the place
+  before (GH-4981)
+- `[Forecast, widget, map, Query]` A read of the values that nothing answered says "Request failed"
+  in the page's language, not the browser's "Failed to fetch" (GH-4981)
 - `[Forecast]` A station picked while the one before is still loading ends the requests of the
   one before (the forecast, its snow, the UV index and the pollen) instead of leaving them under
   way at the app's server: quick changes on a cold backend are far less likely to reach its cap
@@ -71,8 +88,7 @@ Types of changes:
   once, which added load to a busy backend and, for a slow source (a 504), doubled the wait
   before the error. A 503 that asks for 1 to 10 seconds is waited for and asked once more, as a
   429 was; a 502, and a 503 or 429 without `Retry-After`, are asked once more at once, as before.
-  The catalogue reads (providers, coverage, glossary, version) and the radar's frames keep their
-  own tries (GH-4960)
+  The radar's frames keep their own tries (GH-4960)
 - `[Query]` The editor asks for the coverages and station lists of the networks and datasets a
   query names 4 at a time instead of all at once, so that a query over many datasets is no longer
   partly refused by the server's cap of 12 requests per client (GH-4938)

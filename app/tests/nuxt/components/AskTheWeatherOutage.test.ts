@@ -438,7 +438,7 @@ describe('a saved town', () => {
 describe('the station of a link while it is looked up', () => {
   it('answers nothing for the place before, and answers for the link\'s place once it is in', async () => {
     const lookup = gate()
-    answer = async () => {
+    answer = async (): Promise<Outcome> => {
       await lookup.closed
       return 'ok'
     }
@@ -460,7 +460,7 @@ describe('the station of a link while it is looked up', () => {
 
   it('answers for the place the reader picks while the link\'s is looked up, and not for the link\'s', async () => {
     const lookup = gate()
-    answer = async () => {
+    answer = async (): Promise<Outcome> => {
       await lookup.closed
       return 'ok'
     }
