@@ -672,9 +672,10 @@ _WINDOW_MINUTES = CacheExpiry.FIVE_MINUTES.value // 60
 #: to the second and again for every `next` page, which repeats it (GH-5000, measured on 2026-12-22)
 _HISTORY = dt.timedelta(days=30)
 #: how much later than that the window starts. The end it is taken from is up to 5 minutes old (`_window_end`) and
-#: every page must still be accepted when it is sent: at worst three pages (a series of one value a minute in a station
-#: listed at 5), each tried twice with `_VALUES_TIMEOUT` (12 minutes), 5 minutes for a clock that runs behind, and room
-#: to spare. A page answered from the five-minute cache is not sent, so is not checked again
+#: every page must still be accepted when it is sent: at worst three pages of rows (a series of one value a minute in a
+#: station listed at 5) and the empty one the last may lead to, each tried twice with `_VALUES_TIMEOUT` (16 minutes),
+#: 5 minutes for a clock that runs behind, and room to spare. A page answered from the five-minute cache is not sent,
+#: so is not checked again
 _WINDOW_START_MARGIN = dt.timedelta(minutes=30)
 
 
