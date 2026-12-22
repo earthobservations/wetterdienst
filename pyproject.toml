@@ -355,7 +355,9 @@ format = ["format:fmt", "format:lint"]
 "lint:lint" = "uv run ruff check"
 lint = ["lint:fmt", "lint:lint"]
 unused = "uv run deptry src/wetterdienst"
-vulnerable = "uv audit"
+# Pillow GHSA-rr9w-vmjp-9cg9 (ImageMath, which wetterdienst does not use) has no fixed release yet; the ignore lapses
+# by itself once one exists, and the floor is raised then (GH-4991)
+vulnerable = "uv audit --ignore-until-fixed GHSA-rr9w-vmjp-9cg9"
 # poe's uv executor with `no-sync` (a plain `uv run --no-sync ...` would still be wrapped in a syncing `uv run`): run
 # after `uv sync`, so that no build step sees the GH_TOKEN zizmor reads (GH-4818)
 zizmor = { cmd = "zizmor .", executor = { type = "uv", no-sync = true } }
