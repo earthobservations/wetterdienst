@@ -70,6 +70,7 @@
     "placeLabel": "Fraagt för",
     "placeChange": "Oort ännern",
     "placeNotFound": "Den Oort ut den Link gifft dat nich.",
+    "placeLookupFailed": "De Oort leet sik jüst nich söken.",
     "placeDialogTitle": "Oort utsöken",
     "placePlaceholder": "Naam vun en Oort oder en Weerstation …",
     "placeHint": "Tipp den Naam vun en Oort oder en Weerstation.",
@@ -264,6 +265,7 @@
       "answer": "Wedderdeenste mit stünnlike Lufttemperatur: {count}.",
       "detail": "Elkeen geiht in'n Explorer op, klaar to'n Runnerladen as CSV, JSON oder GeoJSON.",
       "none": "Jüst nu nennt keen Wedderdeenst en stünnlike Lufttemperatur.",
+      "incomplete": "Nich jedet Nettwark kunn pröövt warrn, dorüm fehlt in de List villicht wat.",
       "api": "Oder de REST-API bruken",
       "station": "{station}, {distance} km vun {place}"
     },
@@ -925,7 +927,8 @@
       }
     },
     "runLabel": "Modelloop",
-    "runLatest": "Aktuellste (auto)"
+    "runLatest": "Aktuellste (auto)",
+    "stationLookupFailed": "De Station ut den Link leet sik jüst nich söken."
   },
   "uvPollen": {
     "title": "UV un Pollen",
@@ -1174,7 +1177,8 @@
     "parametersLabel": "Parameter",
     "providerRestrictionUnavailable": "De instellte Anbeder „{provider}“ is bi dit Backend nich verfögbar.",
     "networkRestrictionUnavailable": "Dat instellte Nettwark „{network}“ is för disse Anbeder nich verfögbar.",
-    "backendUnreachable": "Dat Backend weer nich to recken, dorüm laat sik de Anbeder nich wiesen."
+    "backendUnreachable": "Dat Backend weer nich to recken, dorüm laat sik de Anbeder nich wiesen.",
+    "networkDataFailed": "De Daten vun dit Nettwark kunnen nich laadt warrn."
   },
   "stationSelection": {
     "loading": "Stationen warrt laadt …",

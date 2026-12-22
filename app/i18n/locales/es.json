@@ -70,6 +70,7 @@
     "placeLabel": "Preguntando por",
     "placeChange": "cambiar el lugar",
     "placeNotFound": "No se encontró el lugar del enlace.",
+    "placeLookupFailed": "No se pudo buscar el lugar en este momento.",
     "placeDialogTitle": "Elegir un lugar",
     "placePlaceholder": "El nombre de un pueblo o de una estación meteorológica …",
     "placeHint": "Escribe el nombre de un pueblo o de una estación meteorológica.",
@@ -264,6 +265,7 @@
       "answer": "Servicios meteorológicos que publican la temperatura horaria del aire: {count}.",
       "detail": "Cada uno se abre en el Explorador, listo para descargar en CSV, JSON o GeoJSON.",
       "none": "Ahora mismo ningún servicio meteorológico publica la temperatura horaria del aire.",
+      "incomplete": "No se pudieron comprobar todas las redes, así que la lista puede estar incompleta.",
       "api": "O usa la API REST",
       "station": "{station}, a {distance} km de {place}"
     },
@@ -925,7 +927,8 @@
       }
     },
     "runLabel": "Pasada del modelo",
-    "runLatest": "Última (auto)"
+    "runLatest": "Última (auto)",
+    "stationLookupFailed": "No se pudo buscar la estación del enlace en este momento."
   },
   "uvPollen": {
     "title": "UV y polen",
@@ -1174,7 +1177,8 @@
     "parametersLabel": "Parámetros",
     "providerRestrictionUnavailable": "El proveedor configurado «{provider}» no está disponible en este backend.",
     "networkRestrictionUnavailable": "La red configurada «{network}» no está disponible para este proveedor.",
-    "backendUnreachable": "No se pudo contactar con el backend, así que no se pueden mostrar los proveedores."
+    "backendUnreachable": "No se pudo contactar con el backend, así que no se pueden mostrar los proveedores.",
+    "networkDataFailed": "No se pudieron cargar los datos de esta red."
   },
   "stationSelection": {
     "loading": "Cargando estaciones …",

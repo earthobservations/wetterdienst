@@ -144,14 +144,23 @@ const api: ChipApi = {
     return parseWarnings(await $fetch('/api/alerts', { query: { granularity: 'community', language: product }, timeout: WARNINGS_TIMEOUT_MS, ...API_FETCH }))
   },
   // what is kept for the visit (the promise is kept, as the server settings' is): a state of the page under the chip's own key
-  kept<T>(key: string, load: () => Promise<T>): Promise<T> {
+  kept<T>(key: string, load: () => Promise<T>, keep?: (value: T) => boolean): Promise<T> {
     const kept = nuxtApp.runWithContext(() => useState<Promise<unknown> | undefined>(key, () => undefined)) as Ref<Promise<unknown> | undefined>
-    kept.value ??= load().catch((error) => {
+    if (kept.value)
+      return kept.value as Promise<T>
+    const mine: Promise<T> = load().then((value) => {
+      // an answer that is known to be short is asked for again by the next question
+      if (keep && !keep(value) && kept.value === mine)
+        kept.value = undefined
+      return value
+    }, (error) => {
       // a failed lookup is asked again by the next question, Retry included
-      kept.value = undefined
+      if (kept.value === mine)
+        kept.value = undefined
       throw error
     })
-    return kept.value as Promise<T>
+    kept.value = mine
+    return mine
   },
 }
 
@@ -384,7 +393,7 @@ const onSelect = (param: string, event: Event) => onChoice(param, (event.target 
           </li>
         </ul>
 
-        <p v-if="view?.note" class="text-sm text-muted">
+        <p v-if="view?.note" class="text-sm text-muted" data-testid="answer-note">
           {{ view.note }}
         </p>
         <!-- for a town: the station the answer is read at, and how far it is (GH-3791) -->

@@ -15,7 +15,7 @@ import { formatRunTime } from '~/utils/format'
 import { meteogramSnowQuery, meteogramUnitsKey, meteogramValuesQuery, MOSMIX_METEOGRAM, snowStationsQuery } from '~/utils/meteogram'
 import { placeOfQuery, queryOfPlace } from '~/utils/place-link'
 import { NEAR_STATIONS_COUNT, stationForPlace, stationsNear } from '~/utils/place-stations'
-import { backendFailure, describeRequestError, failureOfError } from '~/utils/request-error'
+import { backendFailure, describeRequestError, failureOfError, isOutage } from '~/utils/request-error'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { snowStationIds } from '~/utils/snow-stations'
 import { zoneOfPosition } from '~/utils/station-zone'
@@ -109,6 +109,7 @@ function endValueRequests() {
 }
 onBeforeUnmount(endValueRequests)
 
+// The list of runs stays silent where it fails (GH-4964): the forecast of the latest run is shown without it, and the picker offers only that run
 async function loadAvailableIssues(stationId: string) {
   const ticket = ++issuesTicket
   try {
@@ -176,6 +177,7 @@ function onPickerWants(wanted: boolean) {
 // only handed over by code (the picker has no way to clear a single station)
 function onPick(picked: Station[]) {
   stationMissing.value = ''
+  leaveStationOutage(picked[0])
   // a station the reader picked (by name, on the map, by position) is no longer the place's: the place goes
   place.value = null
   stationsNearPlace.value = []
@@ -226,6 +228,7 @@ async function onPlace(match: PlaceMatch) {
 
 /** A station of the list under the place, chosen by the reader: the place stays, as the weather shown is still the one near it */
 function onPickNear(station: Station) {
+  leaveStationOutage(station)
   selectedStation.value = station
 }
 
@@ -329,6 +332,31 @@ async function fetchMeteogram(station: Station) {
 // the station the URL asked for last, whether it is answered, still coming or failed: asked for once, not again
 // until the reader has chosen (or cleared) another
 let requestedFromUrl: string | undefined
+// The lookup of the link's station that no answer came to (GH-4964: nobody answered, a 429 or a 5xx, or an answer that is not the API's): it says nothing of whether
+// the station is there, so the page does not start fresh and does not fall back to the place's closest station, which would be another station in the place of the
+// one the link names. It says what happened, leaves the link as it is, and a Retry asks again and then loads the forecast. "Not found" (an empty list) keeps its way.
+const stationOutage = ref(false)
+// the text of the notice is mounted anew for each failure, so that a Retry that fails too is announced again
+const stationOutages = ref(0)
+// whether the Retry under way is still the latest action: a station the reader picks meanwhile (`cancelRestore`) takes its notice away at once, not when its request has answered
+const stationRetryCurrent = ref(false)
+const { busy: stationRetryBusy, retry: retryStation } = useRetry(() => {
+  stationRetryCurrent.value = true
+  return restoreFromUrl()
+}, () => stationRetryCurrent.value)
+const stationRetrying = computed(() => stationRetryBusy.value && stationRetryCurrent.value)
+const stationNoticeShown = computed(() => stationOutage.value || stationRetrying.value)
+const stationNotice = useTemplateRef<HTMLElement>('stationNotice')
+// the forecast's values could not be read: the Retry asks for them again, for the station that is shown
+const { busy: valuesRetryBusy, retry: retryValues } = useRetry(async () => {
+  if (selectedStation.value)
+    await fetchMeteogram(selectedStation.value)
+})
+const valuesNotice = useTemplateRef<HTMLElement>('valuesNotice')
+// a Retry that works takes its notice, and the focus in it, away: the focus goes on to the result, where the forecast comes
+const resultRegion = useTemplateRef<HTMLElement>('resultRegion')
+useFocusAfterRetry(() => stationNoticeShown.value, stationNotice, resultRegion)
+useFocusAfterRetry(() => !!failure.value, valuesNotice, resultRegion, { retrying: () => valuesRetryBusy.value })
 // the request of the URL's station that is the latest: the answer of an earlier one, which a later search or the
 // reader's own choice has left behind, is not applied
 let restoreTicket = 0
@@ -336,6 +364,21 @@ function cancelRestore() {
   restoreTicket++
   applyingUrl = false
   isRestoringFromUrl.value = false
+  stationOutage.value = false
+  stationRetryCurrent.value = false
+}
+
+/**
+ * The reader picks a station while the notice of a lookup that failed is shown: the notice is no longer the page's, also where the pick is the station that is
+ * shown (no change of it fires the watcher that does the same), and the address names the station again.
+ */
+function leaveStationOutage(picked: Station | undefined) {
+  if (!stationOutage.value && !stationRetrying.value)
+    return
+  cancelRestore()
+  requestedFromUrl = undefined
+  if (picked && route.query.station !== picked.station_id)
+    void router.replace({ query: { ...route.query, station: picked.station_id } }).catch(() => {})
 }
 
 /**
@@ -434,6 +477,7 @@ async function restoreFromUrl() {
   requestedFromUrl = stationId
   const ticket = ++restoreTicket
   isRestoringFromUrl.value = true
+  stationOutage.value = false
   try {
     const res = await $fetch<{ stations: Station[] }>('/api/stations', {
       query: {
@@ -465,9 +509,18 @@ async function restoreFromUrl() {
       }
     }
   }
-  catch {
-    // ignore – station ID in URL may be invalid, just start fresh; with a place in the link, its closest station is shown instead
-    await fallBackToPlace(stationId, ticket)
+  catch (error) {
+    // a lookup that was overtaken by a later one says nothing
+    if (ticket !== restoreTicket)
+      return
+    if (isOutage(error)) {
+      stationOutage.value = true
+      stationOutages.value++
+    }
+    else {
+      // the station ID in the URL may be invalid, just start fresh; with a place in the link, its closest station is shown instead
+      await fallBackToPlace(stationId, ticket)
+    }
   }
   finally {
     // an earlier request leaves the flags to the later one that is still under way
@@ -487,9 +540,12 @@ onMounted(() => {
 watch(() => route.query.station, (stationId) => {
   // a link without a station (the tab bar's) while the lookup of one is under way: the lookup is not wanted any
   // more, and the station it names may be asked for again
-  if (!stationId && isRestoringFromUrl.value) {
-    cancelRestore()
-    requestedFromUrl = undefined
+  if (!stationId) {
+    // (and the notice of a lookup that failed goes with the link that named the station: its Retry would have nothing to ask for)
+    if (isRestoringFromUrl.value || stationOutage.value) {
+      cancelRestore()
+      requestedFromUrl = undefined
+    }
   }
   // the URL is back at the station that is shown (the page wrote it): what it asked for before is no longer pending
   if (stationId && stationId === selectedStation.value?.station_id) {
@@ -501,6 +557,8 @@ watch(() => route.query.station, (stationId) => {
     // a link from elsewhere (the header's search) names a station and no place: the place of before is not this station's
     if (!placeOfQuery(route.query) && place.value)
       void applyPlaceFromUrl()
+    // this lookup overtakes a Retry that is under way: the notice of the Retry is not the page's any more
+    stationRetryCurrent.value = false
     void restoreFromUrl()
   }
 })
@@ -571,68 +629,85 @@ watch([() => route.query.station, () => route.query.issue?.toString() ?? ''], ([
         </UCard>
       </template>
       <template #result>
-        <!-- Loading state -->
-        <div v-if="pending" class="flex items-center justify-center gap-3 py-12 text-gray-500 dark:text-gray-400">
-          <UIcon name="i-ph-circle-notch" class="w-6 h-6 animate-spin text-primary-600 dark:text-primary-500" />
-          <span>{{ t('meteogram.loading') }}</span>
-        </div>
+        <div ref="resultRegion" tabindex="-1" class="outline-none">
+          <!-- the station of the link could not be looked up (GH-4964): told as that, with the link as it is and no other station in its place; the notice stays while its Retry is under way -->
+          <div v-if="stationNoticeShown" ref="stationNotice" data-testid="forecast-station-outage">
+            <UAlert color="error" variant="subtle" icon="i-ph-warning-circle">
+              <template #title>
+                <span :key="stationOutages" role="alert" data-testid="forecast-station-outage-text">{{ t('meteogram.stationLookupFailed') }}</span>
+              </template>
+              <template #actions>
+                <RetryButton :busy="stationRetrying" data-testid="forecast-station-retry" @retry="retryStation" />
+              </template>
+            </UAlert>
+          </div>
 
-        <!-- Error state -->
-        <UAlert
-          v-else-if="error"
-          color="error"
-          variant="subtle"
-          icon="i-ph-warning-circle"
-          :title="error"
-        />
+          <!-- Loading state -->
+          <div v-else-if="pending" class="flex items-center justify-center gap-3 py-12 text-gray-500 dark:text-gray-400">
+            <UIcon name="i-ph-circle-notch" class="w-6 h-6 animate-spin text-primary-600 dark:text-primary-500" />
+            <span>{{ t('meteogram.loading') }}</span>
+          </div>
 
-        <!-- Meteogram chart -->
-        <UCard v-else-if="selectedStation && values.length > 0">
-          <template #header>
-            <div class="flex flex-wrap items-center gap-2">
-              <UIcon name="i-ph-cloud-sun" class="text-primary-600 dark:text-primary-500" />
-              <span class="min-w-0 break-words text-lg font-bold">{{ selectedStation.name }}</span>
-              <span class="text-gray-500 dark:text-gray-400 text-sm">({{ selectedStation.station_id }})</span>
-              <!-- where the page shows a place, that is what is kept, and its control is beside the place's name in the setup; one control at a time -->
-              <SavePlace v-if="!place" :draft="stationDraft" />
-              <UButton
-                :to="`/widget?station=${selectedStation.station_id}`"
-                target="_blank"
-                icon="i-ph-picture-in-picture"
-                size="xs"
-                variant="ghost"
-                color="neutral"
-                :title="t('meteogram.openWidget')"
-                class="ml-auto"
-              />
-            </div>
-          </template>
-          <!-- DWD's warnings whose polygon contains the forecast point (GH-4295), over the chart: a polite status, and rows that open to DWD's own words -->
-          <WarningsBanner
-            v-if="selectedStation.latitude != null && selectedStation.longitude != null"
-            :point="{ latitude: selectedStation.latitude, longitude: selectedStation.longitude }"
-            map-link
-            id-prefix="forecast-banner"
-            class="mb-4"
-          />
-          <Meteogram
-            :values="values"
-            :snow-values="snowValues"
-            :station-name="selectedStation.name"
-            :station-coords="{ latitude: selectedStation.latitude, longitude: selectedStation.longitude }"
-            :units="unitsOfForecast"
-          />
-          <!-- the warnings are DWD's and cover Germany (GH-4328): a station elsewhere has no banner, and this line, with the credits, says why, so that a
+          <!-- Error state: the forecast's values could not be read; a Retry asks for them again (GH-4964) -->
+          <div v-else-if="error" ref="valuesNotice" data-testid="forecast-values-failed">
+            <UAlert color="error" variant="subtle" icon="i-ph-warning-circle">
+              <template #title>
+                <span role="alert">{{ error }}</span>
+              </template>
+              <template #actions>
+                <RetryButton data-testid="forecast-values-retry" @retry="retryValues" />
+              </template>
+            </UAlert>
+          </div>
+
+          <!-- Meteogram chart -->
+          <UCard v-else-if="selectedStation && values.length > 0">
+            <template #header>
+              <div class="flex flex-wrap items-center gap-2">
+                <UIcon name="i-ph-cloud-sun" class="text-primary-600 dark:text-primary-500" />
+                <span class="min-w-0 break-words text-lg font-bold">{{ selectedStation.name }}</span>
+                <span class="text-gray-500 dark:text-gray-400 text-sm">({{ selectedStation.station_id }})</span>
+                <!-- where the page shows a place, that is what is kept, and its control is beside the place's name in the setup; one control at a time -->
+                <SavePlace v-if="!place" :draft="stationDraft" />
+                <UButton
+                  :to="`/widget?station=${selectedStation.station_id}`"
+                  target="_blank"
+                  icon="i-ph-picture-in-picture"
+                  size="xs"
+                  variant="ghost"
+                  color="neutral"
+                  :title="t('meteogram.openWidget')"
+                  class="ml-auto"
+                />
+              </div>
+            </template>
+            <!-- DWD's warnings whose polygon contains the forecast point (GH-4295), over the chart: a polite status, and rows that open to DWD's own words -->
+            <WarningsBanner
+              v-if="selectedStation.latitude != null && selectedStation.longitude != null"
+              :point="{ latitude: selectedStation.latitude, longitude: selectedStation.longitude }"
+              map-link
+              id-prefix="forecast-banner"
+              class="mb-4"
+            />
+            <Meteogram
+              :values="values"
+              :snow-values="snowValues"
+              :station-name="selectedStation.name"
+              :station-coords="{ latitude: selectedStation.latitude, longitude: selectedStation.longitude }"
+              :units="unitsOfForecast"
+            />
+            <!-- the warnings are DWD's and cover Germany (GH-4328): a station elsewhere has no banner, and this line, with the credits, says why, so that a
                forecast without a warning is never read as a day without one -->
-          <p class="mt-1 px-1 text-sm text-muted" data-testid="meteogram-warnings-note">
-            {{ t('meteogram.warningsNote') }}
-          </p>
-          <!-- DWD's UV index and pollen load for today, tomorrow and the day after: after the credits and their note, Germany only, and only for the parts that were answered -->
-          <UvPollenPanel :uv="uvAnswer" :pollen="pollenAnswer" :zone="stationZone" class="mt-5" />
-        </UCard>
+            <p class="mt-1 px-1 text-sm text-muted" data-testid="meteogram-warnings-note">
+              {{ t('meteogram.warningsNote') }}
+            </p>
+            <!-- DWD's UV index and pollen load for today, tomorrow and the day after: after the credits and their note, Germany only, and only for the parts that were answered -->
+            <UvPollenPanel :uv="uvAnswer" :pollen="pollenAnswer" :zone="stationZone" class="mt-5" />
+          </UCard>
 
-        <!-- Empty state before selection -->
-        <ToolPlaceholder v-else-if="!selectedStation" tool="forecast" />
+          <!-- Empty state before selection -->
+          <ToolPlaceholder v-else-if="!selectedStation" tool="forecast" />
+        </div>
       </template>
     </ToolWorkbench>
   </div>

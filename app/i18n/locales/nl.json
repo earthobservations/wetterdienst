@@ -70,6 +70,7 @@
     "placeLabel": "Vragen over",
     "placeChange": "andere plaats kiezen",
     "placeNotFound": "De plaats uit de link is niet gevonden.",
+    "placeLookupFailed": "De plaats kon nu niet worden opgezocht.",
     "placeDialogTitle": "Kies een plaats",
     "placePlaceholder": "De naam van een plaats of weerstation …",
     "placeHint": "Typ de naam van een plaats of weerstation.",
@@ -264,6 +265,7 @@
       "answer": "Weerdiensten die de luchttemperatuur per uur publiceren: {count}.",
       "detail": "Elk opent in de Verkenner, klaar om te downloaden als CSV, JSON of GeoJSON.",
       "none": "Op dit moment publiceert geen weerdienst de luchttemperatuur per uur.",
+      "incomplete": "Niet elk netwerk kon worden gecontroleerd, dus de lijst is mogelijk onvolledig.",
       "api": "Of gebruik de REST-API",
       "station": "{station}, {distance} km van {place}"
     },
@@ -925,7 +927,8 @@
       }
     },
     "runLabel": "Modelrun",
-    "runLatest": "Nieuwste (auto)"
+    "runLatest": "Nieuwste (auto)",
+    "stationLookupFailed": "Het station uit de link kon nu niet worden opgezocht."
   },
   "uvPollen": {
     "title": "UV en pollen",
@@ -1174,7 +1177,8 @@
     "parametersLabel": "Parameters",
     "providerRestrictionUnavailable": "De geconfigureerde aanbieder “{provider}” is niet beschikbaar voor deze backend.",
     "networkRestrictionUnavailable": "Het geconfigureerde netwerk “{network}” is niet beschikbaar voor deze aanbieder.",
-    "backendUnreachable": "De backend is niet bereikbaar, dus kunnen de aanbieders niet worden getoond."
+    "backendUnreachable": "De backend is niet bereikbaar, dus kunnen de aanbieders niet worden getoond.",
+    "networkDataFailed": "De gegevens van dit netwerk konden niet worden geladen."
   },
   "stationSelection": {
     "loading": "Stations laden …",

@@ -70,6 +70,7 @@
     "placeLabel": "Otázky pro",
     "placeChange": "změnit místo",
     "placeNotFound": "Místo z odkazu nebylo nalezeno.",
+    "placeLookupFailed": "Místo se právě teď nepodařilo vyhledat.",
     "placeDialogTitle": "Vybrat místo",
     "placePlaceholder": "Název obce nebo meteorologické stanice …",
     "placeHint": "Napiš název obce nebo meteorologické stanice.",
@@ -264,6 +265,7 @@
       "answer": "Meteorologické služby, které zveřejňují hodinovou teplotu vzduchu: {count}.",
       "detail": "Každá se otevře v Průzkumníku, připravená ke stažení jako CSV, JSON nebo GeoJSON.",
       "none": "Žádná meteorologická služba teď nezveřejňuje hodinovou teplotu vzduchu.",
+      "incomplete": "Nepodařilo se zkontrolovat každou síť, seznam proto nemusí být úplný.",
       "api": "Nebo použij REST API",
       "station": "{station}, {distance} km od místa {place}"
     },
@@ -925,7 +927,8 @@
       }
     },
     "runLabel": "Spuštění modelu",
-    "runLatest": "Nejnovější (auto)"
+    "runLatest": "Nejnovější (auto)",
+    "stationLookupFailed": "Stanici z odkazu se právě teď nepodařilo vyhledat."
   },
   "uvPollen": {
     "title": "UV a pyl",
@@ -1174,7 +1177,8 @@
     "parametersLabel": "Parametry",
     "providerRestrictionUnavailable": "Nakonfigurovaný poskytovatel „{provider}“ není u tohoto backendu dostupný.",
     "networkRestrictionUnavailable": "Nakonfigurovaná síť „{network}“ není u tohoto poskytovatele dostupná.",
-    "backendUnreachable": "Backend není dostupný, proto nelze zobrazit poskytovatele."
+    "backendUnreachable": "Backend není dostupný, proto nelze zobrazit poskytovatele.",
+    "networkDataFailed": "Data této sítě se nepodařilo načíst."
   },
   "stationSelection": {
     "loading": "Načítání stanic …",

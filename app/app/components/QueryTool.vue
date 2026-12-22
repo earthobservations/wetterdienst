@@ -153,6 +153,9 @@ function describeFailure(value: Failure): string {
       return t('queryPage.providersFailed', { detail: (value.message || t('common.requestFailed')).replace(/[.\s]+$/, '') })
     case 'request':
       return t('queryPage.requestFailed', { table: value.table, detail: describeRequestError(value.error, t) })
+    case 'read':
+      // what the backend says, as the other reads of a run give it (`Backend error 503: <detail>`)
+      return describeRequestError(value.error, t)
     case 'run':
       return t('queryPage.runFailed', { message: value.message })
   }
