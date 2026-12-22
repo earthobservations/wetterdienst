@@ -196,10 +196,12 @@ makes a pass due too): 40,000 files of 3 kB, each with its date beside it, are 3
 Where the platform does not tell the blocks (Windows), or says 0 (some network and FUSE mounts), the length is counted.
 
 A cache directory whose disk is full does not fail a request: the library answers from the source without keeping the
-file, says so once an hour in the log, and tries again after a minute; a process that starts on a full disk first removes what the
-limit lets go. The leftovers of downloads that were killed, more than an hour old, count and go like a file. The directory
-listings are the same (one line an hour in the log, and the listing is asked of the source for a minute), and `GET /ready` says `cache-full` and stays ready, see
-[Health and readiness](restapi.md#health-and-readiness).
+file, says so once an hour in the log, and tries again after a minute; a process that starts on a full disk first
+removes what the limit lets go where a limit is set, and reads without the cache where none is (it does not move to a
+temporary directory for good). The leftovers of downloads that were killed, more than an hour old, count and go like a
+file. The directory listings are the same (one line an hour in the log, and the listing is asked of the source for a
+minute), and `GET /ready` says `cache-full` and stays ready, see [Health and
+readiness](restapi.md#health-and-readiness).
 
 If you're experiencing SSL certificate verification issues, especially in corporate environments or
 when system certificates are outdated, you can enable the certifi certificate bundle:

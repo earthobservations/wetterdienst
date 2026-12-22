@@ -71,8 +71,9 @@ Types of changes:
 - A full cache disk no longer fails a request with a 500: a directory listing that cannot be kept,
   read or opened for want of room (or a listings database that stays locked) is told once an hour
   in the log and the request goes on with the listing it has, asking the source again for a minute;
-  a process that starts on a full disk empties the cache to its limit first and no longer moves to
-  a temporary directory for good (GH-4904)
+  a process that starts on a full disk empties the cache to its limit first where a limit is set,
+  reads without the cache where none is, and no longer moves to a temporary directory for good
+  (GH-4904)
 - `OperaRadarSitesGenerator.get_opera_radar_sites()`, which regenerates the list of OPERA radar
   sites, gave every key that is no number (`country`, `location`, `band` and the rest) the value of
   the key before it, or failed on a first key of that kind; a key now keeps its own text. The list
