@@ -19,7 +19,7 @@ import { analyse, QueryRefused, refuseTablesByName, resolve, vetNames } from '~/
 import { readSql, UnreadableQuery } from '~/utils/query-sql'
 import { stationsColumns, valuesColumns, wideRows } from '~/utils/query-tables'
 import { validateQuery } from '~/utils/query-validator'
-import { backendFailure, failureOfError } from '~/utils/request-error'
+import { backendFailure, failureOfError, failureOfRead, isRequestFailure } from '~/utils/request-error'
 import { sumsUp } from '~/utils/value-details'
 
 // From the text of a query to its result (GH-4554), in the steps the page shows as its plan:
@@ -45,6 +45,7 @@ export type Failure
     | { kind: 'start', message: string }
     | { kind: 'providers', message: string }
     | { kind: 'request', table: string, error: RequestError }
+    | { kind: 'read', error: RequestError }
     | { kind: 'run', message: string }
 
 /** One request of the plan, ready to be shown */
@@ -85,6 +86,26 @@ export interface Answered extends QueryResult {
 
 /** DuckDB could not be started: told as that, not as a query that failed */
 class EngineStartError extends Error {}
+
+/**
+ * A read of what the query is planned from (the coverage of a network it names, the list of its stations) failed (GH-4964): told by the backend's own words, as the
+ * values' reads of a run are, and never as a query that DuckDB could not run, which would give the raw message of the request
+ */
+class CatalogueReadError extends Error {
+  constructor(readonly failure: RequestError) {
+    super('The catalogue could not be read')
+  }
+}
+
+/** The result of a read of the catalogue, or its failure as a {@link CatalogueReadError} where it is a request's */
+async function catalogueRead<T>(read: Promise<T>): Promise<T> {
+  try {
+    return await read
+  }
+  catch (error) {
+    throw isRequestFailure(error) ? new CatalogueReadError(failureOfRead(error)) : error
+  }
+}
 
 const ACTIVE: Phase[] = ['starting', 'providers', 'planning', 'stations', 'fetching', 'loading', 'running']
 
@@ -218,7 +239,7 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () =
       }
       vetNames(written)
       refuseTablesByName(written)
-      await Promise.all(networksOf(statement, catalog.value).map(key => ensureCoverage(key)))
+      await catalogueRead(Promise.all(networksOf(statement, catalog.value).map(key => ensureCoverage(key))))
       if (!current())
         return
       rewritten = rewriteNames(statement, catalog.value)
@@ -250,7 +271,7 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () =
       const stationRows = new Map<string, Station[]>()
       for (const key of analysis.needsList) {
         detail.value = { network: key }
-        const rows = await ensureStations(key, analysis.stationDatasets[key] ?? [])
+        const rows = await catalogueRead(ensureStations(key, analysis.stationDatasets[key] ?? []))
         if (!current())
           return
         stationRows.set(key, rows)
@@ -334,6 +355,8 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () =
         failure.value = { kind: 'start', message: error.message }
       else if (error instanceof ProvidersUnavailableError)
         failure.value = { kind: 'providers', message: error.message }
+      else if (error instanceof CatalogueReadError)
+        failure.value = { kind: 'read', error: error.failure }
       else if (own.signal.aborted)
         failure.value = null
       else if (error instanceof Error && error.name !== 'AbortError')

@@ -632,6 +632,14 @@ def test_fmis_daily_mean_is_not_held_to_its_extremes_and_the_extremes_are_held_t
     assert _relations(out) == {MAX: [False, True], MEAN: [False, False], MIN: [False, True]}
 
 
+def test_hungaromets_daily_mean_is_not_held_to_its_extremes_and_the_extremes_are_held_to_each_other() -> None:
+    """13704, 2021-02-10: tn 0.0, t -0.1, tx 0.9: the mean is of 23 to 23 UTC, the extremes of 18 to 18 UTC."""
+    network, resolution, dataset = "hungaromet/observation", "daily", "data"
+    high, mean, low = "temperature_air_max", "temperature_air_mean", "temperature_air_min"
+    out = _judge(network, resolution, dataset, {high: [0.9, 2.0], mean: [-0.1, 0.0], low: [0.0, 3.0]})
+    assert _relations(out) == {high: [False, True], mean: [False, False], low: [False, True]}
+
+
 # --- through the values core: what a request reads and where a station is --------------------------------------
 
 

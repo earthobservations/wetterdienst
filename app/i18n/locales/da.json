@@ -70,6 +70,7 @@
     "placeLabel": "Spørger om",
     "placeChange": "skift sted",
     "placeNotFound": "Stedet fra linket blev ikke fundet.",
+    "placeLookupFailed": "Stedet kunne ikke slås op lige nu.",
     "placeDialogTitle": "Vælg et sted",
     "placePlaceholder": "Navnet på en by eller vejrstation …",
     "placeHint": "Skriv navnet på en by eller vejrstation.",
@@ -264,6 +265,7 @@
       "answer": "Vejrtjenester, der udgiver lufttemperatur pr. time: {count}.",
       "detail": "Hver enkelt åbner i Udforskeren, klar til download som CSV, JSON eller GeoJSON.",
       "none": "Ingen vejrtjeneste udgiver lufttemperatur pr. time lige nu.",
+      "incomplete": "Ikke alle netværk kunne kontrolleres, så listen er måske ikke komplet.",
       "api": "Eller brug REST-API'et",
       "station": "{station}, {distance} km fra {place}"
     },
@@ -925,7 +927,8 @@
       }
     },
     "runLabel": "Modelkørsel",
-    "runLatest": "Seneste (auto)"
+    "runLatest": "Seneste (auto)",
+    "stationLookupFailed": "Stationen i linket kunne ikke slås op lige nu."
   },
   "uvPollen": {
     "title": "UV og pollen",
@@ -1174,7 +1177,8 @@
     "parametersLabel": "Parametre",
     "providerRestrictionUnavailable": "Den konfigurerede udbyder “{provider}” er ikke tilgængelig for denne backend.",
     "networkRestrictionUnavailable": "Det konfigurerede netværk “{network}” er ikke tilgængeligt for denne udbyder.",
-    "backendUnreachable": "Backenden kan ikke nås, så udbyderne kan ikke vises."
+    "backendUnreachable": "Backenden kan ikke nås, så udbyderne kan ikke vises.",
+    "networkDataFailed": "Data for dette netværk kunne ikke indlæses."
   },
   "stationSelection": {
     "loading": "Indlæser stationer …",

@@ -394,7 +394,8 @@ class ProviderRateLimitError(DownloadError):
 class StationListingIncompleteError(UpstreamError):
     """Raised when a station is not found while the lookup of the stations went without a listing of the provider.
 
-    `dwd/observation` and `dwd/derived` look the stations up in directories of DWD's server, and go on without one
+    `dwd/observation`, `dwd/derived` and `hungaromet/observation` look the stations up in directories of the provider's
+    server, and go on without one
     that came back empty or missing, or that lists no description of its stations: the answer is partial, and says so
     with a `file-skipped` warning. An estimate (`interpolate`, `summarize`) asks for one station by its id, and has
     no answer to put the warning in. A station that is not found then may be unknown, or one that only the skipped

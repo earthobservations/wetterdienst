@@ -1,0 +1,9 @@
+##Meta
+#StationNumber;StartDate;EndDate ;Latitude;Longitude;Elevation;StationName                             ;EOR
+#        36100;19950502 ;20261221; 46.9108;  18.0408;    107.2;Siófok                                  ;EOR
+##Meta END
+
+StationNumber;        Time;   fs;Q_fs; fsd;Q_fsd;   fx;Q_fx; fxd;Q_fxd;EOR
+        36100;202612202330;  0.2;    ;  83;     ;  0.9;    ; 101;     ;EOR
+        36100;202612202340;  0.9;    ; 305;     ;  3.1;    ; 298;     ;EOR
+        36100;202612202350;  1.6;    ; 351;     ;  2.5;    ;  19;     ;EOR

@@ -74,8 +74,8 @@ What the endpoints share about which stations a request names:
 - **A list of station ids** (`stations=01048,99999`) leaves out an id the network has no station for and
   goes on with the others. When none exists the result is empty. The ids left out are named in a
   warning of the response's `metadata`, and in the server's log. The one reference station
-  of `interpolate` and `summarize` is a lookup, not a list: unknown, it is a 404 (a 502 for `dwd/observation` and
-  `dwd/derived` where a directory of the lookup was skipped, below).
+  of `interpolate` and `summarize` is a lookup, not a list: unknown, it is a 404 (a 502 for `dwd/observation`,
+  `dwd/derived` and `hungaromet/observation` where a directory of the lookup was skipped, below).
 - **A region** (`region=Hamburg`, a comma-separated list for several) selects every station the provider lists under
   it: the `region` column of the stations, which is the source's own (a state, province, canton or département, the
   spelling too: DWD's `Hamburg`, `HH` on `dwd/road`, Hub'Eau's `FINISTERE`), so DWD's `Hamburg` is twelve stations
@@ -87,7 +87,7 @@ What the endpoints share about which stations a request names:
   parameters have no region (the forecast networks of DWD, `smhi/observation`, `imgw`, ...; the list is in
   [the Python API](filter-by-region)) it is a 400 that says so. Neither is an empty result. The exception is a list
   of stations that is empty: it has no region to refuse, and the result is empty. Where the lookup skipped a
-  directory of DWD's server (`file-skipped`) that may hold the region, a region that is not found, a list without
+  directory of the provider's server (`file-skipped`) that may hold the region, a region that is not found, a list without
   stations and a list without regions are a 502 that names the directory, as a station of `interpolate` is, and not
   the 400 or the empty result. A box, a distance, `all` and a name do not refuse in that case: they answer the
   stations the lookup found, an empty or partial answer with the lookup's `file-skipped`, which is what those
@@ -281,8 +281,8 @@ what the answer is missing:
   "Which files count" below). It is not when the data was fetched (that is `retrieved_at`) and it is `null` where
   there is none to give: never `retrieved_at` in its place. What the date is depends on what the source states:
 
-  - **A file the source dates** (the observations of DWD and its derived, phenology, POI and road networks, CHMI, IMGW,
-    IPMA, MeteoSwiss, NOAA GHCN and the SYNOP of Météo-France): when the source last wrote the file or files the answer
+  - **A file the source dates** (the observations of DWD and its derived, phenology, POI and road networks, CHMI,
+    HungaroMet, IMGW, IPMA, MeteoSwiss, NOAA GHCN and the SYNOP of Météo-France): when the source last wrote the file or files the answer
     was built from, the `Last-Modified` of their download. A file written daily is dated daily, whether or not a value
     in it changed, so the date says how current the copy is and not that the readings in it are new. A response whose
     `Last-Modified` is not earlier than its own `Date` (a server that sends the time of the request), is not a date, or
@@ -519,8 +519,8 @@ what the answer is missing:
   half a window by `metno/frost` and `metoffice/observation` only, and a window that had not closed (or, at
   `metoffice/observation`, that the next release completes) by `metno/frost`, `dmi/observation` and
   `metoffice/observation` only, so an estimate without the warning is no proof that every file was read. It is told
-  next to what the lookup of the stations says, which `file-skipped` (a directory of `dwd/observation` or
-  `dwd/derived` found empty, below) still tells without a station: the two state different facts. In Python it is
+  next to what the lookup of the stations says, which `file-skipped` (a directory of `dwd/observation`,
+  `dwd/derived` or `hungaromet/observation` found empty, below) still tells without a station: the two state different facts. In Python it is
   a log line at level `WARNING`, and `recorded_warnings()` gives it after `begin_response()`, as the REST API, the
   command line and the MCP tools do; the result of `interpolate()` and `summarize()` holds no warnings.
 
@@ -595,8 +595,8 @@ what the answer is missing:
   query parameters" and 412 "No available time series for the query parameters", an AEMET `estado` of 404,
   Pegelonline's 404 "Timeseries does not exist.") or a month file of `dwd/derived` that the index never listed.
   This is done for `aemet/observation`, `dwd/derived`, `dwd/observation`, `dwd/poi`, `dwd/pollen`, `dwd/road`,
-  `dwd/swsmos`, `dwd/uvi`, `fmi/observation`, `imgw/hydrology`, `imgw/meteorology`, `knmi/observation`,
-  `meteofrance/observation`, `meteofrance/synop`, `metno/frost`, `noaa/ghcn`, `smhi/observation` and `wsv/pegel`, each
+  `dwd/swsmos`, `dwd/uvi`, `fmi/observation`, `hungaromet/observation`, `imgw/hydrology`, `imgw/meteorology`,
+  `knmi/observation`, `meteofrance/observation`, `meteofrance/synop`, `metno/frost`, `noaa/ghcn`, `smhi/observation` and `wsv/pegel`, each
   at the places where it lets a file go and no other; for any other provider a file it lets go without telling is not
   known, so the warning may name a station whose file was let go.
   The message says nothing of the stations that were let go: `file-skipped` does (below). A parameter
@@ -686,10 +686,10 @@ what the answer is missing:
   point as candidates and fall back to the next one, and tell the stations they read whose file was let go in one
   `source-data-left-out` warning (above). The provider logs each file it lets go at level `WARNING` as before. In Python the warning is a log line at that level too.
 
-  A file of `dwd/observation` or `dwd/derived` that the file index listed and the server answers with a 404 is told as
-  withdrawn, and the listing of its directory is dropped from the listing cache (kept for 12 hours otherwise; a year
+  A file of `dwd/observation`, `dwd/derived` or `hungaromet/observation` that the listing named and the server answers with
+  a 404 is told as withdrawn, and the listing of its directory is dropped from the listing cache (kept for 12 hours otherwise, 1 hour for the `recent` and `now` directories of HungaroMet; a year
   directory of the 1 and 5 minute precipitation too), so that the retry the message advises lists the directory afresh
-  and finds the file under the name DWD gave it at its annual rollover (#3892). It is dropped once for each directory
+  and finds the file under the name the provider gave it (DWD at its annual rollover, #3892). It is dropped once for each directory
   in a request, so files that stay a 404 cost one more listing of it for the request, not one for each file.
   `dwd/swsmos` tells the cause of the run it could not read, the newest one the request names: a 404 is a withdrawn
   run, a zero-byte 200 an empty body, a body that would not parse an unreadable one, a directory that lists files and
@@ -698,7 +698,7 @@ what the answer is missing:
   with no forecast of the station,
   which a retry does not change.
 
-  `dwd/observation` and `dwd/derived` tell it too, for a directory of DWD's server that is missing (a 404) or empty
+  `dwd/observation`, `dwd/derived` and `hungaromet/observation` tell it too, for a directory of the provider's server that is missing (a 404) or empty
   (an index page with no link) while the stations were looked up, which `stations`, `values` and `history` all do
   first: the lookup goes on without it and the answer is partial, a 200 and not an error (#3819). So does a
   `dwd/observation` directory that lists files and no description of its stations (for the extreme wind, none of its

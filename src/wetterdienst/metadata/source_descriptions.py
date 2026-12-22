@@ -309,6 +309,205 @@ _NRCS_STO_DEPTH = (
     " The sensor is {inches} inches ({centimeters} cm) below the surface, which the name rounds to {depth}."
 )
 
+# What the description of each HungaroMet product says of its fields: the Hungarian `Leiras_*-hu.pdf` in each directory
+# of https://odp.met.hu/climate/observations_hungary/ (read 2026-12-21, translated; there is no English one), and where
+# it gives no window or a different one, what the files show: every "measured" below was compared with the 10-minute,
+# hourly and daily files of the same stations (GH-4803, the evidence is in `docs/data/time_reference.md`). The source
+# states no height of any sensor, so the names have none. The `Q_*` column beside each field is "reserved for
+# development" and empty in every file read, so it is not returned.
+_HM_10M_END = (
+    " The stamp is UTC and the end of the 10 minutes it covers (measured against the hourly sums and extremes)."
+)
+_HM_HOURLY_END = (
+    " The stamp is UTC and the end of the hour it covers: the value of stamp 13:00 is that of 12:00 to 13:00 "
+    "(measured: "
+    "it equals the combination of the six rows of the 10_minutes dataset stamped 12:10 to 13:00)."
+)
+# the hourly "instantaneous" values are the 10_minutes value of a stamp, which was another one before December 2020
+_HM_HOURLY_READING = (
+    " It is the value of the 10_minutes dataset at the stamp from 2020-12-01 00:00 on, and the one at the stamp 20 "
+    "minutes before until then (measured at 5 stations: the hourly value of 13:00 equals the one of 12:40 from 2002 to "
+    "2020-11, and of 13:00 after)."
+)
+_HM_DAILY_WINDOW = (
+    " The day is the one of a fixed UTC+1 clock, all year: 23:00 UTC of the day before to 23:00 UTC of the date."
+)
+# for a mean of the day, which was compared with the hourly values
+_HM_DAILY_DAY = (
+    _HM_DAILY_WINDOW[:-1] + " (measured: it equals the mean of the 24 hourly values stamped 00:00 to 23:00 UTC of the "
+    "date)."
+)
+_HM_MONTH = (
+    " The stamp is the first day of the month and the value covers that month (measured: it is made of "
+    "the daily values, and null where one of them is missing, but for the month a station closed in)."
+)
+_HM_SOIL_DEPTHS = {"et5": 5, "et10": 10, "et20": 20, "et50": 50, "et100": 100}
+
+
+def _hungaromet_soil(sentence: str, stamp: str) -> dict[str, str]:
+    return {name: sentence.format(depth=depth) + stamp for name, depth in _HM_SOIL_DEPTHS.items()}
+
+
+_HM_10M = {
+    "r": 'Precipitation sum of 10 minutes ("tízperces csapadékösszeg"), in mm.' + _HM_10M_END,
+    "t": 'Instantaneous air temperature ("pillanatnyi hőmérséklet"), in degrees Celsius, at the stamp.',
+    "ta": 'Mean air temperature of the last 10 minutes ("elmúlt 10 perc átlaghőmérséklete"), in degrees Celsius.'
+    + _HM_10M_END,
+    "tn": 'Minimum air temperature of the last 10 minutes ("elmúlt 10 perc minimumhőmérséklete"), in degrees Celsius.'
+    + _HM_10M_END,
+    "tx": 'Maximum air temperature of the last 10 minutes ("elmúlt 10 perc maximumhőmérséklete"), in degrees Celsius.'
+    + _HM_10M_END,
+    "v": 'Instantaneous horizontal visibility ("pillanatnyi vízszintes látástávolság"), in metres, at the stamp (the '
+    "largest value seen is 99,990).",
+    "p": 'Instantaneous air pressure at the level of the instrument ("pillanatnyi műszerszinti légnyomás"), in hPa, at '
+    "the stamp.",
+    "u": 'Instantaneous relative humidity ("pillanatnyi relatív nedvesség"), in percent, at the stamp.',
+    "sr": 'Mean global radiation of the last 10 minutes ("tízperces átlagos globálsugárzás"), in W/m².' + _HM_10M_END,
+    **_hungaromet_soil(
+        'Soil temperature at {depth} cm ("tízperces {depth} cm-es talajhőmérséklet"), in degrees Celsius.', _HM_10M_END
+    ),
+    "tviz": 'Water temperature ("tízperces vízhőmérséklet"), in degrees Celsius, at a few '
+    "stations only (Siófok, 36100), -999 elsewhere." + _HM_10M_END,
+}
+_HM_WIND = {
+    "fs": 'Mean wind speed of the last 10 minutes ("tízperces átlagos szélsebesség"), in m/s, made from the values '
+    "taken every 2 seconds." + _HM_10M_END,
+    "fsd": 'Wind direction ("szélirány"), in degrees from which the wind blows, 1 to 360. The description states no '
+    "statistic; a 0 beside a speed of 0 is a calm and no direction. The 10-minute file never writes a 0: beside a "
+    "speed of 0 it gives some direction, which is returned as written and is no wind direction." + _HM_10M_END,
+    "fx": 'Highest gust speed of the last 10 minutes ("tízperces maximális széllökés sebessége"), in m/s.'
+    + _HM_10M_END,
+    "fxd": 'Direction of the highest gust of the last 10 minutes ("tízperces maximális széllökés iránya"), in degrees.'
+    + _HM_10M_END,
+}
+_HM_HOURLY = {
+    "r": 'Precipitation sum of the hour ("órás csapadékösszeg"), in mm: the sum of the six rows of the 10_minutes '
+    "dataset." + _HM_HOURLY_END,
+    "t": 'Hourly instantaneous air temperature ("órás pillanatnyi hőmérséklet"), in degrees Celsius.'
+    + _HM_HOURLY_READING,
+    "ta": 'Mean air temperature of the last hour ("elmúlt óra átlaghőmérséklete"), in degrees Celsius: the mean over '
+    "the "
+    "hour of the six values `ta` of the 10_minutes dataset." + _HM_HOURLY_END,
+    "tn": 'Minimum air temperature of the last hour ("elmúlt óra minimumhőmérséklete"), in degrees Celsius: the lowest '
+    "of the six values `tn` of the 10_minutes dataset." + _HM_HOURLY_END,
+    "tx": 'Maximum air temperature of the last hour ("elmúlt óra maximumhőmérséklete"), in degrees Celsius: the '
+    "highest "
+    "of the six values `tx` of the 10_minutes dataset." + _HM_HOURLY_END,
+    "v": 'Hourly instantaneous horizontal visibility ("órás pillanatnyi vízszintes látástávolság"), in metres.'
+    + _HM_HOURLY_READING,
+    "p": 'Hourly instantaneous air pressure at the level of the instrument ("órás pillanatnyi műszerszinti '
+    'légnyomás"), in hPa.' + _HM_HOURLY_READING,
+    "p0": 'Hourly instantaneous air pressure reduced to sea level ("órás pillanatnyi tengerszinti légnyomás"), in hPa.'
+    " The stamp is UTC. The other instantaneous values of this dataset lag 20 minutes before the stamp until "
+    "2020-11-30; this one has no value in the 10_minutes dataset to measure that against.",
+    "u": 'Hourly instantaneous relative humidity ("órás pillanatnyi relatív nedvesség"), in percent.'
+    + _HM_HOURLY_READING,
+    "sr": 'Global radiation of the hour ("órás globálsugárzás összeg"), in J/cm²: 0.36 times the mean over the hour of '
+    "the six values `sr` of the 10_minutes dataset in W/m² (measured at 13704 over 10,379 hours, median ratio 0.35999)."
+    + _HM_HOURLY_END,
+    "fs": 'Hourly synoptic wind speed ("órás szinoptikus szélsebesség"), in m/s: the 10-minute mean `fs` of the '
+    "10_minutes "
+    "dataset that ends at the stamp." + _HM_HOURLY_READING,
+    "fsd": 'Synoptic wind direction ("szinoptikus szélirány"), in degrees: the direction of the same 10-minute wind as '
+    "`fs`." + _HM_HOURLY_READING,
+    "f": 'Hourly mean wind speed ("órás átlagos szélsebesség"), in m/s: the mean over the hour of the six values `fs` '
+    "of "
+    "the 10_minutes dataset (measured at 3 stations over 28,000 hours)." + _HM_HOURLY_END,
+    "fd": 'Hourly wind direction ("órás szélirány"), in degrees: the direction `fsd` of the 10_minutes dataset at the '
+    "stamp, which is of that one reading and no aggregate of the hour (measured: they are equal at 13704 in 2002 to "
+    "2004, and `fd` equals the hourly `fsd` from 2021 on).",
+    "fx": 'Highest gust speed of the hour ("órás maximális széllökés sebessége"), in m/s: the highest of the six '
+    "values "
+    "`fx` of the 10_minutes dataset." + _HM_HOURLY_END,
+    "fxd": 'Direction of the highest gust of the hour ("órás maximális széllökés iránya"), in degrees.'
+    + _HM_HOURLY_END,
+    **_hungaromet_soil(
+        'Hourly instantaneous soil temperature at {depth} cm ("órás pillanatnyi {depth} cm-es talajhőmérséklet"), in '
+        "degrees Celsius.",
+        _HM_HOURLY_READING,
+    ),
+    "tviz": 'Hourly instantaneous water temperature ("órás pillanatnyi vízhőmérséklet"), in degrees Celsius, at a few '
+    "stations only (Siófok, 36100), -999 elsewhere. It is the value of the 10_minutes dataset at the stamp from "
+    "2020-12-01 00:00 on (8,496 of 8,496 hours at 36100 in 2026); the 20 minutes of the older data were not "
+    "measured for it.",
+}
+_HM_DAILY = {
+    "rau": 'Daily precipitation sum ("napi csapadékösszeg"), in mm, of the window HungaroMet gives as 06:00 UTC of the '
+    "date to 06:00 UTC of the next day, which is 05:40 UTC to 05:40 UTC (measured: it equals the sum of the 10-minute "
+    "values from the stamp 05:50 of the date to 05:40 of the next day at 3 stations, 06:00 equals it in 90 to 95 "
+    "percent).",
+    "t": 'Daily mean air temperature ("napi átlaghőmérséklet"), in degrees Celsius: the mean of the 24 hourly means.'
+    + _HM_DAILY_DAY,
+    "tn": 'Daily minimum air temperature ("napi minimumhőmérséklet"), in degrees Celsius, of the window the '
+    "description "
+    "gives: 18:00 UTC of the day before to 18:00 UTC of the date (measured, 100 percent at 3 stations).",
+    "tx": 'Daily maximum air temperature ("napi maximumhőmérséklet"), in degrees Celsius, of the window the '
+    "description "
+    "gives: 18:00 UTC of the day before to 18:00 UTC of the date (measured, 100 percent at 3 stations).",
+    "v": 'Daily mean of the horizontal visibility ("vízszintes látástávolság napi átlaga"), in metres: the mean of '
+    "the 24 "
+    "hourly values." + _HM_DAILY_DAY,
+    "p": 'Daily mean air pressure at the level of the instrument ("műszerszinti légnyomás napi átlaga"), in hPa.'
+    + _HM_DAILY_DAY,
+    "p0": 'Daily mean air pressure reduced to sea level ("tengerszinti légnyomás napi átlaga"), in hPa.'
+    + _HM_DAILY_DAY,
+    "u": 'Daily mean relative humidity ("relatív nedvesség napi átlaga"), in percent.' + _HM_DAILY_DAY,
+    "sr": 'Daily global radiation sum ("napi globálsugárzás összeg"), in J/cm²: the sum of the 24 hourly sums.'
+    + _HM_DAILY_WINDOW[:-1]
+    + " (measured: it equals the sum of the 24 hourly values stamped 00:00 to 23:00 UTC of the date).",
+    "f": 'Daily mean wind speed ("szélsebesség napi átlaga"), in m/s.' + _HM_DAILY_DAY,
+    "fx": 'Highest gust speed of the day ("napi maximális széllökés sebessége"), in m/s.' + _HM_DAILY_WINDOW,
+    "fxd": 'Direction of the highest gust of the day ("napi maximális széllökés iránya"), in degrees.'
+    + _HM_DAILY_WINDOW,
+    **_hungaromet_soil(
+        'Daily mean soil temperature at {depth} cm ("napi átlagos {depth} cm-es talajhőmérséklet"), in degrees '
+        "Celsius.",
+        _HM_DAILY_DAY,
+    ),
+    "tviz": 'Daily mean water temperature ("napi átlagos vízhőmérséklet"), in degrees Celsius, at a few stations only '
+    "(Siófok, 36100), -999 elsewhere." + _HM_DAILY_DAY,
+}
+_HM_MONTHLY = {
+    "rau": 'Monthly precipitation sum ("havi csapadékösszeg"), in mm.' + _HM_MONTH,
+    "t": 'Monthly mean air temperature ("havi átlaghőmérséklet"), in degrees Celsius.' + _HM_MONTH,
+    "tn": 'Monthly minimum air temperature ("havi minimumhőmérséklet"), in degrees Celsius.' + _HM_MONTH,
+    "tx": 'Monthly maximum air temperature ("havi maximumhőmérséklet"), in degrees Celsius.' + _HM_MONTH,
+    "v": 'Monthly mean of the horizontal visibility ("vízszintes látástávolság havi átlaga"), in metres.' + _HM_MONTH,
+    "p": 'Monthly mean air pressure at the level of the instrument ("műszerszinti légnyomás havi átlaga"), in hPa.'
+    + _HM_MONTH,
+    "p0": 'Monthly mean air pressure reduced to sea level ("tengerszinti légnyomás havi átlaga"), in hPa.' + _HM_MONTH,
+    "u": 'Monthly mean relative humidity ("relatív nedvesség havi átlaga"), in percent.' + _HM_MONTH,
+    "sr": 'Monthly global radiation sum ("havi globálsugárzás összeg"), in J/cm².' + _HM_MONTH,
+    "f": 'Monthly mean wind speed ("szélsebesség havi átlaga"), in m/s.' + _HM_MONTH,
+    "fx": 'Highest gust speed of the month ("havi maximális széllökés sebessége"), in m/s.' + _HM_MONTH,
+    "fxd": 'Direction of the highest gust of the month ("havi maximális széllökés iránya"), in degrees.' + _HM_MONTH,
+    **_hungaromet_soil(
+        'Monthly mean soil temperature at {depth} cm ("havi átlagos {depth} cm-es talajhőmérséklet"), in degrees '
+        "Celsius.",
+        _HM_MONTH,
+    ),
+    "tviz": 'Monthly mean water temperature ("havi átlagos vízhőmérséklet"), in degrees Celsius, at a few stations '
+    "only (Siófok, 36100), -999 elsewhere." + _HM_MONTH,
+}
+_HM_RAIN = {
+    "r": 'Daily precipitation sum ("napi csapadékösszeg"), in mm, of the window 06:45 of the date to 06:45 of the next '
+    'day in local time ("HLT"), from a gauge read by hand (a Hellmann-type Oláh-Csomor double-walled gauge). '
+    "It matches the sum of the automatic "
+    "station 13711 beside the rain station 13710 on 65 percent of the wet days to within 0.5 mm.",
+    "rh": 'Depth of the snow at 06:45 of the date in local time ("pillanatnyi hóvastagság"), in cm, the instantaneous '
+    "reading of the day. The source writes codes beside the depth: -3 patches of snow (not connected), -2 a film under "
+    "0.5 cm, -1 a depth that cannot be measured or is inaccurate (all three are no depth, and read as null with the "
+    "code as `raw:`), and 0 no snow or unknown (read as 0.0, which is not always no snow).",
+}
+_HUNGAROMET = {
+    **{("10_minutes", "data", name): text for name, text in {**_HM_10M, **_HM_WIND}.items()},
+    **{("10_minutes", "wind", name): text for name, text in _HM_WIND.items()},
+    **{("hourly", "data", name): text for name, text in _HM_HOURLY.items()},
+    **{("daily", "data", name): text for name, text in _HM_DAILY.items()},
+    **{("daily", "rain", name): text for name, text in _HM_RAIN.items()},
+    **{("monthly", "data", name): text for name, text in _HM_MONTHLY.items()},
+}
+
 SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
     # The swagger of the hydrometry API (https://hubeau.eaufrance.fr/api/v2/hydrometrie/api-docs, read 2026-10-22):
     # `date_obs` is the "Date d'observation hydro : date, exprimée en TU, d'occurence de la donnée" and `resultat_obs`
@@ -410,8 +609,12 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
             "the daily mean: the plain average of the observations at 06:00, 13:00 and 20:00 UTC."
         ),
         ("daily", "data", "Fmax"): (
-            "Maximum wind speed at 10 m by convention (the source gives each series its own height: 10 m at most "
-            "stations) of the day it is dated. The source states no window and calls it the maximum speed, not a gust."
+            "Strongest gust of the day it is dated, at 10 m by convention (the source gives each series its own "
+            'height: 10 m at most stations). The source calls it "Max rychlost", the maximum speed, and states no '
+            "window; its values are the highest of the day's readings of the finer series of the same element "
+            "(14 of 14 days at Praha-Ruzyně and Brno-Tuřany, 12 to 18 August 2025), which are above the highest "
+            "reading of the finer series of the mean wind (`Fprum`) by a factor of 1.4 to 2.2, so it is a gust and "
+            "no mean."
         ),
         ("daily", "data", "H"): (
             "Relative humidity at 2 m, the daily mean: the plain average of the observations at 06:00, 13:00 and "
@@ -3953,6 +4156,7 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
         ("monthly", "data", "UN"): ("Monthly minimum relative atmospheric humidity."),
         ("monthly", "data", "UX"): ("Monthly maximum relative atmospheric humidity."),
     },
+    "HungaroMetObservationMetadata": _HUNGAROMET,
     # the AWDB element list of the NWCC (`/services/v1/reference-data?referenceLists=elements`, read 2026-12-17: the
     # description of each element) and the comment lines of its report generator, quoted beside each row. The values
     # are written in US customary units, which the reader converts; the NWCC states no sensor height of the air
@@ -4935,6 +5139,17 @@ DATASET_DESCRIPTIONS: dict[str, dict[tuple[str, str], str]] = {
         ("monthly", "climate"): "Monthly data of the climatological stations (klimat).",
         ("monthly", "precipitation"): "Monthly data of the precipitation stations (opad).",
         ("monthly", "synop"): "Monthly data of the synoptic stations (synop).",
+    },
+    "HungaroMetObservationMetadata": {
+        ("10_minutes", "data"): "10-minute values of the automatic stations of HungaroMet.",
+        (
+            "10_minutes",
+            "wind",
+        ): "10-minute wind values of the wind stations of HungaroMet (24, five of them also automatic stations).",
+        ("hourly", "data"): "Hourly values of the automatic stations of HungaroMet.",
+        ("daily", "data"): "Daily values of the automatic stations of HungaroMet.",
+        ("daily", "rain"): "Daily precipitation and snow depth of the rain gauge stations of HungaroMet, read by hand.",
+        ("monthly", "data"): "Monthly values of the automatic stations of HungaroMet.",
     },
     "NoaaGhcnMetadata": {
         ("daily", "data"): "Historical daily weather data from the Global Historical Climatology Network (GHCN).",

@@ -1,5 +1,6 @@
 import { UnexpectedAnswerError } from './api-answer'
 import { describeApiError } from './api-error'
+import { RETRY_TRANSIENT } from './fetch-retry'
 
 /**
  * Why a request of a page failed, kept as data and not as the message: a message is written in the
@@ -43,6 +44,16 @@ export function describeRequestError(error: RequestError, t: (key: string, named
 }
 
 /**
+ * The failure of a read of the catalogue that a run waits for (GH-4964): the backend's own words where it answered; where nothing did, that the request
+ * failed, and not ofetch's message (`[GET] "/api/coverage?...": <no response> Failed to fetch`), which says nothing a reader can use and names no table.
+ */
+export function failureOfRead(error: unknown): RequestError {
+  const response = (error as { response?: Response } | null)?.response
+  const failure = response ? backendFailure(response.status, response.statusText, (error as { data?: unknown }).data) : failureOfError(error)
+  return failure.kind === 'text' ? { kind: 'requestFailed' } : failure
+}
+
+/**
  * The failure of a request that threw: a failure that {@link UnexpectedAnswerError} is is told as the backend's own
  * problem of that status (a proxy that caught the same answer gives that), any other by its message, or by the fact
  * that nothing answered where it has none.
@@ -52,4 +63,27 @@ export function failureOfError(error: unknown): RequestError {
     return backendFailure(error.statusCode, error.statusMessage, error.data)
   const message = (error as { message?: string } | null | undefined)?.message
   return message ? { kind: 'text', text: message } : { kind: 'requestFailed' }
+}
+
+/** Whether `error` is the failure of a request of the app (ofetch's `FetchError`, or an answer that is not the API's), and no other error: a bug in the code around it, a rejection of something else */
+export function isRequestFailure(error: unknown): boolean {
+  return error instanceof UnexpectedAnswerError || (error as { name?: string } | null | undefined)?.name === 'FetchError'
+}
+
+/**
+ * Whether a request failed for a reason that says nothing about what it asked for (GH-4964): nobody answered, the backend or a proxy
+ * answered a 5xx, a 429 or another status the app asks again for (a 408, 409 or 425: `RETRY_TRANSIENT`, so that one that stays is no "not found" either), or what answered was no answer of the API (`UnexpectedAnswerError`). A list that came back empty and a 404
+ * are the opposite: the answer, that the place or the station is not there. Any other answer (a 400, a 422) is the request's own fault and
+ * is neither; an error that is no failure of a request (a bug in the code around it) and a request that was given up (`AbortError`, which
+ * the caller ignores) are not outages either, so a page never tells them as one.
+ */
+export function isOutage(error: unknown): boolean {
+  if (error instanceof UnexpectedAnswerError)
+    return true
+  const failed = error as { name?: string, statusCode?: number, status?: number, response?: { status?: number }, cause?: { name?: string } } | null | undefined
+  if (!failed || failed.name === 'AbortError' || failed.cause?.name === 'AbortError')
+    return false
+  const status = failed.response?.status ?? failed.statusCode ?? failed.status
+  // a request nothing answered has no status: ofetch's own failure for it
+  return status === undefined ? isRequestFailure(error) : status === 429 || status >= 500 || RETRY_TRANSIENT.retryStatusCodes.includes(status)
 }

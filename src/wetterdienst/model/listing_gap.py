@@ -11,7 +11,8 @@ from dataclasses import dataclass
 class ListingGap:
     """Why the lookup of the stations went without one directory of the provider, and which stations it may hold.
 
-    `dwd/observation` and `dwd/derived` skip a directory that came back empty or missing, or that lists files and no
+    `dwd/observation`, `dwd/derived` and `hungaromet/observation`
+    skip a directory that came back empty or missing, or that lists files and no
     description of its stations. Nothing says which stations an empty or missing directory holds (`station_ids` is
     None: any station may be one). A directory with files and no description does say: the files carry the station
     ids, and `station_ids` are those, so a station that is not among them is not one this directory would have

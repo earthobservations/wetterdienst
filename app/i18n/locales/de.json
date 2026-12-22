@@ -70,6 +70,7 @@
     "placeLabel": "Gefragt für",
     "placeChange": "Ort ändern",
     "placeNotFound": "Den Ort aus dem Link gibt es nicht.",
+    "placeLookupFailed": "Der Ort konnte gerade nicht abgefragt werden.",
     "placeDialogTitle": "Ort wählen",
     "placePlaceholder": "Name eines Ortes oder einer Wetterstation …",
     "placeHint": "Tippe den Namen eines Ortes oder einer Wetterstation.",
@@ -264,6 +265,7 @@
       "answer": "Wetterdienste mit stündlicher Lufttemperatur: {count}.",
       "detail": "Jeder öffnet sich im Explorer, bereit zum Download als CSV, JSON oder GeoJSON.",
       "none": "Gerade nennt kein Wetterdienst eine stündliche Lufttemperatur.",
+      "incomplete": "Nicht jedes Netzwerk konnte geprüft werden, daher ist die Liste möglicherweise unvollständig.",
       "api": "Oder die REST-API nutzen",
       "station": "{station}, {distance} km von {place}"
     },
@@ -925,7 +927,8 @@
       }
     },
     "runLabel": "Modellauf",
-    "runLatest": "Aktuellste (auto)"
+    "runLatest": "Aktuellste (auto)",
+    "stationLookupFailed": "Die Station aus dem Link konnte gerade nicht abgefragt werden."
   },
   "uvPollen": {
     "title": "UV & Pollen",
@@ -1174,7 +1177,8 @@
     "parametersLabel": "Parameter",
     "providerRestrictionUnavailable": "Der konfigurierte Anbieter „{provider}“ ist bei diesem Backend nicht verfügbar.",
     "networkRestrictionUnavailable": "Das konfigurierte Netzwerk „{network}“ ist für diesen Anbieter nicht verfügbar.",
-    "backendUnreachable": "Das Backend ist nicht erreichbar, daher lassen sich die Anbieter nicht auflisten."
+    "backendUnreachable": "Das Backend ist nicht erreichbar, daher lassen sich die Anbieter nicht auflisten.",
+    "networkDataFailed": "Die Daten dieses Netzwerks konnten nicht geladen werden."
   },
   "stationSelection": {
     "loading": "Stationen werden geladen …",

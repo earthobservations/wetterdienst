@@ -25,6 +25,7 @@ eaufrance/index.md
 eccc/index.md
 fmi/index.md
 geosphere/index.md
+hungaromet/index.md
 imgw/index.md
 ipma/index.md
 knmi/index.md

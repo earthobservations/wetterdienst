@@ -107,7 +107,7 @@ BASE_HINTS = [
     ("aemet", "observation", "daily/data/main", "tmin", "daily/data/temperature_air_min_2m"),
     ("aemet", "observation", "daily/data/max", "tmax", "daily/data/temperature_air_max_2m"),
     ("aemet", "observation", "daily/data/tmaxx", "tmax", "daily/data/temperature_air_max_2m"),
-    ("chmi", "observation", "daily/data/max", "fmax", "daily/data/wind_speed_max"),
+    ("chmi", "observation", "daily/data/max", "fmax", "daily/data/wind_gust_max"),
     ("noaa", "ghcn", "daily/data/main", "tmin", "daily/data/temperature_air_min_2m"),
     ("rmi", "observation", "daily/data/sun_duratio", "sun_duration", "daily/data/sunshine_duration"),
 ]

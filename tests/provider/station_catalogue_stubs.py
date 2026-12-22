@@ -40,6 +40,7 @@ from tests.conftest import BUFR_AVAILABLE
 from tests.provider import station_data_index as data_index
 from tests.provider.dwd.observation.stationslexikon_rows import STATIONSLEXIKON
 from tests.provider.dwd.road import stub_workbook as road_stubs
+from tests.provider.hungaromet.observation import fixtures as hungaromet_fixtures
 from tests.provider.metno.frost import catalogue_rows as frost_rows
 from tests.provider.station_catalogue import COUNTRY_BBOX, Accepted, Bbox, has_encoding_damage
 from wetterdienst import Settings
@@ -79,6 +80,7 @@ from wetterdienst.provider.fmi.observation import FmiObservationRequest
 from wetterdienst.provider.fmi.observation import api as fmi_api
 from wetterdienst.provider.geosphere.observation import GeosphereObservationRequest
 from wetterdienst.provider.geosphere.observation import api as geosphere_api
+from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest
 from wetterdienst.provider.imgw.hydrology import ImgwHydrologyRequest
 from wetterdienst.provider.imgw.hydrology import api as imgw_hydrology_api
 from wetterdienst.provider.imgw.meteorology import ImgwMeteorologyRequest
@@ -488,6 +490,21 @@ def _ipma(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
     }
     _serve(monkeypatch, ipma_api, bodies)
     return _stations(IpmaObservationRequest, ("hourly", "data"))
+
+
+def _hungaromet(resolution: str, dataset: str = "data") -> Callable[[pytest.MonkeyPatch], pl.DataFrame]:
+    """Build the stub of a dataset of HungaroMet: its station list and the listings of the directories of the archives.
+
+    The lists are rows of the real ones and the listings the real names of the stations used, read 2026-12-21
+    (`tests/provider/hungaromet/observation/fixtures.py`), with the files the directories hold besides the archives.
+    """
+
+    def build(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
+        hungaromet_fixtures.serve(monkeypatch)
+        monkeypatch.setattr(data_index, "list_files", hungaromet_fixtures.listing)
+        return _stations(HungaroMetObservationRequest, (resolution, dataset))
+
+    return build
 
 
 def _nrcs_snotel(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
@@ -2196,6 +2213,33 @@ STUBS = [
         },
     ),
     Stub("dwd/phenology annual/annual_apple", _dwd_phenology),
+    Stub(
+        "hungaromet/observation 10_minutes/data",
+        _hungaromet("10_minutes"),
+        expected={
+            # the two rows of a station that left for 16 months are one station from the first day (1995, which no
+            # archive reaches: the start is that of the first archives of the repository) to the last, and a station in
+            # service ends on the day the list was written, which is no end
+            "13704": {"start_timestamp": dt.datetime(2002, 1, 1, tzinfo=dt.UTC), "end_timestamp": None},
+            "44625": {"end_timestamp": dt.datetime(2024, 10, 17, tzinfo=dt.UTC), "name": "Budapest Ferihegy"},
+            "13711": {"name": "Fertőrákos", "region": "Győr-Moson-Sopron", "elevation": 116.8},
+        },
+    ),
+    Stub("hungaromet/observation 10_minutes/wind", _hungaromet("10_minutes", "wind")),
+    Stub("hungaromet/observation hourly/data", _hungaromet("hourly")),
+    Stub("hungaromet/observation daily/data", _hungaromet("daily")),
+    # the rain list has no row for 23201 and 56300, which have archives of the gauge: they are the stations of the
+    # list of the automatic ones, with no start and end (those of the list are the automatic station's)
+    Stub(
+        "hungaromet/observation daily/rain",
+        _hungaromet("daily", "rain"),
+        expected={
+            "13601": {"start_timestamp": dt.datetime(2002, 1, 1, tzinfo=dt.UTC)},
+            "23201": {"name": "Mosonmagyaróvár"},
+            "56300": {"start_timestamp": None, "end_timestamp": None},
+        },
+    ),
+    Stub("hungaromet/observation monthly/data", _hungaromet("monthly")),
     Stub("ipma/observation hourly/data", _ipma),
     Stub("lhmt/observation hourly/data", _lhmt),
     Stub(

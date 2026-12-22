@@ -1971,6 +1971,7 @@ _OVERVIEW_NAMES = {
     "eccc": "ECCC",
     "fmi": "FMI",
     "geosphere": "Geosphere",
+    "hungaromet": "HungaroMet",
     "imgw": "IMGW",
     "ipma": "IPMA",
     "knmi": "KNMI",

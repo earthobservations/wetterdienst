@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
-import { setResponseStatus } from 'h3'
+import { setHeader, setResponseStatus } from 'h3'
 import { DateTime } from 'luxon'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtData, clearNuxtState } from '#app'
@@ -143,8 +143,15 @@ function coverage() {
 }
 // the networks that have no hourly resolution answer the 404 of a resolution the network lacks
 let withoutHourly: string[] = []
+// the networks whose coverage the backend refuses (a 503 that asks for 30 s, which is not asked again): no answer about the network at all (GH-4964)
+let refusedCoverage: string[] = []
 registerEndpoint('/api/coverage', (event) => {
   const query = record(event, 'coverage')
+  if (refusedCoverage.includes(`${query.get('provider')}/${query.get('network')}`)) {
+    setHeader(event, 'retry-after', 30)
+    setResponseStatus(event, 503)
+    return { type: 'urn:wetterdienst:problem:unavailable', title: 'Service Unavailable', status: 503, detail: 'The server is busy.' }
+  }
   if (withoutHourly.includes(`${query.get('provider')}/${query.get('network')}`)) {
     setResponseStatus(event, 404)
     return { type: 'urn:wetterdienst:problem:not-found', title: 'Not Found', status: 404, detail: 'Resolution \'hourly\' not found.' }
@@ -181,6 +188,7 @@ beforeEach(() => {
   failFirstProviders = false
   quietSky = false
   withoutHourly = []
+  refusedCoverage = []
   usePlace().place.value = DEFAULT_PLACE
   useState('saved-places').value = { places: [], defaultId: null }
 })
@@ -438,6 +446,55 @@ describe('the suggestions', () => {
     expect(asked('coverage').map(request => request.query.get('resolutions'))).toEqual(['hourly', 'hourly', 'hourly'])
     expect(wrapper.findAll('[data-testid="answer-sources"] a')).toHaveLength(2)
     expect(wrapper.find('[data-testid="answer-sources"]').text()).not.toContain('AEMET')
+  })
+
+  // a network that no answer came to is not a network with no hourly data (GH-4964): the list says it may be short of it, and says nothing where every network answered
+  it('say under the list that not every network could be checked, where the coverage of one was refused', async () => {
+    refusedCoverage = ['metno/frost']
+    const wrapper = await mountAsk()
+    await chip(wrapper, 'download').trigger('click')
+    await vi.waitFor(() => expect(verdict(wrapper).text()).toBe('Weather services that publish hourly air temperature: 2.'))
+    expect(wrapper.find('[data-testid="answer-note"]').text()).toBe('Not every network could be checked, so the list may be incomplete.')
+    // no button for it: the list is what there is
+    expect(wrapper.find('[data-testid="answer-note"]').findAll('button')).toHaveLength(0)
+  })
+
+  it('say nothing of it where the networks without hourly data answered a 404, which is an answer', async () => {
+    withoutHourly = ['aemet/observation']
+    const wrapper = await mountAsk()
+    await chip(wrapper, 'download').trigger('click')
+    await vi.waitFor(() => expect(verdict(wrapper).text()).toBe('Weather services that publish hourly air temperature: 2.'))
+    expect(wrapper.find('[data-testid="answer-note"]').exists()).toBe(false)
+  })
+
+  it('do not say that no service publishes it where none could be found and a network could not be checked', async () => {
+    withoutHourly = ['dwd/observation', 'metno/frost']
+    refusedCoverage = ['aemet/observation']
+    const wrapper = await mountAsk()
+    await chip(wrapper, 'download').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Not every network could be checked, so the list may be incomplete.'))
+    expect(verdict(wrapper).exists()).toBe(false)
+  })
+
+  it('ask again for a list that was short of a network, at the next question, and keep the one that is whole', async () => {
+    refusedCoverage = ['metno/frost']
+    const wrapper = await mountAsk()
+    await chip(wrapper, 'download').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer-note"]').exists()).toBe(true))
+    const first = asked('coverage').length
+    // the network answers again: the next place, which asks the question again, has the whole list and no note
+    refusedCoverage = []
+    usePlace().setPlace({ id: '00183', name: 'Arkona', latitude: 54.68, longitude: 13.43, region: 'Mecklenburg-Vorpommern' })
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-button"]').text()).toContain('Arkona'))
+    await vi.waitFor(() => expect(verdict(wrapper).text()).toBe('Weather services that publish hourly air temperature: 3.'))
+    expect(wrapper.find('[data-testid="answer-note"]').exists()).toBe(false)
+    expect(asked('coverage').length).toBeGreaterThan(first)
+    // now whole: kept for the visit
+    const whole = asked('coverage').length
+    usePlace().setPlace({ id: '01975', name: 'Hamburg-Fuhlsbüttel', latitude: 53.63, longitude: 10, region: 'Hamburg' })
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-button"]').text()).toContain('Hamburg'))
+    await vi.waitFor(() => expect(verdict(wrapper).text()).toMatch(/: \d+\.$/))
+    expect(asked('coverage')).toHaveLength(whole)
   })
 
   it('look the services up once for the visit, not again for each place tried', async () => {

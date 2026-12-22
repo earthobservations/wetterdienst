@@ -3,6 +3,7 @@ import type { AnswerAction, ChipApi, ChipPlace, NumberLine } from '../chip'
 import { COVERAGE_REQUESTS_AT_ONCE, HOURLY_TEMPERATURE, hourlyNetworks, hourlyTemperatureIn, mapLimited } from '../../answers'
 import { flagEmoji } from '../../country'
 import { PLACE_REACH_KM } from '../../place-stations'
+import { isOutage } from '../../request-error'
 import { defineChip, stationOf } from '../chip'
 
 // Where can I download hourly temperatures? The backend's providers and their coverage (GH-3518). The answer does not depend
@@ -16,19 +17,29 @@ import { defineChip, stationOf } from '../chip'
  */
 export const SOURCES_STATE = 'download-sources'
 
-async function findSources(api: ChipApi): Promise<TemperatureSource[]> {
+/** What the question found: the services, and how many networks could not be checked (GH-4964), which the answer says, as the list may be incomplete */
+export interface FoundSources {
+  sources: TemperatureSource[]
+  unchecked: number
+}
+
+async function findSources(api: ChipApi): Promise<FoundSources> {
+  let unchecked = 0
   const found = await mapLimited(hourlyNetworks(await api.providers()), COVERAGE_REQUESTS_AT_ONCE, async ({ provider, network }) => {
     try {
       const coverage = await api.coverage({ provider: provider.provider, network, resolutions: 'hourly' })
       const hit = hourlyTemperatureIn(coverage)
       return hit ? { provider: provider.provider, name: provider.name_short, countryCode: provider.country_code, network, ...hit } : null
     }
-    catch {
-      // a network whose coverage could not be read is left out of the list, not guessed at
+    catch (error) {
+      // a network whose coverage could not be read is left out of the list, not guessed at, and counted: no answer, a 429 or a 5xx is no "has no hourly data"
+      // (which the 404 of a resolution it lacks is, and is no count)
+      if (isOutage(error))
+        unchecked++
       return null
     }
   })
-  return found.filter((source): source is TemperatureSource => source !== null)
+  return { sources: found.filter((source): source is TemperatureSource => source !== null), unchecked }
 }
 
 /** Whether the place's own station is the DWD measuring stations' and is one to name: a station within reach, or a place that is a station (GH-3791: a town beyond 50 km has none, and no station is offered for it) */
@@ -66,21 +77,24 @@ export const download = defineChip({
     'ask.download.answer',
     'ask.download.detail',
     'ask.download.none',
+    'ask.download.incomplete',
     'ask.download.api',
     'ask.download.station',
   ],
 
-  async load({ formatLanguage }, api): Promise<TemperatureSource[]> {
-    const found = await api.kept(SOURCES_STATE, () => findSources(api))
+  async load({ formatLanguage }, api): Promise<FoundSources> {
+    const found = await api.kept(SOURCES_STATE, () => findSources(api), found => found.unchecked === 0)
     const collator = new Intl.Collator(formatLanguage)
-    return found
+    return {
       // the place's own service first, the rest by name
-      .toSorted((a, b) => Number(b.provider === 'dwd') - Number(a.provider === 'dwd') || collator.compare(a.name, b.name))
+      sources: found.sources.toSorted((a, b) => Number(b.provider === 'dwd') - Number(a.provider === 'dwd') || collator.compare(a.name, b.name)),
+      unchecked: found.unchecked,
+    }
   },
 
-  answer: sources => sources.length ? sources : null,
+  answer: found => found.sources.length ? found : null,
 
-  present: (sources, _loaded, { t, place, number }) => ({
+  present: ({ sources, unchecked }, _loaded, { t, place, number }) => ({
     verdict: t('ask.download.answer', { count: sources.length }),
     details: [t('ask.download.detail')],
     chart: null,
@@ -98,7 +112,8 @@ export const download = defineChip({
           : {}),
       })),
     },
-    note: '',
+    // the networks that could not be checked: said, so that a list that is short of one is not read as the whole of it
+    note: unchecked ? t('ask.download.incomplete') : '',
   }),
 
   explanation: {
@@ -119,13 +134,15 @@ export const download = defineChip({
       // a list of services, not a dataset: the Explorer holds the data of each, the Providers page the list
       open: () => null,
     },
-    numbers: (sources): NumberLine[] => [
+    numbers: ({ sources }): NumberLine[] => [
       { id: 'count', params: { count: sources.length } },
       { id: 'parameters', params: { names: HOURLY_TEMPERATURE.join(', ') } },
     ],
   },
 
-  empty: (_loaded, { t }) => t('ask.download.none'),
+  // no service found, and none that is known not to have one where a network could not be checked: the same sentence, with what is missing
+  // where a network could not be checked, "none" would be a guess: the list is said to be short and nothing more
+  empty: (loaded, { t }) => loaded?.unchecked ? t('ask.download.incomplete') : t('ask.download.none'),
 
   actions: ({ t }): AnswerAction[] => [{ key: 'api', label: t('ask.download.api'), to: '/api' }],
 })

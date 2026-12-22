@@ -462,6 +462,7 @@ LEGENDS: dict[str, list[QualityKind]] = {
     ],
     "fmi/observation": [SUSPECT, REJECTED, RAW],
     "geosphere/observation": [_GEOSPHERE_FLAG, SUSPECT, REJECTED, RAW],
+    "hungaromet/observation": [SUSPECT, REJECTED, RAW],
     "imgw/hydrology": [SUSPECT, REJECTED, RAW],
     "imgw/meteorology": [
         _plain(

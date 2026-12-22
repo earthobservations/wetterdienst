@@ -1,7 +1,7 @@
 import type { ProviderNetworkCoverageResponse, Station, Value } from '#shared/types/api'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { getQuery, setResponseStatus } from 'h3'
+import { getQuery, setHeader, setResponseStatus } from 'h3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearNuxtData, useNuxtApp } from '#imports'
 import { forgetQueryCaches } from '~/composables/useQueryCatalog'
@@ -86,6 +86,15 @@ let providersGate: Promise<void> | null = null
 let providersStatus = 200
 /** The station list is held until this is opened */
 let stationsGate: Promise<void> | null = null
+/** What the coverage and the station list are refused with (GH-4964): 200 for an answer */
+let coverageStatus = 200
+let stationsStatus = 200
+/** The problem the backend answers a refusal with: a 503 of a busy backend, which asks for 30 s and is therefore not asked again */
+function refuse(event: Parameters<typeof setResponseStatus>[0], status: number) {
+  setResponseStatus(event, status)
+  setHeader(event, 'retry-after', 30)
+  return { type: 'urn:wetterdienst:problem:unavailable', title: 'Service Unavailable', status, detail: 'The server is busy, try again in 30 seconds.' }
+}
 function valuesAnswer(query: Record<string, string>) {
   const stations = query.stations!.split(',')
   const values: Value[] = stations.flatMap((station_id, index) => [1, 2, 3].map(day => ({
@@ -122,12 +131,12 @@ for (const path of ['coverage', 'glossary', 'stations', 'values', 'version', 'pr
       return answer
     }
     if (path === 'coverage')
-      return coverageAnswer(COVERAGE)
+      return coverageStatus === 200 ? coverageAnswer(COVERAGE) : refuse(event, coverageStatus)
     if (path === 'glossary')
       return glossaryAnswer([{ name: 'temperature_air_mean_2m', unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description: 'Mean air temperature at 2 m height.', aggregation: 'mean' }])
     if (path === 'stations') {
       await stationsGate
-      return { stations: STATIONS }
+      return stationsStatus === 200 ? { stations: STATIONS } : refuse(event, stationsStatus)
     }
     if (path === 'version')
       return { version: 'test', limits: { max_rows: 500_000, max_stations: 100, max_stream_rows: 10_000_000 } }
@@ -198,6 +207,8 @@ afterEach(() => {
   providersGate = null
   providersStatus = 200
   stationsGate = null
+  coverageStatus = 200
+  stationsStatus = 200
   editorCalls.suggestAgain = 0
   forgetQueryCaches()
   clearNuxtData()
@@ -583,6 +594,40 @@ ORDER BY s.name`
     expect(byId(wrapper, 'query-failure').text()).toContain(`The server could not give the values of ${WIDE}`)
     expect(byId(wrapper, 'query-failure').text()).toContain('at most 500000')
     expect(byId(wrapper, 'query-result').exists()).toBe(false)
+  })
+
+  // What the plan is read from (the coverage of a network, the list of its stations) fails: the backend's own words, as the other reads of a run give them (GH-4964),
+  // and not the raw message of the request, which a query that DuckDB could not run is told with
+  it.each([
+    ['the coverage of a network', 'coverage'],
+    ['the list of its stations', 'stations'],
+  ] as const)('tells %s that the backend refused by its own words, as the values of a run are told', async (_name, which) => {
+    if (which === 'coverage')
+      coverageStatus = 503
+    else
+      stationsStatus = 503
+    const wrapper = await mountQuery()
+    await run(wrapper, MEAN)
+    const failure = byId(wrapper, 'query-failure').text()
+    expect(failure).toBe('Backend error 503: The server is busy, try again in 30 seconds.')
+    expect(failure).not.toContain('The query failed')
+    expect(failure).not.toContain('[GET]')
+    expect(byId(wrapper, 'query-result').exists()).toBe(false)
+    expect(valuesAsked()).toEqual([])
+    // a refusal is not kept: the next run asks again, and goes on where the backend answers
+    coverageStatus = 200
+    stationsStatus = 200
+    await run(wrapper, MEAN)
+    expect(byId(wrapper, 'query-failure').exists()).toBe(false)
+    expect(byId(wrapper, 'query-count').text()).toBe('Rows: 2')
+  })
+
+  it('still tells a query that DuckDB could not run as that, with its own words', async () => {
+    const wrapper = await mountQuery()
+    await run(wrapper, `SELECT CAST(name AS INTEGER) FROM ${STATIONS_TABLE}`)
+    const failure = byId(wrapper, 'query-failure').text()
+    expect(failure).toContain('The query failed:')
+    expect(failure).not.toContain('Backend error')
   })
 
   it('runs what the server cannot take in the browser, and says which conditions are which', async () => {

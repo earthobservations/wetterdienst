@@ -87,6 +87,30 @@ async function loadStation(id: string) {
   }
 }
 
+// A failure that is not "no such station" has a Retry (GH-4964) that repeats what failed: the lookup of the station, or its values for the station that was found. It is
+// pressed once (`useRetry`) and the loading line stands in for the notice while it is under way
+const { busy: retryBusy, retry: retryFailed } = useRetry(async () => {
+  failure.value = null
+  if (station.value) {
+    await fetchValues(station.value)
+    return
+  }
+  pending.value = true
+  try {
+    // the station found is the page's: its values are asked for by the watcher below
+    await loadStation(stationId.value!)
+  }
+  finally {
+    // a station that was found has its values asked for by the watcher below, which holds the loading line until they are in
+    if (!station.value)
+      pending.value = false
+  }
+})
+const failureNotice = useTemplateRef<HTMLElement>('failureNotice')
+const mainRegion = useTemplateRef<HTMLElement>('mainRegion')
+// a Retry that works takes its notice, and the focus in it, away: the focus goes on to the widget's content
+useFocusAfterRetry(() => !!error.value, failureNotice, mainRegion, { retrying: () => retryBusy.value })
+
 async function fetchValues(s: Station) {
   const ticket = ++valuesTicket
   pending.value = true
@@ -161,7 +185,7 @@ onMounted(async () => {
     </div>
 
     <!-- Content: the page's main landmark; the one of app.vue's shell is not around the widget (Lighthouse, landmark-one-main) -->
-    <main class="flex-1 overflow-hidden">
+    <main ref="mainRegion" tabindex="-1" class="flex-1 overflow-hidden outline-none">
       <i18n-t v-if="!stationId" keypath="widget.noStation" tag="div" class="flex items-center justify-center h-full py-16 text-gray-600 dark:text-gray-400 text-sm" scope="global">
         <template #param>
           <code class="mx-1 px-1 bg-gray-100 dark:bg-gray-800 rounded">?station=XXXXX</code>
@@ -173,8 +197,13 @@ onMounted(async () => {
         {{ t('widget.loading') }}
       </div>
 
-      <div v-else-if="error" class="flex items-center justify-center py-16 text-red-600 dark:text-red-400 text-sm">
-        {{ error }}
+      <!-- small and embedded: the text wraps and the Retry stands under it, in a frame as narrow as 320 px and as low as the notice -->
+      <div v-else-if="error" ref="failureNotice" class="flex flex-col items-center justify-center gap-3 px-4 py-8 text-center" data-testid="widget-failure">
+        <p role="alert" class="min-w-0 break-words text-sm text-red-600 dark:text-red-400">
+          {{ error }}
+        </p>
+        <!-- an id the backend does not know is not a failure to try again -->
+        <RetryButton v-if="failure?.kind !== 'stationNotFound'" data-testid="widget-retry" @retry="retryFailed" />
       </div>
 
       <div v-else-if="station && values.length > 0" class="p-3">

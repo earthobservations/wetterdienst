@@ -33,7 +33,6 @@
    "daily/data": [
     "humidity_relative",
     "pressure_air_site",
-    "wind_gust_max",
     "wind_speed"
    ],
    "hourly/data": [

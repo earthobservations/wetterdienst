@@ -174,7 +174,7 @@ const networkItems = computed(() => {
 })
 
 // provider-network coverage
-const { data: providerNetworkCoverage, pending: networkCoveragePending, refresh: refreshProviderNetworkCoverage } = useFetch(
+const { data: providerNetworkCoverage, pending: networkCoveragePending, status: networkCoverageStatus, error: networkCoverageError, refresh: refreshProviderNetworkCoverage } = useFetch(
   '/api/coverage',
   {
     query: computed(() => ({
@@ -188,6 +188,33 @@ const { data: providerNetworkCoverage, pending: networkCoveragePending, refresh:
     ...API_ANSWER,
   },
 )
+
+// What a network has (its resolutions, datasets and parameters) could not be read (GH-4964: no answer, a 5xx, an answer that is not the API's): the selects below it
+// are empty, which is no fact about the network, so the notice says what happened and a Retry asks again. A 404 or another answer that says no is not an outage: the
+// network has no such data, and the selects are empty as they were. `status`, not `error` alone: useFetch keeps the error until the next answer
+const networkCoverageFailed = computed(() => !!network.value && networkCoverageStatus.value === 'error' && isOutage(networkCoverageError.value))
+// the notice's text is mounted anew for each failure, so that a Retry that fails too is announced again
+const networkCoverageFailures = ref(0)
+watch(networkCoverageStatus, (status) => {
+  if (status === 'error')
+    networkCoverageFailures.value++
+})
+// a failure while the selection was restored from the link stopped the restoring there (`initializeFromProps`): the Retry that is answered goes on from that step
+let restoreAfterRetry = false
+// `defer`: a press while the request is out waits for it, where a plain refresh cancels it and asks anew
+const { busy: networkCoverageRetrying, retry: retryNetworkCoverage } = useRetry(async () => {
+  await refreshProviderNetworkCoverage()
+  if (restoreAfterRetry && networkCoverageStatus.value === 'success') {
+    restoreAfterRetry = false
+    isInitializing.value = true
+    await initializeFromProps(true)
+  }
+})
+// the notice stays while its Retry is under way, which keeps the button, and the focus it holds, where they are
+const networkCoverageNoticeShown = computed(() => !!network.value && (networkCoverageFailed.value || networkCoverageRetrying.value))
+const networkCoverageNotice = useTemplateRef<HTMLElement>('networkCoverageNotice')
+const resolutionSelect = useTemplateRef<{ triggerRef?: HTMLElement }>('resolutionSelect')
+useFocusAfterRetry(networkCoverageNoticeShown, networkCoverageNotice, () => resolutionSelect.value?.triggerRef)
 
 const resolutions = computed((): string[] => {
   return providerNetworkCoverage.value ? Object.keys(providerNetworkCoverage.value) : []
@@ -273,7 +300,7 @@ function emitInitial() {
     emitUpdate()
 }
 
-async function initializeFromProps() {
+async function initializeFromProps(resume = false) {
   const initial = { ...initialModel }
 
   // A restricted provider/network overrides anything URL-provided — there's
@@ -305,8 +332,16 @@ async function initializeFromProps() {
   // Step 2: Validate network
   if (initial.network && networks.value.includes(initial.network)) {
     network.value = initial.network
-    // Fetch provider-network coverage for next steps
-    await refreshProviderNetworkCoverage()
+    // Fetch provider-network coverage for next steps (a Retry that was answered has fetched it)
+    if (!resume)
+      await refreshProviderNetworkCoverage()
+    // a network whose data could not be read says nothing of the resolution, the dataset and the parameters the link names: they are not dropped, the parent is
+    // told nothing (as for the list of providers: `emitInitial`), and the Retry that is answered restores them
+    if (networkCoverageFailed.value) {
+      restoreAfterRetry = true
+      isInitializing.value = false
+      return
+    }
   }
   else {
     isInitializing.value = false
@@ -386,6 +421,7 @@ watch(coverageSettled, initializeWhenCoverageSettled)
 watch(provider, () => {
   if (isInitializing.value)
     return
+  restoreAfterRetry = false
   network.value = undefined
   resolution.value = undefined
   dataset.value = undefined
@@ -395,6 +431,7 @@ watch(provider, () => {
 watch(network, () => {
   if (isInitializing.value)
     return
+  restoreAfterRetry = false
   resolution.value = undefined
   dataset.value = undefined
   parameters.value = []
@@ -523,8 +560,19 @@ watch([provider, network, resolution, dataset, parameters, dateRequired, network
       <UFormField :label="t('parameterSelection.networkLabel')">
         <USelect v-model="network" :items="networkItems" :placeholder="t('parameterSelection.selectNetwork')" :disabled="!provider || !!restrictNetwork || coveragePending" :loading="coveragePending" class="w-full" :class="{ 'needs-input': activeField === 'network' }" />
       </UFormField>
+      <!-- the data of the network could not be loaded (GH-4964): said, with a Retry; the selects under it are empty because of it, not because the network has none -->
+      <div v-if="networkCoverageNoticeShown" ref="networkCoverageNotice" data-testid="network-coverage-failed">
+        <UAlert color="error" variant="subtle" icon="i-ph-warning-circle">
+          <template #title>
+            <span :key="networkCoverageFailures" role="alert">{{ t('parameterSelection.networkDataFailed') }}</span>
+          </template>
+          <template #actions>
+            <RetryButton :busy="networkCoverageRetrying" data-testid="network-coverage-retry" @retry="retryNetworkCoverage" />
+          </template>
+        </UAlert>
+      </div>
       <UFormField :label="t('parameterSelection.resolutionLabel')" :help="resolutionDescription">
-        <USelect v-model="resolution" :items="resolutionItems" :placeholder="t('parameterSelection.selectResolution')" :disabled="!network || networkCoveragePending" class="w-full" :class="{ 'needs-input': activeField === 'resolution' }" />
+        <USelect ref="resolutionSelect" v-model="resolution" :items="resolutionItems" :placeholder="t('parameterSelection.selectResolution')" :disabled="!network || networkCoveragePending" class="w-full" :class="{ 'needs-input': activeField === 'resolution' }" />
       </UFormField>
       <UFormField :label="t('parameterSelection.datasetLabel')" :help="datasetDescription">
         <USelect v-model="dataset" :items="datasetItems" :placeholder="t('parameterSelection.selectDataset')" :disabled="!resolution || networkCoveragePending" class="w-full" :class="{ 'needs-input': activeField === 'dataset' }" />

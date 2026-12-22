@@ -70,6 +70,7 @@
     "placeLabel": "Froe fir",
     "placeChange": "aneren Uert wielen",
     "placeNotFound": "Den Uert aus dem Link gouf net fonnt.",
+    "placeLookupFailed": "Den Uert konnt de Moment net nogekuckt ginn.",
     "placeDialogTitle": "Een Uert wielen",
     "placePlaceholder": "Den Numm vun enger Uertschaft oder Wiederstatioun …",
     "placeHint": "Tipp den Numm vun enger Uertschaft oder Wiederstatioun.",
@@ -264,6 +265,7 @@
       "answer": "Wiederdéngschter, déi d'Lofttemperatur pro Stonn publizéieren: {count}.",
       "detail": "All eenzele geet am Explorer op, prett fir als CSV, JSON oder GeoJSON erofzelueden.",
       "none": "Elo publizéiert kee Wiederdéngscht d'Lofttemperatur pro Stonn.",
+      "incomplete": "Net all Netzwierker konnte kontrolléiert ginn, dofir ass d'Lëscht vläicht net komplett.",
       "api": "Oder benotz d'REST-API",
       "station": "{station}, {distance} km vun {place}"
     },
@@ -925,7 +927,8 @@
       }
     },
     "runLabel": "Modelllaaf",
-    "runLatest": "Neist (auto)"
+    "runLatest": "Neist (auto)",
+    "stationLookupFailed": "D'Statioun aus dem Link konnt de Moment net nogekuckt ginn."
   },
   "uvPollen": {
     "title": "UV a Pollen",
@@ -1174,7 +1177,8 @@
     "parametersLabel": "Parameteren",
     "providerRestrictionUnavailable": "Den agestallten Ubidder „{provider}“ ass fir dëse Backend net disponibel.",
     "networkRestrictionUnavailable": "Dat agestallt Netzwierk „{network}“ ass fir dësen Ubidder net disponibel.",
-    "backendUnreachable": "De Backend war net erreechbar, dofir kënnen d'Ubidder net ugewise ginn."
+    "backendUnreachable": "De Backend war net erreechbar, dofir kënnen d'Ubidder net ugewise ginn.",
+    "networkDataFailed": "D'Date vun dësem Netzwierk konnten net geluede ginn."
   },
   "stationSelection": {
     "loading": "Statioune gi gelueden …",

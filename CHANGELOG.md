@@ -39,9 +39,25 @@ Types of changes:
   first, down to about 90 %, and are downloaded again when needed. A cache far over its limit is
   emptied by several short passes, not by one that stops a request. The official Docker image sets 5
   GiB. `GET /ready` stays a 200 on a full cache disk and says `"degraded": ["cache-full"]` (GH-4904)
+- A new provider, `hungaromet/observation`: the automatic stations of HungaroMet, the Hungarian
+  Meteorological Service (10 minutes, hourly, daily, monthly), its 24 wind stations (`wind`) and its
+  rain gauges with the snow depth (`daily/rain`), from 2002 on, read key-less from its
+  Meteorological Data Repository. HungaroMet gave this project written permission to use the data
+  under its terms: cite the source, and whoever changes the data further checks the terms (see the
+  provider page). The data is raw and may be late or missing; what a daily value covers, and the 20
+  minutes by which the hourly instantaneous values lag their stamp until 2020-11-30, are on that
+  page (GH-4803)
 
 ### Changed
 
+- **Breaking**: the daily `Fmax` of `chmi/observation` is `wind_gust_max` again, no longer
+  `wind_speed_max` (the name of 0.166.0 to 0.206.0, GH-3264): the day's value equals the highest of
+  the day's 10-minute `Fmax` readings on 14 of 14 days at two stations and is up to 2.2 times the
+  highest 10-minute mean, so it is the day's strongest gust, not a mean wind. Read `wind_gust_max`
+  where you read `wind_speed_max` of this dataset (a stored series or a filter); a request for
+  `wind_speed_max` is refused with `wind_gust_max` named. The values and the unit are unchanged. The
+  gust-against-mean-wind check and the ECA&D check of a gust that repeats now apply to it, and the
+  docs no longer say it is no gust (GH-4863)
 - The default of `WD_RESTAPI_MAX_CONCURRENT`, the requests the REST API and the MCP tools work
   on at once, is 20, not 32: a request at work holds the file it reads (about 35 MB for a long
   station), so 32 of them took 1.1 GB over an idle server, and with 32 no request could wait for

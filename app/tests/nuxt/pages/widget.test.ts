@@ -624,3 +624,147 @@ describe('widget Page failure after a language switch', () => {
     expect(after).toBe('Failed to fetch')
   })
 })
+
+// A failure of the widget has a Retry (GH-4964) that repeats what failed: the lookup of the station, or its forecast for the station that was found. "Station not found"
+// is no failure to try again and has none. The widget is small and embedded, so the notice is the text and the button under it, wrapped.
+describe('widget Page Retry', () => {
+  const STATION = { station_id: '01001', name: 'Jan Mayen', latitude: 70.9, longitude: -8.7 }
+  const retry = (wrapper: { find: (selector: string) => { exists: () => boolean, trigger: (event: string) => Promise<unknown>, element: Element } }) => wrapper.find('[data-testid="widget-retry"]')
+
+  /** What the stations endpoint does: refuses (a 503 that asks for 30 s, which is not waited out) while `down`; the lookups it was asked are counted; a gate may hold an answer */
+  const stations = { down: true, asked: 0, gate: null as Promise<void> | null, empty: false }
+  beforeEach(() => {
+    Object.assign(stations, { down: true, asked: 0, gate: null, empty: false })
+    onTestFinished(registerEndpoint('/api/stations', async (event) => {
+      stations.asked++
+      if (stations.gate)
+        await stations.gate
+      if (stations.down) {
+        setResponseHeader(event, 'retry-after', 30)
+        setResponseStatus(event, 503)
+        return { detail: 'The server is busy.' }
+      }
+      return { stations: stations.empty ? [] : [STATION] }
+    }))
+  })
+
+  it('has one for a lookup of the station that failed, and asks the lookup again, then the forecast', async () => {
+    let forecasts = 0
+    globalThis.fetch = vi.fn().mockImplementation(async () => {
+      forecasts++
+      return new Response(JSON.stringify({ values: [] }), { status: 200 })
+    })
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=01001', attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="widget-failure"]').text()).toContain('Backend error 503: The server is busy.'))
+    expect(retry(wrapper).exists()).toBe(true)
+    expect(forecasts).toBe(0)
+    const before = stations.asked
+    stations.down = false
+    ;(retry(wrapper).element as HTMLElement).focus()
+    await retry(wrapper).trigger('click')
+    await vi.waitFor(() => expect(forecasts).toBe(1))
+    expect(stations.asked).toBe(before + 1)
+    expect((wrapper.vm as any).station.station_id).toBe('01001')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="widget-failure"]').exists()).toBe(false))
+    // the button went with its notice: the focus is on the widget's content, not on the body
+    expect(document.activeElement).toBe(wrapper.find('main').element)
+  })
+
+  it('has one for a forecast that failed, and asks the forecast again for the station that was found, not the station', async () => {
+    stations.down = false
+    let up = false
+    globalThis.fetch = vi.fn().mockImplementation(async () => up
+      ? new Response(JSON.stringify({ values: [] }), { status: 200 })
+      : new Response(JSON.stringify({ detail: 'The weather service took too long.' }), { status: 504 }))
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=01001', attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="widget-failure"]').text()).toContain('Backend error 504: The weather service took too long.'))
+    const lookups = stations.asked
+    const forecasts = vi.mocked(globalThis.fetch).mock.calls.length
+    up = true
+    await retry(wrapper).trigger('click')
+    await vi.waitFor(() => expect(vi.mocked(globalThis.fetch).mock.calls.length).toBe(forecasts + 1))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="widget-failure"]').exists()).toBe(false))
+    expect(stations.asked).toBe(lookups)
+  })
+
+  it('gives the focus to the Retry of the notice that comes back after a Retry that fails too', async () => {
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=01001', attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await vi.waitFor(() => expect(retry(wrapper).exists()).toBe(true))
+    ;(retry(wrapper).element as HTMLElement).focus()
+    const before = stations.asked
+    await retry(wrapper).trigger('click')
+    await vi.waitFor(() => expect(stations.asked).toBeGreaterThan(before))
+    await vi.waitFor(() => expect(retry(wrapper).exists()).toBe(true))
+    await vi.waitFor(() => expect(document.activeElement).toBe(retry(wrapper).element))
+  })
+
+  it('keeps the notice, and a Retry, after one that fails too', async () => {
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=01001', attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await vi.waitFor(() => expect(retry(wrapper).exists()).toBe(true))
+    const before = stations.asked
+    await retry(wrapper).trigger('click')
+    await vi.waitFor(() => expect(stations.asked).toBeGreaterThan(before))
+    await vi.waitFor(() => expect(retry(wrapper).exists()).toBe(true))
+    expect(wrapper.find('[data-testid="widget-failure"]').text()).toContain('Backend error 503')
+  })
+
+  it('asks once for presses made while the first is under way', async () => {
+    globalThis.fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ values: [] }), { status: 200 }))
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=01001', attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await vi.waitFor(() => expect(retry(wrapper).exists()).toBe(true))
+    const before = stations.asked
+    stations.down = false
+    let open!: () => void
+    stations.gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const vm = wrapper.vm as any
+    // pressed three times in one go: the button is replaced by the loading line only when the page has rendered
+    void vm.retryFailed()
+    void vm.retryFailed()
+    void vm.retryFailed()
+    await vi.waitFor(() => expect(stations.asked).toBe(before + 1))
+    open()
+    await vi.waitFor(() => expect(vm.station?.station_id).toBe('01001'))
+    expect(stations.asked).toBe(before + 1)
+  })
+
+  it('shows the loading line, not "no data", while the forecast of a station that a Retry found is on its way', async () => {
+    let open!: () => void
+    const held = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    globalThis.fetch = vi.fn().mockImplementation(async () => {
+      await held
+      return new Response(JSON.stringify({ values: [] }), { status: 200 })
+    })
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=01001', attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await vi.waitFor(() => expect(retry(wrapper).exists()).toBe(true))
+    stations.down = false
+    await retry(wrapper).trigger('click')
+    await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(1))
+    await wrapper.vm.$nextTick()
+    // the values are on their way: the page says it loads, and does not say there is nothing
+    expect((wrapper.vm as any).pending).toBe(true)
+    expect(wrapper.text()).toContain('Loading forecas')
+    expect(wrapper.text()).not.toContain('No data available')
+    open()
+    await vi.waitFor(() => expect((wrapper.vm as any).pending).toBe(false))
+  })
+
+  it('has none for a station that is not there: that is no failure to try again', async () => {
+    stations.down = false
+    stations.empty = true
+    globalThis.fetch = vi.fn()
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=99999' })
+    onTestFinished(() => wrapper.unmount())
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="widget-failure"]').text()).toBe('Station not found'))
+    expect(retry(wrapper).exists()).toBe(false)
+  })
+})
