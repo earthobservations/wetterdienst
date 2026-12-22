@@ -230,6 +230,15 @@ least recently, never one used within about 5 minutes; a read touches the date k
 whose modification time that date is bound to. A reader that finds its copy gone fetches it again once
 (`_LockedWholeFileCacheFileSystem._open`). The module's docstring holds the rule and its limits.
 
+**Unreadable files.** A body that arrived and cannot be read is dropped from the cache, so that it is not served for its
+TTL (GH-4957). The body `download_file` returns is a `_ServedBody`, a `BytesIO` that tells the read in progress which copy
+a reader took the bytes of (`read`, `getvalue`, `getbuffer`, iterating; not the size, not a seek).
+`dropping_unreadable_downloads()` is that read, around `TimeseriesRequest.all`, each parameter or dataset a provider
+collects for a station, and a history; if it ends in a failure that is the file's (`_is_failure_of_the_files`) it drops
+the copy taken last, once in `_UNREADABLE_COOLDOWN_SECONDS`. A provider does not wrap its parser; a reader that catches the
+failure itself, or raises a `DownloadError` for a body, calls `drop_unreadable_download`. The rules and what is not covered
+are in [Files that cannot be read](../usage/settings.md#files-that-cannot-be-read).
+
 **Failures.** The errors are told apart by what they mean to a caller, and every provider must keep them apart:
 
 | What happened | What the caller gets | REST status |

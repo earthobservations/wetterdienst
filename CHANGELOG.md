@@ -75,6 +75,16 @@ Types of changes:
 
 ### Fixed
 
+- A file of the cache that a provider could not read (a body that was cut, an outage page answered
+  with a 200, a file that is not what its name says) is dropped from it when the read fails on it,
+  so the next request asks the provider again, and no longer fails the same way for the 12 hours or
+  the week the file is kept for. Only the file the reader was taking when it failed is dropped,
+  never a good file read beside it, whichever order the files were fetched in; a file that fails
+  again right after it was fetched anew is kept for five minutes. Covered: the stations and the
+  values of every provider, the station history, `dwd/alerts`, `dwd/storm_cells`, the NOAA hourly
+  inventory, `smhi/observation`, and a body refused for being compressed against its name. Not
+  covered: `dwd/radar`, the KML runs of `dwd/mosmix` and `dwd/dmo`, and the few readers that skip
+  a file they cannot parse, which the docs name (GH-4957)
 - A REST request whose client has left (a closed connection, or the app's proxy that aborts its
   request) no longer keeps its place under `WD_RESTAPI_MAX_CONCURRENT` and its rows of the budget
   until its work is done: the server hears the client leave while the request reads, waits or is

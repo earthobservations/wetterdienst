@@ -22,7 +22,13 @@ from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.smhi.observation.metadata import SmhiObservationMetadata
 from wetterdienst.provider.smhi.observation.parser import parse_smhi_csv
-from wetterdienst.util.network import as_outage, download_file, download_files, skip_cause_of_failure
+from wetterdienst.util.network import (
+    as_outage,
+    download_file,
+    download_files,
+    drop_unreadable_download,
+    skip_cause_of_failure,
+)
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
@@ -226,6 +232,8 @@ class SmhiObservationValues(TimeseriesValues):
                 # a single malformed CSV block shouldn't abort the whole (multi-station,
                 # multi-parameter) query -- skip it and keep going.
                 note_skipped_download(SkipCause.UNPARSEABLE)
+                # the copy stays in the cache for as long as the data are kept, and is read the same way (GH-4957)
+                drop_unreadable_download(exc)
                 log.warning(
                     f"Failed to parse SMHI CSV for parameter {name_original} "
                     f"station {station_id} period {period}: {exc}",

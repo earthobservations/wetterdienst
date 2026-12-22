@@ -173,6 +173,36 @@ download under way (the use of a file is noted once a minute); a file that anoth
 open cannot be removed, it is left). A reader that finds a file gone the moment it wants it downloads it again once,
 so that it is no 404 (that download can fail as any other can).
 
+### Files that cannot be read
+
+A file of the cache that a provider cannot make into a table (a body that was cut, an outage page the provider answered
+with a 200, a file that is not what its name says) would be served, and fail the same way, for as long as its directory
+keeps it: 12 hours for a catalogue, a week for the largest files, for good for the files that never expire. So it is
+dropped when the read fails on it, and the next request asks the provider again.
+
+- **Which file.** The one whose bytes the reader took last when it failed: a read of 480 monthly files that fails on one
+  drops that one, and a good file read before or fetched beside it stays, whichever order the files arrived in. A read
+  that took no file's bytes drops nothing.
+- **Which failures.** A failure of the file: whatever the reader raises for it (a `ValueError`, a polars error, a bad
+  archive, a member the archive does not hold), but not a failure of the request (a name the provider does not have, a
+  missing extra), of the network (`NoInternetError`, a timeout, a refused connection), of the machine (a full volume, no
+  memory) nor a `DownloadError`, which a failed transfer of another file raises as well. A reader that raises one for a
+  body that arrived and is none drops the copy itself (the NOAA hourly inventory does).
+- **No loop.** A file is dropped at most once in five minutes. One that fails again right after it was fetched anew is a
+  reader that cannot read a good file, or a provider that sends a bad one for a while: it stays, fails at no cost to the
+  provider, and is dropped once the five minutes are over.
+- **The cache limit.** The blob, the date kept beside it and the row of the metadata file go, so the bytes the limit
+  counts fall by what the file took; nothing is counted apart from the files that are there.
+- **Cache off.** Nothing changes: with `cache_disable` or `NO_CACHE` no copy is held and none is dropped.
+
+This is done where the core makes a provider's files into a frame (the list of stations, the values of a station, its
+history), so every provider is covered, and for `dwd/alerts`, `dwd/storm_cells`, the NOAA hourly inventory, the series
+of `smhi/observation` that it skips when they do not parse, and a body refused for being compressed while its name
+does not say so. It is not done for `dwd/radar` (the file is handed to the caller's decoder), the KML runs of
+`dwd/mosmix` and `dwd/dmo` (opened through the filesystem, not `download_file`), and the readers that carry on without a
+file they cannot parse and name it to no one (`imgw/meteorology` codes, `geosphere`, `noaa/ghcn` timestamps,
+`dwd/pollen`, `dwd/uvi`): the copy stays until it expires.
+
 There is no background thread: the download that finds a pass due makes it, which costs it 0.1 second to look at a cache
 of 10,000 files and 0.3 second to remove a tenth of them. The rows of the files taken are dropped 2,000 files at a time in one rewrite of the metadata file (about 0.4 second at
 100,000 files, more on a slow disk), the files are removed 500 at a time, and the lock of the directory is let go, with
