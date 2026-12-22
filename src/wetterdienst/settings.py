@@ -786,6 +786,19 @@ class Settings(BaseSettings):
         register(self.cache_dir, **from_argument, argument=True)
         return self
 
+    # as a model that is not frozen: a value that can change, so no hash
+    __hash__ = None
+
+    def __eq__(self, other: object) -> bool:
+        """Compare the settings by their values, as before: how a setting was given (`_arguments`) is no difference."""
+        if not isinstance(other, BaseSettings):
+            return NotImplemented
+        return (
+            type(self) is type(other)
+            and self.__dict__ == other.__dict__
+            and self._open_data_key_set == other._open_data_key_set
+        )
+
     def __setattr__(self, name: str, value: Any) -> None:  # noqa: ANN401
         """Count an assigned setting as given, for what `register_the_download_ceiling` registers: as an argument is."""
         if name not in type(self).model_fields:

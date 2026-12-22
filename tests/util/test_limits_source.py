@@ -183,3 +183,14 @@ def test_a_failed_construction_leaves_no_arguments_for_the_next(tmp_path: Path) 
         Settings(max_download_bytes=-1)
     constructed = Settings.model_construct(cache_max_bytes=0, cache_dir=tmp_path)
     assert constructed._arguments == {"cache_max_bytes", "cache_dir"}  # noqa: SLF001
+
+
+@pytest.mark.usefixtures("image_environment")
+def test_the_source_of_a_setting_is_no_part_of_the_settings_value(tmp_path: Path) -> None:
+    """Two settings with the same values are equal, however each was filled."""
+    assert Settings(cache_dir=tmp_path) == Settings()
+    settings = Settings()
+    settings.cache_dir = settings.cache_dir
+    assert settings == Settings()
+    assert Settings(cache_dir=tmp_path, cache_max_bytes=0) != Settings()
+    assert Settings() != object()
