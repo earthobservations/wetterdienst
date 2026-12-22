@@ -66,6 +66,12 @@ Types of changes:
   sites, gave every key that is no number (`country`, `location`, `band` and the rest) the value of
   the key before it, or failed on a first key of that kind; a key now keeps its own text. The list
   that ships with the package was made before and is unchanged (GH-4937)
+- A window inside one month or year that does not hold its first moment, asked of a monthly or
+  annual parameter (`--timestamp 2023-06` for an annual value), no longer says that the source has
+  no values: a monthly or annual value is dated at 00:00 UTC on the first day of its month or year
+  and kept only if that moment is in the window, so the answer is empty as before, and the
+  `parameter-without-rows` warning now says that the window does not hold it and names the month or
+  year to ask (`2023`) (GH-4910)
 
 ### Security
 

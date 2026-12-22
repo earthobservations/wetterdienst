@@ -56,6 +56,9 @@ The usual reasons:
   Leave the parameter out, or ask for another station or window. Where the warning says it is of the periods asked
   for, `periods` may be what left the values out. A station whose file the provider let go (a refused download, a
   maintenance page) is not named: its values may be missing for that, which a later request may clear.
+  A monthly or annual parameter asked for with a window inside one month or year that does not hold its first moment
+  (`2023-06` for an annual value) is told differently: such a value is dated at that moment, so the answer is empty
+  whatever the source has. The message names the month or year to ask (`2023`).
 - **Dates are left out because they are of another series, or of half a window.** The answer carries an
   `other-window-left-out` warning (`metno/frost`: daily and monthly precipitation, daily maximum and minimum
   temperature, daily and monthly mean temperature): the source holds values for those dates,
