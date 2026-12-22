@@ -681,7 +681,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             if ahead is not None:
                 ahead.close()
 
-    def _query_stations(  # noqa: C901
+    def _query_stations(  # noqa: C901, PLR0915
         self,
         groups: list[tuple[Any, pl.DataFrame]],
         ahead: FetchAhead | None,

@@ -838,7 +838,7 @@ def invalid_reason(servers: list[dict[str, Any]] | None, listed: list[str], pref
     return None
 
 
-def parse_transcript(path: Path, server: str) -> dict[str, Any]:  # noqa: C901
+def parse_transcript(path: Path, server: str) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Read a transcript into the calls of the server's tools, the harness calls, the answer and the sizes.
 
     `server` is the prefix of the server's tool names, e.g. `mcp__wetterdienst__`. Every other tool the agent
@@ -1424,7 +1424,7 @@ def _equalise(
     return prev_eq, cur_eq, dropped, thin
 
 
-def compare_with_status(  # noqa: C901
+def compare_with_status(  # noqa: C901, PLR0915
     previous: dict[str, Any],
     current: dict[str, Any],
     margin: float = NON_INFERIORITY_MARGIN,
@@ -2239,7 +2239,7 @@ def _result_check(answer: str, fact: dict[str, Any], truth: dict[str, float]) ->
     )
 
 
-def _fallback_check(answer: str, fact: dict[str, Any], truth: dict[str, float]) -> dict[str, Any]:  # noqa: C901
+def _fallback_check(answer: str, fact: dict[str, Any], truth: dict[str, float]) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Check the figure of a value and its unit in free text and tables, for an answer with no RESULT lines.
 
     A figure of the answer is a *candidate* when it fits the value in an accepted unit. In prose the unit must follow
@@ -3737,7 +3737,7 @@ def unit_for_run(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: C901
+def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0915
     """Run one command."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)

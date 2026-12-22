@@ -165,7 +165,7 @@ class DwdRadarValues:  # noqa: PLW1641
         refuse_renamed_arguments(cls.__name__, kwargs)
         return super().__new__(cls)
 
-    def __init__(  # noqa: C901
+    def __init__(  # noqa: C901, PLR0915
         self,
         *,
         parameter: str | DwdRadarParameter,
@@ -423,7 +423,7 @@ class DwdRadarValues:  # noqa: PLW1641
             if self.end is None:
                 self.end = self.start + dt.timedelta(minutes=5) - dt.timedelta(seconds=1)
 
-    def query(self) -> Iterator[RadarResult]:  # noqa: C901
+    def query(self) -> Iterator[RadarResult]:  # noqa: C901, PLR0915
         """Query radar data from the DWD server."""
         log.info(f"acquiring radar data for {self!s}")
         # Find latest file.

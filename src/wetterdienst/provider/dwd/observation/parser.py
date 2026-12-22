@@ -508,7 +508,7 @@ def parse_climate_observations_data(
         return pl.concat(_drop_mez_copies_of_utc_rows(files, data, dataset, period))
 
 
-def _parse_climate_observations_data(  # noqa: C901
+def _parse_climate_observations_data(  # noqa: C901, PLR0915
     file: File,
     dataset: DatasetModel,
     period: Period,

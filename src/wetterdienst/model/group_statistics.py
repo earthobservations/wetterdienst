@@ -1197,7 +1197,7 @@ class _SeriesIn:
     forecast: bool = False
 
 
-def reduce_series(  # noqa: C901
+def reduce_series(  # noqa: C901, PLR0915
     plan: StatisticsPlan,
     series: _SeriesIn,
     report: Mapping[str, Any] | None,

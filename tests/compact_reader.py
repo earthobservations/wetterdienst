@@ -101,7 +101,7 @@ def cells(line: str) -> list[str | None]:
             return out
 
 
-def parse(text: str) -> Parsed:  # noqa: C901
+def parse(text: str) -> Parsed:  # noqa: C901, PLR0915
     """Read an answer into its parts, refusing what is not in the format."""
     if not text.endswith("\n"):
         msg = "the text does not end with a newline"
@@ -1110,7 +1110,7 @@ def _units_of_series(text: str | None) -> dict[str, str]:
     return units
 
 
-def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Read the answer of `statistics` back into what its JSON holds.
 
     Gives `selection` (`filter` and `count`), `parameters` (the JSON's `request.parameters`), `search` (`options`,
@@ -1478,7 +1478,7 @@ def _outline_of(text: str | None) -> dict[str, Any] | None:
     return {"type": "MultiPolygon", "coordinates": [[ring] for ring in rings]}
 
 
-def storm_cells(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+def storm_cells(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Read the answer of `storm_cells` back into the JSON it stands for, but for what the header words more shortly.
 
     Gives `reference_time` (a datetime or None), `geometry` (`outline`, `centroid` or None), `api_version`,
@@ -1640,7 +1640,7 @@ def _history_value(key: str, text: str | None) -> Any:  # noqa: ANN401
     return text
 
 
-def history(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+def history(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Read the answer of `history` back into what its JSON holds.
 
     Gives `selection` (`filter` and `count`), `parameters` (the JSON's `request.parameters`), `stations` (the rows of
@@ -1974,7 +1974,7 @@ def _alert_tables(parsed: Parsed, kind: str) -> dict[int, Table]:
     return found
 
 
-def alerts(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+def alerts(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Read the answer of `alerts` back into the JSON it stands for, but for what the header words more shortly.
 
     Gives `asked` (`granularity` and `language` as text, `timestamp` as a UTC datetime, `latitude` and `longitude` as

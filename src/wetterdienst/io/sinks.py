@@ -571,7 +571,7 @@ def _write_duckdb(result: ExportMixin, target: str, connspec: ConnectionString, 
     log.info("Writing to DuckDB finished")
 
 
-def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString, if_exists: IfExists) -> None:  # noqa: ARG001, C901
+def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString, if_exists: IfExists) -> None:  # noqa: ARG001, C901, PLR0915
     """Write the frame to InfluxDB, of the version the protocol names."""
     protocol = connspec.protocol
     database = connspec.database
