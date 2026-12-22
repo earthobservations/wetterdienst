@@ -198,16 +198,18 @@ def _responses(
     old: _Document, new: _Document, where: str, old_responses: dict[str, Any], new_responses: dict[str, Any]
 ) -> list[str]:
     found = []
-    for status, old_response in old_responses.items():
-        new_response = new_responses.get(status)
-        if new_response is None:
+    for status, old_raw in old_responses.items():
+        new_raw = new_responses.get(status)
+        if new_raw is None:
             found.append(f"{where}: response {status} was removed")
             continue
-        old_response, new_response = old.resolve(old_response), new.resolve(new_response)
+        old_response, new_response = old.resolve(old_raw), new.resolve(new_raw)
         place = f"{where} {status}"
-        for header in old_response.get("headers", {}):
-            if header not in new_response.get("headers", {}):
-                found.append(f"{place}: header {header} was removed")
+        found.extend(
+            f"{place}: header {header} was removed"
+            for header in old_response.get("headers", {})
+            if header not in new_response.get("headers", {})
+        )
         for media, old_media in old_response.get("content", {}).items():
             new_media = new_response.get("content", {}).get(media)
             if new_media is None:

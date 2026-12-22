@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """The deterministic half of the MCP benchmark: prompts, transcripts, checkpoints, aggregates, comparison.
 
 Standard library only; run it as `python3 -I bench.py <command>`. The orchestrating Claude judges what needs
@@ -665,9 +667,10 @@ def _compact_basis_defaults(table: dict[str, Any], names: list[str]) -> dict[str
     `basis` is every column's, `basis_by_column` lists those that have one (a column that is not listed has none).
     """
     out: dict[str, str | None] = dict.fromkeys(names)
-    for key, value in table["attrs"]:
+    for key, text in table["attrs"]:
         if key not in ("basis", "basis_by_column"):
             continue
+        value = text
         for note in _COMPACT_BASIS_NOTES:
             value = value.removesuffix(note)
         if key == "basis":
@@ -835,7 +838,7 @@ def invalid_reason(servers: list[dict[str, Any]] | None, listed: list[str], pref
     return None
 
 
-def parse_transcript(path: Path, server: str) -> dict[str, Any]:  # noqa: C901
+def parse_transcript(path: Path, server: str) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Read a transcript into the calls of the server's tools, the harness calls, the answer and the sizes.
 
     `server` is the prefix of the server's tool names, e.g. `mcp__wetterdienst__`. Every other tool the agent
@@ -1421,7 +1424,7 @@ def _equalise(
     return prev_eq, cur_eq, dropped, thin
 
 
-def compare_with_status(  # noqa: C901
+def compare_with_status(  # noqa: C901, PLR0915
     previous: dict[str, Any],
     current: dict[str, Any],
     margin: float = NON_INFERIORITY_MARGIN,
@@ -1448,10 +1451,11 @@ def compare_with_status(  # noqa: C901
     whatever the verdict.
     """
     meta_p, meta_c = previous["meta"], current["meta"]
-    out = []
-    for key in ("models", "server", "server_version", "reference_version", "claude_version", "cases_file"):
-        if meta_p.get(key) != meta_c.get(key):
-            out.append(f"differs: {key}: {meta_p.get(key)!r} -> {meta_c.get(key)!r}")
+    out = [
+        f"differs: {key}: {meta_p.get(key)!r} -> {meta_c.get(key)!r}"
+        for key in ("models", "server", "server_version", "reference_version", "claude_version", "cases_file")
+        if meta_p.get(key) != meta_c.get(key)
+    ]
     reasons = []
     for key, what in (
         ("logic", "the logic version of bench.py"),
@@ -2235,7 +2239,7 @@ def _result_check(answer: str, fact: dict[str, Any], truth: dict[str, float]) ->
     )
 
 
-def _fallback_check(answer: str, fact: dict[str, Any], truth: dict[str, float]) -> dict[str, Any]:  # noqa: C901
+def _fallback_check(answer: str, fact: dict[str, Any], truth: dict[str, float]) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Check the figure of a value and its unit in free text and tables, for an answer with no RESULT lines.
 
     A figure of the answer is a *candidate* when it fits the value in an accepted unit. In prose the unit must follow
@@ -2345,10 +2349,10 @@ def _fallback_check(answer: str, fact: dict[str, Any], truth: dict[str, float]) 
             pair = next((i for i in range(len(accepted)) if any(i in fits for _, fits, _, _ in entries)), None)
             if pair is None:
                 continue
-            for raw, fits, present, banned in entries:
+            for raw, fits, in_column, banned in entries:
                 if pair not in fits:
                     continue
-                present = present or around
+                present = in_column or around
                 if banned:
                     failures.append({"figure": raw, "reason": f"in a column with the forbidden unit {banned[0]!r}"})
                 elif pair in present:
@@ -2639,9 +2643,11 @@ def _check_record(record: dict[str, Any], meta: dict[str, Any]) -> list[str]:  #
         problems.append(f"it lacks {missing}")
     if record.get("needs_judging"):
         problems.append("it still needs judging: judge it first")
-    for key in ("passed", "facts_ok", "is_answer"):
-        if key in record and not isinstance(record[key], bool):
-            problems.append(f"{key} is {record[key]!r}, not a boolean")
+    problems.extend(
+        f"{key} is {record[key]!r}, not a boolean"
+        for key in ("passed", "facts_ok", "is_answer")
+        if key in record and not isinstance(record[key], bool)
+    )
     if "invalid" in record and not isinstance(record["invalid"], bool):
         problems.append(f"invalid is {record['invalid']!r}, not a boolean")
     if "repeat" in record and not (_is_int(record["repeat"]) and record["repeat"] >= 1):
@@ -3731,7 +3737,7 @@ def unit_for_run(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: C901
+def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0915
     """Run one command."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)

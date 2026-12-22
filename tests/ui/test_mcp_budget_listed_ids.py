@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """The search of the budget across the step of the block's ids (GH-4520).
 
 The `metadata` block lists the ids of the stations of an answer for `MAX_LISTED_STATION_IDS` of them or fewer, so a cut

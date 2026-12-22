@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """Tests for station history of DWD Obs."""
 
 import datetime as dt
@@ -24,8 +26,9 @@ if TYPE_CHECKING:
     from wetterdienst.model.result import StationsResult
 
 
+# one statement for each expected value of the history of a station, which is the test
 @pytest.mark.remote
-def test_dwd_obs_daily_climate_summary_history() -> None:
+def test_dwd_obs_daily_climate_summary_history() -> None:  # noqa: PLR0915
     """Test history query for daily climate summary dataset."""
     stations = DwdObservationRequest(parameters=[("daily", "climate_summary")]).filter_by_station_id("02564")
     history_result = next(stations.history().query())

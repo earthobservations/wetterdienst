@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """The stations of an interpolated or a summarized result are those of the rows it holds (GH-3814).
 
 The list is made of the ids the rows name, so a result cut down by `filtered_by_date` or `filtered_by_sql` lists the

@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """Every parameter of 0.139.0 that is gone is refused with a replacement, or is a removal with its reason (GH-3168).
 
 The migration note from 0.139.0 promises that a name which no longer exists is refused with the one to use. The list

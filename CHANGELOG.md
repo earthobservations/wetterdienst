@@ -80,6 +80,12 @@ Types of changes:
   (as in the Docker image): an argument or an assignment beats the environment for its cache
   directory, the last one deciding, and a process with only the environment value is held to it as
   before (GH-4974).
+- `dwd/observation`: a request for several datasets reads each one the periods it reads asked alone.
+  For a window wholly after the local midnight of today (`now` alone), a dataset without a `now`
+  release (`daily/climate_summary`) in a request with 10-minute data listed no stations and read
+  nothing, so a station asked for by id was unknown; it now falls back to its newest release, as
+  it does asked alone, and the `periods` of the response metadata name what was read. Periods named
+  in `periods=` are not widened (GH-4976)
 - A REST request whose client has left (a closed connection, or the app's proxy that aborts its
   request) no longer keeps its place under `WD_RESTAPI_MAX_CONCURRENT` and its rows of the budget
   until its work is done: the server hears the client leave while the request reads, waits or is

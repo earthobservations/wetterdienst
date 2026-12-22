@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """Hammer one listings store from several processes of several threads, and count what goes wrong.
 
 Used by `test_listing_cache.py`, and runnable on its own to try a Python or a machine:

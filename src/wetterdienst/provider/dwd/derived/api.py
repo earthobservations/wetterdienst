@@ -701,7 +701,6 @@ class DwdDerivedValues(TimeseriesValues):
         if not isinstance(result, pl.DataFrame):
             msg = "Expected DataFrame, got InProcessQuery"
             raise TypeError(msg)
-        # TODO droppable_columns
 
         # the file of a period whose rows were all dropped for another's, or lie outside the window, is not what the
         # answer was read from
