@@ -217,8 +217,9 @@ def test_a_cell_with_some_of_its_values_missing_is_a_format_error(monkeypatch: p
             fields = line.split(b";")
             fields[5] = b"-99,9"  # HN_010A
             fields[-1] = b"-99"  # UC_100A
-            line = b";".join(fields)
-        lines.append(line)
+            lines.append(b";".join(fields))
+        else:
+            lines.append(line)
     serve(monkeypatch, {f"{csv_name(60)}.zip": zipped(b"\n".join(lines) + b"\n", csv_name(60))})
 
     with pytest.raises(MetaFileFormatError, match=r"cell 105190 has 2 of its 27 values missing"):

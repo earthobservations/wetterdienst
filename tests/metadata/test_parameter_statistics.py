@@ -548,9 +548,11 @@ def test_a_spot_name_behaves_as_the_mean_name_beside_it() -> None:
             if name not in ("temperature_radiant_2m", "temperature_air_0_1m"):
                 wrong.append(f"{name}: has no {counterpart}")
             continue
-        for field in ("unit_type", "interpolation", "zero_inflated", "lapse_rate"):
-            if getattr(PARAMETERS[name], field) != getattr(PARAMETERS[counterpart], field):
-                wrong.append(f"{name}: {field} differs from {counterpart}")
+        wrong.extend(
+            f"{name}: {field} differs from {counterpart}"
+            for field in ("unit_type", "interpolation", "zero_inflated", "lapse_rate")
+            if getattr(PARAMETERS[name], field) != getattr(PARAMETERS[counterpart], field)
+        )
     assert not wrong, "\n".join(wrong)
 
 

@@ -656,9 +656,11 @@ def _python_parameters() -> list[_Requested]:
                 r"\s*#\s*raises ", sample.code.splitlines()[node.lineno - 2]
             ):
                 continue
-            for keyword in node.keywords:
-                if keyword.arg == "parameters" and (parameters := _literal_parameters(keyword.value)) is not None:
-                    found.append((sample.where, f"{node.func.id}(parameters=...)", request_class, parameters))
+            found.extend(
+                (sample.where, f"{node.func.id}(parameters=...)", request_class, parameters)
+                for keyword in node.keywords
+                if keyword.arg == "parameters" and (parameters := _literal_parameters(keyword.value)) is not None
+            )
     return found
 
 

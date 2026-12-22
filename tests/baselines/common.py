@@ -113,9 +113,11 @@ def signature_breaks(where: str, old: str, new: str) -> list[str]:
     olds = _parameters(old)
     news = _parameters(new)
     found = []
-    for kind in ("VAR_POSITIONAL", "VAR_KEYWORD"):
-        if any(k == kind for _, k, _ in olds) and not any(k == kind for _, k, _ in news):
-            found.append(f"{where}: {'*args' if kind == 'VAR_POSITIONAL' else '**kwargs'} was removed")
+    found.extend(
+        f"{where}: {'*args' if kind == 'VAR_POSITIONAL' else '**kwargs'} was removed"
+        for kind in ("VAR_POSITIONAL", "VAR_KEYWORD")
+        if any(k == kind for _, k, _ in olds) and not any(k == kind for _, k, _ in news)
+    )
     old_by_name = {name: (kind, default) for name, kind, default in olds if not kind.startswith("VAR_")}
     new_by_name = {name: (kind, default) for name, kind, default in news if not kind.startswith("VAR_")}
     for name, (kind, default) in old_by_name.items():

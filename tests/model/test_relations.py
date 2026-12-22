@@ -194,9 +194,11 @@ def _datasets_with_relations() -> list[tuple[str, str, str]]:
             if metadata.kind != "observation":
                 continue
             for resolution in metadata:
-                for dataset in resolution:
-                    if plan_for(f"{provider}/{network}", dataset).relations:
-                        found.append((f"{provider}/{network}", resolution.name, dataset.name))
+                found.extend(
+                    (f"{provider}/{network}", resolution.name, dataset.name)
+                    for dataset in resolution
+                    if plan_for(f"{provider}/{network}", dataset).relations
+                )
     return found
 
 

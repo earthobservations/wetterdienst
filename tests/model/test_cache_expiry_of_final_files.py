@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """A file that is final by its name is kept longer than one that is still written to (GH-3929).
 
 Each provider downloads a file with an expiry that follows what the file is: a settled one (the `historical` period

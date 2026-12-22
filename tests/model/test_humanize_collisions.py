@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """A name a source gives two parameters is humanized to the right one for each (GH-3605).
 
 The name the source gives a parameter (`name_original`) is only unique within a dataset of a resolution: chmi's `T` is

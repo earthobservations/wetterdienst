@@ -526,26 +526,25 @@ def _random_answer(seed: int) -> tuple[dict[str, Any], list[dict[str, Any]]]:
                 "attribution": maybe(text()),
             }
         )
-    rows = []
-    for _ in range(rnd.randint(0, 6)):
-        rows.append(
-            _row(
-                word() + "p",
-                word() + "n",
-                text() or "x",
-                maybe(text()),
-                resolution=rnd.choice(["daily", word()]),
-                dataset=rnd.choice(["data", word()]),
-                latitude=maybe(rnd.choice([53.63, -12.5, 0.0, 1e-7])),
-                longitude=maybe(rnd.choice([9.99, -170.25, 180.0])),
-                elevation=maybe(rnd.choice([11.0, -3.5, 4000.0])),
-                wmo_id=maybe(text() or "1"),
-                wigos_id=maybe(text() or "1"),
-                icao_id=maybe(text() or "1"),
-                matched_by=rnd.choice(["wmo_id", "wigos_id", "icao_id"]),
-                match=rnd.choice(["direct", "equivalent"]),
-            )
+    rows = [
+        _row(
+            word() + "p",
+            word() + "n",
+            text() or "x",
+            maybe(text()),
+            resolution=rnd.choice(["daily", word()]),
+            dataset=rnd.choice(["data", word()]),
+            latitude=maybe(rnd.choice([53.63, -12.5, 0.0, 1e-7])),
+            longitude=maybe(rnd.choice([9.99, -170.25, 180.0])),
+            elevation=maybe(rnd.choice([11.0, -3.5, 4000.0])),
+            wmo_id=maybe(text() or "1"),
+            wigos_id=maybe(text() or "1"),
+            icao_id=maybe(text() or "1"),
+            matched_by=rnd.choice(["wmo_id", "wigos_id", "icao_id"]),
+            match=rnd.choice(["direct", "equivalent"]),
         )
+        for _ in range(rnd.randint(0, 6))
+    ]
     searched = []
     for index in range(rnd.randint(1, 5)):
         failed = rnd.random() < 0.3

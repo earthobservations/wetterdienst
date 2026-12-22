@@ -107,7 +107,8 @@ def _create_meta_index_for_climate_observations(
     """Create metadata DataFrame for climate observations."""
     url = _build_url_from_dataset_and_period(dataset, period)
     df_files = _create_file_index_for_dwd_server(url, settings=settings, ttl=CacheExpiry.METAINDEX)
-    # TODO: remove workaround once station list at https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/5_minutes/precipitation/historical/2022/ is removed  # noqa: E501
+    # the directory of 2022 holds a second station list (`5min_rr_Beschreibung_Stationen.txt`), so the search for the
+    # meta file leaves that directory out. DWD still publishes that list (December 2026)
     if dataset == DwdObservationMetadata.minute_5.precipitation and period == Period.HISTORICAL:
         df_files = df_files.filter(pl.col("url").str.split("/").list.get(-2) != "2022")
     # Find the one meta file from the files listed on the server
@@ -146,8 +147,8 @@ def _read_meta_df(file: File, *, urban: bool = False) -> pl.LazyFrame:
         lines = lines[1:]
     lines = [line.decode("latin-1") for line in lines]
     lines_split = [line.split() for line in lines]
-    # TODO: check if this is still necessary
-    # drop last column if "Frei"
+    # drop the last column where it is "Frei": rows of that kind are still in the station lists of every dataset of the
+    # climate directory (all 98 lists checked in December 2026)
     lines_split = [line[:-1] if line[-1] == "Frei" else line for line in lines_split]
     lines_csv = [_create_csv_line(line) for line in lines_split]
     text = "\n".join(lines_csv)

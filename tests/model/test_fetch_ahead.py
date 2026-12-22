@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """The files of the next stations are fetched while one is parsed (GH-3454), and the answer is the one it was without.
 
 A local server stands in for the upstream: it can delay each file, fail one, and says how many connections it had open

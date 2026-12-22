@@ -579,7 +579,7 @@ def _room(bound: float) -> float:
     return 0.0 if math.isinf(bound) else 1e-9 * max(1.0, abs(bound))
 
 
-def judge(  # noqa: C901
+def judge(  # noqa: C901, PLR0915
     df: pl.DataFrame,
     plan: Plan,
     modes: Plausibility,

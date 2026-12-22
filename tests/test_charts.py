@@ -174,21 +174,20 @@ def _coast_result() -> StationsResult:
 
 
 def _values_result(*, hours: int = 48) -> ValuesResult:
-    rows = []
-    for station in ("01048", "00044"):
-        for parameter in ("temperature_air_mean_2m", "precipitation_height"):
-            for hour in range(hours):
-                rows.append(
-                    {
-                        "resolution": "daily",
-                        "dataset": "climate_summary",
-                        "parameter": parameter,
-                        "station_id": station,
-                        "timestamp": dt.datetime(2020, 1, 1, tzinfo=dt.UTC) + dt.timedelta(hours=hour),
-                        "value": float(hour % 7),
-                        "quality_flags": None,
-                    }
-                )
+    rows = [
+        {
+            "resolution": "daily",
+            "dataset": "climate_summary",
+            "parameter": parameter,
+            "station_id": station,
+            "timestamp": dt.datetime(2020, 1, 1, tzinfo=dt.UTC) + dt.timedelta(hours=hour),
+            "value": float(hour % 7),
+            "quality_flags": None,
+        }
+        for station in ("01048", "00044")
+        for parameter in ("temperature_air_mean_2m", "precipitation_height")
+        for hour in range(hours)
+    ]
     frame = _values_frame()
     return ValuesResult(stations=_stations(), df=pl.DataFrame(rows, schema=frame.schema))
 

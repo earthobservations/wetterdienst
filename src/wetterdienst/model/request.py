@@ -855,18 +855,18 @@ class TimeseriesRequest:
         resolution_strings = []
         for resolution in to_list(resolutions):
             if isinstance(resolution, Resolution):
-                resolution = resolution.value
+                resolution_text = resolution.value
             elif isinstance(resolution, ResolutionModel):
-                resolution = resolution.name
+                resolution_text = resolution.name
             else:
-                resolution = str(resolution)
-            resolution_strings.append(resolution.strip())
+                resolution_text = str(resolution)
+            resolution_strings.append(resolution_text.strip())
         if not datasets:
             datasets = []
         dataset_strings = []
         for dataset in to_list(datasets):
-            dataset = dataset.name if isinstance(dataset, DatasetModel) else str(dataset)
-            dataset_strings.append(dataset.strip())
+            dataset_text = dataset.name if isinstance(dataset, DatasetModel) else str(dataset)
+            dataset_strings.append(dataset_text.strip())
 
         def named(model: ResolutionModel | DatasetModel, names: list[str]) -> bool:
             return bool({model.name.lower(), model.name_original.lower()} & {name.lower() for name in names})

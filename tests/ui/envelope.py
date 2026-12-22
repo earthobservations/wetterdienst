@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """The envelope of the catalogue answers `coverage` and `glossary` (GH-4890), for the tests that compare two of them."""
 
 from __future__ import annotations
