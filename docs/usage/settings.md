@@ -162,9 +162,11 @@ is 0, no limit, for the library and the command line, as it was; the official Do
 `<cache_dir>/fsspec`: the downloaded files, the date kept beside each, the metadata file and the files of downloads that
 are under way. The database of directory listings (`<cache_dir>/<expiry>/`, a few megabytes) is not counted.
 
-A value in the environment counts for every `Settings` that is built after yours, as for the other settings that a server
-holds (`WD_MAX_DOWNLOAD_BYTES`): in the image, `Settings(cache_max_bytes=0)` in a script is undone by the next plain
-`Settings()`. Set the variable (`docker run -e WD_CACHE_MAX_BYTES=0`) to change the limit there.
+The limit belongs to the cache directory, and every `Settings` that names it shares it (as `max_download_bytes` is
+shared). A value in the environment is registered by every `Settings` that reads it, but an argument beats it: in the
+image, `Settings(cache_max_bytes=0)` in a script holds for that directory, however many plain `Settings()` are built
+after it (the library builds its own to read the cache directory), as does an assignment, `settings.cache_max_bytes = 0`.
+The last argument or assignment for the directory decides.
 
 Over the limit, the files **used least recently** go first, until what is left is about 90 % of it. A file is used when
 it is downloaded and when it is read from the cache, so a file that never expires and is read every day stays, however
