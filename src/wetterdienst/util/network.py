@@ -4296,7 +4296,7 @@ def _collected_later(error: BaseException) -> bool:
     polars = any(name.partition(".")[0] == "polars" for name in frames) or any(
         cls.__module__.partition(".")[0] == "polars" for cls in type(error).__mro__
     )
-    return polars and not any(name.startswith("polars.io") for name in frames)
+    return polars and not any(name.split(".")[:2] == ["polars", "io"] for name in frames)
 
 
 def _may_be_lazy(read: _Read, error: Exception) -> bool:

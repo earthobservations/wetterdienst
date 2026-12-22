@@ -34,6 +34,7 @@ from wetterdienst.provider.nws.observation import api as nws_api
 from wetterdienst.settings import Settings
 from wetterdienst.util import limits, network
 from wetterdienst.util.network import cached_copy_is_held, download_file, dropping_unreadable_downloads
+from wetterdienst.util.polars_util import read_csv_without_header
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -189,8 +190,8 @@ def test_imgw_an_archive_with_a_table_of_too_few_columns_is_the_one_dropped(
 
 def _parse_first_columns(file: bytes, **_: object) -> pl.DataFrame:
     """Read a table and take three columns of it, as `_parse_csv` does with the columns of its schema."""
-    df = pl.read_csv(file, has_header=False, infer_schema_length=0)
-    df.select("column_0", "column_1", "column_2")
+    df = read_csv_without_header(file, infer_schema_length=0)
+    df.select("column_1", "column_2", "column_3")
     return pl.DataFrame()
 
 

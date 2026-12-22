@@ -62,7 +62,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 GOOD = b"a;b\n1;2\n3;4\n"
-OUTAGE = b"<html><body>Service temporarily unavailable</body></html>"
+# several lines, so that a data row fails to parse with every polars (a single one is taken as a header by polars 1)
+OUTAGE = b"<html>\n<body>\nService temporarily unavailable\n</body>\n</html>\n"
 SCHEMA = {"a": pl.Int64, "b": pl.Int64}
 FIVE = CacheExpiry.FIVE_MINUTES
 
