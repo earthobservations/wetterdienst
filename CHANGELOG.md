@@ -75,6 +75,15 @@ Types of changes:
 
 ### Fixed
 
+- `Settings(cache_max_bytes=...)` and `Settings(max_download_bytes=...)` in a script are no longer
+  undone by the next plain `Settings()` when `WD_CACHE_MAX_BYTES` or `WD_MAX_DOWNLOAD_BYTES` is set
+  (as in the Docker image): an argument or an assignment beats the environment for its cache
+  directory, the last one deciding, and a process with only the environment value is held to it as
+  before (GH-4974).
+- `eaufrance/hubeau`: every values request failed with a 400 (`DownloadError`), as Hub'Eau now
+  refuses a window starting more than 30 days ago and ours started up to five minutes before that.
+  The window now starts 30 minutes later, so the oldest 30 minutes of the 30 days are no longer
+  returned. (GH-5000)
 - `dwd/observation`: a request for several datasets reads each one the periods it reads asked alone.
   For a window wholly after the local midnight of today (`now` alone), a dataset without a `now`
   release (`daily/climate_summary`) in a request with 10-minute data listed no stations and read

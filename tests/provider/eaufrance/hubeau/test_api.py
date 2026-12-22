@@ -1485,6 +1485,24 @@ def test_the_swapped_position_of_an_area_is_in_none(area: str) -> None:
     assert not overlapping, f"the swapped positions of {area} overlap {overlapping}"
 
 
+@pytest.mark.parametrize("resolution", sorted(_STEP_TO_RESOLUTION.values()))
+def test_hubeau_window_starts_late_enough_to_be_accepted(monkeypatch: pytest.MonkeyPatch, resolution: str) -> None:
+    """Test that the window starts well within the 30 days Hub'Eau accepts, to the second (GH-5000).
+
+    The worst point is the end of a five-minute step, where the window's end is oldest. 20 minutes must remain for
+    the pages, their retries, the cache and the clock, as every `next` page is validated again.
+    """
+    now = dt.datetime(2026, 12, 22, 21, 29, 59, 999999, tzinfo=ZoneInfo("UTC"))
+    monkeypatch.setattr(api, "_now", lambda: now)
+    values = object.__new__(api.HubeauValues)
+    parameter = api.HubeauMetadata[resolution]["data"]["stage"]
+
+    start = next(iter(values._get_hubeau_dates(parameter)))[0]
+
+    age = now.replace(tzinfo=None) - start
+    assert age <= dt.timedelta(days=30) - dt.timedelta(minutes=20)
+
+
 @pytest.mark.remote
 def test_hubeau_live_site_id_is_the_site_of_every_station() -> None:
     """Test that every live station has a `site_id`, and that its code is the site's plus two characters (GH-4070)."""
