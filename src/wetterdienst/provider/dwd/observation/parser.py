@@ -748,11 +748,10 @@ def _drop_mez_copies_of_utc_rows(
             *compared,
             pl.lit(value=True).alias(_COPY),
         ).unique()
-        frame = frame.join(copies, on=["timestamp", *compared], how="left", nulls_equal=True, maintain_order="left")
+        marked = frame.join(copies, on=["timestamp", *compared], how="left", nulls_equal=True, maintain_order="left")
         # only a copy that has a sibling that is none goes; every other repeated stamp is left to the caller as before
         is_copy = pl.col(_COPY).fill_null(value=False)
-        frame = frame.filter(~(is_copy & (~is_copy).any().over("timestamp")))
-        result.append(frame.drop(_COPY))
+        result.append(marked.filter(~(is_copy & (~is_copy).any().over("timestamp"))).drop(_COPY))
     return result
 
 

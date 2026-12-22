@@ -322,8 +322,9 @@ def test_a_2010r_cell_with_some_of_its_values_missing_is_a_format_error(monkeypa
         if line.startswith(b"35062;"):
             fields = line.split(b";")
             fields[5] = b"-99.9"
-            line = b";".join(fields)
-        lines.append(line)
+            lines.append(b";".join(fields))
+        else:
+            lines.append(line)
     serve(monkeypatch, {f"{csv_name(60, '2010R')}.zip": zipped(b"\n".join(lines) + b"\n", csv_name(60, "2010R"))})
 
     with pytest.raises(MetaFileFormatError, match=r"cell 35062 has 1 of its 9 values missing.*KOSTRA-DWD-2010R"):

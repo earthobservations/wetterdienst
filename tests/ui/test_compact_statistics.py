@@ -78,15 +78,15 @@ def _shortened(series: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return moment.strftime("%Y-%m-%dT%H:%MZ")
 
     shortened = []
-    for entry in series:
+    for original in series:
         entry = {
-            **entry,
-            "first_timestamp": short(entry["first_timestamp"], entry["resolution"]),
-            "last_timestamp": short(entry["last_timestamp"], entry["resolution"]),
+            **original,
+            "first_timestamp": short(original["first_timestamp"], original["resolution"]),
+            "last_timestamp": short(original["last_timestamp"], original["resolution"]),
         }
         entry["groups"] = [
             {key: short(value, entry["resolution"]) if key.endswith("_at") else value for key, value in group.items()}
-            for group in entry["groups"]
+            for group in original["groups"]
         ]
         shortened.append(entry)
     return shortened

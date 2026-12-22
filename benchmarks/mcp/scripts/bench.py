@@ -665,9 +665,10 @@ def _compact_basis_defaults(table: dict[str, Any], names: list[str]) -> dict[str
     `basis` is every column's, `basis_by_column` lists those that have one (a column that is not listed has none).
     """
     out: dict[str, str | None] = dict.fromkeys(names)
-    for key, value in table["attrs"]:
+    for key, text in table["attrs"]:
         if key not in ("basis", "basis_by_column"):
             continue
+        value = text
         for note in _COMPACT_BASIS_NOTES:
             value = value.removesuffix(note)
         if key == "basis":
@@ -2346,10 +2347,10 @@ def _fallback_check(answer: str, fact: dict[str, Any], truth: dict[str, float]) 
             pair = next((i for i in range(len(accepted)) if any(i in fits for _, fits, _, _ in entries)), None)
             if pair is None:
                 continue
-            for raw, fits, present, banned in entries:
+            for raw, fits, in_column, banned in entries:
                 if pair not in fits:
                     continue
-                present = present or around
+                present = in_column or around
                 if banned:
                     failures.append({"figure": raw, "reason": f"in a column with the forbidden unit {banned[0]!r}"})
                 elif pair in present:
