@@ -27,7 +27,7 @@ const asked = useFetch('/api/glossary', { transform: (answer: GlossaryResponse):
 const { data: glossary, pending, error, refresh } = asked
 const failure = computed(() => error.value && !glossary.value ? describeFetchError(error.value) : '')
 // asked again when the connection returns (GH-4866), as the Retry would
-useRetryWhenOnline(() => !!failure.value, () => refresh())
+useRetryWhenOnline(() => !!failure.value && !pending.value, () => refresh())
 // a glossary that the server could not get (the backend was down, or slow) is asked for again by the browser, and not kept as an empty one
 onMounted(() => {
   if (error.value)

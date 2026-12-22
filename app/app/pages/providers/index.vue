@@ -56,7 +56,7 @@ const providers = computed<Provider[]>(() => {
 
 const failure = computed(() => error.value ? describeFetchError(error.value) : '')
 // asked again when the connection returns (GH-4866), as the Retry would
-useRetryWhenOnline(() => !!failure.value, () => refresh())
+useRetryWhenOnline(() => !!failure.value && !pending.value, () => refresh())
 
 function licenceLabel(provider: Provider): string {
   return provider.license ? (provider.license.spdx_id ?? provider.license.name) : t('providers.licenceNone')

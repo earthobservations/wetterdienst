@@ -334,6 +334,8 @@ const context = computed(() => {
 })
 
 const outageNow = computed(() => !!records.value && hasOutage(records.value))
+// a comparison that failed, or left something unread, is asked for again when the connection returns, as its Retry would (GH-4866)
+useRetryWhenOnline(() => status.value === 'failed' || (status.value === 'done' && (unread.value.length > 0 || outageNow.value)), () => load())
 const honesty = computed(() => context.value ? honestyLines(context.value) : [])
 const rows = computed(() => context.value ? summaryRows(context.value) : [])
 /** The short line above the table: the years, the period and the height; the rest is behind "Details" */

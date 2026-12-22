@@ -53,8 +53,5 @@ export function useStationList(key: () => string, load: () => Promise<Station[]>
     }
   }
 
-  // a list that failed is asked for again when the connection returns, as its Retry would (GH-4866)
-  useRetryWhenOnline(() => status.value === 'error', () => ensure(true))
-
   return { stations, status, error, ensure }
 }

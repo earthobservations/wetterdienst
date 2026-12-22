@@ -485,6 +485,16 @@ describe('a failure', () => {
     await shown(wrapper)
   })
 
+  it('is asked for again when the connection returns (GH-4866)', async () => {
+    status = 502
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-failed').exists()).toBe(true))
+    expect(byId(wrapper, 'compare-failed').attributes('role')).toBe('alert')
+    status = 200
+    window.dispatchEvent(new Event('online'))
+    await shown(wrapper)
+  })
+
   it('tells that the list of stations could not be loaded, with Retry', async () => {
     stationsStatus = 500
     const wrapper = await mountCompare()

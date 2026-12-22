@@ -170,7 +170,9 @@ async function loadStations() {
 // the list, and the stations near a place, that failed are asked for again when the connection returns (GH-4866)
 useRetryWhenOnline(() => stationsFailed.value, () => loadStations())
 useRetryWhenOnline(() => nearState.value === 'failed', async () => {
-  await loadNear()
+  // the link's station lookup, asked again meanwhile, waits for this one where it has to fall back to the closest
+  placeLookup = loadNear()
+  await placeLookup
   if (nearState.value === 'ready' && !route.query.station && !selectedStation.value)
     selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
 })

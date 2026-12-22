@@ -40,7 +40,11 @@ export class ProvidersUnavailableError extends Error {}
 
 /** The glossary, once for the visit: it is only for the units and the words of a parameter, so a page without it has them without */
 function glossary(): Promise<readonly GlossaryEntry[]> {
-  glossaryAsked ??= $fetch<GlossaryResponse>('/api/glossary', API_FETCH).then(answer => answer.parameters).catch(() => [])
+  // a read that failed is not kept: the next network opened, and a Retry, asks again
+  glossaryAsked ??= $fetch<GlossaryResponse>('/api/glossary', API_FETCH).then(answer => answer.parameters).catch(() => {
+    glossaryAsked = null
+    return []
+  })
   return glossaryAsked
 }
 
