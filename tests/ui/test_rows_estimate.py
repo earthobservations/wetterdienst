@@ -185,7 +185,9 @@ def test_a_forecast_dataset_that_reads_a_record_is_not_read_as_a_run() -> None:
 
 # --- the rows a provider reads whole (GH-4946) ----------------------------------------------------------------------
 
-_RECORD = {"start": dt.datetime(1936, 1, 1, tzinfo=_UTC), "end": dt.datetime(2026, 12, 21, tzinfo=_UTC)}
+#: a station that still reports: one that closed has no `recent` release some years later
+_TODAY = dt.datetime.now(_UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+_RECORD = {"start": dt.datetime(1936, 1, 1, tzinfo=_UTC), "end": _TODAY}
 
 
 def _week_of(parameters: str, year: int, **kwargs: Any) -> StationsResult:  # noqa: ANN401
@@ -495,3 +497,16 @@ def test_a_station_that_began_after_the_window_reads_no_file(selection: Stations
     stations = _stations_of(request, 1, start=dt.datetime(1990, 1, 1, tzinfo=_UTC), end=_RECORD["end"])
 
     assert estimate_largest_station_rows_read(replace(stations, _stations_filter=selection, _rank=1)) == 0
+
+
+@pytest.mark.parametrize(
+    "parameters", ["1_minute/precipitation/precipitation_amount", "10_minutes/temperature_air/temperature_air_2m"]
+)
+def test_a_station_closed_long_ago_has_no_recent_file(parameters: str) -> None:
+    """Named by id it is read all the same, and finds no `recent` archive to parse."""
+    request = DwdObservationRequest(parameters=parameters, periods="recent")
+    closed = _stations_of(
+        request, 1, start=dt.datetime(1995, 1, 1, tzinfo=_UTC), end=dt.datetime(2010, 1, 1, tzinfo=_UTC)
+    )
+
+    assert estimate_largest_station_rows_read(replace(closed, _stations_filter=StationsFilter.BY_STATION_ID)) == 0

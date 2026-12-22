@@ -1579,7 +1579,7 @@ what is held to the rows of the answer (a filter that matches everything is then
 `metadata.search` still counts all that matched), to ask for a shorter window, and, over REST for a `filter` alone, to
 stream it. A filter that matches everything is refused at the station that makes the rows more than `rows`, the walk
 stopped there: it holds `rows` rows and the station in hand, where the plain request holds what it reads (at most
-`rows`, by its estimate). A forecast has no estimate, so a `filter` over one is held to `rows` where it was not.
+`rows`, by its estimate).
 
 A request with `sort` and neither `first` nor `filter` holds every row it reads, and nothing it holds can be let go, so
 it is held to `rows` for what it reads, as it was, and a stream does not help it (the refusal says: add `first` or a

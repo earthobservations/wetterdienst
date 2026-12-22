@@ -587,7 +587,7 @@ def _rows_read_of(
         start = None if assumed is None else (assumed if span is not None else _ASSUMED_RECORD_START)
     if start is None:
         return 0
-    spans = _spans_read(request, dataset, periods, (start, end), window)
+    spans = _spans_read(request, dataset, periods, (start, end), window, now=now)
     # `subdaily` names no interval (three readings a day, four of the extreme wind): counted at 6 hours
     resolution = dataset.resolution.value
     resolution = Resolution.HOUR_6 if resolution is Resolution.SUBDAILY else resolution
@@ -605,13 +605,20 @@ def _spans_read(
     periods: set[Period],
     record: tuple[dt.datetime, dt.datetime],
     window: tuple[dt.datetime | None, dt.datetime | None],
+    *,
+    now: dt.datetime,
 ) -> list[tuple[dt.datetime, dt.datetime]]:
     """Give the spans of time the files of the periods read cover: one, or the cut `historical` files and the rest."""
 
     def since_release(read: set[Period]) -> tuple[dt.datetime, dt.datetime]:
         start, end = record
         narrowed = _start_of_periods_read(request, dataset, read, end) if read else None
-        return (max(start, narrowed) if narrowed is not None else start), end
+        if narrowed is None:
+            return start, end
+        # a station that closed before the release reaches back from now has no file of it: an empty span
+        if now - end > end - narrowed:
+            return now, end
+        return max(start, narrowed), end
 
     window_start, window_end = window
     if Period.HISTORICAL not in periods or window_start is None or window_end is None:
