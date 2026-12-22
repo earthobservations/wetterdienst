@@ -75,6 +75,16 @@ Types of changes:
 
 ### Fixed
 
+- The REST API's row limit and rows budget count a forecast request without a `timestamp` (MOSMIX,
+  DMO, SWSMOS, UV index, pollen), which was estimated at 0 rows. It is now the steps of one run, up
+  to its horizon, for each parameter and station, so a request such as 100 stations of MOSMIX-L with
+  all parameters as JSON (over 2 million rows) is a 400 `limit-exceeded`: name fewer stations or
+  parameters, a shorter `timestamp` window, or stream it as `ndjson` or `csv` (GH-4939)
+- The rows budget (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) counts the files a request for DWD observation
+  reads, not only the rows it returns: a week of one parameter of a long record parses the whole
+  archive of its station (20 such requests for 10 minute data at once took 4.9 GB). Requests with
+  large files now wait their turn, or are a 503 `server-busy` with `Retry-After` where too many
+  wait. The row limit is unchanged, so none is refused for what it reads (GH-4946)
 - A REST request whose client has left (a closed connection, or the app's proxy that aborts its
   request) no longer keeps its place under `WD_RESTAPI_MAX_CONCURRENT` and its rows of the budget
   until its work is done: the server hears the client leave while the request reads, waits or is

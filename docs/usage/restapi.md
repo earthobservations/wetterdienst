@@ -2050,7 +2050,10 @@ no record (the phenology of DWD is one; a network that requires a date has the w
 assumed from the periods of the dataset: 1 January 1950 for one with historical data (or one whose recent data
 reaches back years, as the phenology's does), which is before the oldest archive of this kind that the library reads
 (IMGW's begins in 1951), two years before the end for recent data and two days for current data. A forecast has no
-record to assume and is not counted: its answer is bounded by the horizon of the model. `drop_nulls` or a station
+record to assume: a forecast request without a `timestamp` is counted from the steps of one run, from now to the
+horizon its network states (MOSMIX-L 247 hours, MOSMIX-S 240, MOSMIX-SNOW 48, DMO 78, or 168 for the long run of `icon`,
+SWSMOS 167, the UV index and pollen three days), so 100 stations of MOSMIX-L with all their parameters are over 2
+million rows and a 400 `limit-exceeded`; a network that states none is counted over 16 days. `drop_nulls` or a station
 with less data than its record makes the answer smaller. For `interpolate` and
 `summarize` it is the readings of the window for each parameter. So the time span of a request is bounded through
 the rows: a year of 1-minute readings of one parameter is 525,600 of them, a century of daily ones 36,500.
@@ -2350,11 +2353,23 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   (the cap), and no more than leave 8 of the pool's 40 threads for the routes that are not counted and the chunks of
   the streams: 12 at the default cap of 20, none from a cap of 32 up (a request that does not fit is then a 503 at
   once). `/health`, `/ready` and every route outside `/api` never wait.
-- **What is not counted**: a request is reserved after the refusals of its limits (not after those of a `filter` or `sort` name its request does
-  not have: those are told as the values are read), so one that is refused for them is a 400 at once, but the
-  estimate is empty for a request of a forecast network without a `timestamp` (it has no record to count), which is
-  held to no rows and reserves none; `interpolate` and `summarize` reserve the rows of their window, not the readings of the
-  stations around the point (not measured); and a `shape=wide` row is counted as 0.4 rows for each of its parameters, from
+- **What a request reads counts as well, where its provider reads whole files**: DWD's observation archives are parsed
+  whole for the periods read, whatever the window, so a week of one parameter of a station of 33,000 daily readings
+  holds its file (about 39 MB, measured) while 7 rows are answered. The request reserves the larger of the rows it
+  returns and what its files hold, a cell of a file (a reading of a parameter of the dataset, the flags with it) counting
+  0.12 of a row (77 to 100 bytes a cell, measured for `daily/kl`, `10_minutes/temperature_air` and
+  `hourly/temperature_air`), and the threshold of 10,000 is on that larger number. The files are those of the station
+  from where the periods read begin (the last two years for `recent`, the record for `historical`); for the 1 and 5
+  minute data, which DWD cuts by month, and the 10 minute data, cut by decade, the archives that overlap the window. A
+  week of the 10 minute data of 2005 holds its decade (about 0.25 GB): twenty of them at once took 4.9 GB over an idle
+  server before and 0.3 GB now, with 13 served and the rest a 503 `server-busy` that asks to be retried. The limit of the
+  rows (`WD_RESTAPI_MAX_ROWS`) stays on the rows returned: no request is refused for what it reads. Other
+  providers are not counted by what they read, only by what they return
+  ([#4997](https://github.com/earthobservations/wetterdienst/issues/4997)).
+- **What is not counted**: a request is reserved after the refusals of its limits (not after those of a `filter` or
+  `sort` name its request does not have: those are told as the values are read), so one that is refused for them is a
+  400 at once; `interpolate` and `summarize` reserve the rows of their window, not the readings of the
+  stations around the point ([#4998](https://github.com/earthobservations/wetterdienst/issues/4998)); and a `shape=wide` row is counted as 0.4 rows for each of its parameters, from
   one measurement. A stream whose largest station has as many rows as the whole budget holds all of it until the
   client has read it, so a client that stops reading holds it, and every request over 10,000 rows is then a 503 after
   its wait, for as long as that connection stays open: a host that serves long records as streams needs a larger
@@ -2363,8 +2378,9 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
 Size it to the memory the answers may have, at 1 KB a row: `restapi_max_rows_in_flight` is the rows, the cap
 `restapi_max_concurrent` how many requests work at once, `restapi_max_rows` the most one answer may have. The defaults
 (500,000 rows in flight, 20 requests, 500,000 rows an answer) need a backend of about **2.5 GB**: the server itself holds
-about 0.5 GB, the answers 0.5 GB at their peak, the requests at work hold their station files (about 35 MB each) 0.7 GB, 1.1 GB where those that
-waited are admitted too, and the allocator keeps part of it after large answers. A smaller host lowers `rows` and the
+about 0.5 GB, and the answers and the station files being read together 0.5 GB at their peak (both are counted by the
+budget), and the allocator keeps part of it after large answers; the files of the providers that are not counted (see
+above) hold about 35 MB a request at work, 0.7 GB at the cap. A smaller host lowers `rows` and the
 budget; values for a host of 2 GB are in [Run your own](../web-app/run-your-own.md#sizing-the-backend), with what was
 measured.
 

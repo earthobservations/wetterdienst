@@ -22,6 +22,14 @@ one off. They hold for the REST API and the MCP tools, which are its routes; the
   without a `timestamp` is held to the limit as well; `drop_nulls` or a station with less data than its record
   makes the answer smaller.
 
+A forecast has no record: a request for it without a `timestamp` is counted as the steps of one run, from now to the
+horizon its network states (`TimeseriesRequest._forecast_horizon_of`, GH-4939).
+
+The rows budget (`ui.row_budget`) counts what a request holds while it is built, which for a provider that reads whole
+files (`TimeseriesRequest._reads_whole_files`) is more than the rows returned: the files of the periods read, parsed
+whatever the window (GH-4946). `estimate_largest_station_rows_read` is that, in rows of the budget; the rows limit does
+not count it.
+
 The time span of a request is bounded through the rows: a window of a year of 1-minute readings is half a million
 rows for one parameter, a century of daily ones is 36,500.
 """
