@@ -167,6 +167,14 @@ async function loadStations() {
   }
 }
 
+// the list, and the stations near a place, that failed are asked for again when the connection returns (GH-4866)
+useRetryWhenOnline(() => stationsFailed.value, () => loadStations())
+useRetryWhenOnline(() => nearState.value === 'failed', async () => {
+  await loadNear()
+  if (nearState.value === 'ready' && !route.query.station && !selectedStation.value)
+    selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
+})
+
 // the search opened, or the map shown (by the reader, or remembered from the last visit)
 function onPickerWants(wanted: boolean) {
   if (wanted)

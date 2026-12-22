@@ -111,6 +111,8 @@ const compareFetch: CompareFetch = (url, options) => $fetch<never>(url, { ...opt
 const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData('compare-stations', () => fetchCompareStations(compareFetch))
 /** The list could not be had, or DWD did not deliver all of it: no station is then said not to be in it, and none is said to be missing near a place */
 const listFailed = computed(() => !!stationsError.value || !!stationsData.value?.outage)
+// asked again when the connection returns, as the Retry would (GH-4866)
+useRetryWhenOnline(() => listFailed.value && !stationsPending.value, () => refreshStations())
 /** The last whole list: a list that may be partial is no list (a place would take a station of the part there is, and keep it), and a failed Retry does not take away the one the page has */
 const wholeList = shallowRef<Station[]>([])
 watch(stationsData, (list) => {

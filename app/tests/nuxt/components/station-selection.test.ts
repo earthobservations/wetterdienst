@@ -551,6 +551,14 @@ describe('stationSelection, the Retry of a list that could not be fetched', () =
     expect(retryButton(wrapper).exists()).toBe(false)
   })
 
+  it('has no Retry once no parameter is chosen, as no list is asked for then', async () => {
+    const state = listEndpoint(503)
+    const wrapper = await mountFor(state)
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(true))
+    await wrapper.setProps({ parameterSelection: { ...parameterSelection, dataset: 'none', parameters: [] } })
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(false))
+  })
+
   it('asks again when the connection returns, once, and not when there was no failure', async () => {
     const state = listEndpoint(503)
     const wrapper = await mountFor(state)

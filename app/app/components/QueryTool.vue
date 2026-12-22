@@ -272,7 +272,7 @@ watch([view, result], async ([shown, answered]) => {
   <div class="page-body">
     <div class="query-layout">
       <aside class="query-aside" data-testid="query-aside">
-        <QueryTables v-if="wide" :catalog="catalog" :providers-state="providersState" :reload-providers="reloadProviders" :failed-networks="failedCoverage" @insert="editor?.insert($event)" @open="openNetwork" />
+        <QueryTables v-if="wide" :catalog="catalog" :providers-state="providersState" :reload-providers="reloadProviders" :failed-networks="failedCoverage" :load-network="openNetwork" @insert="editor?.insert($event)" @open="openNetwork" />
         <template v-else>
           <UButton
             :label="t('queryPage.tablesTitle')"
@@ -287,7 +287,7 @@ watch([view, result], async ([shown, answered]) => {
             @click="tablesOpen = !tablesOpen"
           />
           <div v-if="tablesOpen" id="query-tables-narrow">
-            <QueryTables :catalog="catalog" :providers-state="providersState" :reload-providers="reloadProviders" :failed-networks="failedCoverage" @insert="editor?.insert($event)" @open="openNetwork" />
+            <QueryTables :catalog="catalog" :providers-state="providersState" :reload-providers="reloadProviders" :failed-networks="failedCoverage" :load-network="openNetwork" @insert="editor?.insert($event)" @open="openNetwork" />
           </div>
         </template>
       </aside>

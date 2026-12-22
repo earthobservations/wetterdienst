@@ -5,7 +5,7 @@ import OfflineNotice from '~/components/OfflineNotice.vue'
 
 // The one notice that the connection is gone (GH-4866), from the browser's `offline` and `online` events and, at the start, from `navigator.onLine`
 
-const TEXT = 'You are offline. What could not be loaded is asked for again when the connection is back.'
+const TEXT = 'You are offline. What offers a Retry is asked for again when the connection is back.'
 
 async function mount() {
   const wrapper = await mountSuspended(OfflineNotice)

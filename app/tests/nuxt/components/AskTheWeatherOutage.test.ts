@@ -499,3 +499,25 @@ describe('the lookup of a place when the connection returns', () => {
     expect(asked('stations')).toHaveLength(2)
   })
 })
+
+// The reader who goes back while the link's place is still looked up is not held for it
+describe('a link left while its place is looked up', () => {
+  it('gives the answers of the place shown back, and drops the late answer', async () => {
+    const held = gate()
+    answer = async (): Promise<Outcome> => {
+      await held.closed
+      return 'ok'
+    }
+    const wrapper = await mountAsk('/?ask=season')
+    const router = useRouter()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+    const before = placeName(wrapper)
+    await router.push('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(false))
+    await router.push('/?ask=season')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+    held.open()
+    await settle()
+    expect(placeName(wrapper)).toBe(before)
+  })
+})

@@ -13,7 +13,7 @@
     "documentation": "Dokumentatschoon",
     "stationSearch": "Na Naam oder Stations-ID söken (t. B. München, 10738)",
     "requestFailed": "Afraag is scheefgahn",
-    "offline": "Du büst offline. Wat nich laadt warrn kunn, warrt nee anfraagt, sobald de Verbinnen wedder dor is.",
+    "offline": "Du büst offline. Wat „Noch eenmal versöken“ anbeedt, warrt nee anfraagt, sobald de Verbinnen wedder dor is.",
     "backendError": "Backend-Fehler {status}",
     "backendErrorDetail": "Backend-Fehler {status}: {detail}",
     "chartTableHint": "De Weerten staht in de Tabell ünner dat Diagramm.",

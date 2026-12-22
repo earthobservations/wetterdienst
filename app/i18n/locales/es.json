@@ -13,7 +13,7 @@
     "documentation": "Documentación",
     "stationSearch": "Buscar por nombre o ID de estación (p. ej. München, 10738)",
     "requestFailed": "La solicitud ha fallado",
-    "offline": "Estás sin conexión. Lo que no se pudo cargar se vuelve a pedir cuando regrese la conexión.",
+    "offline": "Estás sin conexión. Lo que ofrece «Reintentar» se vuelve a pedir cuando regrese la conexión.",
     "backendError": "Error del backend {status}",
     "backendErrorDetail": "Error del backend {status}: {detail}",
     "chartTableHint": "Los valores están en la tabla debajo del gráfico.",

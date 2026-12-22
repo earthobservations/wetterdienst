@@ -107,5 +107,8 @@ export function usePolledAnswer<T>(active: () => boolean, options: { interval: n
     stop()
   })
 
+  // what failed (the first answer, or a refresh of one in hand) is asked for again when the connection returns, as its Retry would (GH-4866)
+  useRetryWhenOnline(() => wanted() && !loading.value && (status.value === 'error' || refreshFailed.value), retry)
+
   return { data, status, error, refreshFailed, loading, now, retry }
 }

@@ -13,7 +13,7 @@
     "documentation": "Documentation",
     "stationSearch": "Search by name or station ID (e.g. München, 10738)",
     "requestFailed": "Request failed",
-    "offline": "You are offline. What could not be loaded is asked for again when the connection is back.",
+    "offline": "You are offline. What offers a Retry is asked for again when the connection is back.",
     "backendError": "Backend error {status}",
     "backendErrorDetail": "Backend error {status}: {detail}",
     "chartTableHint": "The values are in the table below the chart.",

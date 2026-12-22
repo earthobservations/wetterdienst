@@ -13,7 +13,7 @@
     "documentation": "Documentation",
     "stationSearch": "Rechercher par nom ou identifiant de station (p. ex. München, 10738)",
     "requestFailed": "La requête a échoué",
-    "offline": "Tu es hors ligne. Ce qui n'a pas pu être chargé est redemandé dès que la connexion revient.",
+    "offline": "Tu es hors ligne. Ce qui propose « Réessayer » est redemandé dès que la connexion revient.",
     "backendError": "Erreur du backend {status}",
     "backendErrorDetail": "Erreur du backend {status} : {detail}",
     "chartTableHint": "Les valeurs figurent dans le tableau sous le graphique.",

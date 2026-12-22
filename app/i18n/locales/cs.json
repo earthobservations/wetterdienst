@@ -13,7 +13,7 @@
     "documentation": "Dokumentace",
     "stationSearch": "Hledat podle názvu nebo ID stanice (např. München, 10738)",
     "requestFailed": "Požadavek selhal",
-    "offline": "Jsi offline. Co se nepodařilo načíst, se znovu vyžádá, jakmile se připojení obnoví.",
+    "offline": "Jsi offline. Co nabízí „Zkusit znovu“, se znovu vyžádá, jakmile se připojení obnoví.",
     "backendError": "Chyba backendu {status}",
     "backendErrorDetail": "Chyba backendu {status}: {detail}",
     "chartTableHint": "Hodnoty jsou v tabulce pod grafem.",

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { ref } from 'vue'
+import { describe, expect, it, vi } from 'vitest'
+import { effectScope, ref } from 'vue'
 import { useStationList } from '~/composables/useStationList'
 
 // The list of stations a layer of the map is made of (GH-3650): asked for once for its key, and never another key's.
@@ -132,5 +132,24 @@ describe('a list of stations', () => {
     answers[0]!.release([station('old')])
     await first
     expect(list.stations.value.map(entry => entry.station_id)).toEqual(['new'])
+  })
+})
+
+describe('a list that failed, when the connection returns (GH-4866)', () => {
+  it('is asked for again, once, and a list that came is not', async () => {
+    let asks = 0
+    const scope = effectScope()
+    const list = scope.run(() => useStationList(() => 'a', async () => {
+      if (++asks === 1)
+        throw new Error('down')
+      return [station('1')]
+    }))!
+    await list.ensure()
+    expect(list.status.value).toBe('error')
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(list.status.value).toBe('success'))
+    window.dispatchEvent(new Event('online'))
+    expect(asks).toBe(2)
+    scope.stop()
   })
 })

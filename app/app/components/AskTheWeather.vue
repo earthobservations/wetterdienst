@@ -127,8 +127,11 @@ function claim(): number {
 // A link that names a place (`?place=02564`) asks about that station: it is looked up once, by its id, and is the
 // place of the visit (it writes nothing)
 const placeFailed = ref(false)
+/** The ticket of the latest lookup of a link's place */
+let linkTicket = 0
 async function lookUpPlace(id: string) {
   const ticket = claim()
+  linkTicket = ticket
   placeFailed.value = false
   // nothing is answered for the place before while the link's is looked up (GH-4981): it is not the one the link asks about
   townPending.value = true
@@ -161,6 +164,9 @@ watch(() => route.query.place, (id) => {
     // the link no longer names the station that could not be looked up (it names none, or the place that is shown): its notice goes, and the answers of the place come back
     if (outage.value?.kind === 'link')
       outage.value = null
+    // nor is its lookup under way waited for (the reader went back): its answer is dropped, and the answers of the place shown come back
+    if (linkTicket === latestPlace && townPending.value)
+      claim()
     return
   }
   return lookUpPlace(id)

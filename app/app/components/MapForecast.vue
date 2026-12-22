@@ -27,6 +27,9 @@ const pending = ref(false)
 const failure = ref<RequestError | null>(null)
 const error = computed(() => failure.value ? describeRequestError(failure.value, t) : null)
 
+// asked again when the connection returns, as the Retry would (GH-4866)
+useRetryWhenOnline(() => !!failure.value && !pending.value, () => load(props.station.station_id))
+
 // the request that is under way, which a newer station's or a retry ends: only the newest answer is shown
 let controller: AbortController | null = null
 

@@ -501,6 +501,8 @@ async function render() {
       void render()
   }
 }
+// a drawing that failed (the chart's code did not load) is made again when the connection returns, as its Retry would (GH-4866)
+useRetryWhenOnline(() => renderFailed.value, () => render())
 
 function onDataZoom(event: any) {
   const b = bounds.value

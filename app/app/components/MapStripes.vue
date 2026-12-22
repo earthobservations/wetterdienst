@@ -52,6 +52,9 @@ watch(refused, (now) => {
     emit('none', refusedMirrorNote.value)
 }, { immediate: true })
 
+// asked again when the connection returns, as the Retry would (GH-4866)
+useRetryWhenOnline(() => !!error.value && !pending.value && !refused.value, () => refresh())
+
 const years = computed(() => stripeYears(data.value?.values ?? []))
 const stripes = computed(() => years.value.map(year => ({
   year: year.year,

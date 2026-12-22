@@ -57,6 +57,8 @@ const coveragePending = computed(() => !coverageSettled.value)
 // A request that failed (the backend is down, a 5xx, an answer that is not the list) says nothing about which
 // providers exist: the restriction banners below speak only of an answer that arrived
 const coverageFailed = computed(() => coverageStatus.value === 'error')
+// asked again when the connection returns, as the Retry would (GH-4866)
+useRetryWhenOnline(() => coverageFailed.value, () => refreshProviders())
 
 // Whether the backend accepts the credentials of a network is not part of the list of networks: it
 // is a request to the provider, which a list of every provider must not wait for (GH-2564). It is

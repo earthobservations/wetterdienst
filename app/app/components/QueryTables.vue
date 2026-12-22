@@ -16,6 +16,8 @@ const props = defineProps<{
   reloadProviders?: () => Promise<unknown>
   /** The networks whose datasets could not be read, by key */
   failedNetworks?: Record<string, true>
+  /** Reads the datasets of a network again (the Retry of one that failed) */
+  loadNetwork?: (key: string) => Promise<unknown>
 }>()
 
 const emit = defineEmits<{
@@ -83,6 +85,10 @@ function toggle(id: string, network?: QueryNetwork, key?: string) {
     emit('open', key)
 }
 
+const tables = useTemplateRef<HTMLElement>('tables')
+/** The entry of a network in the list, which its datasets hang from */
+const networkButton = (key: string) => tables.value?.querySelector<HTMLElement>(`[data-network="${key}"]`)
+
 /** A level is shown open where it is, or where the filter is on and something below it matches */
 const shown = (id: string) => open.value.has(id) || needle.value !== ''
 
@@ -96,7 +102,7 @@ function datasetsOf(network: QueryNetwork) {
 </script>
 
 <template>
-  <section class="query-tables" aria-labelledby="query-tables-title" data-testid="query-tables">
+  <section ref="tables" class="query-tables" aria-labelledby="query-tables-title" data-testid="query-tables">
     <h2 id="query-tables-title" class="query-card-title">
       <UIcon name="i-ph-table" class="size-5" aria-hidden="true" />
       {{ t('queryPage.tablesTitle') }}
@@ -124,7 +130,7 @@ function datasetsOf(network: QueryNetwork) {
         </button>
         <ul v-if="shown(node.provider)" class="query-level">
           <li v-for="entry in node.networks" :key="entry.key">
-            <button type="button" class="query-node" :aria-expanded="shown(entry.key)" @click="toggle(entry.key, entry.network, entry.key)">
+            <button type="button" class="query-node" :data-network="entry.key" :aria-expanded="shown(entry.key)" @click="toggle(entry.key, entry.network, entry.key)">
               <UIcon :name="shown(entry.key) ? 'i-ph-caret-down' : 'i-ph-caret-right'" class="size-4 shrink-0" aria-hidden="true" />
               <span>{{ entry.network.network }}</span>
               <span class="query-count">{{ entry.network.kind }}</span>
@@ -139,13 +145,12 @@ function datasetsOf(network: QueryNetwork) {
                     <span class="font-mono">{{ STATIONS_TABLE }}</span>
                   </button>
                 </li>
-                <li v-if="entry.network.datasets === null && failedNetworks?.[entry.key]" class="query-note flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="query-datasets-failed">
-                  <span role="alert" class="text-error">{{ t('queryPage.datasetsFailed') }}</span>
-                  <RetryButton data-testid="query-datasets-retry" @retry="emit('open', entry.key)" />
-                </li>
-                <li v-else-if="entry.network.datasets === null" class="query-note" role="status">
-                  {{ t('queryPage.loadingDatasets') }}
-                </li>
+                <QueryDatasetsPending
+                  :pending="entry.network.datasets === null"
+                  :failed="!!failedNetworks?.[entry.key]"
+                  :retry="() => loadNetwork?.(entry.key)"
+                  :target="() => networkButton(entry.key)"
+                />
                 <li v-for="dataset in datasetsOf(entry.network)" :key="dataset.key">
                   <div class="flex items-center">
                     <button type="button" class="query-table grow" :title="t('queryPage.insertTable', { name: writtenName(entry.network.provider, entry.network.network, { dataset: dataset.key }) })" @click="emit('insert', writtenName(entry.network.provider, entry.network.network, { dataset: dataset.key }))">

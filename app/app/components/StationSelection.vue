@@ -75,7 +75,8 @@ const allStations = computed(() => stationsData.value?.stations ?? [])
 
 // The list that could not be fetched, because no answer came to the request (GH-4866: nobody answered, a 429 or a 5xx, or an answer that is not the API's), is told as that, with a Retry that asks for it
 // again, and asked for again when the connection returns; an answer that says no (a 400, a 404) is the request's own, which asking again does not change
-const stationsOutage = computed(() => !!stationsError.value && isOutage(stationsError.value))
+// (with no parameter chosen no list is asked for, so there is nothing to retry)
+const stationsOutage = computed(() => !!props.parameterSelection.parameters?.length && !!stationsError.value && isOutage(stationsError.value))
 const { busy: stationsRetrying, retry: retryStations } = useRetry(() => fetchStations())
 useRetryWhenOnline(() => stationsOutage.value && !stationsPending.value, retryStations)
 

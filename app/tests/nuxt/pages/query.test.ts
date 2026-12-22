@@ -943,4 +943,21 @@ describe('the tables of the query page, where they could not be read', () => {
     await vi.waitFor(() => expect(tree.text()).toContain('daily.climate_summary'))
     expect(byId(wrapper, 'query-datasets-failed').exists()).toBe(false)
   })
+
+  it('keeps the focus on the datasets\' Retry that fails too, hands it to the network where it works, and asks again when the connection returns', async () => {
+    coverageStatus = 503
+    const wrapper = await mountQuery()
+    await openNetwork(wrapper)
+    await vi.waitFor(() => expect(byId(wrapper, 'query-datasets-failed').exists()).toBe(true))
+    const button = byId(wrapper, 'query-datasets-retry').element as HTMLElement
+    button.focus()
+    await byId(wrapper, 'query-datasets-retry').trigger('click')
+    await vi.waitFor(() => expect(button.getAttribute('aria-busy')).toBeNull())
+    expect(byId(wrapper, 'query-datasets-retry').element).toBe(button)
+    expect(document.activeElement).toBe(button)
+    coverageStatus = 200
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(byId(wrapper, 'query-datasets-failed').exists()).toBe(false))
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-network')).toContain('observation'))
+  })
 })
