@@ -1109,11 +1109,11 @@ class TimeseriesRequest:
     def _lookup_gaps(self) -> dict[str, ListingGap]:
         """Name the listings of the provider that the last lookup of the stations went without, with what they can say.
 
-        `dwd/observation` and `dwd/derived` look the stations up in directories and skip one that came back empty or
-        missing, or that lists no description (`file-skipped`): a station that only it lists is not in the answer. They
-        record them in `_all`, by directory, with the reason and the stations the directory can still name (the files of
-        a directory with no description carry their ids; an empty or missing one names none). Empty where the lookup
-        went without nothing, which is every other provider and every lookup that read all.
+        `dwd/observation`, `dwd/derived` and `hungaromet/observation` look the stations up in directories and skip one
+        that came back empty or missing, or that lists no description (`file-skipped`): a station that only it lists is
+        not in the answer. They record them in `_all`, by directory, with the reason and the stations the directory can
+        still name (the files of a directory with no description carry their ids; an empty or missing one names none).
+        Empty where the lookup went without nothing, which is every other provider and every lookup that read all.
         """
         return dict(getattr(self, "_gaps_of_lookup", {}))
 
@@ -1354,15 +1354,17 @@ class TimeseriesRequest:
                 `UnknownRegionError` as well.
             RegionListingIncompleteError: no region was found, the list is empty or none of its stations has a region,
                 and the lookup of the stations went without a listing that may hold it (`dwd/observation`,
-                `dwd/derived`; a directory whose files name stations that are all in the list cannot), so it is not
-                known to be unknown: an `UpstreamError`, as for a station asked for by its id.
+                `dwd/derived`, `hungaromet/observation`; a directory whose files name stations that are all in the
+                list cannot), so it is not known to be unknown: an `UpstreamError`, as for a station asked for by
+                its id.
             RequestError: no region is named, or one is blank.
             TypeError: a region is not a text.
 
         """
         asked = search_regions(region)
         df = self._stations_to_select_among()
-        # the listings the lookup went without (`dwd/observation`, `dwd/derived`) that may hold a region the list lacks:
+        # the listings the lookup went without (`dwd/observation`, `dwd/derived`, `hungaromet/observation`) that may
+        # hold a region the list lacks:
         # one that names no station (an empty or missing directory) may hold any, one whose files name their stations
         # only where one of them is not in the list
         listed = set(df.get_column("station_id"))
@@ -2173,8 +2175,8 @@ class TimeseriesRequest:
             StationLacksParametersError: Where it is not listed and the provider knows it for other parameters than
                 the requested ones (`_knows_station_outside_parameters`).
             StationListingIncompleteError: Where it is not listed and the lookup of the stations went without a listing
-                the station may be in (`dwd/observation`, `dwd/derived`: a directory that came back empty or missing,
-                or that lists no description), so that it is not known to be unknown.
+                the station may be in (`dwd/observation`, `dwd/derived`, `hungaromet/observation`: a directory that came
+                back empty or missing, or that lists no description), so that it is not known to be unknown.
             LocationOutOfRangeError: Where no row of the station gives both a latitude and a longitude.
 
         """

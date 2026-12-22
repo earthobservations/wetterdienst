@@ -484,14 +484,21 @@ def test_the_spellings_in_a_request_are_one_key_whatever_the_host_holds() -> Non
 
 
 @pytest.mark.parametrize("reverse", [False, True], ids=["as given", "reversed"])
-def test_of_two_keys_as_wide_the_one_that_sorts_first_wins(reverse: bool) -> None:  # noqa: FBT001
-    """`hourly/data/temperature_air` and `hourly/data/tl` name different parameters and are equally wide in scope."""
-    from wetterdienst.model.limits import scope_of  # noqa: PLC0415
+def test_of_two_keys_as_wide_the_one_that_sorts_first_wins(
+    reverse: bool,  # noqa: FBT001
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`hourly/data/temperature_air` and `hourly/data/tl` name different parameters and are equally wide in scope.
 
+    The scope is pinned, as the number of parameters a key names across the networks grows with each network that has an
+    hourly `temperature_air`, and what is held here is the order of two keys that tie.
+    """
+    from wetterdienst.model import judge  # noqa: PLC0415
+
+    monkeypatch.setattr(judge, "scope_of", lambda _key: 2)
     dataset = _dataset("dwd/swsmos", "hourly", "data")
     plan = plan_for("dwd/swsmos", dataset)
     pairs = [("hourly/data/tl", (0, 2)), ("hourly/data/temperature_air", (0, 1))]
-    assert scope_of(pairs[0][0]) == scope_of(pairs[1][0])
     limits = dict(reversed(pairs) if reverse else pairs)
     bounds = limits_in_canonical(plan, dataset, limits, UnitConverter(), convert_units=True)
     assert bounds["TL"] == pytest.approx((0.0, 1.0), abs=1e-6)

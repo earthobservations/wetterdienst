@@ -23,6 +23,7 @@ export const REQUEST_CLASSES: Readonly<Record<string, string>> = {
   'dwd/derived': 'wetterdienst.provider.dwd.derived.DwdDerivedRequest',
   'eccc/observation': 'wetterdienst.provider.eccc.observation.EcccObservationRequest',
   'fmi/observation': 'wetterdienst.provider.fmi.observation.FmiObservationRequest',
+  'hungaromet/observation': 'wetterdienst.provider.hungaromet.observation.HungaroMetObservationRequest',
   'imgw/hydrology': 'wetterdienst.provider.imgw.hydrology.ImgwHydrologyRequest',
   'imgw/meteorology': 'wetterdienst.provider.imgw.meteorology.ImgwMeteorologyRequest',
   'ipma/observation': 'wetterdienst.provider.ipma.observation.IpmaObservationRequest',

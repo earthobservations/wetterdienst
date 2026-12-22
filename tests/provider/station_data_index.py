@@ -44,6 +44,7 @@ from wetterdienst.provider.dwd.dmo import DwdDmoRequest
 from wetterdienst.provider.dwd.observation.fileindex import _build_url_from_dataset_and_period as _observation_url
 from wetterdienst.provider.dwd.observation.fileindex import _create_file_index_for_dwd_server
 from wetterdienst.provider.dwd.poi import api as poi_api
+from wetterdienst.provider.hungaromet.observation import api as hungaromet_api
 from wetterdienst.provider.ipma.observation import api as ipma_api
 from wetterdienst.provider.ipma.observation.parser import parse_ipma_observations_feed
 from wetterdienst.provider.meteoswiss.observation import api as meteoswiss_api
@@ -133,6 +134,26 @@ def _chmi(settings: Settings, dataset: DatasetModel) -> set[str]:
     return ids
 
 
+_HUNGAROMET_ID = "^HABP_{code}_(?P<id>[0-9]{{5}})_.*[.]zip$"
+
+
+def _hungaromet(settings: Settings, dataset: DatasetModel) -> set[str]:
+    """Read the stations the archives of the dataset name in any of its periods, with a pattern of this module.
+
+    The directories hold other files (the PDF of the product, the tar of 1.1 GB, two archives named for a date): they
+    are not named for `HABP_<code>_<five digits>_`, which is all this reads of a name, so a name that the provider's
+    strict pattern misses is not dropped on both sides unseen.
+    """
+    product = hungaromet_api._PRODUCTS[(dataset.resolution.name, dataset.name)]  # noqa: SLF001
+    name = re.compile(_HUNGAROMET_ID.format(code=re.escape(product.code)))
+    ids: set[str] = set()
+    for period in dataset.periods:
+        url = f"{hungaromet_api._BASE_URL}/{product.directory}/{period.value}/"  # noqa: SLF001
+        names = (file.rsplit("/", 1)[-1] for file in list_files(url, settings, CacheExpiry.TWELVE_HOURS))
+        ids |= {match["id"] for file in names if (match := name.match(file))}
+    return ids
+
+
 STAC_ITEMS = "https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-smn/items?limit=100"
 
 
@@ -200,6 +221,7 @@ INDEXES: dict[str, DataIndex] = {
     "dwd/dmo": DataIndex(_dwd_dmo),
     "dwd/observation": DataIndex(_dwd_observation),
     "dwd/poi": DataIndex(_dwd_poi),
+    "hungaromet/observation": DataIndex(_hungaromet),
     # the feed holds the last day: a station without a reading in it is down for the day as often as it is listed in
     # vain, so only a reading of a station the list does not carry is held
     "ipma/observation": DataIndex(_ipma, rules=("data_orphan",)),
@@ -302,13 +324,23 @@ DWD_NO_DESCRIPTION = Accepted(
     "(GH-3258)",
     where=lambda row: row["station_id"] == "01018",
 )
+# the daily directory of HungaroMet holds an archive of a single day (2022-04-01 and another) for a station that none
+# of its lists carries; the catalogue does not list a station it knows nothing of (read 2026-12-21)
+HUNGAROMET_NO_LIST = Accepted(
+    "data_orphan",
+    "the directory `daily/historical` has the archive of one day of two stations that no list of the repository "
+    "carries, 14308 and 57612 (read 2026-12-21)",
+    where=lambda row: row["station_id"] in {"14308", "57612"},
+)
 # the exceptions of a stub, by its catalogue (`<network> <resolution>/<dataset>`): the mismatches of the source
 ACCEPTED_STUB: dict[str, tuple[Accepted, ...]] = {
     "dwd/observation daily/climate_summary": (DWD_NO_DESCRIPTION,),
+    "hungaromet/observation daily/data": (HUNGAROMET_NO_LIST,),
 }
 
 # the exceptions of the live lists, by network
 ACCEPTED_LIVE: dict[str, tuple[Accepted, ...]] = {
+    "hungaromet/observation": (HUNGAROMET_NO_LIST,),
     "dwd/derived": (
         Accepted(
             "data_orphan",

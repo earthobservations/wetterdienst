@@ -33,6 +33,14 @@ Types of changes:
 - A setting `max_download_bytes` (`WD_MAX_DOWNLOAD_BYTES`; a number or a size such as `512MiB`) is
   the most a single download may be, counted on the bytes as they arrive after a
   `Content-Encoding` is undone (GH-4903)
+- A new provider, `hungaromet/observation`: the automatic stations of HungaroMet, the Hungarian
+  Meteorological Service (10 minutes, hourly, daily, monthly), its 24 wind stations (`wind`) and its
+  rain gauges with the snow depth (`daily/rain`), from 2002 on, read key-less from its
+  Meteorological Data Repository. HungaroMet gave this project written permission to use the data
+  under its terms: cite the source, and whoever changes the data further checks the terms (see the
+  provider page). The data is raw and may be late or missing; what a daily value covers, and the 20
+  minutes by which the hourly instantaneous values lag their stamp until 2020-11-30, are on that
+  page (GH-4803)
 
 ### Changed
 

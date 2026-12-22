@@ -387,6 +387,7 @@ What a region is called differs by provider, and so does how many stations have 
 | the German state written out (`Hamburg`, `Baden-Württemberg`) | `dwd/observation`, `dwd/derived` (all its datasets but `monthly/climate_correction_factor`, whose stations have none), `dwd/phenology` (16 states; the 1 minute precipitation of `dwd/observation` has two stations without one and four in `Tirol`) |
 | the two letters of the state | `dwd/road` (`HH`, `NW`) |
 | the state or states as DWD writes them | `dwd/pollen` (`Niedersachsen und Bremen`) |
+| the Hungarian county (`megye`), in Budapest the district | `hungaromet/observation` (`Győr-Moson-Sopron`, `Budapest XVIII.`; all 342 stations of the list have one) |
 | the Austrian state, the Swiss canton, the Canadian province | `geosphere/observation` (`Niederösterreich`), `meteoswiss/observation` (`ZH`), `eccc/observation` (`BC`) |
 | the two letters of the US state | `nrcs/snotel` (`CO`, `AK`; all 934 stations) |
 | the US state or Canadian province code | `noaa/ghcn`: 88,918 of the 132,894 stations of `daily` and 6,250 of the 38,870 of `hourly` have one (75 and 67 codes: `AK`, `TX`, `BC`); the others have none |
@@ -423,7 +424,7 @@ Baden-Württemberg, Bayern, ...`. Where some stations of the network have no reg
 region that has no station in the window. A list of stations that is empty is the exception: it has no region to
 refuse, and the result is empty, as for every other selection.
 
-Where the lookup of the stations went without a listing of the provider (`dwd/observation` and `dwd/derived` skip a
+Where the lookup of the stations went without a listing of the provider (`dwd/observation`, `dwd/derived` and `hungaromet/observation` skip a
 directory that came back empty or missing, with a `file-skipped` warning), a region that is found is answered, and a
 region that is not found, or a list that came back empty or without any region, may be one the skipped directory
 holds: it is a `RegionListingIncompleteError`, an `UpstreamError` (a 502 over REST, as for a station asked for by id)
@@ -1301,7 +1302,7 @@ below it say what kind of failure it is:
 | `RequestError` | the request cannot be served as phrased and can be rephrased: an invalid parameter (`InvalidParameterError`), period, date, window or point, a region the station list does not have (`UnknownRegionError`; `NoRegionsError` for a network that has none), an output format nothing renders (`UnknownFormatError`, also a `KeyError`), or a station asked for by id that exists and has none of the requested parameters (`StationLacksParametersError`, `noaa/ghcn` daily) | `ValueError` |
 | `NotFoundError` | what the request names does not exist: a provider, network, resolution or dataset (`MetadataNotFoundError`), station or forecast run | `LookupError` |
 | `ConfigurationError` | this installation cannot serve it: a missing credential or optional package | |
-| `UpstreamError` | the provider's side failed or sent what the parser does not expect: `MetaFileNotFoundError` (a description or meta file the provider does not publish; also a `FileNotFoundError`), `DownloadError` (`ProviderRateLimitError`: the provider answered 429 or the quota of the key is used up, retry later after `retry_after` seconds), `NoInternetError`, `StationListingIncompleteError` (a station is not found, and the lookup of the stations of `dwd/observation` or `dwd/derived` went without a directory it may be in; `RegionListingIncompleteError` for a region, or a list without regions, that a skipped directory may hold) | |
+| `UpstreamError` | the provider's side failed or sent what the parser does not expect: `MetaFileNotFoundError` (a description or meta file the provider does not publish; also a `FileNotFoundError`), `DownloadError` (`ProviderRateLimitError`: the provider answered 429 or the quota of the key is used up, retry later after `retry_after` seconds), `NoInternetError`, `StationListingIncompleteError` (a station is not found, and the lookup of the stations of `dwd/observation`, `dwd/derived` or `hungaromet/observation` went without a directory it may be in; `RegionListingIncompleteError` for a region, or a list without regions, that a skipped directory may hold) | |
 | `ExportRefusedError` | a sink will not perform the export, for a reason the caller can act on | |
 
 ```python

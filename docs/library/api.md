@@ -172,6 +172,15 @@ render_plugin = "myst"
 no_index = true
 ```
 
+## HungaroMet
+
+### Observation
+
+```{autodoc2-object} wetterdienst.provider.hungaromet.observation.api.HungaroMetObservationRequest
+render_plugin = "myst"
+no_index = true
+```
+
 ## IMGW
 
 ### Hydrology

@@ -118,7 +118,7 @@ _OWN_SPAN = (
     "data, 6 readings, or 18 as the research tripled them, are inside what working sensors do)"
 )
 
-_TEMPERATURE_SUBDAILY = ("temperature_air", "temperature_air_2m", "temperature_air_mean_2m")
+_TEMPERATURE_SUBDAILY = ("temperature_air", "temperature_air_2m", "temperature_air_mean", "temperature_air_mean_2m")
 _TEMPERATURE_DAILY = (
     "temperature_air_2m",
     "temperature_air_mean_2m",

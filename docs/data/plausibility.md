@@ -134,11 +134,11 @@ of 51.7 m/s at Helgoland, 180 to 308 readings, an anemometer that stopped in a s
 | parameters | resolution | fine | half | whole | readings that count | source |
 | --- | --- | --- | --- | --- | --- | --- |
 | `pressure_air_sea_level`, `pressure_air_sea_level_mean`, `pressure_air_site`, `pressure_air_site_mean` | hourly | 72 | 100 | 120 | all | HadISD (Dunn et al. 2012, table 4): sea level pressure, straight repeat of values |
-| `temperature_air`, `temperature_air_2m`, `temperature_air_mean_2m` | hourly | 24 | 30 | 40 | all | HadISD (Dunn et al. 2012, table 4): temperature, straight repeat of values |
+| `temperature_air`, `temperature_air_2m`, `temperature_air_mean`, `temperature_air_mean_2m` | hourly | 24 | 30 | 40 | all | HadISD (Dunn et al. 2012, table 4): temperature, straight repeat of values |
 | `temperature_dew_point`, `temperature_dew_point_2m`, `temperature_dew_point_mean_2m` | hourly | 48 | 60 | 80 | all | HadISD (Dunn et al. 2012, table 4): dew point, twice the straight repeat of a temperature |
 | `wind_speed`, `wind_speed_mean`, `wind_speed_mean_last_10min`, `wind_speed_mean_last_2min` | hourly | 24 | 30 | 40 | from 0.5 m/s (1 at a whole step) | HadISD (Dunn et al. 2012, table 4): wind speed, straight repeat of values; values below 0.5 m/s (1 m/s at a whole step) discounted |
 | `pressure_air_sea_level`, `pressure_air_sea_level_mean`, `pressure_air_site`, `pressure_air_site_mean` | 10_minutes | 36 | 36 | 36 | all | own derivation: 6 hours, from the research for GH-3681 and kept from GH-3680 (the longest run of one pressure in 13.3 million readings of 8 DWD stations is 31) |
-| `temperature_air`, `temperature_air_2m`, `temperature_air_mean_2m` | 10_minutes | 144 | 180 | 240 | all | own derivation: the span of HadISD's hourly limit in readings of 10 minutes (Zahumenský's 60 minutes of 1-minute data, 6 readings, or 18 as the research tripled them, are inside what working sensors do) |
+| `temperature_air`, `temperature_air_2m`, `temperature_air_mean`, `temperature_air_mean_2m` | 10_minutes | 144 | 180 | 240 | all | own derivation: the span of HadISD's hourly limit in readings of 10 minutes (Zahumenský's 60 minutes of 1-minute data, 6 readings, or 18 as the research tripled them, are inside what working sensors do) |
 | `temperature_dew_point`, `temperature_dew_point_2m`, `temperature_dew_point_mean_2m` | 10_minutes | 288 | 360 | 480 | all | own derivation: the span of HadISD's hourly limit in readings of 10 minutes (Zahumenský's 60 minutes of 1-minute data, 6 readings, or 18 as the research tripled them, are inside what working sensors do) |
 | `wind_speed`, `wind_speed_mean`, `wind_speed_mean_last_10min`, `wind_speed_mean_last_2min` | 10_minutes | 144 | 180 | 240 | from 0.5 m/s (1 at a whole step) | own derivation: the span of HadISD's hourly limit in readings of 10 minutes (Zahumenský's 60 minutes of 1-minute data, 6 readings, or 18 as the research tripled them, are inside what working sensors do) |
 | `precipitation_amount` | daily | 10 | 10 | 10 | above 1 mm | ECA&D (ATBD v11, section 3): RR not the same value 10 days in a row if more than 1.0 mm, 5 days if more than 5.0 mm |
@@ -288,8 +288,8 @@ DWD's hourly station pressure. DMI's 5 to 8 hPa and MADIS's 15 hPa would flag th
 | `pressure_air_sea_level`, `pressure_air_sea_level_mean`, `pressure_air_site`, `pressure_air_site_mean` | 10_minutes | 60 | 60 | hPa | own derivation: the limits of the hour, which a change in 10 minutes cannot exceed by the weather (Zahumenský's step limits are for 1-minute data and the strictest tolerance, and are not used) |
 | `pressure_air_sea_level`, `pressure_air_sea_level_mean`, `pressure_air_site`, `pressure_air_site_mean` | hourly | 60 | 60 | hPa | own derivation from data: 60 hPa, between 43 hPa an hour of Hurricane Irma at Saint-Barthélemy (2017-09-06; the minimum of 917.4 hPa is 18.6 hPa below the hour before) and 64 hPa an hour of the smallest of the 19 keying slips found in DWD's hourly station pressure; the limits of the sources would flag that hurricane (DMI: a change of 5 hPa (May to August) to 8 hPa (October to March) in an hour is a certain error; MADIS: 15 hPa questioned) |
 | `temperature_air_2m`, `temperature_air_max`, `temperature_air_max_2m`, `temperature_air_mean`, `temperature_air_mean_2m`, `temperature_air_min`, `temperature_air_min_2m` | daily | 25 | - | °C | Durre et al. 2010 (table 3): a daily TMAX or TMIN at least 25 K above or below both the day before and the day after (here: more than 25 K); own derivation for the daily mean, which is smoother than an extreme: the same limit |
-| `temperature_air`, `temperature_air_2m`, `temperature_air_mean_2m` | hourly | 8 | 20 | °C | ISD (Lott 2004, section 4): a rise of 8 K in an hour that falls back by 8 K is a spike (here: more than 8 K); MADIS (temporal consistency): 35 F (19.4 K) in an hour |
-| `temperature_air`, `temperature_air_2m`, `temperature_air_mean_2m`, `temperature_dew_point`, `temperature_dew_point_2m`, `temperature_dew_point_mean_2m` | 10_minutes | 8 | 20 | °C | own derivation: the limits of the hour, which a change in 10 minutes cannot exceed by the weather (Zahumenský's step limits are for 1-minute data and the strictest tolerance, and are not used) |
+| `temperature_air`, `temperature_air_2m`, `temperature_air_mean`, `temperature_air_mean_2m` | hourly | 8 | 20 | °C | ISD (Lott 2004, section 4): a rise of 8 K in an hour that falls back by 8 K is a spike (here: more than 8 K); MADIS (temporal consistency): 35 F (19.4 K) in an hour |
+| `temperature_air`, `temperature_air_2m`, `temperature_air_mean`, `temperature_air_mean_2m`, `temperature_dew_point`, `temperature_dew_point_2m`, `temperature_dew_point_mean_2m` | 10_minutes | 8 | 20 | °C | own derivation: the limits of the hour, which a change in 10 minutes cannot exceed by the weather (Zahumenský's step limits are for 1-minute data and the strictest tolerance, and are not used) |
 | `temperature_dew_point`, `temperature_dew_point_2m`, `temperature_dew_point_mean_2m` | hourly | 8 | 20 | °C | own derivation for the spike: the temperature's 8 K (ISD applies its continuity test to the dew point as well but gives no limit for it); MADIS (temporal consistency) for the step: 35 F (19.4 K) in an hour, for the dew point as for the air |
 | `temperature_dew_point`, `temperature_dew_point_2m`, `temperature_dew_point_mean_2m` | daily | 25 | - | °C | own derivation: the spike of Durre et al. 2010 (table 3), 25 K for a daily TMAX or TMIN, applied to the daily dew point |
 | `wind_speed`, `wind_speed_mean`, `wind_speed_mean_last_10min`, `wind_speed_mean_last_2min` | 10_minutes | 10 | 15 | m/s | own derivation: the limits of the hour, which a change in 10 minutes cannot exceed by the weather (Zahumenský's step limits are for 1-minute data and the strictest tolerance, and are not used) |
@@ -508,7 +508,10 @@ file, the check stands aside. The numbers are from the whole histories of 10 DWD
   gust against the mean wind stays: 0 of 5,555). FMI's `tday` is "mean over 1 day" (aggregation period P1D) and
   `tmax`, `tmin` are over "24 hours" (PT24H): the mean is left out (3 days of 65,316 have it above the minimum) and the
   maximum against the minimum, both PT24H, stays. DMI defines the mean and the minimum over the same hours, and keeps its
-  pair (14 broken days of 7,138, one station). `NOT_ONE_WINDOW` in `wetterdienst.model.relations` lists the exceptions.
+  pair (14 broken days of 7,138, one station). HungaroMet's `t` is the mean of the fixed CET day (23 UTC to 23 UTC) while
+  `tn` and `tx` are of 18 UTC to 18 UTC: at 13704 on 2021-02-10 `tn` is 0.0, `t` -0.1 and `tx` 0.9, all good (1 day of 7,462
+  at that station, 0 of 354 at 13711), so the mean is left out and the maximum against the minimum stays.
+  `NOT_ONE_WINDOW` in `wetterdienst.model.relations` lists the exceptions.
 - **A month and a year**, whose extremes and means are made from the days by the source's own rule; **1, 5 and 15 minutes
   and the other resolutions** have a pair only where a dataset holds one: the check judges the resolutions up to a day
   (`1_minute` to `daily`, and `subdaily` reports). **Forecasts and derived quantities** (a model writes no readings).
@@ -1081,6 +1084,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `range` | `eccc/observation` | `*` |
 | `range` | `fmi/observation` | `*` |
 | `range` | `geosphere/observation` | `*` |
+| `range` | `hungaromet/observation` | `*` |
 | `range` | `imgw/hydrology` | `*` |
 | `range` | `imgw/meteorology` | `*` |
 | `range` | `ipma/observation` | `*` |
@@ -1102,6 +1106,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `elevation` | `dwd/observation` | `*` |
 | `elevation` | `eccc/observation` | `*` |
 | `elevation` | `geosphere/observation` | `*` |
+| `elevation` | `hungaromet/observation` | `*` |
 | `elevation` | `imgw/meteorology` | `*` |
 | `elevation` | `knmi/observation` | `*` |
 | `elevation` | `meteofrance/observation` | `*` |
@@ -1120,6 +1125,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `stuck` | `eccc/observation` | `*` |
 | `stuck` | `fmi/observation` | `*` |
 | `stuck` | `geosphere/observation` | `*` |
+| `stuck` | `hungaromet/observation` | `*` |
 | `stuck` | `imgw/meteorology` | `*` |
 | `stuck` | `ipma/observation` | `*` |
 | `stuck` | `knmi/observation` | `*` |
@@ -1142,6 +1148,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `step` | `eccc/observation` | `*` |
 | `step` | `fmi/observation` | `*` |
 | `step` | `geosphere/observation` | `*` |
+| `step` | `hungaromet/observation` | `*` |
 | `step` | `imgw/meteorology` | `*` |
 | `step` | `ipma/observation` | `*` |
 | `step` | `knmi/observation` | `*` |
@@ -1165,6 +1172,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `relations` | `eccc/observation` | `*` |
 | `relations` | `fmi/observation` | `*` |
 | `relations` | `geosphere/observation` | `*` |
+| `relations` | `hungaromet/observation` | `*` |
 | `relations` | `imgw/meteorology` | `*` |
 | `relations` | `knmi/observation` | `*` |
 | `relations` | `meteofrance/observation` | `*` |

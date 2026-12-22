@@ -97,6 +97,10 @@ Here's a quick overview of the data sources currently supported by `wetterdienst
 - Geosphere (Geosphere Austria, formerly Central Institution for Meteorology and Geodynamics)
     - Observation
         - historical meteorological data of Austrian stations
+- HungaroMet (Hungarian Meteorological Service / Hungary)
+    - Observation
+        - 10-minute, hourly, daily and monthly observations of the automatic stations (342 in the list), the 10-minute wind of 24 wind stations and the daily precipitation of the rain gauges (1,001 in the list)
+        - historical (2002 on), recent and current values; open data, no authentication required
 - IMGW (Institute of Meteorology and Water Management)
     - Meteorology
         - meteorological data of polish weather stations

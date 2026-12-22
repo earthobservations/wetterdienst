@@ -1,0 +1,8 @@
+##Meta
+#StationNumber;StartDate;EndDate ;Latitude;Longitude;Elevation;StationName                             ;EOR
+#        13704;20050727 ;20260102; 47.6783;  16.6022;    232.8;Sopron Kuruc-domb                       ;EOR
+##Meta END
+
+StationNumber;    Time;   rau;Q_rau;    t; Q_t;   tn;Q_tn;   tx;Q_tx;      v; Q_v;      p; Q_p;   u; Q_u;      sg;Q_sg;     sr;Q_sr;    suv;Q_suv;   fs;Q_fs;  fud;Q_fud;   fx;Q_fx; fxd;Q_fxd;fxdat;Q_fxdat;     p0;Q_p0;    f; Q_f;   upe;Q_upe;  et5;Q_et5; et10;Q_et10; et20;Q_et20; et50;Q_et50;et100;Q_et100;tsn24;Q_tsn24; tviz;Q_tviz;EOR
+        13704;20050728;   0.0;     ; 28.3;    ; 20.6;    ; 36.0;    ;   -999;    ;   -999;    ;  62;    ;    -999;    ;   -999;    ;   -999;     ;  4.2;    ;    D;     ; 10.8;    ; 208;     ;01:01;       ;   -999;    ;  4.4;    ;   8.8;     ; -999;     ; -999;      ; -999;      ; -999;      ; -999;       ; 19.2;       ; -999;      ;EOR
+        13704;20050729;   0.0;     ; 28.4;    ; 21.2;    ; 35.8;    ;   -999;    ;   -999;    ;  65;    ;    -999;    ;   -999;    ;   -999;     ;  5.3;    ;    D;     ; 13.2;    ; 196;     ;15:51;       ;   -999;    ;  5.4;    ;   8.5;     ; -999;     ; -999;      ; -999;      ; -999;      ; -999;       ; 17.9;       ; -999;      ;EOR

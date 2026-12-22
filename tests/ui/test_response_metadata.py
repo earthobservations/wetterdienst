@@ -792,6 +792,7 @@ LICENSE_NOT_STATED: dict[tuple[str, str], str] = {}
 STATED_LICENCES = {
     ("chmi", "observation"): "CC-BY-4.0",
     ("dmi", "observation"): "CC-BY-4.0",
+    ("hungaromet", "observation"): None,
     ("noaa", "ghcn"): "CC0-1.0",
     ("nrcs", "snotel"): None,
     ("imgw", "meteorology"): "CC-BY-NC-ND-4.0",
@@ -917,6 +918,7 @@ DATA_UPDATED_STATED: set[tuple[str, str]] = {
     ("dwd", "road"),
     ("dwd", "swsmos"),
     ("dwd", "uvi"),
+    ("hungaromet", "observation"),
     ("imgw", "hydrology"),
     ("imgw", "meteorology"),
     ("ipma", "observation"),

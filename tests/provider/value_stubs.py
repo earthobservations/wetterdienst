@@ -38,6 +38,7 @@ from urllib.parse import parse_qs, urlparse
 import polars as pl
 import pytest
 
+from tests.provider.hungaromet.observation import fixtures as hungaromet_fixtures
 from wetterdienst import Options, Settings
 from wetterdienst.metadata.period import Period
 from wetterdienst.model.result import StationsFilter, StationsResult
@@ -70,6 +71,7 @@ from wetterdienst.provider.fmi.observation import FmiObservationRequest
 from wetterdienst.provider.fmi.observation import api as fmi_api
 from wetterdienst.provider.geosphere.observation import GeosphereObservationRequest
 from wetterdienst.provider.geosphere.observation import api as geosphere_api
+from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest
 from wetterdienst.provider.imgw import fileindex as imgw_fileindex
 from wetterdienst.provider.imgw.hydrology import ImgwHydrologyRequest
 from wetterdienst.provider.imgw.hydrology import api as imgw_hydrology_api
@@ -362,6 +364,35 @@ def _ipma(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFr
         options=_options(drop_nulls),
     )
     return request.filter_by_station_id("1200579").values().all().df
+
+
+def _hungaromet_wind(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
+    # Fertőrákos (13711), the 10 minutes of 2026-01-29 19:00 to 19:40 as the file writes them: the mean wind of 19:10
+    # to 19:40 is `-999` while the gust (`fx`) of 19:00 and its minute and second are there. A sentinel of the
+    # source is a number `-999` in every column, which no reading of any of them can be
+    hungaromet_fixtures.serve(monkeypatch)
+    request = HungaroMetObservationRequest(
+        parameters=[("10_minutes", "data", "wind_speed_mean"), ("10_minutes", "data", "wind_gust_max")],
+        start=_day(2026, 1, 29, 19),
+        end=dt.datetime(2026, 1, 29, 19, 40, tzinfo=_UTC),
+        settings=_settings(),
+        options=_options(drop_nulls),
+    )
+    return request.filter_by_station_id("13711").values().all().df
+
+
+def _hungaromet_rain(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
+    # the gauge of Sopron Görbehalom (13600): the depth of the snow at 06:45 is `-3` (patches) on 2009-01-13 and 14,
+    # `1` cm on the 15th and `-999` on 2008-01-01, where the station did not report one. `-1` to `-3` are codes
+    hungaromet_fixtures.serve(monkeypatch)
+    request = HungaroMetObservationRequest(
+        parameters=[("daily", "rain", "snow_depth")],
+        start=_day(2008, 1, 1),
+        end=_day(2009, 1, 16),
+        settings=_settings(),
+        options=_options(drop_nulls),
+    )
+    return request.filter_by_station_id("13600").values().all().df
 
 
 def _nrcs_snotel(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
@@ -3088,6 +3119,21 @@ def _imgw_hydrology(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) ->
 
 
 STUBS = [
+    ValueStub(
+        "hungaromet/observation 10_minutes/data",
+        _hungaromet_wind,
+        reading=("wind_speed_mean", 0.8),
+        sentinels=(("wind_speed_mean", -999.0),),
+        tokens=(("wind_speed_mean", "-999", None),),
+    ),
+    ValueStub(
+        "hungaromet/observation daily/rain",
+        _hungaromet_rain,
+        reading=("snow_depth", 1.0),
+        # -1, -2 and -3 are codes of the depth (not measurable, under 0.5 cm, patches), -999 is the gap of the source
+        sentinels=(("snow_depth", -999.0), ("snow_depth", -3.0)),
+        tokens=(("snow_depth", "-999", None), ("snow_depth", "-3", None)),
+    ),
     ValueStub(
         "nrcs/snotel daily/temperature_air",
         _nrcs_snotel,
