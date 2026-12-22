@@ -13,7 +13,7 @@
     "documentation": "Dokumentatioun",
     "stationSearch": "No Numm oder Statiouns-ID sichen (z.B. München, 10738)",
     "requestFailed": "Ufro huet net geklappt",
-    "offline": "Dir sidd offline. Wat „Nach eng Kéier probéieren“ ubitt, gëtt nei ugefrot, soubal d'Verbindung erëm do ass.",
+    "offline": "Du bass offline. Wat „Nach eng Kéier probéieren“ ubitt, gëtt nei ugefrot, soubal d'Verbindung erëm do ass.",
     "backendError": "Backend-Feeler {status}",
     "backendErrorDetail": "Backend-Feeler {status}: {detail}",
     "chartTableHint": "D'Wäerter stinn an der Tabell ënner dem Diagramm.",
