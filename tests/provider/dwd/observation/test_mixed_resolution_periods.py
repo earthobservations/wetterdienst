@@ -23,6 +23,7 @@ from wetterdienst.metadata.period import Period
 from wetterdienst.provider.dwd.observation import DwdObservationMetadata, DwdObservationRequest
 from wetterdienst.provider.dwd.observation import api as observation_api
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
+from wetterdienst.ui.response_metadata import result_metadata
 
 if TYPE_CHECKING:
     from wetterdienst.model.metadata import DatasetModel
@@ -220,3 +221,16 @@ def test_the_periods_read_are_those_of_all_datasets_and_the_request_keeps_its_ow
     assert _request([TEN_MINUTES, DAILY], start, end, periods="now")._periods_read() == {Period.NOW}  # noqa: SLF001
     future = _request([TEN_MINUTES, DAILY], start + dt.timedelta(days=30), end + dt.timedelta(days=30))
     assert future._periods_read() == set()  # noqa: SLF001
+
+
+@freeze_time(CLOCK)
+def test_the_response_metadata_names_the_periods_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`metadata.request.periods` says `recent`, which the daily dataset of the request reads (GH-4976)."""
+    _serve_stations(
+        monkeypatch,
+        {("temperature_air", Period.NOW): ["00003"], ("climate_summary", Period.RECENT): ["00001"]},
+    )
+    start, end = dt.datetime(2026, 6, 15, 0, 10, tzinfo=BERLIN), dt.datetime(2026, 6, 15, 0, 30, tzinfo=BERLIN)
+    stations = _request([TEN_MINUTES, DAILY], start, end).all()
+    block = result_metadata(stations, provider="dwd", network="observation", heavy=False)
+    assert block.request.periods == ["recent", "now"]
