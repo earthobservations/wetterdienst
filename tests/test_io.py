@@ -4930,7 +4930,7 @@ def test_zarr_and_netcdf_write_a_categorical_column(dtype: pl.DataType, extensio
     else:
         dataset = xarray.open_dataset(filename, group="data", engine="h5netcdf")
     with dataset:
-        assert dataset["name"].values.tolist() == ["Třeboň", "Łódź"]
+        assert dataset["name"].to_numpy().tolist() == ["Třeboň", "Łódź"]
 
 
 @pytest.mark.parametrize("name", ["stations.csv", "my%2Edata.CSV", "x%20y.json", "data%2Ecsv", "kl.c%53v"])

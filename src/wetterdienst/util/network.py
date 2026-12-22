@@ -2575,7 +2575,7 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
             super().clear_cache()
             self._metadata.cached_files = [{}]
 
-    def _open(self, path: str, mode: str = "rb", **kwargs) -> object:  # noqa: ANN003, C901
+    def _open(self, path: str, mode: str = "rb", **kwargs) -> object:  # noqa: ANN003, C901, PLR0915
         """Open the cached copy of a file, fetching it first when the cache does not hold one.
 
         fsspec's own `_open` asks the remote filesystem whether the file `exists` before fetching

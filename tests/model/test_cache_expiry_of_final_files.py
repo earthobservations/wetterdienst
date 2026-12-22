@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """A file that is final by its name is kept longer than one that is still written to (GH-3929).
 
 Each provider downloads a file with an expiry that follows what the file is: a settled one (the `historical` period
@@ -595,13 +597,16 @@ def test_hubeau_asks_the_same_urls_within_the_five_minutes_its_answers_are_kept_
     ]
 
 
-def test_hubeau_window_still_covers_the_last_30_days(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The window is closed at the start of the five minutes `now` is in, and runs 30 days back from there."""
+def test_hubeau_window_covers_the_30_days_but_for_their_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The window is closed at the start of the five minutes `now` is in, and starts 30 minutes short of 30 days back.
+
+    Hub'Eau refuses a start older than 30 days (GH-5000).
+    """
     now = dt.datetime(2026, 11, 9, 12, 7, 31, 123456, tzinfo=UTC)
     windows = [_window(url) for url in _hubeau_urls(monkeypatch, now)]
 
     assert len(windows) == 3
-    assert windows[0][0] == dt.datetime(2026, 10, 10, 12, 5, tzinfo=None)  # noqa: DTZ001
+    assert windows[0][0] == dt.datetime(2026, 10, 10, 12, 35, tzinfo=None)  # noqa: DTZ001
     assert windows[-1][1] == dt.datetime(2026, 11, 9, 12, 5, tzinfo=None)  # noqa: DTZ001
     # chunks that follow each other without a gap or an overlap
     assert all(earlier[1] == later[0] for earlier, later in pairwise(windows))

@@ -98,7 +98,7 @@ def period(case: Case, first: dt.date | None, last: dt.date | None) -> tuple[dt.
     return low, high
 
 
-def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, Any]:  # noqa: C901
+def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Work the groups of one series out: {"groups": rows in key order, "total", "not_listed", "usable..."}."""
     w0, w1 = case.window
     # the walk cuts a station's readings to the window before anything is counted

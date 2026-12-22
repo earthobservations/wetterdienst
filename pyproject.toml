@@ -495,27 +495,20 @@ extend-include = [
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-    # flake8-todos
-    "TD",
-    # flake8-fixme
-    "FIX",
-    # pandas-vet
-    "PD",
-    # Pylint
+    # too many return statements: an early return for a special case reads better than the nesting that keeps it
+    # to one, and most of the functions are at 7 or 8 against the limit of 6
     "PLR0911",
+    # too many branches: every function over it is over the complexity limit (C901) too, so it adds nothing
     "PLR0912",
+    # too many arguments: a request takes many options by design, keyword-only since GH-4896; PLR0917 limits the
+    # ones that can be given by position
     "PLR0913",
-    "PLR0915",
+    # magic value in a comparison: nearly all are the expected values of a test
     "PLR2004",
-    "PLW2901",
-    # flake8-copyright (project does not use per-file copyright headers)
-    "CPY001",
-    # Perflint (PERF)
-    "PERF",
-    # flake8-logging-format
+    # an f-string in a log call: it reads better than the `%s` form, and what the lazy form saves is negligible
     "G004",
-    # ignore this because of warning by ruff
-    "COM812"
+    # a trailing comma where a formatted call or collection ends: it conflicts with ruff's formatter
+    "COM812",
 ]
 unfixable = ["ERA", "F401", "F841", "T20", "ERA001"]
 

@@ -370,17 +370,16 @@ def _random_answer(seed: int) -> tuple[dict[str, Any], dict[str, Any]]:
         else None,
         "attribution": maybe(text()),
     }
-    values = []
-    for _ in range(rnd.randint(0, 8)):
-        values.append(
-            _value(
-                rnd.choice(ALL_DURATIONS),
-                rnd.choice(ALL_RETURN_PERIODS),
-                depth=maybe(rnd.choice([0.1, 35.7, 268.1, 1e-7, 1234.5])),
-                intensity_l_s_ha=maybe(rnd.choice([99.2, 0.0, 683.3])),
-                uncertainty_percent=maybe(rnd.choice([22.0, 10.0, 25.5])),
-            )
+    values = [
+        _value(
+            rnd.choice(ALL_DURATIONS),
+            rnd.choice(ALL_RETURN_PERIODS),
+            depth=maybe(rnd.choice([0.1, 35.7, 268.1, 1e-7, 1234.5])),
+            intensity_l_s_ha=maybe(rnd.choice([99.2, 0.0, 683.3])),
+            uncertainty_percent=maybe(rnd.choice([22.0, 10.0, 25.5])),
         )
+        for _ in range(rnd.randint(0, 8))
+    ]
     cell = {
         "index_rc": word(),
         "row": rnd.randint(0, 299),

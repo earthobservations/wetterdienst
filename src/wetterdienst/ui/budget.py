@@ -1099,15 +1099,16 @@ def _restated_warnings(
     shown_incomplete = sum(int(s.frame.get_column("_incomplete").sum()) for s in cut.series)
     allowed = gaps_allowed_of(cut.series)
     restated: list[ResponseWarning] = []
-    for w in warnings:
-        if w["code"] == INCOMPLETE_GROUPS:
-            w = ResponseWarning(**{**w, "message": restate_incomplete(w["message"], shown_incomplete)})
-        elif w["code"] == GAPS_ALLOWED:
+    for warning in warnings:
+        w = warning
+        if warning["code"] == INCOMPLETE_GROUPS:
+            w = ResponseWarning(**{**warning, "message": restate_incomplete(warning["message"], shown_incomplete)})
+        elif warning["code"] == GAPS_ALLOWED:
             # the groups that are left in the answer, which may be none of them
             if not allowed[0]:
                 continue
             message = gaps_allowed_message(*allowed, plan)
-            w = ResponseWarning(**{**w, "message": message})
+            w = ResponseWarning(**{**warning, "message": message})
         restated.append(w)
     return restated
 
