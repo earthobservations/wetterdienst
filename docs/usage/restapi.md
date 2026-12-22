@@ -2375,8 +2375,8 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   `sort` name its request does not have: those are told as the values are read), so one that is refused for them is a
   400 at once; `interpolate` and `summarize` reserve the rows of their window, not the readings of the
   stations around the point ([#4998](https://github.com/earthobservations/wetterdienst/issues/4998)); and a `shape=wide` row is counted as 0.4 rows for each of its parameters, from
-  one measurement. A stream whose largest station has as many rows as the whole budget holds all of it until the
-  client has read it, so a client that stops reading holds it, and every request over 10,000 rows is then a 503 after
+  one measurement. A stream whose largest station has as many rows as the whole budget, returned or read, holds
+  all of it until the client has read it (a few rows of the recent 1 minute data are enough), so a client that stops reading holds it, and every request over 10,000 rows is then a 503 after
   its wait, for as long as that connection stays open: a host that serves long records as streams needs a larger
   budget, and a proxy in front of it a limit on the time a response may take to be read.
 

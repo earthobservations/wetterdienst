@@ -481,3 +481,17 @@ def test_a_window_at_the_end_of_a_decade_reads_both_archives() -> None:
         dt.datetime(2010, 1, 2, tzinfo=_UTC),
         dataset.resolution.value,
     )
+
+
+@pytest.mark.parametrize("selection", [StationsFilter.BY_NAME, StationsFilter.BY_RANK])
+def test_a_station_that_began_after_the_window_reads_no_file(selection: StationsFilter) -> None:
+    """The walk skips it, so nothing is reserved."""
+    request = DwdObservationRequest(
+        parameters="hourly/solar",
+        periods="historical",
+        start=dt.datetime(1950, 6, 1, tzinfo=_UTC),
+        end=dt.datetime(1950, 6, 7, tzinfo=_UTC),
+    )
+    stations = _stations_of(request, 1, start=dt.datetime(1990, 1, 1, tzinfo=_UTC), end=_RECORD["end"])
+
+    assert estimate_largest_station_rows_read(replace(stations, _stations_filter=selection, _rank=1)) == 0

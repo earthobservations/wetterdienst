@@ -478,6 +478,8 @@ def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tup
     rows: dict[str, int] = {}
     read: dict[str, int] = {}
     now = dt.datetime.now(dt.UTC)
+    # the walk asks no file of a station whose record begins after the window (`values._begins_after_window`)
+    unread = _ids_beginning_after(df, window_end)
     for row in df.select(
         "station_id", "resolution", "dataset", *(["start_timestamp", "end_timestamp"] if has_bounds else [])
     ).iter_rows(named=True):
@@ -495,7 +497,8 @@ def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tup
         if narrowed is not None:
             starts.append(narrowed)
         station_id = row["station_id"]
-        read_rows = _rows_read_of(request, dataset, (record_start, record_end), (window_start, window_end), now=now)
+        record, window = (record_start, record_end), (window_start, window_end)
+        read_rows = 0 if station_id in unread else _rows_read_of(request, dataset, record, window, now=now)
         if read_rows:
             read[station_id] = read.get(station_id, 0) + read_rows
         if not starts:
@@ -534,6 +537,19 @@ def _span_returned(
         if assumed is not None:
             starts.append(assumed if span is not None else _ASSUMED_RECORD_START)
     return starts, end
+
+
+def _ids_beginning_after(df: pl.DataFrame, window_end: dt.datetime | None) -> set[str]:
+    """Give the stations whose record begins after the window in every row, a row for each of its datasets.
+
+    A row without a start says nothing about its dataset, so its station is not one of them.
+    """
+    if window_end is None or "start_timestamp" not in df.columns:
+        return set()
+    began: dict[str, bool] = {}
+    for station_id, start in df.select("station_id", "start_timestamp").iter_rows():
+        began[station_id] = began.get(station_id, True) and start is not None and _utc(start) > window_end
+    return {station_id for station_id, after in began.items() if after}
 
 
 def _rows_read_of(
