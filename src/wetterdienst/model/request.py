@@ -604,6 +604,40 @@ class TimeseriesRequest:
         """
         return None
 
+    def _forecast_horizon_of(self, dataset: DatasetModel) -> dt.timedelta:  # noqa: ARG002
+        """Say how far ahead of its start a forecast run of a dataset reaches, as an upper bound.
+
+        What the row limit and the rows budget of the REST API count a forecast request without a `timestamp` from
+        (`ui.limits`): a run holds the steps from its start to this, so its rows are the steps, for each parameter, of
+        each station. A forecast has no record to count from, and a request that names no window would be counted as
+        empty (GH-4939). The default is 16 days, which no model run the library reads reaches, so a provider that has
+        not said overestimates; one that publishes forecasts overrides it with the horizon its source states (a run of
+        240 hours has 241 hourly steps, both ends counted). It is read only for a dataset whose periods are `future`
+        alone.
+        """
+        return dt.timedelta(days=16)
+
+    #: whether a station's data is read from files that hold more than the window asks for: the files of the periods
+    #: read, whole, though the answer is the rows of a window. The rows budget of the REST API reserves what such a file
+    #: holds while it is parsed, which is more than the rows the request returns (`ui.limits`, GH-4946). A provider that
+    #: reads whole files sets it and says what its files hold by `_recent_span_of`, `_now_span_of` and
+    #: `_historical_files_of`.
+    _reads_whole_files: ClassVar[bool] = False
+
+    def _historical_files_of(
+        self,
+        dataset: DatasetModel,  # noqa: ARG002
+        start: dt.datetime,  # noqa: ARG002
+        end: dt.datetime,  # noqa: ARG002
+    ) -> tuple[dt.datetime, dt.datetime] | None:
+        """Say what time the files of the `historical` release that overlap a window cover, None for the whole record.
+
+        Where a provider cuts the record of a high resolution into files (DWD's 1 and 5 minute data by month, the 10
+        minute data by decade), a request reads the files that overlap its window, and they hold more than the window.
+        The rows budget counts what is read (`ui.limits`, GH-4946); this is an upper bound of its first and last stamp.
+        """
+        return None
+
     def _narrowed_by(self, dataset: DatasetModel) -> list[tuple[str, str | None]]:
         """Name what the request asked for that holds back some of the source for a dataset: a phrase and a hint.
 

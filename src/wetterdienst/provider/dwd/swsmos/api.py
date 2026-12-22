@@ -438,6 +438,10 @@ class DwdSwsmosRequest(TimeseriesRequest):
     metadata = DwdSwsmosMetadata
     _values = DwdSwsmosValues
 
+    def _forecast_horizon_of(self, dataset: DatasetModel) -> dt.timedelta:  # noqa: ARG002
+        """Give how far a run reaches: the hourly steps out to +167 h (GH-4939)."""
+        return dt.timedelta(hours=167)
+
     issue: str | dt.datetime | DwdForecastDate = DwdForecastDate.LATEST
 
     def __post_init__(self) -> None:

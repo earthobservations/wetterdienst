@@ -234,6 +234,10 @@ class DwdUviRequest(TimeseriesRequest):
     metadata = DwdUviMetadata
     _values = DwdUviValues
 
+    def _forecast_horizon_of(self, dataset: DatasetModel) -> dt.timedelta:  # noqa: ARG002
+        """Give how far the file reaches: today and the two days after it (`_DAYS`, GH-4939)."""
+        return dt.timedelta(days=2)
+
     def _all(self) -> pl.LazyFrame:
         """Return the 38 places of the forecast: the table of `places.py`, which needs no request."""
         return pl.LazyFrame(

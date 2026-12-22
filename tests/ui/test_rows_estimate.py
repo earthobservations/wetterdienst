@@ -1,0 +1,372 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""The rows a request is estimated at: a forecast without a window (GH-4939) and the files a provider reads (GH-4946).
+
+Offline: stations are stood in for by a selection of the stub (`tests.ui.test_operations`) with the request of the
+provider, so that the estimate reads its real metadata and hooks.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any
+
+import polars as pl
+import pytest
+
+from tests.ui.test_operations import _selection_of, _values_result_of_shape
+from wetterdienst import Settings, Wetterdienst
+from wetterdienst.metadata.period import Period
+from wetterdienst.metadata.resolution import count_readings
+from wetterdienst.provider.dwd.dmo import DwdDmoRequest
+from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.provider.dwd.pollen import DwdPollenRequest
+from wetterdienst.provider.dwd.swsmos import DwdSwsmosRequest
+from wetterdienst.provider.dwd.uvi import DwdUviRequest
+from wetterdienst.ui import restapi
+from wetterdienst.ui.limits import (
+    READ_CELL_WEIGHT,
+    check_rows,
+    estimate_largest_station_rows_read,
+    estimate_rows,
+    limits_of,
+)
+from wetterdienst.ui.problems import ProblemError
+from wetterdienst.ui.row_budget import RowBudget, RowTicket, uncounted_rows
+
+if TYPE_CHECKING:
+    from wetterdienst.model.request import TimeseriesRequest
+    from wetterdienst.model.result import StationsResult
+
+_UTC = dt.UTC
+
+
+@pytest.fixture(autouse=True)
+def _no_ambient_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:  # noqa: ANN401
+    for name in list(__import__("os").environ):
+        if name.startswith("WD_"):
+            monkeypatch.delenv(name)
+    monkeypatch.chdir(tmp_path)
+
+
+def _stations_of(
+    request: TimeseriesRequest,
+    n: int = 2,
+    *,
+    start: dt.datetime | None = None,
+    end: dt.datetime | None = None,
+) -> StationsResult:
+    """Give `n` stations of the first dataset of the request, with the record `start` to `end` where given."""
+    dataset = request.parameters[0].dataset
+    df = _selection_of(n, start=start, end=end, unbounded=start is None).with_columns(
+        pl.lit(dataset.resolution.name).alias("resolution"), pl.lit(dataset.name.lower()).alias("dataset")
+    )
+    if start is None:
+        df = df.drop("start_timestamp", "end_timestamp", strict=False)
+    return replace(_values_result_of_shape("long").stations, request=request, df=df)
+
+
+# --- a forecast without a window (GH-4939) --------------------------------------------------------------------------
+
+#: the forecast datasets of the registry and how far a run reaches, in hours, as their sources state it: the estimate
+#: counts both ends of the run (a run of 240 hours has 241 hourly steps)
+_HORIZON_HOURS = {
+    ("dwd", "mosmix", "hourly", "small"): 240,
+    ("dwd", "mosmix", "hourly", "large"): 247,
+    ("dwd", "mosmix", "hourly", "snow"): 48,
+    ("dwd", "dmo", "hourly", "icon"): 78,
+    ("dwd", "dmo", "hourly", "icon_eu"): 78,
+    ("dwd", "swsmos", "hourly", "data"): 167,
+    ("dwd", "uvi", "daily", "data"): 48,
+    ("dwd", "pollen", "daily", "data"): 48,
+}
+
+
+def _forecast_datasets() -> dict[tuple[str, str, str, str], tuple[type[TimeseriesRequest], Any]]:
+    found = {}
+    for provider in Wetterdienst.get_provider_names():
+        for network in Wetterdienst.get_network_names(provider):
+            try:
+                request_class = Wetterdienst.resolve(provider, network)
+            except Exception:  # noqa: BLE001, S112 (a standalone network has no request)
+                continue
+            for resolution in request_class.metadata:
+                for dataset in resolution.datasets:
+                    if set(dataset.periods) == {Period.FUTURE}:
+                        found[provider, network, resolution.name, dataset.name] = (request_class, dataset)
+    return found
+
+
+def test_every_forecast_dataset_of_the_registry_states_its_horizon() -> None:
+    """A new network of forecasts fails here until its horizon is looked up: the default would only overestimate."""
+    found = _forecast_datasets()
+
+    assert set(found) == set(_HORIZON_HOURS)
+    for key, (request_class, dataset) in found.items():
+        request = request_class.__new__(request_class)
+        hours = _HORIZON_HOURS[key]
+        assert request._forecast_horizon_of(dataset) == dt.timedelta(hours=hours)  # noqa: SLF001
+
+
+@pytest.mark.parametrize(
+    ("request_class", "parameters", "kwargs", "hours"),
+    [
+        (DwdMosmixRequest, "hourly/large", {}, 247),
+        (DwdMosmixRequest, "hourly/small", {}, 240),
+        (DwdMosmixRequest, "hourly/snow", {}, 48),
+        (DwdDmoRequest, "hourly/icon", {}, 78),
+        (DwdDmoRequest, "hourly/icon", {"lead_time": "long"}, 168),
+        (DwdDmoRequest, "hourly/icon_eu", {}, 78),
+        (DwdSwsmosRequest, "hourly/data", {}, 167),
+    ],
+)
+def test_an_hourly_forecast_without_a_window_is_the_steps_of_its_run(
+    request_class: type[TimeseriesRequest], parameters: str, kwargs: dict[str, Any], hours: int
+) -> None:
+    """Steps (both ends) times the parameters times the stations: 100 stations of MOSMIX-L are over 2 million rows."""
+    request = request_class(parameters=parameters, **kwargs)
+    stations = _stations_of(request, 100)
+
+    rows = estimate_rows(stations)
+
+    assert rows == (hours + 1) * len(request.parameters) * 100
+
+
+@pytest.mark.parametrize("request_class", [DwdUviRequest, DwdPollenRequest])
+def test_a_daily_forecast_without_a_window_is_today_and_two_days(request_class: type[TimeseriesRequest]) -> None:
+    """UV index and pollen: three days (today, tomorrow, the day after) for each parameter."""
+    request = request_class(parameters="daily/data")
+
+    assert estimate_rows(_stations_of(request, 5)) == 3 * len(request.parameters) * 5
+
+
+def test_a_hundred_stations_of_mosmix_large_are_refused_by_the_rows_limit_and_held_by_the_budget() -> None:
+    """The issue's request: 100 stations of every parameter of `hourly/large` passed both with no rows (GH-4939)."""
+    stations = _stations_of(DwdMosmixRequest(parameters="hourly/large"), 100)
+    limits = limits_of(Settings())
+
+    rows = estimate_rows(stations)
+
+    assert rows > 2_000_000
+    with pytest.raises(ProblemError) as error:
+        check_rows(rows, limits, streamed=False)
+    assert error.value.status_code == 400
+    # a stream reads one station at a time: the largest station is what it holds, and is no longer 0
+    assert (
+        restapi._rows_held(  # noqa: SLF001
+            stations, limits, one_body=False, chooses=False, first=None, max_rows=None
+        )
+        == 248 * len(stations.request.parameters) * 8 // 8
+    )
+
+
+def test_a_forecast_with_a_window_is_counted_from_the_window_as_before() -> None:
+    """A window names the steps asked for, a day of hourly steps is 25 with both ends."""
+    window = {"start": dt.datetime(2026, 12, 22, tzinfo=_UTC), "end": dt.datetime(2026, 12, 23, tzinfo=_UTC)}
+    request = DwdMosmixRequest(parameters="hourly/large/temperature_air_2m", **window)
+
+    assert estimate_rows(_stations_of(request, 3)) == 3 * 25
+
+
+def test_a_forecast_dataset_that_reads_a_record_is_not_read_as_a_run() -> None:
+    """Only a dataset of `future` periods alone is a run: the others keep the record or the window they have."""
+    request = DwdObservationRequest(parameters="daily/climate_summary/temperature_air_mean_2m", periods="recent")
+    stations = _stations_of(
+        request, 1, start=dt.datetime(1934, 1, 1, tzinfo=_UTC), end=dt.datetime(2026, 10, 20, tzinfo=_UTC)
+    )
+
+    assert estimate_rows(stations) == count_readings(
+        request.parameters[0].dataset.resolution.value,
+        dt.datetime(2026, 10, 20, tzinfo=_UTC) - dt.timedelta(days=731),
+        dt.datetime(2026, 10, 20, tzinfo=_UTC),
+    )
+
+
+# --- the rows a provider reads whole (GH-4946) ----------------------------------------------------------------------
+
+_RECORD = {"start": dt.datetime(1936, 1, 1, tzinfo=_UTC), "end": dt.datetime(2026, 12, 21, tzinfo=_UTC)}
+
+
+def _week_of(parameters: str, year: int, **kwargs: Any) -> StationsResult:  # noqa: ANN401
+    request = DwdObservationRequest(
+        parameters=parameters,
+        start=dt.datetime(year, 6, 1, tzinfo=_UTC),
+        end=dt.datetime(year, 6, 7, tzinfo=_UTC),
+        **kwargs,
+    )
+    return _stations_of(request, 1, **_RECORD)
+
+
+def _cells(dataset_parameters: int, start: dt.datetime, end: dt.datetime, resolution: Any) -> int:  # noqa: ANN401
+    return math.ceil(count_readings(resolution, start, end) * dataset_parameters * READ_CELL_WEIGHT)
+
+
+def test_a_week_of_one_parameter_of_a_long_record_reads_the_record_it_is_in() -> None:
+    """The station's `historical` file is parsed whole: 7 rows returned, the record of the file read (GH-4946)."""
+    stations = _week_of("daily/climate_summary/temperature_air_mean_2m", 2000)
+    dataset = stations.request.parameters[0].dataset
+
+    assert estimate_rows(stations) == 7
+    assert estimate_rows(stations, held=True) == 7
+    assert estimate_largest_station_rows_read(stations) == _cells(
+        len(dataset.parameters), _RECORD["start"], _RECORD["end"], dataset.resolution.value
+    )
+
+
+def test_the_recent_release_is_read_for_a_window_that_only_it_holds() -> None:
+    """A week of this year reads the `recent` archive, which holds about 500 days: the span of the estimate."""
+    request = DwdObservationRequest(
+        parameters="daily/climate_summary/temperature_air_mean_2m",
+        start=dt.datetime(2026, 12, 1, tzinfo=_UTC),
+        end=dt.datetime(2026, 12, 7, tzinfo=_UTC),
+    )
+    assert request.periods == {Period.RECENT}
+    stations = _stations_of(request, 1, **_RECORD)
+    dataset = request.parameters[0].dataset
+
+    read = estimate_largest_station_rows_read(stations)
+
+    assert read == _cells(
+        len(dataset.parameters), _RECORD["end"] - dt.timedelta(days=731), _RECORD["end"], dataset.resolution.value
+    )
+    assert read <= uncounted_rows(500_000) * 2
+    assert estimate_rows(stations) == 7
+
+
+@pytest.mark.parametrize(
+    ("parameters", "year", "begin", "finish"),
+    [
+        # a decade of 10 minute readings: the archive 2000-2009 and a day of margin on each side
+        (
+            "10_minutes/temperature_air/temperature_air_2m",
+            2005,
+            dt.datetime(1999, 12, 31, tzinfo=_UTC),
+            dt.datetime(2010, 1, 2, tzinfo=_UTC),
+        ),
+        # a month of 1 minute readings
+        (
+            "1_minute/precipitation/precipitation_amount",
+            2015,
+            dt.datetime(2015, 5, 31, tzinfo=_UTC),
+            dt.datetime(2015, 7, 2, tzinfo=_UTC),
+        ),
+    ],
+)
+def test_a_high_resolution_reads_the_archives_that_overlap_the_window(
+    parameters: str, year: int, begin: dt.datetime, finish: dt.datetime
+) -> None:
+    """DWD cuts these into archives of a decade (10 minutes) or a month (1 and 5): the window's archives are read."""
+    stations = _week_of(parameters, year)
+    dataset = stations.request.parameters[0].dataset
+
+    assert estimate_largest_station_rows_read(stations) == _cells(
+        len(dataset.parameters), begin, finish, dataset.resolution.value
+    )
+
+
+def test_a_window_over_two_archives_reads_both() -> None:
+    """The first week of 2010 is in the archives 2000-2009 and 2010-2019."""
+    request = DwdObservationRequest(
+        parameters="10_minutes/temperature_air/temperature_air_2m",
+        start=dt.datetime(2009, 12, 28, tzinfo=_UTC),
+        end=dt.datetime(2010, 1, 3, tzinfo=_UTC),
+    )
+    dataset = request.parameters[0].dataset
+
+    assert estimate_largest_station_rows_read(_stations_of(request, 1, **_RECORD)) == _cells(
+        len(dataset.parameters),
+        dt.datetime(1999, 12, 31, tzinfo=_UTC),
+        dt.datetime(2020, 1, 2, tzinfo=_UTC),
+        dataset.resolution.value,
+    )
+
+
+def test_a_station_whose_record_is_not_published_is_read_from_the_start_its_dataset_assumes() -> None:
+    """The record is counted as the rows returned count it: from 1950 where the station publishes none."""
+    request = DwdObservationRequest(
+        parameters="daily/climate_summary/temperature_air_mean_2m",
+        start=dt.datetime(2000, 6, 1, tzinfo=_UTC),
+        end=dt.datetime(2000, 6, 7, tzinfo=_UTC),
+    )
+    dataset = request.parameters[0].dataset
+    stations = _stations_of(request, 1)
+    stations = replace(
+        stations,
+        df=stations.df.with_columns(
+            pl.lit(dt.datetime(2026, 12, 21, tzinfo=_UTC), pl.Datetime("us", "UTC")).alias("end_timestamp"),
+            pl.lit(None, pl.Datetime("us", "UTC")).alias("start_timestamp"),
+        ),
+    )
+
+    assert estimate_largest_station_rows_read(stations) == _cells(
+        len(dataset.parameters),
+        dt.datetime(1950, 1, 1, tzinfo=_UTC),
+        dt.datetime(2026, 12, 21, tzinfo=_UTC),
+        dataset.resolution.value,
+    )
+
+
+def test_a_provider_that_reads_no_whole_file_reads_no_more_than_it_returns() -> None:
+    """MOSMIX reads a run, not a file of a record: nothing is read beyond the rows returned."""
+    request = DwdMosmixRequest(parameters="hourly/large")
+
+    assert request._reads_whole_files is False  # noqa: SLF001
+    assert estimate_largest_station_rows_read(_stations_of(request, 4)) == 0
+
+
+def test_the_budget_reserves_the_larger_of_the_rows_returned_and_read() -> None:
+    """A week is counted by its file and a whole record by its rows, in every shape of the request."""
+    limits = limits_of(Settings())
+    week = _week_of("daily/climate_summary/temperature_air_mean_2m", 2000)
+    whole = _stations_of(DwdObservationRequest(parameters="daily/climate_summary", periods="historical"), 1, **_RECORD)
+    read = estimate_largest_station_rows_read(week)
+
+    for chooses in (False, True):
+        for one_body in (False, True):
+            held = restapi._rows_held(  # noqa: SLF001
+                week, limits, one_body=one_body, chooses=chooses, first=None, max_rows=None
+            )
+            assert held == read
+    # the rows a whole record returns are far more than its file holds
+    assert estimate_rows(whole, held=True) > estimate_largest_station_rows_read(whole)
+    assert restapi._rows_held(  # noqa: SLF001
+        whole, limits, one_body=True, chooses=False, first=None, max_rows=None
+    ) == estimate_rows(whole, held=True)
+
+
+def test_the_rows_limit_stays_on_the_rows_returned() -> None:
+    """No request is refused for what it reads: a week of a decade file passes a limit that holds its own rows."""
+    week = _week_of("10_minutes/temperature_air/temperature_air_2m", 2005)
+    rows = estimate_rows(week)
+    limits = limits_of(Settings()).model_copy(update={"max_rows": rows, "max_stream_rows": rows})
+
+    assert estimate_largest_station_rows_read(week) > 100 * rows
+    check_rows(rows, limits, streamed=False)
+    with pytest.raises(ProblemError):
+        check_rows(rows + 1, limits, streamed=False)
+
+
+def test_a_request_that_reads_a_small_file_is_not_counted_and_a_long_record_is() -> None:
+    """The threshold of the uncounted is on what is read: a week of the recent release never waits, a record may."""
+    limits = limits_of(Settings())
+    budget = RowBudget()
+
+    def reserved(stations: StationsResult) -> int:
+        ticket = RowTicket(budget, None)
+        ticket.reserve(
+            restapi._rows_held(stations, limits, one_body=True, chooses=False, first=None, max_rows=None),  # noqa: SLF001
+            limits,
+        )
+        return ticket.held
+
+    recent = DwdObservationRequest(
+        parameters="daily/climate_summary/temperature_air_mean_2m",
+        start=dt.datetime(2026, 12, 1, tzinfo=_UTC),
+        end=dt.datetime(2026, 12, 7, tzinfo=_UTC),
+    )
+    assert reserved(_stations_of(recent, 1, **_RECORD)) == 0
+    assert reserved(_week_of("daily/climate_summary/temperature_air_mean_2m", 2000)) > 0
+    assert Period.HISTORICAL in _week_of("daily/climate_summary", 2000).request.periods

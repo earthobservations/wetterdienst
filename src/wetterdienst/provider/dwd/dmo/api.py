@@ -692,6 +692,7 @@ class DwdDmoRequest(TimeseriesRequest):
     issue: str | dt.datetime | DwdForecastDate = DwdForecastDate.LATEST
     station_group: Literal["single_stations", "all_stations"] | DwdDmoStationGroup | None = None
     lead_time: Literal["short", "long"] | DwdDmoLeadTime | None = None
+
     # per request, not per class: a listing read once should not outlive the settings it was read with. The request
     # sets these itself, so none is a constructor argument (`init=False`, GH-4142)
     _coverage_cache: dict[str, set[str] | None] = dataclasses.field(default_factory=dict, init=False, repr=False)
@@ -701,6 +702,16 @@ class DwdDmoRequest(TimeseriesRequest):
         "https://www.dwd.de/DE/leistungen/opendata/help/schluessel_datenformate/kml/"
         "dmo_stationsliste_txt.asc?__blob=publicationFile&v=1"
     )
+
+    def _forecast_horizon_of(self, dataset: DatasetModel) -> dt.timedelta:
+        """Give how far the run the request reads reaches: +78 h, or +168 h for the long run of `icon` (GH-4939).
+
+        A lead time the product publishes no run of (`icon_eu` has the short one alone) is refused before this is asked,
+        and counts as the longest it publishes.
+        """
+        published = _LEAD_TIMES_PUBLISHED.get(dataset.name, (DwdDmoLeadTime.LONG,))
+        lead_time = self._resolved_lead_time()
+        return dt.timedelta(hours=(lead_time if lead_time in published else published[-1]).value)
 
     @staticmethod
     def adjust_datetime(datetime_: dt.datetime) -> dt.datetime:

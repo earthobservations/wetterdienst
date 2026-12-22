@@ -892,6 +892,16 @@ class DwdObservationHistory(TimeseriesHistory):
         return _MissingDataHistory.model_validate({"summary": summary_records, "periods": period_records})
 
 
+def _start_of_month(stamp: dt.datetime) -> dt.datetime:
+    return stamp.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def _start_of_decade(stamp: dt.datetime, *, after: bool = False) -> dt.datetime:
+    """Give the first instant of the decade of a stamp (2000 for 2005), or of the one after it."""
+    year = stamp.year // 10 * 10 + (10 if after else 0)
+    return stamp.replace(year=year, month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
 @dataclass(kw_only=True)
 class DwdObservationRequest(TimeseriesRequest):
     """Request class for DWD observation data."""
@@ -900,6 +910,27 @@ class DwdObservationRequest(TimeseriesRequest):
     _values = DwdObservationValues
     _history = DwdObservationHistory
     _selects_by_period = True
+    # a station's archives (zip files) are parsed whole for the periods read, whatever the window (GH-4946)
+    _reads_whole_files = True
+
+    def _historical_files_of(
+        self, dataset: DatasetModel, start: dt.datetime, end: dt.datetime
+    ) -> tuple[dt.datetime, dt.datetime] | None:
+        """Give what time the `historical` archives that overlap a window cover, where DWD cuts the record (GH-4946).
+
+        The 1 and 5 minute archives hold a month, the 10 minute ones a decade (listing of the stations 00044 and
+        01975, 2026-12-22: `20070301_20070331`, `20000101_20091231`, `20100101_20191231`); a request reads those that
+        overlap its window (`_get_historical_date_ranges`). The files begin a local hour before their date, so a day is
+        added on each side. Every other resolution has the whole record in one archive: None.
+        """
+        day = dt.timedelta(days=1)
+        match dataset.resolution.value:
+            case Resolution.MINUTE_1 | Resolution.MINUTE_5:
+                return _start_of_month(start) - day, _start_of_month(_start_of_month(end) + dt.timedelta(days=32)) + day
+            case Resolution.MINUTE_10:
+                return _start_of_decade(start) - day, _start_of_decade(end, after=True) + day
+            case _:
+                return None
 
     def _recent_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:
         """Give how far back the recent release of a dataset reaches, which is not 500 days for all of them.
