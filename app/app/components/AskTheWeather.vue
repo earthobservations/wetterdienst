@@ -223,8 +223,18 @@ async function resolveTown(town: PlaceInLink, ticket: number, label?: string): P
   setPlace(label && label !== town.name ? { ...found, name: label, origin: town.name } : found)
   return true
 }
+/** The ticket of the latest lookup of a link's town */
+let townTicket = 0
+/** The link no longer asks for the town that could not be looked up, or is being looked up (the reader went back): its notice goes, its answer is dropped, and the answers of the place shown come back */
+function leaveLinkTown() {
+  if (outage.value?.kind === 'town')
+    outage.value = null
+  if (townTicket === latestPlace && townPending.value)
+    claim()
+}
 async function lookUpLinkTown(named: PlaceInLink) {
   const ticket = claim()
+  townTicket = ticket
   townProblem.value = false
   townProblemName.value = named.name
   townPending.value = true
@@ -250,15 +260,13 @@ async function lookUpLinkTown(named: PlaceInLink) {
 watch(() => [route.query.lat, route.query.lon, route.query.placeName, route.query.placeRegion].join('\n'), () => {
   const named = placeOfQuery(route.query)
   if (!named) {
-    if (outage.value?.kind === 'town')
-      outage.value = null
+    leaveLinkTown()
     return
   }
   const current = place.value
   // the town that is the place already is not looked up again (a renamed entry's own name is the link's)
   if (current.town && (current.origin ?? current.name) === named.name && Math.abs(current.latitude - named.latitude) < 0.00006 && Math.abs(current.longitude - named.longitude) < 0.00006) {
-    if (outage.value?.kind === 'town')
-      outage.value = null
+    leaveLinkTown()
     return
   }
   return lookUpLinkTown(named)

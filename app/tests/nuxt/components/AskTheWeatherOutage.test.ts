@@ -502,7 +502,7 @@ describe('the lookup of a place when the connection returns', () => {
 
 // The reader who goes back while the link's place is still looked up is not held for it
 describe('a link left while its place is looked up', () => {
-  it('gives the answers of the place shown back, and drops the late answer', async () => {
+  it.each<[string, string]>([['station', '/?place=01975&ask=season'], ['town', `${TOWN}&ask=season`]])('gives the answers of the place shown back, and drops the late answer of a %s', async (_name, link) => {
     const held = gate()
     answer = async (): Promise<Outcome> => {
       await held.closed
@@ -512,8 +512,8 @@ describe('a link left while its place is looked up', () => {
     const router = useRouter()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
     const before = placeName(wrapper)
-    await router.push('/?place=01975&ask=season')
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(false))
+    await router.push(link)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="ask-looking"]').exists()).toBe(true))
     await router.push('/?ask=season')
     await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
     held.open()
