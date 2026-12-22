@@ -497,8 +497,6 @@ ignore = [
     "TD",
     # flake8-fixme
     "FIX",
-    # pandas-vet
-    "PD",
     # Pylint
     "PLR0911",
     "PLR0912",
