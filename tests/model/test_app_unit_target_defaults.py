@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """The app's catalogue of unit targets (app/app/utils/unit-targets.ts) is held to what the backend converts to."""
 
 import json

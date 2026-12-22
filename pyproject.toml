@@ -503,8 +503,6 @@ ignore = [
     "PLR0913",
     "PLR0915",
     "PLR2004",
-    # flake8-copyright (project does not use per-file copyright headers)
-    "CPY001",
     # flake8-logging-format
     "G004",
     # ignore this because of warning by ruff

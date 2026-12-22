@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """A cache of directory listings in one SQLite file that holds JSON (GH-3326).
 
 `diskcache` stored the listings of `FileDirCache` pickled and unpickled them on read, so whoever could

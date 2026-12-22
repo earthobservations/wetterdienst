@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """Names renamed on the way to 1.0, kept so that the old spelling fails by naming the new one.
 
 None of these is accepted in place of its replacement, but for a name that is also an alias of a rename made from 1.0

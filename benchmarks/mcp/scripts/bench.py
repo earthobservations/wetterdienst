@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """The deterministic half of the MCP benchmark: prompts, transcripts, checkpoints, aggregates, comparison.
 
 Standard library only; run it as `python3 -I bench.py <command>`. The orchestrating Claude judges what needs
