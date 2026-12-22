@@ -574,9 +574,15 @@ _DOWNLOADER = """
 
 
 def test_four_processes_that_fetch_and_take_files_on_one_directory_are_never_answered_wrongly(
-    source: ThreadingHTTPServer, tmp_path: Path
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each takes what it can of the files the others read: twelve files, room for four, a pass on every download."""
+    """Each takes what it can of the files the others read: twelve files, room for four, a pass on every download.
+
+    What the cache holds when the processes are done is not bounded by the limit, and cannot be: each process fetched
+    its last file after its last pass, a pass skips a directory another process holds, and what the others add while a
+    pass works is not seen by it (the documented overshoot, which lasts until the next pass). What is held is that no
+    answer was wrong, and that the next pass brings the cache within the limit.
+    """
     base = f"http://127.0.0.1:{source.server_port}"
     limit = 4 * 20_000
     workers = [_run(_DOWNLOADER, tmp_path, base, 100 * number, 200, 20_000, limit) for number in range(4)]
@@ -586,8 +592,12 @@ def test_four_processes_that_fetch_and_take_files_on_one_directory_are_never_ans
         assert (code, out.strip()) == (0, "0"), err
     storage = _storage(tmp_path)
     assert isinstance(_rows(storage), dict)
-    left = sum(path.stat().st_size for path in storage.iterdir() if path.is_file())
-    assert left <= limit + 2 * 20_000
+
+    monkeypatch.setattr(cache_eviction, "YOUNG_SECONDS", 0.0)
+    cache_eviction.evict(storage.parent, limit)
+
+    left = {name: (storage / name).stat().st_size for name in _blobs(storage)}
+    assert sum(left.values()) <= limit, left
 
 
 def test_a_directory_another_process_holds_is_left_to_the_next_pass(
