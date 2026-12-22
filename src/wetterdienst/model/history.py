@@ -19,6 +19,7 @@ from wetterdienst.model.result import (
     history_to_dict,
     history_to_json,
 )
+from wetterdienst.util.network import dropping_unreadable_downloads
 from wetterdienst.util.response_warnings import recording
 
 if TYPE_CHECKING:
@@ -171,8 +172,14 @@ class TimeseriesHistory(ABC):
         for (station_id,), df_station_meta in self._sr.df.group_by(["station_id"], maintain_order=True):
             station_id = cast("str", station_id)
             available_datasets = self._get_available_datasets(df_station_meta)
-            # Collect data for this station
-            for history in self._collect_station_history(station_id, available_datasets):  # , available_datasets
+            # Collect data for this station. A file of the cache that cannot be read is dropped from it (GH-4957), which
+            # the scope does for the generator where it is run, one history at a time and not across its yields
+            histories = iter(self._collect_station_history(station_id, available_datasets))
+            while True:
+                with dropping_unreadable_downloads():
+                    history = next(histories, None)
+                if history is None:
+                    break
                 yield HistoryResult(stations=self._sr, history=history, warnings=list(self._sr.warnings))
 
     def to_dict(

@@ -27,6 +27,7 @@ import time
 import uuid
 from collections.abc import AsyncGenerator, Callable, Generator, Iterator, Mapping, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
 from http import HTTPStatus
@@ -61,7 +62,17 @@ from fsspec.implementations.cached import WholeFileCacheFileSystem
 from fsspec.implementations.http import HTTPFileSystem as _HTTPFileSystem
 from fsspec.utils import atomic_write, isfilelike
 
-from wetterdienst.exceptions import CredentialRejectedError, DownloadError, NoInternetError, ProviderRateLimitError
+from wetterdienst.exceptions import (
+    ConfigurationError,
+    CredentialRejectedError,
+    DownloadError,
+    MetaFileNotFoundError,
+    NoInternetError,
+    NotFoundError,
+    ProviderRateLimitError,
+    RequestError,
+    StationListingIncompleteError,
+)
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.util import cache_eviction
 from wetterdienst.util.cancellation import cancellable
@@ -212,7 +223,8 @@ class File:
     def nbytes(self) -> int:
         """Return the number of bytes in the file content, `0` when there is no body (a failed download)."""
         if isinstance(self.content, BytesIO):
-            return self.content.getbuffer().nbytes
+            # the size is no reading of the body (`_ServedBody`)
+            return BytesIO.getbuffer(self.content).nbytes
         return 0
 
     @property
@@ -3842,6 +3854,7 @@ def download_file(
     # knmi sends its API key, metno frost its basic auth and metoffice its bearer token this way,
     # and aiohttp merges those headers into the request info it hangs on an error
     sent_credentials = _sends_credentials(client_kwargs)
+    named = _Copy(url, cache_dir, ttl, client_kwargs, cache_disable, use_certifi)
     try:
         # a 429 is not asked again: the providers that rate-limit are rate-limiting a free
         # account, and a second request a tenth of a second later is how that gets worse. What is
@@ -3899,7 +3912,7 @@ def download_file(
                     )
                     _took_bypass(filesystem, url)
                     payload = filesystem.cat_file(read_url, **fetch_kwargs)
-                    _refuse_unannounced_compression(url, payload)
+                    _refuse_unannounced_compression_held(filesystem, named, payload)
                 except Exception as e:  # noqa: BLE001 -- re-raised, never swallowed
                     # scrubbed here as well as on the way out, because stamina's retry hook logs
                     # ``repr(caused_by)`` on the first failure -- and that repr renders the request
@@ -3909,7 +3922,7 @@ def download_file(
                 copy = False if _took_bypass(filesystem, url) else _held_in_view(filesystem, url)
                 return File(
                     url=url,
-                    content=BytesIO(payload),
+                    content=_ServedBody(payload, named if copy else None),
                     status=200,
                     from_cache=served_from_cache,
                     last_modified=_take_last_modified(filesystem, read_url),
@@ -4096,6 +4109,238 @@ def drop_cached_file(
         filesystem.pop_from_cache(url)
     except Exception:  # noqa: BLE001 -- best effort, the entry expires on its own
         log.debug("Could not drop %s from the cache", _without_url_secrets(url), exc_info=False)
+
+
+#: A copy that the cache holds, with what it takes to name it again (`drop_cached_file`). The client kwargs are not in
+#: its `repr`: they may hold a credential.
+@dataclass(frozen=True)
+class _Copy:
+    url: str
+    cache_dir: Path
+    ttl: CacheExpiry
+    client_kwargs: dict | None = field(repr=False)
+    cache_disable: bool
+    use_certifi: bool
+
+    def key(self) -> tuple[str, str, str, str]:
+        """Name the copy as the cache does: the directory of its TTL and credential, and its url."""
+        identity = NetworkFilesystemManager._identity_suffix(self.client_kwargs)  # noqa: SLF001
+        return str(self.cache_dir), self.ttl.name, identity, self.url
+
+
+@dataclass
+class _Read:
+    """What a read that asked to be told (`dropping_unreadable_downloads`) has taken of the files so far."""
+
+    last: _Copy | None = None
+    """The copy of the body whose bytes a reader took last: None where none was taken yet, and where that body was held
+    in no cache (the cache is off, `NO_CACHE`, a volume that is full)."""
+
+
+#: The read that is going on in this context; none where no read asked to be told
+_READ: ContextVar[_Read | None] = ContextVar("wetterdienst_read_of_downloads", default=None)
+
+
+def _took(copy: _Copy | None) -> None:
+    """Tell the read that is going on, if one asked, that a reader has taken the bytes of a body."""
+    read = _READ.get()
+    if read is not None:
+        read.last = copy
+
+
+class _ServedBody(BytesIO):
+    """The body of a download, which tells the read that is going on when a reader takes its bytes (GH-4957).
+
+    A reader of many files takes the bytes of each as it parses it, so the body that was taken last when a parse fails
+    is the file that could not be parsed, whatever order the files were downloaded in (a pool fetches them all before
+    the first is read). A reader takes them by `read`, `getvalue`, `getbuffer` or by iterating, which is what polars, a
+    zip, gzip, json and lxml do; the size (`File.nbytes`) and a seek are no reading and do not tell.
+    """
+
+    def __init__(self, payload: bytes, copy: _Copy | None = None) -> None:
+        super().__init__(payload)
+        self.copy = copy
+        """The copy of the file the cache holds, None where it holds none."""
+
+    def read(self, size: int | None = -1, /) -> bytes:
+        _took(self.copy)
+        return super().read(size)
+
+    def read1(self, size: int | None = -1, /) -> bytes:
+        _took(self.copy)
+        return super().read1(size)
+
+    def readline(self, size: int | None = -1, /) -> bytes:
+        _took(self.copy)
+        return super().readline(size)
+
+    def readlines(self, hint: int | None = None, /) -> list[bytes]:
+        _took(self.copy)
+        return super().readlines(hint)
+
+    def readinto(self, buffer: Any, /) -> int:  # noqa: ANN401
+        _took(self.copy)
+        return super().readinto(buffer)
+
+    def readinto1(self, buffer: Any, /) -> int:  # noqa: ANN401
+        _took(self.copy)
+        return super().readinto1(buffer)
+
+    def getvalue(self) -> bytes:
+        _took(self.copy)
+        return super().getvalue()
+
+    def getbuffer(self) -> memoryview:
+        _took(self.copy)
+        return super().getbuffer()
+
+    def __iter__(self) -> Iterator[bytes]:
+        _took(self.copy)
+        return super().__iter__()
+
+    def __next__(self) -> bytes:
+        _took(self.copy)
+        return super().__next__()
+
+
+#: How long a copy that was dropped for a read that failed on it is kept if it fails a read again: a body that is
+#: dropped and fetched anew and fails the same way is no corrupt copy but a body the provider sends or a reader that
+#: cannot read a good one, and dropping it again would have every request ask the provider for it. Kept, it is served
+#: from the cache and fails at no cost to the provider, and dropped once this has passed.
+_UNREADABLE_COOLDOWN_SECONDS = 300.0
+
+#: The copies dropped for a read that failed on them, and when (`time.monotonic()`), by `_Copy.key`; at most
+#: `_MAX_REMEMBERED_DROPS`, which is all that a server that reads thousands of files in five minutes remembers
+_unreadable_dropped: dict[tuple[str, str, str, str], float] = {}
+_unreadable_lock = threading.Lock()
+_MAX_REMEMBERED_DROPS = 4096
+
+#: The failures of a read that are not its file's: the request was wrong, the provider did not answer, the connection
+#: or the volume failed, or the work was stopped. A body that arrived and could not be read is none of them: whatever
+#: else a reader raised, however it says so (a `ValueError`, a `BadZipFile`, a polars error, a `FileNotFoundError` for a
+#: member that is not in the archive, a `ProductFileNotFoundError` for a zip with no product file, `OSError` of an HDF5
+#: file with no number), is the file's. A `DownloadError` is not: it is raised for a transfer that failed (a 404 of
+#: another file, a 5xx, a timeout) as for a body that arrived and is no good, and a reader that raises it for the second
+#: drops its copy itself (`drop_unreadable_download`)
+_NOT_THE_FILES = (
+    RequestError,
+    NotFoundError,
+    ConfigurationError,
+    NoInternetError,
+    DownloadError,
+    StationListingIncompleteError,
+    MetaFileNotFoundError,
+    ClientError,
+    PermissionError,
+    ConnectionError,
+    TimeoutError,
+    FSTimeoutError,
+    MemoryError,
+    RecursionError,
+)
+
+
+def _is_failure_of_the_files(error: Exception) -> bool:
+    """Tell whether a read failed on what it was handed, and not on the request, the network or the machine."""
+    if isinstance(error, _NOT_THE_FILES):
+        return False
+    # an `OSError` that carries an error number is the system's (a full volume, a descriptor that ran out); one that
+    # carries none is a reader's (`gzip.BadGzipFile`, an HDF5 file that is none)
+    return not (isinstance(error, OSError) and error.errno is not None)
+
+
+@contextlib.contextmanager
+def dropping_unreadable_downloads() -> Generator[None]:
+    """Drop from the cache the file a read could not parse, if it fails on one (GH-4957).
+
+    Around the places where a provider's bodies become a frame (`TimeseriesRequest.all`, and each parameter or dataset
+    of a station that a provider collects), so that every provider is covered and none wraps its parsers: a file that
+    arrived whole as far as the download could tell and cannot be read (an outage page the provider answered with a 200,
+    a body that was cut, one that is not what its name says) would else be served from the cache, and fail the same way,
+    for the whole TTL of its directory (12 hours for a catalogue, a week for the largest files).
+
+    The file dropped is the one whose bytes the reader took last (`_ServedBody`), and no other: a good copy is never
+    dropped because another file failed, however many files the read took, in whatever order they were fetched. A
+    failure that is not the file's (`_NOT_THE_FILES`) drops nothing: the request was wrong, or the network or the
+    machine was. Each copy is dropped at most once in `_UNREADABLE_COOLDOWN_SECONDS`: a reader with a bug that fails on
+    a good file would otherwise have every request fetch it from the provider again. Within that time the copy stays
+    and fails at no cost, afterwards it is fetched once more. A read that goes on inside one that is going on is part
+    of it.
+    Never raises anything of its own: the failure that ends the read is the one that goes on, and a copy that cannot be
+    dropped (a volume that is read-only) stays, as it would have.
+    """
+    if _READ.get() is not None:
+        yield
+        return
+    read = _Read()
+    token = _READ.set(read)
+    try:
+        yield
+    except Exception as error:
+        if read.last is not None and _is_failure_of_the_files(error):
+            _drop_copy(read.last, error)
+        raise
+    finally:
+        _READ.reset(token)
+
+
+def _drop_copy(copy: _Copy, error: Exception) -> None:
+    """Drop a copy that a reader could not read, but not one that was dropped for a failure within the cooldown."""
+    now = time.monotonic()
+    key = copy.key()
+    with _unreadable_lock:
+        last = _unreadable_dropped.get(key)
+        if last is not None and now - last < _UNREADABLE_COOLDOWN_SECONDS:
+            return
+        if len(_unreadable_dropped) >= _MAX_REMEMBERED_DROPS:
+            _unreadable_dropped.clear()
+        _unreadable_dropped[key] = now
+    drop_cached_file(
+        copy.url,
+        copy.cache_dir,
+        copy.ttl,
+        copy.client_kwargs,
+        cache_disable=copy.cache_disable,
+        use_certifi=copy.use_certifi,
+    )
+    # no message of the error, which can hold what the file said
+    log.warning(
+        f"Reading {_without_url_secrets(copy.url)} failed ({type(error).__name__}): "
+        "the copy held in the cache is dropped, so that the next request asks the provider again"
+    )
+
+
+def _refuse_unannounced_compression_held(filesystem: object, copy: _Copy, payload: bytes) -> None:
+    """Refuse a body that is compressed while its name does not say so (`_refuse_unannounced_compression`), and drop it.
+
+    The copy was held before the body was looked at, so it would be refused again for the whole TTL (GH-4957).
+    """
+    try:
+        _refuse_unannounced_compression(copy.url, payload)
+    except DownloadRefusedError as refused:
+        if _held_in_view(filesystem, copy.url):
+            _drop_copy(copy, refused)
+        raise
+
+
+def drop_unreadable_download(error: Exception, *, file: File | None = None) -> None:
+    """Drop the copy of a file whose body a reader found to be no good, at most once in the cooldown (GH-4957).
+
+    For a reader that does not let the failure end the read, where `dropping_unreadable_downloads` could not see it: one
+    that raises a `DownloadError` for a body that arrived and is none (the scope leaves that error alone, a failed
+    transfer raises it too), and one that catches the failure and goes on without the file. The file is the one the
+    reader names, or the one whose bytes the read that is going on took last. The same cooldown applies as to the copy
+    that the scope drops, so that a provider that serves a bad body for a while is asked once in five minutes and not by
+    every request. Nothing happens for a body that is no copy of the cache (the cache is off, `NO_CACHE`, a failed
+    download) and where no read is going on.
+    """
+    if file is None:
+        read = _READ.get()
+        copy = read.last if read is not None else None
+    else:
+        copy = file.content.copy if isinstance(file.content, _ServedBody) else None
+    if copy is not None:
+        _drop_copy(copy, error)
 
 
 def cached_file_time(

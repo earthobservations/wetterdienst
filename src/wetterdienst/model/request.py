@@ -87,6 +87,7 @@ from wetterdienst.util.extras import import_optional
 from wetterdienst.util.geo import require_finite, require_location_in_range
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.names import match_names
+from wetterdienst.util.network import dropping_unreadable_downloads
 from wetterdienst.util.python import to_list
 from wetterdienst.util.response_warnings import POSITIONS_UNAVAILABLE, records_warnings, warn_response
 
@@ -1086,9 +1087,10 @@ class TimeseriesRequest:
             StationsResult: All stations.
 
         """
-        df = self._all()
-
-        result = df.collect(background=False)
+        # a file of the cache that the provider could not read is dropped from it (GH-4957)
+        with dropping_unreadable_downloads():
+            df = self._all()
+            result = df.collect(background=False)
         if not isinstance(result, pl.DataFrame):
             msg = "collect() did not return a DataFrame"
             raise TypeError(msg)
