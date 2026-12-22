@@ -668,6 +668,15 @@ HubeauMetadata = build_metadata_model(_HubeauMetadataSpec, "HubeauMetadata")
 #: (GH-3929)
 _WINDOW_MINUTES = CacheExpiry.FIVE_MINUTES.value // 60
 
+#: Hub'Eau serves no observation older than 30 days, and refuses a `date_debut_obs` that is (400, `ValidateDateMin`),
+#: to the second and again for every `next` page, which repeats it (GH-5000, measured on 2026-12-22)
+_HISTORY = dt.timedelta(days=30)
+#: how much later than that the window starts. The end it is taken from is up to 5 minutes old (`_window_end`) and
+#: every page must still be accepted when it is sent: at worst three pages (a series of one value a minute in a station
+#: listed at 5), each tried twice with `_VALUES_TIMEOUT` (12 minutes), 5 minutes for a clock that runs behind, and room
+#: to spare. A page answered from the five-minute cache is not sent, so is not checked again
+_WINDOW_START_MARGIN = dt.timedelta(minutes=30)
+
 
 def _now() -> dt.datetime:
     """Give the time the window is taken from (a seam for a test, which pins it)."""
@@ -705,10 +714,11 @@ class HubeauValues(TimeseriesValues[ParameterModel]):
         another request rather than the records past the first page.
 
         The window ends at the start of the current five minutes (`_window_end`), so that the URLs of the pages do
-        not change within the five minutes the answers are cached for (GH-3929).
+        not change within the five minutes the answers are cached for (GH-3929). It starts `_WINDOW_START_MARGIN`
+        later than 30 days before that, as Hub'Eau refuses an older start (GH-5000).
         """
         end = _window_end(_now())
-        start = end - dt.timedelta(days=30)
+        start = end - _HISTORY + _WINDOW_START_MARGIN
         delta = end - start
         data_delta = dt.timedelta(minutes=_RESOLUTION_TO_STEP[parameter.dataset.resolution.name])
         n_dates = delta / data_delta
