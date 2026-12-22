@@ -58,10 +58,9 @@ from wetterdienst.util.response_warnings import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Mapping, Sequence
 
     from wetterdienst.core.station_search import StationIdSearchResult
-    from wetterdienst.metadata.period import Period
     from wetterdienst.model.group_statistics import StatisticsResult
     from wetterdienst.model.metadata import ParameterModel
     from wetterdienst.model.result import _ProviderTerms, _ValuesResult
@@ -876,7 +875,7 @@ def result_metadata(
             provider=provider.lower(),
             network=network.lower(),
             parameters=_unique(f"{p.dataset.resolution.name}/{p.dataset.name}/{p.name}" for p in parameters),
-            periods=[period.value for period in sorted(cast("Iterable[Period]", stations.request.periods or ()))],
+            periods=[period.value for period in sorted(stations.request._periods_read())],  # noqa: SLF001
             start=format_timestamp(stations.start) if stations.start else None,
             end=format_timestamp(stations.end) if stations.end else None,
             stations=StationsSelected(
@@ -971,7 +970,7 @@ def statistics_metadata(
             provider=provider.lower(),
             network=network.lower(),
             parameters=_unique(f"{p.dataset.resolution.name}/{p.dataset.name}/{p.name}" for p in stations.parameters),
-            periods=[period.value for period in sorted(cast("Iterable[Period]", stations.request.periods or ()))],
+            periods=[period.value for period in sorted(stations.request._periods_read())],  # noqa: SLF001
             start=format_timestamp(stations.start) if stations.start else None,
             end=format_timestamp(stations.end) if stations.end else None,
             stations=StationsSelected(
