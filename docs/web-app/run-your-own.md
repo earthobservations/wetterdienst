@@ -125,6 +125,39 @@ not make the answers faster, it makes more of them wait. A request that is refus
 `limit-exceeded` that says what to narrow, and one that waited too long for the rows of others is a 503 `server-busy`
 with `Retry-After`.
 
+## What the cache needs on disk
+
+The backend keeps what it downloads from the weather services in its cache directory
+(`/home/wetterdienst/.cache/wetterdienst` in the image, a volume if you mount one, see [Docker](../usage/docker.md#user-and-cache)),
+so that the next request for it is answered without asking the service. The image holds the cache to **5 GiB**
+(`WD_CACHE_MAX_BYTES`): over it, the files used least recently are removed, down to about 90 %, and downloaded again when
+they are needed. A file is removed only when it was last used more than about 5 minutes ago, so the cache can pass the limit
+while a request is under way, by what that request downloads, and by up to a tenth of the limit between two passes.
+Plan the disk as the limit plus the largest request you expect, plus about 1 GB of room (the listings database, and files
+that are not counted).
+
+What a request leaves in the cache, from the sizes the services list (2026-12-21, a few listings and `HEAD` requests, the
+rest extrapolated):
+
+| Request | Left in the cache |
+| --- | --- |
+| 100 stations of `dwd/observation` `10_minutes/air_temperature` (the largest of the 10-minute datasets), all years | 1.1 GB for an average station, 1.7 GB for the 100 with the longest records (10.5 MB each on average, 18.1 MB at most) |
+| 100 stations of `10_minutes/precipitation` | 0.26 GB on average, 0.48 GB for the longest records |
+| 100 stations of `daily/kl` or `hourly/air_temperature` | 0.03 and 0.13 GB on average |
+| the station lists and inventories of `noaa/ghcn` | 143 MB (`ghcnd-stations` 11.4, `ghcnd-inventory` 36.4, `ghcnh-station-list` 2.2, `ghcnh-inventory` 93.4) |
+| one MOSMIX-L run (`dwd/mosmix`) | 83 MB; 4 runs a day, 0.33 GB for a day of them |
+| a month of the 5-minute RADOLAN grids (`dwd/radar`) | 0.65 GB (a month of the daily ones 0.27 GB) |
+| 100 stations of the hourly files of `noaa/ghcn` | about 8 GB: the whole record of each station, 84 MB on average (20 stations drawn at random from the list: 12 kB to 585 MB; 1.4 GB at most, for the longest records) |
+
+5 GiB holds three of the largest ordinary requests (the DWD ones) together. A request that downloads more than the limit
+is answered whole, as the files it needs are taken only about 5 minutes after their last use, and the next request for them
+downloads them again: if hundreds of stations of NOAA's hourly files are your normal load, raise the limit. Change it
+with the environment of the container, `-e WD_CACHE_MAX_BYTES=20GiB` (a number of bytes, or a size with `KB`, `MB`, `GB`
+or `KiB`, `MiB`, `GiB`), and `0` removes it. Without a limit the cache grows until the disk is full, which no request
+fails for (the server answers from the services without keeping the files and `GET /ready` says `cache-full`, see
+[Health and readiness](../usage/restapi.md#health-and-readiness)), but it is slower. The sizes of the cache in use:
+`du -sh` of the cache directory.
+
 ## What the server draws
 
 The server sends the pages as finished HTML, not an empty shell: the home page, About, Methods, Glossary,

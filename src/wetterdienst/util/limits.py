@@ -1,13 +1,13 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""The sizes a download is held to (GH-4903).
+"""The sizes a download is held to (GH-4903) and the size the cache is held to (GH-4904).
 
-`Settings.max_download_bytes` is read where it acts, in `util/network.py`, which is handed a cache directory by every
-one of its callers and never the `Settings`. So the ceiling of a `Settings` that was given one
-(`Settings.register_the_download_ceiling`) is registered here by the cache directory it names, and `util/network.py`
-asks for the ceiling of the directory it works in. A `Settings` that was given none registers nothing, so one built
-beside it (the library builds its own to read the cache directory, the command line one per command) takes nothing
-back -- unless the environment gives one, which every `Settings` then has and registers.
+`Settings.max_download_bytes` and `Settings.cache_max_bytes` are read where they act, in `util/network.py`, which is
+handed a cache directory by every one of its callers and never the `Settings`. So what a `Settings` that was given one
+of them (`Settings.register_the_download_ceiling`) was given is registered here by the cache directory it names, and
+`util/network.py` asks for what the directory it works in is held to. A `Settings` that was given neither registers
+nothing, so one built beside it (the library builds its own to read the cache directory, the command line one per
+command) takes nothing back -- unless the environment gives one, which every `Settings` then has and registers.
 
 This module imports nothing heavy (no aiohttp, no fsspec, no pydantic), so `Settings` can import it.
 """
@@ -101,22 +101,34 @@ _CEILINGS = (
 
 _lock = threading.Lock()
 _download: dict[Path, int] = {}
+_cache_max: dict[Path, int] = {}
 
 
-def register(cache_dir: Path | str, *, max_download_bytes: int) -> None:
-    """Remember the ceiling a `Settings` was given for the cache directory it names.
+def register(
+    cache_dir: Path | str, *, max_download_bytes: int | None = None, cache_max_bytes: int | None = None
+) -> None:
+    """Remember what a `Settings` was given for the cache directory it names: `None` is what it was not given.
 
-    The ceiling is the directory's, which is shared by every `Settings` that names it: the last that was given one
-    decides.
+    What is registered is the directory's, which is shared by every `Settings` that names it: the last that was given
+    one decides, and a `cache_max_bytes` of 0 is a decision (no limit) as any other.
     """
     with _lock:
-        _download[Path(cache_dir)] = max_download_bytes
+        if max_download_bytes is not None:
+            _download[Path(cache_dir)] = max_download_bytes
+        if cache_max_bytes is not None:
+            _cache_max[Path(cache_dir)] = cache_max_bytes
 
 
 def forget() -> None:
     """Forget every limit that was registered: for a test."""
     with _lock:
         _download.clear()
+        _cache_max.clear()
+
+
+def cache_limit(cache_dir: Path | str) -> int:
+    """Give the most the downloaded files of a cache directory may take together, 0 where there is no limit."""
+    return _cache_max.get(Path(cache_dir), 0)
 
 
 def download_ceiling(url: str, cache_dir: Path | str, default: int = DEFAULT_MAX_DOWNLOAD_BYTES) -> int:

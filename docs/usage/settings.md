@@ -63,9 +63,10 @@ The following settings are available:
 | name                 | description                                                           | default                            |
 |----------------------|-----------------------------------------------------------------------|------------------------------------|
 | cache_disable        | switch off caching                                                    | False                              |
-| cache_dir            | set the directory where the cache is stored; where no home directory resolves, the default is a temporary directory per process, removed at exit; a directory that cannot be written is replaced the same way, with one warning | platform specific / "wetterdienst" |
+| cache_dir            | set the directory where the cache is stored; where no home directory resolves, the default is a temporary directory per process, removed at exit; a directory that cannot be written is replaced the same way, with one warning (a full disk is not a directory that cannot be written: see [Cache size](#cache-size)) | platform specific / "wetterdienst" |
 | fsspec_client_kwargs | pass arguments to fsspec, especially for querying data behind a proxy | User-Agent header, timeout 30      |
 | use_certifi          | use certifi certificate bundle instead of system certificates         | False                              |
+| cache_max_bytes      | the most the downloaded files in the cache directory may take together: over it the files used least recently go first, down to about 90 %, and are fetched again when they are needed. A number or a size such as `5GiB` or `500MB`; 0 for no limit. See [Cache size](#cache-size) | 0 (the official Docker image: 5 GiB) |
 | max_download_bytes   | the most a single download may be, counted as the bytes arrive after a `Content-Encoding` is undone: a larger one, or a small one that inflates past it, is a `DownloadError` (REST 502) and nothing of it stays in the cache. A number or a size such as `512MiB` or `1GB`. See [Large files](#large-files) | 256 MiB |
 | fetch_ahead          | the stations after the one a read is at whose files are fetched into the cache while it is parsed, for `dwd/observation`, `dwd/derived`, `chmi`, `hungaromet`, `imgw/meteorology` and `smhi`, at most 8: up to that many more connections to the host beside those of the station in hand, and no more than 8 per host for all the reads of a process together (the downloads of the stations in hand are not counted). 0 fetches one station after the other; the cache must be on, and `interpolate` and `summarize` do not fetch ahead. A missing or failed file is asked for twice, ahead and at its turn, and an outage can show up later, by up to twice the client timeout | 4 |
 | auth                 | credentials of the providers that need them, each from its own variable, `WD_AUTH__AEMET`, `WD_AUTH__KNMI_EDR` (the key of KNMI's EDR API, not of its Open Data API, which is refused), `WD_AUTH__METNO_FROST` or `WD_AUTH__CEDA`; held as secrets and not printed (see the provider pages) | none |
@@ -152,6 +153,55 @@ lower: the hourly record of one NOAA GHCN station (3 GiB), a month of DWD RADOLA
 `ea/hydrology` measure (1 GiB) and a page of `rmi/observation` (320 MiB). The setting is kept for the cache directory
 (see `wetterdienst.util.limits`), and the page of a directory, the answer of a post and the KML runs of `dwd/mosmix` and
 `dwd/dmo` are held to the default whatever it says.
+
+### Cache size
+
+`WD_CACHE_MAX_BYTES` (or `Settings(cache_max_bytes=...)`) holds the downloaded files of the cache directory to a size. It
+is 0, no limit, for the library and the command line, as it was; the official Docker image sets 5 GiB (see
+[Run your own](../web-app/run-your-own.md#what-the-cache-needs-on-disk)). What counts are the files under
+`<cache_dir>/fsspec`: the downloaded files, the date kept beside each, the metadata file and the files of downloads that
+are under way. The database of directory listings (`<cache_dir>/<expiry>/`, a few megabytes) is not counted.
+
+A value in the environment counts for every `Settings` that is built after yours, as for the other settings that a server
+holds (`WD_MAX_DOWNLOAD_BYTES`): in the image, `Settings(cache_max_bytes=0)` in a script is undone by the next plain
+`Settings()`. Set the variable (`docker run -e WD_CACHE_MAX_BYTES=0`) to change the limit there.
+
+Over the limit, the files **used least recently** go first, until what is left is about 90 % of it. A file is used when
+it is downloaded and when it is read from the cache, so a file that never expires and is read every day stays, however
+long ago it was downloaded. A file that was used within about the last 5 minutes is never taken, nor the metadata file, nor a
+download under way (the use of a file is noted once a minute); a file that another process or thread has open is read to its end (on Windows, where a file that is
+open cannot be removed, it is left). A reader that finds a file gone the moment it wants it downloads it again once,
+so that it is no 404 (that download can fail as any other can).
+
+There is no background thread: the download that finds a pass due makes it, which costs it 0.1 second to look at a cache
+of 10,000 files and 0.3 second to remove a tenth of them. The rows of the files taken are dropped 2,000 files at a time in one rewrite of the metadata file (about 0.4 second at
+100,000 files, more on a slow disk), the files are removed 500 at a time, and the lock of the directory is let go, with
+a pause of 10 milliseconds, before each of these holds, so that another download waits for one of them and is served; a
+pass works for 1 second, and finishes the 2,000 files it has begun. A directory that another process holds, or whose
+metadata file cannot be changed, is left out and the files of the others are taken instead. A cache far over its limit (an old volume of
+100,000 files that never had one) is emptied by several passes, each asked for by the one before, and no request waits
+for all of it. A pass is due when a process asks for the cache directory for the first time (so a limit that was lowered
+takes effect at the next start), after it has downloaded a tenth of the limit (at least 8 MiB, and at most one pass in
+10 seconds) since the last pass, when a write failed for want of room, when the last pass left files to do (its second
+ran out, or another process held the directory), and every hour. The hourly pass is made by a request: a server
+that stays idle stays over its limit until the next one. So the cache can pass its limit by about a tenth of it, what
+other processes add in the meantime, and what was used within 5 minutes at the last pass, which stays until the next
+pass, an hour at the most. A file that is larger than the limit is kept for those 5 minutes and then goes with the next
+pass, and each use of it after that downloads it again; the log says so once an hour. Several processes may share a
+cache directory; a pass takes one directory at a time and leaves one that another process is working in to the next
+pass.
+
+What the files take is counted as the disk has it, in whole blocks, and never less than their length (the growth that
+makes a pass due too): 40,000 files of 3 kB, each with its date beside it, are 346 MB there and 140 MB by their length.
+Where the platform does not tell the blocks (Windows), or says 0 (some network and FUSE mounts), the length is counted.
+
+A cache directory whose disk is full does not fail a request: the library answers from the source without keeping the
+file, says so once an hour in the log, and tries again after a minute; a process that starts on a full disk first
+removes what the limit lets go where a limit is set, and reads without the cache where none is (it does not move to a
+temporary directory for good). The leftovers of downloads that were killed, more than an hour old, count and go like a
+file. The directory listings are the same (one line an hour in the log, and the listing is asked of the source for a
+minute), and `GET /ready` says `cache-full` and stays ready, see [Health and
+readiness](restapi.md#health-and-readiness).
 
 If you're experiencing SSL certificate verification issues, especially in corporate environments or
 when system certificates are outdated, you can enable the certifi certificate bundle:

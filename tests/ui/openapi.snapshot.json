@@ -116,7 +116,7 @@
           "Server"
         ],
         "summary": "Ready",
-        "description": "Readiness check, for a probe that decides whether to send traffic to the server.\n\nCan it serve a data request? `ready` where the settings are valid and the cache directory is one the server can\nwrite to or make. A 503 problem of the kind `not-ready` where not, its `checks` naming `settings` or `cache`. No\nprovider is asked, so one that is down does not make the server not ready, and no credential is needed. `/health`\nis the liveness probe: it answers while the process does, and says nothing of this.",
+        "description": "Readiness check, for a probe that decides whether to send traffic to the server.\n\nCan it serve a data request? `ready` where the settings are valid and the cache directory is one the server can\nwrite to or make. A 503 problem of the kind `not-ready` where not, its `checks` naming `settings` or `cache`. A\nfull disk under the cache is no such failure: the answer is `ready` with `degraded` naming `cache-full`. No\nprovider is asked, so one that is down does not make the server not ready, and no credential is needed. `/health`\nis the liveness probe: it answers while the process does, and says nothing of this.",
         "operationId": "ready_ready_get",
         "responses": {
           "200": {
@@ -8915,6 +8915,22 @@
             "const": "ready",
             "title": "Status",
             "description": "Always `ready`: the server can serve a data request. Where it cannot the answer is a 503 problem of the kind `not-ready`, with the `checks` that failed."
+          },
+          "degraded": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "const": "cache-full"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Degraded",
+            "description": "Present only where something is wrong that does not stop the server serving: `cache-full`, the disk under the cache directory is full, so files are read from the sources without being kept, which is slower. The server stays ready for it."
           }
         },
         "type": "object",
@@ -8925,6 +8941,12 @@
         "description": "The answer of the readiness probe.",
         "examples": [
           {
+            "status": "ready"
+          },
+          {
+            "degraded": [
+              "cache-full"
+            ],
             "status": "ready"
           }
         ]

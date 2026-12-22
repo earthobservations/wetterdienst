@@ -33,6 +33,12 @@ Types of changes:
 - A setting `max_download_bytes` (`WD_MAX_DOWNLOAD_BYTES`; a number or a size such as `512MiB`) is
   the most a single download may be, counted on the bytes as they arrive after a
   `Content-Encoding` is undone (GH-4903)
+- A setting `cache_max_bytes` (`WD_CACHE_MAX_BYTES`; a number or a size such as `5GiB`, 0 for no
+  limit, which stays the default of the library and the command line) holds the downloaded files of
+  the cache, as the disk has them in blocks, to a size: over it the files used least recently go
+  first, down to about 90 %, and are downloaded again when needed. A cache far over its limit is
+  emptied by several short passes, not by one that stops a request. The official Docker image sets 5
+  GiB. `GET /ready` stays a 200 on a full cache disk and says `"degraded": ["cache-full"]` (GH-4904)
 - A new provider, `hungaromet/observation`: the automatic stations of HungaroMet, the Hungarian
   Meteorological Service (10 minutes, hourly, daily, monthly), its 24 wind stations (`wind`) and its
   rain gauges with the snow depth (`daily/rain`), from 2002 on, read key-less from its
@@ -78,6 +84,12 @@ Types of changes:
   client cancels now gives its place and rows back then as well, not at once, so the cap and the
   budget count what its thread still holds. A retry of a download is not begun for a request
   whose client has left (GH-4936)
+- A full cache disk no longer fails a request with a 500: a directory listing that cannot be kept,
+  read or opened for want of room (or a listings database that stays locked) is told once an hour
+  in the log and the request goes on with the listing it has, asking the source again for a minute;
+  a process that starts on a full disk empties the cache to its limit first where a limit is set,
+  reads without the cache where none is, and no longer moves to a temporary directory for good
+  (GH-4904)
 - `OperaRadarSitesGenerator.get_opera_radar_sites()`, which regenerates the list of OPERA radar
   sites, gave every key that is no number (`country`, `location`, `band` and the rest) the value of
   the key before it, or failed on a first key of that kind; a key now keeps its own text. The list
