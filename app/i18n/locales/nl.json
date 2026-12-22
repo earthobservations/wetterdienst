@@ -13,7 +13,7 @@
     "documentation": "Documentatie",
     "stationSearch": "Zoek op naam of station-id (bijv. München, 10738)",
     "requestFailed": "Aanvraag mislukt",
-    "offline": "Je bent offline. Wat “Opnieuw proberen” aanbiedt, wordt opnieuw opgevraagd zodra de verbinding terug is.",
+    "offline": "Je bent offline. Mislukte verzoeken met de knop “Opnieuw proberen” worden opnieuw uitgevoerd zodra je weer online bent.",
     "backendError": "Backendfout {status}",
     "backendErrorDetail": "Backendfout {status}: {detail}",
     "chartTableHint": "De waarden staan in de tabel onder de grafiek.",

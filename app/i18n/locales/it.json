@@ -13,7 +13,7 @@
     "documentation": "Documentazione",
     "stationSearch": "Cerca per nome o ID stazione (es. München, 10738)",
     "requestFailed": "Richiesta non riuscita",
-    "offline": "Sei offline. Ciò che offre «Riprova» viene richiesto di nuovo quando la connessione torna.",
+    "offline": "Sei offline. Le richieste non riuscite con il pulsante «Riprova» vengono ripetute quando torni online.",
     "backendError": "Errore del backend {status}",
     "backendErrorDetail": "Errore del backend {status}: {detail}",
     "chartTableHint": "I valori sono nella tabella sotto il grafico.",

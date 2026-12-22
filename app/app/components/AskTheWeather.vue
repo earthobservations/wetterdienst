@@ -42,10 +42,6 @@ const choices = computed(() => {
   return Object.fromEntries(CHIPS.map(chip => [chip.id, readChoices(chip, route.query, now)]))
 })
 
-function toggle(id: string) {
-  void router.replace({ query: queryOfPress(route.query, CHIPS, id, question.value) }).catch(() => {})
-}
-
 /** Only what the link names of the open question's choices: the data gives the rest (the season completed most recently that has enough of it) */
 const explicit = computed(() => {
   const open = chipOf(question.value)
@@ -108,6 +104,31 @@ const outageNotice = useTemplateRef<HTMLElement>('outageNotice')
 // the lookup is asked again when the connection returns (GH-4866), as the Retry would
 useRetryWhenOnline(() => !!outage.value, retryLookup)
 
+// While the place of a link is looked up (GH-4981) the questions, worded for the place before, are held too, and the answer's place says that it is being worked out.
+// Only for a lookup that takes a moment: one answered at once would make them flash.
+const LOOKUP_SHOWN_AFTER_MS = 300
+const linkLooking = ref(false)
+const slowLookup = ref(false)
+let slowTimer: ReturnType<typeof setTimeout> | undefined
+watch(linkLooking, (looking) => {
+  clearTimeout(slowTimer)
+  slowLookup.value = false
+  // on the server no time passes for the reader: the page it renders holds nothing
+  if (looking && import.meta.client) {
+    slowTimer = setTimeout(() => {
+      slowLookup.value = true
+    }, LOOKUP_SHOWN_AFTER_MS)
+  }
+}, { flush: 'sync' })
+onScopeDispose(() => clearTimeout(slowTimer))
+const questionsHeld = computed(() => answersHeld.value || slowLookup.value)
+function toggle(id: string) {
+  // held questions are `aria-disabled`, not `disabled`, so that the focus stays on the one that has it: the press is refused here
+  if (questionsHeld.value)
+    return
+  void router.replace({ query: queryOfPress(route.query, CHIPS, id, question.value) }).catch(() => {})
+}
+
 // What puts a place on the page is one action at a time (GH-4618): a link, a choice in the search or the list, the page's start at the default
 // entry, "Use my location". Each takes the next ticket (`claim`) as it begins, and an answer whose ticket is no longer the latest is dropped
 // whole: it sets no place (so it takes nothing out of the browser either) and no status, and the button names the place chosen last.
@@ -118,6 +139,7 @@ const townPending = ref(false)
 const startingName = ref('')
 function claim(): number {
   townPending.value = false
+  linkLooking.value = false
   startingName.value = ''
   outage.value = null
   currentTicket.value = ++latestPlace
@@ -135,6 +157,7 @@ async function lookUpPlace(id: string) {
   placeFailed.value = false
   // nothing is answered for the place before while the link's is looked up (GH-4981): it is not the one the link asks about
   townPending.value = true
+  linkLooking.value = true
   try {
     const response = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, stations: id }, ...API_FETCH })
     if (ticket !== latestPlace)
@@ -156,7 +179,7 @@ async function lookUpPlace(id: string) {
   }
   finally {
     if (ticket === latestPlace)
-      townPending.value = false
+      townPending.value = linkLooking.value = false
   }
 }
 watch(() => route.query.place, (id) => {
@@ -205,6 +228,7 @@ async function lookUpLinkTown(named: PlaceInLink) {
   townProblem.value = false
   townProblemName.value = named.name
   townPending.value = true
+  linkLooking.value = true
   try {
     const found = await resolveTown(named, ticket)
     if (found !== null)
@@ -220,7 +244,7 @@ async function lookUpLinkTown(named: PlaceInLink) {
   }
   finally {
     if (ticket === latestPlace)
-      townPending.value = false
+      townPending.value = linkLooking.value = false
   }
 }
 watch(() => [route.query.lat, route.query.lon, route.query.placeName, route.query.placeRegion].join('\n'), () => {
@@ -496,8 +520,8 @@ const stationLine = computed(() => {
         <button
           type="button"
           class="ask-chip"
-          :aria-pressed="!answersHeld && entry.id === question"
-          :disabled="answersHeld"
+          :aria-pressed="!questionsHeld && entry.id === question"
+          :aria-disabled="questionsHeld ? 'true' : undefined"
           :data-testid="`question-${entry.id}`"
           @click="toggle(entry.id)"
         >
@@ -510,8 +534,12 @@ const stationLine = computed(() => {
     <div ref="answer" class="ask-answer">
       <!-- while the stored position is checked against the browser's permission (GH-4014), nothing is asked about the station it made -->
       <!-- a town that could not be given a station is no reason to answer for the place before: nothing is said of it until the reader picks -->
-      <AnswerPanel v-if="question && !checking && !townPending && !townProblem && !answersHeld" :question="question" :choices="choices[question]!" :explicit="explicit" @update:choice="setChoice" @effective="settled = $event" />
-      <p v-else-if="!question && !answersHeld" class="ask-idle" data-testid="ask-idle">
+      <p v-if="slowLookup" role="status" class="flex items-center gap-2 text-muted" data-testid="ask-looking">
+        <UIcon name="i-ph-circle-notch" class="size-5 shrink-0 animate-spin text-primary" aria-hidden="true" />
+        {{ t('ask.working') }}
+      </p>
+      <AnswerPanel v-else-if="question && !checking && !townPending && !townProblem && !answersHeld" :question="question" :choices="choices[question]!" :explicit="explicit" @update:choice="setChoice" @effective="settled = $event" />
+      <p v-else-if="!question && !questionsHeld" class="ask-idle" data-testid="ask-idle">
         <UIcon name="i-ph-cursor-click" class="size-5 shrink-0" aria-hidden="true" />
         {{ t('ask.idle') }}
       </p>
@@ -571,12 +599,12 @@ const stationLine = computed(() => {
   color: var(--ui-text-toned);
   transition: border-color 150ms, background-color 150ms, color 150ms;
 }
-.ask-chip:hover:not(:disabled) {
+.ask-chip:hover:not([aria-disabled="true"]) {
   border-color: var(--ui-primary);
   color: var(--ui-text-highlighted);
 }
-/* while the place the reader asked about could not be looked up: nothing can be asked until it is, or another is chosen */
-.ask-chip:disabled {
+/* while the place the reader asked about is looked up, or could not be: nothing can be asked until it is, or another is chosen */
+.ask-chip[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }

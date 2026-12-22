@@ -69,8 +69,9 @@ Types of changes:
 - `[All pages]` The catalogue reads (providers, coverage, glossary, version) follow the rule of the
   other reads: no second request at once for a 500 or a 504, or for a 503 or 429 that asks for
   more than 10 seconds (GH-4981)
-- `[Ask the weather]` While the station of a link is looked up, nothing is answered for the place
-  before (GH-4981)
+- `[Ask the weather]` While the station or town of a link is looked up, nothing is answered for the
+  place before, and the questions, worded for it, cannot be picked; a loading line stands where the
+  answer comes (GH-4981)
 - `[Forecast, widget, map, Query]` A read of the values that nothing answered says "Request failed"
   in the page's language, not the browser's "Failed to fetch" (GH-4981)
 - `[Forecast]` A station picked while the one before is still loading ends the requests of the

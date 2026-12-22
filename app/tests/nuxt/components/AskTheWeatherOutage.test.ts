@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { setHeader, setResponseStatus } from 'h3'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtData, clearNuxtState } from '#app'
 import AskTheWeather from '~/components/AskTheWeather.vue'
 import { DEFAULT_PLACE, PLACE_STORAGE_KEY } from '~/composables/usePlace'
@@ -125,7 +125,7 @@ describe('the station of a link (?place=)', () => {
     const chips = wrapper.findAll('[data-testid="questions"] button')
     expect(chips).toHaveLength(5)
     for (const chip of chips) {
-      expect(chip.attributes('disabled')).toBeDefined()
+      expect(chip.attributes('aria-disabled')).toBe('true')
       expect(chip.attributes('aria-pressed')).toBe('false')
     }
     expect(wrapper.find('[data-testid="ask-idle"]').exists()).toBe(false)
@@ -159,7 +159,7 @@ describe('the station of a link (?place=)', () => {
     expect(asked('stations')).toHaveLength(2)
     // the questions can be picked again, and the one of the link is the one shown as asked
     const chips = wrapper.findAll('[data-testid="questions"] button')
-    expect(chips.every(chip => chip.attributes('disabled') === undefined)).toBe(true)
+    expect(chips.every(chip => chip.attributes('aria-disabled') === undefined)).toBe(true)
     expect(wrapper.find('[data-testid="question-season"]').attributes('aria-pressed')).toBe('true')
   })
 
@@ -519,5 +519,65 @@ describe('a link left while its place is looked up', () => {
     held.open()
     await settle()
     expect(placeName(wrapper)).toBe(before)
+  })
+})
+
+// While a link's place is looked up, the questions of the place before are held as after a lookup that failed, and the answer's place says that it is worked out
+describe('the questions while the place of a link is looked up', () => {
+  const chips = (wrapper: Wrapper) => wrapper.findAll('[data-testid="questions"] button')
+  const looking = (wrapper: Wrapper) => wrapper.find('[data-testid="ask-looking"]')
+  const held = (wrapper: Wrapper) => chips(wrapper).filter(chip => chip.attributes('aria-disabled') === 'true')
+
+  it.each<[string, string]>([['a station', '/?place=01975&ask=season'], ['a town', `${TOWN}&ask=season`]])('holds them for %s, none pressed, with the loading line, keeps the focus, and answers the link\'s question', async (_name, link) => {
+    const waiting = gate()
+    answer = () => waiting.closed.then(() => 'ok' as const)
+    const wrapper = await mountAsk(link)
+    const rain = wrapper.find('[data-testid="question-rain"]').element as HTMLElement
+    rain.focus()
+    // nothing flashes for the first moment
+    expect(held(wrapper)).toHaveLength(0)
+    await vi.waitFor(() => expect(looking(wrapper).text()).toBe('Working out the answer …'))
+    expect(held(wrapper)).toHaveLength(5)
+    expect(chips(wrapper).every(chip => chip.attributes('aria-pressed') === 'false')).toBe(true)
+    expect(wrapper.find('[data-testid="ask-idle"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(rain)
+    // a press of a held question does nothing
+    await wrapper.find('[data-testid="question-rain"]').trigger('click')
+    await settle()
+    expect(useRoute().query.ask).toBe('season')
+    waiting.open()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+    expect(looking(wrapper).exists()).toBe(false)
+    expect(held(wrapper)).toHaveLength(0)
+    expect(wrapper.find('[data-testid="question-season"]').attributes('aria-pressed')).toBe('true')
+    expect(document.activeElement).toBe(rain)
+  })
+
+  it('shows neither for a lookup that is answered at once', async () => {
+    const seen: string[] = []
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[data-testid="ask-looking"], [data-testid="questions"] [aria-disabled="true"]'))
+        seen.push('held')
+    })
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true })
+    onTestFinished(() => observer.disconnect())
+    const wrapper = await mountAsk('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+    // past the moment after which a slow lookup is shown: the timer went with the answer
+    await new Promise(resolve => setTimeout(resolve, 400))
+    expect(seen).toEqual([])
+  })
+
+  it('keeps the focus on a question through a lookup that fails', async () => {
+    const waiting = gate()
+    answer = () => waiting.closed.then(() => 'outage' as const)
+    const wrapper = await mountAsk('/?place=01975')
+    const rain = wrapper.find('[data-testid="question-rain"]').element as HTMLElement
+    rain.focus()
+    waiting.open()
+    await vi.waitFor(() => expect(outageText(wrapper).text()).toBe(OUTAGE))
+    expect(held(wrapper)).toHaveLength(5)
+    expect(looking(wrapper).exists()).toBe(false)
+    expect(document.activeElement).toBe(rain)
   })
 })
