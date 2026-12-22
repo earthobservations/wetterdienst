@@ -236,8 +236,11 @@ const requestKey = computed(() => asked.value && askedPeriod.value ? `${[...aske
 /** The years the records in hand were read for: the roll-up is made over them, not over what the fields say now */
 const loadedPeriod = ref<{ from: number, to: number } | null>(null)
 
-/** With `keep`, what is on the screen stays until a whole answer has come to replace it (the reader has not asked) */
-async function load(keep = false) {
+/**
+ * With `keep`, what is on the screen stays where the asking fails or leaves a station unread (the reader has not asked), and, where that is a comparison
+ * (`compared`), until a whole answer has come to replace it
+ */
+async function load(keep = false, compared = false) {
   const ids = asked.value
   const years = askedPeriod.value
   const key = requestKey.value
@@ -260,7 +263,7 @@ async function load(keep = false) {
   }
   try {
     const read = await fetchCompareRecords(compareFetch, [...ids].sort(), years)
-    if (mine !== generation || (keep && (read.notRead.length || hasOutage(read))))
+    if (mine !== generation || (keep && (read.notRead.length || (compared && hasOutage(read)))))
       return
     // an answer that left a station unread, or in which DWD did not deliver every file, is shown as far as it goes and not kept: a later look asks again
     if (!read.notRead.length && !hasOutage(read))
@@ -338,7 +341,7 @@ const context = computed(() => {
 
 const outageNow = computed(() => !!records.value && hasOutage(records.value))
 // a comparison that failed, or left something unread, is asked for again when the connection returns (GH-4866); one on the screen is not taken away for it
-useRetryWhenOnline(() => status.value === 'failed' || (status.value === 'done' && (unread.value.length > 0 || outageNow.value)), () => load(status.value === 'done'))
+useRetryWhenOnline(() => status.value === 'failed' || (status.value === 'done' && (unread.value.length > 0 || outageNow.value)), () => load(status.value === 'done', complete.value))
 const honesty = computed(() => context.value ? honestyLines(context.value) : [])
 const rows = computed(() => context.value ? summaryRows(context.value) : [])
 /** The short line above the table: the years, the period and the height; the rest is behind "Details" */

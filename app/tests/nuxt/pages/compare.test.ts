@@ -509,6 +509,19 @@ describe('a failure', () => {
     expect(byId(wrapper, 'compare-failed').exists()).toBe(false)
   })
 
+  it('takes an answer with an outage on reconnect where no comparison was on the screen (GH-4866)', async () => {
+    failWith = 504
+    respond = query => statisticsAnswer(query.stations!.split(','), { timestamp: query.timestamp!, unread: ['03379'] })
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-partial').exists()).toBe(true))
+    failWith = 0
+    status = 200
+    respond = query => ({ ...statisticsAnswer(query.stations!.split(','), { timestamp: query.timestamp! }) as object, metadata: { warnings: [{ code: 'file-skipped', message: 'DWD did not deliver a file.' }] } })
+    window.dispatchEvent(new Event('online'))
+    await shown(wrapper)
+    expect(byId(wrapper, 'compare-partial').exists()).toBe(false)
+  })
+
   it('tells that the list of stations could not be loaded, with Retry', async () => {
     stationsStatus = 500
     const wrapper = await mountCompare()
