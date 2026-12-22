@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from wetterdienst import Settings
 from wetterdienst.metadata.cache import CacheExpiry
-from wetterdienst.util.network import download_file
+from wetterdienst.util.network import download_file, dropping_unreadable_downloads
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -147,7 +147,8 @@ class OperaRadarSitesGenerator:
         if isinstance(payload.content, Exception):
             # narrows the type; `raise_if_exception` has raised for any failed download
             return []
-        data = json.loads(payload.content.read())
+        with dropping_unreadable_downloads():
+            data = json.loads(payload.content.read())
 
         # Filter empty elements and convert data types.
         integer_values = ["maxrange", "number", "startyear", "status", "wmocode"]

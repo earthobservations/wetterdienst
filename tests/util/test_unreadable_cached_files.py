@@ -55,6 +55,7 @@ from wetterdienst.util.network import (
     drop_unreadable_download,
     dropping_unreadable_downloads,
     list_remote_directory_fsspec,
+    naming_unreadable_download,
 )
 
 if TYPE_CHECKING:
@@ -389,6 +390,19 @@ def test_an_eager_polars_read_of_one_of_several_files_names_that_file(
         for url in urls:
             pl.read_csv(_fetch(url, settings).content, separator=";", infer_schema=False)
     assert [_held(url, tmp_path) for url in urls] == [True, False, True]
+
+
+def test_a_later_step_of_one_body_names_it_where_the_parse_says_so(server: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """A column that is not there fails after `read_csv`; `naming_unreadable_download` says which file it is of."""
+    settings = Settings(cache_dir=tmp_path)
+    urls = [_url(server, "ok-1.csv"), _url(server, "ok-2.csv")]
+    with pytest.raises(pl.exceptions.ColumnNotFoundError), dropping_unreadable_downloads():
+        for number, url in enumerate(urls):
+            with naming_unreadable_download():
+                df = pl.read_csv(_fetch(url, settings).content, separator=";")
+                df.select("a" if number == 0 else "no-such-column")
+    assert [_held(url, tmp_path) for url in urls] == [True, False]
+    assert len(network._unreadable_dropped) == 1  # noqa: SLF001
 
 
 def test_a_polars_function_that_raises_names_none_of_several_files(server: ThreadingHTTPServer, tmp_path: Path) -> None:

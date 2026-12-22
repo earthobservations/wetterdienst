@@ -3327,7 +3327,6 @@ def _get_stations_request(
     from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest  # noqa: PLC0415
     from wetterdienst.provider.dwd.swsmos import DwdSwsmosRequest  # noqa: PLC0415
 
-    # TODO: move this into Request core
     start_date, end_date = None, None
     if timestamp:
         parts = timestamp_parts(timestamp)
@@ -3545,7 +3544,6 @@ def get_values(
     if check is not None:
         check(stations_)
 
-    # TODO: Add stream-based processing here.
     # a `ValueError` from the values -- a provider refusing a request it cannot serve as phrased
     # (`ParameterNotCarriedError`), or a parse failure -- propagates: reporting it is the caller's
     reader = stations_.values()

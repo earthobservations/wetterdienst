@@ -2596,7 +2596,7 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
             super().clear_cache()
             self._metadata.cached_files = [{}]
 
-    def _open(self, path: str, mode: str = "rb", **kwargs) -> object:  # noqa: ANN003, C901
+    def _open(self, path: str, mode: str = "rb", **kwargs) -> object:  # noqa: ANN003, C901, PLR0915
         """Open the cached copy of a file, fetching it first when the cache does not hold one.
 
         fsspec's own `_open` asks the remote filesystem whether the file `exists` before fetching
@@ -4293,8 +4293,9 @@ def _may_be_lazy(read: _Read, error: Exception) -> bool:
     A polars `scan_csv` takes the bytes of a body when it is built and parses them when the plan is collected, which a
     provider does after it has unpacked every file (`dwd/observation`, `dwd/derived`): the file whose bytes were taken
     last is then no more the file that failed. Such a failure (`_collected_later`) in a read that took more than one
-    file names none of them, and the copies stay (a miss, as before). An eager read of one body (`pl.read_csv`, as
-    `chmi` does month by month) names the file it took.
+    file names none of them, and the copies stay (a miss, as before). A read of one body by polars (`pl.read_csv`) names
+    the file it took; what a provider does with its frame after that call is named where the provider parses one body
+    after another (`naming_unreadable_download`).
     """
     return read.bodies > 1 and _collected_later(error)
 
@@ -4394,6 +4395,27 @@ def drop_unreadable_download(error: Exception, *, file: File | None = None) -> N
         copy = file.content.copy if isinstance(file.content, _ServedBody) else None
     if copy is not None:
         _drop_copy(copy, error)
+
+
+@contextlib.contextmanager
+def naming_unreadable_download() -> Generator[None]:
+    """Name the file a failure is of, for the parse of one body that was just taken (GH-4957).
+
+    A reader that takes and parses one file after another wraps each parse in this. A polars failure that comes after
+    the call of polars that read the body (a column that is not there, a time that is none) does not say which of
+    several files it is of (`_may_be_lazy`); here it is the one taken last. The failure goes on as it was. To be used
+    around the parse of one body only, never around a step over the frames of several. Outside a read
+    (`dropping_unreadable_downloads`) nothing happens.
+    """
+    try:
+        yield
+    except Exception as error:
+        drop_unreadable_download(error)
+        read = _READ.get()
+        if read is not None:
+            # the failure is named: the read that goes on to fail with it drops no other copy
+            read.last = None
+        raise
 
 
 def cached_file_time(

@@ -13,11 +13,11 @@ import datetime as dt
 import gzip
 from typing import TYPE_CHECKING
 
+import polars as pl
 import pytest
 
 from tests.nginx_stub import serving
 from tests.provider.value_stubs import stations_result
-from wetterdienst.exceptions import MetaFileFormatError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.provider.chmi.observation import ChmiObservationRequest
@@ -32,8 +32,6 @@ from wetterdienst.util.network import cached_copy_is_held, dropping_unreadable_d
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
-
-    import polars as pl
 
     from tests.nginx_stub import NginxLike
 
@@ -138,10 +136,20 @@ def test_meteofrance_the_first_bucket_that_fails_is_dropped_whatever_arrived_las
 # chmi/observation: one file for each month, read one after the other
 
 
+@pytest.mark.parametrize(
+    "bad",
+    [
+        # cut inside the timestamp of the last row: `read_csv` reads it, the conversion of the column fails
+        b"STATION,ELEMENT,DT,VALUE,FLAG,QUALITY,\n0-X,T,2020-02-01T00:00Z,-2.8,,0.0,\n0-X,T,2020-02-0",
+        # an outage page of several lines without a comma: `read_csv` reads it, the column `DT` is not there
+        b"<html>\n<body>\nService unavailable\n</body>\n</html>\n",
+    ],
+    ids=["cut", "page"],
+)
 def test_chmi_a_file_of_many_months_that_cannot_be_read_is_the_only_one_dropped(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, bad: bytes
 ) -> None:
-    """Three months of an element: the parser fails on the second, and the files of the others are kept."""
+    """Three months of an element: the second fails in the real parser, and the files of the others are kept."""
     station = "0-20000-0-11406"
     good = b"STATION,ELEMENT,DT,VALUE,FLAG,QUALITY,\n0-X,T,2020-01-01T00:00Z,-2.8,,0.0,\n"
     paths = [f"/data/10min/temperature/2020/10m-{station}-T-2020{month:02d}.csv" for month in (1, 2, 3)]
@@ -150,16 +158,7 @@ def test_chmi_a_file_of_many_months_that_cannot_be_read_is_the_only_one_dropped(
         for path in paths:
             server.files.add(path)
             server.contents[path] = good
-        server.contents[paths[1]] = b"<html>Service unavailable</html>"
-        real = chmi_api.parse_chmi_values_subdaily
-
-        def parse(content: bytes, *, element: str) -> pl.DataFrame:
-            if content.startswith(b"<html>"):
-                msg = "no CHMI table"
-                raise MetaFileFormatError(msg)
-            return real(content, element=element)
-
-        monkeypatch.setattr(chmi_api, "parse_chmi_values_subdaily", parse)
+        server.contents[paths[1]] = bad
         settings = Settings(cache_dir=str(tmp_path / "cache"))
         request = ChmiObservationRequest(
             parameters=[("10_minutes", "data", "temperature_air_2m")],
@@ -167,7 +166,7 @@ def test_chmi_a_file_of_many_months_that_cannot_be_read_is_the_only_one_dropped(
             end=dt.datetime(2020, 3, 15, tzinfo=UTC),
             settings=settings,
         )
-        with pytest.raises(MetaFileFormatError):
+        with pytest.raises(pl.exceptions.PolarsError):
             stations_result(request, Resolution.MINUTE_10.value, "data", station).values().all()
         ttl = CacheExpiry.TWELVE_HOURS
         assert [_held(server, path, settings, ttl) for path in paths] == [True, False, False]

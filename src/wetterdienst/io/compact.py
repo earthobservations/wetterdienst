@@ -414,9 +414,9 @@ def _values_tables(
     if chronological:
         for key, group in frame.group_by(["station_id", "resolution", "dataset"], maintain_order=True):
             station, resolution, dataset = (str(part) for part in key)
-            group = group.with_columns(pl.col("value").cast(pl.Float64, strict=False))
+            typed = group.with_columns(pl.col("value").cast(pl.Float64, strict=False))
             tables += _series_tables(
-                group,
+                typed,
                 (station, resolution, dataset),
                 "",
                 units,
@@ -427,9 +427,9 @@ def _values_tables(
         return tables
     for key, group in frame.group_by(["resolution", "dataset"], maintain_order=True):
         resolution, dataset = (str(part) for part in key)
-        group = group.with_columns(pl.col("value").cast(pl.Float64, strict=False))
-        several = group.get_column("parameter").n_unique() > 1
-        for name, part in group.group_by("parameter", maintain_order=True) if several else [((None,), group)]:
+        typed = group.with_columns(pl.col("value").cast(pl.Float64, strict=False))
+        several = typed.get_column("parameter").n_unique() > 1
+        for name, part in typed.group_by("parameter", maintain_order=True) if several else [((None,), typed)]:
             tail = f" parameter={token(str(name[0]))}" if several else ""
             if part.get_column("station_id").n_unique() == 1:
                 station = str(part.get_column("station_id")[0])

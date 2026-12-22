@@ -263,9 +263,10 @@ def _tables(
         in_window &= pl.col("Time") >= first
     if last is not None:
         in_window &= pl.col("Time") <= last
-    for block in _blocks_of(archive):
+    for chunk in _blocks_of(archive):
+        block = chunk
         if not header:
-            header, block, columns = _header(block, wanted)
+            header, block, columns = _header(chunk, wanted)
         frame = pl.read_csv(
             b"\n".join([header, block]),
             separator=";",

@@ -28,7 +28,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# TODO für derived anpassen
+# columns of the files that are no parameters: the end-of-record marker, the version of the structure, and the empty
+# column that the trailing `;` of the soil files makes
 DROPPABLE_PARAMETERS = {
     # EOR
     "eor",

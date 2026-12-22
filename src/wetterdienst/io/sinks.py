@@ -571,7 +571,7 @@ def _write_duckdb(result: ExportMixin, target: str, connspec: ConnectionString, 
     log.info("Writing to DuckDB finished")
 
 
-def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString, if_exists: IfExists) -> None:  # noqa: ARG001, C901
+def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString, if_exists: IfExists) -> None:  # noqa: ARG001, C901, PLR0915
     """Write the frame to InfluxDB, of the version the protocol names."""
     protocol = connspec.protocol
     database = connspec.database
@@ -877,7 +877,7 @@ def _write_cratedb(result: ExportMixin, target: str, connspec: ConnectionString,
     ).render_as_string(hide_password=False)
 
     # Convert timezone-aware datetime fields to naive ones.
-    # FIXME: Omit this as soon as the CrateDB driver is capable of supporting timezone-qualified timestamps.
+    # The CrateDB driver does not write timezone-qualified timestamps, so the instants are written as UTC without one.
     # Cast an Enum or a Categorical column, which a caller may have made of the frame's own, to String so
     # the pandas/SQLAlchemy write gets plain text, not a pandas Categorical (GH-3694).
     df = result.df.with_columns(

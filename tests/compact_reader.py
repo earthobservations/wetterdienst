@@ -101,7 +101,7 @@ def cells(line: str) -> list[str | None]:
             return out
 
 
-def parse(text: str) -> Parsed:  # noqa: C901
+def parse(text: str) -> Parsed:  # noqa: C901, PLR0915
     """Read an answer into its parts, refusing what is not in the format."""
     if not text.endswith("\n"):
         msg = "the text does not end with a newline"
@@ -587,26 +587,24 @@ def _point_of(parsed: Parsed) -> dict[str, float | None]:
 def _station_records(parsed: Parsed) -> list[dict[str, Any]]:
     """Read the table `stations` of an estimate back into the stations of the JSON (a column it lacks is None)."""
     table = _find(parsed, "stations")
-    out = []
-    for record in _records(table):
-        out.append(
-            {
-                "station_id": record["station_id"],
-                "name": record["name"],
-                "latitude": None if record["latitude"] is None else float(record["latitude"]),
-                "longitude": None if record["longitude"] is None else float(record["longitude"]),
-                "elevation": None if record["elevation_m"] is None else float(record["elevation_m"]),
-                "region": record["region"],
-                "wmo_id": record.get("wmo_id"),
-                "wigos_id": record.get("wigos_id"),
-                "icao_id": record.get("icao_id"),
-                "distance": None if record["distance_km"] is None else float(record["distance_km"]),
-                "elevation_difference": (
-                    None if record.get("elevation_difference_m") is None else float(record["elevation_difference_m"])
-                ),
-            }
-        )
-    return out
+    return [
+        {
+            "station_id": record["station_id"],
+            "name": record["name"],
+            "latitude": None if record["latitude"] is None else float(record["latitude"]),
+            "longitude": None if record["longitude"] is None else float(record["longitude"]),
+            "elevation": None if record["elevation_m"] is None else float(record["elevation_m"]),
+            "region": record["region"],
+            "wmo_id": record.get("wmo_id"),
+            "wigos_id": record.get("wigos_id"),
+            "icao_id": record.get("icao_id"),
+            "distance": None if record["distance_km"] is None else float(record["distance_km"]),
+            "elevation_difference": (
+                None if record.get("elevation_difference_m") is None else float(record["elevation_difference_m"])
+            ),
+        }
+        for record in _records(table)
+    ]
 
 
 def estimate(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
@@ -1112,7 +1110,7 @@ def _units_of_series(text: str | None) -> dict[str, str]:
     return units
 
 
-def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Read the answer of `statistics` back into what its JSON holds.
 
     Gives `selection` (`filter` and `count`), `parameters` (the JSON's `request.parameters`), `search` (`options`,
@@ -1480,7 +1478,7 @@ def _outline_of(text: str | None) -> dict[str, Any] | None:
     return {"type": "MultiPolygon", "coordinates": [[ring] for ring in rings]}
 
 
-def storm_cells(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+def storm_cells(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Read the answer of `storm_cells` back into the JSON it stands for, but for what the header words more shortly.
 
     Gives `reference_time` (a datetime or None), `geometry` (`outline`, `centroid` or None), `api_version`,
@@ -1642,7 +1640,7 @@ def _history_value(key: str, text: str | None) -> Any:  # noqa: ANN401
     return text
 
 
-def history(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+def history(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Read the answer of `history` back into what its JSON holds.
 
     Gives `selection` (`filter` and `count`), `parameters` (the JSON's `request.parameters`), `stations` (the rows of
@@ -1666,8 +1664,7 @@ def history(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
         raise FormatError(msg)
     histories: list[dict[str, Any]] = []
     if identities:
-        for row in _records(identities[0]):
-            histories.append({key: row.get(key) for key in _HISTORY_IDENTITY})
+        histories.extend({key: row.get(key) for key in _HISTORY_IDENTITY} for row in _records(identities[0]))
     by_identity = {tuple(h[key] for key in _HISTORY_IDENTITY): h for h in histories}
     if len(by_identity) != len(histories):
         msg = "a history twice"
@@ -1766,7 +1763,7 @@ def _corners(text: str) -> list[list[float]]:
     return [[float(part) for part in words[name].split(",")] for name in _KOSTRA_CORNERS]
 
 
-def kostra(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+def kostra(parsed: Parsed) -> dict[str, Any]:
     """Read the answer of `kostra` back into the JSON it stands for, but for what the header words more shortly.
 
     Gives `request` (the `version` and `edition` of the JSON's `metadata.request`), `cell` (the JSON's, `index_rc` a
@@ -1815,10 +1812,10 @@ def kostra(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
         if tables[0].attributes:
             msg = "an attribute of the table: nothing is lifted"
             raise FormatError(msg)
-        for record in _records(tables[0]):
-            values.append(
-                {key: None if record.get(key) is None else _number(record[key]) for key in _KOSTRA_VALUE_KEYS}
-            )
+        values.extend(
+            {key: None if record.get(key) is None else _number(record[key]) for key in _KOSTRA_VALUE_KEYS}
+            for record in _records(tables[0])
+        )
     return {
         "request": request,
         "cell": cell,
@@ -1977,7 +1974,7 @@ def _alert_tables(parsed: Parsed, kind: str) -> dict[int, Table]:
     return found
 
 
-def alerts(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+def alerts(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Read the answer of `alerts` back into the JSON it stands for, but for what the header words more shortly.
 
     Gives `asked` (`granularity` and `language` as text, `timestamp` as a UTC datetime, `latitude` and `longitude` as

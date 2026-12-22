@@ -31,7 +31,7 @@ from wetterdienst.provider.imgw.fileindex import (
 from wetterdienst.provider.imgw.metadata import _METADATA
 from wetterdienst.util.archive import open_zip
 from wetterdienst.util.geo import convert_dms_string_to_dd
-from wetterdienst.util.network import File, download_file
+from wetterdienst.util.network import File, download_file, naming_unreadable_download
 from wetterdienst.util.polars_util import read_csv_without_header
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download, warn_response
 
@@ -668,12 +668,13 @@ class ImgwMeteorologyValues(TimeseriesValues[DatasetModel]):
         data = []
         file_schema = self._file_schema[parameter_or_dataset.resolution.value][parameter_or_dataset.name]
         for file in files:
-            df = self._parse_file(
-                file=file,
-                station_id=station_id,
-                resolution=parameter_or_dataset.resolution.value,
-                file_schema=file_schema,
-            )
+            with naming_unreadable_download():
+                df = self._parse_file(
+                    file=file,
+                    station_id=station_id,
+                    resolution=parameter_or_dataset.resolution.value,
+                    file_schema=file_schema,
+                )
             if not df.is_empty():
                 # the date IMGW wrote the archive travels with its rows (`_note_files_with_rows`, GH-2567)
                 data.append(df.with_columns(pl.lit(file.last_modified, dtype=pl.Datetime("us", "UTC")).alias(UPDATED)))

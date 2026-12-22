@@ -25,7 +25,7 @@ from wetterdienst.model.quality_flags import (
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.eccc.observation.metadata import EcccObservationMetadata
-from wetterdienst.util.network import download_file
+from wetterdienst.util.network import download_file, naming_unreadable_download
 
 if TYPE_CHECKING:
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
@@ -400,25 +400,26 @@ class EcccObservationValues(TimeseriesValues):
                 file.raise_if_exception()
                 if isinstance(file.content, Exception):
                     return pl.DataFrame()
-                df_page = pl.read_json(
-                    file.content,
-                    schema=pl.Schema(
-                        {
-                            "features": pl.List(
-                                pl.Struct(
-                                    {
-                                        "properties": _properties_schema,
-                                    }
-                                )
-                            ),
-                        }
-                    ),
-                )
-                df_page = df_page.lazy()
-                df_page = df_page.select(
-                    pl.col("features").explode(empty_as_null=True).struct.field("properties")
-                ).unnest("properties")
-                df_page = df_page.rename(str.lower).rename({date_field.lower(): "date"}).collect()
+                with naming_unreadable_download():
+                    df_page = pl.read_json(
+                        file.content,
+                        schema=pl.Schema(
+                            {
+                                "features": pl.List(
+                                    pl.Struct(
+                                        {
+                                            "properties": _properties_schema,
+                                        }
+                                    )
+                                ),
+                            }
+                        ),
+                    )
+                    df_page = df_page.lazy()
+                    df_page = df_page.select(
+                        pl.col("features").explode(empty_as_null=True).struct.field("properties")
+                    ).unnest("properties")
+                    df_page = df_page.rename(str.lower).rename({date_field.lower(): "date"}).collect()
                 pages.append(df_page)
                 if df_page.height < _PAGE_SIZE:
                     break

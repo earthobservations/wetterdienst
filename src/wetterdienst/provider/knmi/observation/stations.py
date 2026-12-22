@@ -32,7 +32,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import polars as pl
 
@@ -54,12 +54,13 @@ from wetterdienst.provider.knmi.observation.edr import (
 from wetterdienst.provider.knmi.observation.grid import advance, floor
 from wetterdienst.provider.knmi.observation.metadata import KnmiObservationMetadata
 from wetterdienst.provider.knmi.observation.parser import public_station_id
-from wetterdienst.util.network import _without_url_secrets, drop_cached_file
+from wetterdienst.util.network import _without_url_secrets, drop_cached_file, drop_unreadable_download
 
 if TYPE_CHECKING:
     from io import BytesIO
 
     from wetterdienst.settings import Settings
+    from wetterdienst.util.network import File
 
 log = logging.getLogger(__name__)
 
@@ -119,11 +120,11 @@ def _station_id(feature: dict) -> str:
     return wmo if isinstance(wmo, str) and wmo else public_station_id(feature["id"])
 
 
-def _last_stamps(file_content: BytesIO, url: str) -> dict[str, dt.datetime]:
+def _last_stamps(file: File, url: str) -> dict[str, dt.datetime]:
     """Read the last stamp with a value of each station of an answer of the API (none for a station without one)."""
     ends: dict[str, dt.datetime] = {}
     try:
-        for coverage in json.load(file_content)["coverages"]:
+        for coverage in json.load(cast("BytesIO", file.content))["coverages"]:
             times = coverage["domain"]["axes"]["t"]["values"]
             held = [
                 index
@@ -134,7 +135,8 @@ def _last_stamps(file_content: BytesIO, url: str) -> dict[str, dt.datetime]:
                 ends[public_station_id(coverage["eumetnet:locationId"])] = dt.datetime.strptime(
                     times[held[-1]], _STAMP_FORMAT
                 ).replace(tzinfo=dt.UTC)
-    except (ValueError, KeyError, TypeError, IndexError):
+    except (ValueError, KeyError, TypeError, IndexError) as error:
+        drop_unreadable_download(error, file=file)
         log.warning(f"KNMI's EDR API answered {_without_url_secrets(url)} with something that is no CoverageJSON")
     return ends
 
@@ -161,7 +163,7 @@ def _last_data(settings: Settings, wsis: list[str], now: dt.datetime) -> dict[st
         file = fetch(url, settings, _ENDS_EXPIRY)
         raise_if_unanswered(file)
         if not isinstance(file.content, Exception):
-            months.update(_last_stamps(file.content, url))
+            months.update(_last_stamps(file, url))
     daily = _parameters("daily")
     ended = to_stamp(floor(now, Resolution.DAILY), Resolution.DAILY)
     ends = dict(months)
@@ -177,7 +179,7 @@ def _last_data(settings: Settings, wsis: list[str], now: dt.datetime) -> dict[st
         file = fetch(url, settings, _ENDS_EXPIRY)
         raise_if_unanswered(file)
         if not isinstance(file.content, Exception):
-            ends[station] = max(month, _last_stamps(file.content, url).get(station, month))
+            ends[station] = max(month, _last_stamps(file, url).get(station, month))
     return ends
 
 

@@ -486,8 +486,9 @@ class ParameterRows:
             if key in seen:
                 continue
             seen.add(key)
-            for phrase, hint in self._request._narrowed_by(parameter.dataset):  # noqa: SLF001
-                if match := _PERIODS_PHRASE.fullmatch(phrase):
+            for narrowed, hint in self._request._narrowed_by(parameter.dataset):  # noqa: SLF001
+                phrase = narrowed
+                if match := _PERIODS_PHRASE.fullmatch(narrowed):
                     periods.update(Period(name) for name in match.group(1).split(", "))
                     phrase = "the periods asked for"
                 phrases[phrase] = None

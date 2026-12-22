@@ -79,13 +79,19 @@ Types of changes:
   with a 200, a file that is not what its name says) is dropped from it when the read fails on it,
   so the next request asks the provider again, and no longer fails the same way for the 12 hours or
   the week the file is kept for. Only the file the reader was taking when it failed is dropped,
-  never a good file read beside it, whichever order the files were fetched in (a polars plan built from
-  several files and collected after them, as `dwd/observation` does, names none and drops none); a file that fails again right after it was
-  fetched anew is kept for five minutes. Covered: the stations and the
-  values of every provider, the station history, `dwd/alerts`, `dwd/storm_cells`, the NOAA hourly
-  inventory, `smhi/observation`, and a body refused for being compressed against its name. Not
-  covered: `dwd/radar`, the KML runs of `dwd/mosmix` and `dwd/dmo`, and the few readers that skip
-  a file they cannot parse, which the docs name (GH-4957)
+  never a good file read beside it, whichever order the files were fetched in (where a polars
+  failure does not say which of several files it is of, as in `dwd/observation`, none is dropped);
+  a file that fails again right after it was fetched anew is kept for five minutes. Covered: the
+  stations and the values of every provider, the station history, `dwd/alerts`, `dwd/storm_cells`,
+  the NOAA hourly inventory, `smhi/observation`, and a body refused for being compressed against
+  its name. Not covered: `dwd/radar`, the KML runs of `dwd/mosmix` and `dwd/dmo`, and the few
+  readers that skip a file they cannot parse, which the docs name (GH-4957)
+- `dwd/observation`: a request for several datasets reads each one the periods it reads asked alone.
+  For a window wholly after the local midnight of today (`now` alone), a dataset without a `now`
+  release (`daily/climate_summary`) in a request with 10-minute data listed no stations and read
+  nothing, so a station asked for by id was unknown; it now falls back to its newest release, as
+  it does asked alone, and the `periods` of the response metadata name what was read. Periods named
+  in `periods=` are not widened (GH-4976)
 - A REST request whose client has left (a closed connection, or the app's proxy that aborts its
   request) no longer keeps its place under `WD_RESTAPI_MAX_CONCURRENT` and its rows of the budget
   until its work is done: the server hears the client leave while the request reads, waits or is

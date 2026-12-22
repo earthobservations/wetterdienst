@@ -1,3 +1,5 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
 """A caller's script, type-checked by `tests/test_typed_surface.py`.
 
 It is never run. It uses the public API the way the README and the documented examples do and states

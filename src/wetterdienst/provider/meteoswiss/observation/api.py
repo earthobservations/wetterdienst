@@ -19,7 +19,7 @@ from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.station_ids import wmo_id_of_wigos_expr
 from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.meteoswiss.observation.metadata import MeteoswissObservationMetadata
-from wetterdienst.util.network import download_file, fetchable_link
+from wetterdienst.util.network import download_file, fetchable_link, naming_unreadable_download
 
 if TYPE_CHECKING:
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
@@ -132,16 +132,19 @@ class MeteoswissObservationValues(TimeseriesValues):
             csv_file.raise_if_exception()
             if isinstance(csv_file.content, Exception):
                 continue
-            file_df = pl.read_csv(
-                csv_file.content,
-                separator=";",
-                encoding="windows-1252",
-                # strings throughout, whatever the file populates: the set of populated columns
-                # differs between decade-chunked historical files, and an all-null column would
-                # otherwise be inferred as Boolean in one file and Float64 in another, which
-                # breaks the concat below. The columns are named by the file's own header.
-                infer_schema=False,
-            )
+            with naming_unreadable_download():
+                file_df = pl.read_csv(
+                    csv_file.content,
+                    separator=";",
+                    encoding="windows-1252",
+                    # strings throughout, whatever the file populates: the set of populated columns
+                    # differs between decade-chunked historical files, and an all-null column would
+                    # otherwise be inferred as Boolean in one file and Float64 in another, which
+                    # breaks the concat below. The columns are named by the file's own header.
+                    infer_schema=False,
+                )
+                # a body that is no data file (an outage page) has no column of this name, and fails here, by itself
+                file_df.get_column("reference_timestamp")
             # when MeteoSwiss last wrote the file travels with its rows (`_note_files_with_rows`, GH-2567)
             dfs.append(
                 file_df.with_columns(pl.lit(csv_file.last_modified, dtype=pl.Datetime("us", "UTC")).alias(UPDATED))

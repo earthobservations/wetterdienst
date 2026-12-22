@@ -120,7 +120,6 @@ def _as_utc(timestamp: dt.datetime) -> dt.datetime:
     return timestamp.replace(tzinfo=utc) if timestamp.tzinfo is None else timestamp.astimezone(utc)
 
 
-# TODO: add core class information
 class DwdRadarValues:  # noqa: PLW1641
     """API for DWD radar data requests.
 
@@ -166,7 +165,7 @@ class DwdRadarValues:  # noqa: PLW1641
         refuse_renamed_arguments(cls.__name__, kwargs)
         return super().__new__(cls)
 
-    def __init__(  # noqa: C901
+    def __init__(  # noqa: C901, PLR0915
         self,
         *,
         parameter: str | DwdRadarParameter,
@@ -424,7 +423,7 @@ class DwdRadarValues:  # noqa: PLW1641
             if self.end is None:
                 self.end = self.start + dt.timedelta(minutes=5) - dt.timedelta(seconds=1)
 
-    def query(self) -> Iterator[RadarResult]:  # noqa: C901
+    def query(self) -> Iterator[RadarResult]:  # noqa: C901, PLR0915
         """Query radar data from the DWD server."""
         log.info(f"acquiring radar data for {self!s}")
         # Find latest file.
@@ -499,7 +498,6 @@ class DwdRadarValues:  # noqa: PLW1641
             file_index = pl.concat(results)
 
             if file_index.is_empty():
-                # TODO: Extend this log message.
                 log.warning(f"No radar file found for {self.parameter}, {self.site}, {self.format}")
                 return
 
