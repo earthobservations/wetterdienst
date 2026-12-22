@@ -102,6 +102,8 @@ const { busy: retryBusy, retry: retryLookup } = useRetry(async () => {
 // a Retry that a later action has overtaken is under way, but it is not what the notice shows
 const retrying = computed(() => retryBusy.value && retryTicket.value === currentTicket.value)
 const shownOutage = computed(() => outage.value ?? (retrying.value ? lastFailed.value : null))
+// the place the reader asked about is not known, so nothing is answered, and no question is offered that would get no answer: the questions are named for the place before, which is not it
+const answersHeld = computed(() => !!shownOutage.value?.holdsAnswer)
 const outageNotice = useTemplateRef<HTMLElement>('outageNotice')
 
 // What puts a place on the page is one action at a time (GH-4618): a link, a choice in the search or the list, the page's start at the default
@@ -480,7 +482,8 @@ const stationLine = computed(() => {
         <button
           type="button"
           class="ask-chip"
-          :aria-pressed="entry.id === question"
+          :aria-pressed="!answersHeld && entry.id === question"
+          :disabled="answersHeld"
           :data-testid="`question-${entry.id}`"
           @click="toggle(entry.id)"
         >
@@ -493,8 +496,8 @@ const stationLine = computed(() => {
     <div ref="answer" class="ask-answer">
       <!-- while the stored position is checked against the browser's permission (GH-4014), nothing is asked about the station it made -->
       <!-- a town that could not be given a station is no reason to answer for the place before: nothing is said of it until the reader picks -->
-      <AnswerPanel v-if="question && !checking && !townPending && !townProblem && !shownOutage?.holdsAnswer" :question="question" :choices="choices[question]!" :explicit="explicit" @update:choice="setChoice" @effective="settled = $event" />
-      <p v-else-if="!question" class="ask-idle" data-testid="ask-idle">
+      <AnswerPanel v-if="question && !checking && !townPending && !townProblem && !answersHeld" :question="question" :choices="choices[question]!" :explicit="explicit" @update:choice="setChoice" @effective="settled = $event" />
+      <p v-else-if="!question && !answersHeld" class="ask-idle" data-testid="ask-idle">
         <UIcon name="i-ph-cursor-click" class="size-5 shrink-0" aria-hidden="true" />
         {{ t('ask.idle') }}
       </p>
@@ -554,9 +557,14 @@ const stationLine = computed(() => {
   color: var(--ui-text-toned);
   transition: border-color 150ms, background-color 150ms, color 150ms;
 }
-.ask-chip:hover {
+.ask-chip:hover:not(:disabled) {
   border-color: var(--ui-primary);
   color: var(--ui-text-highlighted);
+}
+/* while the place the reader asked about could not be looked up: nothing can be asked until it is, or another is chosen */
+.ask-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .ask-chip[aria-pressed="true"] {
   border-color: var(--ui-primary);

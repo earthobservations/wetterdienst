@@ -121,6 +121,14 @@ describe('the station of a link (?place=)', () => {
     // the place is not known, so the place before is not answered for: no answer is shown (as the station of the link is looked up, the panel of the place before is asked its values, which is not new)
     expect(wrapper.find('[data-testid="answer"]').exists()).toBe(false)
     expect(placeName(wrapper)).toContain('Kiel-Holtenau')
+    // nor are the questions, which are worded for the place before, offered: none can be picked, and none is shown as asked
+    const chips = wrapper.findAll('[data-testid="questions"] button')
+    expect(chips).toHaveLength(5)
+    for (const chip of chips) {
+      expect(chip.attributes('disabled')).toBeDefined()
+      expect(chip.attributes('aria-pressed')).toBe('false')
+    }
+    expect(wrapper.find('[data-testid="ask-idle"]').exists()).toBe(false)
   })
 
   it('keeps "not found" for a list that came back empty and for a 404, with no Retry', async () => {
@@ -149,6 +157,10 @@ describe('the station of a link (?place=)', () => {
     await vi.waitFor(() => expect(wrapper.find('[data-testid="answer-verdict"]').exists()).toBe(true))
     expect(asked('values').at(-1)!.query.get('stations')).toBe('01975')
     expect(asked('stations')).toHaveLength(2)
+    // the questions can be picked again, and the one of the link is the one shown as asked
+    const chips = wrapper.findAll('[data-testid="questions"] button')
+    expect(chips.every(chip => chip.attributes('disabled') === undefined)).toBe(true)
+    expect(wrapper.find('[data-testid="question-season"]').attributes('aria-pressed')).toBe('true')
   })
 
   it('keeps the notice, and its button the focus, after a Retry that fails too, and says it again as a new alert', async () => {
