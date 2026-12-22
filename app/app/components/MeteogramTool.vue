@@ -173,8 +173,11 @@ useRetryWhenOnline(() => nearState.value === 'failed', async () => {
   // the link's station lookup, asked again meanwhile, waits for this one where it has to fall back to the closest
   placeLookup = loadNear()
   await placeLookup
-  if (nearState.value === 'ready' && !route.query.station && !selectedStation.value)
-    selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
+  // a station of the link whose lookup is under way, or failed, is `restoreFromUrl`'s; one that was answered "not found" while there was no list to fall back to is fallen back from now
+  if (nearState.value !== 'ready' || selectedStation.value || isRestoringFromUrl.value || stationOutage.value)
+    return
+  stationMissing.value = typeof route.query.station === 'string' ? route.query.station : ''
+  selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
 })
 
 // the search opened, or the map shown (by the reader, or remembered from the last visit)

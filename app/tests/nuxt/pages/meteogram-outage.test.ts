@@ -23,12 +23,12 @@ describe('the forecast page, a link\'s station that could not be looked up', () 
   let wrapper: VueWrapper | undefined
   const endpoints: Array<() => void> = []
   /** Each request of the station by id: `up` where it is answered, and the gate that holds it */
-  const lookup = { up: false, asked: 0, gate: null as Promise<void> | null, empty: false }
+  const lookup = { up: false, asked: 0, gate: null as Promise<void> | null, empty: false, nearDown: false }
   /** The requests of the values, which are made with `fetch` */
   let valuesAsked: string[] = []
 
   beforeEach(() => {
-    Object.assign(lookup, { up: false, asked: 0, gate: null, empty: false })
+    Object.assign(lookup, { up: false, asked: 0, gate: null, empty: false, nearDown: false })
     valuesAsked = []
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       if (isForecast(String(input)))
@@ -37,8 +37,14 @@ describe('the forecast page, a link\'s station that could not be looked up', () 
     })
     endpoints.push(registerEndpoint('/api/stations', async (event) => {
       const query = getQuery(event)
-      if (query.latitude)
+      if (query.latitude) {
+        if (lookup.nearDown) {
+          setHeader(event, 'retry-after', 30)
+          setResponseStatus(event, 503)
+          return { detail: 'The server is busy.' }
+        }
         return { stations: [STATIONS.M0814, STATIONS.M0818] }
+      }
       // only the lookup of the link's station is the test's: the other lists (the snow's) are not
       if (!query.stations || query.network !== 'mosmix')
         return { stations: [] }
@@ -106,6 +112,18 @@ describe('the forecast page, a link\'s station that could not be looked up', () 
     expect(wrapper!.find('[data-testid="place-station-missing"]').exists()).toBe(false)
     expect(useRoute().query).toMatchObject({ station: 'M0818', lat: '47.7610', lon: '11.5596', placeName: 'Bad Tölz' })
     expect(valuesAsked).toEqual([])
+  })
+
+  it('falls back to the closest station once the connection returns, where the link\'s station was not found and the stations near the place could not be asked (GH-4866)', async () => {
+    Object.assign(lookup, { empty: true, nearDown: true })
+    await mount(`/meteogram?station=BAD&${LINK}`)
+    await vi.waitFor(() => expect(vm().nearState).toBe('failed'))
+    await settle()
+    expect(vm().selectedStation).toBeNull()
+    lookup.nearDown = false
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(vm().selectedStation?.station_id).toBe('M0814'))
+    expect(vm().stationMissing).toBe('BAD')
   })
 
   it('keeps its ways for a station that is not there: the list is empty, no notice and no Retry', async () => {
