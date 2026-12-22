@@ -625,6 +625,15 @@ def fetchable_link(link: str, base: str) -> str:
     return link if scheme == parts.scheme else urlunsplit(parts._replace(scheme=scheme))
 
 
+class RemoteFileNotFoundError(FileNotFoundError):
+    """The provider answered 404 for a url: the file or the directory is not there, whatever the files held are.
+
+    A `FileNotFoundError` as before, for every caller that catches it. Told apart from the `FileNotFoundError` a reader
+    raises for a member that is not in an archive, which says its body is no good, so that a 404 of a listing does not
+    count against the file read before it (`_NOT_THE_FILES`, GH-4957).
+    """
+
+
 class RedirectRefusedError(ClientError):
     """A redirect that was not followed, as it left the hosts of the request's provider or stepped down to http."""
 
@@ -1424,7 +1433,7 @@ class HTTPFileSystem(_HTTPFileSystem):
         (`_note_refusal`), for `download_file` to store on the `File` (`File.refusal`).
         """
         if response.status == HTTPStatus.NOT_FOUND:
-            raise FileNotFoundError(url)
+            raise RemoteFileNotFoundError(url)
         _raise_for_status(response)
 
     async def _cat_file(self, url: str, start: int | None = None, end: int | None = None, **kwargs) -> bytes:  # noqa: ANN003
@@ -4240,6 +4249,7 @@ _NOT_THE_FILES = (
     DownloadError,
     StationListingIncompleteError,
     MetaFileNotFoundError,
+    RemoteFileNotFoundError,
     ClientError,
     PermissionError,
     ConnectionError,
@@ -4259,15 +4269,28 @@ def _is_failure_of_the_files(error: Exception) -> bool:
     return not (isinstance(error, OSError) and error.errno is not None)
 
 
+def _passed_through_polars(error: BaseException) -> bool:
+    """Tell whether polars ran in the frames the error came up through, or the error is one of polars."""
+    if any(cls.__module__.partition(".")[0] == "polars" for cls in type(error).__mro__):
+        return True
+    trace = error.__traceback__
+    while trace is not None:
+        if str(trace.tb_frame.f_globals.get("__name__", "")).partition(".")[0] == "polars":
+            return True
+        trace = trace.tb_next
+    return False
+
+
 def _may_be_lazy(read: _Read, error: Exception) -> bool:
     """Tell whether a failure of a read of several files may be the evaluation of a plan that was built earlier.
 
     A polars `scan_csv` takes the bytes of a body when it is built and parses them when the plan is collected, which a
     provider does after it has unpacked every file (`dwd/observation`, `dwd/derived`): the file whose bytes were taken
-    last is then no more the file that failed. A failure of polars in a read that took more than one file names none of
-    them, and the copies stay (a miss, as before); one file is named whatever failed.
+    last is then no more the file that failed. A failure that came up through polars in a read that took more than one
+    file (its own error, or the error of a function it called, `map_batches`) names none of them, and the copies stay (a
+    miss, as before); one file is named whatever failed.
     """
-    return read.bodies > 1 and any(cls.__module__.partition(".")[0] == "polars" for cls in type(error).__mro__)
+    return read.bodies > 1 and _passed_through_polars(error)
 
 
 @contextlib.contextmanager
@@ -4282,12 +4305,12 @@ def dropping_unreadable_downloads() -> Generator[None]:
 
     The file dropped is the one whose bytes the reader took last (`_ServedBody`), and no other: a good copy is never
     dropped because another file failed, however many files the read took, in whatever order they were fetched. Where
-    that cannot be told (`_may_be_lazy`) none is dropped. A
-    failure that is not the file's (`_NOT_THE_FILES`) drops nothing: the request was wrong, or the network or the
-    machine was. Each copy is dropped at most once in `_UNREADABLE_COOLDOWN_SECONDS`: a reader with a bug that fails on
-    a good file would otherwise have every request fetch it from the provider again. Within that time the copy stays
-    and fails at no cost, afterwards it is fetched once more. A read that goes on inside one that is going on is part
-    of it.
+    that cannot be told (`_may_be_lazy`) none is dropped. A failure that is not the file's (`_NOT_THE_FILES`) drops
+    nothing: the request was wrong, or the network or the machine was. Each copy is dropped at most once in
+    `_UNREADABLE_COOLDOWN_SECONDS`: a reader with a bug that fails on a good file would otherwise have every request
+    fetch it from the provider again. Within that time the copy stays and fails at no cost, afterwards it is fetched
+    once more. A read that goes on inside one that is going on is part of it.
+
     Never raises anything of its own: the failure that ends the read is the one that goes on, and a copy that cannot be
     dropped (a volume that is read-only) stays, as it would have.
     """
@@ -4357,8 +4380,10 @@ def drop_unreadable_download(error: Exception, *, file: File | None = None) -> N
     download) and where no read is going on.
     """
     if file is None:
+        # a reader that catches what it met names the file by what it took last, and a failure of the machine is no
+        # failure of the file
         read = _READ.get()
-        copy = read.last if read is not None else None
+        copy = read.last if read is not None and _is_failure_of_the_files(error) else None
     else:
         copy = file.content.copy if isinstance(file.content, _ServedBody) else None
     if copy is not None:

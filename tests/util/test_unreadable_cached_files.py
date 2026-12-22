@@ -48,11 +48,13 @@ from wetterdienst.util.network import (
     DownloadRefusedError,
     File,
     NetworkFilesystemManager,
+    RemoteFileNotFoundError,
     cached_copy_is_held,
     download_file,
     download_files,
     drop_unreadable_download,
     dropping_unreadable_downloads,
+    list_remote_directory_fsspec,
 )
 
 if TYPE_CHECKING:
@@ -75,6 +77,9 @@ class _Source(BaseHTTPRequestHandler):
         broken = self.path in self.server.broken  # ty: ignore[unresolved-attribute]
         if self.path.startswith("/unannounced"):
             body = gzip.compress(GOOD)
+        elif self.path.startswith("/missing"):
+            self.send_error(404)
+            return
         elif self.path.startswith("/ragged"):
             body = b"a;b\n1;2;3;4\n5;6\n"
         elif self.path.startswith("/cut"):
@@ -371,6 +376,45 @@ def test_a_failure_that_is_not_polars_names_the_last_of_several_files(
             _fetch(url, settings).content.read()  # ty: ignore[unresolved-attribute]
         raise gzip.BadGzipFile
     assert [_held(url, tmp_path) for url in urls] == [True, True, False]
+
+
+def test_a_polars_function_that_raises_names_none_of_several_files(server: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """The error of a function that a plan calls (`map_batches`) is no polars class, but came up through polars."""
+    settings = Settings(cache_dir=tmp_path)
+    urls = [_url(server, "ok-1.csv"), _url(server, "ok-2.csv")]
+
+    def fail(frame: pl.DataFrame) -> pl.DataFrame:
+        raise ValueError(str(frame.height))
+
+    with pytest.raises(ValueError, match="4"), dropping_unreadable_downloads():
+        plans = [pl.scan_csv(_fetch(url, settings).content, separator=";", infer_schema=False) for url in urls]
+        pl.concat(plans).map_batches(fail).collect()
+    assert all(_held(url, tmp_path) for url in urls)
+
+
+def test_a_404_of_a_listing_is_no_failure_of_the_file_read_before_it(
+    server: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """A directory that is not there raises a `FileNotFoundError` too, which is no member missing from an archive."""
+    settings = Settings(cache_dir=tmp_path)
+    url = _url(server, "ok.csv")
+    with pytest.raises(FileNotFoundError) as raised, dropping_unreadable_downloads():
+        _table(_fetch(url, settings))
+        list_remote_directory_fsspec(_url(server, "missing/"), settings, CacheExpiry.FIVE_MINUTES)
+    assert isinstance(raised.value, RemoteFileNotFoundError)
+    assert _held(url, tmp_path)
+
+
+def test_a_reader_that_catches_a_failure_of_the_machine_drops_nothing(
+    server: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """`drop_unreadable_download` asks what `dropping_unreadable_downloads` asks of a failure, when no file is named."""
+    settings = Settings(cache_dir=tmp_path)
+    url = _url(server, "ok.csv")
+    with dropping_unreadable_downloads():
+        _fetch(url, settings).content.read()  # ty: ignore[unresolved-attribute]
+        drop_unreadable_download(MemoryError())
+    assert _held(url, tmp_path)
 
 
 def test_a_read_of_many_files_fetches_one_again(server: ThreadingHTTPServer, tmp_path: Path) -> None:
