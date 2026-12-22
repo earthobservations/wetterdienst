@@ -378,6 +378,19 @@ def test_a_failure_that_is_not_polars_names_the_last_of_several_files(
     assert [_held(url, tmp_path) for url in urls] == [True, True, False]
 
 
+def test_an_eager_polars_read_of_one_of_several_files_names_that_file(
+    server: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """`pl.read_csv(body)` takes the bytes and fails in one call, as `chmi` reads its months: the last taken failed."""
+    settings = Settings(cache_dir=tmp_path)
+    urls = [_url(server, "ok-1.csv"), _url(server, "ragged-2.csv"), _url(server, "ok-3.csv")]
+    _fetch(urls[2], settings)  # warm: the read stops at the file that fails, and the one after it stays
+    with pytest.raises(pl.exceptions.PolarsError), dropping_unreadable_downloads():
+        for url in urls:
+            pl.read_csv(_fetch(url, settings).content, separator=";", infer_schema=False)
+    assert [_held(url, tmp_path) for url in urls] == [True, False, True]
+
+
 def test_a_polars_function_that_raises_names_none_of_several_files(server: ThreadingHTTPServer, tmp_path: Path) -> None:
     """The error of a function that a plan calls (`map_batches`) is no polars class, but came up through polars."""
     settings = Settings(cache_dir=tmp_path)

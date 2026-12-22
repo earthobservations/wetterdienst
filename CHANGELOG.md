@@ -79,9 +79,8 @@ Types of changes:
   with a 200, a file that is not what its name says) is dropped from it when the read fails on it,
   so the next request asks the provider again, and no longer fails the same way for the 12 hours or
   the week the file is kept for. Only the file the reader was taking when it failed is dropped,
-  never a good file read beside it, whichever order the files were fetched in (a polars failure of
-  a read of several files, which may be a plan collected after they were all unpacked, as for
-  `dwd/observation`, names none and drops none); a file that fails again right after it was
+  never a good file read beside it, whichever order the files were fetched in (a polars plan built from
+  several files and collected after them, as `dwd/observation` does, names none and drops none); a file that fails again right after it was
   fetched anew is kept for five minutes. Covered: the stations and the
   values of every provider, the station history, `dwd/alerts`, `dwd/storm_cells`, the NOAA hourly
   inventory, `smhi/observation`, and a body refused for being compressed against its name. Not

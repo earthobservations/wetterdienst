@@ -4269,16 +4269,22 @@ def _is_failure_of_the_files(error: Exception) -> bool:
     return not (isinstance(error, OSError) and error.errno is not None)
 
 
-def _passed_through_polars(error: BaseException) -> bool:
-    """Tell whether polars ran in the frames the error came up through, or the error is one of polars."""
-    if any(cls.__module__.partition(".")[0] == "polars" for cls in type(error).__mro__):
-        return True
+def _collected_later(error: BaseException) -> bool:
+    """Tell whether the error came up through polars without a read of polars' own (`polars.io`) in its frames.
+
+    `pl.read_csv(body)` takes the bytes of the body and parses them in one call, and its frames say so (`polars.io`):
+    the file taken last is the one that failed. A plan that `pl.scan_csv(body)` built earlier and that is collected now
+    (or a function that plan calls, `map_batches`) has no such frame: the bytes were taken when it was built.
+    """
+    frames = []
     trace = error.__traceback__
     while trace is not None:
-        if str(trace.tb_frame.f_globals.get("__name__", "")).partition(".")[0] == "polars":
-            return True
+        frames.append(str(trace.tb_frame.f_globals.get("__name__", "")))
         trace = trace.tb_next
-    return False
+    polars = any(name.partition(".")[0] == "polars" for name in frames) or any(
+        cls.__module__.partition(".")[0] == "polars" for cls in type(error).__mro__
+    )
+    return polars and not any(name.startswith("polars.io") for name in frames)
 
 
 def _may_be_lazy(read: _Read, error: Exception) -> bool:
@@ -4286,11 +4292,11 @@ def _may_be_lazy(read: _Read, error: Exception) -> bool:
 
     A polars `scan_csv` takes the bytes of a body when it is built and parses them when the plan is collected, which a
     provider does after it has unpacked every file (`dwd/observation`, `dwd/derived`): the file whose bytes were taken
-    last is then no more the file that failed. A failure that came up through polars in a read that took more than one
-    file (its own error, or the error of a function it called, `map_batches`) names none of them, and the copies stay (a
-    miss, as before); one file is named whatever failed.
+    last is then no more the file that failed. Such a failure (`_collected_later`) in a read that took more than one
+    file names none of them, and the copies stay (a miss, as before). An eager read of one body (`pl.read_csv`, as
+    `chmi` does month by month) names the file it took.
     """
-    return read.bodies > 1 and _passed_through_polars(error)
+    return read.bodies > 1 and _collected_later(error)
 
 
 @contextlib.contextmanager
