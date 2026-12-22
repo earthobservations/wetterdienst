@@ -6,7 +6,9 @@ A request for a parameter at a station that has none of it is answered with a he
 source holds (Los Angeles has no `TX` in MOSMIX, Paris no `tx24` in the synop reports) and reads exactly like a
 request that failed. `ParameterRows` watches the walk of `TimeseriesValues.query` and, when it is over, says so by a
 `parameter-without-rows` warning that names the parameter and the stations, so that a caller knows that the request
-did not fail and that what it asked for is not in the source at the moment.
+did not fail and that what it asked for is not in the source at the moment. A monthly or annual parameter whose window
+lies inside one month or year is told otherwise (`_period_without_a_stamp`, GH-4910): the answer is empty whatever the
+source holds, as such a value is dated at the first moment of its period, and the message names the period to ask.
 
 When it fires, for each parameter of the request:
 
@@ -136,6 +138,39 @@ def _window(start: dt.datetime | None, end: dt.datetime | None) -> str:
             return f" on {start:%Y-%m-%d}"
         return f" from {start:%Y-%m-%d} to {end:%Y-%m-%d}"
     return f" from {start:%Y-%m-%d %H:%M} to {end:%Y-%m-%d %H:%M} UTC"
+
+
+#: what a month and a year are called and how a window of one is written (`2023-06`, `2023`), by resolution: a value of
+#: either is dated on the first moment of its period, whichever provider it comes from (`tests/provider/timestamps.py`)
+_PERIODS = {"monthly": ("a monthly", "month", "%Y-%m"), "annual": ("an annual", "year", "%Y")}
+
+
+def _period_without_a_stamp(
+    resolution: str, start: dt.datetime | None, end: dt.datetime | None
+) -> tuple[str, str, str, bool] | None:
+    """Name the month or year a window lies in, if it holds no moment a value of the resolution is dated at (GH-4910).
+
+    A monthly or annual value is dated at the first moment of its period (00:00 UTC on its first day), and the core
+    keeps it only if that moment is in the window. A window that touches two periods holds the first moment of the later
+    one, so one that holds none lies inside one period, and that period, asked for as the `timestamp`, is the window
+    that can return its value. Gives the value as the message names it (`a monthly`), what the period is called
+    (`month`), how it is written as a window (`2023-06`) and whether the period is still running (the source may not
+    hold its value yet), or None for another resolution, a window that holds the moment, a request without a window and
+    a period that has not begun (the source cannot hold a value of it).
+    """
+    period = _PERIODS.get(resolution)
+    if period is None or start is None or end is None:
+        return None
+    start, end = start.astimezone(dt.UTC), end.astimezone(dt.UTC)
+    first = dt.datetime(start.year, start.month if resolution == "monthly" else 1, 1, tzinfo=dt.UTC)
+    now = dt.datetime.now(dt.UTC)
+    if first >= start or first > now:
+        return None
+    year, month = (start.year, start.month + 1) if resolution == "monthly" else (start.year + 1, 1)
+    following = dt.datetime(year + (month - 1) // 12, (month - 1) % 12 + 1, 1, tzinfo=dt.UTC)
+    if following <= end:
+        return None
+    return period[0], period[1], f"{first:{period[2]}}", following > now
 
 
 def _end_text(end: dt.datetime) -> str:
@@ -670,20 +705,34 @@ class ParameterRows:
         ]
 
     def _tell(self, parameter: str, subject: str, stations: list[str], dataset: DatasetModel) -> None:
-        """Say that the source has no values for `subject` at `stations`, in the window and as the request narrows."""
+        """Say that the source has no values for `subject` at `stations`, in the window and as the request narrows.
+
+        Where the window holds no moment a monthly or annual value is dated at, it says that and names the window to
+        ask instead of blaming the source: the answer is empty whatever the source holds (GH-4910).
+        """
         listed = stations[:MAX_STATIONS_LISTED]
         where = self._where(stations)
+        window = _window(self._start, self._end)
         narrowed = self._request._narrowed_by(dataset)  # noqa: SLF001
         narrow = f" in {' and in '.join(phrase for phrase, _ in narrowed)}" if narrowed else ""
         hints = [hint for _, hint in narrowed if hint]
-        advice = f"{' or '.join(hints).capitalize()}." if hints else "Leave it out, or try another station or window."
-        warn_response(
-            log,
-            PARAMETER_WITHOUT_ROWS,
-            f"The source has no values for {subject} at {where}{_window(self._start, self._end)}{narrow}. {advice}",
-            parameter=parameter,
-            stations=listed,
-        )
+        if (period := _period_without_a_stamp(dataset.resolution.name, self._start, self._end)) is not None:
+            value, what, asked, running = period
+            advice = f"Ask for the {what} `{asked}`."
+            if running:
+                advice += f" The {what} is not over, so the source may not hold its value yet."
+            if hints:
+                advice += f" {' or '.join(hints).capitalize()}."
+            message = (
+                f"No value of {subject} at {where}{window}{narrow}: {value} value is dated 00:00 UTC on the first day "
+                f"of its {what}, and the window does not hold that moment. {advice}"
+            )
+        else:
+            advice = (
+                f"{' or '.join(hints).capitalize()}." if hints else "Leave it out, or try another station or window."
+            )
+            message = f"The source has no values for {subject} at {where}{window}{narrow}. {advice}"
+        warn_response(log, PARAMETER_WITHOUT_ROWS, message, parameter=parameter, stations=listed)
 
 
 #: what a window of a resolution is called in the warning of an estimate, by the resolution of the parameter

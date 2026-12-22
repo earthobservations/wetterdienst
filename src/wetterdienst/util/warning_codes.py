@@ -202,12 +202,17 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "parameter-without-rows",
         "parameters",
-        "The request succeeded and the source holds no values of a parameter that was asked for, at any station of "
-        "the answer. It carries `parameter` and the stations it was asked at, the first ten. For a dataset asked for "
-        "whole it is told only where no station has a row of any of its parameters. The message gives the window, "
-        "where the request has one, and says where the request narrowed itself (`periods`, a run, a lead time).",
+        "The request succeeded and the answer has no values of a parameter that was asked for, at any station: the "
+        "source holds none of it in the window, or, for a monthly or annual parameter, the window holds no moment its "
+        "values are dated at. It carries `parameter` and the stations it was asked at, the first ten. For a dataset "
+        "asked for whole it is told only where no station has a row of any of its parameters. The message gives the "
+        "window, where the request has one, and says where the request narrowed itself (`periods`, a run, a lead "
+        "time). A monthly or annual value is dated 00:00 UTC on the first day of its month or year: where the window "
+        "lies inside one and does not hold that moment, the message says so instead of blaming the source, and names "
+        "the month or year to ask.",
         "It is no failure: do not ask again in a loop. Widen the window, or ask for the other period, run or lead "
-        "time the message names. A source that is behind cannot be told from one that never reports the parameter.",
+        "time the message names, or for the month or year it names. A source that is behind cannot be told from one "
+        "that never reports the parameter.",
         "`values` and `statistics`. Not told for `interpolate` and `summarize`, for which a station without a "
         "parameter is the ordinary case.",
     ),
