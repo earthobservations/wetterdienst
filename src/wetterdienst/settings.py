@@ -533,6 +533,10 @@ class Settings(BaseSettings):
     # the most a single download may be, counted on the bytes as they arrive after a `Content-Encoding` is undone
     # (GH-4903); a provider whose files are larger has a ceiling of its own that this cannot lower (`util/limits.py`)
     max_download_bytes: int = Field(default=DEFAULT_MAX_DOWNLOAD_BYTES, gt=0)
+    # the most the downloaded files in the cache directory may take together; over it the files least recently used go
+    # first, down to about 90 % of it (GH-4904). 0 for no limit, which is the default of the library and the command
+    # line; the official image sets one. The listings database is not counted (`util/cache_eviction.py`)
+    cache_max_bytes: int = Field(default=0, ge=0)
     # the stations after the one a read is at that have their files fetched while it is parsed (GH-3454); each is one
     # connection to the host at once. 0 switches it off: the files are fetched one station after the other
     fetch_ahead: int = Field(default=FETCH_AHEAD, ge=0, le=FETCH_AHEAD_MAX)
@@ -606,6 +610,7 @@ class Settings(BaseSettings):
             auth: Auth | Mapping[str, Any] = ...,
             use_certifi: bool = ...,
             max_download_bytes: int | str = ...,
+            cache_max_bytes: int | str = ...,
             fetch_ahead: int = ...,
             restapi_max_stations: int = ...,
             restapi_max_rows: int = ...,
@@ -715,7 +720,7 @@ class Settings(BaseSettings):
         """
         return _merge_fsspec_client_kwargs(dict(value)) if isinstance(value, Mapping) else value
 
-    @field_validator("max_download_bytes", mode="before")
+    @field_validator("max_download_bytes", "cache_max_bytes", mode="before")
     @classmethod
     def read_bytes(cls, value: object) -> object:
         """Read a size as it is written in an environment variable: `268435456`, `256MiB`, `10 GB` (GH-4903)."""
@@ -738,7 +743,9 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def register_the_download_ceiling(self) -> Self:
-        """Tell the download path the ceiling this was given, for the cache directory it names (GH-4903).
+        """Tell the download path the ceiling and the cache limit this was given, for the cache directory it names.
+
+        The ceiling is GH-4903, the limit of the cache GH-4904, and both are kept the same way.
 
         A model validator and not `model_post_init`, so that it holds for an assignment (`validate_assignment`) too.
         What was given, by the caller or the environment, and not what is the default: a `Settings()` the library
@@ -746,8 +753,11 @@ class Settings(BaseSettings):
         every `Settings` that names it: the last that was built or assigned decides (`util/limits.py`). A copy
         (`model_copy`) or an unpickled one runs no validator and registers nothing.
         """
-        if "max_download_bytes" in self.model_fields_set:
-            register(self.cache_dir, max_download_bytes=self.max_download_bytes)
+        register(
+            self.cache_dir,
+            max_download_bytes=self.max_download_bytes if "max_download_bytes" in self.model_fields_set else None,
+            cache_max_bytes=self.cache_max_bytes if "cache_max_bytes" in self.model_fields_set else None,
+        )
         return self
 
     def model_post_init(self, _context: object, /) -> None:
