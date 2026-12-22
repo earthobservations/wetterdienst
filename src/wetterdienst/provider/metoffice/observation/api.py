@@ -442,7 +442,8 @@ class MetOfficeObservationRequest(TimeseriesRequest):
             if isinstance(file.content, Exception):
                 continue
             content = file.content.read()
-            stations = parse_station_metadata(content)
+            with naming_unreadable_download():
+                stations = parse_station_metadata(content)
             if stations.is_empty():
                 continue
             frames.append(

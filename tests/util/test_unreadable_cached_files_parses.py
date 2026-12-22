@@ -238,6 +238,35 @@ def test_metoffice_a_release_listing_that_is_none_is_dropped(monkeypatch: pytest
         assert portal.held() == [False]
 
 
+@pytest.mark.parametrize(
+    ("catalogue", "raises"),
+    [(b"data\nfoo,bar\n1,2\nend data\n", True), (b"<html>Service unavailable</html>", False)],
+    ids=["columns", "page"],
+)
+def test_metoffice_a_station_catalogue_that_is_none_is_dropped(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, catalogue: bytes, *, raises: bool
+) -> None:
+    """The release listing is read first, so the catalogue is the second body; a page gives no station and no error."""
+    listing = json.dumps({"items": [{"name": "00README_catalogue_and_licence.txt"}]}).encode()
+    with _Portal(tmp_path, lambda url: listing if url == "listing" else catalogue) as portal:
+        monkeypatch.setattr(metoffice_api, "download_file", portal.download)
+        monkeypatch.setattr(metoffice_api, "_station_metadata_url", lambda *_: "catalogue")
+        monkeypatch.setattr(metoffice_api, "get_ceda_token", lambda _: "token")
+
+        def version(settings: Settings, _: str) -> str:
+            portal.download("listing", settings.cache_dir, CacheExpiry.METAINDEX).content.read()  # ty: ignore[unresolved-attribute]
+            return "202507"
+
+        monkeypatch.setattr(metoffice_api, "latest_release_version", version)
+        request = metoffice_api.MetOfficeObservationRequest(parameters=[("daily", "rain")], settings=portal.settings)
+        if raises:
+            with pytest.raises(pl.exceptions.PolarsError):
+                request.all()
+        else:
+            assert request.all().df.is_empty()
+        assert portal.held() == [True, False]
+
+
 def test_knmi_an_answer_that_is_no_coverage_is_dropped(tmp_path: Path) -> None:
     """The station ends are read as unknown, and the answer is not kept for that."""
     with _Portal(tmp_path, lambda _: b"<html>Service unavailable</html>") as portal:
