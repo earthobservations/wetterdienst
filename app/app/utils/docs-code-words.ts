@@ -6,6 +6,9 @@
 /** A word up to this long is not wrapped at all: it fits a line of a phone, and every browser sizes a table's column by it */
 export const LONGEST_SHORT_WORD = 20
 
+/** A word longer than this can be wider than a line of a narrow phone, where it breaks at its signs, not inside a part of it (`main.css`) */
+export const LONGEST_PHONE_WORD = 30
+
 /** A word longer than this is wider than the measure: it keeps the browser's own places to break, which read better than a cut anywhere */
 export const LONGEST_WORD = 72
 
@@ -19,6 +22,8 @@ export interface CodePiece {
   text: string
   nowrap?: true
   join?: 'always' | 'outside-tables'
+  /** The word is longer than `LONGEST_PHONE_WORD` */
+  long?: true
 }
 
 export function codePieces(code: string): CodePiece[] {
@@ -44,7 +49,8 @@ export function codePieces(code: string): CodePiece[] {
       let before = first
       for (const text of rest) {
         // the signs a word starts with (`--`) stay with it in a table cell as well
-        pieces.push({ text, join: /[\p{L}\p{N}]/u.test(before) ? 'outside-tables' : 'always' })
+        const join = /[\p{L}\p{N}]/u.test(before) ? 'outside-tables' : 'always'
+        pieces.push({ text, join, ...(join === 'outside-tables' && word.length > LONGEST_PHONE_WORD ? { long: true as const } : {}) })
         before += text
       }
     }
