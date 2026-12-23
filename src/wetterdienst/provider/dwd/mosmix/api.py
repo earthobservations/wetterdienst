@@ -253,20 +253,25 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         return [p.name_original for p in cast("Iterable[ParameterModel]", self._sr.parameters) if p.dataset == dataset]
 
     def _given_timestamps(self, parameter: ParameterModel) -> pl.Series | None:
-        """Name the steps at which the station in hand gives an element, by the rhythm of its own values.
+        """Name the steps at which the station in hand is to give an element: those it has, and its real holes.
 
         MOSMIX gives some elements at some steps only, and at which differs by element and station: `TX` every 12th hour
-        at one station, every 24th at another, `Rd02` at 06 and 07 UTC at many, and writes `-` for such a step as for a
-        value that is missing. The steps of a station are those at its hours of the day, so that `skip_empty` measures
-        it against its own rhythm and counts real holes only (GH-5023). An hour of the day is one of them where the
-        station has a value at least half as often at it (of the steps of the run) as at its fullest hour: a single
-        value missing at an hour leaves it one, and the hours of the first day of an element that is hourly and then
-        3-hourly do not count against the days after. A station that has a value at none of the steps (an element it
-        never gives) is measured against all of them.
+        at one station, every 24th at another, `Rd02` at 06 and 07 UTC at many, `Sah` every 3rd hour and hourly while
+        snow falls, and writes `-` for such a step as for a value that is missing. So that `skip_empty` measures a
+        station against its own rhythm (GH-5023), a step without a value is a hole only where both hold:
 
-        The steps are those at which some station of the file has a value (GH-4093), so that the run's horizon and a
-        change of rhythm every station makes are no holes. The file of a single station has no other to say so: its
-        steps are all of the run's between the first and the last the station has a value at.
+        - it is at one of the station's hours of the day: one at which it has a value at least half as often (of the
+          steps of the run) as at its fullest hour, so that the hours of a stretch it gives more often are not missed
+          outside it;
+        - the gap between the values around it is longer than the gap before and the gap after, so that a spacing the
+          station keeps, however coarse, is its rhythm. Before the first value and after the last, it is at least as
+          far from that value as the two values at that end are from each other.
+
+        The steps are those at which some station of the file has a value (GH-4093), so that the run's horizon is no
+        hole. A station that has a value at none of them (an element it never gives) is to give all of them. The file
+        of a single station has no other to say which steps there are: they are the run's, at each hour of the day
+        from the first to the last the station has a value at, so that an hour that is dark at the end of the run and
+        not at its start (`RRad1`) is no hole.
         """
         url = self._file_urls.get(parameter.dataset.name)
         if url is None or self._station_id is None:
@@ -275,15 +280,39 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         if given is None:
             return None
         run_steps, own = self.kml.station_timesteps(url, self._station_id, parameter.name_original)
-        if given and self._reads_single_station_files(parameter.dataset):
-            # the format of the steps is fixed, so their text sorts as their time does
-            given = [step for step in run_steps if given[0] <= step <= given[-1]]
-        steps = pl.DataFrame({"timestamp": given}, schema={"timestamp": pl.String}).select(
+        single = bool(given) and self._reads_single_station_files(parameter.dataset)
+        steps = pl.DataFrame({"timestamp": run_steps if single else given}, schema={"timestamp": pl.String}).select(
             pl.col("timestamp").str.to_datetime(format="%Y-%m-%dT%H:%M:%S%.fZ", time_zone="UTC"),
             pl.col("timestamp").is_in(own).alias("own"),
         )
-        share = pl.col("own").mean().over(pl.col("timestamp").dt.hour())
-        return steps.filter(share >= share.max() * _RHYTHM_HOUR_SHARE).get_column("timestamp")
+        hour = pl.col("timestamp").dt.hour()
+        if single:
+            at_value = pl.when("own").then("timestamp")
+            steps = steps.filter(pl.col("timestamp").is_between(at_value.min().over(hour), at_value.max().over(hour)))
+        values = steps.filter("own").get_column("timestamp")
+        if values.is_empty():
+            return steps.get_column("timestamp")
+        share = pl.col("own").mean().over(hour)
+        # per value of the station, whether the gap to its next one is longer than the gaps beside it
+        gap = pl.col("timestamp").shift(-1) - pl.col("timestamp")
+        holes = steps.filter("own").select(
+            "timestamp",
+            ((gap > gap.shift(1)).fill_null(value=True) & (gap > gap.shift(-1)).fill_null(value=True)).alias("hole"),
+        )
+        # before the first value and after the last, a whole spacing of those beside it has to be missing; a single
+        # value has none
+        first, last = values[0], values[-1]
+        no_spacing = dt.timedelta(0)
+        first_gap, last_gap = (values[1] - first, last - values[-2]) if len(values) > 1 else (no_spacing, no_spacing)
+        missed = (
+            pl.when(pl.col("timestamp") < first)
+            .then(first - pl.col("timestamp") >= first_gap)
+            .when(pl.col("timestamp") > last)
+            .then(pl.col("timestamp") - last >= last_gap)
+            .otherwise(pl.col("hole"))
+        )
+        expected = pl.col("own") | ((share >= share.max() * _RHYTHM_HOUR_SHARE) & missed)
+        return steps.join_asof(holes, on="timestamp").filter(expected).get_column("timestamp")
 
     def _reads_single_station_files(self, dataset: DatasetModel) -> bool:
         """Tell whether a dataset is read from a file for each station, as MOSMIX-L is by default."""

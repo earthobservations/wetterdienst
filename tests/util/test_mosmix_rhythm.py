@@ -99,7 +99,15 @@ def test_station_with_every_step_of_its_own_rhythm_is_complete(
 
 @pytest.mark.parametrize(
     ("rhythm", "hole"),
-    [(HOURLY, 40), (THINNED, 48), (THINNED, 9), (TWICE_A_DAY, 30), (TWICE_A_DAY, 66), (ONCE_A_DAY, 42)],
+    [
+        (HOURLY, 40),
+        (THINNED, 48),
+        (THINNED, 9),
+        (TWICE_A_DAY, 6),
+        (TWICE_A_DAY, 30),
+        (TWICE_A_DAY, 66),
+        (ONCE_A_DAY, 42),
+    ],
 )
 def test_a_missing_step_of_the_rhythm_is_a_hole(
     monkeypatch: pytest.MonkeyPatch,
@@ -109,16 +117,10 @@ def test_a_missing_step_of_the_rhythm_is_a_hole(
     """One value missing at an hour leaves the hour one of the station's, and the share one step short."""
     assert hole in rhythm
     stations = {"A": rhythm - {hole}, "B": HOURLY}
-    # the hour 09 of the day after the first is given once in the thinned rhythm, and is none of it
-    share = 1 - 1 / len(rhythm & _expected(rhythm - {hole}))
+    share = 1 - 1 / len(rhythm)
 
     assert not _kept(monkeypatch, stations, "A", threshold=min(share + 0.001, 1.0))
     assert _kept(monkeypatch, stations, "A", threshold=share - 0.001)
-
-
-def _expected(given: set[int]) -> set[int]:
-    """Give the steps of a rhythm that count: those at the hours of the day given on two of the three days or more."""
-    return {i for i in range(72) if sum((i % 24 + day * 24) in given for day in range(3)) >= 2}
 
 
 @pytest.mark.parametrize(("days", "share"), [(1, 1 / 3), (2, 2 / 3)])
@@ -181,8 +183,58 @@ def test_holes_of_mosmix_l_show_in_the_file_of_one_station_too(
 
 
 def test_an_hour_given_half_as_often_as_the_fullest_counts(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The morning hours are given on two days, the others on one: those count too, so 36 of all 72 steps."""
-    stations = {"A": {i for i in range(48) if i % 24 < 12 or i < 24}, "B": HOURLY}
+    """A run of two days: the morning is given on both, the hours after it on one, which is half as often."""
+    two_days = set(range(48))
+    morning = {i for i in two_days if i % 24 < 12}
+    stations = {"A": morning | set(range(12, 24)), "B": two_days}
 
-    assert not _kept(monkeypatch, stations, "A", threshold=0.51)
-    assert _kept(monkeypatch, stations, "A", threshold=0.5)
+    # 36 values, and after the last one the 12 steps of the second day at hours that count
+    assert not _kept(monkeypatch, stations, "A", threshold=0.751)
+    assert _kept(monkeypatch, stations, "A", threshold=0.75)
+
+
+@pytest.mark.parametrize(
+    "rhythm",
+    [
+        set(range(0, 24, 3)) | set(range(24, 48)) | set(range(48, 72, 3)),
+        set(range(0, 30, 3)) | set(range(30, 40)) | set(range(42, 72, 3)),
+    ],
+    ids=["a-day-hourly-between", "some-hours-hourly-between"],
+)
+def test_a_stretch_given_more_often_leaves_no_holes_outside_it(
+    monkeypatch: pytest.MonkeyPatch,
+    rhythm: set[int],
+) -> None:
+    """MOSMIX-SNOW gives an element every third hour, and hourly while snow falls."""
+    assert _kept(monkeypatch, {"A": rhythm, "B": HOURLY}, "A", threshold=1.0)
+    assert not _kept(monkeypatch, {"A": rhythm - {60}, "B": HOURLY}, "A", threshold=1.0)
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"dataset": "large"}], ids=["all-stations-file", "single-station-file"])
+def test_values_outside_the_rhythm_of_the_rest_of_the_run_count_in_their_window(
+    monkeypatch: pytest.MonkeyPatch,
+    kwargs: dict[str, str],
+) -> None:
+    """Hourly values of the first day of an element that is 3-hourly after it, and a window of two of them."""
+    stations = {"A": THINNED, "B": HOURLY} if not kwargs else {"A": THINNED}
+
+    assert _kept(monkeypatch, stations, "A", threshold=1.0, window=(STEPS[4], STEPS[5]), **kwargs)
+
+
+def test_an_hour_dark_at_the_end_of_a_run_and_not_at_its_start_is_no_hole_in_a_single_station_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """06 to 18 UTC on two days and an hour less at each end on the third, as a daylight element is."""
+    daylight = {24 * day + hour for day in (0, 1) for hour in range(6, 19)} | set(range(48 + 7, 48 + 18))
+
+    assert _kept(monkeypatch, {"A": daylight}, "A", threshold=1.0, dataset="large")
+    assert not _kept(monkeypatch, {"A": daylight - {36}}, "A", threshold=1.0, dataset="large")
+
+
+def test_the_run_beyond_the_ends_of_a_rhythm_is_no_hole(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every third hour from 02 to 22 of the last day, hourly in between: 00, 01 and 23 UTC count, but not there."""
+    stations = {"A": set(range(2, 24, 3)) | set(range(24, 50)) | set(range(52, 72, 3)), "B": HOURLY}
+
+    assert _kept(monkeypatch, stations, "A", threshold=1.0)
+    # a whole spacing missing at an end is a hole
+    assert not _kept(monkeypatch, {**stations, "A": stations["A"] - {70}}, "A", threshold=1.0)
