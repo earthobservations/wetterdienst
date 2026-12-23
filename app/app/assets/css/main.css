@@ -1803,7 +1803,8 @@ html[data-dialog-viewport] .app-vv-dialog {
 /* the parameters of an endpoint (`docs/usage/restapi/*.md`, GH-5030): a list without bullets, each entry under a hairline with its
    name, type and default on the first line. The names are as long as `plausibility_consistency`, which fits 320 px */
 .docs-prose .docs-parameters > ul {
-  list-style: none;
+  /* an empty marker, not `none`, which makes VoiceOver in Safari drop the list */
+  list-style-type: "";
   padding-inline-start: 0;
   border-bottom: 1px solid var(--ui-border);
 }

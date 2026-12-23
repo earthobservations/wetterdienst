@@ -138,6 +138,8 @@ interface Context {
   toctrees: Toctree[]
   /** How many `{code-cell}` blocks the page has had so far, of any language: the place of a cell is its number */
   cells: number
+  /** Whether a `<!-- parameters -->` is open */
+  inParameters: boolean
 }
 
 /** Resolve `target` from the folder of the page `from`: the path below `docs/`, or one that leaves it (`../README.md`) with its leading `..` */
@@ -535,6 +537,10 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
     const list = PARAMETERS_MARK.exec(line)
     if (list) {
       flush()
+      // one that is not closed would take the rest of the page into its block, and the search would lose those sections
+      if (!list[1] === ctx.inParameters)
+        problems.push(`${opts.file}: <!-- ${list[1] ?? ''}parameters --> does not alternate with its other mark`)
+      ctx.inParameters = !list[1]
       if (target === 'mdc')
         out.push(list[1] ? '::' : '::div{.docs-parameters}')
       i++
@@ -638,10 +644,12 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
 }
 
 export function convertMyst(source: string, opts: ConvertOptions): ConvertResult {
-  const ctx: Context = { opts, target: opts.target ?? 'mdc', problems: [], toctree: [], toctrees: [], cells: 0 }
+  const ctx: Context = { opts, target: opts.target ?? 'mdc', problems: [], toctree: [], toctrees: [], cells: 0, inParameters: false }
   // the front matter is MyST-NB's (`file_format: mystnb`, the kernel): nothing the app reads
   const text = source.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '')
   const marked = convertLines(text, ctx, 0).join('\n').trim().split('\n')
+  if (ctx.inParameters)
+    ctx.problems.push(`${ctx.opts.file}: <!-- parameters --> is not closed`)
   // the title is the heading the page starts with, which the page then does not repeat
   let title = ''
   const heading = headingOf(marked[0] ?? '')

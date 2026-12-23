@@ -51,6 +51,13 @@ describe('convertMyst', () => {
     expect(convertMyst(source, { ...base, target: 'gfm' }).body).toBe('- **`a`** \u00B7 text\n')
   })
 
+  it('says so where the parameter marks do not alternate or the list is not closed', () => {
+    const problems = (source: string) => convertMyst(source, base).problems.length
+    expect(problems('# T\n\n<!-- parameters -->\n\ntext\n')).toBe(1)
+    expect(problems('# T\n\ntext\n\n<!-- /parameters -->\n')).toBe(1)
+    expect(problems('# T\n\n<!-- parameters -->\n\n<!-- parameters -->\n\n<!-- /parameters -->\n')).toBe(1)
+  })
+
   it('keeps the caption of each toctree with its entries, in order, a `Title <path>` entry as written, and none where there is none', () => {
     const source = [
       '# T',

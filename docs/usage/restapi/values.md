@@ -187,11 +187,13 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 - **`wigos_id`** · list · optional
 
-  WIGOS identifiers. Example: `wigos_id=0-20000-0-10381`
+  WIGOS identifiers, as the [network publishes them](../station_ids.md). Many of `dwd/observation` are German ones.
+  Example: `wigos_id=0-276-3-44`
 
 - **`icao_id`** · list · optional
 
-  ICAO codes of aerodromes. Example: `icao_id=EDDH`
+  ICAO codes of aerodromes. Only where a [network publishes them](../station_ids.md): `dwd/observation` has none.
+  Example: `icao_id=EDDH`
 
 - **`region`** · list · optional
 
@@ -517,6 +519,7 @@ An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and
 | 403 | `charts-disabled` | a chart format on a server that draws none |
 | 404 | `unknown-network`, `not-found` | no such provider and network, or forecast run |
 | 422 | `invalid-parameters` | a query parameter that is unknown or malformed, or not exactly one way to choose stations |
+| 429 | `rate-limited` | the hosted server: too many requests from one client, retry after `Retry-After` |
 | 500 | `internal-error` | a defect of the server: report it with the `request_id` |
 | 501 | `credential-missing`, … | the server lacks a key or a package that the network needs |
 | 502, 503, 504 | `upstream-…` | the data provider failed or did not answer: retry |

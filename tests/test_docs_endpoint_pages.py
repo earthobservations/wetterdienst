@@ -12,6 +12,7 @@ The name, the type with its allowed values and bounds, and the default are what 
 added, removed or retyped fails here until the page follows. The sentences are written by hand.
 """
 
+import datetime as dt
 import itertools
 import json
 import re
@@ -22,7 +23,16 @@ from urllib.parse import parse_qsl, urlsplit
 import pytest
 from pydantic import BaseModel
 
-from wetterdienst.ui.core import ValuesRequest
+from wetterdienst.metadata.parameter_table import PARAMETERS
+from wetterdienst.metadata.period import Period
+from wetterdienst.model.metadata import parse_parameters
+from wetterdienst.model.row_selection import ParameterNames, parse_row_selection
+from wetterdienst.model.unit import UnitConverter
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.settings import Settings
+from wetterdienst.ui.core import ValuesRequest, timestamp_parts
+from wetterdienst.ui.problems import PROBLEMS, ProblemKind
+from wetterdienst.util.datetime import parse_date_window
 
 ROOT = Path(__file__).parent.parent
 SNAPSHOT = ROOT / "tests" / "ui" / "openapi.snapshot.json"
@@ -37,6 +47,11 @@ _ENTRY = re.compile(r"^- \*\*`(?P<name>\w+)`\*\* · (?P<type>[^·\n]+) · (?P<de
 _EXAMPLE = re.compile(r"Example: `([^`]+)`")
 
 
+#: the keys of a parameter's schema that the type and the default of an entry say, or need not
+_WORDED = {"type", "enum", "items", "minimum", "exclusiveMinimum", "maximum", "default", "title", "description"}
+_WORDED |= {"additionalProperties"}
+
+
 def _number(value: float) -> str:
     return str(int(value)) if value == int(value) else str(value)
 
@@ -44,7 +59,12 @@ def _number(value: float) -> str:
 def _type(schema: dict) -> str:
     """Name the type of a parameter as the pages write it, with its allowed values or its bounds."""
     if "anyOf" in schema:
-        (schema,) = (option for option in schema["anyOf"] if option.get("type") != "null")
+        (option,) = (option for option in schema["anyOf"] if option.get("type") != "null")
+        schema = {key: value for key, value in schema.items() if key != "anyOf"} | option
+    # a constraint there are no words for must not go missing from a page without a word
+    unknown = set(schema) - _WORDED
+    assert not unknown, f"no words for {sorted(unknown)} of {schema}"
+    assert set(schema.get("items", {})) <= {"type"}, f"no words for the items of {schema}"
     if "enum" in schema:
         return "one of " + ", ".join(f"`{value}`" for value in schema["enum"])
     name = {
@@ -139,6 +159,64 @@ def _request_for(name: str, value: str) -> dict[str, str]:
     return base | selection | {name: value}
 
 
+def _check_content(name: str, value: str) -> None:
+    """Check what the request model takes as text and reads later: names of parameters, units, columns and times."""
+    metadata = DwdObservationRequest.metadata
+    daily = parse_parameters(["daily/climate_summary"], metadata)
+    if name == "parameters":
+        assert parse_parameters(value.split(","), metadata)
+    elif name == "periods":
+        assert [Period(period) for period in value.split(",")]
+    elif name == "timestamp":
+        assert [parse_date_window(part) for part in timestamp_parts(value)]
+    elif name == "issue":
+        dt.datetime.fromisoformat(value)
+    elif name == "unit_targets":
+        UnitConverter().update_targets(json.loads(value))
+    elif name == "limits":
+        assert set(json.loads(value)) <= set(PARAMETERS)
+    elif name in ("filter", "sort", "by"):
+        options = {"sort": "value", "first": "1"} if name == "by" else {}
+        names = ParameterNames.of(daily, humanize=True)
+        assert parse_row_selection(**options | {name: value}, parameters=names)
+
+
+@pytest.mark.parametrize("route", PAGES)
+def test_the_errors_of_the_page_are_kinds_with_that_status(route: str) -> None:
+    """Test that each row of the error table names kinds of problem the API answers with that status."""
+    page, _ = PAGES[route]
+    rows = re.findall(r"^\| ([\d, ]+) \| (.+?) \| [^|]+ \|$", page.read_text(encoding="utf8"), re.MULTILINE)
+    assert rows, "the page has no error table"
+    for statuses, kinds in rows:
+        given = {int(status) for status in statuses.split(",")}
+        found = set()
+        for kind in re.findall(r"`([\w-]+…?)`", kinds):
+            if kind == "rate-limited":  # the web app's own, which the backend does not answer
+                found.add(429)
+            elif kind.endswith("…"):
+                matching = [spec.status for name, spec in PROBLEMS.items() if name.value.startswith(kind[:-1])]
+                assert matching, kind
+                found.update(matching)
+            else:
+                found.add(PROBLEMS[ProblemKind(kind)].status)
+        assert given <= found, (kinds, given, found)
+        # a row that names a family by its start holds the statuses of the family it speaks of
+        assert found <= given or "…" in kinds, (kinds, given, found)
+
+
+def test_the_limits_of_the_page_are_the_defaults() -> None:
+    """Test that the limits the page states for the hosted server are those a server has unless told otherwise."""
+    settings = Settings()
+    text = " ".join(PAGES["/api/v1/values"][0].read_text(encoding="utf8").split())
+    for stated in (
+        f"up to {settings.restapi_max_stations} stations",
+        f"up to {settings.restapi_max_rows:,} rows as one body",
+        f"{settings.restapi_max_stream_rows:,} as a stream",
+        f"has {settings.restapi_timeout:g} seconds",
+    ):
+        assert stated in text, stated
+
+
 @pytest.mark.parametrize("route", PAGES)
 def test_each_example_of_a_parameter_is_accepted(route: str) -> None:
     """Test that every entry has an example, of its own parameter, which the request model accepts."""
@@ -149,6 +227,7 @@ def test_each_example_of_a_parameter_is_accepted(route: str) -> None:
         given, _, value = example[1].partition("=")
         assert given == name, f"the example of {name} is one of {given}"
         model.model_validate(_request_for(name, value))
+        _check_content(name, value)
 
 
 @pytest.mark.parametrize("route", PAGES)
