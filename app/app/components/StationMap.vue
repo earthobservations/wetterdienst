@@ -735,7 +735,12 @@ onMounted(() => {
 
 // the map is laid out by the page: it grows and shrinks with the window, and a map that is not told about its size
 // draws its tiles for the old one
-useResizeObserver(container, () => map?.invalidateSize({ animate: false }))
+// A map set aside with its tool (a tour shows another, GH-5035) is measured as nothing, which it is not told: a move to a
+// station picked meanwhile would be made for a map of no size
+useResizeObserver(container, () => {
+  if (container.value?.clientWidth)
+    map?.invalidateSize({ animate: false })
+})
 
 // The zoom buttons' names are Leaflet's, written when it made the control: a language picked on this page (it is not mounted anew, GH-4669) is set on
 // them here (GH-4776), as the full-screen button's label follows it
@@ -757,7 +762,7 @@ defineExpose({
   focusFullscreenButton: () => fullscreenButton.value?.focus({ preventScroll: true }),
 })
 
-// a map that was set aside (the reader's tool while a tour shows its own, GH-5035) measured no size if the window changed meanwhile
+// the window may have changed while the map was set aside
 onActivated(() => map?.invalidateSize())
 
 onBeforeUnmount(() => {
