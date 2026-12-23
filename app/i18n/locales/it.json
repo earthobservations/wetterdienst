@@ -2166,6 +2166,86 @@
         "title": "Portali con te",
         "text": "Scarica i valori, oppure apri «{button}» per avere la stessa richiesta come link, codice Python o citazione."
       }
+    },
+    "query": {
+      "example": {
+        "title": "Parti da un esempio",
+        "text": "La pagina inizia con un esempio: la temperatura media di ogni anno dal 1995 al 2024 a Hamburg-Fuhlsbüttel e a Potsdam. In «{button}» ce ne sono altri."
+      },
+      "names": {
+        "title": "Come si chiama una tabella",
+        "text": "Il nome di una tabella va dal generale al particolare: wetterdienst, il fornitore (dwd), la sua rete (observation), poi i dati (daily.climate_summary). La tabella «stations» elenca le stazioni."
+      },
+      "run": {
+        "title": "Esegui la query",
+        "text": "«{button}» chiede al server solo ciò che la query nomina: due stazioni, la temperatura media e questi 30 anni. Tutto il resto avviene nel tuo browser."
+      },
+      "result": {
+        "title": "Leggi il risultato",
+        "text": "Una riga per ogni anno e stazione. In entrambe le stazioni, il 1996 è stato il più freddo di questi anni e il 2024 il più caldo. «{button}» disegna i numeri."
+      },
+      "take": {
+        "title": "Portalo con te",
+        "text": "«{button}» salva tutte le righe del risultato in un file."
+      }
+    },
+    "map": {
+      "layers": {
+        "title": "Scegli che cosa sono i punti",
+        "text": "Questo pulsante cambia il livello: punti di previsione, stazioni del DWD che misurano o stazioni di tutto il mondo. Qui i punti sono stazioni che misurano, con valori giornalieri."
+      },
+      "station": {
+        "title": "Scegli una stazione",
+        "text": "Clicca su un punto o cerca una stazione per nome. Qui è scelta Hamburg-Fuhlsbüttel, e il pannello ne mostra nome e numero."
+      },
+      "values": {
+        "title": "Passa a valori e cronologia",
+        "text": "Dal pannello, «{values}» mostra che cosa ha misurato la stazione e «{history}» come è cambiata la stazione."
+      },
+      "warnings": {
+        "title": "Attiva gli avvisi",
+        "text": "«{button}» disegna gli avvisi del Servizio meteorologico tedesco in vigore o annunciati. Cambiano con il tempo: oggi potrebbe non essercene nessuno."
+      }
+    },
+    "history": {
+      "station": {
+        "title": "Scegli una stazione",
+        "text": "La cronologia esiste per le stazioni del Servizio meteorologico tedesco (DWD). Qui è Hamburg-Fuhlsbüttel, con i suoi valori giornalieri."
+      },
+      "show": {
+        "title": "Carica la cronologia",
+        "text": "«{button}» richiede le registrazioni della stazione. Non si carica nulla prima che tu lo prema."
+      },
+      "moves": {
+        "title": "Dove si trovava",
+        "text": "«{section}» indica la posizione della stazione e da quando a quando è valsa. Qui la posizione registrata è cambiata più di una volta dal 1934."
+      },
+      "instruments": {
+        "title": "Strumenti cambiati",
+        "text": "«{section}» elenca ogni strumento con altezza, metodo e date. Se i tuoi numeri fanno un salto che il tempo non spiega, guarda qui."
+      },
+      "gaps": {
+        "title": "Trova le lacune",
+        "text": "«{section}» conta i giorni senza valore, in totale e lacuna per lacuna. Le sigle sono del DWD: TMK è la temperatura media di un giorno."
+      }
+    },
+    "kostra": {
+      "point": {
+        "title": "Scegli un punto",
+        "text": "Cerca un luogo o una stazione meteo, usa la tua posizione o clicca sulla mappa. Qui è un punto a Berlino."
+      },
+      "cell": {
+        "title": "La cella attorno al punto",
+        "text": "Il Servizio meteorologico tedesco (DWD) dà questi valori per un quadrato largo circa 5 km, non per il punto esatto. La mappa lo delimita."
+      },
+      "table": {
+        "title": "Quanto dura e ogni quanto",
+        "text": "Le righe dicono quanto a lungo piove, le colonne ogni quanto torna in media una pioggia così. In KOSTRA-DWD-2020, 60 minuti una volta in 100 anni sono 48,9 mm: 48,9 litri su ogni metro quadrato."
+      },
+      "tolerance": {
+        "title": "Che cosa significa la tolleranza",
+        "text": "±25 % è l'incertezza indicata dal DWD: invece di 48,9 mm potrebbero benissimo essere circa 37 o 61 mm. Non è un margine di sicurezza."
+      }
     }
   }
 }
