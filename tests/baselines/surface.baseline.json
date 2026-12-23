@@ -51,6 +51,7 @@
     "restapi_max_stations",
     "restapi_max_stream_rows",
     "restapi_plotting",
+    "restapi_stall_timeout",
     "restapi_timeout",
     "use_certifi"
   ],
@@ -233,5 +234,5 @@
   "point_lookup_exports": {
     "dwd/kostra": "wetterdienst.provider.dwd.kostra.DwdKostraRequest"
   },
-  "x-release": "0.207.0"
+  "x-release": "0.208.0"
 }
