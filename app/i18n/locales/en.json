@@ -2130,5 +2130,42 @@
     "imageCopiedHint": "Use it as the source of an image in a README, a wiki or a page.",
     "linkNotCopied": "The link could not be copied",
     "imageNotCopied": "The image address could not be copied"
+  },
+  "tour": {
+    "start": "Show me how",
+    "progress": "Step {n} of {total}",
+    "end": "End the tour",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "slow": "This is taking longer than usual.",
+    "notLoaded": "The tour could not be loaded.",
+    "explorer": {
+      "data": {
+        "title": "Choose what to read",
+        "text": "The provider is the German Weather Service (dwd). We take its daily measurements, and from those the amount of rain."
+      },
+      "place": {
+        "title": "Choose where and when",
+        "text": "Search a station by name or pick it on the map. Here it is Zinnwald-Georgenfeld in the Ore Mountains, during the flood of August 2002."
+      },
+      "show": {
+        "title": "Load the values",
+        "text": "“{button}” asks for the data. Nothing is loaded before you press it."
+      },
+      "table": {
+        "title": "Read the result",
+        "text": "One row per day. On 12 August 2002, 312 mm fell: 312 litres on every square metre.",
+        "swipe": "Swipe the table sideways to see the value."
+      },
+      "chart": {
+        "title": "See it as a chart",
+        "text": "The two buttons above switch between table and chart. A chart helps most with long periods."
+      },
+      "take": {
+        "title": "Take it with you",
+        "text": "Download the values, or open “{button}” for the same request as a link, Python code or a citation."
+      }
+    }
   }
 }

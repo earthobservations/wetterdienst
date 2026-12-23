@@ -2130,5 +2130,42 @@
     "imageCopiedHint": "Brug den som kilde til et billede i en README, en wiki eller på en side.",
     "linkNotCopied": "Linket kunne ikke kopieres",
     "imageNotCopied": "Billedadressen kunne ikke kopieres"
+  },
+  "tour": {
+    "start": "Vis mig hvordan",
+    "progress": "Trin {n} af {total}",
+    "end": "Afslut rundvisningen",
+    "back": "Tilbage",
+    "next": "Næste",
+    "done": "Færdig",
+    "slow": "Det tager længere tid end normalt.",
+    "notLoaded": "Rundvisningen kunne ikke indlæses.",
+    "explorer": {
+      "data": {
+        "title": "Vælg, hvad du vil læse",
+        "text": "Udbyderen er den tyske vejrtjeneste (dwd). Vi tager dens daglige målinger og herfra regnmængden."
+      },
+      "place": {
+        "title": "Vælg sted og periode",
+        "text": "Søg en station efter navn, eller vælg den på kortet. Her er det Zinnwald-Georgenfeld i Erzgebirge under oversvømmelsen i august 2002."
+      },
+      "show": {
+        "title": "Hent værdierne",
+        "text": "“{button}” beder om dataene. Der hentes intet, før du trykker på den."
+      },
+      "table": {
+        "title": "Læs resultatet",
+        "text": "Én række pr. dag. Den 12. august 2002 faldt der 312 mm: 312 liter på hver kvadratmeter.",
+        "swipe": "Stryg tabellen til siden for at se værdien."
+      },
+      "chart": {
+        "title": "Se det som graf",
+        "text": "De to knapper ovenover skifter mellem tabel og graf. En graf hjælper mest ved lange perioder."
+      },
+      "take": {
+        "title": "Tag dem med",
+        "text": "Download værdierne, eller åbn “{button}” for at få den samme forespørgsel som link, Python-kode eller kildeangivelse."
+      }
+    }
   }
 }

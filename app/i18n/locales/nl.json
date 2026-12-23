@@ -2130,5 +2130,42 @@
     "imageCopiedHint": "Gebruik het als bron van een afbeelding in een README, een wiki of een pagina.",
     "linkNotCopied": "De link kon niet worden gekopieerd",
     "imageNotCopied": "Het afbeeldingsadres kon niet worden gekopieerd"
+  },
+  "tour": {
+    "start": "Laat me zien hoe",
+    "progress": "Stap {n} van {total}",
+    "end": "Rondleiding beëindigen",
+    "back": "Terug",
+    "next": "Volgende",
+    "done": "Klaar",
+    "slow": "Dit duurt langer dan gewoonlijk.",
+    "notLoaded": "De rondleiding kon niet worden geladen.",
+    "explorer": {
+      "data": {
+        "title": "Kies wat je wilt lezen",
+        "text": "De aanbieder is de Duitse weerdienst (dwd). We nemen de dagelijkse metingen en daaruit de hoeveelheid regen."
+      },
+      "place": {
+        "title": "Kies plaats en periode",
+        "text": "Zoek een station op naam of kies het op de kaart. Hier is het Zinnwald-Georgenfeld in het Ertsgebergte, tijdens de overstroming van augustus 2002."
+      },
+      "show": {
+        "title": "Laad de waarden",
+        "text": "“{button}” vraagt de gegevens op. Er wordt niets geladen voordat je erop drukt."
+      },
+      "table": {
+        "title": "Lees het resultaat",
+        "text": "Eén rij per dag. Op 12 augustus 2002 viel er 312 mm: 312 liter op elke vierkante meter.",
+        "swipe": "Veeg de tabel opzij om de waarde te zien."
+      },
+      "chart": {
+        "title": "Bekijk het als grafiek",
+        "text": "De twee knoppen erboven wisselen tussen tabel en grafiek. Een grafiek helpt vooral bij lange perioden."
+      },
+      "take": {
+        "title": "Neem ze mee",
+        "text": "Download de waarden, of open “{button}” voor dezelfde aanvraag als link, Python-code of bronvermelding."
+      }
+    }
   }
 }

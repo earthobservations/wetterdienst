@@ -2130,5 +2130,42 @@
     "imageCopiedHint": "Utilise-la comme source d'une image dans un README, un wiki ou une page.",
     "linkNotCopied": "Le lien n'a pas pu être copié",
     "imageNotCopied": "L'adresse de l'image n'a pas pu être copiée"
+  },
+  "tour": {
+    "start": "Montre-moi",
+    "progress": "Étape {n} sur {total}",
+    "end": "Terminer la visite",
+    "back": "Retour",
+    "next": "Suivant",
+    "done": "Terminé",
+    "slow": "Cela prend plus de temps que d'habitude.",
+    "notLoaded": "La visite n'a pas pu être chargée.",
+    "explorer": {
+      "data": {
+        "title": "Choisis quoi lire",
+        "text": "Le fournisseur est le service météorologique allemand (dwd). Nous prenons ses mesures quotidiennes et, parmi elles, la quantité de pluie."
+      },
+      "place": {
+        "title": "Choisis le lieu et la période",
+        "text": "Cherche une station par son nom ou choisis-la sur la carte. Ici, c'est Zinnwald-Georgenfeld, dans les monts Métallifères, pendant la crue d'août 2002."
+      },
+      "show": {
+        "title": "Charge les valeurs",
+        "text": "« {button} » demande les données. Rien n'est chargé avant que tu appuies dessus."
+      },
+      "table": {
+        "title": "Lis le résultat",
+        "text": "Une ligne par jour. Le 12 août 2002, il est tombé 312 mm : 312 litres sur chaque mètre carré.",
+        "swipe": "Fais glisser le tableau sur le côté pour voir la valeur."
+      },
+      "chart": {
+        "title": "Vois-le en graphique",
+        "text": "Les deux boutons au-dessus passent du tableau au graphique. Un graphique aide surtout sur de longues périodes."
+      },
+      "take": {
+        "title": "Emporte-les",
+        "text": "Télécharge les valeurs, ou ouvre « {button} » pour la même requête sous forme de lien, de code Python ou de citation."
+      }
+    }
   }
 }

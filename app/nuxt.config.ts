@@ -345,6 +345,16 @@ export default defineNuxtConfig({
     },
   },
 
+  hooks: {
+    // The tour (GH-5035) is fetched when its button is pressed, and not ahead of it: the server's page would otherwise ask for it as a prefetch of every reader
+    'build:manifest': (manifest) => {
+      for (const [source, chunk] of Object.entries(manifest)) {
+        if (/(?:^|\/)(?:Explorer|Guided)Tour\b/.test(source))
+          chunk.prefetch = chunk.preload = false
+      }
+    },
+  },
+
   routeRules: {
     // The widget is drawn by the browser alone, as the whole app was before GH-4668: its `?theme=` is the widget's own and must leave the reader's saved scheme as it
     // is (GH-3619), which the colour-mode module, taking a page the server drew over, would overwrite with its default; and it is a frame for other sites, no page to find.

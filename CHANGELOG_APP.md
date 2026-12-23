@@ -16,6 +16,12 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Explorer]` A guided tour, "Show me how": six short hints lead through a real example, the rain
+  of the August 2002 flood at Zinnwald-Georgenfeld. Your own selection is there again when it ends.
+  Desktop and phone, in every language of the app (GH-5035)
+
 ### Changed
 
 - `[Docs]` A new look: code colours of at least 4.5:1 (most were 2.1 to 2.7:1), a white page in

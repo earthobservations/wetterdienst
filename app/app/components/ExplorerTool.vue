@@ -15,8 +15,23 @@ import { COMPARE_NETWORK, comparePath, MAX_SIDES } from '~/utils/compare-link'
 import { placeOfQuery } from '~/utils/place-link'
 import { defaultRange, HIGH_RESOLUTION_MAX_VALUES } from '~/utils/row-window'
 import { MAX_ADDITIONAL_STATIONS, MAX_STATION_DISTANCE, serverDataSettings } from '~/utils/server-settings'
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { requestUnitTargets } from '~/utils/unit-targets'
 
+// The tour's own copy of the tool (GH-5035): it starts from the example in place of the address, writes no address, and
+// asks for its lists under keys of its own, so that the reader's tool beside it keeps what it holds
+const props = defineProps<{
+  /** The query of the example the tour shows, as a shared link has it */
+  example?: Record<string, string>
+  /** What the lists of this copy are asked for under */
+  fetchScope?: string
+}>()
+const emit = defineEmits<{
+  /** Whether a place is chosen, so that there is a result where the empty area was */
+  selection: [chosen: boolean]
+  /** The reader presses "Show me how" */
+  tour: []
+}>()
 const { t, te } = useI18n()
 const localePath = useAppLocalePath()
 // the number fields format and parse in the language's tag (`de-LU` for `lb`, which Chrome has no data for): Nuxt UI gives
@@ -35,6 +50,11 @@ const stationTableColumns = computed<TableColumn<Station>[]>(() => [
 
 const route = useRoute()
 const router = useRouter()
+
+// the copy is made anew for another example, so this is read once
+const initialQuery: Record<string, any> = props.example ?? route.query
+provide(TOUR_FETCH_SCOPE, props.fetchScope)
+const phone = usePhone()
 
 function stationIdsFromQuery(q: Record<string, any>): string[] {
   return q.stations ? q.stations.toString().split(',').filter(Boolean) : []
@@ -138,7 +158,7 @@ function dataSettingsToQuery(settings: DataSettings): Record<string, string> {
   }
 }
 
-const parameterSelectionState = ref<ParameterSelectionState>(fromQuery(route.query))
+const parameterSelectionState = ref<ParameterSelectionState>(fromQuery(initialQuery))
 function numberFromQuery(value: unknown): number | undefined {
   // a repeated key arrives as an array, and `1e400` parses to Infinity, which travels back into
   // the URL and on to the API as a number no answer can be given for
@@ -148,22 +168,22 @@ function numberFromQuery(value: unknown): number | undefined {
 }
 
 const stationSelectionState = ref<StationSelectionState>({
-  mode: modeFromQuery(route.query),
+  mode: modeFromQuery(initialQuery),
   selection: { stations: [] },
   interpolation: {
-    source: (route.query.interpolationSource as 'manual' | 'station') || 'manual',
+    source: (initialQuery.interpolationSource as 'manual' | 'station') || 'manual',
     // read back what `toQuery` writes for a point given by coordinates, so a shared link
     // reproduces the answer it was copied from. A point given by a station is written as an id,
     // which the picker restores (see `initialInterpolationStationId`)
-    latitude: numberFromQuery(route.query.lat),
-    longitude: numberFromQuery(route.query.lon),
-    elevation: numberFromQuery(route.query.elevation),
+    latitude: numberFromQuery(initialQuery.lat),
+    longitude: numberFromQuery(initialQuery.lon),
+    elevation: numberFromQuery(initialQuery.elevation),
     // the place the link names for the coordinates (GH-3791): only for a point given by coordinates
-    place: route.query.interpolationSource === 'station' ? undefined : placeOfQuery(route.query) ?? undefined,
+    place: initialQuery.interpolationSource === 'station' ? undefined : placeOfQuery(initialQuery) ?? undefined,
   },
   dateRange: {
-    startDate: route.query.startDate?.toString(),
-    endDate: route.query.endDate?.toString(),
+    startDate: initialQuery.startDate?.toString(),
+    endDate: initialQuery.endDate?.toString(),
   },
 })
 // Who the date range belongs to (GH-3457). The page starts it for a selection whose whole record is more
@@ -176,21 +196,21 @@ const stationSelectionState = ref<StationSelectionState>({
 // - otherwise the range is the page's, and is worked out again each time the stations, parameters,
 //   shape or the server's limits change: it may move, shrink, or go empty where the whole record fits.
 // A different dataset (provider, network, resolution, dataset) starts over, as it empties the stations.
-const rangeEdited = ref(Boolean(route.query.startDate || route.query.endDate))
-const rangeCleared = ref(route.query.range === 'all' && !rangeEdited.value)
+const rangeEdited = ref(Boolean(initialQuery.startDate || initialQuery.endDate))
+const rangeCleared = ref(initialQuery.range === 'all' && !rangeEdited.value)
 // the window the page chose and the user has not touched: what the note under the date fields says
 const defaultWindow = ref<FittingWindow | null>(null)
 const serverLimits = useServerLimits()
 
-const initialStationIds = ref<string[]>(stationIdsFromQuery(route.query))
+const initialStationIds = ref<string[]>(stationIdsFromQuery(initialQuery))
 // The station the link names as the point (GH-2392). It has to be fetched before it can be
 // selected, which the picker does with its list, as `initialStationIds` is restored in station
 // mode; restored, it names its own position, and the elevation stays the link's. Until the list has
 // answered, and when it fails, the id is kept in the link. A list without it, or with it but without
 // a position, which the picker does not offer, leaves the point unset, and the id leaves the link
 const initialInterpolationStationId = ref<string | undefined>(
-  route.query.interpolationSource === 'station' && typeof route.query.interpolationStation === 'string'
-    ? route.query.interpolationStation || undefined
+  initialQuery.interpolationSource === 'station' && typeof initialQuery.interpolationStation === 'string'
+    ? initialQuery.interpolationStation || undefined
     : undefined,
 )
 
@@ -200,7 +220,7 @@ const initialInterpolationStationId = ref<string | undefined>(
 // refused. `icon_eu` publishes only the short run, so the choice is offered for `icon` alone, and it
 // is sent, and kept in the URL, only where it is offered
 type LeadTime = 'short' | 'long'
-const leadTime = ref<LeadTime>(route.query.leadTime === 'long' ? 'long' : 'short')
+const leadTime = ref<LeadTime>(initialQuery.leadTime === 'long' ? 'long' : 'short')
 const offersLeadTime = computed(() => {
   const { provider, network, dataset } = parameterSelectionState.value.selection
   return provider === 'dwd' && network === 'dmo' && dataset === 'icon'
@@ -230,17 +250,17 @@ const startingSettings = ref<DataSettings>({
 const settingsFromLink: Partial<DataSettings> = {}
 // What the link carries of the names and the conversion, read now: the address is rewritten as the page's state settles
 const linkChoices = {
-  humanize: route.query.humanize == null ? undefined : route.query.humanize.toString() === 'true',
-  convertUnits: route.query.convertUnits == null ? undefined : route.query.convertUnits.toString() === 'true',
+  humanize: initialQuery.humanize == null ? undefined : initialQuery.humanize.toString() === 'true',
+  convertUnits: initialQuery.convertUnits == null ? undefined : initialQuery.convertUnits.toString() === 'true',
 }
 const { settings: appSettings, seeded } = useSettings()
-const shapeFromLink = route.query.shape?.toString()
+const shapeFromLink = initialQuery.shape?.toString()
 if (shapeFromLink === 'long' || shapeFromLink === 'wide')
   settingsFromLink.shape = shapeFromLink
-if (route.query.skipEmpty != null)
-  settingsFromLink.skipEmpty = route.query.skipEmpty.toString() === 'true'
-if (route.query.dropNulls != null)
-  settingsFromLink.dropNulls = route.query.dropNulls.toString() !== 'false'
+if (initialQuery.skipEmpty != null)
+  settingsFromLink.skipEmpty = initialQuery.skipEmpty.toString() === 'true'
+if (initialQuery.dropNulls != null)
+  settingsFromLink.dropNulls = initialQuery.dropNulls.toString() !== 'false'
 const dataSettings = ref<DataSettings>({ ...structuredClone(toRaw(startingSettings.value)), ...settingsFromLink })
 
 // The names and the conversion a link carries are an override of the app settings only where they differ from them
@@ -260,13 +280,17 @@ function applyLinkChoices() {
     ...(dataSettings.value.humanize === undefined ? {} : { humanize: String(dataSettings.value.humanize) }),
     ...(dataSettings.value.convertUnits === undefined ? {} : { convertUnits: String(dataSettings.value.convertUnits) }),
   }
+  // the address as it is now: the watcher drops these keys once the selection has settled, and the reader may have left
   if (route.query.humanize != null || route.query.convertUnits != null)
     void router.replace({ query: { ...rest, ...kept } }).catch(() => {})
 }
-if (appSettings.value.seededFromServer)
-  applyLinkChoices()
-else
-  void seeded.then(applyLinkChoices)
+// the example names no choice of the names or the units, and the address is not this copy's to tidy
+if (!props.example) {
+  if (appSettings.value.seededFromServer)
+    applyLinkChoices()
+  else
+    void seeded.then(applyLinkChoices)
+}
 
 // The readable names, the unit conversion and the unit targets are the app settings' (GH-3878): `DataViewer` reads
 // them for each request, and the Explorer says here what they are, with a link to the page that changes them.
@@ -397,7 +421,7 @@ const dataViewerRef = ref<InstanceType<typeof DataViewer> | null>(null)
 const dateRangeSelectorRef = ref<InstanceType<typeof DateRangeSelector> | null>(null)
 
 // Track initial parameter values to detect actual changes vs initialization
-const initialParamKey = `${route.query.provider}|${route.query.network}|${route.query.resolution}|${route.query.dataset}`
+const initialParamKey = `${initialQuery.provider}|${initialQuery.network}|${initialQuery.resolution}|${initialQuery.dataset}`
 const lastParamKey = ref(initialParamKey)
 
 // Clear station selection when parameter selection changes (but not on initial load)
@@ -450,17 +474,19 @@ watch(
   ],
   // A rejected navigation (e.g. superseded by a subsequent replace() before
   // this one resolves) would otherwise be an unhandled promise rejection.
-  () => router.replace({
-    query: {
-      ...toQuery(parameterSelectionState.value, stationSelectionState.value, initialInterpolationStationId.value, initialStationIds.value),
-      ...dataSettingsToQuery(dataSettings.value),
-      // a range cleared stays so in a link: with none, the page would start one (GH-3457)
-      ...(rangeCleared.value && !stationSelectionState.value.dateRange.startDate && !stationSelectionState.value.dateRange.endDate ? { range: 'all' } : {}),
-      // the default run is left out: unlike the data settings, it is no server setting, so a link
-      // without it reads back the same run on any server
-      ...(selectedLeadTime.value === 'long' ? { leadTime: 'long' } : {}),
-    },
-  }).catch(() => {}),
+  () => props.example
+    ? undefined
+    : router.replace({
+        query: {
+          ...toQuery(parameterSelectionState.value, stationSelectionState.value, initialInterpolationStationId.value, initialStationIds.value),
+          ...dataSettingsToQuery(dataSettings.value),
+          // a range cleared stays so in a link: with none, the page would start one (GH-3457)
+          ...(rangeCleared.value && !stationSelectionState.value.dateRange.startDate && !stationSelectionState.value.dateRange.endDate ? { range: 'all' } : {}),
+          // the default run is left out: unlike the data settings, it is no server setting, so a link
+          // without it reads back the same run on any server
+          ...(selectedLeadTime.value === 'long' ? { leadTime: 'long' } : {}),
+        },
+      }).catch(() => {}),
   { deep: true },
 )
 
@@ -644,6 +670,33 @@ const hasLocationSelection = computed(() => {
   }
 })
 
+watch(hasLocationSelection, chosen => emit('selection', chosen), { immediate: true })
+
+const parameterSelectionRef = ref<InstanceType<typeof ParameterSelection> | null>(null)
+const stationSelectionRef = ref<InstanceType<typeof StationSelection> | null>(null)
+
+// What the tour waits for, step by step, and what it sets (GH-5035)
+defineExpose({
+  tourStatus: computed(() => {
+    const viewer = dataViewerRef.value
+    return {
+      dataReady: parameterSelectionRef.value?.settled ?? false,
+      dataFailure: parameterSelectionRef.value?.failure ?? null,
+      placeReady: stationSelectionState.value.selection.stations.length > 0 && !!stationSelectionState.value.dateRange.startDate,
+      placeFailed: stationSelectionRef.value?.failed ?? false,
+      // the values asked for have been answered, with rows or with none
+      answered: !!viewer?.holdsSelection && !viewer.valuesPending,
+      pending: !!viewer?.valuesPending,
+      hasRows: viewer?.hasRows ?? false,
+      chartFailed: viewer?.chartFailed ?? false,
+      fetchFailure: viewer && !viewer.valuesPending ? viewer.fetchErrorMessage : null,
+    }
+  }),
+  fetchValues: () => fetchData(),
+  refetchValues: () => dataViewerRef.value?.fetchData(),
+  showView: (view: 'table' | 'graph', options?: { compact?: boolean }) => dataViewerRef.value?.showView(view, options),
+})
+
 // Show date range selector after location is selected
 const showDateRangeSelector = computed(() => hasLocationSelection.value)
 
@@ -789,7 +842,7 @@ function removeParameterDistance(id: string, paramName: string) {
   <div class="page-body">
     <ToolWorkbench>
       <template #setup>
-        <ParameterSelection v-model="parameterSelectionState.selection" :lead-time="selectedLeadTime" />
+        <ParameterSelection ref="parameterSelectionRef" v-model="parameterSelectionState.selection" :lead-time="selectedLeadTime" data-tour="data" />
 
         <UCard v-if="offersLeadTime" data-testid="lead-time">
           <template #header>
@@ -1160,7 +1213,7 @@ function removeParameterDistance(id: string, paramName: string) {
         <!-- Where and when, beside what: the data source and its map take the wide column, where the map has room
              for its markers (WCAG 2.5.8), and the results follow under it -->
         <!-- Place and period -->
-        <UCard v-if="showModeSelection">
+        <UCard v-if="showModeSelection" data-tour="place">
           <template #header>
             <div class="flex items-center gap-2">
               <UIcon name="i-ph-map-pin" class="text-primary-600 dark:text-primary-500 shrink-0" />
@@ -1173,6 +1226,7 @@ function removeParameterDistance(id: string, paramName: string) {
           <div class="space-y-6">
             <StationSelection
               v-if="stationSelectionState.mode === 'station'"
+              ref="stationSelectionRef"
               v-model="stationSelectionState.selection"
               v-model:initial-station-ids="initialStationIds"
               :parameter-selection="parameterSelectionState.selection"
@@ -1204,7 +1258,7 @@ function removeParameterDistance(id: string, paramName: string) {
             <USeparator v-if="showDateRangeSelector" />
 
             <div v-if="showDateRangeSelector" class="flex flex-col sm:flex-row gap-2">
-              <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch" class="w-full" @click="fetchData" />
+              <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch" class="w-full" data-tour="show" @click="fetchData" />
               <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" @click="clear" />
             </div>
 
@@ -1276,7 +1330,10 @@ function removeParameterDistance(id: string, paramName: string) {
           @apply-range="applyRange"
         />
         <!-- where the result will be, until a place is chosen: the column of the result is not an empty hole -->
-        <ToolPlaceholder v-else tool="explorer" />
+        <ToolPlaceholder v-else tool="explorer">
+          <!-- on a phone the button stands beside the link to the documentation, above the tool -->
+          <UButton v-if="!phone && !example" :label="t('tour.start')" icon="i-ph-play" class="mt-4" data-testid="tour-start" @click="emit('tour')" />
+        </ToolPlaceholder>
       </template>
     </ToolWorkbench>
   </div>

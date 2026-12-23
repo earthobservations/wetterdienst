@@ -2371,9 +2371,12 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   (the cap), and no more than leave 8 of the pool's 40 threads for the routes that are not counted and the chunks of
   the streams: 12 at the default cap of 20, none from a cap of 32 up (a request that does not fit is then a 503 at
   once). `/health`, `/ready` and every route outside `/api` never wait.
-- **What a request reads counts as well, where its provider reads whole files**: DWD's observation archives are parsed
-  whole for the periods read, whatever the window, so a week of one parameter of a station of 33,000 daily readings
-  holds its file (about 39 MB, measured) while 7 rows are answered. The request reserves the larger of the rows it
+- **What a request reads counts as well, where its provider reads whole files**: DWD's observation archives are
+  downloaded and decompressed whole for the periods read, whatever the window. Of the rows only the calendar years the
+  window needs are kept as the file is parsed (GH-5021), but the text of the whole file is held while that is done, and
+  where those years cannot tell a check the whole file is read; so the file is counted whole, which is more than a
+  window of few years holds (measured 2026-12-23 for further requests at once: about 25 MB for a week of daily data of
+  1990 and about 100 MB for one of hourly data, against 55 MB and 309 MB when every row was kept). The request reserves the larger of the rows it
   returns and what its files hold, a cell of a file (a reading of a parameter of the dataset, the flags with it)
   counting 0.12 of a row (77 to 100 bytes a cell, measured for `daily/kl`, `10_minutes/temperature_air` and
   `hourly/temperature_air`; of the 1 and 5 minute precipitation the quality level is no cell), and the threshold of
@@ -2386,8 +2389,9 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   request, measured). So a current week of one parameter of the 5 minute data, one that reaches back into no earlier
   year, is about 200,000 rows, and two such requests are built at once under the default budget; the whole dataset (each
   parameter more adds to it) is about 320,000, and one of the 1 minute data about 1,000,000 or more, and either is
-  served alone. A week of the 10 minute data of 2005 holds its decade (about 0.26 GB): twenty of them at once took 5.2
-  GB over an idle server before and 0.3 GB now, with 13 served and the rest a 503 `server-busy` that asks to be retried.
+  served alone. A week of the 10 minute data of 2005 is counted as its decade (about 0.26 GB): twenty of them at once
+  took 5.2 GB over an idle server before the budget and 0.3 GB with it, with 13 served and the rest a 503 `server-busy`
+  that asks to be retried.
   The limit of the rows (`WD_RESTAPI_MAX_ROWS`) stays on the rows returned: no request is refused for what it reads. A
   `rank` request is counted from its first `rank` stations though it may read farther ones
   ([#5002](https://github.com/earthobservations/wetterdienst/issues/5002)). Other providers are not counted by what they

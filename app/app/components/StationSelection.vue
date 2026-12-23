@@ -2,6 +2,7 @@
 import type { ParameterSelectionState } from '~/types/parameter-selection-state.type'
 import type { StationPickerMode, StationPickerTool } from '~/utils/station-picker-mode'
 import StationPicker from '~/components/StationPicker.vue'
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 
 // The station picker of the explorer and the history, which holds the list of the stations of the dataset chosen
 // (fetched when the search is opened or the map shown, as it is large), the stations chosen, and those of a shared
@@ -51,9 +52,11 @@ function retireInitialStations() {
   emit('update:initialStationIds', [])
 }
 
+const scope = inject(TOUR_FETCH_SCOPE, undefined)
 const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useFetch<StationsResponse>(
   '/api/stations',
   {
+    key: scope && `${scope}-stations`,
     query: computed(() => ({
       provider: props.parameterSelection.provider,
       network: props.parameterSelection.network,
@@ -181,6 +184,8 @@ const locateQuery = computed(() => props.parameterSelection.parameters?.length
 
 // the network the stations are of: a saved station of it is picked as it is (GH-4618)
 const stationNetwork = computed(() => props.parameterSelection.provider && props.parameterSelection.network ? { provider: props.parameterSelection.provider, network: props.parameterSelection.network } : undefined)
+
+defineExpose({ failed: computed(() => !!stationsError.value && !stationsPending.value) })
 
 // A pick, from the search, the map or the chips
 function onPick(val: Station[]) {

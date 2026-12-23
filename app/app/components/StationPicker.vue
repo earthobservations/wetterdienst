@@ -46,6 +46,7 @@ import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { PLACE_REACH_KM } from '~/utils/place-stations'
 import { isStationOf } from '~/utils/saved-places'
 import { readStationPickerMode, writeStationPickerMode } from '~/utils/station-picker-mode'
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 
 const props = defineProps<{
   /** The tool whose picker it is: each remembers its own mode */
@@ -165,6 +166,8 @@ function focusContent(options?: FocusOptions) {
     panel.value?.querySelector<HTMLElement>('button')?.focus(options)
 }
 
+const inTour = !!inject(TOUR_FETCH_SCOPE, undefined)
+
 // The reader's own choice: remembered, announced, and (`onActivate`) the focus goes into what it shows
 function setMode(value: StationPickerMode) {
   if (value === mode.value)
@@ -172,7 +175,9 @@ function setMode(value: StationPickerMode) {
   mode.value = value
   focusMapWhenReady = null
   open.value = false
-  writeStationPickerMode(props.tool, value)
+  // not in the tool a tour shows (GH-5035), whose choices are not the reader's to be remembered
+  if (!inTour)
+    writeStationPickerMode(props.tool, value)
   changedByReader.value = true
 }
 
