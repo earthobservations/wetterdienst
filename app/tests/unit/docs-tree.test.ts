@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { describe, expect, it } from 'vitest'
-import { openChain, walkOrder } from '../../app/utils/docs-navigation'
+import { DOCS_SECTIONS, docsMenu, openChain, sectionOfPath, walkOrder } from '../../app/utils/docs-navigation'
 import { buildDocs, llmsFull, llmsIndex, mdFileOfRoute } from '../../modules/docs/build'
 import { docsPaths } from '../../modules/docs/paths'
 import { entryTarget, planTree, routeOfTree } from '../../modules/docs/tree'
@@ -195,6 +195,35 @@ describe('all of docs/', () => {
       // and Data's own page first in its group, marked as such so that the sidebar can name it "Overview"
       expect(titles('Reference')).toContainEqual(['Generated reference', '/docs/library'])
       expect(navigation[10]!.children.slice(0, 2)).toEqual([{ title: 'Data', path: '/docs/data', own: true }, { title: 'Providers at a glance', path: '/docs/data/overview' }])
+      // every page is reached by the side menus (GH-5029): from the first page of its part in the header, by the menu of each page reached,
+      // never leaving the part; and no menu is deeper than two levels (`DocsMenuItem.children` are links with none of their own)
+      const reached = new Set<string>(['/docs'])
+      for (const section of DOCS_SECTIONS) {
+        // the header's link is the first page of its part
+        expect(walkOrder(navigation.filter(group => sectionOfPath(navigation, group.children[0]!.path) === section))[0]?.path, section.label).toBe(section.to)
+        const queue: string[] = [section.to]
+        const seen = new Set(queue)
+        while (queue.length) {
+          const path = queue.shift()!
+          expect(sectionOfPath(navigation, path), path).toBe(section)
+          for (const item of docsMenu(navigation, path).flatMap(group => group.items)) {
+            for (const link of [item, ...(item.children ?? [])]) {
+              if (!seen.has(link.path)) {
+                seen.add(link.path)
+                queue.push(link.path)
+              }
+            }
+          }
+        }
+        for (const path of seen)
+          reached.add(path)
+      }
+      expect(pages.map(page => page.route).filter(route => !reached.has(route))).toEqual([])
+      // and every page's own menu has its link, which the menu marks as the current one
+      for (const { route } of pages.filter(page => page.route !== '/docs')) {
+        const links = docsMenu(navigation, route).flatMap(group => group.items).flatMap(item => [item, ...(item.children ?? [])])
+        expect(links.filter(link => link.path === route), route).toHaveLength(1)
+      }
       // the group that is open for the home, a page of usage, a network and a resolution
       const chain = (path: string) => openChain(navigation, path)
       expect(chain('/docs')).toEqual({ group: 0, ancestors: [] })

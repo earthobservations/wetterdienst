@@ -367,6 +367,8 @@
   },
   "shell": {
     "skipToContent": "Saltar al contenido",
+    "openApp": "Abrir la aplicación",
+    "docsMenu": "Menú de la documentación",
     "mainNav": "Navegación principal",
     "tools": "Herramientas",
     "reference": "Referencia",

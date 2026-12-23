@@ -36,8 +36,8 @@ const { data: page } = await useAsyncData(() => `docs:${path.value}`, () => isSe
 if (!page.value && !isServerRoute.value && !moved)
   throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
 
-// the navigation is the layout's (`layouts/docs.vue`): the blocks of the disclosure on a narrow window, and the groups for the neighbours
-const { groups, blocks } = useDocsNavigation()
+// the navigation is the layout's (`layouts/docs.vue`): the path above the title, and the groups for the neighbours
+const { groups, crumbs } = useDocsNavigation()
 
 // the previous and next page are those of the walk of the toctrees, with the description of each from the page. The key is the page's own:
 // a page is a new instance with every address, and a fixed key would hand it the entry of the page before (its "Next" would be itself)
@@ -144,7 +144,7 @@ useSeoMeta({
 // the documentation is English (it has no catalogue of its own), so the words are here, not in `t()`
 // one object, not one for each render: ContentRenderer reads its tags again where this changes
 const contentComponents = { pre: DocsCodeBlock, code: DocsInlineCode }
-const WORDS = { page: 'Copy page', copied: 'Copied', copy: 'Copy as Markdown', markdown: 'View as Markdown', edit: 'Edit on GitHub', menu: 'Documentation menu', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
+const WORDS = { page: 'Copy page', copied: 'Copied', copy: 'Copy as Markdown', markdown: 'View as Markdown', edit: 'Edit on GitHub', path: 'Breadcrumb', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 
 // the toast is not part of the page: it is drawn by the app's toaster, outside the page's `lang="en"`, and announced through a live region that takes no
 // attributes, so it is in the language of the page around the documentation (the catalogue's, GH-4723), like the chrome
@@ -179,6 +179,16 @@ const pageActions = computed(() => [
        contents and the neighbours. The words of Nuxt UI inside it follow the page around it, and are set in English where the page has one (`DocsCodeBlock`) -->
   <div v-if="page" ref="pageRoot" lang="en" data-testid="docs-page">
     <UPage :ui="{ root: 'lg:grid-cols-8', center: links.length ? 'lg:col-span-6' : 'lg:col-span-8' }">
+      <!-- where the page is, above its title (GH-5029); for a page of Data the server's structured data names the same pages (`seoHead`) -->
+      <nav v-if="crumbs.length" class="docs-crumbs" :aria-label="WORDS.path" data-testid="docs-crumbs">
+        <ol>
+          <li v-for="crumb in crumbs" :key="crumb.path">
+            <NuxtLink :to="crumb.path">
+              {{ crumb.title }}
+            </NuxtLink>
+          </li>
+        </ol>
+      </nav>
       <!-- no description under the title: it is the first paragraph of the page, which the page repeats; it is for the meta tag and llms.txt -->
       <UPageHeader :id="titleId" :as="{ root: 'div', title: 'div' }" :ui="{ root: 'docs-head border-b-0 py-0', wrapper: 'flex flex-row flex-wrap items-start justify-between gap-4 lg:flex-row lg:items-start' }">
         <template #title>
@@ -223,20 +233,13 @@ const pageActions = computed(() => [
       </UPageHeader>
 
       <UPageBody class="docs-body mt-5">
-        <!-- below the width of the sidebar: the navigation is a disclosure above the page -->
-        <UCollapsible class="mb-6 lg:hidden">
-          <UButton color="neutral" variant="outline" block trailing-icon="i-ph-caret-down" :label="WORDS.menu" />
-          <template #content>
-            <DocsSidebar :blocks="blocks" class="pt-2" />
-          </template>
-        </UCollapsible>
         <ContentRenderer :value="rendered!" :components="contentComponents" class="docs-prose" :class="{ 'docs-has-lead': lead }" />
         <USeparator class="my-8" />
         <UContentSurround :surround="surround ?? []" />
       </UPageBody>
 
       <template v-if="links.length" #right>
-        <UContentToc :links="links" :title="WORDS.toc" :aria-label="WORDS.toc" highlight />
+        <UContentToc :links="links" :title="WORDS.toc" :aria-label="WORDS.toc" highlight class="docs-toc" />
       </template>
     </UPage>
   </div>

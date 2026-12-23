@@ -100,6 +100,21 @@ watch(() => route.path, (path) => {
 // framed by another origin anywhere but the widget: nothing is drawn (app/utils/frame-guard.ts)
 const blank = useFrameBlank()
 const isWidget = computed(() => isWidgetPath(route.path))
+// the documentation has a header of its own (GH-5029)
+const isDocs = computed(() => /^\/docs(?:\/|$)/.test(route.path))
+// Leaving the documentation takes its header away, with what had the focus or would get it back (a link, the search's button, the settings'):
+// where the focus is then on nothing, it goes to the page's `main`, as the skip link's does (WCAG 2.4.3). After the dialog or popover that
+// was left has given the focus back, which it does a moment later
+watch(isDocs, (docs) => {
+  if (docs || !import.meta.client)
+    return
+  // the document of now: a test's may be gone when the timer fires
+  const page = document
+  setTimeout(() => {
+    if (!page.activeElement || page.activeElement === page.body)
+      page.getElementById('content')?.focus({ preventScroll: true })
+  }, 100)
+})
 </script>
 
 <template>
@@ -112,7 +127,8 @@ const isWidget = computed(() => isWidgetPath(route.path))
     <template v-if="!isWidget">
       <!-- past the header and the tab bar, to the page (WCAG 2.4.1) -->
       <a href="#content" class="skip-link">{{ t('shell.skipToContent') }}</a>
-      <AppHeader />
+      <DocsHeader v-if="isDocs" />
+      <AppHeader v-else />
       <AppTabBar />
       <!-- the target of the skip link takes the focus, so the next Tab is the page's first control -->
       <main id="content" class="app-main" tabindex="-1">

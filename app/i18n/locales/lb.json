@@ -367,6 +367,8 @@
   },
   "shell": {
     "skipToContent": "Op den Inhalt sprangen",
+    "openApp": "App opmaachen",
+    "docsMenu": "Menü vun der Dokumentatioun",
     "mainNav": "Haaptnavigatioun",
     "tools": "Instrumenter",
     "reference": "Noschloen",

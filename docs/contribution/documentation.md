@@ -13,8 +13,12 @@ How the pages are organised, what is checked by a test, and the conventions that
 | Run and fix | running it yourself and what to do when it fails: Docker, scheduling, troubleshooting, known issues (problems of one machine) | an operator |
 | Project | compatibility and migrating, the changelog, how to work on the code, add a provider and write these pages (`contribution/`), the licence | a contributor, or a user upgrading |
 
-The groups are the root `index.md`'s toctrees, whose captions the app shows as the headings of the sidebar; a
-page is in exactly one toctree. The files stay where they are (most of the pages of the first four groups are in
+The groups are the root `index.md`'s toctrees, whose captions the app shows as the headings of the side menu; a
+page is in exactly one toctree. The app's header for the documentation has four parts, each with a side menu of its
+own: **Data** and **Web app** are the toctrees of those sections, **API reference** is the group captioned
+`Reference`, and **Guides** is every other group (`app/app/utils/docs-navigation.ts`). The menu shows at most two
+levels: the pages below a page appear while the reader is on it or below it, and on a page of a provider the menu
+is that provider's. The files stay where they are (most of the pages of the first four groups are in
 `usage/`), so a group says what a page is for, not where its file is.
 
 A page is a tutorial, a how-to, a reference or an explanation, and says which by what it opens with; do not mix them

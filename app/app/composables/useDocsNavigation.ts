@@ -1,15 +1,30 @@
 import type { ComputedRef, InjectionKey, Ref } from 'vue'
-import type { DocsNavBlock, DocsNavGroup } from '~/utils/docs-navigation'
+import type { DocsNavGroup } from '~/utils/docs-navigation'
 
 /**
- * The navigation of the documentation as the layout of its pages has it (GH-4653): the layout (`layouts/docs.vue`) holds the sidebar, which stays
- * where it is while the page beside it is another, and hands the page what it needs of the navigation (the blocks of the disclosure above the
- * page on a narrow window, the neighbours of the page) so that the file is read once.
+ * The navigation of the documentation, read from the build's file once for the header of the documentation (`DocsHeader.vue`, GH-5029) and
+ * the layout of its pages: both ask under one key. The layout waits for it; the header does not, and the server waits for it either way.
+ */
+export function useDocsNavigationFile() {
+  // the file is asked for with the build's id, so that a deploy that changes the toctrees is not served the menu of the one before from the
+  // browser's cache (the server keeps its hour); a file that is not a list (the app's shell, which answers a missing file with a 200) is no menu
+  const { app: { buildId } } = useRuntimeConfig()
+  return useAsyncData('docs:navigation', () => $fetch<unknown>(`${DOCS_NAVIGATION_URL}?v=${encodeURIComponent(buildId)}`, { responseType: 'json' }), {
+    transform: asNavigation,
+    default: () => [],
+    // not on the server of `nuxt dev`: Nitro's own fetch finds none of the files of `public/` there (the dev server serves them itself), so the menu is the browser's
+    server: !import.meta.dev,
+  })
+}
+
+/**
+ * The navigation of the documentation as the layout of its pages has it (GH-4653): the layout (`layouts/docs.vue`) holds the side menu, which stays
+ * where it is while the page beside it is another, and hands the page what it needs of the navigation (the path above its title, the neighbours).
  */
 export interface DocsNavigation {
   groups: Ref<DocsNavGroup[]>
-  /** The blocks of the sidebar for the page at the current route */
-  blocks: ComputedRef<DocsNavBlock[]>
+  /** The path above the title of the page at the current route */
+  crumbs: ComputedRef<Array<{ title: string, path: string }>>
 }
 
 const KEY: InjectionKey<DocsNavigation> = Symbol('docs-navigation')
