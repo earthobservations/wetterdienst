@@ -26,6 +26,8 @@ const props = defineProps<{
   outdated: boolean
   /** The frame on the map is not within 15 minutes of the scan, or is of the forecast: the cells are faded out of the map, and this says so */
   fadedOnFrame?: boolean
+  /** The moment the scan's day is told against, which moves on: a scan of another day has its weekday */
+  now: number
 }>()
 
 defineEmits<{ retry: [], centre: [cell: StormCell] }>()
@@ -48,7 +50,7 @@ const hasMore = computed(() => (props.scan?.cells.length ?? 0) > LIST_LIMIT)
  */
 const time = computed(() => {
   const at = props.scan?.referenceTime ? timestampDate(props.scan.referenceTime) : null
-  return at ? formatFrameTime(at.getTime(), formatLanguage.value, Date.now()) : ''
+  return at ? formatFrameTime(at.getTime(), formatLanguage.value, props.now) : ''
 })
 /** The same, for the notes about the scan (out of date, faded, a refresh that failed) */
 const clock = time

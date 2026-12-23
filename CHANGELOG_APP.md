@@ -50,6 +50,18 @@ the app's limits are set for the backend's new cap of 20 requests at once, and H
 
 ### Fixed
 
+- `[Radar]` The time of the thunderstorm cells' scan has its weekday once it is of the day before,
+  as the frames' times do; after midnight it could stay a plain time of day (GH-5010)
+- `[Ask the weather]` Picking the link's own station in the place dialog, while it is still looked
+  up or after its lookup failed, looks it up again; it left the place before and its answers under a
+  link that names another (GH-5011)
+- `[Query]` A network's datasets no longer stay at "Reading the datasets…" when the Query page is
+  left and opened again (GH-5006)
+- `[Ask the weather, Forecast, Explorer, Query, widget]` A read that no answer came to (the
+  backend is busy or does not answer: a 503, 504, 429 or no connection) is no longer told as an
+  absence. Ask the weather says "The place could not be looked up just now." for the station of a
+  link, a town and the reader's position (not "not found"), the Forecast says "The station in the
+  link could not be looked up just now." and keeps the link as it is instead of showing another
 - `[Ask the weather, Forecast, Explorer, Query, widget]` A request that fails because the backend is
   busy or does not answer (a 503, 504, 429 or no connection) is no longer shown as "not found" or as
   an empty result. Ask the weather says "The place could not be looked up just now." for the station

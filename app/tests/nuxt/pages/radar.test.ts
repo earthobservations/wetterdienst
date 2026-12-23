@@ -105,11 +105,14 @@ async function loaded(wrapper: Wrapper) {
 }
 
 beforeEach(() => {
+  // a time of another day than now's is written with its weekday, which the loop and the scan would be just after midnight (GH-5010)
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 1, 12, 0, 0) })
   stubMediaQueries()
   stubFetch()
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
   stage.props = {}
   stage.mounts = 0
