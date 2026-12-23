@@ -20,6 +20,13 @@ Types of changes:
 
 ### Changed
 
+- A request of `dwd/observation` for a window reads of each station file only the calendar years that
+  the window and the checks need, and not the whole record. It takes less time and memory (a week of
+  hourly data of 1990 about 0.1 s instead of 0.8 s), and the values, flags and warnings it answers are
+  the same. Where the years read could not tell a check, the whole file is read as before. A file row
+  of a year that is not read is not looked at, so a broken one there no longer fails the request. One
+  exception: the `step` check may flag a reading differently where every reading before it, back past
+  the years read, is a spike without a gap (GH-5021)
 - `skip_empty` measures a `dwd/mosmix` station against its own rhythm: a step without a value counts
   against it only at an hour of the day at which the station gives the element at least half as
   often as at its fullest hour (of the snow elements of MOSMIX-SNOW, at an hour divisible by three).
