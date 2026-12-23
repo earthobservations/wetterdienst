@@ -123,5 +123,7 @@ Read from the values alone, some things cannot be told apart:
 The file of a single station of MOSMIX-L has no other station to say at which steps the element is given: it is
 measured, at each hour of the day, from the first to the last value it has at that hour. So a value missing between two
 others at its hour counts, and one before the first or after the last does not, which also keeps an hour that is light
-at the start of the run and dark at its end (`RRad1`) from counting as holes. The two `station_group` settings can
-so answer differently: an element that ends early at a station counts against it in the file of all stations only.
+at the start of the run and dark at its end (`RRad1`) from counting as holes. How often an hour is given is taken over
+those steps too, not over the whole run. The two `station_group` settings can so answer differently: an element that
+ends early at a station counts against it in the file of all stations only, and at an hour the station gives now and
+then, a step missing between two values can count against it in its single file only.

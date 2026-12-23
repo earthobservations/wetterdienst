@@ -272,7 +272,7 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         hole. An element the station never gives has no value at any of them, and is so not covered at all. The file
         of a single station has no other to say which steps there are: they are the run's, at each hour of the day
         from the first to the last the station has a value at, so that an hour that is dark at the end of the run and
-        not at its start (`RRad1`) is no hole.
+        not at its start (`RRad1`) is no hole, and how often an hour is given is taken over those steps.
         """
         url = self._file_urls.get(parameter.dataset.name)
         if url is None or self._station_id is None:
