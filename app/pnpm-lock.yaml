@@ -198,6 +198,9 @@ importers:
       oxlint:
         specifier: ^1.86.0
         version: 1.86.0
+      shiki:
+        specifier: ^4.6.0
+        version: 4.6.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

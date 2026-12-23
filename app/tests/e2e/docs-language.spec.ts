@@ -47,6 +47,10 @@ test.describe('a page of the documentation', () => {
     expect(await languageOf(page.getByRole('navigation', { name: 'On this page' }))).toBe('en')
     // the buttons of the page and the copy button of a code block are English too, so they say nothing foreign
     expect(await languageOf(page.getByRole('button', { name: 'Copy page' }))).toBe('en')
+    // the menu of the page is in the page, not in a portal outside it, so its items are in English too
+    await page.getByRole('button', { name: 'Copy page' }).click()
+    expect(await languageOf(page.getByRole('menuitem', { name: 'Copy as Markdown' }))).toBe('en')
+    await page.keyboard.press('Escape')
     const copyButtons = page.getByRole('button', { name: 'Copy code to clipboard' })
     await expect(copyButtons.first()).toBeVisible()
     expect(await languageOf(copyButtons)).toBe('en')
@@ -176,6 +180,7 @@ test.describe('the copy of a page of the documentation that fails', () => {
     await page.route('**/docs/usage/python-api.md', route => route.abort())
     await page.goto('/docs/usage/python-api')
     await page.getByRole('button', { name: 'Copy page' }).click()
+    await page.getByRole('menuitem', { name: 'Copy as Markdown' }).click()
 
     // the toast is drawn outside the page's `lang="en"`, as the chrome is, so its words are the pick's (the screen reader announces it through a region that takes no attribute)
     const toast = page.getByText(messages('de').common.pageNotCopied)
@@ -189,6 +194,7 @@ test.describe('the copy of a page of the documentation that fails', () => {
     await page.route('**/docs/usage/python-api.md', route => route.abort())
     await page.goto('/docs/usage/python-api')
     await page.getByRole('button', { name: 'Copy page' }).click()
+    await page.getByRole('menuitem', { name: 'Copy as Markdown' }).click()
 
     await expect(page.getByText(messages('en').common.pageNotCopied).first()).toBeVisible()
   })

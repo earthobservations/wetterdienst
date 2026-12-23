@@ -18,14 +18,15 @@ function copyCode() {
 </script>
 
 <template>
-  <div ref="root" class="group relative isolate">
+  <div ref="root" class="docs-code group relative isolate">
     <UButton
       :icon="copied ? appConfig.ui.icons.copyCheck : appConfig.ui.icons.copy"
       color="neutral"
       variant="outline"
       size="sm"
       :aria-label="copyLabel"
-      class="absolute top-[11px] end-[11px] z-10 transition lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+      class="docs-copy absolute top-[9px] end-[9px] z-10 transition"
+      data-print="hide"
       @click="copyCode"
     />
     <ProsePre v-bind="$attrs" :copy="false">
