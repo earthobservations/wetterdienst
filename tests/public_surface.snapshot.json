@@ -51,6 +51,7 @@
     "restapi_max_stations",
     "restapi_max_stream_rows",
     "restapi_plotting",
+    "restapi_stall_timeout",
     "restapi_timeout",
     "use_certifi"
   ],

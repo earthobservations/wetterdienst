@@ -87,6 +87,10 @@ class Limits(BaseModel):
         "two chunks, else a 504. A `values` or `statistics` request that has read a station by then, a margin "
         "before this, is usually answered with those stations and a `timeout-partial` warning instead.",
     )
+    stall_timeout: float = Field(
+        description="The seconds a client of a streamed answer (`ndjson`, `csv`) may take nothing of it, after which "
+        "its connection is cut and the answer is incomplete; 0 for none.",
+    )
     max_concurrent: int = Field(
         description="The most requests under `/api` the server works on at once, else a 503 with `Retry-After`; "
         "0 for none.",
@@ -102,6 +106,7 @@ def limits_of(settings: Settings) -> Limits:
         max_groups=settings.restapi_max_groups,
         max_rows_in_flight=settings.restapi_max_rows_in_flight,
         timeout=settings.restapi_timeout,
+        stall_timeout=settings.restapi_stall_timeout,
         max_concurrent=settings.restapi_max_concurrent,
     )
 

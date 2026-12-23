@@ -24,6 +24,14 @@ Types of changes:
   the same. Where the years read could not tell a check, the whole file is read as before. A file row
   of a year that is not read is not looked at, so a broken one there no longer fails the request
   (GH-5021)
+- `dwd/mosmix` requests by `rank` take a fraction of the time and memory (the nearest station of
+  MOSMIX-S: 7 s and 2.1 GB before, 2 s and 0.3 GB now), and `dwd/dmo` keeps less memory per
+  station too; the values are the same. Where a ranked walk goes past the first 100 stations (or
+  four times the `rank`, if that is more), the file is parsed a second time, without a second
+  download (GH-5020)
+- `dwd/mosmix` looks up the run of a file that holds every station once per request and not at each
+  station, so a run that DWD publishes while the stations are read is no longer mixed into the
+  answer (GH-5020)
 
 ### Fixed
 
@@ -52,6 +60,15 @@ Types of changes:
   the NOAA hourly inventory, `smhi/observation`, and a body refused for being compressed against
   its name. Not covered: `dwd/radar`, the KML runs of `dwd/mosmix` and `dwd/dmo`, and the few
   readers that skip a file they cannot parse, which the docs name (GH-4957)
+- REST API: a client that stopped reading an `ndjson` or `csv` answer held its place among the
+  requests served at once, and its rows in flight, for as long as it stayed connected. Its connection
+  is now cut when it has taken nothing for `WD_RESTAPI_STALL_TIMEOUT` seconds (600 by default, 0 for
+  never), and the answer is visibly incomplete. A client that keeps reading at a few KB/s or more is
+  not cut. The server now reads the next station when the client has nearly taken the last, so a long
+  stream can take longer. `/version` reports the limit as `limits.stall_timeout` (GH-4947)
+- REST API: a streamed answer that ended while a station was still being read (the timeout of a
+  chunk, a client that left) gave back its place and its rows at once. They are now given back when
+  that read has ended (GH-4962)
 
 ## [0.207.0] - 2026-12-23
 

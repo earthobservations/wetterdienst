@@ -99,7 +99,7 @@ def test_mosmix_snow_declares_the_elements_the_run_delivers(run_of_the_14th: lis
     assert sorted(reader.data) == sorted(MOSMIX_SNOW_STATION_IDS)
     for station_id, elements in reader.data.items():
         assert set(elements) == declared, station_id
-        assert {len(values) for values in elements.values()} == {48}, station_id
+        assert {len(text.split()) for text in elements.values()} == {48}, station_id
 
 
 def test_mosmix_snow_reads_the_newest_run_and_not_the_alias(run_of_the_14th: list[str]) -> None:

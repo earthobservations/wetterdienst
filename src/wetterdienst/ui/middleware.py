@@ -50,6 +50,9 @@ The request id, the host check, the cap on requests served at once, the request 
   request that has read no station by then. Once the response has begun, the middleware leaves it alone: a streamed
   answer holds the timeout between its chunks itself, and ends its work when it times out or its client has gone
   (`ui.streaming`).
+- **A stream that nobody takes** (`WD_RESTAPI_STALL_TIMEOUT`, 600 seconds by default, 0 for none) has its connection
+  cut, and its place and rows are given back; so are those of a stream that ended while the thread of its chunk still
+  worked, once it has ended (`ui.streaming`).
 - **`X-Content-Type-Options: nosniff`** is sent with every response, a problem's included (`ui.problems`), unless the
   response has the header already, so that it is not sent twice (GH-3349). A `Content-Security-Policy` is not sent
   here: the answers that carry one set it themselves (`ui.restapi`).
@@ -66,7 +69,7 @@ from typing import TYPE_CHECKING, Any
 from starlette._utils import get_route_path
 from starlette.datastructures import Headers, MutableHeaders
 
-from wetterdienst.settings import RESTAPI_MAX_CONCURRENT, RESTAPI_TIMEOUT, Settings
+from wetterdienst.settings import RESTAPI_MAX_CONCURRENT, RESTAPI_STALL_TIMEOUT, RESTAPI_TIMEOUT, Settings
 from wetterdienst.ui.deprecation import begin_deprecations, deprecation_headers
 from wetterdienst.ui.problems import (
     CONTENT_TYPE_OPTIONS_HEADER,
@@ -78,6 +81,7 @@ from wetterdienst.ui.problems import (
     set_request_id,
 )
 from wetterdienst.ui.row_budget import RowBudget, RowTicket, ticketed
+from wetterdienst.ui.streaming import ABORT_CONNECTION, RUNNING_WORK
 from wetterdienst.util.cancellation import Cancellation, WorkAbandoned, cancellable
 from wetterdienst.util.hosts import host_of_header, host_of_origin, is_allowed
 from wetterdienst.util.logging import get_one_line_logger
@@ -120,6 +124,15 @@ def request_timeout() -> float | None:
         seconds = Settings().restapi_timeout
     except Exception:  # noqa: BLE001
         seconds = RESTAPI_TIMEOUT
+    return seconds or None
+
+
+def stall_timeout() -> float | None:
+    """Read how long a stream may be taken nothing of, in seconds, None for no limit (`ui.streaming`)."""
+    try:
+        seconds = Settings().restapi_stall_timeout
+    except Exception:  # noqa: BLE001
+        seconds = RESTAPI_STALL_TIMEOUT
     return seconds or None
 
 
@@ -344,8 +357,9 @@ class RequestContextMiddleware:
         self.in_flight = 0
         #: the rows the answers being built hold, and the requests that wait for room to build theirs
         self.budget = RowBudget()
-        #: the requests that went on after their timeout, kept so that the loop does not drop them while they run
-        self._abandoned: set[asyncio.Task[None]] = set()
+        #: the requests that went on after their timeout, and the waits for the threads of streams that ended before
+        #: them, kept so that the loop does not drop them while they run
+        self._abandoned: set[asyncio.Task[Any]] = set()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Serve a request: id, host check, cap, timeout and the headers of what it used that is deprecated."""
@@ -382,6 +396,7 @@ class RequestContextMiddleware:
         # call that its client gave up is the cancellation of the call (`_serve_within`)
         if not is_tool_request(scope):
             exchange.watch()
+            _offer_abort(scope, receive)
         self.in_flight += 1
         await self._serve_within(exchange, serving.timeout)
 
@@ -465,10 +480,16 @@ class RequestContextMiddleware:
         """Give the slot and the rows back when the work of the request is done, and say why one that is not read fails.
 
         Only here, whatever ended the request for its client: the thread that did its work is done, so the cap and the
-        budget count what the server holds.
+        budget count what the server holds. A stream that ended before the thread of its chunk did (the timeout of the
+        chunk, a client that left) leaves it in `scope["state"]`, and they are given back when it has ended (GH-4962).
         """
-        self.in_flight -= 1
-        ticket.release()
+        if working := exchange.scope.get("state", {}).pop(RUNNING_WORK, None):
+            waiting = asyncio.ensure_future(asyncio.wait(working))
+            self._abandoned.add(waiting)
+            waiting.add_done_callback(self._abandoned.discard)
+            waiting.add_done_callback(lambda _: self._give_back(ticket))
+        else:
+            self._give_back(ticket)
         self._abandoned.discard(task)
         if task.cancelled():
             return
@@ -478,6 +499,10 @@ class RequestContextMiddleware:
                 f"Request {exchange.request_id} to {exchange.scope['path']} failed after its answer was given up "
                 f"({exchange.cancellation.reason}): {type(error).__name__}."
             )
+
+    def _give_back(self, ticket: RowTicket) -> None:
+        self.in_flight -= 1
+        ticket.release()
 
     @staticmethod
     def _refuse_host(scope: Scope, headers: Headers, allowed: tuple[str, ...]) -> Response | None:
@@ -491,6 +516,19 @@ class RequestContextMiddleware:
         if not is_allowed(host, allowed):
             return problem_response(scope, 400, host_detail(host), ProblemKind.HOST_NOT_ALLOWED)
         return None
+
+
+def _offer_abort(scope: Scope, receive: Receive) -> None:
+    """Give a stream the way to drop the connection of a client that takes nothing (`ui.streaming`).
+
+    ASGI has no message for it. uvicorn's `receive` is a method of its request cycle, which has the transport: closing
+    that would wait for what is buffered to be sent, which is what a client that takes nothing never lets happen.
+    Another server, or a layer around the app that wraps `receive`, offers none: the response then ends unfinished,
+    and the connection is the server's to close.
+    """
+    transport = getattr(getattr(receive, "__self__", None), "transport", None)
+    if abort := getattr(transport, "abort", None):
+        scope["state"][ABORT_CONNECTION] = abort
 
 
 class OriginChecked:
