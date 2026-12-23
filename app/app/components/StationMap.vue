@@ -717,9 +717,7 @@ onMounted(() => {
       container.value?.classList.toggle('station-map-over-group', groupAt(event.latlng) !== null)
     })
   })
-  // the radar's own view, where the page has one: the box of its images, as large as the map fits
-  if (props.openOn)
-    map.fitBounds(props.openOn, { animate: false })
+  openView()
   void drawOverlay()
   drawCells()
   drawWarnings()
@@ -737,10 +735,23 @@ onMounted(() => {
 // draws its tiles for the old one
 // A map set aside with its tool (a tour shows another, GH-5035) is measured as nothing, which it is not told: a move to a
 // station picked meanwhile would be made for a map of no size
+let openViewDue = false
 useResizeObserver(container, () => {
-  if (container.value?.clientWidth)
+  if (container.value?.clientWidth) {
     map?.invalidateSize({ animate: false })
+    if (openViewDue)
+      openView()
+  }
 })
+
+// the radar's own view, where the page has one: the box of its images, as large as the map fits. A map that comes up set
+// aside (a tour was started before it) is measured as nothing, where the box would fit only at the world's zoom: it is
+// fitted once the map has a size
+function openView() {
+  openViewDue = !!props.openOn && !container.value?.clientWidth
+  if (props.openOn && !openViewDue)
+    map?.fitBounds(props.openOn, { animate: false })
+}
 
 // The zoom buttons' names are Leaflet's, written when it made the control: a language picked on this page (it is not mounted anew, GH-4669) is set on
 // them here (GH-4776), as the full-screen button's label follows it

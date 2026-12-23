@@ -56,9 +56,9 @@ async function step(page: Page, at: number, total: number, title: string) {
 }
 
 const TOURS = [
-  { tool: 'stripes', path: '/stripes', chunk: 'Stripes', failsAt: 2, steps: ['station', 'colours', 'years', 'take'] },
-  { tool: 'forecast', path: '/meteogram', chunk: 'Meteogram', failsAt: 1, steps: ['place', 'curves', 'run'] },
-  { tool: 'radar', path: '/radar', chunk: 'Radar', failsAt: 1, steps: ['play', 'forecast', 'legend', 'position'] },
+  { tool: 'stripes', path: '/stripes', failsAt: 2, steps: ['station', 'colours', 'years', 'take'] },
+  { tool: 'forecast', path: '/meteogram', failsAt: 1, steps: ['place', 'curves', 'run'] },
+  { tool: 'radar', path: '/radar', failsAt: 1, steps: ['play', 'forecast', 'legend', 'position'] },
 ] as const
 
 /** What the reader finds in the marked area of the step, by its number */
@@ -92,7 +92,7 @@ const MARKED: Record<string, Record<number, (page: Page) => Promise<void>>> = {
 }
 
 for (const [device, viewport] of Object.entries(sizes)) {
-  for (const { tool, path, chunk, failsAt, steps } of TOURS) {
+  for (const { tool, path, failsAt, steps } of TOURS) {
     test.describe(`the tour of ${tool} on a ${device}`, () => {
       test.use({ viewport })
 
@@ -110,8 +110,11 @@ for (const [device, viewport] of Object.entries(sizes)) {
         const address = page.url()
         const remembered = () => page.evaluate(() => JSON.stringify(Object.entries(window.localStorage).filter(([key]) => key !== 'nuxt-color-mode').sort()))
         const before = await remembered()
-        await expect(page.locator(`link[href*="${chunk}Tour"]`)).toHaveCount(0)
+        // (chunks are named by their hash, save for the style of the shared part, which comes with any tour)
+        await expect(page.locator('link[rel="stylesheet"][href*="ToolTour"]')).toHaveCount(0)
         await start.click()
+        // and that style is in the page then, so that the line above says something
+        await expect(page.locator('link[rel="stylesheet"][href*="ToolTour"]')).not.toHaveCount(0)
         for (const [at, key] of steps.entries()) {
           await step(page, at + 1, steps.length, en.tour[tool][key].title)
           await expect(hint(page)).toBeFocused()
@@ -205,7 +208,7 @@ test.describe('the reader\'s own', () => {
   })
 })
 
-test.describe('the Forecast on a phone', () => {
+test.describe('on a phone', () => {
   test.use({ viewport: sizes.phone })
 
   test('keeps the Forecast\'s tour when Escape closes the chart\'s readout', async ({ page, baseURL }) => {
@@ -224,6 +227,43 @@ test.describe('the Forecast on a phone', () => {
     await expect(hint(page)).toContainText('Step 2 of 3')
     await page.keyboard.press('Escape')
     await expect(hint(page)).toHaveCount(0)
+  })
+
+  test('keeps the Climate stripes\' tour when Escape closes a year\'s readout', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/stripes')
+    await page.getByTestId('tour-start').click()
+    await next(page).click()
+    await expect(hint(page)).toContainText('Step 2 of 4')
+    await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', SLOW)
+    const readout = page.getByTestId('stripes-readout')
+    await page.locator('[data-tour="stripes-chart"] .sc-stage').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(readout).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(readout).toHaveCount(0)
+    await expect(hint(page)).toContainText('Step 2 of 4')
+  })
+
+  test('leaves the reader\'s radar map at its view when the tour is started before the map is in', async ({ page, baseURL }) => {
+    // the map's code arrives after the tour's
+    let release = () => {}
+    const held = new Promise<void>(resolve => (release = resolve))
+    // chunks are named by their hash: the map's is known by a class of its own
+    await page.route(/\/_nuxt\/[^/]+\.js$/, async (route) => {
+      const response = await route.fetch()
+      if ((await response.text()).includes('station-map-over-group'))
+        await held
+      await route.fulfill({ response })
+    })
+    await open(page, baseURL!, '/radar')
+    await page.getByTestId('tour-start').click()
+    await expect(hint(page)).toBeVisible(SLOW)
+    release()
+    await page.waitForTimeout(1500)
+    await page.keyboard.press('Escape')
+    await expect(hint(page)).toHaveCount(0)
+    // Germany fills the map: the zoom is far from the world's, which is 2
+    await expect.poll(async () => page.locator('.leaflet-tile').evaluateAll(tiles => Math.max(...tiles.map(tile => Number(/\/(\d+)\/\d+\/\d+\.png/.exec((tile as HTMLImageElement).src)?.[1] ?? 0))))).toBeGreaterThanOrEqual(4)
   })
 
   test('has the radar\'s two chips apart', async ({ page, baseURL }) => {
