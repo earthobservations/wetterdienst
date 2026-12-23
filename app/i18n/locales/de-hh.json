@@ -2130,5 +2130,42 @@
     "imageCopiedHint": "Bruuk disse Adress as Quell vun een Bild in een README, een Wiki oder op een Siet.",
     "linkNotCopied": "De Link leet sik nich koperen",
     "imageNotCopied": "De Bildadress leet sik nich koperen"
+  },
+  "tour": {
+    "start": "Wies mi, woans",
+    "progress": "Schritt {n} vun {total}",
+    "end": "Rundgang beennen",
+    "back": "Trüch",
+    "next": "Wieder",
+    "done": "Kloor",
+    "slow": "Dat duert länger as sünst.",
+    "notLoaded": "De Rundgang kunn nich laadt warrn.",
+    "explorer": {
+      "data": {
+        "title": "Söök ut, wat du lesen wullt",
+        "text": "Anbeder is de Düütsche Wedderdeenst (dwd). Wi nehmt sien Daagwerten un dorvun de Regenmengd."
+      },
+      "place": {
+        "title": "Söök Oort un Tietruum ut",
+        "text": "Söök en Station na'n Naam oder wähl ehr op de Koort. Hier is dat Zinnwald-Georgenfeld in't Arzbarg, bi de Floot in'n August 2002."
+      },
+      "show": {
+        "title": "Laad de Werten",
+        "text": "„{button}“ fraagt na de Daten. Ehr du dor nich op drückst, warrt se nich laadt."
+      },
+      "table": {
+        "title": "Lees dat Ergeevnis",
+        "text": "En Reeg för jeden Dag. An'n 12. August 2002 fullen 312 mm: 312 Liter op jeden Quadratmeter.",
+        "swipe": "Wisch de Tabell to Siet, dat du den Wert sühst."
+      },
+      "chart": {
+        "title": "As Diagramm ankieken",
+        "text": "De twee Knööp dor baven wesselt twischen Tabell un Diagramm. En Diagramm helpt bi lange Tietrüüm an'n mehrsten."
+      },
+      "take": {
+        "title": "Nehm se mit",
+        "text": "Laad de Werten daal oder maak „{button}“ op för desülve Anfraag as Link, Python-Code oder Borns-Angaav."
+      }
+    }
   }
 }

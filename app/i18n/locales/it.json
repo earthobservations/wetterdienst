@@ -2130,5 +2130,42 @@
     "imageCopiedHint": "Usalo come sorgente di un'immagine in un README, un wiki o una pagina.",
     "linkNotCopied": "Non è stato possibile copiare il link",
     "imageNotCopied": "Non è stato possibile copiare l'indirizzo dell'immagine"
+  },
+  "tour": {
+    "start": "Mostrami come",
+    "progress": "Passo {n} di {total}",
+    "end": "Termina il tour",
+    "back": "Indietro",
+    "next": "Avanti",
+    "done": "Fine",
+    "slow": "Ci sta mettendo più del solito.",
+    "notLoaded": "Non è stato possibile caricare il tour.",
+    "explorer": {
+      "data": {
+        "title": "Scegli cosa leggere",
+        "text": "Il fornitore è il servizio meteorologico tedesco (dwd). Prendiamo le sue misure giornaliere e, tra queste, la quantità di pioggia."
+      },
+      "place": {
+        "title": "Scegli dove e quando",
+        "text": "Cerca una stazione per nome o sceglila sulla mappa. Qui è Zinnwald-Georgenfeld, sui Monti Metalliferi, durante l'alluvione dell'agosto 2002."
+      },
+      "show": {
+        "title": "Carica i valori",
+        "text": "«{button}» richiede i dati. Non si carica nulla prima che tu lo prema."
+      },
+      "table": {
+        "title": "Leggi il risultato",
+        "text": "Una riga per giorno. Il 12 agosto 2002 sono caduti 312 mm: 312 litri su ogni metro quadrato.",
+        "swipe": "Scorri la tabella di lato per vedere il valore."
+      },
+      "chart": {
+        "title": "Guardalo in un grafico",
+        "text": "I due pulsanti sopra passano dalla tabella al grafico. Un grafico aiuta soprattutto sui periodi lunghi."
+      },
+      "take": {
+        "title": "Portali con te",
+        "text": "Scarica i valori, oppure apri «{button}» per avere la stessa richiesta come link, codice Python o citazione."
+      }
+    }
   }
 }
