@@ -2166,6 +2166,90 @@
         "title": "Vezmi si je s sebou",
         "text": "Stáhni si hodnoty, nebo otevři „{button}“ pro stejný dotaz jako odkaz, kód v Pythonu nebo citaci."
       }
+    },
+    "query": {
+      "example": {
+        "title": "Začni příkladem",
+        "text": "Stránka začíná příkladem: průměrná teplota každého roku od 1995 do 2024 v Hamburg-Fuhlsbüttel a v Postupimi. Pod „{button}“ jsou další."
+      },
+      "names": {
+        "title": "Jak se jmenuje tabulka",
+        "text": "Název tabulky jde od širokého k úzkému: wetterdienst, poskytovatel (dwd), jeho síť (observation) a pak data (daily.climate_summary). Tabulka „stations“ vypisuje stanice."
+      },
+      "run": {
+        "title": "Spusť dotaz",
+        "text": "„{button}“ si od serveru vyžádá jen to, co dotaz jmenuje: dvě stanice, průměrnou teplotu a těchto 30 let. Všechno ostatní proběhne v tvém prohlížeči."
+      },
+      "result": {
+        "title": "Přečti si výsledek",
+        "text": "Jeden řádek pro každý rok a stanici. Na obou stanicích byl rok 1996 z těchto let nejchladnější a rok 2024 nejteplejší. „{button}“ čísla vykreslí."
+      },
+      "take": {
+        "title": "Vezmi si ho s sebou",
+        "text": "„{button}“ uloží všechny řádky výsledku jako soubor."
+      }
+    },
+    "map": {
+      "layers": {
+        "title": "Vyber, co jsou body",
+        "text": "Tímto tlačítkem přepneš vrstvu: body předpovědi, měřicí stanice DWD, nebo stanice z celého světa. Tady jsou body měřicí stanice s denními hodnotami."
+      },
+      "station": {
+        "title": "Vyber stanici",
+        "text": "Klikni na bod, nebo vyhledej stanici podle názvu. Tady je vybraná Hamburg-Fuhlsbüttel a panel ukazuje její název a číslo.",
+        "textBelow": "Klikni na bod, nebo vyhledej stanici podle názvu. Tady je vybraná Hamburg-Fuhlsbüttel a panel pod mapou ukazuje její název a číslo."
+      },
+      "values": {
+        "title": "Dál k hodnotám a historii",
+        "text": "Z panelu ti „{values}“ ukáže, co stanice naměřila, a „{history}“, jak se stanice měnila."
+      },
+      "warnings": {
+        "title": "Zapni výstrahy",
+        "text": "„{button}“ vykreslí výstrahy Německé povětrnostní služby, které platí nebo jsou ohlášené. Mění se s počasím: dnes třeba žádná není."
+      }
+    },
+    "history": {
+      "station": {
+        "title": "Vyber stanici",
+        "text": "Historie stanice existuje pro vlastní stanice Německé povětrnostní služby (DWD). Tady je to Hamburg-Fuhlsbüttel s denními hodnotami."
+      },
+      "show": {
+        "title": "Načti historii",
+        "text": "„{button}“ si vyžádá záznamy stanice. Dřív, než ho stiskneš, se nic nestáhne."
+      },
+      "moves": {
+        "title": "Kde stanice stála",
+        "text": "„{section}“ udává polohu stanice a od kdy do kdy platila. Tady se zaznamenaná poloha od roku 1934 změnila víc než jednou.",
+        "swipe": "Posuň tabulku do strany, ať uvidíš zbytek."
+      },
+      "instruments": {
+        "title": "Vyměněné přístroje",
+        "text": "„{section}“ vypisuje každý přístroj s výškou, metodou a obdobím. Když tvá čísla skočí a počasí to nevysvětlí, podívej se sem.",
+        "swipe": "Posuň tabulku do strany, ať uvidíš výšku a metodu."
+      },
+      "gaps": {
+        "title": "Najdi mezery",
+        "text": "„{section}“ počítá dny bez hodnoty, celkem i po jednotlivých mezerách. Zkratky jsou od DWD: TMK je průměrná teplota dne.",
+        "swipe": "Posuň tabulku do strany, ať uvidíš počet chybějících."
+      }
+    },
+    "kostra": {
+      "point": {
+        "title": "Vyber bod",
+        "text": "Vyhledej místo nebo meteorologickou stanici, použij svou polohu, nebo klikni do mapy. Tady je to bod v Berlíně."
+      },
+      "cell": {
+        "title": "Buňka kolem bodu",
+        "text": "Německá povětrnostní služba (DWD) udává tyto hodnoty pro čtverec asi 5 km široký, ne pro přesný bod. Mapa ho obkresluje."
+      },
+      "table": {
+        "title": "Jak dlouho a jak často",
+        "text": "Řádky říkají, jak dlouho prší, sloupce, jak často se takový déšť v průměru vrací. V KOSTRA-DWD-2020 je 60 minut jednou za 100 let 48,9 mm: 48,9 litru na každý metr čtvereční."
+      },
+      "tolerance": {
+        "title": "Co znamená tolerance",
+        "text": "±25 % je nejistota, kterou DWD uvádí: místo 48,9 mm to klidně může být asi 37 nebo 61 mm. Není to bezpečnostní přirážka."
+      }
     }
   }
 }

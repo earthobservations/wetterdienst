@@ -12,14 +12,32 @@ import QueryTables from '~/components/QueryTables.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
 import { extensionNote } from '~/utils/extension-note'
 import { MAX_CHART_ROWS, planChart } from '~/utils/query-chart'
+import { QUERY_EXAMPLE_MEAN } from '~/utils/query-examples'
 import { describeRequestError } from '~/utils/request-error'
 import { aboutRows } from '~/utils/row-window'
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 
 // The Query page (GH-4554): SQL over the data of every provider, with suggestions. The query names the data it wants
 // (`wetterdienst.dwd.observation.daily.climate_summary`, a column for each parameter), the page reads from it which stations, parameters and dates are meant, asks the server
 // for exactly those with the requests the Explorer makes (`GET /api/stations`, `GET /api/values`), and runs the query itself, in the
 // browser, on the rows that came (DuckDB-wasm). The plan under the editor says what is asked of the server before it is asked, and
 // what the browser does by itself. The server is never sent SQL.
+
+// The tour's own copy of the page (GH-5035): it starts from the example, and asks for its lists under keys of its
+// own, so that the reader's page beside it keeps what it holds
+const props = defineProps<{
+  /** The query of the example the tour shows, as a shared link has it */
+  example?: Record<string, string>
+  /** What the lists of this copy are asked for under */
+  fetchScope?: string
+}>()
+const emit = defineEmits<{
+  /** Whether there is a result where the empty area was */
+  selection: [chosen: boolean]
+  /** The reader presses "Show me how" */
+  tour: []
+}>()
+provide(TOUR_FETCH_SCOPE, props.fetchScope)
 
 const { t } = useI18n()
 const formatLanguage = useFormatLanguage()
@@ -30,14 +48,7 @@ const { phase, detail, plan, result, failure, credits, answerWarnings, units, su
 const EXAMPLES = [
   {
     key: 'mean',
-    sql: `SELECT year(w.timestamp) AS year, s.name,
-       round(avg(w.temperature_air_mean_2m), 2) AS mean_temp
-FROM wetterdienst.dwd.observation.daily.climate_summary w
-JOIN wetterdienst.dwd.observation.stations s USING (station_id)
-WHERE s.name IN ('Hamburg-Fuhlsbüttel', 'Potsdam')
-  AND w.timestamp BETWEEN '1995-01-01' AND '2024-12-31'
-GROUP BY ALL
-ORDER BY year, s.name`,
+    sql: QUERY_EXAMPLE_MEAN,
   },
   {
     key: 'rain',
@@ -68,7 +79,7 @@ ORDER BY name`,
   },
 ] as const
 
-const sql = ref<string>(EXAMPLES[0].sql)
+const sql = ref<string>(props.example?.sql ?? EXAMPLES[0].sql)
 const editor = ref<InstanceType<typeof QueryEditor> | null>(null)
 const hintId = useId()
 
@@ -128,6 +139,13 @@ async function openNetwork(key: string) {
 }
 
 const PHASES = new Set(['starting', 'providers', 'planning', 'stations', 'fetching', 'loading', 'running'])
+/** How long a start of DuckDB, a large download, is waited for by the tour's Retry before it is made anew (GH-5035) */
+const START_GIVEN_UP_MS = 30_000
+let startingSince = 0
+watch(phase, (now) => {
+  if (now === 'starting')
+    startingSince = Date.now()
+})
 const phaseText = computed(() => PHASES.has(phase.value) ? t(`queryPage.phase.${phase.value}`, detail.value) : '')
 
 const failureText = computed(() => failure.value ? describeFailure(failure.value) : '')
@@ -266,6 +284,26 @@ watch([view, result], async ([shown, answered]) => {
       summaryFailed.value = true
   }
 }, { immediate: true })
+
+watch(() => !!result.value, chosen => emit('selection', chosen), { immediate: true })
+
+// what the tour waits for, step by step, and what it does (GH-5035)
+defineExpose({
+  tourStatus: computed(() => ({ busy: busy.value, rows: result.value?.total ?? null, failure: failureText.value })),
+  runQuery: () => run(sql.value),
+  showTable: () => {
+    view.value = 'table'
+  },
+  tourRetry: () => {
+    // a DuckDB that is slow to start is waited for, one that does not start is not: a new copy starts one of its own
+    if (phase.value === 'starting')
+      return Date.now() - startingSince < START_GIVEN_UP_MS
+    if (!busy.value && !failure.value)
+      return false
+    void run(sql.value)
+    return true
+  },
+})
 </script>
 
 <template>
@@ -298,11 +336,11 @@ watch([view, result], async ([shown, answered]) => {
             {{ t('queryPage.editorLabel') }}
           </h2>
           <div class="query-toolbar">
-            <UButton :label="t('queryPage.run')" icon="i-ph-play-fill" :loading="busy" :disabled="busy" :title="t('queryPage.runHint', { keys: runKeys })" data-testid="query-run" @click="run(sql)" />
+            <UButton :label="t('queryPage.run')" icon="i-ph-play-fill" :loading="busy" :disabled="busy" :title="t('queryPage.runHint', { keys: runKeys })" data-testid="query-run" data-tour="query-run" @click="run(sql)" />
             <UButton :label="t('queryPage.planOnly')" icon="i-ph-list-checks" color="neutral" variant="outline" :disabled="busy" :title="t('queryPage.planHint')" data-testid="query-plan-only" @click="run(sql, false)" />
             <UButton v-if="busy" :label="t('queryPage.cancel')" icon="i-ph-x" color="neutral" variant="ghost" data-testid="query-cancel" @click="cancel" />
             <UDropdownMenu :items="exampleItems" :modal="false">
-              <UButton :label="t('queryPage.examplesLabel')" trailing-icon="i-ph-caret-down" color="neutral" variant="outline" data-testid="query-examples" />
+              <UButton :label="t('queryPage.examplesLabel')" trailing-icon="i-ph-caret-down" color="neutral" variant="outline" data-testid="query-examples" data-tour="query-examples" />
             </UDropdownMenu>
             <span class="query-toolbar-note">{{ t('queryPage.privacyNote') }}</span>
           </div>
@@ -312,6 +350,7 @@ watch([view, result], async ([shown, answered]) => {
             :model="model"
             :label="t('queryPage.editorLabel')"
             :described-by="hintId"
+            data-tour="query-editor"
             @run="run(sql)"
             @plan="run(sql, false)"
             @need="onNeed"
@@ -398,7 +437,7 @@ watch([view, result], async ([shown, answered]) => {
           </div>
         </section>
 
-        <section class="query-card" :aria-labelledby="`${resultId}-title`" :aria-busy="busy">
+        <section class="query-card" :aria-labelledby="`${resultId}-title`" :aria-busy="busy" data-tour="query-result">
           <div class="query-result-head">
             <h2 :id="`${resultId}-title`" class="query-result-title">
               {{ t('queryPage.resultTitle') }}
@@ -406,11 +445,13 @@ watch([view, result], async ([shown, answered]) => {
             <template v-if="result">
               <span class="query-pill" data-testid="query-count">{{ t('queryPage.rowsCount', { count: result.total }, result.total) }}</span>
               <span class="query-pill">{{ t('queryPage.timings', { fetch: seconds(result.fetchMs), run: seconds(result.runMs) }) }}</span>
-              <UButton :label="t('queryPage.exportCsv')" :aria-label="t('queryPage.exportLabel')" icon="i-ph-download-simple" size="sm" color="neutral" variant="outline" class="ms-auto" data-testid="query-export-csv" @click="exportCsv" />
+              <UButton :label="t('queryPage.exportCsv')" :aria-label="t('queryPage.exportLabel')" icon="i-ph-download-simple" size="sm" color="neutral" variant="outline" class="ms-auto" data-testid="query-export-csv" data-tour="query-take" @click="exportCsv" />
             </template>
           </div>
 
-          <ToolPlaceholder v-if="!result" tool="query" />
+          <ToolPlaceholder v-if="!result" tool="query">
+            <TourStartButton v-if="!example" place="empty" @press="emit('tour')" />
+          </ToolPlaceholder>
           <template v-else>
             <div class="query-views" role="tablist" :aria-label="t('queryPage.view.label')" data-testid="query-views" @keydown="onViewKey">
               <button

@@ -9,6 +9,14 @@ Choose the point by the name of a place or of a DWD precipitation station (the f
 
 The page shows the table of the cell of DWD's grid that holds the point: the durations (5 minutes to 7 days) by 9 return periods (1 to 100 years), as the depth in mm or the intensity in l/(s·ha), with DWD's uncertainty of each value, one depth-duration curve for each return period, and the cell outlined on the map. The values are DWD's estimates for the cell, not measurements at the point. A point outside DWD's grid (outside Germany and a border of about 10 km, or in the sea) is told in words, not as a failure.
 
+## The tour
+
+**Show me how** leads you through the page in four steps with a point in Berlin: the point, the grid cell, the table and the uncertainty.
+
+The button stands in the empty area, and on a phone under the head of the page. Once you chose a point, it is in the head of the page.
+
+Your own point is kept and comes back when the tour ends. End it at any time with the X or the Escape key. If the data cannot be loaded, the tour says so and offers **Retry**.
+
 ## The versions
 
 The version of KOSTRA-DWD is chosen with a switch and kept in the address (`?version=2010R`; the current one, 2020, is the default and is left out of it). 2020 has 22 durations, the depth, the intensity and the uncertainty. Its predecessor 2010R has 18 durations on a coarser grid, the depth, an intensity that the backend derives from it, and no uncertainty, which the page says in words. One version is shown at a time.

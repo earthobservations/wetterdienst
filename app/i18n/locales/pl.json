@@ -2166,6 +2166,90 @@
         "title": "Weź je ze sobą",
         "text": "Pobierz wartości albo otwórz „{button}”, aby otrzymać to samo zapytanie jako link, kod Pythona lub cytowanie."
       }
+    },
+    "query": {
+      "example": {
+        "title": "Zacznij od przykładu",
+        "text": "Strona zaczyna się od przykładu: średnia temperatura każdego roku od 1995 do 2024 w Hamburg-Fuhlsbüttel i w Poczdamie. Pod „{button}” jest ich więcej."
+      },
+      "names": {
+        "title": "Jak nazywa się tabela",
+        "text": "Nazwa tabeli idzie od ogółu do szczegółu: wetterdienst, dostawca (dwd), jego sieć (observation), a potem dane (daily.climate_summary). Tabela „stations” wymienia stacje."
+      },
+      "run": {
+        "title": "Uruchom zapytanie",
+        "text": "„{button}” prosi serwer tylko o to, co wymienia zapytanie: dwie stacje, średnią temperaturę i te 30 lat. Cała reszta dzieje się w twojej przeglądarce."
+      },
+      "result": {
+        "title": "Przeczytaj wynik",
+        "text": "Jeden wiersz na każdy rok i stację. Na obu stacjach rok 1996 był najzimniejszy z tych lat, a 2024 najcieplejszy. „{button}” rysuje te liczby."
+      },
+      "take": {
+        "title": "Weź to ze sobą",
+        "text": "„{button}” zapisuje wszystkie wiersze wyniku w pliku."
+      }
+    },
+    "map": {
+      "layers": {
+        "title": "Wybierz, czym są punkty",
+        "text": "Tym przyciskiem zmieniasz warstwę: punkty prognozy, stacje pomiarowe DWD albo stacje z całego świata. Tutaj punkty to stacje pomiarowe z wartościami dobowymi."
+      },
+      "station": {
+        "title": "Wybierz stację",
+        "text": "Kliknij punkt albo wyszukaj stację po nazwie. Tutaj wybrana jest Hamburg-Fuhlsbüttel, a panel pokazuje jej nazwę i numer.",
+        "textBelow": "Kliknij punkt albo wyszukaj stację po nazwie. Tutaj wybrana jest Hamburg-Fuhlsbüttel, a panel pod mapą pokazuje jej nazwę i numer."
+      },
+      "values": {
+        "title": "Dalej do wartości i historii",
+        "text": "Z panelu „{values}” pokazuje, co stacja zmierzyła, a „{history}”, jak się zmieniała."
+      },
+      "warnings": {
+        "title": "Włącz ostrzeżenia",
+        "text": "„{button}” rysuje ostrzeżenia Niemieckiej Służby Meteorologicznej, które obowiązują lub są zapowiedziane. Zmieniają się z pogodą: dziś może nie być żadnego."
+      }
+    },
+    "history": {
+      "station": {
+        "title": "Wybierz stację",
+        "text": "Historia stacji istnieje dla własnych stacji Niemieckiej Służby Meteorologicznej (DWD). Tutaj to Hamburg-Fuhlsbüttel z wartościami dobowymi."
+      },
+      "show": {
+        "title": "Wczytaj historię",
+        "text": "„{button}” pobiera zapisy o stacji. Nic się nie wczyta, zanim go naciśniesz."
+      },
+      "moves": {
+        "title": "Gdzie stała",
+        "text": "„{section}” podaje położenie stacji oraz od kiedy do kiedy obowiązywało. Tutaj zapisane położenie zmieniło się od 1934 roku więcej niż raz.",
+        "swipe": "Przesuń tabelę w bok, aby zobaczyć resztę."
+      },
+      "instruments": {
+        "title": "Wymienione przyrządy",
+        "text": "„{section}” wymienia każdy przyrząd z wysokością, metodą i okresem. Jeśli twoje liczby skaczą, a pogoda tego nie tłumaczy, zajrzyj tutaj.",
+        "swipe": "Przesuń tabelę w bok, aby zobaczyć wysokość i metodę."
+      },
+      "gaps": {
+        "title": "Znajdź luki",
+        "text": "„{section}” liczy dni bez wartości, łącznie i luka po luce. Skróty pochodzą z DWD: TMK to średnia temperatura dnia.",
+        "swipe": "Przesuń tabelę w bok, aby zobaczyć liczbę braków."
+      }
+    },
+    "kostra": {
+      "point": {
+        "title": "Wybierz punkt",
+        "text": "Wyszukaj miejsce lub stację meteorologiczną, użyj swojej lokalizacji albo kliknij na mapie. Tutaj to punkt w Berlinie."
+      },
+      "cell": {
+        "title": "Oczko wokół punktu",
+        "text": "Niemiecka Służba Meteorologiczna (DWD) podaje te wartości dla kwadratu o boku około 5 km, a nie dla dokładnego punktu. Mapa go obrysowuje."
+      },
+      "table": {
+        "title": "Jak długo i jak często",
+        "text": "Wiersze to jak długo pada, kolumny to jak często taki deszcz wraca przeciętnie. W KOSTRA-DWD-2020 60 minut raz na 100 lat to 48,9 mm: 48,9 litra na każdy metr kwadratowy."
+      },
+      "tolerance": {
+        "title": "Co znaczy tolerancja",
+        "text": "±25 % to niepewność podawana przez DWD: zamiast 48,9 mm równie dobrze może to być około 37 lub 61 mm. To nie jest zapas bezpieczeństwa."
+      }
     }
   }
 }

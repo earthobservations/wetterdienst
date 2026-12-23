@@ -68,6 +68,9 @@ const methodNote = computed(() => stripesMethodNote(data.value?.series.method, t
 // the days were read from the mirror of NOAA's data on AWS, whose file may end early (GH-4390)
 const mirrorNote = computed(() => stripesMirrorNote(data.value?.mirror, t))
 const descriptionId = useId()
+
+// whether the card has its height, which the map's tour waits for before it scrolls past it (GH-5035)
+defineExpose({ settled: computed(() => !pending.value || years.value.length > 0) })
 </script>
 
 <template>

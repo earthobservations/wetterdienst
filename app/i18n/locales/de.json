@@ -2166,6 +2166,90 @@
         "title": "Nimm sie mit",
         "text": "Lade die Werte herunter oder öffne „{button}“ für dieselbe Anfrage als Link, Python-Code oder Quellenangabe."
       }
+    },
+    "query": {
+      "example": {
+        "title": "Mit einem Beispiel beginnen",
+        "text": "Die Seite beginnt mit einem Beispiel: die Mitteltemperatur jedes Jahres von 1995 bis 2024 in Hamburg-Fuhlsbüttel und Potsdam. Unter „{button}“ gibt es mehr."
+      },
+      "names": {
+        "title": "So heißt eine Tabelle",
+        "text": "Ein Tabellenname geht vom Großen zum Kleinen: wetterdienst, der Anbieter (dwd), sein Messnetz (observation), dann die Daten (daily.climate_summary). Die Tabelle „stations“ listet die Stationen."
+      },
+      "run": {
+        "title": "Die Abfrage ausführen",
+        "text": "„{button}“ fragt beim Server nur an, was die Abfrage nennt: zwei Stationen, die Mitteltemperatur und diese 30 Jahre. Alles andere passiert in deinem Browser."
+      },
+      "result": {
+        "title": "Lies das Ergebnis",
+        "text": "Eine Zeile je Jahr und Station. An beiden Stationen war 1996 das kälteste dieser Jahre und 2024 das wärmste. „{button}“ zeichnet die Zahlen."
+      },
+      "take": {
+        "title": "Nimm es mit",
+        "text": "„{button}“ speichert alle Zeilen des Ergebnisses als Datei."
+      }
+    },
+    "map": {
+      "layers": {
+        "title": "Wähle, was die Punkte sind",
+        "text": "Mit diesem Knopf wechselst du die Ebene: Vorhersagepunkte, messende Stationen des DWD oder Stationen aus aller Welt. Hier sind die Punkte messende Stationen mit Tageswerten."
+      },
+      "station": {
+        "title": "Wähle eine Station",
+        "text": "Klicke auf einen Punkt oder suche eine Station nach Namen. Hier ist Hamburg-Fuhlsbüttel gewählt, mit Name und Nummer im Seitenfeld.",
+        "textBelow": "Klicke auf einen Punkt oder suche eine Station nach Namen. Hier ist Hamburg-Fuhlsbüttel gewählt, mit Name und Nummer im Feld darunter."
+      },
+      "values": {
+        "title": "Weiter zu Werten und Historie",
+        "text": "Vom Seitenfeld aus zeigt „{values}“, was die Station gemessen hat, und „{history}“, wie sie sich verändert hat."
+      },
+      "warnings": {
+        "title": "Warnungen einschalten",
+        "text": "„{button}“ zeichnet die Warnungen des Deutschen Wetterdienstes ein, die gelten oder angekündigt sind. Die Warnungen ändern sich mit dem Wetter: Heute gibt es vielleicht keine."
+      }
+    },
+    "history": {
+      "station": {
+        "title": "Wähle eine Station",
+        "text": "Eine Stationshistorie gibt es für die eigenen Stationen des Deutschen Wetterdienstes (DWD). Hier ist es Hamburg-Fuhlsbüttel mit seinen Tageswerten."
+      },
+      "show": {
+        "title": "Lade die Historie",
+        "text": "„{button}“ fragt die Einträge der Station ab. Bevor du darauf drückst, wird nichts geladen."
+      },
+      "moves": {
+        "title": "Wo die Station stand",
+        "text": "„{section}“ nennt die Position der Station und von wann bis wann sie galt. Hier hat sich die verzeichnete Position seit 1934 mehr als einmal geändert.",
+        "swipe": "Wische die Tabelle zur Seite, um den Rest zu sehen."
+      },
+      "instruments": {
+        "title": "Gewechselte Geräte",
+        "text": "„{section}“ listet jedes Gerät mit Höhe, Messverfahren und Zeitraum. Wenn deine Zahlen springen und das Wetter es nicht erklärt, schau hier nach.",
+        "swipe": "Wische die Tabelle zur Seite, um Höhe und Methode zu sehen."
+      },
+      "gaps": {
+        "title": "Finde die Lücken",
+        "text": "„{section}“ zählt die Tage ohne Wert, insgesamt und Lücke für Lücke. Die Kürzel sind die des DWD: TMK ist die Mitteltemperatur eines Tages.",
+        "swipe": "Wische die Tabelle zur Seite, um die Anzahl zu sehen."
+      }
+    },
+    "kostra": {
+      "point": {
+        "title": "Wähle einen Punkt",
+        "text": "Suche einen Ort oder eine Wetterstation, nutze deinen Standort oder klicke auf die Karte. Hier ist es ein Punkt in Berlin."
+      },
+      "cell": {
+        "title": "Die Zelle um den Punkt",
+        "text": "Der Deutsche Wetterdienst (DWD) gibt diese Werte für ein Quadrat von etwa 5 km Breite an, nicht für den genauen Punkt. Die Karte umrandet es."
+      },
+      "table": {
+        "title": "Wie lange und wie oft",
+        "text": "Die Zeilen sagen, wie lange es regnet, die Spalten, wie oft ein solcher Regen im Mittel wiederkommt. In KOSTRA-DWD-2020 sind 60 Minuten einmal in 100 Jahren 48,9 mm: 48,9 Liter auf jeden Quadratmeter."
+      },
+      "tolerance": {
+        "title": "Was die Toleranz bedeutet",
+        "text": "±25 % ist die Unsicherheit, die der DWD angibt: Aus 48,9 mm könnten gut auch etwa 37 oder 61 mm werden. Ein Sicherheitszuschlag ist das nicht."
+      }
     }
   }
 }

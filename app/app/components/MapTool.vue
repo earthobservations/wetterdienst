@@ -51,6 +51,7 @@ import {
 } from '~/utils/map-tool'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { drawn, drawnOf, inWarningBox, withoutOutline } from '~/utils/warnings'
 
 // The map tool (GH-3650), from the design of #3580: the stations of the layer chosen in the panel of the layers button over the map, and a
@@ -74,6 +75,20 @@ import { drawn, drawnOf, inWarningBox, withoutOutline } from '~/utils/warnings'
 // map, and so that the search of the header opens it on a station (`/map?station=10147`) or at a position the reader typed
 // (`/map?lat=52.5200&lon=13.4000`, GH-3790): a position with no station is picked as a click on the map would pick it, once the
 // stations are there, and the map is moved to it.
+
+// The tour's own copy of the tool (GH-5035): it starts from the example in place of the address, writes no address, and asks for its lists under keys of its
+// own, so that the reader's tool beside it keeps what it holds
+const props = defineProps<{
+  /** The query of the example the tour shows, as a shared link has it */
+  example?: Record<string, string>
+  /** What the lists of this copy are asked for under */
+  fetchScope?: string
+}>()
+const emit = defineEmits<{
+  /** The reader presses "Show me how" */
+  tour: []
+}>()
+provide(TOUR_FETCH_SCOPE, props.fetchScope)
 
 const { t } = useI18n()
 const localePath = useAppLocalePath()
@@ -100,7 +115,9 @@ const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
 // ---- what the map shows, from the address ---------------------------------------------------------------------
 
-const initial = stateFromQuery(route.query)
+// the copy is made anew for another example, so this is read once
+const initialQuery: Record<string, any> = props.example ?? route.query
+const initial = stateFromQuery(initialQuery)
 const layer = ref<MapLayer>(initial.layer)
 const source = ref<MeasuredSource>(initial.source)
 const selectedId = ref<string | null>(initial.stationId)
@@ -268,7 +285,7 @@ const datasetChoice = computed({
 
 const view = ref<Point & { zoom: number }>({ ...HOME_VIEW })
 // the search of the panel starts on the text the address brings (`?q=`, GH-3790: the "more" of the header's search leads here)
-const search = ref(searchFromQuery(route.query))
+const search = ref(searchFromQuery(initialQuery))
 /** How many of the stations that answer the search the panel lists */
 const SEARCH_SHOWN = 20
 const searching = computed(() => search.value.trim().length > 0)
@@ -334,7 +351,7 @@ const place = computed(() => anchor.value && selected.value && distanceKm(anchor
 // drawn under the dots, and in the panel their list (the keyboard's way to a warning) and, for the station or place picked, the banner of the
 // warnings whose polygon contains it. The snapshot is asked for while the layer is on, or a station is picked (the banner is there with the layer
 // off as well), and every 5 minutes after. A warning DWD gives by area name alone has no polygon: it is listed apart and never drawn.
-const warningsOn = ref(route.query.warnings === '1')
+const warningsOn = ref(initialQuery.warnings === '1')
 /** The place the banner is about: the place picked on the map where there is one, else the station's position */
 const bannerPoint = computed<Point | null>(() => anchor.value ?? (selected.value ? { latitude: selected.value.latitude, longitude: selected.value.longitude } : null))
 // the snapshot is asked for while the layer is on, or for a place picked that DWD warns for: nothing is asked for a place outside Germany
@@ -433,7 +450,8 @@ async function showDetails() {
 }
 /** On a phone the panel is under the map: it comes up to the middle of the window, so that the map and the panel are both seen */
 function scrollPanelIntoView() {
-  if (wide.value || !panel.value)
+  // nor by the reader's map while a tour's copy stands in its place (GH-5035): its panel is not in the page
+  if (wide.value || !panel.value?.isConnected)
     return
   const top = panel.value.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.42
   window.scrollTo({ top: Math.max(0, top), behavior: reducedMotion.value ? 'auto' : 'smooth' })
@@ -730,7 +748,7 @@ watch(listStatus, (status) => {
     pickAddressPoint(point)
   }
 })
-takeAddressPoint(route.query)
+takeAddressPoint(initialQuery)
 
 // A change of layer or dataset, and the list that comes after it. The id of a station is the id in the list of
 // one view (DWD's forecast points and its measuring stations number their stations alike, and 59 of the ids are
@@ -957,6 +975,8 @@ const state = computed<MapState>(() => ({ layer: layer.value, source: source.val
 const queryOf = (map: MapState) => JSON.stringify(stateToQuery(map))
 
 watch(state, (shown) => {
+  if (props.example)
+    return
   // the keys that are the map's are replaced, any other the address has stays
   const rest = Object.fromEntries(Object.entries(route.query).filter(([key]) => !['layer', 'resolution', 'dataset', 'station', 'lat', 'lon', 'q', 'warnings'].includes(key)))
   // always asked, even where the address already says it: a write of an earlier state that is still on its way is then
@@ -966,17 +986,23 @@ watch(state, (shown) => {
 })
 // the chip is in the address too (`?warnings=1`), so that a link opens the map with the warnings on, as the Ask the weather question's does
 watch(warningsOn, (on) => {
+  if (props.example)
+    return
   const { warnings: _, ...rest } = route.query
   void router.replace({ query: { ...rest, ...(on ? { warnings: '1' } : {}) } }).catch(() => {})
 })
+// the tour's copy takes nothing from the address, which is the reader's
 watch(() => route.query.warnings, (value) => {
-  warningsOn.value = value === '1'
+  if (!props.example)
+    warningsOn.value = value === '1'
 })
 
 // An address that names another map than the one shown, from outside the page (the header's search while the map is
 // open, a link): the page takes it. What the page wrote itself names what it shows already. Its station is a station
 // of the layer it names.
 watch(() => route.query, (query) => {
+  if (props.example)
+    return
   takeAddress(query)
   takeAddressPoint(query)
   // a text the address brings starts the search of the panel; the page's own writes carry none
@@ -1008,6 +1034,58 @@ function takeAddress(query: Record<string, unknown>) {
   anchor.value = named.place
   origin.value = { kind: 'unknown' }
 }
+
+const CARDS_WAIT_MS = 8_000
+// The cards above the measurements: while one of them loads, the measurements' card still moves down the panel.
+// Each ref is a list, as the cards are in a `v-for`
+const forecastView = useTemplateRef<{ settled: boolean }[]>('forecastView')
+const stripesView = useTemplateRef<{ settled: boolean }[]>('stripesView')
+const cardsAboveSettled = computed(() => {
+  const forecastIn = forecastPoint.value ? forecastView.value?.[0]?.settled : !['idle', 'pending'].includes(forecast.status.value)
+  const stripesIn = stripesPoint.value ? stripesView.value?.[0]?.settled : !['idle', 'pending'].includes(stripes.status.value)
+  // the banner of the warnings stands above both, and grows where there is one
+  const bannerIn = !bannerPoint.value || !inWarningBox(bannerPoint.value) || !!warnings.snapshot.value || warnings.status.value === 'error'
+  return !!forecastIn && !!stripesIn && bannerIn
+})
+// they are waited for to scroll past them, no longer: a request that never answers does not hold the tour
+const cardsWaited = ref(false)
+if (props.example) {
+  let waiting: ReturnType<typeof setTimeout> | undefined
+  watch(() => !!measuredPoint.value, (there) => {
+    clearTimeout(waiting)
+    cardsWaited.value = false
+    if (there)
+      waiting = setTimeout(() => (cardsWaited.value = true), CARDS_WAIT_MS)
+  })
+  onBeforeUnmount(() => clearTimeout(waiting))
+}
+
+// what the tour waits for, step by step, and what it sets (GH-5035)
+defineExpose({
+  tourStatus: computed(() => ({
+    listReady: listStatus.value === 'success',
+    listFailed: listStatus.value === 'error',
+    picked: selected.value?.station_id === props.example?.station,
+    measuredReady: !!measuredPoint.value && (cardsAboveSettled.value || cardsWaited.value),
+    measuredFailed: measured.status.value === 'error',
+    warningsReady: warningsOn.value && !!warnings.snapshot.value,
+    warningsFailed: !warnings.snapshot.value && warnings.status.value === 'error',
+  })),
+  showWarnings: (on: boolean) => {
+    warningsOn.value = on
+  },
+  tourRetry: () => {
+    if (listStatus.value === 'error')
+      void retryList()
+    else if (measured.status.value === 'error')
+      void ensureMeasured(true)
+    else if (warningsOn.value && !warnings.snapshot.value)
+      warnings.retry()
+    else
+      return false
+    return true
+  },
+})
 </script>
 
 <template>
@@ -1078,7 +1156,7 @@ function takeAddress(query: Record<string, unknown>) {
                 <p v-else-if="forecastPoint.distance > 0" class="map-card-note">
                   {{ t('mapTool.at', { name: stationName(forecastPoint.station), distance: formatDistance(forecastPoint.distance, formatLanguage) }) }}
                 </p>
-                <MapForecast :station="forecastPoint.station" />
+                <MapForecast ref="forecastView" :station="forecastPoint.station" />
                 <UButton :to="localePath(forecastLink(forecastPoint.station.station_id))" :label="t('mapTool.openForecast')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
               </template>
               <p v-else-if="forecast.status.value === 'pending' || forecast.status.value === 'idle'" class="map-card-note" role="status">
@@ -1121,7 +1199,7 @@ function takeAddress(query: Record<string, unknown>) {
                 <p v-else-if="stripesPoint.distance > 0" class="map-card-note">
                   {{ t('mapTool.at', { name: stationName(stripesPoint.station), distance: formatDistance(stripesPoint.distance, formatLanguage) }) }}
                 </p>
-                <MapStripes :station-id="stripesPoint.station.station_id" :station-name="stationName(stripesPoint.station)" />
+                <MapStripes ref="stripesView" :station-id="stripesPoint.station.station_id" :station-name="stationName(stripesPoint.station)" />
                 <UButton :to="localePath(stripesLink(stripesPoint.station.station_id))" :label="t('mapTool.openStripes')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
               </template>
               <p v-else-if="stripes.status.value === 'pending' || stripes.status.value === 'idle'" class="map-card-note" role="status">
@@ -1139,7 +1217,7 @@ function takeAddress(query: Record<string, unknown>) {
             </section>
 
             <!-- the measurements and the history, at the nearest station of the source chosen in the layers panel -->
-            <section class="map-card" aria-labelledby="map-measured-title" data-testid="map-card-measured">
+            <section class="map-card" aria-labelledby="map-measured-title" data-testid="map-card-measured" data-tour="map-measured">
               <h3 id="map-measured-title" class="map-card-title">
                 <UIcon name="i-ph-thermometer" class="map-card-icon" />
                 {{ t('home.kindObservationsTitle') }}
@@ -1286,10 +1364,10 @@ function takeAddress(query: Record<string, unknown>) {
         </section>
 
         <!-- The map, the one button over it that opens the layers (GH-4209), and the status chips -->
-        <div v-else class="map-stage" :data-fullscreen="fullscreenMark" data-testid="map-stage">
+        <div v-else class="map-stage" :data-fullscreen="fullscreenMark" data-testid="map-stage" data-tour="map-stage">
           <div :ref="setScreen" class="map-screen" :data-fullscreen="fullscreenMark" data-testid="map-screen">
             <div class="map-canvas">
-              <div class="map-layers">
+              <div class="map-layers" data-tour="map-layers">
                 <MapLayers
                   v-model:layer="layer"
                   v-model:open="layersOpen"
@@ -1339,6 +1417,11 @@ function takeAddress(query: Record<string, unknown>) {
                   <button type="button" class="map-status map-chip" :aria-pressed="warningsOn" data-testid="map-warnings-chip" @click="warningsOn = !warningsOn">
                     <UIcon :name="warningsOn ? 'i-ph-check-circle-fill' : 'i-ph-warning'" class="size-4" aria-hidden="true" />
                     {{ warningsChipLabel }}
+                  </button>
+                  <!-- the tour (GH-5035): the map has no empty area to hold its button -->
+                  <button v-if="!example && !inFullscreen" type="button" class="map-status map-chip" data-testid="tour-start" @click="emit('tour')">
+                    <UIcon name="i-ph-play" class="size-4" aria-hidden="true" />
+                    {{ t('tour.start') }}
                   </button>
                 </div>
                 <UAlert

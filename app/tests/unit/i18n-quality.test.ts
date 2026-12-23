@@ -285,7 +285,7 @@ describe('address', () => {
   const FORMAL_OK: Record<string, Record<string, string>> = {
     cs: {
       'language.inclusiveHint': 'a welcome to everyone, which is a plural by meaning ("Vítejte všichni")',
-      ...Object.fromEntries(['queryPage.refusal.unknown-provider', 'queryPage.refusal.unknown-table', 'queryPage.refusal.table-by-name'].map(key => [key, 'the name of a table, wetterdienst.dwd.observation.daily.climate_summary, has the word "climate", which ends in -te as a formal imperative does'])),
+      ...Object.fromEntries(['queryPage.refusal.unknown-provider', 'queryPage.refusal.unknown-table', 'queryPage.refusal.table-by-name', 'tour.query.names.text'].map(key => [key, 'the name of a table, wetterdienst.dwd.observation.daily.climate_summary, has the word "climate", which ends in -te as a formal imperative does'])),
     },
   }
 

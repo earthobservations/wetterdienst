@@ -2166,6 +2166,90 @@
         "title": "Nehm se mit",
         "text": "Laad de Werten daal oder maak „{button}“ op för desülve Anfraag as Link, Python-Code oder Borns-Angaav."
       }
+    },
+    "query": {
+      "example": {
+        "title": "Fang mit en Bispill an",
+        "text": "De Sied fangt mit en Bispill an: de Middeltemperatur vun jedeen Johr vun 1995 bet 2024 in Hamburg-Fuhlsbüttel un Potsdam. Ünner „{button}“ gifft dat mehr."
+      },
+      "names": {
+        "title": "So heet en Tabell",
+        "text": "En Tabellennaam geiht vun groot na lütt: wetterdienst, de Anbeder (dwd), sien Nettwark (observation), denn de Daten (daily.climate_summary). De Tabell „stations“ wiest de Stationen."
+      },
+      "run": {
+        "title": "Laat de Anfraag lopen",
+        "text": "„{button}“ fraagt bi'n Server blots na dat, wat de Anfraag nöömt: twee Stationen, de Middeltemperatur un disse 30 Johr. Allens anner passeert in dien Browser."
+      },
+      "result": {
+        "title": "Lees dat Resultat",
+        "text": "Een Reeg för jedeen Johr un jede Station. An beide Stationen weer 1996 dat köllste vun disse Johren un 2024 dat warmste. „{button}“ tekent de Tallen."
+      },
+      "take": {
+        "title": "Nehm dat mit",
+        "text": "„{button}“ spiekert all de Regen vun dat Resultat as Datei."
+      }
+    },
+    "map": {
+      "layers": {
+        "title": "Wähl ut, wat de Punkten sünd",
+        "text": "Mit dissen Knoop wesselst du de Laag: Utsicht-Punkten, Stationen vun'n DWD, de meten doot, oder Stationen ut de hele Welt. Hier sünd de Punkten Meetstationen mit Daagweerten."
+      },
+      "station": {
+        "title": "Wähl en Station",
+        "text": "Klick op en Punkt oder söök en Station na'n Naam. Hier is Hamburg-Fuhlsbüttel utwählt, mit Naam un Nummer in't Sietenfeld.",
+        "textBelow": "Klick op en Punkt oder söök en Station na'n Naam. Hier is Hamburg-Fuhlsbüttel utwählt, mit Naam un Nummer in't Feld dorünner."
+      },
+      "values": {
+        "title": "Wieder to Weerten un Chronik",
+        "text": "Vun't Sietenfeld ut wiest „{values}“, wat de Station meten hett, un „{history}“, woans se sik ännert hett."
+      },
+      "warnings": {
+        "title": "Schalt de Warnungen an",
+        "text": "„{button}“ tekent de Warnungen vun'n Düütschen Wederdeenst in, de gellt oder anseggt sünd. Se ännert sik mit dat Weder: vundaag gifft dat villicht keen."
+      }
+    },
+    "history": {
+      "station": {
+        "title": "Wähl en Station",
+        "text": "En Stationschronik gifft dat för de egen Stationen vun'n Düütschen Wederdeenst (DWD). Hier is dat Hamburg-Fuhlsbüttel mit sien Daagweerten."
+      },
+      "show": {
+        "title": "Laad de Chronik",
+        "text": "„{button}“ fraagt na de Indrääg vun de Station. Ehr du dor nich op drückst, warrt nix laadt."
+      },
+      "moves": {
+        "title": "Wo de Station stunn",
+        "text": "„{section}“ nöömt de Steed vun de Station un vun wann bet wann se gull. Hier hett sik de indragen Steed siet 1934 mehr as eenmal ännert.",
+        "swipe": "Wisch de Tabell to Siet, dat du den Rest sühst."
+      },
+      "instruments": {
+        "title": "Wesselt Reedschapen",
+        "text": "„{section}“ wiest elk Reedschap mit Hööchd, Meetwies un Tietruum. Wenn dien Tallen springt un dat Weder dat nich verkloort, kiek hier na.",
+        "swipe": "Wisch de Tabell to Siet, dat du Hööchde un Metood sühst."
+      },
+      "gaps": {
+        "title": "Finn de Lücken",
+        "text": "„{section}“ tellt de Daag ahn Weert, tohoop un Lück för Lück. De Korten sünd de vun'n DWD: TMK is de Middeltemperatur vun een Dag.",
+        "swipe": "Wisch de Tabell to Siet, dat du de Tahl sühst."
+      }
+    },
+    "kostra": {
+      "point": {
+        "title": "Wähl en Punkt",
+        "text": "Söök en Oort oder en Wederstation, bruuk dien Standoort oder klick op de Koort. Hier is dat en Punkt in Berlin."
+      },
+      "cell": {
+        "title": "Dat Veerkant üm den Punkt",
+        "text": "De Düütsche Wederdeenst (DWD) gifft disse Weerten för en Veerkant vun üm un bi 5 km Breed an, nich för den nauen Punkt. De Koort treckt en Rand dorüm."
+      },
+      "table": {
+        "title": "Wo lang un wo faken",
+        "text": "De Regen seggt, wo lang dat regent, de Spalten, wo faken so'n Regen in'n Snitt wedderkümmt. In KOSTRA-DWD-2020 sünd 60 Minuten eenmal in 100 Johr 48,9 mm: 48,9 Liter op elkeen Quadratmeter."
+      },
+      "tolerance": {
+        "title": "Wat de Toleranz heet",
+        "text": "±25 % is de Unsekerheit, de de DWD angifft: ut 48,9 mm kunnen ok goot üm un bi 37 oder 61 mm warrn. En Tosla för de Sekerheit is dat nich."
+      }
     }
   }
 }

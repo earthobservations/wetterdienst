@@ -16,6 +16,7 @@ import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import { KOSTRA_CURRENT_VERSION, KOSTRA_UNITS, KOSTRA_VERSIONS, kostraQuery, linkPoint, linkVersion, pointText, queryOfPoint, queryOfVersion } from '~/utils/kostra'
 import { draftOfTown } from '~/utils/saved-places'
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 
 // The Heavy-rainfall tool (GH-4500): DWD's design rainfall (KOSTRA-DWD) of a point in Germany, the rain of a duration that comes
 // back every N years, which drains and retention basins are sized with. The point is chosen by a place's name or the name of a DWD precipitation
@@ -34,9 +35,35 @@ import { draftOfTown } from '~/utils/saved-places'
 // coarser grid, the depth, an intensity the backend derives from it, and no uncertainty, which the page says in words. One version is shown
 // at a time.
 
+// The tour's own copy of the tool (GH-5035): it starts from the example in place of the address, writes no address, and asks for its lists under keys of its
+// own, so that the reader's tool beside it keeps what it holds
+const props = defineProps<{
+  /** The query of the example the tour shows, as a shared link has it */
+  example?: Record<string, string>
+  /** What the lists of this copy are asked for under */
+  fetchScope?: string
+}>()
+const emit = defineEmits<{
+  /** Whether there is a result where the empty area was */
+  selection: [chosen: boolean]
+  /** The reader presses "Show me how" */
+  tour: []
+}>()
+provide(TOUR_FETCH_SCOPE, props.fetchScope)
+
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+
+// the address, or for the tour's copy a query of its own that starts from the example
+const ownQuery = shallowRef<Record<string, any>>(props.example ?? {})
+const query = computed<Record<string, any>>(() => props.example ? ownQuery.value : route.query)
+function replaceQuery(next: Record<string, any>) {
+  if (props.example)
+    ownQuery.value = next
+  else
+    void router.replace({ query: next }).catch(() => {})
+}
 
 // the map's code, Leaflet with it, is loaded apart from the page: the panel is there before the map is
 const StationMap = defineAsyncComponent({
@@ -49,7 +76,7 @@ const StationMap = defineAsyncComponent({
 /**
  * The point of the link (`?lat=&lon=`), which holds a point the reader searched for or clicked on the map, so that the page can be shared
  */
-const linked = computed(() => linkPoint(route.query))
+const linked = computed(() => linkPoint(query.value))
 /**
  * The position from "Use my location": kept in the memory of this page only and never written to the link (the reader's own place is not put into an
  * address that is copied, bookmarked and kept in a history; a link to it is made by Share, on the reader's press). A reload is without it.
@@ -60,10 +87,10 @@ const point = computed(() => linked.value ?? ownPoint.value)
 
 /** The version of the link (`?version=`), the current one where the link names none */
 const version = computed<KostraVersion>({
-  get: () => linkVersion(route.query),
+  get: () => linkVersion(query.value),
   set: (next) => {
-    const { version: _version, ...rest } = route.query
-    void router.replace({ query: { ...rest, ...queryOfVersion(next) } }).catch(() => {})
+    const { version: _version, ...rest } = query.value
+    replaceQuery({ ...rest, ...queryOfVersion(next) })
   },
 })
 const versionOptions = computed(() => KOSTRA_VERSIONS.map(value => ({
@@ -115,13 +142,13 @@ function setPoint(at: Point, from: Source) {
   if (from === 'position') {
     // the position is in this page's memory and out of the link: a point the link held before is taken out of it
     ownPoint.value = at
-    const { lat: _lat, lon: _lon, ...rest } = route.query
-    void router.replace({ query: rest }).catch(() => {})
+    const { lat: _lat, lon: _lon, ...rest } = query.value
+    replaceQuery(rest)
     return
   }
   // the position, if there is one, goes when the link has the new point (`watch(linked)`), not before: until then the page is about the position, and
   // not for a moment about nothing
-  void router.replace({ query: { ...route.query, ...queryOfPoint(at) } }).catch(() => {})
+  replaceQuery({ ...query.value, ...queryOfPoint(at) })
 }
 
 /** "Forget my position" in the "Stored" control: where the point is the position, the page forgets it too, so that no marker, table or link of it is left */
@@ -192,10 +219,13 @@ const kostra = useKostra(point, version)
 
 // The Share control of the page (GH-4786) copies the address with the point: the position of "Use my location" is written into a link on the reader's press
 // of Share alone, never into the address that is bookmarked and kept in a history, and the control says so where the point is the reader's own position
-provideShareAddition({
-  query: () => point.value ? queryOfPoint(point.value) : {},
-  ownPosition: () => linked.value === null && ownPoint.value !== null,
-})
+// (not the tour's copy, whose addition would take the place of the reader's)
+if (!props.example) {
+  provideShareAddition({
+    query: () => point.value ? queryOfPoint(point.value) : {},
+    ownPosition: () => linked.value === null && ownPoint.value !== null,
+  })
+}
 // "Get this data" (GH-4801): where there is a table, the request it is the answer to
 const dataRequest = computed<DataRequest | null>(() => point.value && kostra.status.value === 'success' ? { operation: 'kostra', query: kostraQuery(point.value, version.value) } : null)
 const table = computed(() => kostra.table.value)
@@ -246,6 +276,30 @@ const pointSummary = computed(() => {
     default: return coordinates
   }
 })
+
+watch(() => point.value !== null, chosen => emit('selection', chosen), { immediate: true })
+
+// what the tour waits for, and what it does (GH-5035)
+const tableArea = ref<HTMLElement | null>(null)
+defineExpose({
+  tourStatus: computed(() => ({
+    ready: status.value === 'success',
+    failure: status.value === 'error'
+      ? [t('kostra.failed'), kostra.detail.value].filter(Boolean).join(' ')
+      : status.value === 'outside' ? t('kostra.outside') : null,
+  })),
+  showLongestReturn: () => {
+    const box = tableArea.value?.querySelector('.kostra-table-scroll')
+    if (box)
+      box.scrollLeft = box.scrollWidth
+  },
+  tourRetry: () => {
+    if (status.value !== 'pending' && status.value !== 'error')
+      return false
+    void kostra.retry()
+    return true
+  },
+})
 </script>
 
 <template>
@@ -292,12 +346,14 @@ const pointSummary = computed(() => {
     </div>
 
     <!-- the answer: told as it comes, in the tree from the start so that a screen reader hears it arrive -->
-    <section :id="resultId" class="kostra-result" aria-labelledby="kostra-result-title" :aria-busy="status === 'pending'" data-testid="kostra-result">
+    <section :id="resultId" ref="tableArea" class="kostra-result" aria-labelledby="kostra-result-title" :aria-busy="status === 'pending'" data-testid="kostra-result">
       <h2 id="kostra-result-title" class="sr-only">
         {{ t('kostra.resultTitle') }}
       </h2>
 
-      <ToolPlaceholder v-if="status === 'idle'" tool="kostra" />
+      <ToolPlaceholder v-if="status === 'idle'" tool="kostra">
+        <TourStartButton v-if="!example" place="empty" @press="emit('tour')" />
+      </ToolPlaceholder>
 
       <p v-else-if="status === 'pending'" class="kostra-notice" role="status" data-testid="kostra-loading">
         <UIcon name="i-ph-circle-notch" class="size-5 shrink-0 motion-safe:animate-spin" />

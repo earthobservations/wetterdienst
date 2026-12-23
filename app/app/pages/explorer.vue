@@ -2,9 +2,8 @@
 const { t } = useI18n()
 useHead({ title: () => t('explorer.title') })
 
-// The tour (GH-5035): its button stands in the empty area of the tool, on a phone beside the link to the
-// documentation, and once a place is chosen (and there is no empty area) as a link there on any window
-const phone = usePhone()
+// The tour (GH-5035): its button stands in the empty area of the tool, on a phone beside the link to the documentation,
+// and once a place is chosen (and there is no empty area) as a link there on any window (`TourStartButton`)
 const chosen = ref(false)
 const { tour, start, end } = useTourStart(() => import('~/components/ExplorerTour.vue'))
 </script>
@@ -18,16 +17,7 @@ const { tour, start, end } = useTourStart(() => import('~/components/ExplorerTou
       <template #actions>
         <DocsLink :to="DOCS_PAGES.explorer" :label="t('explorer.docsLink')" />
         <ClientOnly>
-          <UButton
-            v-if="phone || chosen"
-            :label="t('tour.start')"
-            icon="i-ph-play"
-            size="sm"
-            :variant="phone && !chosen ? 'solid' : 'link'"
-            :class="phone && !chosen ? '' : 'px-0'"
-            data-testid="tour-start"
-            @click="start"
-          />
+          <TourStartButton place="header" :chosen="chosen" @press="start" />
         </ClientOnly>
       </template>
     </PageHeader>

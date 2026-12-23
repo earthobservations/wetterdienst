@@ -16,6 +16,12 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Query]` `[Map]` `[History]` `[Heavy rainfall]` The guided tour, "Show me how", on four more
+  pages, each with the example of its "About"; on the map it is a chip over the map. Your own query,
+  station or point is there again when it ends. All languages but `en` are machine-made (GH-5035)
+
 ## [0.67.0] - 2026-12-23
 
 Paired with backend 0.208.0. It needs no route or field that 0.207.0 or 0.206.0 lacks and runs with

@@ -2166,6 +2166,90 @@
         "title": "Llévatelo",
         "text": "Descarga los valores, o abre «{button}» para tener la misma petición como enlace, código Python o cita."
       }
+    },
+    "query": {
+      "example": {
+        "title": "Empieza con un ejemplo",
+        "text": "La página empieza con un ejemplo: la temperatura media de cada año de 1995 a 2024 en Hamburg-Fuhlsbüttel y Potsdam. En «{button}» hay más."
+      },
+      "names": {
+        "title": "Cómo se llama una tabla",
+        "text": "El nombre de una tabla va de lo general a lo concreto: wetterdienst, el proveedor (dwd), su red (observation) y luego los datos (daily.climate_summary). La tabla «stations» lista las estaciones."
+      },
+      "run": {
+        "title": "Ejecuta la consulta",
+        "text": "«{button}» pide al servidor solo lo que la consulta nombra: dos estaciones, la temperatura media y estos 30 años. Todo lo demás ocurre en tu navegador."
+      },
+      "result": {
+        "title": "Lee el resultado",
+        "text": "Una fila por cada año y estación. En las dos estaciones, 1996 fue el más frío de estos años y 2024 el más cálido. «{button}» dibuja las cifras."
+      },
+      "take": {
+        "title": "Llévatelo",
+        "text": "«{button}» guarda todas las filas del resultado en un archivo."
+      }
+    },
+    "map": {
+      "layers": {
+        "title": "Elige qué son los puntos",
+        "text": "Este botón cambia la capa: puntos de pronóstico, estaciones del DWD que miden o estaciones de todo el mundo. Aquí los puntos son estaciones que miden, con valores diarios."
+      },
+      "station": {
+        "title": "Elige una estación",
+        "text": "Haz clic en un punto o busca una estación por su nombre. Aquí está elegida Hamburg-Fuhlsbüttel, y el panel muestra su nombre y su número.",
+        "textBelow": "Haz clic en un punto o busca una estación por su nombre. Aquí está elegida Hamburg-Fuhlsbüttel, y el panel de abajo muestra su nombre y su número."
+      },
+      "values": {
+        "title": "Sigue a los valores y al historial",
+        "text": "Desde el panel, «{values}» muestra lo que midió la estación y «{history}» cómo ha cambiado la estación."
+      },
+      "warnings": {
+        "title": "Activa los avisos",
+        "text": "«{button}» dibuja los avisos del Servicio Meteorológico Alemán que están vigentes o anunciados. Cambian con el tiempo: puede que hoy no haya ninguno."
+      }
+    },
+    "history": {
+      "station": {
+        "title": "Elige una estación",
+        "text": "Hay historial para las estaciones propias del Servicio Meteorológico Alemán (DWD). Aquí es Hamburg-Fuhlsbüttel, con sus valores diarios."
+      },
+      "show": {
+        "title": "Carga el historial",
+        "text": "«{button}» pide los registros de la estación. No se carga nada antes de que lo pulses."
+      },
+      "moves": {
+        "title": "Dónde estuvo",
+        "text": "«{section}» da la posición de la estación y desde cuándo hasta cuándo valió. Aquí la posición registrada ha cambiado más de una vez desde 1934.",
+        "swipe": "Desliza la tabla hacia un lado para ver el resto."
+      },
+      "instruments": {
+        "title": "Instrumentos cambiados",
+        "text": "«{section}» lista cada instrumento con su altura, método y fechas. Si tus cifras dan un salto y el tiempo no lo explica, mira aquí.",
+        "swipe": "Desliza la tabla hacia un lado para ver la altura y el método."
+      },
+      "gaps": {
+        "title": "Encuentra los huecos",
+        "text": "«{section}» cuenta los días sin valor, en total y hueco por hueco. Las siglas son del DWD: TMK es la temperatura media de un día.",
+        "swipe": "Desliza la tabla hacia un lado para ver el número de valores faltantes."
+      }
+    },
+    "kostra": {
+      "point": {
+        "title": "Elige un punto",
+        "text": "Busca un lugar o una estación meteorológica, usa tu ubicación o haz clic en el mapa. Aquí es un punto de Berlín."
+      },
+      "cell": {
+        "title": "La celda alrededor del punto",
+        "text": "El Servicio Meteorológico Alemán (DWD) da estos valores para un cuadrado de unos 5 km de ancho, no para el punto exacto. El mapa lo enmarca."
+      },
+      "table": {
+        "title": "Cuánto dura y cada cuánto",
+        "text": "Las filas son cuánto tiempo llueve; las columnas, cada cuánto vuelve de media una lluvia así. En KOSTRA-DWD-2020, 60 minutos una vez en 100 años son 48,9 mm: 48,9 litros en cada metro cuadrado."
+      },
+      "tolerance": {
+        "title": "Qué significa la tolerancia",
+        "text": "±25 % es la incertidumbre que indica el DWD: en lugar de 48,9 mm bien podrían ser unos 37 o 61 mm. No es un margen de seguridad."
+      }
     }
   }
 }

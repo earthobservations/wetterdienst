@@ -3,6 +3,12 @@
 ```{include} ../../app/i18n/about/map.en.md
 ```
 
+## The tour
+
+**Show me how**, a chip over the map, leads you through it in four steps with the station Hamburg-Fuhlsbüttel: the layers, the picked station, the links to its values and history, and the warnings.
+
+Your own map is kept and comes back when the tour ends. End it at any time with the X or the Escape key. If the data cannot be loaded, the tour says so and offers **Retry**.
+
 ## The page
 
 DWD's stations on a map, with a panel beside it (a sheet under it on a phone).
