@@ -2010,11 +2010,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         window of 07 to 17). A station whose every parameter is left out has nothing in the window and is skipped, as
         it is whatever `drop_nulls` and the shape are.
 
-        The steps are the file's own, so an element that ends before the run does cannot be told from one that is given
-        so: its last step is whichever the file last gives, and a station that has them all is complete. No real file
-        has such an element (MOSMIX-L and MOSMIX-S, 2026-11-17: every element reaches the last step of its cadence),
-        and `docs/data/provider/dwd/mosmix/elements/index.md` lists them. An element the file gives at no step for the
-        station (`DRR1` at 10961, the Zugspitze) is an empty series: zero coverage, and `skip_empty` (with
+        Which of the file's steps to name is the provider's to say, and MOSMIX names those of the station's own rhythm
+        (GH-5023). A station that has all the steps named is complete. An element the station never gives (`DRR1` at
+        10961, the Zugspitze) is named at every step the file gives, so it is zero coverage and `skip_empty` (with
         `skip_criteria` "min") skips the station.
 
         Not implemented, which is what a provider that does not name its steps does, the steps are every slot of the

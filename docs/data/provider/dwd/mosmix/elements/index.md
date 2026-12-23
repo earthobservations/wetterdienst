@@ -92,10 +92,38 @@ at all: the file has a `-` at every step. With `skip_empty=True` a station whose
 step counts as having no values and is skipped, so asking for {term}`precipitation_duration` with `skip_empty=True`
 drops `10961`; the default returns its nulls.
 
-## `skip_empty` and an element that ends early
+## `skip_empty` and the rhythm of a station
 
-`skip_empty` measures each element against the steps **the file gives**, not against every hour (the steps at which
-some station of the file has a value, GH-4093). That is what makes `TX` at 06 and 18 UTC or `RRdc` at 06 UTC a
-complete element, and it is why it cannot tell that an element ends before the run does: the element's last step is
-whichever step the file last gives. No file measured has an element that ends early (every element above reaches the
-last step of its cadence), but the fault would pass `skip_empty`.
+`skip_empty` measures a station against its own rhythm, not against every hour and not against what other stations of
+the file give (GH-5023). The steps are those at which some station of the file has a value (GH-4093). A step the
+station has a value at always counts. A step without one is a hole only if it is at one of the station's hours of the
+day: one at which the station has a value at least half as often as at the hour it has the most values at.
+
+So `TX` at 18 UTC alone is complete with one value a day, though other stations give it at 06 and 18 UTC, and one value
+missing is a hole. An element the station never gives is not covered at all, and with `skip_criteria="min"` (the
+default) the station is skipped: of the 5,648 MOSMIX-S stations of the run of 2026-12-23 09 UTC, 2,727 give every
+element, and 2,724 are kept for the whole dataset.
+
+MOSMIX-SNOW is read differently, as its 48 hours say nothing of a day's rhythm. `TTT`, `Td`, `DD`, `FF`, `FX1` and
+`RR1c` it gives every hour, so there every step without a value is a hole. Its snow elements (`Sa*`, `Sah*`, `Sad*`,
+`SnCv`) go at a station between every third hour and every hour within a run, so of them a step without a value is a
+hole only at an hour divisible by three.
+
+Read from the values alone, some things cannot be told apart:
+
+- A step that is missing on more than half of the days at its hour is none of the station's. Some stations lack `RR1c`
+  from +4 to +9 h of every day and are complete without it; in a window inside those hours `RR1c` has no say, and a
+  request for more elements is judged by the others. An element given hourly at first and 3-hourly after is measured
+  by the three-hourly hours, so a value missing from the hourly days between them is not seen.
+- An element that ends before the run does at every station of the file cannot be told from one that is given so: its
+  last step is whichever the file last gives. One that ends early at one station only has the rest as holes.
+- A value missing from an hourly stretch of a snow element of MOSMIX-SNOW, at an hour not divisible by three, is not
+  seen.
+
+The file of a single station of MOSMIX-L has no other station to say at which steps the element is given: it is
+measured, at each hour of the day, from the first to the last value it has at that hour. So a value missing between two
+others at its hour counts, and one before the first or after the last does not, which also keeps an hour that is light
+at the start of the run and dark at its end (`RRad1`) from counting as holes. How often an hour is given is taken over
+those steps too, not over the whole run. The two `station_group` settings can so answer differently: an element that
+ends early at a station counts against it in the file of all stations only, and at an hour the station gives now and
+then, a step missing between two values can count against it in its single file only.
