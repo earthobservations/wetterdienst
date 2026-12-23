@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { arrivesAtAnotherPage, sidebarNeedsRebuild } from '../../app/utils/docs-focus'
+import { arrivesAtAnotherPage } from '../../app/utils/docs-focus'
 
-// Where the focus goes in the documentation, and when its sidebar is made anew (GH-4653). The behaviour in a browser is `tests/e2e/docs-focus.spec.ts`.
+// Where the focus goes in the documentation (GH-4653). The behaviour in a browser is `tests/e2e/docs-focus.spec.ts`.
 
 const START = { path: '/', matched: [] }
 const at = (path: string) => ({ path, matched: [{}] })
@@ -22,25 +22,5 @@ describe('arrivesAtAnotherPage', () => {
     expect(arrivesAtAnotherPage(at('/docs/usage/restapi'), at('/docs/usage/restapi'))).toBe(false)
     expect(arrivesAtAnotherPage(at('/docs/usage/restapi/'), at('/docs/usage/restapi'))).toBe(false)
     expect(arrivesAtAnotherPage(at('/docs'), at('/docs/'))).toBe(false)
-  })
-})
-
-describe('sidebarNeedsRebuild', () => {
-  const groups = [
-    { caption: 'Get started', children: [{ title: 'Quickstart', path: '/docs/usage/quickstart' }] },
-    { caption: 'Reference', children: [{ title: 'REST API', path: '/docs/usage/restapi' }] },
-  ]
-
-  it('is false while the page\'s link is shown: a page chosen in the sidebar keeps what the reader opened', () => {
-    expect(sidebarNeedsRebuild(groups, '/docs/usage/restapi', true)).toBe(false)
-  })
-
-  it('is true for a page of the navigation whose link is not shown, its group being closed', () => {
-    expect(sidebarNeedsRebuild(groups, '/docs/usage/restapi', false)).toBe(true)
-  })
-
-  it('is false for a page that the navigation does not have: there is nothing to open for it', () => {
-    expect(sidebarNeedsRebuild(groups, '/docs/not-a-page', false)).toBe(false)
-    expect(sidebarNeedsRebuild([], '/docs/usage/restapi', false)).toBe(false)
   })
 })

@@ -33,11 +33,8 @@ test.describe('the focus in the documentation', () => {
     await expect(heading(page)).not.toBeFocused()
     await markSidebar(page)
 
-    // the group is opened by Enter on its button, the page chosen by Enter on its link: nothing is clicked
-    await nav.getByRole('button', { name: 'Get started', exact: true }).focus()
-    await page.keyboard.press('Enter')
-    await expect(nav.getByRole('button', { name: 'Get started', exact: true })).toHaveAttribute('aria-expanded', 'true')
-    await nav.getByRole('link', { name: 'Quickstart', exact: true }).focus()
+    // the page chosen by Enter on its link: nothing is clicked
+    await nav.getByRole('link', { name: 'Guides', exact: true }).focus()
     await page.keyboard.press('Enter')
 
     await expect(page).toHaveURL(/\/docs\/usage\/quickstart$/)
@@ -45,7 +42,6 @@ test.describe('the focus in the documentation', () => {
     await expect(heading(page)).toBeFocused()
     expect(await sidebarIsMarked(page)).toBe(true)
     await expect(nav.getByRole('link', { name: 'Quickstart', exact: true })).toHaveAttribute('aria-current', 'page')
-    await expect(nav.getByRole('button', { name: 'Get started', exact: true })).toHaveAttribute('aria-expanded', 'true')
 
     // and the next page, chosen the same way
     await nav.getByRole('link', { name: 'Concepts', exact: true }).focus()
@@ -118,14 +114,11 @@ test.describe('the focus in the documentation', () => {
   test('is on the heading where the page was reached by a link of another page, and the sidebar shows it', async ({ page }) => {
     await page.goto('/docs')
     const nav = page.locator(SIDEBAR)
-    await expect(nav.getByRole('button', { name: 'Get started', exact: true })).toHaveAttribute('aria-expanded', 'false')
 
-    // the quickstart is in a group that is closed, so there is no link in the sidebar to it: the sidebar is made anew, with that group open
     await page.getByRole('main').getByRole('link', { name: 'Library & API', exact: true }).click()
     await expect(page).toHaveURL(/\/docs\/usage\/quickstart$/)
     await expect(heading(page)).toHaveText('Quickstart')
     await expect(heading(page)).toBeFocused()
-    await expect(nav.getByRole('button', { name: 'Get started', exact: true })).toHaveAttribute('aria-expanded', 'true')
     await expect(nav.getByRole('link', { name: 'Quickstart', exact: true })).toHaveAttribute('aria-current', 'page')
   })
 
@@ -152,14 +145,12 @@ test.describe('the focus in the documentation', () => {
 })
 
 test.describe('the sidebar of the documentation, from page to page', () => {
-  test('keeps the groups the reader opened and the place it was scrolled to', async ({ page }) => {
-    await page.goto('/docs')
+  test('keeps the place it was scrolled to', async ({ page }) => {
+    await page.goto('/docs/data/provider')
     const nav = page.locator(SIDEBAR)
     await markSidebar(page)
-    for (const group of ['Get started', 'Guides', 'Reference'])
-      await nav.getByRole('button', { name: group, exact: true }).click()
     const aside = page.locator('aside').first()
-    // the sidebar is longer than the window now, and the reader scrolls it
+    // the list of the providers is longer than the window, and the reader scrolls it
     await expect.poll(() => aside.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(100)
     await aside.evaluate((element) => {
       element.scrollTop = 120
@@ -170,21 +161,177 @@ test.describe('the sidebar of the documentation, from page to page', () => {
     // a link that is in view in it, by keyboard
     const href = await aside.evaluate((element) => {
       const box = element.getBoundingClientRect()
-      const link = [...element.querySelectorAll<HTMLAnchorElement>('a[href^="/docs/"]')]
+      const link = [...element.querySelectorAll<HTMLAnchorElement>('a[href^="/docs/data/provider/"]')]
         .find(candidate => candidate.getBoundingClientRect().top > Math.max(box.top, 0) + 40 && candidate.getBoundingClientRect().bottom < Math.min(box.bottom, window.innerHeight) - 40)
       return link?.getAttribute('href') ?? null
     })
     expect(href).not.toBeNull()
-    await aside.locator(`a[href="${href}"]`).focus()
+    await nav.locator(`a[href="${href}"]`).focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(new RegExp(`${href}$`))
     await expect(heading(page)).toBeFocused()
 
     expect(await sidebarIsMarked(page)).toBe(true)
-    for (const group of ['Get started', 'Guides', 'Reference'])
-      await expect(nav.getByRole('button', { name: group, exact: true })).toHaveAttribute('aria-expanded', 'true')
     // wait out what the sidebar does to put the current link in view (it moves the sidebar only where the link is not seen)
     await page.waitForTimeout(600)
     expect(await aside.evaluate(element => element.scrollTop)).toBe(before)
   })
+})
+
+// below 64 rem the side menu is a disclosure of the header (GH-5029)
+test.describe('the menu of the documentation on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('is opened from the header, closes by Escape with the focus back, and closes as a page is chosen', async ({ page }) => {
+    await page.goto('/docs/usage/quickstart')
+    const menu = page.getByTestId('docs-header-menu')
+    const button = menu.locator('summary')
+
+    await expect(button).toHaveAccessibleName('Documentation menu')
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect(menu.getByRole('link', { name: 'Quickstart', exact: true })).toBeVisible()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
+    await expect(menu.getByRole('link', { name: 'Quickstart', exact: true })).toBeHidden()
+    await expect(button).toBeFocused()
+
+    // and after a press on a heading of the panel, which leaves the focus on the body
+    await page.keyboard.press('Enter')
+    await menu.locator('h2').first().click()
+    await page.keyboard.press('Escape')
+    await expect(menu).not.toHaveAttribute('open')
+    await expect(button).toBeFocused()
+
+    // and by the link of the page shown, which leads nowhere: the focus is not left in the closed panel
+    await page.keyboard.press('Enter')
+    await menu.getByRole('link', { name: 'Quickstart', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(menu).not.toHaveAttribute('open')
+    await expect(button).toBeFocused()
+
+    // and the search by its shortcut, over the open menu: it gives the focus back to the link it was opened from
+    await page.keyboard.press('Enter')
+    await menu.getByRole('link', { name: 'Concepts', exact: true }).focus()
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.getByRole('combobox')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('combobox')).toBeHidden()
+    await expect(menu.getByRole('link', { name: 'Concepts', exact: true })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(menu).not.toHaveAttribute('open')
+
+    // dismissed by a press on its backdrop, the menu is still there for the focus
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await menu.getByRole('link', { name: 'Concepts', exact: true }).focus()
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.getByRole('combobox')).toBeFocused()
+    // (below the dialog, which fills the top of a phone; again until it listens for a press, which it does a moment after it opens)
+    await expect(async () => {
+      await page.mouse.click(2, 800)
+      await expect(page.getByRole('combobox')).toBeHidden({ timeout: 500 })
+    }).toPass()
+    await expect(menu.getByRole('link', { name: 'Concepts', exact: true })).toBeFocused()
+    await page.keyboard.press('Escape')
+
+    await page.keyboard.press('Enter')
+    await menu.getByRole('link', { name: 'Concepts', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/docs\/usage\/concepts$/)
+    await expect(menu).not.toHaveAttribute('open')
+    await expect(heading(page)).toBeFocused()
+  })
+
+  test('closes as the focus leaves it, and is in view of the current page each time it opens', async ({ page }) => {
+    await page.goto('/docs/data/provider/dwd/observation/daily')
+    const menu = page.getByTestId('docs-header-menu')
+    const current = menu.getByRole('link', { name: 'daily', exact: true })
+    await menu.locator('summary').click()
+    await expect(current).toBeInViewport()
+
+    // past its last link, which is what lies under the panel
+    await menu.getByRole('link', { name: 'Open the app' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(menu).not.toHaveAttribute('open')
+
+    await menu.locator('summary').click()
+    await menu.locator('.docs-menu-panel').evaluate((panel) => {
+      panel.scrollTop = panel.scrollHeight
+    })
+    await menu.locator('summary').click()
+    await menu.locator('summary').click()
+    await expect(current).toBeInViewport()
+  })
+
+  test('is closed by a window that gets wide, and stays closed as it narrows again', async ({ page }) => {
+    await page.goto('/docs/usage/quickstart')
+    const menu = page.getByTestId('docs-header-menu')
+    await menu.locator('summary').click()
+    await expect(menu).toHaveAttribute('open')
+
+    await page.setViewportSize({ width: 1280, height: 844 })
+    await expect(menu).not.toHaveAttribute('open')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(menu.locator('summary')).toBeVisible()
+    await expect(menu).not.toHaveAttribute('open')
+  })
+
+  test('has the parts in the header, and "On this page" directly under it, wherever the page is scrolled to', async ({ page }) => {
+    await page.goto('/docs/usage/restapi')
+    const header = page.locator('header.app-header')
+    await expect(header.getByRole('link', { name: 'API reference', exact: true })).toBeVisible()
+    const gap = () => page.evaluate(() => Math.abs(document.querySelector('.docs-toc')!.getBoundingClientRect().top - Math.max(0, document.querySelector('header.app-header')!.getBoundingClientRect().bottom)))
+    await expect.poll(gap).toBeLessThanOrEqual(1)
+    // down, where the bars slide away, and up again, where they come back
+    for (const by of [1500, -300]) {
+      await page.mouse.wheel(0, by)
+      await expect.poll(gap).toBeLessThanOrEqual(1)
+    }
+    const ground = await page.locator('.docs-toc').evaluate(element => getComputedStyle(element).backgroundColor)
+    expect(ground).toBe(await page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+  })
+})
+
+test('leads back to the app with the focus on its page, not on nothing', async ({ page }) => {
+  await page.goto('/docs/usage/quickstart')
+  await page.locator('header').getByRole('link', { name: 'Open the app' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.locator('#content')).toBeFocused()
+})
+
+// the header's search and settings go with the header of the documentation, and so would the focus they give back
+for (const [name, leave] of [
+  ['the search', async (page: Page) => {
+    await page.locator('header').getByRole('button', { name: 'Search', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('combobox').fill('Explorer')
+    await expect(page.getByRole('option', { name: /^Explorer/ }).first()).toBeVisible()
+    await page.keyboard.press('Enter')
+  }],
+  ['the settings', async (page: Page) => {
+    await page.locator('header').getByRole('button', { name: 'Settings', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('link', { name: 'Settings', exact: true }).focus()
+    await page.keyboard.press('Enter')
+  }],
+] as const) {
+  test(`leaves the focus on the page of the app, not on nothing, after leaving by ${name}`, async ({ page }) => {
+    await page.goto('/docs/usage/quickstart')
+    await leave(page)
+    await expect(page).not.toHaveURL(/\/docs\//)
+    await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('#content, header')))).toBe(true)
+  })
+}
+
+test('the menu of the documentation opens on a phone without scripts', async ({ browser, baseURL }) => {
+  // a context of its own, whose pages wait for no hydration
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, javaScriptEnabled: false })
+  const page = await context.newPage()
+  await page.goto('/docs/usage/quickstart')
+  const menu = page.getByTestId('docs-header-menu')
+  await menu.locator('summary').click()
+  await expect(menu.getByRole('link', { name: 'Concepts', exact: true })).toBeVisible()
+  await context.close()
 })

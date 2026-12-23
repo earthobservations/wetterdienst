@@ -306,6 +306,12 @@ export function seoDescriptionOf(route: string, title: string, description: stri
  */
 export function docsPageEntries(pages: readonly BuiltPage[], navigation: readonly DocsNavGroup[]): SeoDocsPage[] {
   const parents = parentsOf(navigation)
+  // a group's own page (`Data`) stands above the group's other pages, as the path above their titles says (GH-5029)
+  for (const { children } of navigation) {
+    const own = children.find(node => node.own)
+    for (const node of own ? children.filter(node => node !== own) : [])
+      parents.set(node.path, own!.path)
+  }
   return pages.map((page) => {
     const title = page.route === '/docs' ? 'Documentation' : page.title
     const seoTitle = page.seoTitle ?? title

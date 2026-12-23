@@ -22,6 +22,22 @@ Types of changes:
   pages, each with the example of its "About"; on the map it is a chip over the map. Your own query,
   station or point is there again when it ends. All languages but `en` are machine-made (GH-5035)
 
+### Changed
+
+- `[Docs]` The documentation has a header of its own (Guides, Data, API reference, Web app, search,
+  "Open the app"), a side menu of the part you are in, at most two levels deep, and the path above
+  each title, which the structured data of the Data pages now includes too. On a phone or tablet the
+  side menu opens from the header. A provider's pages are reached through its own menu. Addresses are
+  unchanged (GH-5029)
+
+### Fixed
+
+- `[Docs]` The side menu no longer cuts off deep pages (GH-5039)
+- `[Docs]` On a phone, "On this page" stands directly under the header, on the page's ground. On a
+  screen narrower than 360 px a name in code of more than 30 characters may break at its signs,
+  rather than inside a part of it (GH-5029)
+- `[Docs]` A link in a note or warning is readable in light mode (GH-5038)
+
 ## [0.67.0] - 2026-12-23
 
 Paired with backend 0.208.0. It needs no route or field that 0.207.0 or 0.206.0 lacks and runs with
