@@ -27,6 +27,7 @@ from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider, slow  # 
 from wetterdienst.settings import Settings
 from wetterdienst.ui import restapi, streaming
 from wetterdienst.ui.middleware import RequestContextMiddleware
+from wetterdienst.ui.row_budget import UNCOUNTED_ROWS, RowTicket
 from wetterdienst.ui.streaming import PIECE_BYTES, stream_response
 from wetterdienst.util.cancellation import Cancellation, cancellable, current
 
@@ -35,6 +36,8 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from starlette.types import Message
+
+    from wetterdienst.ui.limits import Limits
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
@@ -127,6 +130,33 @@ def test_a_client_that_stops_reading_is_cut_off_and_gives_its_place_and_rows_bac
     assert any("took nothing of the stream for 1 seconds" in message for message in warnings)
     # the cut is no failure of the server, neither its own nor one that uvicorn finds
     assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+
+@pytest.mark.usefixtures("slow", "large_stream")
+def test_what_the_files_of_a_stalled_stream_hold_is_given_back_with_it(
+    live_port: int,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ten days are asked for, but the station's files are read whole: they are what is reserved (GH-4946)."""
+    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS_IN_FLIGHT", "1000000")
+    monkeypatch.setenv("WD_RESTAPI_STALL_TIMEOUT", "1")
+    reserved: list[int] = []
+    reserve = RowTicket.reserve
+
+    def record(ticket: RowTicket, rows: int, limits: Limits) -> None:
+        reserve(ticket, rows, limits)
+        reserved.append(ticket.held)
+
+    monkeypatch.setattr(RowTicket, "reserve", record)
+
+    with _Connection(live_port) as stalled:
+        stalled.get(_target(STATIONS[:2], format="ndjson"))
+        stalled._more()  # noqa: SLF001
+        _wait(lambda: _middleware().in_flight == 0, "the place given back")
+
+    # more than the rows a request may have and not be counted: ten days of one parameter are far fewer
+    assert reserved[0] > UNCOUNTED_ROWS
+    assert _middleware().budget.held == 0
 
 
 @pytest.mark.usefixtures("slow", "large_stream")
