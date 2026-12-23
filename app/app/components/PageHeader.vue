@@ -26,6 +26,8 @@ const slots = defineSlots<{
   /** The panel's text, in the page whether the panel is open or not */
   about?: () => unknown
   actions?: () => unknown
+  /** A phone's: an icon beside the title and the ⓘ, which adds no row */
+  titleActions?: () => unknown
   eyebrow?: () => unknown
   /** In place of the tile: what stands for the page (a provider's flag) */
   leading?: () => unknown
@@ -109,6 +111,7 @@ if (import.meta.client) {
               @click="showAbout ? closeAbout() : (showAbout = true)"
             />
             <ShareView v-if="share" icon />
+            <slot name="titleActions" />
           </div>
           <h1 v-else class="page-title">
             {{ title }}
