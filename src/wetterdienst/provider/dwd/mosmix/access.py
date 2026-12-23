@@ -32,7 +32,7 @@ from wetterdienst.util.network import DownloadRefusedError, File, NetworkFilesys
 from wetterdienst.util.xml import iterparse_xml
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Callable, Hashable, Iterable, Iterator
     from typing import BinaryIO
     from xml.etree.ElementTree import Element
 
@@ -49,6 +49,15 @@ MISSING_VALUE = "-"
 #: The most a run may unpack to. The KML of MOSMIX-L is 1.8 GB (an hour's run of MOSMIX-S 0.6 GB) and is
 #: parsed from a stream, so this is about twice the largest and only bounds what a file may claim.
 MAX_KML_BYTES = 4 * 1024**3
+
+# the stations a ranked request reads a file for at first (`KMLReader(hold_first=...)`), or four times the `rank` where
+# that is more: the walk of the nearest stations goes this far only where it passes over most of those it meets
+_HELD_AT_FIRST = 100
+
+
+def held_at_first(rank: int | None) -> int | None:
+    """Give the `hold_first` of a reader of files that hold every station, for a request of this `rank`."""
+    return None if rank is None else max(4 * rank, _HELD_AT_FIRST)
 
 
 def _local_size(response: BinaryIO) -> int | None:
@@ -120,6 +129,8 @@ class KMLReader:
 
         """
         self.station_ids = station_ids
+        # the runs looked up for the walk in hand (`run_of`)
+        self._runs: dict[Hashable, str] = {}
         self._requested = frozenset(station_ids)
         self._held = self._requested if hold_first is None else frozenset(station_ids[:hold_first])
         self._url: str | None = None
@@ -165,6 +176,24 @@ class KMLReader:
         }
         # no `self.dwdfs`: which filesystem answers is per-URL now, and an attribute pinned to one
         # of them is a trap for whatever reaches for it next
+
+    def run_of(self, key: Hashable, look_up: Callable[[], str | None]) -> str | None:
+        """Give the URL of a run, looked up once per walk of the stations (GH-5020).
+
+        Looked up at each station, a run that is published during the walk would give the stations after it another
+        run than those before it. A lookup that failed is not kept, nor one that found no run (None): the next
+        station asks again. `forget_runs` starts the next walk.
+        """
+        if key not in self._runs:
+            url = look_up()
+            if url is None:
+                return None
+            self._runs[key] = url
+        return self._runs[key]
+
+    def forget_runs(self) -> None:
+        """Forget the runs looked up: a later walk of the same stations may find newer ones."""
+        self._runs.clear()
 
     def _filesystem_for(self, url: str) -> HTTPFileSystem | WholeFileCacheFileSystem:
         """Pick how long this URL may be held: briefly for a mutable alias, long for a named run."""

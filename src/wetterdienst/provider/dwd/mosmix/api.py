@@ -32,7 +32,7 @@ from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.dwd.catalogue import MOSMIX_STATION_CATALOGUE_URL, read_mosmix_station_catalogue
 from wetterdienst.provider.dwd.issue_coverage import warn_if_station_not_covered
-from wetterdienst.provider.dwd.mosmix.access import KMLReader
+from wetterdienst.provider.dwd.mosmix.access import KMLReader, held_at_first
 from wetterdienst.provider.dwd.mosmix.metadata import DwdMosmixMetadata
 from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.enumeration import parse_enumeration_from_template
@@ -115,9 +115,6 @@ _LATEST_FILE = re.compile(r"LATEST.*" + _FORECAST_FILE, re.IGNORECASE)
 _ALIAS_FILE = re.compile(r"(?:LATEST|aktuell).*" + _FORECAST_FILE, re.IGNORECASE)
 
 
-# the stations a ranked request reads a file for at first (`KMLReader(hold_first=...)`), or four times the `rank` where
-# that is more: the walk of the nearest stations goes this far only where it passes over most of those it meets
-_HELD_AT_FIRST = 100
 # the share of the steps at an hour of the day a station has to have a value at, as a part of what it has at its fullest
 # hour, for the hour to be one it gives an element at (`DwdMosmixValues._given_timestamps`)
 _RHYTHM_HOUR_SHARE = 0.5
@@ -201,33 +198,26 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
             station_ids=self._sr.station_id.unique(maintain_order=True).to_list(),
             settings=cast("Settings", self._sr.request.settings),
             keep_parsed=len(datasets),
-            hold_first=None if rank is None or not holds_every_station else max(4 * rank, _HELD_AT_FIRST),
+            hold_first=held_at_first(rank) if holds_every_station else None,
         )
-        # the run of each file that holds every station, as looked up for the walk in hand (`_run_of_all_stations`)
-        self._runs: dict[tuple[str, dt.datetime | DwdForecastDate], str] = {}
         # the station in hand and the files read for it, by dataset (`_collect_station_data` starts them afresh)
         self._station_id: str | None = None
         self._file_urls: dict[str, str] = {}
 
     def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
         """Walk the stations, looking up each run anew: a later walk of these values may find a newer one."""
-        self._runs.clear()
+        self.kml.forget_runs()
         yield from super()._walk(selection, statistics)
 
     def _run_of_all_stations(self, url: str, date: dt.datetime | DwdForecastDate, *, seasonal: bool = False) -> str:
-        """Look up the run of a file that holds every station, once per walk (GH-5020).
-
-        Looked up at each station, a run that is published during the walk would give the stations after it another
-        run than those before it. A failed lookup is not kept: it raises.
-        """
+        """Look up the run of a file that holds every station, once per walk (`KMLReader.run_of`)."""
         from typing import cast  # noqa: PLC0415
 
-        key = (url, date)
-        if key not in self._runs:
-            # `one_station_only=False` raises rather than answering `None`
-            file_url = self.get_url_for_date(url, date, one_station_only=False, seasonal=seasonal)
-            self._runs[key] = cast("str", file_url)
-        return self._runs[key]
+        # `one_station_only=False` raises rather than answering `None`
+        run = self.kml.run_of(
+            (url, date), lambda: self.get_url_for_date(url, date, one_station_only=False, seasonal=seasonal)
+        )
+        return cast("str", run)
 
     def _collect_station_data(self, station_id: str, available_datasets: list[DatasetModel]) -> pl.DataFrame:
         """Collect the station's data, forgetting the files of the station before it.

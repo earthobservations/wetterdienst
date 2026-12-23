@@ -25,6 +25,12 @@ Types of changes:
   now answers with the stations that have every element without real holes. A station that lacks the
   same hours every day is now complete; in a file of a single MOSMIX-L station a value missing
   between others now counts and can skip it (GH-5023)
+- `dwd/dmo` looks up the run of a file that holds every station (`station_group="all_stations"`)
+  once per request and not at each station, so a run that DWD publishes while the stations are read
+  is no longer mixed into the answer, and a request for many stations is faster (the 200 nearest of
+  `icon`: 10 s before, 3 s now). A request for `icon` and `icon_eu` together parsed a file at each
+  station and no longer does (5 stations: 7 s before, 3 s now) (GH-5022)
+- `dwd/dmo` requests by `rank` of all stations keep less memory; the values are the same (GH-5022)
 - `dwd/mosmix` requests by `rank` take a fraction of the time and memory (the nearest station of
   MOSMIX-S: 7 s and 2.1 GB before, 2 s and 0.3 GB now), and `dwd/dmo` keeps less memory per
   station too; the values are the same. Where a ranked walk goes past the first 100 stations (or

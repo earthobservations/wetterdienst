@@ -16,7 +16,7 @@ from tests.provider.value_stubs import _options, _settings, stations_result
 from wetterdienst import Options
 from wetterdienst.exceptions import DownloadError
 from wetterdienst.model.result import StationsFilter, StationsResult
-from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest, api
+from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest, access, api
 from wetterdienst.provider.dwd.mosmix.access import KMLReader
 
 #: eight stations in the order a ranked walk meets them
@@ -219,7 +219,7 @@ def test_ranked_walk_past_the_stations_first_held_gives_the_same_answer(
         noted.clear()
 
     # four times the rank of one station are held, and the walk finds the first with values at the sixth
-    monkeypatch.setattr(api, "_HELD_AT_FIRST", 1)
+    monkeypatch.setattr(access, "_HELD_AT_FIRST", 1)
     values = _stations("small", rank=1).values()
     df = values.all().df
 
@@ -242,7 +242,7 @@ def test_ranked_walk_with_skip_empty_judges_what_it_reads_past_the_stations_firs
     for noted in (fetched, parsed, lookups):
         noted.clear()
 
-    monkeypatch.setattr(api, "_HELD_AT_FIRST", 1)
+    monkeypatch.setattr(access, "_HELD_AT_FIRST", 1)
     values = _stations("small", rank=1, options=options, parameter=("ttt",)).values()
 
     assert values.all().df.equals(expected)
@@ -253,7 +253,7 @@ def test_ranked_walk_with_skip_empty_judges_what_it_reads_past_the_stations_firs
 @pytest.mark.usefixtures("fetched")
 def test_stations_first_held_are_counted_once_each(monkeypatch: pytest.MonkeyPatch, lookups: list[str]) -> None:
     """The stations have a row per dataset, and four stations are four stations."""
-    monkeypatch.setattr(api, "_HELD_AT_FIRST", 1)
+    monkeypatch.setattr(access, "_HELD_AT_FIRST", 1)
     result = _stations("small", rank=1, station_group="all_stations")
     snow = result.df.with_columns(dataset=pl.lit("large"))
     df = pl.concat([result.df, snow]).sort("station_id", maintain_order=True)
@@ -273,15 +273,28 @@ def test_single_station_files_are_held_whole(
     held: list[str],
 ) -> None:
     """A single station's file of MOSMIX-L has that station alone: nothing is left out to be read again."""
-    monkeypatch.setattr(api, "_HELD_AT_FIRST", 1)
+    monkeypatch.setattr(access, "_HELD_AT_FIRST", 1)
 
     assert _stations("large", rank=1, **kwargs).values().kml._held == frozenset(held)  # noqa: SLF001
 
 
 def test_only_a_ranked_request_holds_a_part_of_the_stations(monkeypatch: pytest.MonkeyPatch) -> None:
     """Stations that are all read are all held; a rank holds four times as many, or `_HELD_AT_FIRST`."""
-    monkeypatch.setattr(api, "_HELD_AT_FIRST", 1)
+    monkeypatch.setattr(access, "_HELD_AT_FIRST", 1)
 
     assert _stations("small", rank=None).values().kml._held == frozenset(STATIONS)  # noqa: SLF001
     assert _stations("small", rank=1).values().kml._held == frozenset(STATIONS[:4])  # noqa: SLF001
     assert _stations("small", rank=2).values().kml._held == frozenset(STATIONS)  # noqa: SLF001
+
+
+def test_each_dataset_has_its_own_run_looked_up(fetched: list[str], lookups: list[str]) -> None:
+    """Two files of one request are two runs, each looked up once."""
+    result = _stations("small", rank=None)
+    request = DwdMosmixRequest(
+        parameters=[("hourly", "small"), ("hourly", "snow")], settings=_settings(), options=_options(drop_nulls=True)
+    )
+    df = pl.concat([result.df, result.df.with_columns(dataset=pl.lit("snow"))]).sort("station_id", maintain_order=True)
+    dataclasses.replace(result, request=request, df=df, _df_all=df).values().all()
+
+    assert len(lookups) == len(set(lookups)) == 2
+    assert fetched == [f"{DIRECTORY}1.kmz", f"{DIRECTORY}2.kmz"]

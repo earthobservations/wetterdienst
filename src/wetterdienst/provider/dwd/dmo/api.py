@@ -36,7 +36,7 @@ from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.dwd.catalogue import correct_station_positions, with_wmo_id_of_station_id
 from wetterdienst.provider.dwd.dmo.metadata import DwdDmoMetadata
 from wetterdienst.provider.dwd.issue_coverage import warn_if_station_not_covered
-from wetterdienst.provider.dwd.mosmix.access import KMLReader
+from wetterdienst.provider.dwd.mosmix.access import KMLReader, held_at_first
 from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.geo import convert_dm_to_dd
@@ -45,11 +45,14 @@ from wetterdienst.util.polars_util import read_fwf_from_df
 from wetterdienst.util.xml import iterparse_xml
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterator, Sequence
     from typing import BinaryIO
 
     from wetterdienst.metadata.resolution import Resolution
+    from wetterdienst.model.group_statistics import StatisticsRun
     from wetterdienst.model.metadata import CoverageResolution, ResolutionModel
+    from wetterdienst.model.result import ValuesResult
+    from wetterdienst.model.row_selection import RowSelection
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -524,13 +527,24 @@ class DwdDmoValues(TimeseriesValues[DatasetModel]):
             cast("list[ParameterModel]", stations.parameters),
             stations._resolved_lead_time(),  # noqa: SLF001
         )
+        # a single station's file holds that station alone, so there is nothing to leave out of it
+        holds_every_station = stations.station_group == DwdDmoStationGroup.ALL_STATIONS
         self.kml = KMLReader(
-            station_ids=self._sr.station_id.to_list(),
+            # in the order the walk meets them, each once: the stations have a row per dataset
+            station_ids=self._sr.station_id.unique(maintain_order=True).to_list(),
             settings=cast("Settings", self._sr.request.settings),
+            # one parsed file per dataset, so that `icon` and `icon_eu` are each parsed once and not at every station
+            keep_parsed=len(stations._requested_datasets),  # noqa: SLF001
+            hold_first=held_at_first(self._sr._rank) if holds_every_station else None,  # noqa: SLF001
         )
         # directories already reported as naming nothing, so one empty listing is one line rather
         # than one per station of an `all_stations` request
         self._listings_warned_about: set[str] = set()
+
+    def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
+        """Walk the stations, looking up each run anew: a later walk of these values may find a newer one."""
+        self.kml.forget_runs()
+        yield from super()._walk(selection, statistics)
 
     def get_dwd_dmo_path(self, dataset: DatasetModel, station_id: str | None = None) -> str:
         """Get DWD DMO path."""
@@ -602,7 +616,8 @@ class DwdDmoValues(TimeseriesValues[DatasetModel]):
         else:
             dmo_path = self.get_dwd_dmo_path(DwdDmoMetadata.hourly.icon_eu, station_id=station_id)
         url = urljoin("https://opendata.dwd.de", dmo_path)
-        file_url = self.get_url_for_date(url, date)
+        # once per walk: with `all_stations` every station is read from the one run found here
+        file_url = self.kml.run_of((url, date), lambda: self.get_url_for_date(url, date))
         if not file_url:
             return pl.DataFrame()
         self.kml.read(file_url)
@@ -617,7 +632,8 @@ class DwdDmoValues(TimeseriesValues[DatasetModel]):
         else:
             dmo_path = self.get_dwd_dmo_path(DwdDmoMetadata.hourly.icon, station_id=station_id)
         url = urljoin("https://opendata.dwd.de", dmo_path)
-        file_url = self.get_url_for_date(url, date)
+        # once per walk: with `all_stations` every station is read from the one run found here
+        file_url = self.kml.run_of((url, date), lambda: self.get_url_for_date(url, date))
         if not file_url:
             return pl.DataFrame()
         self.kml.read(file_url)
