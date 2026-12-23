@@ -13,8 +13,9 @@ hold in all, however many requests there are: a request that would pass it waits
   of `ui.limits` (an upper bound, made before anything is downloaded): all the rows of an answer of one body, the rows
   of the largest station where the answer is read or streamed one station at a time (`statistics`, a stream), and where
   a `first` or a `filter` chooses rows, those of the largest station and the most rows it may keep (`first` rows a
-  series where that is exact, else up to the limit of one body). A route that holds little (`providers`,
-  `glossary`, a streamed listing) reserves nothing, and neither does an answer of at most
+  series where that is exact, else up to the limit of one body). Where a provider reads a station's files whole, it is
+  the larger of that and what those files hold (`ui.limits.estimate_largest_station_rows_read`, GH-4946). A route that
+  holds little (`providers`, `glossary`, a streamed listing) reserves nothing, and neither does an answer of at most
   `UNCOUNTED_ROWS`: a small request is never queued, and what is not counted is bounded by the cap.
 - **The reservation is the request's, and ends with it.** The middleware (`ui.middleware`) gives each request a
   `RowTicket` in a context variable, as it gives it a `Cancellation`, and takes the rows back when the task of the
@@ -216,6 +217,7 @@ def _busy(rows: int, total: int, *, waited: float | None = None, waiting: int | 
     detail = (
         f"The server is holding the rows of the answers it is building, as many as it allows at once "
         f"(`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`, {total:,}), and this request would hold about {rows:,}: {why}. "
+        "A request is counted by the files it reads where those hold more than the rows it returns. "
         "This one was not started: retry it after the time `Retry-After` gives, or ask for fewer rows (a shorter "
         "`timestamp` window, fewer parameters or stations)."
     )

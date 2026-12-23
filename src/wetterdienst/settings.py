@@ -84,8 +84,9 @@ RESTAPI_STALL_TIMEOUT = 600.0
 #: rest of the pool to the routes it does not count, such as `/health`. A request that waits for the rows budget
 #: (`RESTAPI_MAX_ROWS_IN_FLIGHT`) is not counted, but no more of them wait than the cap lets work, and the pool
 #: keeps 8 threads for the others where the cap leaves room (GH-4899). 20, not 32: the rows budget bounds the large
-#: answers, but every request that works holds the file it reads (about 35 MB of a DWD station of 446,824 rows,
-#: measured), so the cap bounds the small ones; 20 keeps room for 12 waiters in the pool, where 32 would keep none
+#: answers, and, for DWD observation, the files they read (GH-4946); where a provider's files are not counted every
+#: request that works holds the file it reads (about 35 MB of a DWD station of 446,824 rows, measured), so the cap
+#: bounds the small ones; 20 keeps room for 12 waiters in the pool, where 32 would keep none
 RESTAPI_MAX_CONCURRENT = 20
 #: the stations beyond the one in hand whose files a read of many stations fetches meanwhile (GH-3454), so that this
 #: many connections to a host are open besides the one of the station in hand. Measured on a local upstream (100

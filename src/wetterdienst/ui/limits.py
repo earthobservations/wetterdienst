@@ -22,6 +22,14 @@ one off. They hold for the REST API and the MCP tools, which are its routes; the
   without a `timestamp` is held to the limit as well; `drop_nulls` or a station with less data than its record
   makes the answer smaller.
 
+A forecast has no record: a request for it without a `timestamp` is counted as the steps of one run, from now to the
+horizon its network states (`TimeseriesRequest._forecast_horizon_of`, GH-4939).
+
+The rows budget (`ui.row_budget`) counts what a request holds while it is built, which for a provider that reads whole
+files (`TimeseriesRequest._reads_whole_files`) is more than the rows returned: the files of the periods read, parsed
+whatever the window (GH-4946). `estimate_largest_station_rows_read` is that, in rows of the budget; the rows limit does
+not count it.
+
 The time span of a request is bounded through the rows: a window of a year of 1-minute readings is half a million
 rows for one parameter, a century of daily ones is 36,500.
 """
@@ -29,12 +37,13 @@ rows for one parameter, a century of daily ones is 36,500.
 from __future__ import annotations
 
 import datetime as dt
+import math
 from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from wetterdienst.metadata.period import Period
-from wetterdienst.metadata.resolution import count_readings
+from wetterdienst.metadata.resolution import Resolution, count_readings
 from wetterdienst.ui.problems import ProblemError, ProblemKind
 
 if TYPE_CHECKING:
@@ -352,8 +361,8 @@ def _assumed_start(
     """Give where the data of the periods is assumed to begin, to count what a request reads from them.
 
     The widest period counts: historical data from `_ASSUMED_RECORD_START`, recent data `recent_span` (two years,
-    unless the provider says otherwise) and current data two days before `end`. Forecasts (`future`) have no record:
-    what they hold is bounded by the horizon of the model, which no limit of this module needs to count, so None.
+    unless the provider says otherwise) and current data two days before `end`. Forecasts (`future`) have no record,
+    so None: they are counted from the horizon of their run (`_span_returned`).
     """
     periods = set(periods)
     if Period.HISTORICAL in periods:
@@ -406,6 +415,12 @@ def _station_ids_read(stations: StationsResult) -> pl.Series:
 #: what a cell of a wide row weighs next to a row of the long shape, measured once (GH-4899): a wide row of 14
 #: parameters, with every quality flag, built as dicts and their JSON, took about 5.4 KB, a long row about 1 KB
 WIDE_CELL_WEIGHT = 0.4
+#: what a cell of a file that is read whole weighs while it is parsed, next to a row of the long shape (about 1 KB),
+#: measured once (GH-4946, macOS, DWD, 20 requests at once for a week of one parameter of station 01975, peak over the
+#: start divided by 20): `daily/kl` 39 MB for 33,000 readings of 14 parameters (86 bytes a cell), `10_minutes/
+#: temperature_air` 244 MB for the decade file of about 525,000 readings of 6 (77), `hourly/temperature_air` 205 MB for
+#: 675,000 readings of 3 (100). 0.12 is 120 bytes a cell, a fifth over the largest
+READ_CELL_WEIGHT = 0.12
 
 
 def estimate_rows(stations: StationsResult, *, held: bool = False) -> int:
@@ -426,11 +441,33 @@ def estimate_largest_station_rows(stations: StationsResult, *, held: bool = Fals
     return max(_rows_by_station(stations, held=held).values(), default=0)
 
 
+def estimate_largest_station_rows_read(stations: StationsResult) -> int:
+    """Estimate, in rows of the budget, what the largest station's files hold while they are read (GH-4946).
+
+    A provider that reads a station's files whole (`TimeseriesRequest._reads_whole_files`) holds the record its files
+    cover while it parses them, which is more than the rows of a window: a week of one parameter of a station of 33,000
+    daily readings holds the whole file (about 39 MB), not 7 rows. The unit is the budget's: a row of the long shape,
+    about 1 KB, and a cell of a file `READ_CELL_WEIGHT` of it. 0 where no dataset of the request is read whole, so that
+    `max(returned, read)` is the rows returned. The rows limit does not count this: it is what an answer returns.
+    """
+    return max(_estimate_by_station(stations)[1].values(), default=0)
+
+
 def _rows_by_station(stations: StationsResult, *, held: bool = False) -> dict[str, int]:
     """Estimate the rows of each station the request reads, all its datasets together: `estimate_rows` is their sum."""
+    return _estimate_by_station(stations, held=held)[0]
+
+
+def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tuple[dict[str, int], dict[str, int]]:
+    """Estimate for each station the rows the answer returns and the rows its files hold while they are read.
+
+    The second is only for the datasets a provider reads whole (`_reads_whole_files`), in the rows of the budget, and
+    nothing for the others (their rows are the first). A dataset of `future` periods alone, which has no record, is
+    counted from the horizon of its forecast where the request names no window (`_forecast_horizon_of`, GH-4939).
+    """
     df = stations.df
     if df.is_empty() or not stations.parameters:
-        return {}
+        return {}, {}
     df = df.filter(df.get_column("station_id").is_in(_station_ids_read(stations).implode()))
     parameters_of: dict[tuple[str, str], list[ParameterModel]] = {}
     for parameter in stations.parameters:
@@ -444,36 +481,182 @@ def _rows_by_station(stations: StationsResult, *, held: bool = False) -> dict[st
     requested_periods = set(cast("set[Period]", request.periods)) if request._selects_by_period else set()  # noqa: SLF001
     has_bounds = {"start_timestamp", "end_timestamp"} <= set(df.columns)
     rows: dict[str, int] = {}
+    read: dict[str, int] = {}
+    now = dt.datetime.now(dt.UTC)
+    # the walk asks no file of a station whose record begins after the window (`values._begins_after_window`)
+    unread = _ids_beginning_after(df, window_end)
     for row in df.select(
         "station_id", "resolution", "dataset", *(["start_timestamp", "end_timestamp"] if has_bounds else [])
     ).iter_rows(named=True):
         parameters = parameters_of.get((row["resolution"], row["dataset"]))
         if not parameters:
             continue
-        starts = [t for t in (window_start, _utc(row["start_timestamp"]) if row.get("start_timestamp") else None) if t]
-        ends = [t for t in (window_end, _utc(row["end_timestamp"]) if row.get("end_timestamp") else None) if t]
-        end = min(ends or [dt.datetime.now(dt.UTC)])
+        record_start = _utc(row["start_timestamp"]) if row.get("start_timestamp") else None
+        record_end = _utc(row["end_timestamp"]) if row.get("end_timestamp") else None
         dataset = parameters[0].dataset
-        dataset_periods = set(dataset.periods)
-        span = request._recent_span_of(dataset)  # noqa: SLF001
-        if not starts:
-            # no record bounds are published and the request names no start: assumed from the dataset, from its
-            # record if the request has no span to give for its recent data
-            assumed = _assumed_start(dataset_periods, end, span or _ASSUMED_RECENT_SPAN)
-            if assumed is not None:
-                starts.append(assumed if span is not None else _ASSUMED_RECORD_START)
+        starts, end = _span_returned(request, dataset, (window_start, window_end), (record_start, record_end), now)
         # the periods the request reads, where the provider reads per period, hold less than the record of a station
         # if `historical` is not among them (`recent`, `now`): bound by what they hold
-        read_periods = requested_periods & dataset_periods or dataset_periods
+        read_periods = requested_periods & set(dataset.periods) or set(dataset.periods)
         narrowed = _start_of_periods_read(request, dataset, read_periods, end) if requested_periods else None
         if narrowed is not None:
             starts.append(narrowed)
+        station_id = row["station_id"]
+        record, window = (record_start, record_end), (window_start, window_end)
+        read_rows = 0 if station_id in unread else _rows_read_of(request, parameters, record, window, now=now)
+        if read_rows:
+            read[station_id] = read.get(station_id, 0) + read_rows
         if not starts:
             continue
-        readings = count_readings(parameters[0].dataset.resolution.value, max(starts), end)
+        readings = count_readings(dataset.resolution.value, max(starts), end)
         per_reading = len(parameters) if tidy else (max(1, round(len(parameters) * WIDE_CELL_WEIGHT)) if held else 1)
-        rows[row["station_id"]] = rows.get(row["station_id"], 0) + (readings or 0) * per_reading
-    return rows
+        rows[station_id] = rows.get(station_id, 0) + (readings or 0) * per_reading
+    return rows, read
+
+
+def _span_returned(
+    request: TimeseriesRequest,
+    dataset: DatasetModel,
+    window: tuple[dt.datetime | None, dt.datetime | None],
+    record: tuple[dt.datetime | None, dt.datetime | None],
+    now: dt.datetime,
+) -> tuple[list[dt.datetime], dt.datetime]:
+    """Give the starts (the latest counts) and the end of the readings a station and dataset may return.
+
+    The window and the record of the station bound them. A station whose record is not published, in a request with
+    no start, is counted from the start its dataset assumes (from its record if the request has no span to give for its
+    recent data). A dataset of `future` periods alone has no record: a request that names no window is counted from now
+    to the horizon of its forecast (GH-4939).
+    """
+    window_start, window_end = window
+    record_start, record_end = record
+    dataset_periods = set(dataset.periods)
+    if dataset_periods == {Period.FUTURE} and window_start is None:
+        first, last = _forecast_span(request, dataset, now)
+        return [first], last
+    starts = [t for t in (window_start, record_start) if t]
+    end = min([t for t in (window_end, record_end) if t] or [now])
+    if not starts:
+        span = request._recent_span_of(dataset)  # noqa: SLF001
+        assumed = _assumed_start(dataset_periods, end, span or _ASSUMED_RECENT_SPAN)
+        if assumed is not None:
+            starts.append(assumed if span is not None else _ASSUMED_RECORD_START)
+    return starts, end
+
+
+def _ids_beginning_after(df: pl.DataFrame, window_end: dt.datetime | None) -> set[str]:
+    """Give the stations whose record begins after the window in every row, a row for each of its datasets.
+
+    A row without a start says nothing about its dataset, so its station is not one of them.
+    """
+    if window_end is None or "start_timestamp" not in df.columns:
+        return set()
+    began: dict[str, bool] = {}
+    for station_id, start in df.select("station_id", "start_timestamp").iter_rows():
+        began[station_id] = began.get(station_id, True) and start is not None and _utc(start) > window_end
+    return {station_id for station_id, after in began.items() if after}
+
+
+def _rows_read_of(
+    request: TimeseriesRequest,
+    parameters: list[ParameterModel],
+    record: tuple[dt.datetime | None, dt.datetime | None],
+    window: tuple[dt.datetime | None, dt.datetime | None],
+    *,
+    now: dt.datetime,
+) -> int:
+    """Estimate, in rows of the budget, what the files of a station and dataset hold while they are parsed, 0 if none.
+
+    A provider that reads whole files (`_reads_whole_files`) parses the files of the periods it reads for the dataset
+    (`_periods_of`) whatever the window: the record of the station, from where the release of the periods begins
+    (`_recent_read_start_of`, else `_start_of_periods_read`; for a station whose record is not published, from the
+    start its dataset assumes, as the rows returned count it) to its end. Where `historical` is read and the provider
+    cuts it into files (`_historical_files_of`), only those that overlap the window, and the files of the other
+    periods read, which are parsed whole as well. A cell of a file weighs `READ_CELL_WEIGHT`, the cells being the
+    readings times the columns of readings of the dataset (`_read_columns_of`: the files hold all of them, whichever
+    were asked for). Reading `historical` adds what finding its files holds (`_file_index_rows_of`).
+    """
+    if not request._reads_whole_files:  # noqa: SLF001
+        return 0
+    dataset = parameters[0].dataset
+    periods: set[Period] = set()
+    if request._selects_by_period:  # noqa: SLF001
+        periods = request._periods_of(dataset)  # noqa: SLF001
+        if not periods:
+            # the window reaches no release: nothing is read
+            return 0
+    record_start, record_end = record
+    end = record_end or now
+    start = record_start
+    if start is None:
+        span = request._recent_span_of(dataset)  # noqa: SLF001
+        assumed = _assumed_start(set(dataset.periods), end, span or _ASSUMED_RECENT_SPAN)
+        start = None if assumed is None else (assumed if span is not None else _ASSUMED_RECORD_START)
+    if start is None:
+        return 0
+    spans = _spans_read(request, dataset, periods, (start, end), window, now=now)
+    # `subdaily` names no interval (three readings a day, four of the extreme wind): counted at 6 hours
+    resolution = dataset.resolution.value
+    resolution = Resolution.HOUR_6 if resolution is Resolution.SUBDAILY else resolution
+    readings = sum(count_readings(resolution, first, last) or 0 for first, last in spans)
+    # a dataset with no release of its own (the solar and hourly urban data) has one file under every period, which is
+    # parsed once for each period read
+    if len(spans) == 1 and request._recent_span_of(dataset) is None:  # noqa: SLF001
+        readings *= max(len(periods & set(dataset.periods)), 1)
+    # found once for a request that reads `historical`, whether its window narrows the files or not (GH-5004)
+    index = request._file_index_rows_of(dataset) if Period.HISTORICAL in periods else 0  # noqa: SLF001
+    return math.ceil(readings * request._read_columns_of(dataset, parameters) * READ_CELL_WEIGHT) + index  # noqa: SLF001
+
+
+def _spans_read(
+    request: TimeseriesRequest,
+    dataset: DatasetModel,
+    periods: set[Period],
+    record: tuple[dt.datetime, dt.datetime],
+    window: tuple[dt.datetime | None, dt.datetime | None],
+    *,
+    now: dt.datetime,
+) -> list[tuple[dt.datetime, dt.datetime]]:
+    """Give the spans of time the files of the periods read cover: one, or the cut `historical` files and the rest."""
+
+    def since_release(read: set[Period]) -> tuple[dt.datetime, dt.datetime]:
+        start, end = record
+        # where the release of `recent` is measured, it begins there and no `_recent_span_of` back from the end
+        if Period.RECENT in read and Period.HISTORICAL not in read:
+            begins = request._recent_read_start_of(dataset)  # noqa: SLF001
+            if begins is not None:
+                # a station that closed before it has no file of it: an empty span
+                return (now, end) if end < begins else (max(start, begins), end)
+        narrowed = _start_of_periods_read(request, dataset, read, end) if read else None
+        if narrowed is None:
+            return start, end
+        # a station that closed before the release reaches back from now has no file of it: an empty span
+        if now - end > end - narrowed:
+            return now, end
+        return max(start, narrowed), end
+
+    window_start, window_end = window
+    if Period.HISTORICAL not in periods or window_start is None or window_end is None:
+        return [since_release(periods)]
+    # the window brought into the record: a window may reach any year, which the bounds of a file cannot, and a station
+    # named by id is read whatever its record says, so one outside of it counts the file at that end
+    start, end = record
+    first = min(max(start, window_start), end)
+    last = max(min(end, window_end), first)
+    files = request._historical_files_of(dataset, first, last)  # noqa: SLF001
+    if files is None:
+        return [since_release(periods)]
+    spans = [(max(start, files[0]), min(end, files[1]))]
+    if others := periods - {Period.HISTORICAL}:
+        spans.append(since_release(others))
+    return spans
+
+
+def _forecast_span(
+    request: TimeseriesRequest, dataset: DatasetModel, now: dt.datetime
+) -> tuple[dt.datetime, dt.datetime]:
+    """Give the steps a forecast run holds, where the request names no window: from now to the horizon (GH-4939)."""
+    return now, now + request._forecast_horizon_of(dataset)  # noqa: SLF001
 
 
 def estimate_point_rows(

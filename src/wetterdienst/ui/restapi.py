@@ -159,6 +159,7 @@ from wetterdienst.ui.limits import (
     check_station_count,
     check_stations_in_reach,
     estimate_largest_station_rows,
+    estimate_largest_station_rows_read,
     estimate_point_rows,
     estimate_rows,
     limits_of,
@@ -2386,11 +2387,19 @@ def _rows_held(
     (`per_station`: `station_id` is among the groups of `by`): where it is not (`by=year`, `by=none`) a station's
     rows are not cut to them: the reservation is then all that is read, which is more than the reader holds (it chooses
     again as the held cells pass the limit, so about twice the limit), kept for the simple bound.
+
+    Where a provider reads the files of a station whole, the files hold more than the rows a window returns while they
+    are parsed (GH-4946): what is reserved is the larger of that for the largest station and the rows above, so that a
+    request for a week of one parameter of a long record is counted by the record it reads. The rows limit stays on the
+    rows returned.
     """
+    # what the files of the largest station hold while they are parsed, for a provider that reads them whole (GH-4946):
+    # a week of one parameter holds the record of its station, not its 7 rows; the larger of the two is held
+    read = estimate_largest_station_rows_read(stations)
     if not one_body:
-        return estimate_largest_station_rows(stations, held=True)
+        return max(estimate_largest_station_rows(stations, held=True), read)
     if not chooses:
-        return estimate_rows(stations, held=True)
+        return max(estimate_rows(stations, held=True), read)
     total = estimate_rows(stations, held=True)
     # the limits and `max_rows` count the rows of the frame, a wide row is one: weighed as the estimate weighs them
     plain = estimate_rows(stations)
@@ -2401,7 +2410,7 @@ def _rows_held(
     if per_station and first is not None:
         series = selected_station_count(stations) * len(stations.parameters)
         kept = min(kept, first * series)
-    return min(estimate_largest_station_rows(stations, held=True) + kept, total)
+    return max(min(estimate_largest_station_rows(stations, held=True) + kept, total), read)
 
 
 def _geo_limit_check(limits: Limits, kind: Kind, pending: list[int]) -> Callable[[TimeseriesRequest], None]:
