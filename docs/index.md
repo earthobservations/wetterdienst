@@ -153,6 +153,10 @@ No code? The [web app](web-app/index.md) has the same data on a map, with foreca
 
   What changed and what to do.
 
+- **[Understand a warning](usage/warnings.md)**
+
+  Every code of an answer's warnings.
+
 <!-- /tasks -->
 
 Wetterdienst is open source: [contribute](contribution/index.md) a fix or a provider, read the [licence](license.md),

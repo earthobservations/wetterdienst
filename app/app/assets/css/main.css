@@ -1913,6 +1913,7 @@ html[data-docs] {
   .iconify,
   .tile,
   [class~="text-inverted"],
+  .docs-home .docs-intro li:first-child a,
   .ask-chip[aria-pressed="true"],
   .map-legend-dot,
   .map-legend-group-share::before,

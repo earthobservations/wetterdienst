@@ -23,7 +23,13 @@ async function select(name: string, focus = false) {
   const before = bar.value?.getBoundingClientRect().top ?? 0
   choose(name)
   await nextTick()
-  window.scrollBy({ top: (bar.value?.getBoundingClientRect().top ?? 0) - before, behavior: 'instant' })
+  const moved = (bar.value?.getBoundingClientRect().top ?? 0) - before
+  // (the example beside the text scrolls of its own, so it is there that the bar has moved, if it has)
+  const scroller = bar.value?.closest<HTMLElement>('.docs-example')
+  if (scroller && getComputedStyle(scroller).overflowY === 'auto')
+    scroller.scrollBy({ top: moved, behavior: 'instant' })
+  else
+    window.scrollBy({ top: moved, behavior: 'instant' })
   if (focus)
     bar.value?.querySelector<HTMLElement>(`[data-for="${name}"]`)?.focus()
 }

@@ -342,6 +342,11 @@ describe('the variants of an example (`<!-- tabs -->`, GH-5029)', () => {
     ['has a GitHub alert', block(PYTHON, `${REST}\n\n> [!NOTE]\n> x`)],
     ['has HTML', block(PYTHON, `${REST}\n\n<details>`)],
     ['holds tabs', block(PYTHON, `${REST}\n\n<!-- tabs -->`)],
+    ['has indented marks', `# T\n\n  <!-- tabs -->\n\n${PYTHON}\n\n${REST}\n\n  <!-- /tabs -->\n`],
+    ['has marks without spaces', `# T\n\n<!--tabs-->\n\n${PYTHON}\n\n${REST}\n\n<!--/tabs-->\n`],
+    ['has an indented label', block(PYTHON, REST, ' **MCP**\n\n```json\n{}\n```')],
+    ['has an indented heading', block(PYTHON, `${REST}\n\n ## Inside`)],
+    ['has an underlined heading', block(PYTHON, `${REST}\n\nInside\n------`)],
   ])('are a problem where the block %s', (_what, source) => {
     expect(convertMyst(source, base).problems).not.toEqual([])
   })

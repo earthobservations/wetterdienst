@@ -112,6 +112,9 @@ interface Block {
  */
 const MARK = /^<!-- (\/)?(parameters|example|intro|demo|cards|tasks|tabs) -->$/
 
+/** A line that was meant as one of the marks and is none: indented, or without the spaces. It would stay a comment that does nothing */
+const NEAR_MARK = /^<!--\/?(?:parameters|example|intro|demo|cards|tasks|tabs)-->$/
+
 /** The labels of the variants of an example and the name each is kept by: the reader's choice goes from page to page by it (GH-5029) */
 export const TAB_LABELS: Readonly<Record<string, string>> = { 'Python': 'python', 'Command line': 'cli', 'REST': 'rest', 'MCP': 'mcp' }
 
@@ -580,6 +583,13 @@ function variantsOf(lines: readonly string[], ctx: Context): Variant[] {
       i++
       continue
     }
+    const trimmed = line.trim()
+    // a label, or a heading, that a space or a line under it keeps from being read as what it was meant as
+    const underlined = /^(?:=+|-+)$/.test(trimmed) && lines[i - 1]?.trim()
+    if (TAB_LABEL.test(trimmed) || headingOf(trimmed) || underlined) {
+      if (trimmed !== line.trimEnd() || underlined)
+        problems.push(`${where}: "${trimmed}" cannot stand in a variant: a label starts its line, and a heading is not allowed`)
+    }
     if (line.trim() && !current) {
       problems.push(`${where}: the block starts with a label, not with "${line.trim()}"`)
       current = { label: '', name: '', lines: [], code: false }
@@ -685,6 +695,9 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
       i++
       continue
     }
+    // (compared without its spaces; a mark as it is meant to be is read above)
+    if (NEAR_MARK.test(line.replace(/\s/g, '')))
+      problems.push(`${opts.file}: "${line.trim()}" is no mark: a mark starts its line and has a space inside each end`)
     const alert = alertOf(line)
     if (alert !== null) {
       flush()
