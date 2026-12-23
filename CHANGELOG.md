@@ -20,13 +20,6 @@ Types of changes:
 
 ### Changed
 
-- A request of `dwd/observation` for a window reads of each station file only the calendar years that
-  the window and the checks need, and not the whole record. It takes less time and memory (a week of
-  hourly data of 1990 about 0.1 s instead of 0.8 s), and the values, flags and warnings it answers are
-  the same. Where the years read could not tell a check, the whole file is read as before. A file row
-  of a year that is not read is not looked at, so a broken one there no longer fails the request. One
-  exception: the `step` check may flag a reading differently where every reading before it, back past
-  the years read, is a spike without a gap (GH-5021)
 - `skip_empty` measures a `dwd/mosmix` station against its own rhythm: a step without a value counts
   against it only at an hour of the day at which the station gives the element at least half as
   often as at its fullest hour (of the snow elements of MOSMIX-SNOW, at an hour divisible by three).
@@ -47,6 +40,14 @@ Types of changes:
   minute historical list has other start and end dates, mostly earlier starts. Both historical
   lookups now read the `recent` list too, so a server error there fails them. A 1 minute window that
   ends in the first hour of a record that began before 2000 can find nothing (GH-5019)
+- A request of `dwd/observation` for a window reads of each station file only the calendar years
+  that the window and the checks need, and not the whole record. It takes less time and memory (a
+  week of hourly data of 1990 about 0.1 s instead of 0.9 s when repeated in a running process), and
+  the values, flags and warnings it answers are the same. Where the years read could not tell a
+  check, the whole file is read as before. A file row of a year that is not read is not looked at,
+  so a broken one there no longer fails the request. One exception: the `step` check may flag a
+  reading differently where every reading before it, back past the years read, is a spike without a
+  gap (GH-5021)
 - Large requests, above all of one dataset over many years or stations, are up to a third faster:
   the values are no longer read a second time to count unreadable ones for a debug line nobody sees,
   and the sort and the parameter names take a shorter way where a request names one dataset
