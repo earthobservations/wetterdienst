@@ -16,6 +16,12 @@ Types of changes:
 
 ## [Unreleased]
 
+### Fixed
+
+- Docs: `/api/values` has a page of its own, and it corrects the REST page: the plausibility check
+  `floor` sets a value to 0.0 in `hard` mode, it does not remove it, and `stuck` is `soft` by default
+  (GH-5030)
+
 ## [0.208.0] - 2026-12-23
 
 ### Changed

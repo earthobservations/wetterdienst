@@ -45,6 +45,12 @@ describe('convertMyst', () => {
     expect(result.body.trim()).toBe('Text')
   })
 
+  it('makes the list between the parameter marks a block of the app, and drops the marks from the `.md`', () => {
+    const source = '# T\n\n<!-- parameters -->\n\n- **`a`** \u00B7 text\n\n<!-- /parameters -->\n'
+    expect(convertMyst(source, base).body).toBe('::div{.docs-parameters}\n\n- **`a`** \u00B7 text\n\n::\n')
+    expect(convertMyst(source, { ...base, target: 'gfm' }).body).toBe('- **`a`** \u00B7 text\n')
+  })
+
   it('keeps the caption of each toctree with its entries, in order, a `Title <path>` entry as written, and none where there is none', () => {
     const source = [
       '# T',

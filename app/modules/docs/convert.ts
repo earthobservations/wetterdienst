@@ -11,6 +11,7 @@
 //   {include}             3   the file's text (the README from a marker, LICENSE, CHANGELOG)
 //   {parameter-glossary}, {aggregation-definitions}, {timestamp-position-definitions}, {mosmix-elements}, {provider-licenses}, {warning-codes}:
 //                             the Markdown `docs/_gen/generate.py` wrote under that name
+//   <!-- parameters --> the list of an endpoint's parameters: a `div` of its own in the app, nothing in the `.md`
 //   {ref}                 2   a link to the heading that follows the `(label)=` line
 //   [text](page.md#a)   796   a link to the page's route, or to the repository where the file is outside `docs/`; `docs:page.md#a`
 //                             (what the generator writes) is the same from the root of `docs/`
@@ -100,6 +101,9 @@ interface Block {
   /** The lines of the fence as written, for a plain one */
   raw: string[]
 }
+
+/** `<!-- parameters -->` and `<!-- /parameters -->`, each a line of its own */
+const PARAMETERS_MARK = /^<!-- (\/)?parameters -->$/
 
 /** The start of the line that marks where a `(label)=` stood; not a character a page has */
 const LABEL_MARK = '\u0001'
@@ -523,6 +527,16 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
       // kept as a line of its own that `convertMyst` takes out again, so that it is known where in the body it stood
       flush()
       out.push(`${LABEL_MARK}${label[1]}`)
+      i++
+      continue
+    }
+    // the list of an endpoint's parameters (GH-5030) stands between two comments, which GitHub and the `.md` do not show: in the app it is
+    // a block of its own, which `main.css` sets off
+    const list = PARAMETERS_MARK.exec(line)
+    if (list) {
+      flush()
+      if (target === 'mdc')
+        out.push(list[1] ? '::' : '::div{.docs-parameters}')
       i++
       continue
     }
