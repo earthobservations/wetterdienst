@@ -57,6 +57,14 @@ for (const [scheme, ground] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(1
       }
     })
 
+    test('has code in a warning that is read on the warning', async ({ page }) => {
+      await page.goto('/docs/data/provider/dwd/phenology')
+      const code = page.locator('.docs-callout code').first()
+      const [text, ground] = await code.evaluate(element => [getComputedStyle(element).color, getComputedStyle(element).backgroundColor])
+      // the page's text colour on the page's card colour
+      expect([text, ground]).toEqual(scheme === 'light' ? ['rgb(11, 26, 51)', 'rgb(255, 255, 255)'] : ['rgb(255, 255, 255)', 'rgb(18, 35, 63)'])
+    })
+
     test('lies on its own ground, and the app keeps its', async ({ page }) => {
       await page.goto('/docs/usage/quickstart')
       expect(await background(page)).toBe(ground)
@@ -87,6 +95,12 @@ test.describe('on a phone', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBeLessThanOrEqual(0)
     }
   })
+})
+
+test('underlines a link whose words are code', async ({ page }) => {
+  await page.goto('/docs/data/provider/dwd/observation/hourly')
+  const link = page.locator('.docs-prose td a:has(> code)').first()
+  await expect(link).toHaveCSS('text-decoration-line', 'underline')
 })
 
 test.describe('the menu of a page', () => {

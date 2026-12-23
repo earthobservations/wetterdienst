@@ -1468,7 +1468,7 @@ html[data-docs]:not(.dark) {
 .docs-prose :where(li) > :where(p, ul, ol) {
   margin-block-start: 0.375rem;
 }
-.docs-prose :where(h2, h3, h4) {
+.docs-prose :where(h2, h3, h4, h5, h6) {
   font-weight: 600;
   line-height: 1.2;
 }
@@ -1514,6 +1514,20 @@ html[data-docs]:not(.dark) {
   font-weight: inherit;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+/* a link whose words are code has no colour of its own (Nuxt UI marks it by the code's edge, which the tint has not): it is underlined,
+   and a thicker line says that the pointer is on it. Not the headings, whose link is their own address */
+.docs-prose a:has(> code):not(:where(h2, h3, h4) > a) {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.docs-prose a:has(> code):not(:where(h2, h3, h4) > a):hover {
+  text-decoration-thickness: 2px;
+}
+/* in a note or a warning the text is the callout's amber or blue, which the tint leaves too little of: the page's text on white there */
+.docs-prose .docs-callout code:not(pre > code) {
+  background-color: var(--ui-bg);
+  color: var(--ui-text-highlighted);
 }
 
 /* a code block: the page's ground with a hairline around it, and the colours of `shared/utils/docs-code-theme.ts` */
