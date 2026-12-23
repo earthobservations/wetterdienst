@@ -23,24 +23,26 @@ Types of changes:
 - `skip_empty` measures a `dwd/mosmix` station against its own rhythm: a step without a value counts
   against it only at an hour of the day at which the station gives the element at least half as
   often as at its fullest hour (of the snow elements of MOSMIX-SNOW, at an hour divisible by three).
-  A request for a whole dataset, which skipped every station of MOSMIX-S and of the all-stations file
-  of MOSMIX-L and nearly every one of MOSMIX-SNOW, now answers with the stations that have every
-  element without real holes. A station that lacks the same hours every day is now complete; in a
-  file of a single MOSMIX-L station a value missing between others now counts and can skip it
+  A request for a whole dataset, which skipped every station of MOSMIX-S and of the all-stations
+  file of MOSMIX-L and nearly every one of MOSMIX-SNOW, now answers with the stations that have
+  every element without real holes. A station that lacks the same hours every day is now complete;
+  in a file of a single MOSMIX-L station a value missing between others now counts and can skip it
   (GH-5023)
 - **Breaking**: `end_timestamp` in the historical station list of `dwd/observation` 1 minute
-  precipitation is no longer null for a station that still reports, but the date of DWD's station
-  description. Do not read a null there as "still reporting"; compare the date with today (GH-5019)
+  precipitation is no longer null for a station that still reports, but the date DWD wrote that
+  list, which can be months old (2026-06-23 on 2026-12-23). To tell whether a station still reports,
+  ask for the `recent` period or leave `periods` out, and compare that end date with today (GH-5019)
 - The stations of `dwd/observation` 1 and 5 minute precipitation are read from DWD's station
   descriptions. For 1 minute that replaces one archive per station, so the first lookup of the
-  historical stations takes a few seconds less. Some positions, elevations and names differ slightly,
-  and station 15851, which no 1 minute description lists, is no longer offered. The 5 minute
-  historical list has other start and end dates, mostly earlier starts. Both historical lookups now
-  read the `recent` list too, so a server error there fails them. A 1 minute window that ends in the
-  first hour of a record that began before 2000 can find nothing (GH-5019)
-- Large requests, above all of one dataset over many years or stations, are up to a third faster: the
-  values are no longer read a second time to count unreadable ones for a debug line nobody sees, and
-  the sort and the parameter names take a shorter way where a request names one dataset (GH-5019)
+  historical stations takes a few seconds less. Some positions, elevations and names differ
+  slightly, and station 15851, which no 1 minute description lists, is no longer offered. The 5
+  minute historical list has other start and end dates, mostly earlier starts. Both historical
+  lookups now read the `recent` list too, so a server error there fails them. A 1 minute window that
+  ends in the first hour of a record that began before 2000 can find nothing (GH-5019)
+- Large requests, above all of one dataset over many years or stations, are up to a third faster:
+  the values are no longer read a second time to count unreadable ones for a debug line nobody sees,
+  and the sort and the parameter names take a shorter way where a request names one dataset
+  (GH-5019)
 - A cached listing of a directory with subdirectories, as `dwd/observation` has for 1 and 5 minute
   historical data, is read about twice as fast, so those requests answer sooner (GH-5019)
 - `dwd/mosmix` requests by `rank` of MOSMIX-S and of the all-stations file of MOSMIX-L take a
@@ -58,12 +60,12 @@ Types of changes:
 
 ### Fixed
 
-- **Breaking**: The REST API's row limit and rows budget count a forecast request without a `timestamp` (MOSMIX,
-  DMO, SWSMOS, UV index, pollen), which 0.207.0 left uncounted (estimated at 0 rows). It is now the
-  steps of one run, up to its horizon, for each parameter and station, so a request such as 100
-  stations of MOSMIX-L with all parameters as JSON (over 2 million rows) is a 400 `limit-exceeded`:
-  name fewer stations or parameters, a shorter `timestamp` window, or stream it as `ndjson` or `csv`
-  (GH-4939)
+- **Breaking**: the REST API's row limit and rows budget count a forecast request without a
+  `timestamp` (MOSMIX, DMO, SWSMOS, UV index, pollen), which 0.207.0 left uncounted (estimated at 0
+  rows). It is now the steps of one run, up to its horizon, for each parameter and station, so a
+  request such as 100 stations of MOSMIX-L with all parameters as JSON (over 2 million rows) is a
+  400 `limit-exceeded`: name fewer stations or parameters, a shorter `timestamp` window, or stream
+  it as `ndjson` or `csv` (GH-4939)
 - The rows budget (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) counts the files that `values` and `statistics`
   of DWD observation read, not only the rows they return: a week of one parameter of a long record
   still unpacks the whole archive of its station (20 such requests for 10 minute data at once took
@@ -73,17 +75,18 @@ Types of changes:
   default budget; the whole dataset, and the current 1 minute data, are served alone. The row limit
   is unchanged, so none is refused for what it reads (GH-4946, GH-5004)
 - REST API: a client that stopped reading an `ndjson` or `csv` answer held its place among the
-  requests served at once, and its rows in flight, for as long as it stayed connected. Its connection
-  is now cut when it has taken nothing for `WD_RESTAPI_STALL_TIMEOUT` seconds (600 by default, 0 for
-  never), and the answer is visibly incomplete. A client that keeps reading at a few KB/s or more is
-  not cut. The server now reads the next station when the client has nearly taken the last, so a long
-  stream can take longer. `/version` reports the limit as `limits.stall_timeout` (GH-4947)
+  requests served at once, and its rows in flight, for as long as it stayed connected. Its
+  connection is now cut when it has taken nothing for `WD_RESTAPI_STALL_TIMEOUT` seconds (600 by
+  default, 0 for never), and the answer is visibly incomplete. A client that keeps reading at a few
+  KB/s or more is not cut. The server now reads the next station when the client has nearly taken
+  the last, so a long stream can take longer. `/version` reports the limit as `limits.stall_timeout`
+  (GH-4947)
 - REST API: a streamed answer that ended while a station was still being read (the timeout of a
   chunk, a client that left) gave back its place and its rows at once. They are now given back when
   that read has ended (GH-4962)
 - `dwd/observation` 1 minute precipitation: the record of most historical stations began with the
-  station, not with its 1 minute readings (Aachen 1829 instead of 1993), and stations 03704 and 04211
-  could not be asked for at all (GH-5019)
+  station, not with its 1 minute readings (Aachen 1829 instead of 1993), and stations 03704 and
+  04211 could not be asked for at all (GH-5019)
 - `dwd/observation` 1 and 5 minute precipitation: stations whose description starts a record after
   its first file or ends it before its last one (5 minute starts up to ten years late) are no longer
   left out of a request of the `historical` period for that time, and the 5 minute historical list
