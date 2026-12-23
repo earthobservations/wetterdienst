@@ -446,7 +446,7 @@ def estimate_largest_station_rows_read(stations: StationsResult) -> int:
 
     A provider that reads a station's files whole (`TimeseriesRequest._reads_whole_files`) holds the record its files
     cover while it parses them, which is more than the rows of a window: a week of one parameter of a station of 33,000
-    daily readings holds the whole file (about 39 MB), not 7 rows. The unit is the budget's: a row of the long shape,
+    daily readings is counted by the whole file, not by 7 rows. The unit is the budget's: a row of the long shape,
     about 1 KB, and a cell of a file `READ_CELL_WEIGHT` of it. 0 where no dataset of the request is read whole, so that
     `max(returned, read)` is the rows returned. The rows limit does not count this: it is what an answer returns.
     """
@@ -567,12 +567,12 @@ def _rows_read_of(
 ) -> int:
     """Estimate, in rows of the budget, what the files of a station and dataset hold while they are parsed, 0 if none.
 
-    A provider that reads whole files (`_reads_whole_files`) parses the files of the periods it reads for the dataset
+    A provider that reads whole files (`_reads_whole_files`) reads the files of the periods it reads for the dataset
     (`_periods_of`) whatever the window: the record of the station, from where the release of the periods begins
     (`_recent_read_start_of`, else `_start_of_periods_read`; for a station whose record is not published, from the
     start its dataset assumes, as the rows returned count it) to its end. Where `historical` is read and the provider
     cuts it into files (`_historical_files_of`), only those that overlap the window, and the files of the other
-    periods read, which are parsed whole as well. A cell of a file weighs `READ_CELL_WEIGHT`, the cells being the
+    periods read, which are counted whole as well. A cell of a file weighs `READ_CELL_WEIGHT`, the cells being the
     readings times the columns of readings of the dataset (`_read_columns_of`: the files hold all of them, whichever
     were asked for). Reading `historical` adds what finding its files holds (`_file_index_rows_of`).
     """
