@@ -287,62 +287,70 @@ class DwdObservationValues(TimeseriesValues):
         # whole record (GH-5021); where they would not, the files are read again, whole
         cut = window_cut(dataset, window)
         result = self._merge_periods(downloads, dataset, window, cut)
+        if result is None:
+            return pl.DataFrame()
+        df = self._tidy_up_read(result, dataset, read)
         if (
-            result is not None
-            and window is not None
+            window is not None
             and cut is not None
-            and not self._cut_reads_alike(result, dataset, read, window, cut)
+            and df is not None
+            and not self._cut_reads_alike(df, dataset, window, cut)
         ):
             log.info(
                 f"The rows read for the window do not tell the checks of {dataset.name}/{station_id}: reading all."
             )
-            result = self._merge_periods(downloads, dataset, window, None)
-        if result is None:
-            return pl.DataFrame()
+            result = cast("pl.DataFrame", self._merge_periods(downloads, dataset, window, None))
+            df = self._tidy_up_read(result, dataset, read)
         # after the periods have settled the stamps they share: the archive of a period whose rows were all dropped for
         # another's, or lie outside the window, is not what the answer was read from
         self._note_written_of_periods_with_rows(result, written, dataset, _PERIOD_RANK)
-        result = result.drop(_PERIOD_RANK, _HAS_VALUE)
-        if read is None:
-            df = self._tidy_up_df(result)
-        else:
-            # the columns of the parameters that are read, as the core names them (`declared_names_of`: a column in
-            # another casing than the metadata's is the parameter it declares); the others are no rows of the answer
-            columns = [column for column in result.columns[2:] if _is_value_column(column)]
-            declared = declared_names_of(columns, dataset)
-            wanted = {column for column in columns if declared.get(column, column) in read}
-            if not wanted:
-                return pl.DataFrame()
-            df = self._tidy_up_df(result, wanted)
+        if df is None:
+            return pl.DataFrame()
         # the station, resolution and dataset are the core's to write (`shape_provider_frame`), and so is the number:
         # the value is the text of the file (the parser maps the sentinels and decodes the letters, it does not
         # cast), which the core reads and counts where it is none. The stamp is the UTC the parser made it, shifted
         # in `_tidy_up_df` where the archive writes another zone
         return df.select("parameter", "timestamp", "value", "quality_flags")
 
+    def _tidy_up_read(
+        self, result: pl.DataFrame, dataset: DatasetModel, read: Collection[str] | None
+    ) -> pl.DataFrame | None:
+        """Make the rows of the merged periods, of the parameters ``read`` only if they are named; None without any."""
+        result = result.drop(_PERIOD_RANK, _HAS_VALUE)
+        if read is None:
+            return self._tidy_up_df(result)
+        # the columns of the parameters that are read, as the core names them (`declared_names_of`: a column in another
+        # casing than the metadata's is the parameter it declares); the others are no rows of the answer
+        columns = [column for column in result.columns[2:] if _is_value_column(column)]
+        declared = declared_names_of(columns, dataset)
+        wanted = {column for column in columns if declared.get(column, column) in read}
+        if not wanted:
+            return None
+        return self._tidy_up_df(result, wanted)
+
     @staticmethod
     def _cut_reads_alike(
         df: pl.DataFrame,
         dataset: DatasetModel,
-        read: Collection[str] | None,
         window: tuple[dt.datetime, dt.datetime],
         cut: WindowCut,
     ) -> bool:
         """Tell whether the checks judge the rows of a window in the cut frame as in the whole one (`runs_read_alike`).
 
-        A column that is read is named as the core names it (`declared_names_of`), and the stamps are those of the
-        files, an hour off where they are MEZ.
+        ``df`` is the tidied frame, whose stamps are those the core judges. A parameter is named as the core names it
+        (`declared_names_of`).
         """
-        declared = declared_names_of([column for column in df.columns if _is_value_column(column)], dataset)
-        columns = [column for column in df.columns if _is_value_column(column)]
-        columns = [column for column in columns if read is None or declared.get(column, column) in read]
+        declared = declared_names_of(df.get_column("parameter").unique().to_list(), dataset)
+        lower, upper = window
+        # an end of the calendar is as open a side as none
+        margin = dt.timedelta(days=2)
         return runs_read_alike(
-            df.select("timestamp", *columns).rename({column: declared.get(column, column) for column in columns}),
+            df.select(pl.col("parameter").replace(declared), "timestamp", "value"),
             plan_for("dwd/observation", dataset),
             years=cut.years,
             near=(
-                window[0].astimezone(dt.UTC) - dt.timedelta(days=2),
-                window[1].astimezone(dt.UTC) + dt.timedelta(days=2),
+                max(lower, dt.datetime.min.replace(tzinfo=dt.UTC) + margin).astimezone(dt.UTC) - margin,
+                min(upper, dt.datetime.max.replace(tzinfo=dt.UTC) - margin).astimezone(dt.UTC) + margin,
             ),
         )
 

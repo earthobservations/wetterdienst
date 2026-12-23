@@ -874,23 +874,24 @@ def runs_read_alike(
 ) -> bool:
     """Tell whether ``stuck`` judges a series that was cut to some calendar years as it judges the whole series.
 
-    For a provider that reads only the rows a window needs. ``frame`` holds the column ``timestamp`` and a column for
-    each parameter (as the source names it) with the value as the source wrote it, of the merged series; ``years`` are
-    the first and last year that it holds whole, and ``near`` the span whose verdicts the answer depends on. The rows
-    beside a window must reach as far as the longest run (the provider's margin), so that a run that leaves the frame
-    is as long there as its limit. What is left is the step the run is judged at (``_with_reporting_step``), which is
-    that of the calendar year of its first reading, or of the whole series where the year has too few changes of value
-    to tell: so every run that is long enough to count and reaches ``near`` has to begin in one of ``years``, and that
-    year has to have the changes. A year that has them two times over is asked for, so that the hour a provider shifts
-    stamps by and the readings it drops then make no difference.
+    For a provider that reads only the rows a window needs. ``frame`` holds the columns ``parameter``, ``timestamp``
+    and ``value`` (the text the source wrote) of the merged series, with the parameters and the stamps the core judges:
+    after a shift of the zone and the choice among rows of one stamp, which change the year a run begins in and the
+    readings it has. ``years`` are the first and last year that it holds whole, and ``near`` the span whose verdicts the
+    answer depends on. The rows beside a window must reach as far as the longest run (the provider's margin), so that a
+    run that leaves the frame is as long there as its limit. What is left is the step the run is judged at
+    (``_with_reporting_step``), which is that of the calendar year of its first reading, or of the whole series where
+    the year has too few changes of value to tell: so every run that is long enough to count and reaches ``near`` has to
+    begin in one of ``years``, and that year has to have the changes.
     """
     for name, rule in plan.persistence:
-        if name not in frame.columns:
+        series = frame.filter(pl.col("parameter") == name)
+        if series.is_empty():
             continue
-        value = pl.col(name).cast(pl.Float64, strict=False)
+        value = pl.col("value").cast(pl.Float64, strict=False)
         to = plan.parameters[name].to_canonical
         readings = (
-            frame.select("timestamp", (value if to is None else to(value)).alias("_v"))
+            series.select("timestamp", (value if to is None else to(value)).alias("_v"))
             .filter(pl.col("_v").is_not_null() & pl.col("_v").is_not_nan())
             .sort("timestamp", maintain_order=True)
             .with_columns(_v=pl.col("_v").round(DECIMALS), _year=pl.col("timestamp").dt.year())
@@ -921,7 +922,7 @@ def runs_read_alike(
         if runs.is_empty():
             continue
         told = readings.group_by("_year").agg(pl.col("_change").sum().alias("_changes"))
-        told = told.filter((pl.col("_changes") >= 2 * MIN_CHANGES) & pl.col("_year").is_between(*years))
+        told = told.filter((pl.col("_changes") >= MIN_CHANGES) & pl.col("_year").is_between(*years))
         if runs.join(told, on="_year", how="anti").height:
             return False
     return True

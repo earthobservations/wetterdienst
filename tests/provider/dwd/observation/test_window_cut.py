@@ -18,8 +18,8 @@ from wetterdienst import Settings
 from wetterdienst.metadata.period import Period
 from wetterdienst.provider.dwd.observation import DwdObservationMetadata, DwdObservationRequest
 from wetterdienst.provider.dwd.observation import api as dwd_observation_api
+from wetterdienst.provider.dwd.observation.download import ProductFile
 from wetterdienst.provider.dwd.observation.parser import window_cut, window_margin
-from wetterdienst.util.network import File
 
 UTC = ZoneInfo("UTC")
 HOUR = dt.timedelta(hours=1)
@@ -94,7 +94,7 @@ def _file(columns: list[str], rows: Rows, form: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _serve(monkeypatch: pytest.MonkeyPatch, content: str) -> None:
+def _serve(monkeypatch: pytest.MonkeyPatch, content: str, **spans: dict) -> None:
     """Have the request read one historical file that holds `content`."""
     monkeypatch.setattr(dwd_observation_api.DwdObservationValues, "_get_historical_date_ranges", lambda *_, **__: None)
     monkeypatch.setattr(
@@ -106,7 +106,9 @@ def _serve(monkeypatch: pytest.MonkeyPatch, content: str) -> None:
         dwd_observation_api,
         "download_climate_observations_data",
         lambda *_, **__: [
-            File(url="https://example.invalid/file_hist.zip", content=BytesIO(content.encode()), status=200)
+            ProductFile(
+                url="https://example.invalid/file_hist.zip", content=BytesIO(content.encode()), status=200, **spans
+            )
         ],
     )
 
@@ -193,6 +195,44 @@ def test_window_cut_reads_all_for_a_run_longer_than_the_margin(
         _assert_answers_as_the_whole_file(
             monkeypatch, default_settings, "hourly", "pressure", _stamp(2019, 3, 1), _stamp(2019, 3, 2)
         )
+    assert "reading all" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        (_stamp(1, 1, 1), _stamp(2019, 2, 1)),
+        (_stamp(2019, 6, 1), _stamp(9999, 12, 31)),
+    ],
+)
+def test_window_cut_answers_a_window_open_to_an_end_of_the_calendar(
+    monkeypatch: pytest.MonkeyPatch, default_settings: Settings, start: dt.datetime, end: dt.datetime
+) -> None:
+    """The first and the last day there is are bounds like any other."""
+    _serve(monkeypatch, _file(["P", "P0"], _pressures(_stamp(2019, 1, 1), 9000, lambda i: 1000.0 + i % 7), "%Y%m%d%H"))
+    df = _assert_answers_as_the_whole_file(monkeypatch, default_settings, "hourly", "pressure", start, end)
+    assert not df.is_empty()
+
+
+def test_window_cut_judges_the_stamps_the_core_judges(
+    monkeypatch: pytest.MonkeyPatch, default_settings: Settings, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A run that a shift from MEZ moves into the year before is judged by the series as a whole.
+
+    Air temperature in MEZ: 30 readings of 0.0 from the stamp 1980-01-01 00, which is 23:00 of 1979. That year has no
+    reading beside it, so the step is that of the whole series, in tenths for the most part (limit 24), which the years
+    of the window, in whole degrees, do not tell.
+    """
+    run = [(_stamp(1980, 1, 1) + i * HOUR, ["0.0", "80"]) for i in range(30)]
+    degrees = [(run[-1][0] + (i + 1) * HOUR, [f"{i % 7 + 1}.0", "80"]) for i in range(8000)]
+    tenths = [(_stamp(1985, 1, 1) + i * HOUR, [f"{i % 97 / 10:.1f}", "80"]) for i in range(30000)]
+    spans = {"tt_tu": ((_stamp(1980, 1, 1), _stamp(1984, 12, 31, 23)),)}
+    _serve(monkeypatch, _file(["TT_TU", "RF_TU"], [*run, *degrees, *tenths], "%Y%m%d%H"), mez_md_spans=spans)
+    with caplog.at_level(logging.INFO, logger="wetterdienst.provider.dwd.observation.api"):
+        df = _assert_answers_as_the_whole_file(
+            monkeypatch, default_settings, "hourly", "temperature_air", _stamp(1980, 1, 1), _stamp(1980, 1, 3)
+        )
+    assert "3,zone:mez,suspect:stuck" in _flags(df, "temperature_air_2m")
     assert "reading all" in caplog.text
 
 

@@ -530,6 +530,11 @@ def window_cut(dataset: DatasetModel, window: tuple[dt.datetime | None, dt.datet
     monthly and annual files are not cut: they are small, and their stamps are the first and last day of a period.
     Nor are the historical 1 minute precipitation files, which have the start and end of an event and no `MESS_DATUM`
     (`_cut` leaves such a file), and which are monthly anyway.
+
+    One check has no bound of its own: ``step`` compares a reading after spikes with the last reading that was none
+    (`model/judge.py`, `_jumps`), so a series in which every reading is a spike, without a gap, from before the rows
+    kept up to the window could be judged one reading off there. That is weeks of readings jumping to and fro by more
+    than the limit; the years kept are not widened for it.
     """
     if window is None or window == (None, None) or dataset.resolution.value in (Resolution.MONTHLY, Resolution.ANNUAL):
         return None
