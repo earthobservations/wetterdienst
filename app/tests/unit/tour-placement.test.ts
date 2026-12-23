@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { placeTour, scrollDistance, unionBox } from '../../app/utils/tour-placement'
+import { placeTour, roomBottom, scrollDistance, unionBox } from '../../app/utils/tour-placement'
 
 // Where a step of a guided tour stands (GH-5035): the hint never covers what it is about
 
@@ -45,6 +45,22 @@ describe('unionBox', () => {
   it('is the box around all, and null for none', () => {
     expect(unionBox([{ left: 10, top: 20, width: 5, height: 5 }, { left: 30, top: 10, width: 10, height: 30 }])).toEqual({ left: 10, top: 10, width: 30, height: 30 })
     expect(unionBox([])).toBeNull()
+  })
+})
+
+describe('roomBottom', () => {
+  const hint = { width: 352, height: 230 }
+
+  it('takes the whole window where the hint stands beside the target', () => {
+    expect(roomBottom({ left: 40, top: 0, width: 600, height: 450 }, hint, { width: 1280, height: 900 })).toBe(900)
+  })
+
+  it('keeps room for the hint below a target as wide as the window, which is then all in view', () => {
+    const view = { width: 1024, height: 768 }
+    const target = { left: 24, top: 1000, width: 976, height: 420 }
+    const scrolled = { ...target, top: target.top - scrollDistance(target, 80, roomBottom(target, hint, view) - 16) }
+    const { hole } = placeTour(scrolled, hint, view, null)
+    expect(hole!.top + hole!.height).toBeGreaterThanOrEqual(scrolled.top + scrolled.height)
   })
 })
 

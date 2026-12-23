@@ -18,15 +18,13 @@ const tool = ref<InstanceType<typeof ExplorerTool> & ExplorerTourTool | null>(nu
 const attempt = ref(0)
 const steps = computed(() => explorerTourSteps(t, () => tool.value, () => phone.value, () => !twoColumns.value))
 
-const { refresh: refreshProviders } = useProviders()
-
 function retry() {
   if (tool.value?.tourStatus.fetchFailure) {
     tool.value.refetchValues()
     return
   }
-  if (tool.value?.tourStatus.dataFailure)
-    void refreshProviders()
+  // a new copy asks for the lists that failed itself. The list of providers is shared with the reader's tool, which a
+  // refresh that fails would leave without it
   attempt.value++
 }
 </script>

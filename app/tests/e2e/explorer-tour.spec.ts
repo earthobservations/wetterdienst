@@ -180,6 +180,22 @@ test.describe('what lies in the marked area', () => {
   })
 })
 
+test.describe('a window of one column that is no phone', () => {
+  test.use({ viewport: { width: 1024, height: 768 } })
+
+  test('scrolls what a step marks into view above the hint', async ({ page, baseURL }) => {
+    await mockTour(page, baseURL!)
+    await page.goto('/explorer')
+    await page.getByTestId('tour-start').click()
+    await step(page, 1, en.tour.explorer.data.title)
+    await next(page).click()
+    await step(page, 2, en.tour.explorer.place.title)
+    // the dates, at the foot of the marked card
+    await expect(page.locator('[data-tour="place"] input[type="date"]').last()).toBeInViewport({ ratio: 1 })
+    await apart(page)
+  })
+})
+
 test.describe('a window made narrow during the tour', () => {
   test.use({ viewport: sizes.desktop })
 

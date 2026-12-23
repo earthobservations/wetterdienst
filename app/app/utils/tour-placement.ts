@@ -79,6 +79,15 @@ export function placeTour(target: TourBox | null, hint: Size, view: Size, sheetT
 }
 
 /**
+ * Where the room a target is scrolled into ends, on anything wider than a phone: the window's end where the hint can
+ * stand beside the target, else above the room the hint needs below it.
+ */
+export function roomBottom(target: TourBox, hint: Size, view: Size): number {
+  const beside = Math.max(target.left, view.width - target.left - target.width) - PADDING >= hint.width + GAP + EDGE
+  return beside ? view.height : view.height - hint.height - GAP - EDGE
+}
+
+/**
  * How far to scroll so that the target is in view: in the middle of the room left to it where it fits, else its top at
  * the top of that room.
  *
