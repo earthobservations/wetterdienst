@@ -4,7 +4,7 @@ import type { PlacedStation, Point, ReportingRule } from '~/utils/map-tool'
 import type { StormCell } from '~/utils/storm-cells'
 import type { DrawnWarning } from '~/utils/warnings'
 import * as L from 'leaflet'
-import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { onActivated, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { clusterAt, clusterRadius, clusterStations, clusterText, isGroupedAt, reportingSweep, viewForCluster, worldPixels } from '~/utils/map-cluster'
 import { OSM_ATTRIBUTION, OSM_TILES } from '~/utils/map-tiles'
 import { clickReach, dotRadius, HOME_VIEW, SELECTED_EDGE_PX, SELECTED_RADIUS_PX } from '~/utils/map-tool'
@@ -756,6 +756,9 @@ defineExpose({
   /** The focus back to the full-screen button */
   focusFullscreenButton: () => fullscreenButton.value?.focus({ preventScroll: true }),
 })
+
+// a map that was set aside (the reader's tool while a tour shows its own, GH-5035) measured no size if the window changed meanwhile
+onActivated(() => map?.invalidateSize())
 
 onBeforeUnmount(() => {
   if (pointerFrame)

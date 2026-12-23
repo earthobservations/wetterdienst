@@ -7,6 +7,8 @@ const phone = usePhone()
 // rounded up, which would leave the map short of the tab bar by what the rounding adds (GH-4514)
 const pageHeader = ref<{ $el: HTMLElement } | null>(null)
 const { height: headHeight } = useElementSize(computed(() => pageHeader.value?.$el), undefined, { box: 'border-box' })
+// The tour (GH-5035), whose button is a chip over the map
+const { tour, start, end } = useTourStart(() => import('~/components/MapTour.vue'))
 useHead({ title: () => t('mapTool.title') })
 </script>
 
@@ -19,7 +21,11 @@ useHead({ title: () => t('mapTool.title') })
     </PageHeader>
     <!-- the tool itself is the browser's alone (GH-4668): the page, its title and its About are the server's -->
     <ClientOnly>
-      <MapTool />
+      <!-- kept while the tour shows a copy of its own, so that the reader finds everything as it was -->
+      <KeepAlive>
+        <MapTool v-if="!tour" @tour="start" />
+      </KeepAlive>
+      <component :is="tour.component" v-if="tour" @end="end" />
       <template #fallback>
         <ToolLoading />
       </template>
