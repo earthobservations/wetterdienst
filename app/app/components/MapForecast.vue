@@ -69,6 +69,9 @@ async function load(stationId: string) {
 // the station, or the units: one request for either, or both together; the one under way is ended by the newer
 watch([() => props.station.station_id, unitsAsked], ([id]) => void load(id), { immediate: true })
 onBeforeUnmount(() => controller?.abort())
+
+// whether the card has its height, which the map's tour waits for before it scrolls past it (GH-5035)
+defineExpose({ settled: computed(() => !pending.value) })
 </script>
 
 <template>

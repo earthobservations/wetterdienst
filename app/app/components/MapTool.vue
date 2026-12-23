@@ -1034,13 +1034,23 @@ function takeAddress(query: Record<string, unknown>) {
   origin.value = { kind: 'unknown' }
 }
 
+// The cards above the measurements: while one of them loads, the measurements' card still moves down the panel.
+// Each ref is a list, as the cards are in a `v-for`
+const forecastView = useTemplateRef<{ settled: boolean }[]>('forecastView')
+const stripesView = useTemplateRef<{ settled: boolean }[]>('stripesView')
+const cardsAboveSettled = computed(() => {
+  const forecastIn = forecastPoint.value ? forecastView.value?.[0]?.settled : !['idle', 'pending'].includes(forecast.status.value)
+  const stripesIn = stripesPoint.value ? stripesView.value?.[0]?.settled : !['idle', 'pending'].includes(stripes.status.value)
+  return !!forecastIn && !!stripesIn
+})
+
 // what the tour waits for, step by step, and what it sets (GH-5035)
 defineExpose({
   tourStatus: computed(() => ({
     listReady: listStatus.value === 'success',
     listFailed: listStatus.value === 'error',
     picked: selected.value?.station_id === props.example?.station,
-    measuredReady: !!measuredPoint.value,
+    measuredReady: !!measuredPoint.value && cardsAboveSettled.value,
     measuredFailed: measured.status.value === 'error',
     warningsReady: warningsOn.value && !!warnings.snapshot.value,
     warningsFailed: !warnings.snapshot.value && warnings.status.value === 'error',
@@ -1130,7 +1140,7 @@ defineExpose({
                 <p v-else-if="forecastPoint.distance > 0" class="map-card-note">
                   {{ t('mapTool.at', { name: stationName(forecastPoint.station), distance: formatDistance(forecastPoint.distance, formatLanguage) }) }}
                 </p>
-                <MapForecast :station="forecastPoint.station" />
+                <MapForecast ref="forecastView" :station="forecastPoint.station" />
                 <UButton :to="localePath(forecastLink(forecastPoint.station.station_id))" :label="t('mapTool.openForecast')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
               </template>
               <p v-else-if="forecast.status.value === 'pending' || forecast.status.value === 'idle'" class="map-card-note" role="status">
@@ -1173,7 +1183,7 @@ defineExpose({
                 <p v-else-if="stripesPoint.distance > 0" class="map-card-note">
                   {{ t('mapTool.at', { name: stationName(stripesPoint.station), distance: formatDistance(stripesPoint.distance, formatLanguage) }) }}
                 </p>
-                <MapStripes :station-id="stripesPoint.station.station_id" :station-name="stationName(stripesPoint.station)" />
+                <MapStripes ref="stripesView" :station-id="stripesPoint.station.station_id" :station-name="stationName(stripesPoint.station)" />
                 <UButton :to="localePath(stripesLink(stripesPoint.station.station_id))" :label="t('mapTool.openStripes')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
               </template>
               <p v-else-if="stripes.status.value === 'pending' || stripes.status.value === 'idle'" class="map-card-note" role="status">
