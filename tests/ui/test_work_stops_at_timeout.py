@@ -183,15 +183,16 @@ def _params(stations: Sequence[str], **more: str) -> dict[str, str]:
     }
 
 
-def _beyond_the_station_in_hand(slow: SlowProvider, at_timeout: Sequence[str]) -> list[str]:
+def _beyond_the_station_in_hand(final: Sequence[str], at_timeout: Sequence[str]) -> list[str]:
     """Give the stations that were read after the timeout, other than the one that was in hand: there must be none.
 
     The walk ends at the check before the next station, so at most the station in hand when the answer went is read
     after it: that is one more than the stations read then, and it is the first of the ones that were not.
+
+    `final` is the stations read when the walk had ended, taken before any follow-up request reads its own.
     """
-    final = slow.snapshot()
     assert final[: len(at_timeout)] == list(at_timeout)
-    return final[len(at_timeout) + 1 :]
+    return list(final[len(at_timeout) + 1 :])
 
 
 # --- values over REST --------------------------------------------------------------------------------------------
@@ -205,7 +206,7 @@ def test_the_work_of_a_request_that_timed_out_ends_at_the_station_in_hand(
     monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
     slow.hold("00001")
 
-    async def run() -> tuple[Any, list[str], int]:
+    async def run() -> tuple[Any, list[str], list[str], int]:
         async with _async_client() as client:
             timed_out = await client.get("/api/v1/values", params=_params(STATIONS[:6]))
             at_timeout = slow.snapshot()
@@ -213,12 +214,13 @@ def test_the_work_of_a_request_that_timed_out_ends_at_the_station_in_hand(
             monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "60")
             slow.release()
             await slow.until_ended()
+            final = slow.snapshot()
             # the place of the cap, which is one, is free again and the next request is served
             served = await _first_served_values(client)
-            return timed_out, at_timeout, served
+            return timed_out, at_timeout, final, served
 
     with caplog.at_level(logging.INFO):
-        timed_out, at_timeout, served = asyncio.run(run())
+        timed_out, at_timeout, final, served = asyncio.run(run())
 
     assert timed_out.status_code == 504
     body = timed_out.json()
@@ -226,8 +228,8 @@ def test_the_work_of_a_request_that_timed_out_ends_at_the_station_in_hand(
     assert "0.3 seconds" in body["detail"]
     assert served == 200
     # not the six stations: those after the one in hand were not read
-    assert _beyond_the_station_in_hand(slow, at_timeout) == []
-    assert len(slow.snapshot()) < 6
+    assert _beyond_the_station_in_hand(final, at_timeout) == []
+    assert len(final) < 6
     # told as one line of info, and not as an error: the logs of a server hold the errors it has
     assert sum("stopped its work: timeout" in r.getMessage() and r.levelno == logging.INFO for r in caplog.records) == 1
     assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
@@ -353,7 +355,7 @@ def test_the_work_of_an_estimate_that_timed_out_ends_at_the_station_in_hand(
     timed_out, at_timeout = asyncio.run(run())
 
     assert timed_out.status_code == 504, timed_out.text
-    assert _beyond_the_station_in_hand(slow, at_timeout) == []
+    assert _beyond_the_station_in_hand(slow.snapshot(), at_timeout) == []
     assert len(slow.snapshot()) < len(STATIONS)
 
 
@@ -644,7 +646,7 @@ def test_the_work_of_a_tool_that_timed_out_ends_at_the_station_in_hand(
     assert result.is_error
     assert "HTTP error 504" in result.content[0].text
     assert "request timeout of 0.3 seconds" in result.content[0].text
-    assert _beyond_the_station_in_hand(slow, at_timeout) == []
+    assert _beyond_the_station_in_hand(slow.snapshot(), at_timeout) == []
     assert len(slow.snapshot()) < 6
 
 

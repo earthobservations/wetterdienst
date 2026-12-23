@@ -205,8 +205,12 @@ async def _served(client: Any) -> int:  # noqa: ANN401
 
 async def _time_out(
     walk: Walk, monkeypatch: pytest.MonkeyPatch, choice: dict[str, str], *, hold: str
-) -> tuple[list[str], int]:
-    """Time a request that chooses rows out in `hold`, let the walk go; give the stations read then, the walks done."""
+) -> tuple[list[str], list[str], int]:
+    """Time a request that chooses rows out in `hold` and let the walk go.
+
+    Give the stations read when the 504 came, those read when the walk had ended, and the walks read to their end. All
+    three are taken before the follow-up request, whose own station is no read of the request under test.
+    """
     monkeypatch.setenv("WD_RESTAPI_MAX_CONCURRENT", "1")
     monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
     walk.hold(hold)
@@ -217,10 +221,11 @@ async def _time_out(
         monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "60")
         walk.release()
         await walk.until_ended()
+        final = walk.snapshot()
         completed = walk.completed
         # the one place of the cap is free again: the next request is served
         assert await _served(client) == 200
-    return at_timeout, completed
+    return at_timeout, final, completed
 
 
 @pytest.mark.parametrize("choice", CHOICES)
@@ -228,8 +233,7 @@ def test_a_request_that_chooses_rows_stops_at_the_station_in_hand(
     walk: Walk, monkeypatch: pytest.MonkeyPatch, choice: dict[str, str]
 ) -> None:
     """The stations after the one in hand are not read, whether the groups stay in a station, span them, or are cut."""
-    at_timeout, completed = asyncio.run(_time_out(walk, monkeypatch, choice, hold="00001"))
-    final = walk.snapshot()
+    at_timeout, final, completed = asyncio.run(_time_out(walk, monkeypatch, choice, hold="00001"))
     assert final[: len(at_timeout)] == at_timeout
     # the station in hand at most is read after the answer
     assert final[len(at_timeout) + 1 :] == []
