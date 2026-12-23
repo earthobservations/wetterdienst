@@ -28,6 +28,18 @@ Types of changes:
   light mode, a narrower text, larger introductions, and the current page as a filled row in the
   menu. "Copy page" is one menu that copies the page as Markdown, shows it or edits it on GitHub
   (GH-5029)
+- `[Docs]` The documentation has a header of its own (Guides, Data, API reference, Web app, search,
+  "Open the app"), a side menu of the part you are in, at most two levels deep, and the path above
+  each title, which the structured data of the Data pages now includes too. On a phone or tablet the
+  side menu opens from the header. A provider's pages are reached through its own menu. Addresses are
+  unchanged (GH-5029)
+
+### Fixed
+
+- `[Docs]` The side menu no longer cuts off deep pages (GH-5039)
+- `[Docs]` On a phone, "On this page" stands directly under the header, on the page's ground, and a
+  long name in code breaks at its signs, not inside a part of it (GH-5029)
+- `[Docs]` A link in a note or warning is readable in light mode (GH-5038)
 
 ## [0.66.0] - 2026-12-23
 

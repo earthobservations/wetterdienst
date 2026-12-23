@@ -367,6 +367,8 @@
   },
   "shell": {
     "skipToContent": "Naar de inhoud",
+    "openApp": "App openen",
+    "docsMenu": "Documentatiemenu",
     "mainNav": "Hoofdnavigatie",
     "tools": "Hulpmiddelen",
     "reference": "Naslag",

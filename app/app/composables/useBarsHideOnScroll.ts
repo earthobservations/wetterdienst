@@ -16,7 +16,7 @@ const LOW_WINDOW_QUERY = '(max-height: 30rem)'
  * menu or list of a trigger that says it is open. The bars stay where they are while one is, since a popover that hangs
  * under the top bar would be left in the air by it.
  */
-const OVERLAY_SELECTOR = '[role="dialog"][data-state="open"], [aria-haspopup][aria-expanded="true"], [role="combobox"][aria-expanded="true"]'
+const OVERLAY_SELECTOR = '[role="dialog"][data-state="open"], [aria-haspopup][aria-expanded="true"], [role="combobox"][aria-expanded="true"], .docs-menu[open]'
 
 /**
  * What a reader does to scroll: a finger on the page, the wheel, the keys, a press (a scroll bar). A page that has just

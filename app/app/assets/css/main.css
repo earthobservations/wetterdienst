@@ -1440,8 +1440,6 @@ html[data-docs]:not(.dark) {
 @media (max-width: 63.99rem) {
   .docs-head {
     padding-block-start: 1.25rem;
-    /* a link to the title lands below that table of contents, as one to a section's heading does */
-    scroll-margin-top: calc(48px + 45px + var(--ui-header-height));
   }
 }
 .docs-head h1 {
@@ -1600,19 +1598,209 @@ html[data-docs]:not(.dark) {
   font-size: 0.875em;
 }
 
-/* the menu: the current page is a filled row; the pages above it are not */
-.docs-sidebar button::before {
-  background-color: transparent;
+/* a link in a note or a warning is the page's text, underlined: the callout's own colour leaves 3.3:1 (GH-5038) */
+.docs-prose .docs-callout a {
+  color: var(--ui-text-highlighted);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
-.docs-sidebar button:hover::before {
+
+/* the side menu: links under headings, the current page a filled row, the current page's own pages indented beside a rule */
+.docs-menu-link {
+  display: block;
+  padding: 0.4375rem 0.625rem;
+  border-radius: 0.5rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.docs-menu-link:hover {
   background-color: color-mix(in oklab, var(--ui-bg-elevated) 60%, transparent);
+  color: var(--ui-text-highlighted);
 }
-.docs-sidebar a[aria-current="page"] {
+.docs-menu-link[aria-current="page"] {
+  background-color: var(--docs-pick);
   color: var(--ui-text-highlighted);
   font-weight: 600;
 }
-.docs-sidebar a[aria-current="page"]::before {
-  background-color: var(--docs-pick);
+.docs-menu-below {
+  margin-inline-start: 0.75rem;
+  padding-inline-start: 0.5rem;
+  border-inline-start: 1px solid var(--ui-border);
+}
+
+/* the path above the title */
+.docs-crumbs {
+  max-width: var(--measure);
+  padding-block-start: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--ui-text-muted);
+}
+.docs-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+}
+.docs-crumbs li + li::before {
+  content: '/' / '';
+  padding-inline: 0.5rem;
+}
+.docs-crumbs a {
+  display: inline-block;
+  /* a target of 24 px (WCAG 2.5.8) */
+  padding-block: 0.125rem;
+}
+.docs-crumbs a:hover {
+  color: var(--ui-text-highlighted);
+  text-decoration: underline;
+}
+@media (max-width: 63.99rem) {
+  .docs-crumbs {
+    padding-block-start: 1.25rem;
+  }
+  .docs-crumbs + * .docs-head {
+    padding-block-start: 0.25rem;
+  }
+}
+
+/* The documentation's own header (GH-5029, `DocsHeader.vue`): from 64 rem one row, below it the four parts in a row of their own */
+html[data-docs] {
+  /* where Nuxt UI's sticky parts (the side menu, the table of contents) stand */
+  --ui-header-height: var(--header-height);
+}
+@media (width < 64rem) {
+  html[data-docs] {
+    --header-bar: 6.25rem;
+  }
+}
+@media (width < 40rem) {
+  html[data-docs] {
+    --header-bar: calc(5.5rem + 1px);
+  }
+}
+@media (max-height: 30rem) {
+  html[data-docs] {
+    --ui-header-height: 0px;
+  }
+  /* the header scrolls away, and the panel of its menu still hangs under it */
+  .docs-header {
+    position: relative;
+  }
+}
+.docs-brand-name {
+  white-space: nowrap;
+}
+/* the name is not written where the three buttons of a narrow phone would not fit beside it; it is still the link's */
+@media (width < 22.5rem) {
+  .docs-brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.docs-tabs {
+  display: flex;
+  gap: 0.125rem;
+  /* as tall as its row; a row too narrow for the four (a large text size) scrolls */
+  height: 2.75rem;
+  overflow-x: auto;
+}
+/* in the header's one row the bar under a tab is on the header's lower edge */
+@media (width >= 64rem) {
+  .docs-tabs {
+    height: 100%;
+  }
+}
+.docs-tab {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 0.625rem;
+  white-space: nowrap;
+  color: var(--ui-text-muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.docs-tab:hover {
+  color: var(--ui-text-highlighted);
+}
+.docs-tab[aria-current] {
+  color: var(--ui-text-highlighted);
+  font-weight: 700;
+  box-shadow: inset 0 -2px var(--app-current);
+}
+.docs-tab:focus-visible {
+  outline-offset: -2px;
+}
+/* the four fit a phone of 320 px */
+@media (width < 22.5rem) {
+  .docs-tab {
+    padding-inline: 0.375rem;
+    font-size: 0.875rem;
+  }
+}
+.docs-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 9999px;
+  list-style: none;
+  cursor: pointer;
+}
+.docs-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.docs-menu[open] > summary {
+  background-color: var(--ui-bg-elevated);
+}
+/* the side menu below the header, over the page, down to the tab bar */
+.docs-menu-panel {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: calc(100dvh - var(--header-height) - var(--tabbar-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--ui-border);
+  background: var(--app-canvas);
+  padding: 1rem max(var(--frame-gutter), var(--safe-right)) 1.5rem max(var(--frame-gutter), var(--safe-left));
+}
+.docs-menu-panel .docs-menu-link {
+  padding-block: 0.625rem;
+}
+
+/* "On this page" below the width of the side menu: on the page's own ground, under the header wherever that is (`--bars-shown`) */
+@media (width < 64rem) {
+  .docs-toc {
+    top: calc(var(--ui-header-height) * var(--bars-shown, 1));
+    background: var(--app-canvas);
+    backdrop-filter: none;
+  }
+  /* a link to a heading lands below that bar; the header's room is the scroll padding's */
+  html[data-docs] .docs-prose :where(h2, h3, h4, h5, h6)[id],
+  html[data-docs] .docs-head {
+    scroll-margin-top: 3.5rem;
+  }
+}
+@media (width < 40rem) and (min-height: 30.01rem) {
+  :root[data-bars="hidden"] .docs-toc {
+    --bars-shown: 0;
+  }
+  .docs-toc {
+    transition: top 200ms ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .docs-toc {
+    transition: none;
+  }
+}
+/* a long word of code breaks at its signs on a narrow phone, not inside a part of it */
+@media (width < 22.5rem) {
+  .docs-prose .docs-join-long::after {
+    content: none;
+  }
 }
 /* the dark theme's colours of code are for the screen: a page is printed light (GH-3558) */
 @media print {

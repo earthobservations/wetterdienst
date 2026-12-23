@@ -367,6 +367,8 @@
   },
   "shell": {
     "skipToContent": "Přejít na obsah",
+    "openApp": "Otevřít aplikaci",
+    "docsMenu": "Nabídka dokumentace",
     "mainNav": "Hlavní navigace",
     "tools": "Nástroje",
     "reference": "Příručka",

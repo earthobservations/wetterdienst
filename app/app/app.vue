@@ -100,6 +100,8 @@ watch(() => route.path, (path) => {
 // framed by another origin anywhere but the widget: nothing is drawn (app/utils/frame-guard.ts)
 const blank = useFrameBlank()
 const isWidget = computed(() => isWidgetPath(route.path))
+// the documentation has a header of its own (GH-5029)
+const isDocs = computed(() => /^\/docs(?:\/|$)/.test(route.path))
 </script>
 
 <template>
@@ -112,7 +114,8 @@ const isWidget = computed(() => isWidgetPath(route.path))
     <template v-if="!isWidget">
       <!-- past the header and the tab bar, to the page (WCAG 2.4.1) -->
       <a href="#content" class="skip-link">{{ t('shell.skipToContent') }}</a>
-      <AppHeader />
+      <DocsHeader v-if="isDocs" />
+      <AppHeader v-else />
       <AppTabBar />
       <!-- the target of the skip link takes the focus, so the next Tab is the page's first control -->
       <main id="content" class="app-main" tabindex="-1">

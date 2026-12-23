@@ -367,6 +367,8 @@
   },
   "shell": {
     "skipToContent": "Skip to content",
+    "openApp": "Open the app",
+    "docsMenu": "Documentation menu",
     "mainNav": "Main",
     "tools": "Tools",
     "reference": "Reference",
