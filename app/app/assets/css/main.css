@@ -1813,11 +1813,7 @@ html[data-dialog-viewport] .app-vv-dialog {
   padding-block: 0.75rem;
   padding-inline-start: 0;
   border-top: 1px solid var(--ui-border);
-}
-.docs-prose .docs-parameters > ul > li > p {
-  margin-block: 0.25rem 0;
-}
-/* what is folded away on such a page */
+}/* what is folded away on such a page */
 .docs-prose details {
   margin-block: 1rem;
 }

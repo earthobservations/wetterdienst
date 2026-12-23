@@ -442,7 +442,7 @@ To see those rows and their flags, add `drop_nulls=false` (or `shape=wide`).
   `plausibility_limits=soft`.
 - A name that is no parameter is refused with a 400. A low bound above the high one, two `null`, a bound that is no
   finite number and text that is no JSON object are a 422.
-- Your entries are added to the server's `WD_TS_LIMITS`, and yours win. `/api/settings` reports the server's under `values`.
+- Your entries are added to the server's `WD_TS_LIMITS`, and yours win where both give the same key. `/api/settings` reports the server's under `values`.
 - On a forecast network (`kind` `forecast`: `dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) every
   check but `floor` and `limits` only flags, whatever its mode.
 - A server can set each mode with `WD_TS_PLAUSIBILITY__RANGE` and so on. A check you do not name keeps the server's.
@@ -465,7 +465,7 @@ JSON has these parts:
 - The entries are grouped by station, then resolution, dataset and parameter, each group in time order, unless
   `filter`, `sort` or `first` chose the rows.
 - With `shape=wide` an entry is one time of one station and resolution, with one key per parameter and its
-  `_quality_flags`. If you ask for several datasets, each key starts with the dataset name
+  `_quality_flags`. If you ask for several datasets of different names, each key starts with the dataset name
   (`climate_summary_wind_gust_max`).
 - `format=geojson` is a [FeatureCollection](../restapi.md#what-every-endpoint-shares), with the values under each
   feature.
@@ -507,13 +507,16 @@ A request has 60 seconds on the hosted server. One that runs out of time after s
 may take longer: the 60 seconds hold between two pieces of it. If it runs out, `ndjson` ends with an `error` line and
 `csv` is cut off.
 
+With `sort` or `first` the whole answer is read before anything is sent, so a stream then has the row limit and the
+60 seconds of one body.
+
 ## What can go wrong
 
 An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |
-| 400 | `request-refused` | a weather parameter or dataset the network does not have, a window that ends before it starts, an unknown region |
+| 400 | `request-refused` | a weather parameter or dataset the network does not have, a window that cannot be read or ends before it starts, an unknown region or unit |
 | 400 | `limit-exceeded` | too many stations or rows |
 | 400 | `image-too-large` | a chart longer than 8192 px on a side |
 | 403 | `charts-disabled` | a chart format on a server that draws none |
