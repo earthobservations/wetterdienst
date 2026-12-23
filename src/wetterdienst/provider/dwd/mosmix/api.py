@@ -39,9 +39,12 @@ from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.network import list_remote_files_fsspec
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Iterator
 
+    from wetterdienst.model.group_statistics import StatisticsRun
     from wetterdienst.model.metadata import ParameterModel
+    from wetterdienst.model.result import ValuesResult
+    from wetterdienst.model.row_selection import RowSelection
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -112,6 +115,11 @@ _LATEST_FILE = re.compile(r"LATEST.*" + _FORECAST_FILE, re.IGNORECASE)
 _ALIAS_FILE = re.compile(r"(?:LATEST|aktuell).*" + _FORECAST_FILE, re.IGNORECASE)
 
 
+# the stations a ranked request reads a file for at first (`KMLReader(hold_first=...)`), or four times the `rank` where
+# that is more: the walk of the nearest stations goes this far only where it passes over most of those it meets
+_HELD_AT_FIRST = 100
+
+
 def _run_stamp_of(url: str) -> str | None:
     """Read the run a single URL is named for, or None -- `_run_stamp`'s rule, one name at a time."""
     match = re.search(rf"(?i)_(\d{{10}})(?:_[^.]*)?{_FORECAST_FILE}", url.rsplit("/", 1)[-1])
@@ -173,15 +181,45 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         from typing import cast  # noqa: PLC0415
 
         super().__post_init__()
+        rank = self._sr._rank  # noqa: SLF001
+        datasets = self._sr.request._requested_datasets  # noqa: SLF001
+        # a single station's file of MOSMIX-L holds that station alone, so there is nothing to leave out of it
+        holds_every_station = cast("DwdMosmixRequest", self._sr.request).station_group == (
+            DwdMosmixStationGroup.ALL_STATIONS
+        ) or any(name != DwdMosmixMetadata.hourly.large.name for _, name in datasets)
         # one parsed file per dataset of the request, so that small + large (+ snow) parse each file once and not
         # the other dataset's again at every station (GH-4093)
         self.kml = KMLReader(
-            station_ids=self._sr.station_id.to_list(),
+            # in the order the walk meets them, each once: the stations have a row per dataset
+            station_ids=self._sr.station_id.unique(maintain_order=True).to_list(),
             settings=cast("Settings", self._sr.request.settings),
-            keep_parsed=len(self._sr.request._requested_datasets),  # noqa: SLF001
+            keep_parsed=len(datasets),
+            hold_first=None if rank is None or not holds_every_station else max(4 * rank, _HELD_AT_FIRST),
         )
+        # the run of each file that holds every station, as looked up for the walk in hand (`_run_of_all_stations`)
+        self._runs: dict[tuple[str, dt.datetime | DwdForecastDate], str] = {}
         # the file each dataset was read from for the station in hand (`_collect_station_data` starts it afresh)
         self._file_urls: dict[str, str] = {}
+
+    def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
+        """Walk the stations, looking up each run anew: a later walk of these values may find a newer one."""
+        self._runs.clear()
+        yield from super()._walk(selection, statistics)
+
+    def _run_of_all_stations(self, url: str, date: dt.datetime | DwdForecastDate, *, seasonal: bool = False) -> str:
+        """Look up the run of a file that holds every station, once per walk (GH-5020).
+
+        Looked up at each station, a run that is published during the walk would give the stations after it another
+        run than those before it. A failed lookup is not kept: it raises.
+        """
+        from typing import cast  # noqa: PLC0415
+
+        key = (url, date)
+        if key not in self._runs:
+            # `one_station_only=False` raises rather than answering `None`
+            file_url = self.get_url_for_date(url, date, one_station_only=False, seasonal=seasonal)
+            self._runs[key] = cast("str", file_url)
+        return self._runs[key]
 
     def _collect_station_data(self, station_id: str, available_datasets: list[DatasetModel]) -> pl.DataFrame:
         """Collect the station's data, forgetting the files of the station before it.
@@ -294,13 +332,10 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
 
     def read_mosmix_small(self, station_id: str, date: DwdForecastDate | dt.datetime) -> pl.DataFrame:
         """Read single MOSMIX-S file for all stations or multiple files for single stations."""
-        from typing import cast  # noqa: PLC0415
-
         url = urljoin("https://opendata.dwd.de", DWD_MOSMIX_S_PATH)
         # MOSMIX-S publishes every station in one file, so an empty listing is never one station's
-        # -- and `one_station_only=False` raises rather than answering `None`, which is why there
-        # is no empty-frame branch here where `read_mosmix_large` has one
-        file_url = cast("str", self.get_url_for_date(url, date, one_station_only=False))
+        # and there is no empty-frame branch here where `read_mosmix_large` has one
+        file_url = self._run_of_all_stations(url, date)
         self._read_run(file_url, DwdMosmixMetadata.hourly.small)
         return self.kml.get_station_forecast(station_id)
 
@@ -317,7 +352,10 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
             url = urljoin("https://opendata.dwd.de", DWD_MOSMIX_L_PATH)
         else:
             url = urljoin("https://opendata.dwd.de", DWD_MOSMIX_L_SINGLE_PATH).format(station_id=station_id)
-        file_url = self.get_url_for_date(url, date, one_station_only=not all_stations)
+        if all_stations:
+            file_url = self._run_of_all_stations(url, date)
+        else:
+            file_url = self.get_url_for_date(url, date, one_station_only=True)
         if not file_url:
             return pl.DataFrame()
         self._read_run(file_url, DwdMosmixMetadata.hourly.large)
@@ -329,10 +367,8 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         The product is published in the cadence and the KML layout of MOSMIX-S, an hour's run of 15 stations being
         10 KB. DWD publishes it from November to April only, and the directory is empty in the other months.
         """
-        from typing import cast  # noqa: PLC0415
-
         url = urljoin("https://opendata.dwd.de", DWD_MOSMIX_SNOW_PATH)
-        file_url = cast("str", self.get_url_for_date(url, date, one_station_only=False, seasonal=True))
+        file_url = self._run_of_all_stations(url, date, seasonal=True)
         self._read_run(file_url, DwdMosmixMetadata.hourly.snow)
         return self.kml.get_station_forecast(station_id)
 
