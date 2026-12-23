@@ -93,6 +93,11 @@ for (const [device, viewport] of Object.entries(sizes)) {
           await expect(hint(page)).toBeFocused()
           await expect(page.getByTestId('tour-ring')).toBeVisible()
           await MARKED[tool]![at + 1]?.(page)
+          // what a phone alone is told: where the panel is, and that a table goes sideways
+          if (tool === 'map' && at === 1)
+            await expect(hint(page)).toContainText(device === 'phone' ? en.tour.map.station.textPhone : en.tour.map.station.text)
+          if (tool === 'history' && at > 1)
+            await expect(hint(page).getByText(en.tour.history[key].swipe)).toHaveCount(device === 'phone' ? 1 : 0)
           await next(page).click()
         }
         await expect(hint(page)).toHaveCount(0)

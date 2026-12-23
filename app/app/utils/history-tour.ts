@@ -31,6 +31,7 @@ export interface HistoryTourTool {
 export function historyTourSteps(
   t: (key: string, values?: Record<string, unknown>) => string,
   tool: () => HistoryTourTool | null | undefined,
+  phone: () => boolean,
 ): TourStep[] {
   const status = () => tool()?.tourStatus
   const placeFailure = () => status()?.placeFailed ? t('stationSelection.loadFailed') : null
@@ -62,7 +63,8 @@ export function historyTourSteps(
     target: `[data-tour="history-${section}"]`,
     interactive: true,
     title: () => t(`tour.history.${key}.title`),
-    text: () => t(`tour.history.${key}.text`, { section: t(title) }),
+    // a phone shows a part of the table's columns: the hint says how to reach the others
+    text: () => [t(`tour.history.${key}.text`, { section: t(title) }), ...(phone() ? [t(`tour.history.${key}.swipe`)] : [])].join(' '),
     prepare: show(section),
     ready: () => !!status()?.answered && status()!.sections.includes(section),
     failure: failureOf(section),

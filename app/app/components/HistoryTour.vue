@@ -8,7 +8,8 @@ import { HISTORY_TOUR_EXAMPLE, historyTourSteps } from '~/utils/history-tour'
 const emit = defineEmits<{ end: [] }>()
 
 const { t } = useI18n()
-const steps = (tool: () => HistoryTourTool | null) => historyTourSteps(t, tool)
+const phone = usePhone()
+const steps = (tool: () => HistoryTourTool | null) => historyTourSteps(t, tool, () => phone.value)
 </script>
 
 <template>

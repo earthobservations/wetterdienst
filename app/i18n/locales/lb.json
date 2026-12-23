@@ -2196,7 +2196,8 @@
       },
       "station": {
         "title": "Wiel eng Statioun",
-        "text": "Klick op e Punkt oder sich eng Statioun nom Numm. Hei ass Hamburg-Fuhlsbüttel gewielt, an de Panneau weist hiren Numm an hir Nummer."
+        "text": "Klick op e Punkt oder sich eng Statioun nom Numm. Hei ass Hamburg-Fuhlsbüttel gewielt, an de Panneau weist hiren Numm an hir Nummer.",
+        "textPhone": "Klick op e Punkt oder sich eng Statioun nom Numm. Hei ass Hamburg-Fuhlsbüttel gewielt, an de Panneau drënner weist hiren Numm an hir Nummer."
       },
       "values": {
         "title": "Weider bei Wäerter an Historique",
@@ -2218,15 +2219,18 @@
       },
       "moves": {
         "title": "Wou se stoung",
-        "text": "„{section}“ gëtt d'Positioun vun der Statioun a vu wéini bis wéini se gegollt huet. Hei huet sech déi notéiert Positioun zënter 1934 méi wéi eemol geännert."
+        "text": "„{section}“ gëtt d'Positioun vun der Statioun a vu wéini bis wéini se gegollt huet. Hei huet sech déi notéiert Positioun zënter 1934 méi wéi eemol geännert.",
+        "swipe": "Wësch d'Tabell op d'Säit, fir de Rescht ze gesinn."
       },
       "instruments": {
         "title": "Gewiesselt Instrumenter",
-        "text": "„{section}“ weist all Instrument mat Héicht, Method an Zäitraum. Wann deng Zuele sprangen an d'Wieder dat net erkläert, kuck hei no."
+        "text": "„{section}“ weist all Instrument mat Héicht, Method an Zäitraum. Wann deng Zuele sprangen an d'Wieder dat net erkläert, kuck hei no.",
+        "swipe": "Wësch d'Tabell op d'Säit, fir Héicht a Method ze gesinn."
       },
       "gaps": {
         "title": "Fann d'Lächer",
-        "text": "„{section}“ zielt d'Deeg ouni Wäert, zesummen a Lach fir Lach. D'Ofkierzunge si vum DWD: TMK ass d'Mëtteltemperatur vun engem Dag."
+        "text": "„{section}“ zielt d'Deeg ouni Wäert, zesummen a Lach fir Lach. D'Ofkierzunge si vum DWD: TMK ass d'Mëtteltemperatur vun engem Dag.",
+        "swipe": "Wësch d'Tabell op d'Säit, fir d'Zuel ze gesinn."
       }
     },
     "kostra": {

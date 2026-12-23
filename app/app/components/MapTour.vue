@@ -8,7 +8,8 @@ import { MAP_TOUR_EXAMPLE, mapTourSteps } from '~/utils/map-tour'
 const emit = defineEmits<{ end: [] }>()
 
 const { t } = useI18n()
-const steps = (tool: () => MapTourTool | null) => mapTourSteps(t, tool)
+const phone = usePhone()
+const steps = (tool: () => MapTourTool | null) => mapTourSteps(t, tool, () => phone.value)
 </script>
 
 <template>

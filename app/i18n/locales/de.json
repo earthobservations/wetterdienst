@@ -2196,7 +2196,8 @@
       },
       "station": {
         "title": "Wähle eine Station",
-        "text": "Klicke auf einen Punkt oder suche eine Station nach Namen. Hier ist Hamburg-Fuhlsbüttel gewählt, mit Name und Nummer im Seitenfeld."
+        "text": "Klicke auf einen Punkt oder suche eine Station nach Namen. Hier ist Hamburg-Fuhlsbüttel gewählt, mit Name und Nummer im Seitenfeld.",
+        "textPhone": "Klicke auf einen Punkt oder suche eine Station nach Namen. Hier ist Hamburg-Fuhlsbüttel gewählt, mit Name und Nummer im Feld darunter."
       },
       "values": {
         "title": "Weiter zu Werten und Historie",
@@ -2218,15 +2219,18 @@
       },
       "moves": {
         "title": "Wo die Station stand",
-        "text": "„{section}“ nennt die Position der Station und von wann bis wann sie galt. Hier hat sich die verzeichnete Position seit 1934 mehr als einmal geändert."
+        "text": "„{section}“ nennt die Position der Station und von wann bis wann sie galt. Hier hat sich die verzeichnete Position seit 1934 mehr als einmal geändert.",
+        "swipe": "Wische die Tabelle zur Seite, um den Rest zu sehen."
       },
       "instruments": {
         "title": "Gewechselte Geräte",
-        "text": "„{section}“ listet jedes Gerät mit Höhe, Messverfahren und Zeitraum. Wenn deine Zahlen springen und das Wetter es nicht erklärt, schau hier nach."
+        "text": "„{section}“ listet jedes Gerät mit Höhe, Messverfahren und Zeitraum. Wenn deine Zahlen springen und das Wetter es nicht erklärt, schau hier nach.",
+        "swipe": "Wische die Tabelle zur Seite, um Höhe und Methode zu sehen."
       },
       "gaps": {
         "title": "Finde die Lücken",
-        "text": "„{section}“ zählt die Tage ohne Wert, insgesamt und Lücke für Lücke. Die Kürzel sind die des DWD: TMK ist die Mitteltemperatur eines Tages."
+        "text": "„{section}“ zählt die Tage ohne Wert, insgesamt und Lücke für Lücke. Die Kürzel sind die des DWD: TMK ist die Mitteltemperatur eines Tages.",
+        "swipe": "Wische die Tabelle zur Seite, um die Anzahl zu sehen."
       }
     },
     "kostra": {

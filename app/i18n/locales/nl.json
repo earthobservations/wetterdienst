@@ -2196,7 +2196,8 @@
       },
       "station": {
         "title": "Kies een station",
-        "text": "Klik op een stip of zoek een station op naam. Hier is Hamburg-Fuhlsbüttel gekozen, en het paneel toont de naam en het nummer."
+        "text": "Klik op een stip of zoek een station op naam. Hier is Hamburg-Fuhlsbüttel gekozen, en het paneel toont de naam en het nummer.",
+        "textPhone": "Klik op een stip of zoek een station op naam. Hier is Hamburg-Fuhlsbüttel gekozen, en het paneel eronder toont de naam en het nummer."
       },
       "values": {
         "title": "Door naar waarden en geschiedenis",
@@ -2218,15 +2219,18 @@
       },
       "moves": {
         "title": "Waar het stond",
-        "text": "“{section}” geeft de positie van het station en van wanneer tot wanneer die gold. Hier is de genoteerde positie sinds 1934 meer dan eens veranderd."
+        "text": "“{section}” geeft de positie van het station en van wanneer tot wanneer die gold. Hier is de genoteerde positie sinds 1934 meer dan eens veranderd.",
+        "swipe": "Veeg de tabel opzij om de rest te zien."
       },
       "instruments": {
         "title": "Vervangen instrumenten",
-        "text": "“{section}” toont elk instrument met hoogte, methode en periode. Als je getallen verspringen en het weer dat niet verklaart, kijk dan hier."
+        "text": "“{section}” toont elk instrument met hoogte, methode en periode. Als je getallen verspringen en het weer dat niet verklaart, kijk dan hier.",
+        "swipe": "Veeg de tabel opzij om hoogte en methode te zien."
       },
       "gaps": {
         "title": "Vind de gaten",
-        "text": "“{section}” telt de dagen zonder waarde, in totaal en gat voor gat. De codes zijn van de DWD: TMK is de gemiddelde temperatuur van een dag."
+        "text": "“{section}” telt de dagen zonder waarde, in totaal en gat voor gat. De codes zijn van de DWD: TMK is de gemiddelde temperatuur van een dag.",
+        "swipe": "Veeg de tabel opzij om het aantal ontbrekende te zien."
       }
     },
     "kostra": {

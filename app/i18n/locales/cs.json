@@ -2196,7 +2196,8 @@
       },
       "station": {
         "title": "Vyber stanici",
-        "text": "Klikni na bod, nebo vyhledej stanici podle názvu. Tady je vybraná Hamburg-Fuhlsbüttel a panel ukazuje její název a číslo."
+        "text": "Klikni na bod, nebo vyhledej stanici podle názvu. Tady je vybraná Hamburg-Fuhlsbüttel a panel ukazuje její název a číslo.",
+        "textPhone": "Klikni na bod, nebo vyhledej stanici podle názvu. Tady je vybraná Hamburg-Fuhlsbüttel a panel pod mapou ukazuje její název a číslo."
       },
       "values": {
         "title": "Dál k hodnotám a historii",
@@ -2218,15 +2219,18 @@
       },
       "moves": {
         "title": "Kde stanice stála",
-        "text": "„{section}“ udává polohu stanice a od kdy do kdy platila. Tady se zaznamenaná poloha od roku 1934 změnila víc než jednou."
+        "text": "„{section}“ udává polohu stanice a od kdy do kdy platila. Tady se zaznamenaná poloha od roku 1934 změnila víc než jednou.",
+        "swipe": "Posuň tabulku do strany, ať uvidíš zbytek."
       },
       "instruments": {
         "title": "Vyměněné přístroje",
-        "text": "„{section}“ vypisuje každý přístroj s výškou, metodou a obdobím. Když tvá čísla skočí a počasí to nevysvětlí, podívej se sem."
+        "text": "„{section}“ vypisuje každý přístroj s výškou, metodou a obdobím. Když tvá čísla skočí a počasí to nevysvětlí, podívej se sem.",
+        "swipe": "Posuň tabulku do strany, ať uvidíš výšku a metodu."
       },
       "gaps": {
         "title": "Najdi mezery",
-        "text": "„{section}“ počítá dny bez hodnoty, celkem i po jednotlivých mezerách. Zkratky jsou od DWD: TMK je průměrná teplota dne."
+        "text": "„{section}“ počítá dny bez hodnoty, celkem i po jednotlivých mezerách. Zkratky jsou od DWD: TMK je průměrná teplota dne.",
+        "swipe": "Posuň tabulku do strany, ať uvidíš počet chybějících."
       }
     },
     "kostra": {

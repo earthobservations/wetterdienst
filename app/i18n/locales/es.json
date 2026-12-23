@@ -2196,7 +2196,8 @@
       },
       "station": {
         "title": "Elige una estación",
-        "text": "Haz clic en un punto o busca una estación por su nombre. Aquí está elegida Hamburg-Fuhlsbüttel, y el panel muestra su nombre y su número."
+        "text": "Haz clic en un punto o busca una estación por su nombre. Aquí está elegida Hamburg-Fuhlsbüttel, y el panel muestra su nombre y su número.",
+        "textPhone": "Haz clic en un punto o busca una estación por su nombre. Aquí está elegida Hamburg-Fuhlsbüttel, y el panel de abajo muestra su nombre y su número."
       },
       "values": {
         "title": "Sigue a los valores y al historial",
@@ -2218,15 +2219,18 @@
       },
       "moves": {
         "title": "Dónde estuvo",
-        "text": "«{section}» da la posición de la estación y desde cuándo hasta cuándo valió. Aquí la posición registrada ha cambiado más de una vez desde 1934."
+        "text": "«{section}» da la posición de la estación y desde cuándo hasta cuándo valió. Aquí la posición registrada ha cambiado más de una vez desde 1934.",
+        "swipe": "Desliza la tabla hacia un lado para ver el resto."
       },
       "instruments": {
         "title": "Instrumentos cambiados",
-        "text": "«{section}» lista cada instrumento con su altura, método y fechas. Si tus cifras dan un salto y el tiempo no lo explica, mira aquí."
+        "text": "«{section}» lista cada instrumento con su altura, método y fechas. Si tus cifras dan un salto y el tiempo no lo explica, mira aquí.",
+        "swipe": "Desliza la tabla hacia un lado para ver la altura y el método."
       },
       "gaps": {
         "title": "Encuentra los huecos",
-        "text": "«{section}» cuenta los días sin valor, en total y hueco por hueco. Las siglas son del DWD: TMK es la temperatura media de un día."
+        "text": "«{section}» cuenta los días sin valor, en total y hueco por hueco. Las siglas son del DWD: TMK es la temperatura media de un día.",
+        "swipe": "Desliza la tabla hacia un lado para ver el número de valores faltantes."
       }
     },
     "kostra": {

@@ -2196,7 +2196,8 @@
       },
       "station": {
         "title": "Choisis une station",
-        "text": "Clique sur un point ou cherche une station par son nom. Ici, Hamburg-Fuhlsbüttel est choisie, et le panneau montre son nom et son numéro."
+        "text": "Clique sur un point ou cherche une station par son nom. Ici, Hamburg-Fuhlsbüttel est choisie, et le panneau montre son nom et son numéro.",
+        "textPhone": "Clique sur un point ou cherche une station par son nom. Ici, Hamburg-Fuhlsbüttel est choisie, et le panneau en dessous montre son nom et son numéro."
       },
       "values": {
         "title": "Passe aux valeurs et à l'historique",
@@ -2218,15 +2219,18 @@
       },
       "moves": {
         "title": "Où elle se trouvait",
-        "text": "« {section} » donne la position de la station et de quand à quand elle a valu. Ici, la position enregistrée a changé plus d'une fois depuis 1934."
+        "text": "« {section} » donne la position de la station et de quand à quand elle a valu. Ici, la position enregistrée a changé plus d'une fois depuis 1934.",
+        "swipe": "Fais glisser le tableau sur le côté pour voir le reste."
       },
       "instruments": {
         "title": "Instruments changés",
-        "text": "« {section} » liste chaque instrument avec sa hauteur, sa méthode et ses dates. Si tes chiffres font un saut que le temps n'explique pas, regarde ici."
+        "text": "« {section} » liste chaque instrument avec sa hauteur, sa méthode et ses dates. Si tes chiffres font un saut que le temps n'explique pas, regarde ici.",
+        "swipe": "Fais glisser le tableau sur le côté pour voir la hauteur et la méthode."
       },
       "gaps": {
         "title": "Trouve les trous",
-        "text": "« {section} » compte les jours sans valeur, au total et trou par trou. Les codes sont ceux du DWD : TMK est la température moyenne d'un jour."
+        "text": "« {section} » compte les jours sans valeur, au total et trou par trou. Les codes sont ceux du DWD : TMK est la température moyenne d'un jour.",
+        "swipe": "Fais glisser le tableau sur le côté pour voir le nombre de valeurs manquantes."
       }
     },
     "kostra": {

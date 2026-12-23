@@ -2196,7 +2196,8 @@
       },
       "station": {
         "title": "Pick a station",
-        "text": "Click a dot, or search a station by name. Here Hamburg-Fuhlsbüttel is picked, and the panel shows its name and number."
+        "text": "Click a dot, or search a station by name. Here Hamburg-Fuhlsbüttel is picked, and the panel shows its name and number.",
+        "textPhone": "Click a dot, or search a station by name. Here Hamburg-Fuhlsbüttel is picked, and the panel below shows its name and number."
       },
       "values": {
         "title": "Go on to values and history",
@@ -2218,15 +2219,18 @@
       },
       "moves": {
         "title": "Where it stood",
-        "text": "“{section}” gives the station's position with the dates it held. Here the recorded position has changed more than once since 1934."
+        "text": "“{section}” gives the station's position with the dates it held. Here the recorded position has changed more than once since 1934.",
+        "swipe": "Swipe the table sideways to see the rest."
       },
       "instruments": {
         "title": "Changed instruments",
-        "text": "“{section}” lists each instrument with its height, method and dates. If your numbers jump and the weather does not explain it, look here."
+        "text": "“{section}” lists each instrument with its height, method and dates. If your numbers jump and the weather does not explain it, look here.",
+        "swipe": "Swipe the table sideways to see the height and method."
       },
       "gaps": {
         "title": "Find the gaps",
-        "text": "“{section}” counts the days without a value, in total and gap by gap. The codes are DWD's: TMK is the mean temperature of a day."
+        "text": "“{section}” counts the days without a value, in total and gap by gap. The codes are DWD's: TMK is the mean temperature of a day.",
+        "swipe": "Swipe the table sideways to see the missing count."
       }
     },
     "kostra": {

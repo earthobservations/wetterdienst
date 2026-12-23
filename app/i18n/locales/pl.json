@@ -2196,7 +2196,8 @@
       },
       "station": {
         "title": "Wybierz stację",
-        "text": "Kliknij punkt albo wyszukaj stację po nazwie. Tutaj wybrana jest Hamburg-Fuhlsbüttel, a panel pokazuje jej nazwę i numer."
+        "text": "Kliknij punkt albo wyszukaj stację po nazwie. Tutaj wybrana jest Hamburg-Fuhlsbüttel, a panel pokazuje jej nazwę i numer.",
+        "textPhone": "Kliknij punkt albo wyszukaj stację po nazwie. Tutaj wybrana jest Hamburg-Fuhlsbüttel, a panel pod mapą pokazuje jej nazwę i numer."
       },
       "values": {
         "title": "Dalej do wartości i historii",
@@ -2218,15 +2219,18 @@
       },
       "moves": {
         "title": "Gdzie stała",
-        "text": "„{section}” podaje położenie stacji oraz od kiedy do kiedy obowiązywało. Tutaj zapisane położenie zmieniło się od 1934 roku więcej niż raz."
+        "text": "„{section}” podaje położenie stacji oraz od kiedy do kiedy obowiązywało. Tutaj zapisane położenie zmieniło się od 1934 roku więcej niż raz.",
+        "swipe": "Przesuń tabelę w bok, aby zobaczyć resztę."
       },
       "instruments": {
         "title": "Wymienione przyrządy",
-        "text": "„{section}” wymienia każdy przyrząd z wysokością, metodą i okresem. Jeśli twoje liczby skaczą, a pogoda tego nie tłumaczy, zajrzyj tutaj."
+        "text": "„{section}” wymienia każdy przyrząd z wysokością, metodą i okresem. Jeśli twoje liczby skaczą, a pogoda tego nie tłumaczy, zajrzyj tutaj.",
+        "swipe": "Przesuń tabelę w bok, aby zobaczyć wysokość i metodę."
       },
       "gaps": {
         "title": "Znajdź luki",
-        "text": "„{section}” liczy dni bez wartości, łącznie i luka po luce. Skróty pochodzą z DWD: TMK to średnia temperatura dnia."
+        "text": "„{section}” liczy dni bez wartości, łącznie i luka po luce. Skróty pochodzą z DWD: TMK to średnia temperatura dnia.",
+        "swipe": "Przesuń tabelę w bok, aby zobaczyć liczbę braków."
       }
     },
     "kostra": {

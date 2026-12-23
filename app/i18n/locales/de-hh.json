@@ -2196,7 +2196,8 @@
       },
       "station": {
         "title": "Wähl en Station",
-        "text": "Klick op en Punkt oder söök en Station na'n Naam. Hier is Hamburg-Fuhlsbüttel utwählt, mit Naam un Nummer in't Sietenfeld."
+        "text": "Klick op en Punkt oder söök en Station na'n Naam. Hier is Hamburg-Fuhlsbüttel utwählt, mit Naam un Nummer in't Sietenfeld.",
+        "textPhone": "Klick op en Punkt oder söök en Station na'n Naam. Hier is Hamburg-Fuhlsbüttel utwählt, mit Naam un Nummer in't Feld dorünner."
       },
       "values": {
         "title": "Wieder to Weerten un Chronik",
@@ -2218,15 +2219,18 @@
       },
       "moves": {
         "title": "Wo de Station stunn",
-        "text": "„{section}“ nöömt de Steed vun de Station un vun wann bet wann se gull. Hier hett sik de indragen Steed siet 1934 mehr as eenmal ännert."
+        "text": "„{section}“ nöömt de Steed vun de Station un vun wann bet wann se gull. Hier hett sik de indragen Steed siet 1934 mehr as eenmal ännert.",
+        "swipe": "Wisch de Tabell to Siet, dat du den Rest sühst."
       },
       "instruments": {
         "title": "Wesselt Reedschapen",
-        "text": "„{section}“ wiest elk Reedschap mit Hööchd, Meetwies un Tietruum. Wenn dien Tallen springt un dat Weder dat nich verkloort, kiek hier na."
+        "text": "„{section}“ wiest elk Reedschap mit Hööchd, Meetwies un Tietruum. Wenn dien Tallen springt un dat Weder dat nich verkloort, kiek hier na.",
+        "swipe": "Wisch de Tabell to Siet, dat du Hööchde un Metood sühst."
       },
       "gaps": {
         "title": "Finn de Lücken",
-        "text": "„{section}“ tellt de Daag ahn Weert, tohoop un Lück för Lück. De Korten sünd de vun'n DWD: TMK is de Middeltemperatur vun een Dag."
+        "text": "„{section}“ tellt de Daag ahn Weert, tohoop un Lück för Lück. De Korten sünd de vun'n DWD: TMK is de Middeltemperatur vun een Dag.",
+        "swipe": "Wisch de Tabell to Siet, dat du de Tahl sühst."
       }
     },
     "kostra": {

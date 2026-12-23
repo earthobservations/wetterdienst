@@ -65,7 +65,7 @@ describe('the Map\'s tour', () => {
   function tool(status: Partial<MapTourTool['tourStatus']> = {}) {
     return { tourStatus: { listReady: true, listFailed: false, picked: true, measuredReady: true, measuredFailed: false, warningsReady: true, warningsFailed: false, ...status }, showWarnings: vi.fn() }
   }
-  const steps = (of: MapTourTool) => mapTourSteps(t, () => of)
+  const steps = (of: MapTourTool, phone = false) => mapTourSteps(t, () => of, () => phone)
 
   it('turns the warnings on at the last step alone', () => {
     const map = tool()
@@ -73,6 +73,11 @@ describe('the Map\'s tour', () => {
     expect(all).toHaveLength(4)
     all.forEach((step: TourStep) => step.prepare!())
     expect(map.showWarnings.mock.calls).toEqual([[false], [false], [false], [true]])
+  })
+
+  it('says of a phone that the panel is below the map', () => {
+    expect(steps(tool())[1]!.text()).toBe('tour.map.station.text')
+    expect(steps(tool(), true)[1]!.text()).toBe('tour.map.station.textPhone')
   })
 
   it('says what failed: the stations, the warnings', () => {
@@ -87,7 +92,7 @@ describe('the History\'s tour', () => {
     const sections: HistoryTourSection[] = ['geography', 'device', 'missing_data']
     return { tourStatus: { placeReady: true, placeFailed: false, answered: false, pending: false, sections, fetchFailure: null, ...status }, fetchHistory: vi.fn(), refetchHistory: vi.fn(), openSection: vi.fn() }
   }
-  const steps = (of: HistoryTourTool) => historyTourSteps(t, () => of)
+  const steps = (of: HistoryTourTool, phone = false) => historyTourSteps(t, () => of, () => phone)
 
   it('asks for the history once it is needed, and opens each step\'s section once', () => {
     const needed = tool()
@@ -100,6 +105,13 @@ describe('the History\'s tour', () => {
     all[3]!.prepare!()
     all[4]!.prepare!()
     expect(answered.openSection.mock.calls).toEqual([['geography'], ['device'], ['missing_data']])
+  })
+
+  it('says on a phone alone how to reach the columns out of sight', () => {
+    const wide = steps(tool()).slice(2).map(step => step.text())
+    expect(wide).toEqual(['tour.history.moves.text', 'tour.history.instruments.text', 'tour.history.gaps.text'])
+    const narrow = steps(tool(), true).slice(2).map(step => step.text())
+    expect(narrow).toEqual(['moves', 'instruments', 'gaps'].map(key => `tour.history.${key}.text tour.history.${key}.swipe`))
   })
 
   it('does not speak of a section an answer does not have', () => {
