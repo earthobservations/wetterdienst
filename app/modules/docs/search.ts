@@ -30,6 +30,9 @@ const BLOCKS = /^(?:p|li|td|th|tr|pre|div|blockquote|h[1-6]|ul|ol|table)$/
 function textOf(node: Node): string {
   if (node.type === 'text')
     return node.value ?? ''
+  // the parser makes one break of the two paragraphs of a list item
+  if (node.type === 'element' && node.tag === 'br')
+    return ' '
   const text = (node.children ?? []).map(textOf).join('')
   // a block is a word apart from the next one (a cell of a table, a list item, a paragraph); inline elements run into the text around them
   return node.type === 'element' && BLOCKS.test(node.tag ?? '') ? ` ${text} ` : text

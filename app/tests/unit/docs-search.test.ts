@@ -42,6 +42,11 @@ describe('the sections of a page', () => {
     expect(sections[2]!.text).toBe('Deeper Belongs to the one above.')
   })
 
+  it('keeps the two paragraphs of a list item apart, which the parser joins with a break', async () => {
+    const body = await parseBody('## List\n\n- name · required\n\n  The description.\n')
+    expect(sectionsIn(body).sections[0]!.text).toBe('name · required The description.')
+  })
+
   it('stop at 600 characters of text', async () => {
     const body = await parseBody(`## Long\n\n${Array.from({ length: 80 }, (_, at) => `Paragraph ${at} of some words.`).join('\n\n')}\n`)
     expect(sectionsIn(body).sections[0]!.text.length).toBeLessThanOrEqual(600)

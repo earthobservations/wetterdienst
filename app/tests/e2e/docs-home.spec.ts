@@ -130,7 +130,10 @@ test.describe('the sidebar of the documentation', () => {
 
     for (const group of GROUPS)
       await expect(nav.getByRole('button', { name: group, exact: true })).toHaveAttribute('aria-expanded', group === 'Reference' ? 'true' : 'false')
-    await expect(nav.getByRole('link', { name: 'REST API', exact: true })).toHaveAttribute('aria-current', 'page')
+    // the REST API has pages of its own below it (GH-5030), so it is a group, and its own page the group's "Overview"
+    await expect(nav.getByRole('button', { name: 'REST API', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    await expect(nav.getByRole('link', { name: 'Overview of REST API', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('link', { name: 'Get values', exact: true })).toHaveAttribute('href', '/docs/usage/restapi/values')
     await expect(nav.getByRole('link', { name: 'Quickstart', exact: true })).toHaveCount(0)
   })
 
@@ -175,10 +178,11 @@ test.describe('the sidebar of the documentation', () => {
     await nav.getByRole('button', { name: 'Reference', exact: true }).click()
     await expect(nav.getByRole('button', { name: 'Reference', exact: true })).toHaveAttribute('aria-expanded', 'true')
     await expect(nav.getByRole('button', { name: 'Get started', exact: true })).toHaveAttribute('aria-expanded', 'true')
-    await nav.getByRole('link', { name: 'REST API', exact: true }).click()
+    await nav.getByRole('button', { name: 'REST API', exact: true }).click()
+    await nav.getByRole('link', { name: 'Overview of REST API', exact: true }).click()
 
     await expect(page).toHaveURL(/\/docs\/usage\/restapi$/)
-    await expect(nav.getByRole('link', { name: 'REST API', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('link', { name: 'Overview of REST API', exact: true })).toHaveAttribute('aria-current', 'page')
     await expect(nav.getByRole('button', { name: 'Reference', exact: true })).toHaveAttribute('aria-expanded', 'true')
     await expect(nav.getByRole('button', { name: 'Get started', exact: true })).toHaveAttribute('aria-expanded', 'true')
     // a page of another group, by a link of the sidebar: its group is opened by the reader, and the others stay as they were
@@ -199,7 +203,7 @@ test.describe('the sidebar of the documentation', () => {
 
     await expect(page).toHaveURL(/\/docs\/usage\/restapi$/)
     await expect(nav.getByRole('button', { name: 'Reference', exact: true })).toHaveAttribute('aria-expanded', 'true')
-    await expect(nav.getByRole('link', { name: 'REST API', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('link', { name: 'Overview of REST API', exact: true })).toHaveAttribute('aria-current', 'page')
   })
 
   test('has previous and next links that follow the walk of the toctrees, page after page, by the links', async ({ page }) => {
