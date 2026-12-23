@@ -112,8 +112,8 @@ with commas.
 
 - **`parameters`** · list · required
 
-  What to read, as `resolution/dataset` or `resolution/dataset/parameter`.
-  Example: `parameters=daily/climate_summary/temperature_air_mean_2m`
+  The datasets whose history to read, as `resolution/dataset`. A single parameter selects its whole dataset.
+  Example: `parameters=daily/kl`
 
 <!-- /parameters -->
 
@@ -123,11 +123,11 @@ with commas.
 
 - **`stations`** · list · optional
 
-  Station ids. An id the network does not have is left out and named in a warning. Example: `stations=01048,04411`
+  Station ids. An id the requested datasets do not have is left out and named in a warning. Example: `stations=01048,04411`
 
 - **`all`** · true or false · default `false`
 
-  Every station of the network. Mind the [station limit](#limits). Example: `all=true`
+  Every station of the requested datasets. Mind the [station limit](#limits). Example: `all=true`
 
 <!-- /parameters -->
 
@@ -170,18 +170,18 @@ per station and dataset, with its `station_id`, `resolution`, `dataset` and thes
 | `geography` | position and elevation over time |
 | `missing_data` | the number of missing values (`summary`) and the gaps (`periods`) |
 
-- Every record says when it applied, as `valid_from` and `valid_to`, in UTC. An empty `valid_to` is a record that still
-  holds.
-- An id the network lacks is named in `metadata.warnings` (`unknown-station`) and has no history.
+- Every record says when it applied, as `valid_from` and `valid_to`, in UTC. A name, operator or position that still
+  holds has an empty `valid_to`. An instrument or parameter in use ends at the date DWD's file was written.
+- An id the requested datasets do not have is named in `metadata.warnings` (`unknown-station`) and has no history.
 - If DWD's server lists a directory as empty, the answer is a 200 with what there is and a `file-skipped` warning
   ([more](../station_history.md)).
-- `compact` is a table per section, a quarter to two thirds of the characters of the JSON, with the same cache headers
-  and an `ETag` of its own.
+- `compact` has the sections as tables (`name` and `missing_data` are two each), in fewer characters than the JSON, with
+  the same cache headers and an `ETag` of its own.
 
 ## Limits
 
-The hosted server reads up to 100 stations for one request, so `all=true` on `dwd/observation` is refused. It has 60
-seconds for a request. [All limits](../restapi.md#limits).
+The hosted server reads up to 100 stations for one request, so `all=true` is refused for a dataset that lists more, such
+as `daily/kl`. It has 60 seconds for a request. [All limits](../restapi.md#limits).
 
 A history may be kept for an hour (`Cache-Control: public, max-age=3600`), and has an
 [`ETag`](../restapi.md#caching). An empty answer, and one with a warning, has neither.

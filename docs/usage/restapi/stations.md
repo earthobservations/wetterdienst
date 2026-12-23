@@ -1,6 +1,6 @@
 # Find stations
 
-Find the weather stations of a network, with the `station_id` that [Get values](values.md) asks for.
+Find the weather stations of a network, with the station ids that [Get values](values.md) asks for.
 
 `GET /api/v1/stations`, and `/api/stations` is [the same route](../restapi.md#versioning).
 
@@ -78,7 +78,8 @@ As a call of the [MCP](../mcp.md) tool `stations`, which answers [compact text](
 ## Parameters
 
 A request needs `provider`, `network`, `parameters` and one way to [choose the stations](#choose-the-stations).
-Separate the entries of a list with commas.
+Separate the entries of a list with commas. A server may set its own default for some options
+([settings](../settings.md)).
 
 ### What to read
 
@@ -124,7 +125,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 - **`stations`** · list · optional
 
-  Station ids. An id the network does not have is left out and named in a warning. Example: `stations=01048,04411`
+  Station ids. An id the requested datasets do not have is left out and named in a warning. Example: `stations=01048,04411`
 
 - **`name`** · text · optional
 
@@ -184,7 +185,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 - **`all`** · true or false · default `false`
 
-  Every station of the network. Example: `all=true`
+  Every station of the requested datasets. Example: `all=true`
 
 <!-- /parameters -->
 
@@ -208,6 +209,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 - **`timestamp`** · text · optional
 
   Lists only the stations whose record overlaps this date or range, in [ISO 8601](values.md#time-windows).
+  A station whose record the provider does not date is kept.
   Example: `timestamp=2020-05-01/2020-05-05`
 
 <!-- /parameters -->
@@ -277,7 +279,7 @@ per station and dataset:
 | --- | --- |
 | `station_id` | the id to [get values](values.md) with |
 | `resolution`, `dataset` | the station list the entry is from |
-| `start_timestamp`, `end_timestamp` | the record the provider lists; the end of a running station lags a few days |
+| `start_timestamp`, `end_timestamp` | the record the provider lists; for a running station the end lags, a day or two for daily data, longer for monthly and annual |
 | `latitude`, `longitude`, `elevation` | where it stands, in degrees and metres above sea level |
 | `name`, `region` | as the provider lists them |
 | `wmo_id`, `wigos_id`, `icao_id` | [international ids](station-ids.md), null where the network publishes none |
@@ -285,8 +287,8 @@ per station and dataset:
 
 - A field the provider does not fill is null.
 - With two datasets a station has two entries; `rank` and `counts.stations` count stations, not entries.
-- No match is a 200 with an empty list. An id of `stations` that the network lacks is named in `metadata.warnings`
-  (`unknown-station`).
+- No match is a 200 with an empty list. An id of `stations` that the requested datasets and releases (`periods`) do not
+  have is named in `metadata.warnings` (`unknown-station`).
 - `format=geojson` is a [FeatureCollection](../restapi.md#what-every-endpoint-shares) with one point per entry.
 
 ## Limits

@@ -67,7 +67,7 @@ OWN_WORDS: dict[str, set[str]] = {
         "station_window_end_buffer",
         "with_metadata",
     },
-    "/api/v1/history": {"format", "with_stations", "with_metadata", "pretty"},
+    "/api/v1/history": {"parameters", "format", "with_stations", "with_metadata", "pretty"},
     "/api/v1/station-ids": {"wmo_id", "wigos_id", "icao_id", "provider", "network", "format", "pretty"},
 }
 
@@ -316,4 +316,10 @@ def test_each_call_of_the_page_is_accepted(route: str) -> None:
                 query += parse_qsl(word)
             elif flag == "--data-urlencode":
                 query.append(tuple(word.split("=", 1)))
-        model.model_validate(dict(query))
+        asked = dict(query)
+        model.model_validate(asked)
+        # the model takes the names as text: a call that misspells a network or a dataset would be refused later
+        if "provider" in asked and "network" in asked:
+            metadata = Wetterdienst.resolve(asked["provider"], asked["network"]).metadata
+            if "parameters" in asked:
+                assert parse_parameters(asked["parameters"].split(","), metadata), call

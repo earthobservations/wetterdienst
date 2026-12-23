@@ -142,7 +142,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 - **`stations`** · list · optional
 
-  Station ids. An id the network does not have is left out and named in a warning. Example: `stations=01048,04411`
+  Station ids. An id the requested datasets do not have is left out and named in a warning. Example: `stations=01048,04411`
 
 - **`name`** · text · optional
 
@@ -203,7 +203,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 - **`all`** · true or false · default `false`
 
-  Every station of the network. Mind the [station limit](#limits). Example: `all=true`
+  Every station of the requested datasets. Mind the [station limit](#limits). Example: `all=true`
 
 <!-- /parameters -->
 

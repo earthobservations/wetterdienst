@@ -106,8 +106,8 @@ A request needs at least one of `wmo_id`, `wigos_id` and `icao_id`. Separate the
 
 ## The answer
 
-JSON has `metadata` and `stations`, one entry per station and network. `csv` is the table alone, with the metadata in
-the headers.
+JSON has `metadata` and `stations`, one entry per station and network. `csv` is the table alone, with the licences,
+the counts and the codes of the warnings in the headers.
 
 | Field | What it holds |
 | --- | --- |
@@ -118,10 +118,11 @@ the headers.
 | `matched_by` | the id that matched |
 | `match` | `direct` for the id you asked for, `equivalent` for one that means the same |
 
-- No row means no listed station has the id. That is an answer, not an error.
+- No row means no station in the lists that were read has the id. That is an answer, not an error.
 - `metadata` differs from that of the other endpoints: `providers` holds the licence and credit line of each provider in
   the answer, and `searched` every network that was asked ([all of it](../station_ids.md#the-answer)).
-- A network that could not be read is left out and named in `metadata.warnings` and `searched`.
+- A network that could not be read, or whose key the server does not have, is left out and named in
+  `metadata.warnings` and `searched`.
 
 ## Limits
 
