@@ -26,6 +26,8 @@ Types of changes:
 - `dwd/mosmix` looks up the run of a file that holds every station once per request and not at each
   station, so a run that DWD publishes while the stations are read is no longer mixed into the
   answer (GH-5020)
+- A cached listing of a directory with subdirectories, as `dwd/observation` has for 1 and 5 minute
+  historical data, is read about twice as fast, so those requests answer sooner (GH-5019)
 
 ### Fixed
 

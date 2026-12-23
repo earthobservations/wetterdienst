@@ -35,6 +35,21 @@ URLS = [
     "https://HOST/a/b/",
     "https://user@host/a/b/",
     "https://[::1]/a/",
+    # a subdirectory as a walk asks for it, without the `/` (GH-5019)
+    "https://host/x/1993",
+    "https://host/x/1993/",
+    "https://host/x/1993?x=1",
+    "https://host/x/1993?",
+    "https://host/x/1993#top",
+    "https://host/x/1993#",
+    "https://host/x/.",
+    "https://host/x/..",
+    "https://host/x/1993\t",
+    "https://host/x/19 93",
+    " https://host/x/1993",
+    "https://host/x/1993 ",
+    "host/x/1993",
+    "",
 ]
 #: what a link of a page makes of a name joined to the URL of the directory, written in the ways that are hard
 NAMES = [
@@ -68,6 +83,15 @@ NAMES = [
     "b",
     "b/",
     "a/b/",
+    # a neighbour whose name begins as the directory's does
+    "a",
+    "a/x",
+    "1993a",
+    "1993a/",
+    "1993/",
+    "1993/x.zip",
+    "x.zip?x=1",
+    "x.zip#top",
 ]
 
 
@@ -116,9 +140,18 @@ def test_it_answers_as_the_function_does_for_names_made_of_the_pieces_of_a_link(
         assert answered == expected, (url, name)
 
 
-def test_a_plain_file_of_the_directory_is_told_without_parsing_its_name(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://opendata.dwd.de/climate/daily/kl/historical/",
+        "https://opendata.dwd.de/climate/1_minute/historical/1993",
+    ],
+    ids=["with-slash", "without-slash"],
+)
+def test_a_plain_file_of_the_directory_is_told_without_parsing_its_name(
+    url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The URL is parsed once, and the names of a listing not at all: that is what the read of a listing saves."""
-    url = "https://opendata.dwd.de/climate/daily/kl/historical/"
     parsed: list[str] = []
     original = network.urlsplit
 
@@ -128,13 +161,14 @@ def test_a_plain_file_of_the_directory_is_told_without_parsing_its_name(monkeypa
 
     monkeypatch.setattr(network, "urlsplit", counting)
     is_the_directory = _same_directory_test(url)
-    names = [f"{url}tageswerte_KL_{number:05d}_19510101_20231231_hist.zip" for number in range(1000)]
+    directory = url if url.endswith("/") else f"{url}/"
+    names = [f"{directory}tageswerte_KL_{number:05d}_19510101_20231231_hist.zip" for number in range(1000)]
 
     assert not any(is_the_directory(name) for name in names)
     assert parsed == [url]
 
     # a link that may be the directory itself is parsed, and is told
-    assert is_the_directory(f"{url}./")
-    assert is_the_directory(f"{url}?C=N;O=D")
-    assert not is_the_directory(f"{url}2024/")
+    assert is_the_directory(f"{directory}./")
+    assert is_the_directory(f"{directory}?C=N;O=D")
+    assert not is_the_directory(f"{directory}2024/")
     assert len(parsed) == 4
