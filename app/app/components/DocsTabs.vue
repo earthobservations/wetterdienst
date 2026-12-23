@@ -6,6 +6,8 @@
 const props = defineProps<{ tabs: string, block: string }>()
 
 const LABELS: Record<string, string> = { python: 'Python', cli: 'Command line', rest: 'REST', mcp: 'MCP' }
+// English, as the page around it says it is (`lang="en"`)
+const LIST_LABEL = 'Ways to ask'
 
 const names = computed(() => props.tabs.split(' '))
 // the number of the block on its page (`convert.ts`): `useId` counts differently in the browser, where the renderer of the text loads
@@ -49,7 +51,7 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <div class="docs-tabs-block">
-    <div ref="bar" class="docs-tabbar" role="tablist" aria-label="Ways to ask" data-print="hide" @keydown="onKeydown">
+    <div ref="bar" class="docs-tabbar" role="tablist" :aria-label="LIST_LABEL" data-print="hide" @keydown="onKeydown">
       <button
         v-for="name in names"
         :id="`${uid}-tab-${name}`"
