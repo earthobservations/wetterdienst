@@ -2003,7 +2003,408 @@ html[data-dialog-viewport] .app-vv-dialog {
   padding-block: 0.75rem;
   padding-inline-start: 0;
   border-top: 1px solid var(--ui-border);
-}/* what is folded away on such a page */
+}/* the variants of an example (`DocsTabs.vue`, GH-5029): one block, a row of tabs over what the chosen one holds. Which one is shown is
+   said by the choice on <html>, the first where there is none or the block has not the chosen one. Without scripts, and on paper, all
+   of them are shown, each under its label */
+.docs-tabs-block {
+  margin-block: 1.125rem 0;
+  border: 1px solid var(--ui-border);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+.docs-tabbar {
+  display: flex;
+  gap: 0.125rem;
+  overflow-x: auto;
+  padding: 0.3125rem;
+  border-bottom: 1px solid var(--ui-border);
+}
+.docs-tabbar > button {
+  min-height: 2.375rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.5rem;
+  white-space: nowrap;
+  color: var(--ui-text-muted);
+  font-size: 0.90625rem;
+  cursor: pointer;
+}
+.docs-tabbar > button:hover {
+  color: var(--ui-text-highlighted);
+}
+.docs-tabbar > button:focus-visible {
+  outline-offset: -2px;
+}
+/* the four fit a phone of 320 px */
+@media (width < 24rem) {
+  .docs-tabbar > button {
+    padding-inline: 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+.docs-tabpanel > :first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* what a variant holds: its words inside the block's edges, its code from edge to edge, one block with the tabs */
+.docs-tabpanel > * {
+  margin-inline: 1.125rem;
+}
+.docs-tabpanel > :is(.docs-code, pre) {
+  margin-inline: 0;
+}
+.docs-tabpanel > p {
+  margin-block: 0.75rem;
+}
+.docs-tabpanel pre {
+  margin-block: 0;
+  border-width: 0;
+  border-radius: 0;
+}
+.docs-tabpanel > .docs-code ~ .docs-code pre {
+  border-top-width: 1px;
+}
+/* beside the text a line of code is broken at its spaces alone, and a longer word scrolls */
+.docs-prose :is(.docs-example, .docs-demo) pre {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.docs-tabpanel:focus-visible {
+  outline-offset: -2px;
+}
+.docs-tabbar > button[aria-selected="true"] {
+  background-color: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+}
+.docs-tabs-block > .docs-tabpanel ~ .docs-tabpanel {
+  display: none;
+}
+/* python chosen */
+html[data-docs-tab="python"] .docs-tabs-block:has(> [data-tab="python"]) > .docs-tabpanel {
+  display: none;
+}
+html[data-docs-tab="python"] .docs-tabs-block:has(> [data-tab="python"]) > .docs-tabpanel[data-tab="python"] {
+  display: block;
+}
+html[data-docs-tab="python"] .docs-tabs-block:has(> [data-tab="python"]) > .docs-tabbar > button {
+  background-color: transparent;
+  color: var(--ui-text-muted);
+  font-weight: 400;
+}
+html[data-docs-tab="python"] .docs-tabs-block:has(> [data-tab="python"]) > .docs-tabbar > button[data-for="python"] {
+  background-color: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+}
+/* cli chosen */
+html[data-docs-tab="cli"] .docs-tabs-block:has(> [data-tab="cli"]) > .docs-tabpanel {
+  display: none;
+}
+html[data-docs-tab="cli"] .docs-tabs-block:has(> [data-tab="cli"]) > .docs-tabpanel[data-tab="cli"] {
+  display: block;
+}
+html[data-docs-tab="cli"] .docs-tabs-block:has(> [data-tab="cli"]) > .docs-tabbar > button {
+  background-color: transparent;
+  color: var(--ui-text-muted);
+  font-weight: 400;
+}
+html[data-docs-tab="cli"] .docs-tabs-block:has(> [data-tab="cli"]) > .docs-tabbar > button[data-for="cli"] {
+  background-color: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+}
+/* rest chosen */
+html[data-docs-tab="rest"] .docs-tabs-block:has(> [data-tab="rest"]) > .docs-tabpanel {
+  display: none;
+}
+html[data-docs-tab="rest"] .docs-tabs-block:has(> [data-tab="rest"]) > .docs-tabpanel[data-tab="rest"] {
+  display: block;
+}
+html[data-docs-tab="rest"] .docs-tabs-block:has(> [data-tab="rest"]) > .docs-tabbar > button {
+  background-color: transparent;
+  color: var(--ui-text-muted);
+  font-weight: 400;
+}
+html[data-docs-tab="rest"] .docs-tabs-block:has(> [data-tab="rest"]) > .docs-tabbar > button[data-for="rest"] {
+  background-color: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+}
+/* mcp chosen */
+html[data-docs-tab="mcp"] .docs-tabs-block:has(> [data-tab="mcp"]) > .docs-tabpanel {
+  display: none;
+}
+html[data-docs-tab="mcp"] .docs-tabs-block:has(> [data-tab="mcp"]) > .docs-tabpanel[data-tab="mcp"] {
+  display: block;
+}
+html[data-docs-tab="mcp"] .docs-tabs-block:has(> [data-tab="mcp"]) > .docs-tabbar > button {
+  background-color: transparent;
+  color: var(--ui-text-muted);
+  font-weight: 400;
+}
+html[data-docs-tab="mcp"] .docs-tabs-block:has(> [data-tab="mcp"]) > .docs-tabbar > button[data-for="mcp"] {
+  background-color: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+}
+@media (scripting: none) {
+  .docs-tabbar {
+    display: none;
+  }
+  .docs-tabs-block > .docs-tabpanel[data-tab] {
+    display: block !important;
+  }
+  .docs-tabpanel > :first-child {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}
+@media print {
+  .docs-tabbar {
+    display: none;
+  }
+  .docs-tabs-block > .docs-tabpanel[data-tab] {
+    display: block !important;
+  }
+  .docs-tabpanel > :first-child {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}
+
+/* an example of a page in a part of its own (`<!-- example -->`, GH-5029): on a wide screen it stands beside the text, where the table
+   of contents stood, and stays in view while the parameters are read. It is floated into the room right of the text, so the reading
+   order stays the page's; below that width it is where it stands in the page */
+@media screen and (width >= 80rem) {
+  .docs-has-example {
+    --docs-example: 26rem;
+    --docs-example-gap: 2.5rem;
+  }
+  .docs-has-example :is(.docs-crumbs, .docs-head, .docs-body) {
+    max-width: min(var(--measure), 100% - var(--docs-example) - var(--docs-example-gap));
+  }
+  .docs-has-example .docs-example {
+    float: inline-end;
+    position: sticky;
+    top: calc(var(--ui-header-height) + 1rem);
+    width: var(--docs-example);
+    margin-inline-end: calc(-1 * (var(--docs-example) + var(--docs-example-gap)));
+    max-height: calc(100dvh - var(--ui-header-height) - 2rem);
+    overflow-y: auto;
+    font-size: 0.9375rem;
+  }
+  .docs-has-example .docs-example > :first-child {
+    margin-block-start: 0;
+  }
+  .docs-has-example .docs-example h2 {
+    font-size: 1.125rem;
+    letter-spacing: 0;
+  }
+  .docs-has-example .docs-example pre {
+    font-size: 0.8125rem;
+  }
+}
+
+/* the home of the documentation (`docs/index.md`, GH-5029): the headline and the two ways on beside one request with its result, the
+   warming stripes across the window, the four ways in as cards and the common tasks in columns. The page's title is a small line over
+   the headline, which keeps it the page's first heading */
+/* (the stripes are as wide as the window, its scroll bar included where it has one) */
+html[data-docs] body:has(.docs-home) {
+  overflow-x: clip;
+}
+.docs-home :is(.docs-head, .docs-body) {
+  max-width: none;
+}
+.docs-home .docs-head h1 {
+  font-size: 0.9375rem;
+  letter-spacing: 0;
+  color: var(--ui-text-muted);
+}
+.docs-home .docs-body {
+  margin-block-start: 0.5rem;
+}
+.docs-home .docs-intro > p:first-child {
+  margin-block-start: 0;
+  font-size: clamp(2rem, 1.2rem + 2.6vw, 3rem);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.docs-home .docs-intro > p:nth-child(2) {
+  max-width: 32em;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  color: var(--ui-text-muted);
+}
+.docs-home .docs-intro > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-block-start: 1.5rem;
+  padding: 0;
+  /* an empty marker, not `none`, which makes VoiceOver in Safari drop the list */
+  list-style-type: "";
+}
+.docs-home .docs-intro li {
+  margin: 0;
+  padding: 0;
+}
+.docs-home .docs-intro a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 1.125rem;
+  border: 0;
+  border-radius: 0.5625rem;
+  background-color: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.docs-home .docs-intro li:first-child a {
+  background-color: var(--ui-primary);
+  color: var(--ui-text-inverted);
+}
+.docs-home .docs-intro a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.docs-home .docs-demo {
+  min-width: 0;
+  margin-block-start: 2rem;
+}
+@media (width >= 64rem) {
+  .docs-home .docs-prose {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    column-gap: 3.5rem;
+    align-items: center;
+  }
+  .docs-home .docs-prose > * {
+    grid-column: 1 / -1;
+  }
+  .docs-home .docs-prose > .docs-intro {
+    grid-column: 1;
+  }
+  .docs-home .docs-prose > .docs-demo {
+    grid-column: 2;
+    margin-block-start: 0;
+  }
+}
+/* the stripes: from edge to edge of the window, whatever their picture's proportion */
+.docs-home .docs-prose > p:has(> img) {
+  width: 100vw;
+  margin-block-start: 2.5rem;
+  margin-inline: calc(50% - 50vw);
+}
+.docs-home .docs-prose > p > img {
+  width: 100%;
+  height: 7.5rem;
+  max-width: none;
+  border-radius: 0;
+  object-fit: cover;
+}
+.docs-home .docs-prose > p:has(> img) + p {
+  font-size: 0.875rem;
+  color: var(--ui-text-muted);
+}
+.docs-home .docs-cards > ul,
+.docs-home .docs-tasks > ul {
+  display: grid;
+  gap: 1.125rem;
+  margin-block-start: 1.375rem;
+  padding: 0;
+  list-style-type: "";
+}
+.docs-home .docs-cards > ul {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+/* the parser makes one break of the two paragraphs of an item; the link is a line of its own as it is */
+.docs-home :is(.docs-cards, .docs-tasks) li br {
+  display: none;
+}
+.docs-home :is(.docs-cards, .docs-tasks) li {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--ui-text-muted);
+}
+/* the whole card or task is its link's target; the words stay a list's, a link and what follows it */
+.docs-home :is(.docs-cards, .docs-tasks) li a {
+  display: block;
+  border: 0;
+  font-weight: 600;
+  text-decoration: none;
+}
+.docs-home :is(.docs-cards, .docs-tasks) li a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.docs-home :is(.docs-cards, .docs-tasks) li a:hover {
+  text-decoration: underline;
+}
+.docs-home :is(.docs-cards, .docs-tasks) li a > strong {
+  font-weight: inherit;
+}
+.docs-home .docs-cards li {
+  overflow: hidden;
+  padding: 8.25rem 1.125rem 1.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 0.875rem;
+  background: var(--docs-card-art) top / 100% 7rem no-repeat;
+}
+.docs-home .docs-cards li:hover {
+  border-color: var(--ui-primary);
+}
+.docs-home .docs-cards li a {
+  font-size: 1.0625rem;
+  color: var(--ui-text-highlighted);
+}
+.docs-home .docs-cards li:nth-child(1) {
+  --docs-card-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 280 112' preserveAspectRatio='xMidYMid slice'%3E%3Crect width='280' height='112' fill='%2308306b'/%3E%3Cpath d='M0 86C30 84 55 34 95 34s60 40 92 40 55-52 93-56' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M0 100c30-2 55-40 95-40s60 30 92 30 55-38 93-42' fill='none' stroke='%236baed6' stroke-width='4'/%3E%3C/svg%3E");
+}
+.docs-home .docs-cards li:nth-child(2) {
+  --docs-card-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 280 112' preserveAspectRatio='xMidYMid slice'%3E%3Crect width='280' height='112' fill='%23fb6a4a'/%3E%3Cpath d='M22 112V84h20v28zm30 0V50h20v62zm30 0V69h20v43zm30 0V18h20v94zm30 0V41h20v71zm30 0V90h20v22zm30 0V60h20v52zm30 0V75h20v37z' fill='%2367000d'/%3E%3C/svg%3E");
+}
+.docs-home .docs-cards li:nth-child(3) {
+  --docs-card-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 280 112' preserveAspectRatio='xMidYMid slice'%3E%3Crect width='280' height='112' fill='%239ecae1'/%3E%3Cg fill='none' stroke='%2308306b' stroke-width='3'%3E%3Cellipse cx='188' cy='50' rx='26' ry='19'/%3E%3Cellipse cx='188' cy='50' rx='54' ry='39'/%3E%3Cellipse cx='188' cy='50' rx='84' ry='61'/%3E%3Cellipse cx='188' cy='50' rx='116' ry='84'/%3E%3Cellipse cx='188' cy='50' rx='148' ry='108'/%3E%3C/g%3E%3Ccircle cx='188' cy='50' r='6' fill='%2308306b'/%3E%3C/svg%3E");
+}
+.docs-home .docs-cards li:nth-child(4) {
+  --docs-card-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 280 112' preserveAspectRatio='xMidYMid slice'%3E%3Crect width='280' height='112' fill='%23fdd0a2'/%3E%3Cpath d='M40 103a100 100 0 0 1 200 0' fill='none' stroke='%237f2704' stroke-width='4' stroke-linecap='round' stroke-dasharray='1 14'/%3E%3Cpath d='M88 103a52 40 0 0 1 104 0z' fill='%23e6550d'/%3E%3Crect y='103' width='280' height='9' fill='%237f2704'/%3E%3C/svg%3E");
+}
+.docs-home .docs-tasks > ul {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  column-gap: 2.5rem;
+  row-gap: 0;
+}
+.docs-home .docs-tasks li {
+  padding-block: 0.875rem;
+  border-top: 1px solid var(--ui-border);
+}
+.docs-home .docs-tasks li a {
+  color: var(--ui-primary);
+}
+@media print {
+  .docs-home .docs-prose {
+    display: block;
+  }
+  .docs-home .docs-prose > p:has(> img) {
+    width: 100%;
+    margin-inline: 0;
+  }
+}
+
+/* what is folded away on such a page */
 .docs-prose details {
   margin-block: 1rem;
 }

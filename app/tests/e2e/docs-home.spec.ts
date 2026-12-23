@@ -79,11 +79,11 @@ test.describe('the side menu and the header of the documentation', () => {
   const SIDEBAR = 'aside [data-testid="docs-sidebar"]'
   const tabs = (page: Page) => page.locator('header').getByRole('navigation', { name: 'Documentation', exact: true })
 
-  test('has on the home the four parts, which the header has too, and none of them marked', async ({ page }) => {
+  test('is not there on the home, whose four parts are the header\'s, none of them marked', async ({ page }) => {
     await page.goto('/docs')
     const names = ['Guides', 'Data', 'API reference', 'Web app']
 
-    await expect(page.locator(SIDEBAR).getByRole('link')).toHaveText(names)
+    await expect(page.locator(SIDEBAR)).toHaveCount(0)
     await expect(tabs(page).getByRole('link')).toHaveText(names)
     await expect(tabs(page).locator('[aria-current]')).toHaveCount(0)
     await expect(page.getByTestId('docs-crumbs')).toHaveCount(0)

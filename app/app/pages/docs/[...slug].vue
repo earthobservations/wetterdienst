@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { ContentSurroundLink } from '@nuxt/ui'
+import { createReusableTemplate } from '@vueuse/core'
 import { canonicalUrl } from '#shared/utils/seo'
 import DocsCodeBlock from '~/components/DocsCodeBlock.vue'
 import DocsInlineCode from '~/components/DocsInlineCode.vue'
+import DocsTab from '~/components/DocsTab.vue'
+import DocsTabs from '~/components/DocsTabs.vue'
 
 // A page of the documentation (GH-3419): a file of `../docs`, converted by `modules/docs` and rendered by Nuxt Content. The navigation is
 // the toctrees of `docs/` (`/docs-navigation.json`: the captions of the root's toctrees are its groups), the table of contents the page's
@@ -73,6 +76,10 @@ function cut(links: TocLink[], depth: number): TocLink[] {
 }
 // the first paragraph is set as a lead where the page opens with one (`app/utils/docs-lead.ts`)
 const lead = computed(() => hasLead(page.value?.body))
+// the home is laid out of its own (no menu beside it, no table of contents, no neighbours); a page with an example in a part of its own
+// shows it beside the text on a wide screen, where its table of contents would stand (`main.css`)
+const home = computed(() => path.value === '/docs')
+const example = computed(() => hasPart(page.value?.body, 'docs-example'))
 const links = computed(() => cut((page.value?.body.toc?.links ?? []) as TocLink[], page.value?.tocDepth ?? 3))
 const markdownUrl = computed(() => path.value === '/docs' ? '/docs.md' : `${path.value}.md`)
 const editUrl = computed(() => `https://github.com/earthobservations/wetterdienst/edit/main/${page.value?.source}`)
@@ -143,7 +150,9 @@ useSeoMeta({
 
 // the documentation is English (it has no catalogue of its own), so the words are here, not in `t()`
 // one object, not one for each render: ContentRenderer reads its tags again where this changes
-const contentComponents = { pre: DocsCodeBlock, code: DocsInlineCode }
+// what can be done with the page: in its head, and on the home below it
+const [DefineActions, ReuseActions] = createReusableTemplate()
+const contentComponents = { 'pre': DocsCodeBlock, 'code': DocsInlineCode, 'docs-tabs': DocsTabs, 'docs-tab': DocsTab }
 const WORDS = { page: 'Copy page', copied: 'Copied', copy: 'Copy as Markdown', markdown: 'View as Markdown', edit: 'Edit on GitHub', path: 'Breadcrumb', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 
 // the toast is not part of the page: it is drawn by the app's toaster, outside the page's `lang="en"`, and announced through a live region that takes no
@@ -177,8 +186,41 @@ const pageActions = computed(() => [
        its table of contents have the widths they had beside the sidebar -->
   <!-- the page is English, in a page around it that may be in another language (`lang`, GH-4709, WCAG 3.1.2): the heading, the buttons, the text, the table of
        contents and the neighbours. The words of Nuxt UI inside it follow the page around it, and are set in English where the page has one (`DocsCodeBlock`) -->
-  <div v-if="page" ref="pageRoot" lang="en" data-testid="docs-page">
-    <UPage :ui="{ root: 'lg:grid-cols-8', center: links.length ? 'lg:col-span-6' : 'lg:col-span-8' }">
+  <div v-if="page" ref="pageRoot" lang="en" data-testid="docs-page" :class="{ 'docs-home': home, 'docs-has-example': example }">
+    <DefineActions>
+      <!-- Swagger UI is a page of the server, so a link that leaves the router (`external`) -->
+      <UButton
+        v-if="path === '/docs'"
+        color="primary"
+        icon="i-ph-code"
+        :label="WORDS.reference"
+        :to="REST_REFERENCE"
+        external
+        data-testid="docs-rest-reference"
+      />
+      <UButton
+        v-if="explorerUrl"
+        color="primary"
+        icon="i-ph-compass"
+        :label="WORDS.explorer"
+        :to="localePath(explorerUrl)"
+        data-testid="docs-open-explorer"
+      />
+      <!-- not portalled: the menu is in the page, and so in its language (`lang="en"`, above), and above what follows it there. Not modal, or
+           the page around it, its own button among it, would be hidden from assistive technology and could not be scrolled -->
+      <UDropdownMenu :items="pageActions" :portal="false" :modal="false" :content="{ align: 'end' }" :ui="{ content: 'z-20' }">
+        <UButton
+          color="neutral"
+          variant="outline"
+          :icon="copied ? 'i-ph-check' : 'i-ph-copy'"
+          trailing-icon="i-ph-caret-down"
+          :label="copied ? WORDS.copied : WORDS.page"
+          data-testid="docs-page-menu"
+          data-print="hide"
+        />
+      </UDropdownMenu>
+    </DefineActions>
+    <UPage :ui="{ root: 'lg:grid-cols-8', center: home || !links.length ? 'lg:col-span-8' : example ? 'lg:col-span-6 xl:col-span-8' : 'lg:col-span-6' }">
       <!-- where the page is, above its title (GH-5029); for a page of Data the server's structured data names the same pages (`seoHead`) -->
       <nav v-if="crumbs.length" class="docs-crumbs" :aria-label="WORDS.path" data-testid="docs-crumbs">
         <ol>
@@ -197,49 +239,25 @@ const pageActions = computed(() => [
             {{ page.title }}
           </h1>
         </template>
-        <template #links>
-          <!-- Swagger UI is a page of the server, so a link that leaves the router (`external`) -->
-          <UButton
-            v-if="path === '/docs'"
-            color="primary"
-            icon="i-ph-code"
-            :label="WORDS.reference"
-            :to="REST_REFERENCE"
-            external
-            data-testid="docs-rest-reference"
-          />
-          <UButton
-            v-if="explorerUrl"
-            color="primary"
-            icon="i-ph-compass"
-            :label="WORDS.explorer"
-            :to="localePath(explorerUrl)"
-            data-testid="docs-open-explorer"
-          />
-          <!-- not portalled: the menu is in the page, and so in its language (`lang="en"`, above), and above what follows it there. Not modal, or
-               the page around it, its own button among it, would be hidden from assistive technology and could not be scrolled -->
-          <UDropdownMenu :items="pageActions" :portal="false" :modal="false" :content="{ align: 'end' }" :ui="{ content: 'z-20' }">
-            <UButton
-              color="neutral"
-              variant="outline"
-              :icon="copied ? 'i-ph-check' : 'i-ph-copy'"
-              trailing-icon="i-ph-caret-down"
-              :label="copied ? WORDS.copied : WORDS.page"
-              data-testid="docs-page-menu"
-              data-print="hide"
-            />
-          </UDropdownMenu>
+        <template v-if="!home" #links>
+          <ReuseActions />
         </template>
       </UPageHeader>
 
       <UPageBody class="docs-body mt-5">
         <ContentRenderer :value="rendered!" :components="contentComponents" class="docs-prose" :class="{ 'docs-has-lead': lead }" />
-        <USeparator class="my-8" />
-        <UContentSurround :surround="surround ?? []" />
+        <!-- the home has them below its text: above it they would stand between the page's name and its headline -->
+        <div v-if="home" class="mt-8 flex flex-wrap gap-3">
+          <ReuseActions />
+        </div>
+        <template v-else>
+          <USeparator class="my-8" />
+          <UContentSurround :surround="surround ?? []" />
+        </template>
       </UPageBody>
 
-      <template v-if="links.length" #right>
-        <UContentToc :links="links" :title="WORDS.toc" :aria-label="WORDS.toc" highlight class="docs-toc" />
+      <template v-if="links.length && !home" #right>
+        <UContentToc :links="links" :title="WORDS.toc" :aria-label="WORDS.toc" highlight class="docs-toc" :class="{ 'xl:hidden': example }" />
       </template>
     </UPage>
   </div>

@@ -26,15 +26,16 @@ async function sidebarIsMarked(page: Page): Promise<boolean> {
 
 test.describe('the focus in the documentation', () => {
   test('is on the heading of the page chosen in the sidebar by keyboard, in the sidebar that was kept', async ({ page }) => {
-    await page.goto('/docs')
+    // a page of the guides: the home has no sidebar (GH-5029)
+    await page.goto('/docs/usage')
     const nav = page.locator(SIDEBAR)
     // the first load leaves the focus where the browser has it
-    await expect(heading(page)).toHaveText('Wetterdienst')
+    await expect(heading(page)).toHaveText('Usage')
     await expect(heading(page)).not.toBeFocused()
     await markSidebar(page)
 
     // the page chosen by Enter on its link: nothing is clicked
-    await nav.getByRole('link', { name: 'Guides', exact: true }).focus()
+    await nav.getByRole('link', { name: 'Quickstart', exact: true }).focus()
     await page.keyboard.press('Enter')
 
     await expect(page).toHaveURL(/\/docs\/usage\/quickstart$/)
@@ -115,7 +116,7 @@ test.describe('the focus in the documentation', () => {
     await page.goto('/docs')
     const nav = page.locator(SIDEBAR)
 
-    await page.getByRole('main').getByRole('link', { name: 'Library & API', exact: true }).click()
+    await page.getByRole('main').getByRole('link', { name: 'Quickstart', exact: true }).click()
     await expect(page).toHaveURL(/\/docs\/usage\/quickstart$/)
     await expect(heading(page)).toHaveText('Quickstart')
     await expect(heading(page)).toBeFocused()

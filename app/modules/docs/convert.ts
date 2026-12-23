@@ -11,7 +11,10 @@
 //   {include}             3   the file's text (the README from a marker, LICENSE, CHANGELOG)
 //   {parameter-glossary}, {aggregation-definitions}, {timestamp-position-definitions}, {mosmix-elements}, {provider-licenses}, {warning-codes}:
 //                             the Markdown `docs/_gen/generate.py` wrote under that name
-//   <!-- parameters --> the list of an endpoint's parameters: a `div` of its own in the app, nothing in the `.md`
+//   <!-- parameters -->, <!-- example -->, <!-- intro -->, <!-- demo -->, <!-- cards -->, <!-- tasks -->
+//                             a part of a page that the app sets off or lays out: a `div` of its own in the app, nothing in the `.md`
+//   <!-- tabs -->             the variants of one example, each after its label (`**Python**`): tabs in the app, one after the other,
+//                             with their labels, in the `.md` (GH-5029)
 //   {ref}                 2   a link to the heading that follows the `(label)=` line
 //   [text](page.md#a)   796   a link to the page's route, or to the repository where the file is outside `docs/`; `docs:page.md#a`
 //                             (what the generator writes) is the same from the root of `docs/`
@@ -102,8 +105,18 @@ interface Block {
   raw: string[]
 }
 
-/** `<!-- parameters -->` and `<!-- /parameters -->`, each a line of its own */
-const PARAMETERS_MARK = /^<!-- (\/)?parameters -->$/
+/**
+ * The marks around a part of a page, each a line of its own. They are comments, which GitHub does not show, so a writer needs no HTML and
+ * the page reads there as it did. `<!-- tabs -->` holds the variants of an example; the others name a `div` the app's styles know
+ * (`main.css`: `.docs-<name>`), and hold no note or warning.
+ */
+const MARK = /^<!-- (\/)?(parameters|example|intro|demo|cards|tasks|tabs) -->$/
+
+/** The labels of the variants of an example and the name each is kept by: the reader's choice goes from page to page by it (GH-5029) */
+export const TAB_LABELS: Readonly<Record<string, string>> = { 'Python': 'python', 'Command line': 'cli', 'REST': 'rest', 'MCP': 'mcp' }
+
+/** A line that is one bold word or phrase and nothing else: a label of a variant */
+const TAB_LABEL = /^\*\*([^*]+)\*\*$/
 
 /** The start of the line that marks where a `(label)=` stood; not a character a page has */
 const LABEL_MARK = '\u0001'
@@ -138,8 +151,10 @@ interface Context {
   toctrees: Toctree[]
   /** How many `{code-cell}` blocks the page has had so far, of any language: the place of a cell is its number */
   cells: number
-  /** Whether a `<!-- parameters -->` is open */
-  inParameters: boolean
+  /** The name of the open `<!-- ... -->` part, if one is open */
+  region: string | null
+  /** How many `<!-- tabs -->` blocks the page has had so far: the number of a block is in the ids of its tabs */
+  tabBlocks: number
 }
 
 /** Resolve `target` from the folder of the page `from`: the path below `docs/`, or one that leaves it (`../README.md`) with its leading `..` */
@@ -448,14 +463,22 @@ function link(href: string, opts: ConvertOptions, problems: string[]): string {
 function describe(lines: string[]): string {
   const paragraph: string[] = []
   let fence = false
-  let callout = false
+  // the open blocks of MDC, innermost last: whether each is one whose text does not describe the page (a callout, an example)
+  const open: boolean[] = []
   for (const line of lines) {
-    if (fenceOf(line))
+    // a callout (`::note` ... `::`) is not the page's first paragraph, nor is a variant of an example; a part that the app lays out
+    // (`::div{.docs-intro}`) is. Before the fences: a line of three colons is one too
+    if (!fence && line.startsWith('::')) {
+      // what follows the colons names the block that opens; a line of colons alone closes one
+      const name = line.replace(/^:+/, '')
+      if (name)
+        open.push(!name.startsWith('div{.docs-intro}'))
+      else open.pop()
+    }
+    else if (fenceOf(line)) {
       fence = !fence
-    // a callout (`::note` ... `::`) is not the page's first paragraph
-    if (line.startsWith('::'))
-      callout = !callout
-    if (fence || callout || line.startsWith('::') || /^\s*(?:[#|><\-*{]|!\[|\d+\.)/.test(line)) {
+    }
+    if (fence || open.includes(true) || line.startsWith('::') || /^\s*(?:[#|><\-*{]|!\[|\d+\.)/.test(line)) {
       if (paragraph.length)
         break
       continue
@@ -509,6 +532,107 @@ function outputBlock(output: string): string[] {
   return ['', `${fence}text [Output]`, output, fence]
 }
 
+/** The line that closes the `<!-- tabs -->` block which starts at `lines[start]`, or -1; a mark inside a code block is code */
+function tabsEnd(lines: readonly string[], start: number): number {
+  let open: ReturnType<typeof fenceOf> = null
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i]!
+    const mark = fenceOf(line)
+    if (open === null && mark)
+      open = mark
+    else if (open !== null && closesFence(line, open))
+      open = null
+    else if (open === null && line.trim() === '<!-- /tabs -->')
+      return i
+  }
+  return -1
+}
+
+interface Variant {
+  label: string
+  name: string
+  lines: string[]
+  /** Whether it holds a code block, without which it shows nothing to take */
+  code: boolean
+}
+
+/**
+ * The variants of a `<!-- tabs -->` block: each starts with a line that is its label and holds paragraphs and code blocks (plain or
+ * `{code-cell}`), at least one of them. Anything else is a problem, which fails the strict build: a heading would be an anchor that is
+ * hidden with its tab, and a note or a list mark inside would not nest.
+ */
+function variantsOf(lines: readonly string[], ctx: Context): Variant[] {
+  const { problems } = ctx
+  const where = `${ctx.opts.file}: <!-- tabs -->`
+  const variants: Variant[] = []
+  let current: Variant | null = null
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i]!
+    const label = TAB_LABEL.exec(line.trimEnd())
+    if (label) {
+      const name = TAB_LABELS[label[1]!]
+      if (!name)
+        problems.push(`${where}: **${label[1]}** is no label, which are ${Object.keys(TAB_LABELS).join(', ')}`)
+      else if (variants.some(variant => variant.name === name))
+        problems.push(`${where}: ${label[1]} stands twice`)
+      current = { label: label[1]!, name: name ?? '', lines: [], code: false }
+      variants.push(current)
+      i++
+      continue
+    }
+    if (line.trim() && !current) {
+      problems.push(`${where}: the block starts with a label, not with "${line.trim()}"`)
+      current = { label: '', name: '', lines: [], code: false }
+    }
+    if (fenceOf(line)) {
+      const { block, next } = readBlock(lines as string[], i)
+      if (block.name && block.name !== 'code-cell')
+        problems.push(`${where}: {${block.name}} cannot stand in a variant`)
+      if (!block.name && fenceOf(block.raw[0]!)!.char === ':')
+        problems.push(`${where}: a note cannot stand in a variant`)
+      else if (current)
+        current.code = true
+      current?.lines.push(...lines.slice(i, next))
+      i = next
+      continue
+    }
+    if (headingOf(line) || MARK.test(line) || alertOf(line) !== null || line.startsWith('<'))
+      problems.push(`${where}: "${line.trim()}" cannot stand in a variant`)
+    current?.lines.push(line)
+    i++
+  }
+  if (variants.length < 2)
+    problems.push(`${where}: a block has two variants or more`)
+  for (const variant of variants) {
+    if (!variant.code)
+      problems.push(`${where}: ${variant.label || 'the text before the first label'} has no code block`)
+  }
+  return variants
+}
+
+/** A block of variants: the app's tabs (`DocsTabs.vue`, MDC, which nests by the number of colons), or one after the other for the `.md` */
+function tabs(lines: readonly string[], ctx: Context, level: number): string[] {
+  const variants = variantsOf(lines, ctx)
+  const outer = ctx.region ? ':::' : '::'
+  const inner = `${outer}:`
+  const out: string[] = []
+  if (ctx.target === 'mdc')
+    out.push(`${outer}docs-tabs{tabs="${variants.map(variant => variant.name).join(' ')}" block="${++ctx.tabBlocks}"}`)
+  variants.forEach((variant, at) => {
+    if (at && ctx.target === 'gfm')
+      out.push('')
+    if (ctx.target === 'mdc')
+      out.push(`${inner}docs-tab{name="${variant.name}"}`)
+    const body = convertLines(variant.lines.join('\n').replace(/^\n+|\n+$/g, ''), ctx, level)
+    out.push(`**${variant.label}**`, '', ...body)
+    if (ctx.target === 'mdc')
+      out.push(inner)
+  })
+  if (ctx.target === 'mdc')
+    out.push(outer)
+  return out
+}
+
 /** Convert the lines of a text; `level` is the level of the heading the text stands under, which the headings of what it includes are put below */
 function convertLines(text: string, ctx: Context, startLevel: number): string[] {
   const { opts, target, problems } = ctx
@@ -532,23 +656,40 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
       i++
       continue
     }
-    // the list of an endpoint's parameters (GH-5030) stands between two comments, which GitHub and the `.md` do not show: in the app it is
-    // a block of its own, which `main.css` sets off
-    const list = PARAMETERS_MARK.exec(line)
-    if (list) {
+    // a part of a page between two comments (GH-5030, GH-5029), which GitHub and the `.md` do not show: in the app the variants of an
+    // example are tabs, and any other part is a block of its own, which `main.css` sets off
+    const mark = MARK.exec(line.trimEnd())
+    if (mark) {
       flush()
+      const [, closing, name] = mark as unknown as [string, string | undefined, string]
+      if (name === 'tabs') {
+        const end = closing ? -1 : tabsEnd(lines, i)
+        if (end < 0) {
+          problems.push(`${opts.file}: <!-- ${closing ?? ''}tabs --> does not alternate with its other mark`)
+          i++
+          continue
+        }
+        out.push(...tabs(lines.slice(i + 1, end), ctx, level))
+        i = end + 1
+        continue
+      }
       // one that is not closed would take the rest of the page into its block, and the search would lose those sections
-      if (!list[1] === ctx.inParameters)
-        problems.push(`${opts.file}: <!-- ${list[1] ?? ''}parameters --> does not alternate with its other mark`)
-      ctx.inParameters = !list[1]
+      if (closing ? ctx.region !== name : ctx.region !== null) {
+        problems.push(`${opts.file}: <!-- ${closing ?? ''}${name} --> does not alternate with its other mark`)
+        i++
+        continue
+      }
+      ctx.region = closing ? null : name
       if (target === 'mdc')
-        out.push(list[1] ? '::' : '::div{.docs-parameters}')
+        out.push(closing ? '::' : `::div{.docs-${name}}`)
       i++
       continue
     }
     const alert = alertOf(line)
     if (alert !== null) {
       flush()
+      if (ctx.region)
+        problems.push(`${opts.file}: a note cannot stand in <!-- ${ctx.region} -->`)
       // a GitHub alert, as the README writes them: the lines of the quote that follow are its text
       const quoted: string[] = []
       i++
@@ -584,6 +725,8 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
         continue
       }
       if (name in ADMONITIONS) {
+        if (ctx.region)
+          problems.push(`${opts.file}: a note cannot stand in <!-- ${ctx.region} -->`)
         out.push(callout(name, convertLines(block.content.join('\n'), ctx, level).join('\n'), target))
         continue
       }
@@ -644,12 +787,12 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
 }
 
 export function convertMyst(source: string, opts: ConvertOptions): ConvertResult {
-  const ctx: Context = { opts, target: opts.target ?? 'mdc', problems: [], toctree: [], toctrees: [], cells: 0, inParameters: false }
+  const ctx: Context = { opts, target: opts.target ?? 'mdc', problems: [], toctree: [], toctrees: [], cells: 0, region: null, tabBlocks: 0 }
   // the front matter is MyST-NB's (`file_format: mystnb`, the kernel): nothing the app reads
   const text = source.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '')
   const marked = convertLines(text, ctx, 0).join('\n').trim().split('\n')
-  if (ctx.inParameters)
-    ctx.problems.push(`${ctx.opts.file}: <!-- parameters --> is not closed`)
+  if (ctx.region)
+    ctx.problems.push(`${ctx.opts.file}: <!-- ${ctx.region} --> is not closed`)
   // the title is the heading the page starts with, which the page then does not repeat
   let title = ''
   const heading = headingOf(marked[0] ?? '')
