@@ -869,6 +869,64 @@ def _persistent_runs(df: pl.DataFrame, plan: Plan) -> pl.Series:
     return pl.repeat(value=False, n=df.height, dtype=pl.Boolean, eager=True).scatter(hits, True).alias("hit")  # noqa: FBT003
 
 
+def runs_read_alike(
+    frame: pl.DataFrame, plan: Plan, *, years: tuple[int, int], near: tuple[dt.datetime, dt.datetime]
+) -> bool:
+    """Tell whether ``stuck`` judges a series that was cut to some calendar years as it judges the whole series.
+
+    For a provider that reads only the rows a window needs. ``frame`` holds the column ``timestamp`` and a column for
+    each parameter (as the source names it) with the value as the source wrote it, of the merged series; ``years`` are
+    the first and last year that it holds whole, and ``near`` the span whose verdicts the answer depends on. The rows
+    beside a window must reach as far as the longest run (the provider's margin), so that a run that leaves the frame
+    is as long there as its limit. What is left is the step the run is judged at (``_with_reporting_step``), which is
+    that of the calendar year of its first reading, or of the whole series where the year has too few changes of value
+    to tell: so every run that is long enough to count and reaches ``near`` has to begin in one of ``years``, and that
+    year has to have the changes. A year that has them two times over is asked for, so that the hour a provider shifts
+    stamps by and the readings it drops then make no difference.
+    """
+    for name, rule in plan.persistence:
+        if name not in frame.columns:
+            continue
+        value = pl.col(name).cast(pl.Float64, strict=False)
+        to = plan.parameters[name].to_canonical
+        readings = (
+            frame.select("timestamp", (value if to is None else to(value)).alias("_v"))
+            .filter(pl.col("_v").is_not_null() & pl.col("_v").is_not_nan())
+            .sort("timestamp", maintain_order=True)
+            .with_columns(_v=pl.col("_v").round(DECIMALS), _year=pl.col("timestamp").dt.year())
+            .with_columns(_change=pl.col("_v").ne(pl.col("_v").shift()).fill_null(value=True))
+            .with_columns(
+                _run=(pl.col("_change") | (pl.col("timestamp").diff() > plan.persistence_gap))
+                .fill_null(value=True)
+                .cum_sum(),
+                parameter=pl.lit(name),
+            )
+        )
+        runs = (
+            readings.group_by("_run", "parameter")
+            .agg(
+                pl.col("_v").first(),
+                pl.col("_year").first(),
+                pl.col("timestamp").min().alias("_first"),
+                pl.col("timestamp").max().alias("_last"),
+                pl.len().alias("_length"),
+            )
+            .filter(
+                (pl.col("_length") >= shortest_run(rule))
+                & _counted_by({name: rule})
+                & (pl.col("_last") >= near[0])
+                & (pl.col("_first") <= near[1])
+            )
+        )
+        if runs.is_empty():
+            continue
+        told = readings.group_by("_year").agg(pl.col("_change").sum().alias("_changes"))
+        told = told.filter((pl.col("_changes") >= 2 * MIN_CHANGES) & pl.col("_year").is_between(*years))
+        if runs.join(told, on="_year", how="anti").height:
+            return False
+    return True
+
+
 def _jumps(df: pl.DataFrame, plan: Plan, elsewhere: Sequence[pl.Expr], found: Sequence[pl.Series]) -> pl.Series:
     """Mark the readings that jump by more than the table of ``model/rate_of_change.py`` allows (the check ``step``).
 
