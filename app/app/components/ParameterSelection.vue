@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
+
 // Accept initial values from parent via v-model
 const props = withDefaults(defineProps<{
   modelValue?: {
@@ -176,9 +178,11 @@ const networkItems = computed(() => {
 })
 
 // provider-network coverage
+const scope = inject(TOUR_FETCH_SCOPE, undefined)
 const { data: providerNetworkCoverage, pending: networkCoveragePending, status: networkCoverageStatus, error: networkCoverageError, refresh: refreshProviderNetworkCoverage } = useFetch(
   '/api/coverage',
   {
+    key: scope && `${scope}-coverage`,
     query: computed(() => ({
       provider: provider.value,
       network: network.value,
@@ -470,6 +474,15 @@ watch(() => props.leadTime, (_, previous) => {
     parameters.value = [...params.value]
   else
     parameters.value = parameters.value.filter(p => params.value.includes(p))
+})
+
+// what could not be loaded, in the words of the notice above the fields (for the tour, GH-5035)
+defineExpose({
+  failure: computed(() => {
+    if (coverageFailed.value)
+      return t('parameterSelection.backendUnreachable')
+    return networkCoverageFailed.value ? t('parameterSelection.networkDataFailed') : null
+  }),
 })
 
 function selectAllParameters() {

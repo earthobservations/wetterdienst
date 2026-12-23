@@ -1,0 +1,151 @@
+import type { Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { expect, test } from '@playwright/test'
+import { TOUR_COVERAGE, TOUR_VALUES, ZINNWALD } from '../helpers/explorer-tour-answers'
+import { ApiFailure, mockBackend, STATIONS } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
+
+// The guided tour of the Explorer (GH-5035), on a desktop's window and a phone's, with the API answered by the mock backend
+
+gotoWaitsForHydration(test)
+
+const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
+
+async function mockTour(page: Page, baseURL: string, broken: { values: boolean } = { values: false }) {
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
+  await mockBackend(page, baseURL, {
+    coverage: () => ({ metadata: { api_version: '1', schema_version: '1', warnings: [] }, resolutions: TOUR_COVERAGE }),
+    stations: () => ({ stations: [...STATIONS, ZINNWALD] }),
+    values: () => broken.values ? new ApiFailure(500, 'The source did not answer') : { values: TOUR_VALUES },
+  })
+}
+
+const hint = (page: Page) => page.getByTestId('tour-hint')
+const next = (page: Page) => page.getByTestId('tour-next')
+
+async function step(page: Page, at: number, title: string) {
+  await expect(hint(page)).toContainText(`Step ${at} of 6`)
+  await expect(hint(page).getByRole('heading', { name: title })).toBeVisible()
+  await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true')
+}
+
+/** The hint and the marked area do not overlap */
+async function apart(page: Page) {
+  await expect.poll(async () => {
+    const [a, b] = await Promise.all([hint(page).boundingBox(), page.getByTestId('tour-ring').boundingBox()])
+    if (!a || !b)
+      return false
+    return a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height
+  }).toBe(true)
+}
+
+const sizes = { desktop: { width: 1280, height: 900 }, phone: { width: 390, height: 780 } }
+
+for (const [device, viewport] of Object.entries(sizes)) {
+  test.describe(`the Explorer's tour on a ${device}`, () => {
+    test.use({ viewport })
+
+    test('leads through its six steps and gives the page back', async ({ page, baseURL }) => {
+      await mockTour(page, baseURL!)
+      await page.goto('/explorer')
+      const start = page.getByTestId('tour-start')
+      await expect(start).toHaveCount(1)
+      const address = page.url()
+      const remembered = () => page.evaluate(() => JSON.stringify(Object.entries(window.localStorage).sort()))
+      await expect(page.getByTestId('tool-placeholder')).toBeVisible()
+      const before = await remembered()
+      await start.click()
+
+      const titles = ['data', 'place', 'show', 'table', 'chart', 'take'].map(key => en.tour.explorer[key].title)
+      for (const [at, title] of titles.entries()) {
+        await step(page, at + 1, title)
+        await expect(hint(page)).toBeFocused()
+        await apart(page)
+        if (at === 3) {
+          await expect(page.getByRole('cell', { name: '312', exact: true })).toBeAttached()
+          await expect(hint(page).getByText(en.tour.explorer.table.swipe)).toHaveCount(device === 'phone' ? 1 : 0)
+        }
+        if (at === 4)
+          await expect(page.getByRole('button', { name: en.dataViewer.viewChart })).toHaveAttribute('aria-pressed', 'true')
+        await next(page).click()
+      }
+      await expect(hint(page)).toHaveCount(0)
+      await expect(start).toBeFocused()
+      expect(page.url()).toBe(address)
+      // nothing of the example is remembered
+      expect(await remembered()).toBe(before)
+      await expect(page.getByTestId('tool-placeholder')).toBeVisible()
+    })
+
+    test('ends with Escape, with what was chosen still there', async ({ page, baseURL }) => {
+      await mockTour(page, baseURL!)
+      await page.goto('/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=precipitation_amount&mode=station&stations=00011&startDate=2020-01-01&endDate=2020-01-31')
+      await page.getByRole('button', { name: en.common.fetch, exact: true }).click()
+      await expect(page.getByRole('table').first()).toBeVisible()
+      await page.getByRole('button', { name: en.dataViewer.viewChart }).click()
+      const address = page.url()
+      const history = await page.evaluate(() => window.history.length)
+
+      await page.getByTestId('tour-start').click()
+      await step(page, 1, en.tour.explorer.data.title)
+      await next(page).click()
+      await step(page, 2, en.tour.explorer.place.title)
+      await page.keyboard.press('Escape')
+
+      await expect(hint(page)).toHaveCount(0)
+      expect(page.url()).toBe(address)
+      expect(await page.evaluate(() => window.history.length)).toBe(history)
+      await expect(page.getByRole('button', { name: en.dataViewer.viewChart })).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByTestId('tour-start')).toBeFocused()
+    })
+
+    test('says that the source failed, asks again on Retry and can be ended', async ({ page, baseURL }) => {
+      const broken = { values: true }
+      await mockTour(page, baseURL!, broken)
+      await page.goto('/explorer')
+      await page.getByTestId('tour-start').click()
+      for (const key of ['data', 'place', 'show']) {
+        await expect(hint(page).getByRole('heading', { name: en.tour.explorer[key].title })).toBeVisible()
+        await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true')
+        await next(page).click()
+      }
+      await expect(page.getByTestId('tour-failure')).toContainText(en.dataViewer.fetchError)
+      await expect(next(page)).toHaveAttribute('aria-disabled', 'true')
+      // the hint says it, and no toast lies over the hint's buttons
+      await expect(page.getByText(en.dataViewer.fetchErrorToastTitle)).toHaveCount(0)
+      broken.values = false
+      await page.getByTestId('tour-retry').click()
+      await step(page, 4, en.tour.explorer.table.title)
+      await page.getByTestId('tour-end').click()
+      await expect(hint(page)).toHaveCount(0)
+    })
+
+    test('ends where the page is left', async ({ page, baseURL }) => {
+      await mockTour(page, baseURL!)
+      await page.goto('/map')
+      await page.goto('/explorer')
+      await page.getByTestId('tour-start').click()
+      await step(page, 1, en.tour.explorer.data.title)
+      await page.goBack()
+      await expect(hint(page)).toHaveCount(0)
+      await expect(page.locator('.tour-shade')).toHaveCount(0)
+    })
+  })
+}
+
+test.describe('a window made narrow during the tour', () => {
+  test.use({ viewport: sizes.desktop })
+
+  test('keeps the hint, now as a sheet, and the step', async ({ page, baseURL }) => {
+    await mockTour(page, baseURL!)
+    await page.goto('/explorer')
+    await page.getByTestId('tour-start').click()
+    await step(page, 1, en.tour.explorer.data.title)
+    await page.setViewportSize(sizes.phone)
+    await expect(hint(page)).toHaveClass(/tour-sheet/)
+    await step(page, 1, en.tour.explorer.data.title)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.tour-shade')).toHaveCount(0)
+  })
+})

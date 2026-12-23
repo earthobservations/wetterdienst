@@ -23,6 +23,14 @@ An interpolation or a summary is one series and has no station column.
 
 The downloads do not carry the details.
 
+## The tour
+
+**Show me how** leads you through the Explorer in six steps. It stands in the empty area, and on a phone beside the link to this page. Once you chose a place, the button is in the head of the page.
+
+The tour uses the rain of the August 2002 flood at Zinnwald-Georgenfeld. It fills in everything itself: you only press **Next**. The last step shows where to download.
+
+Your own selection, result and view are kept and come back when the tour ends. End it at any time with the X or the Escape key. If the data cannot be loaded, the tour says so and offers **Retry**.
+
 ## Places
 
 In **Interpolation** and **Summary** the point given as coordinates can be found by the name of a place (the field "Find a place"), which fills the coordinates, shows the place with where it lies and says the temperature is not corrected for height (a place has none); the link carries `placeName` and `placeRegion` beside `lat` and `lon` (see [Places in the tools](search-and-settings.md#places-in-the-tools)).

@@ -16,6 +16,12 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Explorer]` A guided tour, "Show me how": six short hints lead through a real example, the rain
+  of the August 2002 flood at Zinnwald-Georgenfeld. Your own selection is there again when it ends.
+  Desktop and phone, in every language of the app (GH-5035)
+
 ## [0.66.0] - 2026-12-23
 
 Paired with backend 0.207.0. It needs no route or field that 0.206.0 lacks and runs with it too, but

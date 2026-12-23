@@ -25,6 +25,7 @@ import { processingNote } from '~/utils/processing-note'
 import { creditLines, termsOfProvider } from '~/utils/provider-credit'
 import { estimateRows, hasNoReadingsYet, untilToday, windowForRefusal } from '~/utils/row-window'
 import { timestampDate } from '~/utils/timestamp'
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { valueDetails } from '~/utils/value-details'
 import { exportColumns, field, fieldText, valuesToCsv, valuesToJson } from '~/utils/values-export'
 
@@ -76,6 +77,8 @@ const parameterSelection = computed(() => {
 // View mode toggle
 type ViewMode = 'table' | 'graph'
 const viewMode = ref<ViewMode>('table')
+// the chart's settings start closed (the tour on a phone)
+const compactChart = ref(false)
 
 // The charts on the page (GH-4096): the single chart, or one for each facet. Each draws itself (`ExplorerChart.vue`, whose
 // ECharts code is fetched when a chart is first drawn, not on mount: the default view is the table); the viewer asks them
@@ -226,6 +229,8 @@ const allValues = computed(() => valuesData.value?.values ?? [])
 const fetchErrorMessage = computed(() => valuesError.value ? describeFetchError(valuesError.value) : null)
 
 const toast = useToast()
+// the tour's copy of the tool (GH-5035) says a failure in its hint, where a toast would lie over the hint's buttons
+const inTour = !!inject(TOUR_FETCH_SCOPE, undefined)
 
 // The refusal of a limit (400, `limit-exceeded`) is a state of the table area and not a failure: the
 // numbers of the refusal, what can be done and the ways on, in the page's language (GH-3457). Any other
@@ -334,7 +339,7 @@ function applyWindow(window: { startDate: string, endDate: string }) {
 }
 
 watch(valuesError, (err) => {
-  if (!err || noticeFor(err, sentRequest.value))
+  if (!err || inTour || noticeFor(err, sentRequest.value))
     return
   toast.add({
     title: t('dataViewer.fetchErrorToastTitle'),
@@ -1010,6 +1015,11 @@ defineExpose({
   holdsSelection,
   valuesPending,
   fetchErrorMessage,
+  /** The tour switches between the table and the chart (GH-5035), on a phone with the chart's settings closed, so that the chart is in view */
+  showView: (view: ViewMode, options: { compact?: boolean } = {}) => {
+    compactChart.value = options.compact ?? false
+    viewMode.value = view
+  },
 })
 
 // Set facet chart ref
@@ -1038,7 +1048,7 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
 
       <!-- View mode toggle -->
       <div class="flex justify-center">
-        <div class="flex items-center gap-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg">
+        <div class="flex items-center gap-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg" data-tour="view">
           <UButton
             icon="i-ph-table"
             :aria-label="t('dataViewer.viewTable')"
@@ -1087,16 +1097,16 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
                 />
               </UTooltip>
             </template>
-            <GetDataButton :request="dataRequest" :stations="dataRequestStations" :disabled="valuesPending" />
+            <GetDataButton :request="dataRequest" :stations="dataRequestStations" :disabled="valuesPending" data-tour="take" />
             <UDropdownMenu :items="downloadMenuItems" :modal="false">
-              <UButton size="xs" variant="ghost" icon="i-ph-download-simple" :aria-label="viewMode === 'graph' ? t('dataViewer.downloadChart') : t('dataViewer.download')" :disabled="valuesPending" />
+              <UButton size="xs" variant="ghost" icon="i-ph-download-simple" :aria-label="viewMode === 'graph' ? t('dataViewer.downloadChart') : t('dataViewer.download')" :disabled="valuesPending" data-tour="take" />
             </UDropdownMenu>
           </div>
         </div>
       </div>
 
       <!-- Chart Settings (only in graph mode) -->
-      <UCollapsible v-if="viewMode === 'graph'" :default-open="true">
+      <UCollapsible v-if="viewMode === 'graph'" :default-open="!compactChart">
         <UButton
           :label="t('dataViewer.chartSettings')"
           variant="subtle"
@@ -1121,7 +1131,7 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
       </UCollapsible>
 
       <!-- Content -->
-      <UCard ref="card" tabindex="-1" role="group" :aria-labelledby="dataTitleId" class="outline-none" :ui="{ body: valuesPending ? 'flex items-center justify-center min-h-40' : '' }">
+      <UCard ref="card" data-tour="result" tabindex="-1" role="group" :aria-labelledby="dataTitleId" class="outline-none" :ui="{ body: valuesPending ? 'flex items-center justify-center min-h-40' : '' }">
         <div v-if="valuesPending" class="flex items-center justify-center py-12">
           <UIcon name="i-ph-circle-notch" class="w-8 h-8 animate-spin text-primary-600 dark:text-primary-500" />
         </div>

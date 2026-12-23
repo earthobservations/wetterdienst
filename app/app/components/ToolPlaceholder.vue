@@ -11,6 +11,11 @@ const props = defineProps<{
   tool: string
 }>()
 
+defineSlots<{
+  /** An action under the sentence (the Explorer's tour) */
+  default?: () => unknown
+}>()
+
 const { t } = useI18n()
 const section = computed(() => {
   const found = TOOLS.find(tool => tool.key === props.tool)
@@ -30,5 +35,6 @@ const section = computed(() => {
     <p class="text-sm">
       {{ t(`toolPlaceholder.${section.key}`) }}
     </p>
+    <slot />
   </div>
 </template>
