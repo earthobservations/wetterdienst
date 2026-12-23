@@ -38,12 +38,12 @@ function namesOf(answer: ProviderNetworkCoverageAnswer): Array<{ name: string, d
   }))
 }
 
-const { data, status, error, refresh } = useFetch('/api/coverage', {
+const { data, status, pending, error, refresh } = useFetch('/api/coverage', {
   key: () => `network-coverage/${props.provider}/${props.network}`,
   query: { provider: props.provider, network: props.network },
   watch: false,
   transform: namesOf,
-  ...API_ANSWER_FOR_PAGE,
+  ...API_FETCH_FOR_PAGE,
 })
 
 // what the server could not get is asked for again by the browser
@@ -69,6 +69,8 @@ const firstDataset = computed(() => {
   return resolution ? `${resolution.name}/${resolution.datasets[0]!.name}` : ''
 })
 const failure = computed(() => error.value ? describeFetchError(error.value) : '')
+// asked again when the connection returns (GH-4866), as the Retry would
+useRetryWhenOnline(() => !!failure.value && !pending.value, () => refresh())
 </script>
 
 <template>

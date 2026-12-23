@@ -23,9 +23,11 @@ const collator = computed(() => new Intl.Collator(formatLanguage.value, { numeri
 // Not awaited: a top-level `await` makes this page's setup async, which suspends a page change
 // in the browser behind the request, so the loading state below could never be seen. The server waits for
 // the answer all the same (the page is drawn from it, GH-4668).
-const asked = useFetch('/api/glossary', { transform: (answer: GlossaryResponse): GlossaryEntry[] => answer.parameters, ...API_ANSWER_FOR_PAGE })
+const asked = useFetch('/api/glossary', { transform: (answer: GlossaryResponse): GlossaryEntry[] => answer.parameters, ...API_FETCH_FOR_PAGE })
 const { data: glossary, pending, error, refresh } = asked
 const failure = computed(() => error.value && !glossary.value ? describeFetchError(error.value) : '')
+// asked again when the connection returns (GH-4866), as the Retry would
+useRetryWhenOnline(() => !!failure.value && !pending.value, () => refresh())
 // a glossary that the server could not get (the backend was down, or slow) is asked for again by the browser, and not kept as an empty one
 onMounted(() => {
   if (error.value)

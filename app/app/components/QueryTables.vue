@@ -10,6 +10,14 @@ import { STATIONS_TABLE, writtenName } from '~/utils/query-catalog'
 // says so.
 const props = defineProps<{
   catalog: QueryCatalog
+  /** Whether the networks are there, on their way, or could not be read (GH-4866): a list that could not be read says so, with a Retry, and is no "Nothing matches" */
+  providersState?: 'ready' | 'loading' | 'failed'
+  /** What the Retry of the notice that the networks could not be read does */
+  reloadProviders?: () => Promise<unknown>
+  /** The networks whose datasets could not be read, by key */
+  failedNetworks?: Record<string, true>
+  /** Reads the datasets of a network again (the Retry of one that failed) */
+  loadNetwork?: (key: string) => Promise<unknown>
 }>()
 
 const emit = defineEmits<{
@@ -22,6 +30,22 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const filter = ref('')
 const filterId = useId()
+const filterInput = useTemplateRef<{ inputRef?: HTMLInputElement | null }>('filterInput')
+
+// The networks could not be read (GH-4866): said, with a Retry that asks again, and asked again when the connection returns. The notice stays while its Retry is under way (the
+// button keeps the focus) and a Retry that works hands the focus to the filter, which the tables below it now fill
+const providersFailed = computed(() => props.providersState === 'failed')
+const { busy: reloading, retry: retryProviders } = useRetry(() => props.reloadProviders?.())
+const noticeShown = computed(() => providersFailed.value || reloading.value)
+const notice = useTemplateRef<HTMLElement>('notice')
+useRetryWhenOnline(() => providersFailed.value, retryProviders)
+useFocusAfterRetry(noticeShown, notice, () => filterInput.value?.inputRef)
+// the notice's text is mounted anew for each failure, so that a Retry that fails too is announced again
+const failures = ref(0)
+watch(providersFailed, (failed) => {
+  if (failed)
+    failures.value++
+})
 const open = ref(new Set<string>())
 
 const needle = computed(() => filter.value.trim().toLowerCase())
@@ -61,6 +85,10 @@ function toggle(id: string, network?: QueryNetwork, key?: string) {
     emit('open', key)
 }
 
+const tables = useTemplateRef<HTMLElement>('tables')
+/** The entry of a network in the list, which its datasets hang from */
+const networkButton = (key: string) => tables.value?.querySelector<HTMLElement>(`[data-network="${key}"]`)
+
 /** A level is shown open where it is, or where the filter is on and something below it matches */
 const shown = (id: string) => open.value.has(id) || needle.value !== ''
 
@@ -74,19 +102,26 @@ function datasetsOf(network: QueryNetwork) {
 </script>
 
 <template>
-  <section class="query-tables" aria-labelledby="query-tables-title" data-testid="query-tables">
+  <section ref="tables" class="query-tables" aria-labelledby="query-tables-title" data-testid="query-tables">
     <h2 id="query-tables-title" class="query-card-title">
       <UIcon name="i-ph-table" class="size-5" aria-hidden="true" />
       {{ t('queryPage.tablesTitle') }}
     </h2>
     <div class="px-3 pb-2">
       <label :for="filterId" class="sr-only">{{ t('queryPage.filterLabel') }}</label>
-      <UInput :id="filterId" v-model="filter" icon="i-ph-magnifying-glass" size="sm" class="w-full" :placeholder="t('queryPage.filterPlaceholder')" data-testid="query-filter" />
+      <UInput :id="filterId" ref="filterInput" v-model="filter" icon="i-ph-magnifying-glass" size="sm" class="w-full" :placeholder="t('queryPage.filterPlaceholder')" data-testid="query-filter" />
       <p v-if="needle" class="mt-1 text-xs text-muted">
         {{ t('queryPage.filterHint') }}
       </p>
     </div>
-    <ul class="query-tree" data-testid="query-tree">
+    <!-- the networks could not be read: the tables are not missing, they are not there (GH-4866) -->
+    <div v-if="noticeShown" ref="notice" class="query-failed" data-testid="query-tables-failed">
+      <p v-if="!reloading" :key="failures" role="alert" class="text-sm text-error" data-testid="query-tables-failed-text">
+        {{ t('queryPage.tablesFailed') }}
+      </p>
+      <RetryButton :busy="reloading" data-testid="query-tables-retry" @retry="retryProviders" />
+    </div>
+    <ul v-else class="query-tree" data-testid="query-tree">
       <li v-for="node in providers" :key="node.provider">
         <button type="button" class="query-node" :aria-expanded="shown(node.provider)" @click="toggle(node.provider)">
           <UIcon :name="shown(node.provider) ? 'i-ph-caret-down' : 'i-ph-caret-right'" class="size-4 shrink-0" aria-hidden="true" />
@@ -95,7 +130,7 @@ function datasetsOf(network: QueryNetwork) {
         </button>
         <ul v-if="shown(node.provider)" class="query-level">
           <li v-for="entry in node.networks" :key="entry.key">
-            <button type="button" class="query-node" :aria-expanded="shown(entry.key)" @click="toggle(entry.key, entry.network, entry.key)">
+            <button type="button" class="query-node" :data-network="entry.key" :aria-expanded="shown(entry.key)" @click="toggle(entry.key, entry.network, entry.key)">
               <UIcon :name="shown(entry.key) ? 'i-ph-caret-down' : 'i-ph-caret-right'" class="size-4 shrink-0" aria-hidden="true" />
               <span>{{ entry.network.network }}</span>
               <span class="query-count">{{ entry.network.kind }}</span>
@@ -110,9 +145,12 @@ function datasetsOf(network: QueryNetwork) {
                     <span class="font-mono">{{ STATIONS_TABLE }}</span>
                   </button>
                 </li>
-                <li v-if="entry.network.datasets === null" class="query-note" role="status">
-                  {{ t('queryPage.loadingDatasets') }}
-                </li>
+                <QueryDatasetsPending
+                  :pending="entry.network.datasets === null"
+                  :failed="!!failedNetworks?.[entry.key]"
+                  :retry="() => loadNetwork?.(entry.key)"
+                  :target="() => networkButton(entry.key)"
+                />
                 <li v-for="dataset in datasetsOf(entry.network)" :key="dataset.key">
                   <div class="flex items-center">
                     <button type="button" class="query-table grow" :title="t('queryPage.insertTable', { name: writtenName(entry.network.provider, entry.network.network, { dataset: dataset.key }) })" @click="emit('insert', writtenName(entry.network.provider, entry.network.network, { dataset: dataset.key }))">
@@ -140,7 +178,10 @@ function datasetsOf(network: QueryNetwork) {
           </li>
         </ul>
       </li>
-      <li v-if="!providers.length" class="query-note" role="status">
+      <li v-if="!providers.length && providersState === 'loading'" class="query-note" role="status">
+        {{ t('queryPage.loadingTables') }}
+      </li>
+      <li v-else-if="!providers.length" class="query-note" role="status">
         {{ t('queryPage.nothingMatches') }}
       </li>
     </ul>
@@ -167,6 +208,13 @@ function datasetsOf(network: QueryNetwork) {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ui-text-muted);
+}
+.query-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.25rem 0.875rem 0.875rem;
 }
 .query-tree {
   padding: 0 0.5rem 0.75rem;

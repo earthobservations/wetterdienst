@@ -59,6 +59,10 @@ const props = defineProps<{
   loading?: boolean
   /** The list of the stations could not be fetched */
   error?: boolean
+  /** The failure of the list is one that no answer came to (an outage, not an answer that says no): the notice has a Retry, which is `retry` (GH-4866) */
+  retryable?: boolean
+  /** The Retry is under way (`useRetry`'s `busy`) */
+  retrying?: boolean
   /** The list was fetched and has no station */
   empty?: boolean
   /** A visible label of the choice (the stripes' "Station"): the search's own where the list is shown */
@@ -79,6 +83,8 @@ const emit = defineEmits<{
   'update:mode': [mode: StationPickerMode]
   /** A place was chosen in the search (with `places`): the caller finds the stations near it */
   'update:place': [place: PlaceMatch]
+  /** The Retry of the notice that the list could not be fetched is pressed: the caller asks for it again */
+  'retry': []
 }>()
 
 defineSlots<{
@@ -110,7 +116,18 @@ const modeOptions = computed(() => [
 ])
 
 // where the list is the page's own (the stripes, `locate` is `'list'`) it is reloaded by changing what it is of, or by reloading the page: the text of the picker that opens and closes does not fit
-const loadErrorText = computed(() => props.locate === 'list' ? t('stationSelection.loadErrorList') : t('stationSelection.loadError'))
+// where it can be asked for again the Retry is the way, and the text says only what happened (GH-4866)
+const loadErrorText = computed(() => props.retryable ? t('stationSelection.loadFailed') : props.locate === 'list' ? t('stationSelection.loadErrorList') : t('stationSelection.loadError'))
+// the list is told, and the Retry is offered, until a Retry that works takes the notice away: the focus goes on to the search that its list fills
+const failedNotice = useTemplateRef<HTMLElement>('failedNotice')
+// the notice stays while its Retry is under way, which keeps the button, and the focus it holds, where they are
+const failureShown = computed(() => !!props.error && (!props.loading || (!!props.retryable && !!props.retrying)))
+// the notice's text is mounted anew for each failure, so that a Retry that fails too is announced again
+const failures = ref(0)
+watch(() => props.loading, (now) => {
+  if (!now && props.error)
+    failures.value++
+})
 
 const mapHint = computed(() => props.multiple ? t('stationSelection.mapHintMultiple') : t('stationSelection.mapHint'))
 
@@ -235,6 +252,8 @@ const items = computed(() => headed.value
 // GH-4821). While the greyed places of the text before are listed, Enter takes nothing the reader has not moved to.
 const menu = useTemplateRef<HighlightMenu>('menu')
 const { highlightFirst } = useReaderHighlight(menu, { text: searchTerm, open, awaiting: () => placeItems.value.some(item => item.disabled) })
+// a Retry that works takes its notice, and the focus in it, away: the focus goes on to the search the list fills (the map, which has no control to take it, leaves it where it falls)
+useFocusAfterRetry(() => !!props.retryable && failureShown.value, failedNotice, () => (menu.value as { triggerRef?: HTMLElement } | null)?.triggerRef)
 const choosablePlaces = computed(() => placeItems.value.filter(item => !item.disabled).map(item => item.value).join('\n'))
 watch(choosablePlaces, (now) => {
   if (now)
@@ -563,6 +582,10 @@ async function clearAll() {
         :placeholder="t('common.stationSearch')"
         :aria-describedby="selectedForLabel ? selectedLineId : undefined"
       >
+        <!-- a list that could not be fetched is told so, not as "No matching data" (GH-4866): the stations are not missing, they are not there yet -->
+        <template v-if="error && !loading" #empty>
+          {{ loadErrorText }}
+        </template>
         <template v-if="places" #content-bottom>
           <PlacesCredit v-if="placeItems.length" class="border-t border-default px-3 py-2" />
         </template>
@@ -590,7 +613,14 @@ async function clearAll() {
       </div>
     </div>
 
-    <p v-if="error && !loading" class="text-sm text-error text-center">
+    <!-- the list could not be fetched: told, with a Retry where asking again may help (GH-4866) -->
+    <div v-if="retryable && failureShown" ref="failedNotice" class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2" data-testid="station-list-failed">
+      <p v-if="!retrying" :key="failures" role="alert" class="text-sm text-error text-center" data-testid="station-list-failed-text">
+        {{ loadErrorText }}
+      </p>
+      <RetryButton :busy="retrying" data-testid="station-list-retry" @retry="emit('retry')" />
+    </div>
+    <p v-else-if="error && !loading" class="text-sm text-error text-center">
       {{ loadErrorText }}
     </p>
     <p v-else-if="empty && !loading" class="text-sm text-gray-500 dark:text-gray-400 text-center">

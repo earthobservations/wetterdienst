@@ -46,6 +46,8 @@ const providers = computed(() => (providerList.value?.providers ?? [])
   .map(provider => ({ key: provider.provider, name: provider.name_short, flag: flagEmoji(provider.country_code) }))
   .sort((a, b) => collator.value.compare(a.name, b.name)))
 const providersFailure = computed(() => providersError.value ? describeFetchError(providersError.value) : '')
+// asked again when the connection returns (GH-4866), as the Retry would
+useRetryWhenOnline(() => !!providersFailure.value && !providersPending.value, () => refreshProviders())
 // until the first answer there is nothing to list: the chips' place is held by as many placeholders as
 // there are providers, so the block is about as tall before the answer as after. The count is the one of the
 // providers of `REQUEST_CLASSES`, which `tests/ui/test_app_get_this_data.py` holds to the registry, so a new

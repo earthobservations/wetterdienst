@@ -73,6 +73,13 @@ const { data: stationsData, pending: stationsPending, error: stationsError, refr
 
 const allStations = computed(() => stationsData.value?.stations ?? [])
 
+// The list that could not be fetched, because no answer came to the request (GH-4866: nobody answered, a 429 or a 5xx, or an answer that is not the API's), is told as that, with a Retry that asks for it
+// again, and asked for again when the connection returns; an answer that says no (a 400, a 404) is the request's own, which asking again does not change
+// (with no parameter chosen no list is asked for, so there is nothing to retry)
+const stationsOutage = computed(() => !!props.parameterSelection.parameters?.length && !!stationsError.value && isOutage(stationsError.value))
+const { busy: stationsRetrying, retry: retryStations } = useRetry(() => fetchStations())
+useRetryWhenOnline(() => stationsOutage.value && !stationsPending.value, retryStations)
+
 // The station list can be large, so it's only fetched lazily -- when the
 // picker (select menu or map) is actually opened -- rather than as soon as
 // parameters become valid. The exception is restoring a shared URL's
@@ -193,10 +200,13 @@ function onPick(val: Station[]) {
     :multiple="multiple"
     :loading="stationsPending"
     :error="!!stationsError"
+    :retryable="stationsOutage"
+    :retrying="stationsRetrying"
     :empty="stationsLoaded && !allStations.length"
     :locate="locateQuery"
     :network="stationNetwork"
     @update:selected="onPick"
+    @retry="retryStations"
     @update:open="selectOpen = $event"
     @update:mode="mode = $event"
   >

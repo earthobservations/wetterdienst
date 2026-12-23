@@ -11,7 +11,7 @@ import type { ProvidersResponse } from '#shared/types/api'
  * behind the request, and a page change in the browser would show nothing until it answered. The server waits for it (the page is drawn from it, GH-4668).
  */
 export function useProviders(options: { immediate?: boolean } = {}) {
-  const asked = useFetch<ProvidersResponse>('/api/providers', { key: 'providers', ...API_ANSWER_FOR_PAGE, ...options })
+  const asked = useFetch<ProvidersResponse>('/api/providers', { key: 'providers', ...API_FETCH_FOR_PAGE, ...options })
   // an answer that the server could not get (the backend was down, or slow) is the page's payload: the browser asks again once it has the page, as a reader's Retry would
   if (import.meta.client && getCurrentInstance()) {
     onMounted(() => {

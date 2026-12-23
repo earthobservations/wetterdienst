@@ -16,29 +16,49 @@ Types of changes:
 
 ## [Unreleased]
 
+### Fixed
+
+- A file of the cache that a provider could not read (a body that was cut, an outage page answered
+  with a 200, a file that is not what its name says) is dropped from it when the read fails on it,
+  so the next request asks the provider again, and no longer fails the same way for the 12 hours or
+  the week the file is kept for. Only the file the reader was taking when it failed is dropped,
+  never a good file read beside it, whichever order the files were fetched in (where a polars
+  failure does not say which of several files it is of, as in `dwd/observation`, none is dropped);
+  a file that fails again right after it was fetched anew is kept for five minutes. Covered: the
+  stations and the values of every provider, the station history, `dwd/alerts`, `dwd/storm_cells`,
+  the NOAA hourly inventory, `smhi/observation`, and a body refused for being compressed against
+  its name. Not covered: `dwd/radar`, the KML runs of `dwd/mosmix` and `dwd/dmo`, and the few
+  readers that skip a file they cannot parse, which the docs name (GH-4957)
+
+## [0.207.0] - 2026-12-23
+
 ### Added
 
-- A budget of rows in flight, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` (`restapi_max_rows_in_flight`,
-  500,000 rows by default, 0 for none): the answers that `values`, `statistics`, `interpolate`
-  and `summarize` (and the MCP tools) are building hold at most this many rows together, over
-  every request, where only the cap on requests and the limit of one answer held before, which
-  together allowed a dozen answers at their largest at once (about 3.4 GB; now 2.3 GB, built one
-  after the other). A request that would pass it waits for the others to be sent, and one that
-  waits half of its timeout is a 503 `server-busy` with `Retry-After`, as one past the cap is;
-  one larger than the whole budget is served alone. An answer of up to 10,000 rows, a streamed
-  listing, `/health` and the other routes do not wait (a listing of stations as one body is
-  counted by twice its rows), nor does a request that waits count against the cap meanwhile.
-  `GET /api/version` reports `limits.max_rows_in_flight`. The docs say what the defaults need (a
-  backend of about 2.5 GB) and give the values for a host of 2 GB (GH-4899)
+- A budget of rows in flight, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` (`restapi_max_rows_in_flight`, 500,000
+  rows by default, 0 for none): the answers that `values`, `statistics`, `interpolate` and
+  `summarize` (and the MCP tools) are building hold at most this many rows together, over every
+  request, counted from the estimate of each (a forecast request without a `timestamp` has none and
+  is not counted). Before, only the cap on requests and the limit of one answer applied, which let a
+  dozen of the largest answers be built at once (about 3.4 GB of memory); with the budget they are
+  built one after the other and peak at 2.3 GB. A request that does not fit waits for the others to
+  be sent, and is a 503 `server-busy` with `Retry-After` if it has not had room by half of its
+  timeout (only so many wait, 12 at the default cap: one more is that 503 at once); one larger than
+  the whole budget is served alone. An answer of up to 10,000 rows, a streamed listing, `/health`
+  and the routes that are not counted do not wait (a listing of stations as one body is counted by
+  twice its rows), and a waiting request does not count against the cap. `GET /api/version` reports
+  `limits.max_rows_in_flight`. The docs say what the defaults need (a backend of about 2.5 GB) and
+  give the values for a host of 2 GB (GH-4899)
 - A setting `max_download_bytes` (`WD_MAX_DOWNLOAD_BYTES`; a number or a size such as `512MiB`) is
   the most a single download may be, counted on the bytes as they arrive after a
-  `Content-Encoding` is undone (GH-4903)
+  `Content-Encoding` is undone; 256 MiB by default, see Changed (GH-4903)
 - A setting `cache_max_bytes` (`WD_CACHE_MAX_BYTES`; a number or a size such as `5GiB`, 0 for no
   limit, which stays the default of the library and the command line) holds the downloaded files of
   the cache, as the disk has them in blocks, to a size: over it the files used least recently go
   first, down to about 90 %, and are downloaded again when needed. A cache far over its limit is
-  emptied by several short passes, not by one that stops a request. The official Docker image sets 5
-  GiB. `GET /ready` stays a 200 on a full cache disk and says `"degraded": ["cache-full"]` (GH-4904)
+  emptied in several short passes, so that no request is held up by one long one. The official
+  Docker image sets 5 GiB. An argument or an assignment (`Settings(cache_max_bytes=0)`) beats the
+  environment variable for its cache directory, the same for `max_download_bytes`. `GET /ready`
+  stays a 200 on a full cache disk and says `"degraded": ["cache-full"]` (GH-4904, GH-4974)
 - A new provider, `hungaromet/observation`: the automatic stations of HungaroMet, the Hungarian
   Meteorological Service (10 minutes, hourly, daily, monthly), its 24 wind stations (`wind`) and its
   rain gauges with the snow depth (`daily/rain`), from 2002 on, read key-less from its
@@ -65,27 +85,20 @@ Types of changes:
   request waits for the budget: a large one that does not fit is a 503 at once, so a host that
   sets 32 or more also raises the budget or sets `WD_RESTAPI_MAX_ROWS_IN_FLIGHT=0` for the old
   behaviour (GH-4899)
-- A download is held to 256 MiB, where it was held to 2 GiB: a body that is larger, or inflates
+- A download may be at most 256 MiB, where the limit was 2 GiB: a body that is larger, or inflates
   past it, is cut there and is a `DownloadError` (REST 502) with nothing of it left in the cache.
   Four kinds of file keep a ceiling of their own: NOAA's hourly record of one station (3 GiB; the
   largest measured is 1.44 GB), a month of DWD's RADOLAN grids (2 GiB), the readings of one
   `ea/hydrology` measure (1 GiB) and a page of `rmi/observation` (320 MiB). Set
-  `WD_MAX_DOWNLOAD_BYTES` to raise it. The page of a directory and the answer of a post are held
-  to the default, which they were not (GH-4903)
+  `WD_MAX_DOWNLOAD_BYTES` to raise it. Directory listing pages and the answers to POST requests,
+  which had no limit, are now held to 256 MiB, which the setting does not change (GH-4903)
 
 ### Fixed
 
-- A file of the cache that a provider could not read (a body that was cut, an outage page answered
-  with a 200, a file that is not what its name says) is dropped from it when the read fails on it,
-  so the next request asks the provider again, and no longer fails the same way for the 12 hours or
-  the week the file is kept for. Only the file the reader was taking when it failed is dropped,
-  never a good file read beside it, whichever order the files were fetched in (where a polars
-  failure does not say which of several files it is of, as in `dwd/observation`, none is dropped);
-  a file that fails again right after it was fetched anew is kept for five minutes. Covered: the
-  stations and the values of every provider, the station history, `dwd/alerts`, `dwd/storm_cells`,
-  the NOAA hourly inventory, `smhi/observation`, and a body refused for being compressed against
-  its name. Not covered: `dwd/radar`, the KML runs of `dwd/mosmix` and `dwd/dmo`, and the few
-  readers that skip a file they cannot parse, which the docs name (GH-4957)
+- `eaufrance/hubeau`: every values request failed with a 400 (`DownloadError`), as Hub'Eau now
+  refuses a window starting more than 30 days ago and ours started up to five minutes before that.
+  The window now starts 30 minutes later, so the oldest 30 minutes of the 30 days are no longer
+  returned. (GH-5000)
 - `dwd/observation`: a request for several datasets reads each one the periods it reads asked alone.
   For a window wholly after the local midnight of today (`now` alone), a dataset without a `now`
   release (`daily/climate_summary`) in a request with 10-minute data listed no stations and read
@@ -111,12 +124,12 @@ Types of changes:
   sites, gave every key that is no number (`country`, `location`, `band` and the rest) the value of
   the key before it, or failed on a first key of that kind; a key now keeps its own text. The list
   that ships with the package was made before and is unchanged (GH-4937)
-- A window inside one month or year that does not hold its first moment, asked of a monthly or
-  annual parameter (`--timestamp 2023-06` for an annual value), no longer says that the source has
-  no values: a monthly or annual value is dated at 00:00 UTC on the first day of its month or year
-  and kept only if that moment is in the window, so the answer is empty as before, and the
-  `parameter-without-rows` warning now says that the window does not hold it and names the month or
-  year to ask (`2023`) (GH-4910)
+- A window that lies inside one month or year and does not include its first moment, asked of a
+  monthly or annual parameter (`--timestamp 2023-06` for an annual value), no longer says that the
+  source has no values: a monthly or annual value is dated at 00:00 UTC on the first day of its
+  month or year and returned only if that moment is in the window, so the answer is empty as before,
+  and the `parameter-without-rows` warning now says that the window does not include it and names
+  the month or year to ask (`2023`) (GH-4910)
 
 ### Security
 
@@ -9707,7 +9720,8 @@ Types of changes:
 - Add Gh Action for release
 - Rename library
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.206.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.207.0...HEAD
+[0.207.0]: https://github.com/earthobservations/wetterdienst/compare/v0.206.0...v0.207.0
 [0.206.0]: https://github.com/earthobservations/wetterdienst/compare/v0.205.0...v0.206.0
 [0.205.0]: https://github.com/earthobservations/wetterdienst/compare/v0.204.0...v0.205.0
 [0.204.0]: https://github.com/earthobservations/wetterdienst/compare/v0.203.0...v0.204.0

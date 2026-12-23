@@ -7,7 +7,8 @@ handed a cache directory by every one of its callers and never the `Settings`. S
 of them (`Settings.register_the_download_ceiling`) was given is registered here by the cache directory it names, and
 `util/network.py` asks for what the directory it works in is held to. A `Settings` that was given neither registers
 nothing, so one built beside it (the library builds its own to read the cache directory, the command line one per
-command) takes nothing back -- unless the environment gives one, which every `Settings` then has and registers.
+command) takes nothing back. The environment gives one to every `Settings`, which then registers it, but never over
+one that was passed as an argument for the same directory (GH-4974).
 
 This module imports nothing heavy (no aiohttp, no fsspec, no pydantic), so `Settings` can import it.
 """
@@ -102,21 +103,40 @@ _CEILINGS = (
 _lock = threading.Lock()
 _download: dict[Path, int] = {}
 _cache_max: dict[Path, int] = {}
+#: the (setting, directory) pairs whose registered value was given as an argument (or assigned), which the environment
+#: does not replace (GH-4974)
+_argument: set[tuple[str, Path]] = set()
 
 
 def register(
-    cache_dir: Path | str, *, max_download_bytes: int | None = None, cache_max_bytes: int | None = None
+    cache_dir: Path | str,
+    *,
+    max_download_bytes: int | None = None,
+    cache_max_bytes: int | None = None,
+    argument: bool = True,
 ) -> None:
     """Remember what a `Settings` was given for the cache directory it names: `None` is what it was not given.
 
     What is registered is the directory's, which is shared by every `Settings` that names it: the last that was given
-    one decides, and a `cache_max_bytes` of 0 is a decision (no limit) as any other.
+    one decides, and a `cache_max_bytes` of 0 is a decision (no limit) as any other. `argument` says where the value
+    comes from: True for one the caller passed or assigned, False for one that only the environment (or `.env`) gave.
+    A value of the environment never replaces one that was passed: a script's `Settings(cache_max_bytes=0)` is not
+    undone by the next plain `Settings()` that reads `WD_CACHE_MAX_BYTES` (GH-4974); a later argument replaces an
+    earlier one, and a value of the environment replaces an earlier one of the environment.
     """
+    directory = Path(cache_dir)
     with _lock:
-        if max_download_bytes is not None:
-            _download[Path(cache_dir)] = max_download_bytes
-        if cache_max_bytes is not None:
-            _cache_max[Path(cache_dir)] = cache_max_bytes
+        for name, table, value in (
+            ("max_download_bytes", _download, max_download_bytes),
+            ("cache_max_bytes", _cache_max, cache_max_bytes),
+        ):
+            if value is None:
+                continue
+            if argument:
+                table[directory] = value
+                _argument.add((name, directory))
+            elif (name, directory) not in _argument:
+                table[directory] = value
 
 
 def forget() -> None:
@@ -124,6 +144,7 @@ def forget() -> None:
     with _lock:
         _download.clear()
         _cache_max.clear()
+        _argument.clear()
 
 
 def cache_limit(cache_dir: Path | str) -> int:

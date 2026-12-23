@@ -798,6 +798,22 @@ describe('parameterSelection Component, the data of a network', () => {
     expect(document.activeElement).toBe(button)
   })
 
+  it('asks for the coverage again, once, when the connection returns (GH-4866), and not when nothing failed', async () => {
+    const wrapper = await mountReady({ modelValue: {} })
+    const vm = await pickNetwork(wrapper)
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(true))
+    const before = coverage.asked
+    coverage.down = false
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(vm.resolutions).toContain('daily'))
+    expect(coverage.asked).toBe(before + 1)
+    expect(notice(wrapper).exists()).toBe(false)
+    window.dispatchEvent(new Event('online'))
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(coverage.asked).toBe(before + 1)
+  })
+
   it('asks once for presses made while the first is under way', async () => {
     const wrapper = await mountReady({ modelValue: {} })
     const vm = await pickNetwork(wrapper)

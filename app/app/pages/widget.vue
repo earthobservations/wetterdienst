@@ -2,11 +2,9 @@
 import type { Station, ValuesResponse } from '#shared/types/api'
 import type { RequestError } from '~/utils/request-error'
 import Meteogram from '~/components/Meteogram.vue'
-import { UnexpectedAnswerError } from '~/utils/api-answer'
-import { describeFetchError } from '~/utils/api-error'
 import { fetchRetrying } from '~/utils/fetch-retry'
 import { FORECAST_QUANTITIES, meteogramUnitsKey, meteogramValuesSettings, MOSMIX_METEOGRAM } from '~/utils/meteogram'
-import { backendFailure, describeRequestError, failureOfError } from '~/utils/request-error'
+import { backendFailure, describeRequestError, failureOfFetch } from '~/utils/request-error'
 import { unitsOfAnswer } from '~/utils/units'
 
 // the request of the forecast page, which the map's panel and the widget make as well
@@ -76,14 +74,8 @@ async function loadStation(id: string) {
       failure.value = { kind: 'stationNotFound' }
   }
   catch (e: any) {
-    // a failed lookup says nothing of whether the station exists: told by the backend's answer, or by
-    // the error itself where none came
-    const response: Response | undefined = e?.response
-    failure.value = response
-      ? backendFailure(response.status, response.statusText, e.data)
-      : e instanceof UnexpectedAnswerError
-        ? failureOfError(e)
-        : { kind: 'text', text: describeFetchError(e) }
+    // a failed lookup says nothing of whether the station exists: told by the backend's answer, or that the request failed where none came
+    failure.value = failureOfFetch(e)
   }
 }
 
@@ -107,6 +99,8 @@ const { busy: retryBusy, retry: retryFailed } = useRetry(async () => {
   }
 })
 const failureNotice = useTemplateRef<HTMLElement>('failureNotice')
+// asked again when the connection returns (GH-4866), as the Retry would; an id the backend does not know has none
+useRetryWhenOnline(() => !!failure.value && failure.value.kind !== 'stationNotFound' && !pending.value, retryFailed)
 const mainRegion = useTemplateRef<HTMLElement>('mainRegion')
 // a Retry that works takes its notice, and the focus in it, away: the focus goes on to the widget's content
 useFocusAfterRetry(() => !!error.value, failureNotice, mainRegion, { retrying: () => retryBusy.value })
@@ -141,7 +135,7 @@ async function fetchValues(s: Station) {
   }
   catch (e: any) {
     if (ticket === valuesTicket)
-      failure.value = failureOfError(e)
+      failure.value = failureOfFetch(e)
   }
   finally {
     if (ticket === valuesTicket)

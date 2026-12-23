@@ -13,6 +13,7 @@
     "documentation": "Dokumentation",
     "stationSearch": "Nach Name oder Stations-ID suchen (z. B. München, 10738)",
     "requestFailed": "Anfrage fehlgeschlagen",
+    "offline": "Du bist offline. Fehlgeschlagene Anfragen mit dem Knopf „Erneut versuchen“ laufen noch einmal, sobald du wieder online bist.",
     "backendError": "Backend-Fehler {status}",
     "backendErrorDetail": "Backend-Fehler {status}: {detail}",
     "chartTableHint": "Die Werte stehen in der Tabelle unter dem Diagramm.",
@@ -1185,6 +1186,7 @@
     "noneFound": "Keine Stationen für die gewählten Parameter gefunden",
     "loadError": "Stationen konnten nicht geladen werden. Bitte die Auswahl erneut öffnen.",
     "loadErrorList": "Die Stationen konnten nicht geladen werden. Ändere die Datenquelle oder das Wetterelement oder lade die Seite neu.",
+    "loadFailed": "Die Stationen konnten nicht geladen werden.",
     "selectStations": "Stationen auswählen",
     "selectStation": "Station auswählen",
     "selectedStations": "Ausgewählte Stationen:",
@@ -1337,7 +1339,8 @@
     "centerAll": "Auf alle Stationen zentrieren",
     "centerSelected": "Auf gewählte Station zentrieren",
     "centerSelectedPlural": "Auf gewählte Stationen zentrieren",
-    "markersNotShown": "Die Stationen konnten nicht auf der Karte angezeigt werden. Bitte die Seite neu laden."
+    "markersNotShown": "Die Stationen konnten nicht auf der Karte angezeigt werden. Bitte die Seite neu laden.",
+    "notLoaded": "Die Karte konnte nicht geladen werden. Bitte die Seite neu laden."
   },
   "mapTool": {
     "title": "Stationskarte",
@@ -1777,7 +1780,10 @@
     "insertParameter": "Die Spalte {name} in die Abfrage einfügen",
     "parametersOf": "Parameter von {name} anzeigen ({count})",
     "loadingDatasets": "Die Datensätze werden gelesen …",
+    "loadingTables": "Die Tabellen werden gelesen …",
     "nothingMatches": "Nichts passt.",
+    "tablesFailed": "Die Tabellen konnten nicht geladen werden.",
+    "datasetsFailed": "Die Datensätze dieses Netzwerks konnten nicht geladen werden.",
     "editorLabel": "SQL-Abfrage",
     "editorHint": "{keys} führt die Abfrage aus. Strg+Leertaste öffnet die Vorschläge, Esc schließt sie. Tab übernimmt einen Vorschlag oder rückt ein; zum Verlassen des Editors Esc, dann Tab drücken.",
     "run": "Ausführen",

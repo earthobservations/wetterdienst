@@ -40,6 +40,10 @@ The eight tools are tabs in the header. Each has a page here, which starts with 
 - [Embedding](embedding.md): the forecast as a frame or an image, the climate stripes as an image and the weather warnings as a badge, for another site.
 - [Run your own](run-your-own.md): the Docker images, the settings of the server, search engines, the rate limit, CORS and what the app serves itself.
 
+## Offline
+
+While the browser has no connection, a notice "You are offline" stands over the page. What failed to load and has a **Retry** is asked for again when the connection returns. The browser says only that there is a network, not that the server can be reached.
+
 ## Share a view
 
 Every tool whose view is kept in its address (Forecast, Explorer, Climate stripes, History, Map, Heavy rainfall and Compare) has a **Share** button in the head of its page, beside **About** where it has one (on a narrow screen an icon in the row of the title, beside the ⓘ). It hands on what is on the screen:

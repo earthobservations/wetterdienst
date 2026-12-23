@@ -221,7 +221,8 @@ else it says. A 4xx (a 429 included), a handshake the two cannot agree on and a 
 them to `util.limits.download_ceiling`: the `Settings.max_download_bytes` of the cache directory (256 MiB), or the
 ceiling of a file that is larger and no mistake (`util/limits.py`, each with the measurement it stands on), or the
 `max_bytes` a caller gives. The settings reach it through the cache directory they name, since every caller passes
-that and none passes the settings. A response of the filesystem's session is read under the default whoever reads
+that and none passes the settings. A value of the environment never replaces one that an argument or an assignment
+gave for the same directory (`Settings._arguments`). A response of the filesystem's session is read under the default whoever reads
 it (`_CappedResponse`), a listing's page included.
 
 **Cache size.** `Settings.cache_max_bytes` is registered for the cache directory like the ceiling above and acted on in

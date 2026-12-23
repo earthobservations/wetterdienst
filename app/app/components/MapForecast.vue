@@ -4,7 +4,7 @@ import type { RequestError } from '~/utils/request-error'
 import Meteogram from '~/components/Meteogram.vue'
 import { fetchRetrying } from '~/utils/fetch-retry'
 import { meteogramUnitsKey, meteogramValuesQuery, MOSMIX_DAY_ROWS_PARAMETERS } from '~/utils/meteogram'
-import { backendFailure, describeRequestError, failureOfError } from '~/utils/request-error'
+import { backendFailure, describeRequestError, failureOfFetch } from '~/utils/request-error'
 import { unitsOfAnswer } from '~/utils/units'
 
 // The days ahead at a forecast point, as day rows in the map's panel (GH-3650): the request of the forecast page,
@@ -26,6 +26,9 @@ const unitsAsked = computed(() => meteogramUnitsKey(unitSettings.value, ['temper
 const pending = ref(false)
 const failure = ref<RequestError | null>(null)
 const error = computed(() => failure.value ? describeRequestError(failure.value, t) : null)
+
+// asked again when the connection returns, as the Retry would (GH-4866)
+useRetryWhenOnline(() => !!failure.value && !pending.value, () => load(props.station.station_id))
 
 // the request that is under way, which a newer station's or a retry ends: only the newest answer is shown
 let controller: AbortController | null = null
@@ -53,7 +56,7 @@ async function load(stationId: string) {
   }
   catch (e: any) {
     if (!mine.signal.aborted)
-      failure.value = failureOfError(e)
+      failure.value = failureOfFetch(e)
   }
   finally {
     if (controller === mine) {

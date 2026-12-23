@@ -3,7 +3,7 @@ import type { Point } from '~/utils/map-tool'
 import type { RadarFrame } from '~/utils/radar'
 import type { StormCell } from '~/utils/storm-cells'
 import { defineAsyncComponent } from 'vue'
-import MapStationsNotLoaded from '~/components/MapStationsNotLoaded.vue'
+import MapNotLoaded from '~/components/MapNotLoaded.vue'
 import ProcessingNote from '~/components/ProcessingNote.vue'
 import RadarLegend from '~/components/RadarLegend.vue'
 import RadarPlayer from '~/components/RadarPlayer.vue'
@@ -34,7 +34,7 @@ const formatLanguage = useFormatLanguage()
 // the map's code, Leaflet with it, is loaded apart from the page: the panel is there before the map is
 const StationMap = defineAsyncComponent({
   loader: () => import('~/components/StationMap.vue'),
-  errorComponent: MapStationsNotLoaded,
+  errorComponent: MapNotLoaded,
 })
 
 // from 72 rem the panel is beside the map; below it the map comes first and the panel is under it, in the order the window shows

@@ -273,7 +273,7 @@ The pages of the app ask a failed read of stations, values, history and the like
 `503` that asks for 1 to 10 seconds in `Retry-After` is waited for, and asked once more; one that asks for more (this limit's
 window, the backend's `server-busy`, which says 30) and a `504` (the source was too slow, and a second request is as slow) are
 shown at once, with the `detail` of the answer and without a second request, which would only add load to what is busy. A `502`,
-and a `503` or `429` without `Retry-After`, are asked once more at once. The catalogue reads (providers, coverage, glossary, version) keep one immediate second try, and the radar's frames have a loop of their own (2 s and 6 s).
+and a `503` or `429` without `Retry-After`, are asked once more at once. The catalogue reads (providers, coverage, glossary, version) follow the same rule, and the radar's frames have a loop of their own (2 s and 6 s).
 
 What counts is what waits for the backend: the routes under `/api` that are counted above but for the radar's frame images, the
 `/_ghcn/*` routes, and the `POST` and `DELETE` requests of `/mcp` (they are answered and end). Not counted are the `GET` of

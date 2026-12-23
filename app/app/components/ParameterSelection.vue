@@ -57,6 +57,8 @@ const coveragePending = computed(() => !coverageSettled.value)
 // A request that failed (the backend is down, a 5xx, an answer that is not the list) says nothing about which
 // providers exist: the restriction banners below speak only of an answer that arrived
 const coverageFailed = computed(() => coverageStatus.value === 'error')
+// asked again when the connection returns, as the Retry would (GH-4866)
+useRetryWhenOnline(() => coverageFailed.value, () => refreshProviders())
 
 // Whether the backend accepts the credentials of a network is not part of the list of networks: it
 // is a request to the provider, which a list of every provider must not wait for (GH-2564). It is
@@ -185,7 +187,7 @@ const { data: providerNetworkCoverage, pending: networkCoveragePending, status: 
     watch: false,
     // the resolutions, beside the `metadata` block the answer has
     transform: (answer: ProviderNetworkCoverageAnswer): ProviderNetworkCoverageResponse => answer.resolutions,
-    ...API_ANSWER,
+    ...API_FETCH,
   },
 )
 
@@ -213,6 +215,8 @@ const { busy: networkCoverageRetrying, retry: retryNetworkCoverage } = useRetry(
 // the notice stays while its Retry is under way, which keeps the button, and the focus it holds, where they are
 const networkCoverageNoticeShown = computed(() => !!network.value && (networkCoverageFailed.value || networkCoverageRetrying.value))
 const networkCoverageNotice = useTemplateRef<HTMLElement>('networkCoverageNotice')
+// asked again when the connection returns (GH-4866), as the Retry would
+useRetryWhenOnline(() => networkCoverageFailed.value, retryNetworkCoverage)
 const resolutionSelect = useTemplateRef<{ triggerRef?: HTMLElement }>('resolutionSelect')
 useFocusAfterRetry(networkCoverageNoticeShown, networkCoverageNotice, () => resolutionSelect.value?.triggerRef)
 
