@@ -28,8 +28,15 @@ function close() {
 // another page closes it, and so does its link to the page that is shown
 watch(() => route.fullPath, close)
 function onClick(event: MouseEvent) {
-  if ((event.target as Element).closest('a'))
-    close()
+  const link = (event.target as Element).closest('a')
+  if (!link)
+    return
+  // where this tab stays on its page (the link of the page shown, or one opened in another tab), nothing else takes the focus the closing
+  // panel would hide
+  const stays = event.ctrlKey || event.metaKey || event.shiftKey || link.pathname === window.location.pathname
+  close()
+  if (stays)
+    details.value?.querySelector('summary')?.focus()
 }
 // Escape closes it and gives the focus back to its button (WCAG 2.1.2, 2.4.3)
 // Escape is heard on the whole document, as in `useNavDisclosure`: a click on the panel's padding or a heading leaves the focus on the body.

@@ -203,6 +203,13 @@ test.describe('the menu of the documentation on a phone', () => {
     await expect(menu).not.toHaveAttribute('open')
     await expect(button).toBeFocused()
 
+    // and by the link of the page shown, which leads nowhere: the focus is not left in the closed panel
+    await page.keyboard.press('Enter')
+    await menu.getByRole('link', { name: 'Quickstart', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(menu).not.toHaveAttribute('open')
+    await expect(button).toBeFocused()
+
     await page.keyboard.press('Enter')
     await menu.getByRole('link', { name: 'Concepts', exact: true }).focus()
     await page.keyboard.press('Enter')
