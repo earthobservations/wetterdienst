@@ -154,3 +154,56 @@ test.describe('the reader\'s own', () => {
     await expect(page).toHaveURL(/lat=50\.7313/)
   })
 })
+
+test.describe('around the tour', () => {
+  test.use({ viewport: sizes.desktop })
+
+  test('Escape closes the tooltip of the Query chart first', async ({ page, baseURL }) => {
+    test.slow()
+    await open(page, baseURL!, '/query')
+    await page.getByTestId('tour-start').click()
+    for (let at = 1; at <= 3; at++) {
+      await step(page, at, 5, en.tour.query[TOURS[0].steps[at - 1]!].title)
+      await next(page).click()
+    }
+    await step(page, 4, 5, en.tour.query.result.title)
+    await page.getByRole('tab', { name: en.queryPage.view.chart }).click()
+    const stage = page.getByTestId('query-chart-stage')
+    const tip = stage.locator('.qc-tip')
+    await expect(async () => {
+      await stage.hover({ position: { x: 200 + Math.random() * 100, y: 150 } })
+      await expect(tip).toBeVisible({ timeout: 1000 })
+    }).toPass()
+    await page.keyboard.press('Escape')
+    await expect(tip).toBeHidden()
+    await expect(hint(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(hint(page)).toHaveCount(0)
+  })
+
+  test('a database that does not start is started anew on Retry', async ({ page, baseURL }) => {
+    test.slow()
+    let stalled = true
+    await page.route(/\.wasm(\?|$)/, route => stalled ? undefined : route.fallback())
+    await open(page, baseURL!, '/query')
+    await page.getByTestId('tour-start').click()
+    for (let at = 1; at <= 3; at++) {
+      await step(page, at, 5, en.tour.query[TOURS[0].steps[at - 1]!].title)
+      await next(page).click()
+    }
+    await expect(page.getByTestId('tour-retry')).toBeVisible(SLOW)
+    stalled = false
+    await page.getByTestId('tour-retry').click()
+    await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', SLOW)
+  })
+
+  test('a link to the map itself ends the map\'s tour', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/map')
+    await page.getByTestId('tour-start').click()
+    await step(page, 1, 4, en.tour.map.layers.title)
+    // what a station picked in the header's search does
+    await page.evaluate(() => (document.querySelector('#__nuxt') as any).__vue_app__.config.globalProperties.$router.push('/map?layer=measured&station=03987'))
+    await expect(hint(page)).toHaveCount(0)
+    await expect(page.getByTestId('map-station-name')).toHaveText('Potsdam')
+  })
+})
