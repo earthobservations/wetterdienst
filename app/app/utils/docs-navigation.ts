@@ -1,21 +1,21 @@
 // The navigation of the documentation (GH-3419): the toctrees of `docs/`, as `modules/docs/navigation.ts` wrote them into
 // `/docs-navigation.json` (the captions of the root's toctrees are the groups, a page's own toctree its children), and what the
-// page makes of them: which groups are open for the current page, the items `UContentNavigation` shows, and the neighbours of a page
-// in the order of the walk. Pure: the groups are handed to it.
+// pages make of them: the four parts of the header, the side menu, the path above a title and the neighbours of a page. Pure: the
+// groups are handed to it.
 
 /** A page of the navigation: its title there (the toctree entry's, else the page's own), its route, and the pages of its own toctree */
 export interface DocsNavNode {
   title: string
   path: string
   children?: DocsNavNode[]
-  /** The page is the own page of the group it stands first in (a caption of one page that has a toctree: `Data`), which the sidebar names "Overview" */
+  /** The page is the own page of the group it stands first in (a caption of one page that has a toctree: `Data`), which the menu names "Overview" */
   own?: true
 }
 
 /** A caption of a root toctree and the pages under it */
 export interface DocsNavGroup {
   caption: string
-  /** The part of the documentation the group belongs to (`Web app`, `Library & API`), which the sidebar puts as a heading over it and the groups after it that name the same (GH-4672); none for the home's own group */
+  /** The part of the documentation the group belongs to (`Web app`, `Library & API`), and the groups after it that name the same (GH-4672); none for the home's own group */
   section?: string
   children: DocsNavNode[]
 }
@@ -62,8 +62,8 @@ function trail(nodes: readonly DocsNavNode[], path: string): DocsNavNode[] | nul
 }
 
 /**
- * The groups that hold the page at `path` and the chain down to it, as the keys of what is open: the index of its group and the
- * routes of the pages above it that have pages below them. The home of the documentation, which is no entry of a toctree, is in the
+ * The group that holds the page at `path` and the chain down to it: the index of its group and the
+ * routes of the pages above it. The home of the documentation, which is no entry of a toctree, is in the
  * first group (the group of its own where the toctrees name sections, else that of the first toctree), which is one link and opens nothing;
  * a path the navigation does not have is none.
  */
@@ -76,98 +76,154 @@ export function openChain(groups: readonly DocsNavGroup[], path: string): { grou
   return null
 }
 
-/** What `UContentNavigation` shows: the caption of a group, and a page with pages below it, as an item that opens; the page itself is the first entry below it */
-export interface DocsNavItem {
-  'title': string
-  'path': string
-  /** `false` for a group or page that is closed on the first rendering; `UContentNavigation` opens every other one */
-  'defaultOpen'?: boolean
-  'children'?: DocsNavItem[]
-  /** A link of the page itself: only the page at this very route is the current one (`aria-current="page"`), not the pages below it */
-  'exact'?: boolean
-  /** The name of a link whose visible text ("Overview") does not say of what; it contains the visible text (WCAG 2.5.3) */
-  'aria-label'?: string
+/** The four parts of the documentation in its header (GH-5029), in the order of the header */
+export const DOCS_SECTIONS = [
+  { key: 'guides', label: 'Guides', to: '/docs/usage/quickstart' },
+  { key: 'data', label: 'Data', to: '/docs/data' },
+  { key: 'api', label: 'API reference', to: '/docs/usage/python-api' },
+  { key: 'web-app', label: 'Web app', to: '/docs/web-app' },
+] as const
+
+export type DocsSection = typeof DOCS_SECTIONS[number]
+
+/** The caption of the root's toctree that is the API reference, within the toctrees' section `Library & API` (`docs/index.md`) */
+export const API_CAPTION = 'Reference'
+
+/**
+ * The part of the header a group of the navigation belongs to: the toctrees of the sections `Web app` and `Data` are theirs, of the rest the
+ * one captioned `Reference` is the API reference and every other is the guides. The home's own group, in no section, belongs to none.
+ */
+export function sectionOfGroup(group: DocsNavGroup): DocsSection | null {
+  if (!group.section)
+    return null
+  const key = group.section === 'Web app' ? 'web-app' : group.section === 'Data' ? 'data' : group.caption === API_CAPTION ? 'api' : 'guides'
+  return DOCS_SECTIONS.find(section => section.key === key)!
 }
 
-/** The entry of a group's own page, which the group's button already names: "Overview", named in full for assistive technology */
-function ownEntry(node: DocsNavNode, group: string): DocsNavItem {
-  return { 'title': 'Overview', 'path': node.path, 'exact': true, 'aria-label': `Overview of ${group}` }
-}
-
-function itemOf(node: DocsNavNode, path: string, group: string): DocsNavItem {
-  if (!node.children?.length)
-    return node.own ? ownEntry(node, group) : { title: node.title, path: node.path, exact: true }
-  return {
-    title: node.title,
-    path: `${node.path}#group`,
-    defaultOpen: trail([node], path) !== null,
-    children: [ownEntry(node, node.title), ...node.children.map(child => itemOf(child, path, node.title))],
-  }
-}
-
-/** The items of the navigation for the page at `path`: only the group that holds it, and the pages on the way to it, are open */
-export function navigationItems(groups: readonly DocsNavGroup[], path: string): DocsNavItem[] {
-  const open = openChain(groups, path)?.group
-  return groups.map((group, index) => ({
-    title: group.caption,
-    path: `#${group.caption}`,
-    defaultOpen: index === open,
-    children: group.children.map(node => itemOf(node, path, group.caption)),
-  }))
+/** The part of the header the page at `path` is in: null for the home and for a path the navigation does not have */
+export function sectionOfPath(groups: readonly DocsNavGroup[], path: string): DocsSection | null {
+  const open = openChain(groups, path)
+  return open ? sectionOfGroup(groups[open.group]!) : null
 }
 
 /**
- * What a page that is the overview of a part is called where its title "Overview" would not say of what: the link in the sidebar's name for
- * assistive technology and the previous and next links ("Overview of the web app", as Data's own page is "Overview of Data"). Any other page is its title.
+ * The parts the header offers: those whose first page the navigation has, so that a build without `docs/`, which has the home alone, offers no
+ * page it has not. All four where there is no navigation to say (the file is not there, or not yet): the pages are.
+ */
+export function sectionsOffered(groups: readonly DocsNavGroup[]): DocsSection[] {
+  return DOCS_SECTIONS.filter(section => !groups.length || openChain(groups, section.to))
+}
+
+/** A link of the side menu, with the pages below it where the current page is it or below it */
+export interface DocsMenuItem {
+  title: string
+  path: string
+  /** The link's name where its text ("Overview") does not say of what; it contains the visible text (WCAG 2.5.3) */
+  name?: string
+  children?: DocsMenuItem[]
+}
+
+/** A part of the side menu: links under a heading, or with none */
+export interface DocsMenuGroup {
+  heading?: string
+  items: DocsMenuItem[]
+}
+
+/**
+ * What a page that is the overview of a part is called where its title "Overview" would not say of what: the link in the menu's name for
+ * assistive technology and the previous and next links ("Overview of the web app"). Any other page is its title.
  */
 function overviewName(group: DocsNavGroup): string {
   const node = group.children[0]!
   return group.children.length === 1 && node.title === 'Overview' && group.section ? `Overview of the ${group.section.toLowerCase()}` : node.title
 }
 
-/**
- * A part of the sidebar (GH-4672): the groups of one `section` under its heading, as a navigation of their own, a group of one page of its own name as that page's link. The home, which belongs to
- * no section, is a block of one link; a section that is one group of its own name (`Data`) has no heading above that name.
- */
-export interface DocsNavBlock {
-  /** The heading over the block, which names it for assistive technology as well; none for a block that names itself */
-  heading?: string
-  /** The name of a block with no heading, for the same */
-  label: string
-  items: DocsNavItem[]
+/** A page whose pages have pages that have pages (`Providers`): the menu does not nest that deep, it changes to the one the reader is in */
+function isCatalogue(node: DocsNavNode): boolean {
+  return !!node.children?.some(child => child.children?.some(below => below.children?.length))
+}
+
+function overviewItem(node: DocsNavNode): DocsMenuItem {
+  return { title: 'Overview', path: node.path, name: `Overview of ${node.title}` }
+}
+
+/** A page as a link, with its own pages where the current page is it or below it (`on`): the second and last level */
+function menuItem(node: DocsNavNode, on: ReadonlySet<string>): DocsMenuItem {
+  const item: DocsMenuItem = node.own ? overviewItem(node) : { title: node.title, path: node.path }
+  if (on.has(node.path) && node.children?.length)
+    item.children = node.children.map(child => ({ title: child.title, path: child.path }))
+  return item
 }
 
 /**
- * The blocks of the sidebar for the page at `path`: the runs of consecutive groups of one section, each as `navigationItems` makes them
- * (only the group that holds the page is open, in its own block). Groups with no section at all are one block with no heading, as the
- * sidebar was before there were sections.
+ * The menu of a group that holds a catalogue (`Data`): the group's own pages and those of the catalogue that have none below them; then the
+ * catalogue's entries (the providers), or, on a page of one of them, that one with its networks and the current network's pages, and the
+ * other providers after it. Two levels at most, however deep the page.
  */
-export function navigationBlocks(groups: readonly DocsNavGroup[], path: string): DocsNavBlock[] {
-  const runs: DocsNavGroup[][] = []
-  for (const group of groups) {
-    const last = runs[runs.length - 1]
-    if (last && last[0]!.section === group.section)
-      last.push(group)
-    else
-      runs.push([group])
+function catalogueMenu(group: DocsNavGroup, catalogue: DocsNavNode, on: ReadonlySet<string>): DocsMenuGroup[] {
+  const entries = catalogue.children!.filter(node => node.children?.length)
+  const loose = catalogue.children!.filter(node => !node.children?.length)
+  const own = [...group.children.filter(node => node !== catalogue), ...loose]
+  const first: DocsMenuGroup = { heading: group.caption, items: own.map(node => menuItem(node, on)) }
+  const chosen = entries.find(node => on.has(node.path))
+  if (!chosen)
+    return [first, { heading: catalogue.title, items: [overviewItem(catalogue), ...entries.map(node => ({ title: node.title, path: node.path }))] }]
+  const name = catalogue.title.toLowerCase()
+  return [
+    first,
+    { heading: chosen.title, items: [overviewItem(chosen), ...chosen.children!.map(node => menuItem(node, on))] },
+    { heading: `Other ${name}`, items: [{ title: `All ${name}`, path: catalogue.path }, ...entries.filter(node => node !== chosen).map(node => ({ title: node.title, path: node.path }))] },
+  ]
+}
+
+/**
+ * The side menu of the page at `path` (GH-5029): only the part of the documentation the page is in, and at most two levels of links. The home,
+ * which is in no part, has the four parts; a path the navigation does not have (or no navigation) has no menu.
+ */
+export function docsMenu(groups: readonly DocsNavGroup[], path: string): DocsMenuGroup[] {
+  const open = openChain(groups, path)
+  if (!open)
+    return []
+  const section = sectionOfGroup(groups[open.group]!)
+  if (!section) {
+    const items = sectionsOffered(groups).map(({ label, to }) => ({ title: label, path: to }))
+    return items.length ? [{ items }] : []
   }
-  return runs.map((run) => {
-    const section = run[0]!.section
-    const [only] = run
-    // a group of one page that has the group's name is that page's link, not a group that opens (the home, `Overview` and `Run your own` of the Web app)
-    const isLink = (group: DocsNavGroup) => group.children.length === 1 && !group.children[0]!.children?.length && group.children[0]!.title === group.caption
-    const alone = run.length === 1 && isLink(only!)
-    const grouped = navigationItems(run, path)
-    const items = grouped.map((item, at) => {
-      const group = run[at]!
-      if (!isLink(group))
-        return item
+  const on = new Set([...open.ancestors, path])
+  return groups.filter(group => sectionOfGroup(group) === section).flatMap((group) => {
+    const catalogue = group.children.find(isCatalogue)
+    if (catalogue)
+      return catalogueMenu(group, catalogue, on)
+    // a group of one page that has the group's name is that page's link (`Overview` and `Run your own` of the Web app)
+    const only = group.children.length === 1 && !group.children[0]!.children?.length && group.children[0]!.title === group.caption
+    if (only) {
       const name = overviewName(group)
-      return { title: group.caption, path: group.children[0]!.path, exact: true as const, ...(name === group.caption ? {} : { 'aria-label': name }) }
-    })
-    const named = section !== undefined && !(run.length === 1 && only!.caption === section)
-    return { ...(named ? { heading: section } : {}), label: section ?? (alone ? only!.caption : 'Documentation'), items }
+      return [{ items: [{ title: group.caption, path: group.children[0]!.path, ...(name === group.caption ? {} : { name }) }] }]
+    }
+    return [{ heading: group.caption, items: group.children.map(node => menuItem(node, on)) }]
   })
+}
+
+/** The name of the side menu's landmark: after the part of the documentation it lists, or "Sections" on the home, which lists the four */
+export function docsMenuLabel(groups: readonly DocsNavGroup[], path: string): string {
+  const section = sectionOfPath(groups, path)
+  return section ? `${section.label} pages` : 'Sections'
+}
+
+/**
+ * The path above the title of the page at `path`: its part of the documentation, then the pages above it, each a link. None on the home, on the
+ * first page of a part (the path would name the page itself) and on a path the navigation does not have.
+ */
+export function docsCrumbs(groups: readonly DocsNavGroup[], path: string): Array<{ title: string, path: string }> {
+  const open = openChain(groups, path)
+  const section = open && sectionOfGroup(groups[open.group]!)
+  if (!open || !section || section.to === path)
+    return []
+  const titles = new Map(walkOrder(groups).map(page => [page.path, page.title]))
+  return [
+    { title: section.label, path: section.to },
+    ...open.ancestors.map(ancestor => ({ title: titles.get(ancestor)!, path: ancestor })),
+  ]
 }
 
 /** The pages in the order of the walk: a page, then the pages of its toctree, group after group (the order of the previous and next links) */
@@ -191,7 +247,9 @@ export function walkOrder(groups: readonly DocsNavGroup[]): Array<{ title: strin
 
 /** The page before and the page after the one at `path` in the walk: null at either end, and both null for a path the navigation does not have */
 export function neighbours(groups: readonly DocsNavGroup[], path: string): [{ title: string, path: string } | null, { title: string, path: string } | null] {
-  const order = walkOrder(groups)
+  // one part of the documentation after another, in the order of the header, so that "Next" leaves a part only at its end
+  const rank = (group: DocsNavGroup) => DOCS_SECTIONS.findIndex(section => section === sectionOfGroup(group))
+  const order = walkOrder([...groups].sort((a, b) => rank(a) - rank(b)))
   const at = order.findIndex(page => page.path === path)
   if (at < 0)
     return [null, null]

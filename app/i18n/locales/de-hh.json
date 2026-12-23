@@ -367,6 +367,8 @@
   },
   "shell": {
     "skipToContent": "Na'n Inholt springen",
+    "openApp": "App opmaken",
+    "docsMenu": "Menü vun de Dokumentatschoon",
     "mainNav": "Hööftnavigatschoon",
     "tools": "Warktüüch",
     "reference": "Naslaan",

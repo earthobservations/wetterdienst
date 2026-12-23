@@ -367,6 +367,8 @@
   },
   "shell": {
     "skipToContent": "Gå til indhold",
+    "openApp": "Åbn appen",
+    "docsMenu": "Dokumentationsmenu",
     "mainNav": "Hovednavigation",
     "tools": "Værktøjer",
     "reference": "Opslag",

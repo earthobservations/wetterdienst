@@ -81,8 +81,10 @@ test.describe('the wide header', () => {
     await expect(docs).toHaveAttribute('href', '/docs')
     await docs.click()
     await expect(page).toHaveURL(/\/docs$/)
-    // and the reference is marked as the tab of the page, which a page of the documentation is
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: en.shell.reference, exact: true })).toHaveAttribute('aria-current', 'true')
+    // and the header is the documentation's own there (GH-5029), with a way back to the app
+    await expect(page.getByRole('navigation', { name: en.common.documentation, exact: true })).toBeVisible()
+    await page.locator('header').getByRole('link', { name: en.shell.openApp, exact: true }).click()
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
   })
 
   test('keeps the reference open on a click on its padding, which Escape then closes', async ({ page, baseURL }) => {

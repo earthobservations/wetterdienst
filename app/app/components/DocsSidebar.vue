@@ -1,30 +1,35 @@
 <script setup lang="ts">
-import type { ContentNavigationItem } from '@nuxt/content'
-import type { DocsNavBlock } from '~/utils/docs-navigation'
+import type { DocsMenuGroup } from '~/utils/docs-navigation'
 
-// The sidebar of the documentation (GH-3419, GH-4672): the blocks of `navigationBlocks`, each a navigation of its own under the heading of its
-// section (`Web app`, `Library & API`), so that the two are apart at a glance and each is a landmark with its name for assistive technology.
-// The documentation is English (it has no catalogue of its own), so the words are the sections' own, and the sidebar says so (`lang="en"`, GH-4709, WCAG 3.1.2):
-// the page around it may be in another language.
-defineProps<{ blocks: DocsNavBlock[] }>()
+// The side menu of the documentation (GH-3419, GH-5029): the part of the documentation the page is in (`docsMenu`), as plain links under
+// headings, at most two levels deep, so it is all there without a script. The documentation is English (it has no catalogue of its own),
+// and the menu says so (`lang="en"`, GH-4709, WCAG 3.1.2): the page around it may be in another language.
+// the landmark is named after the part of the documentation it lists (`label`), or "Sections" on the home, which lists the four
+defineProps<{ menu: DocsMenuGroup[], path: string, label: string }>()
 const id = useId()
 </script>
 
 <template>
-  <div class="docs-sidebar grid gap-6" lang="en" data-testid="docs-sidebar">
-    <div
-      v-for="(block, index) in blocks"
-      :key="block.label"
-      :data-testid="`docs-block-${index}`"
-    >
-      <h2 v-if="block.heading" :id="`${id}-${index}`" class="pb-2.5 text-sm font-medium text-muted">
-        {{ block.heading }}
+  <nav class="docs-sidebar grid gap-5 text-sm" lang="en" :aria-label="label" data-testid="docs-sidebar">
+    <div v-for="(group, index) in menu" :key="group.heading ?? `links-${index}`">
+      <h2 v-if="group.heading" :id="`${id}-${index}`" class="px-2.5 pb-1.5 font-medium text-muted">
+        {{ group.heading }}
       </h2>
-      <UContentNavigation
-        :navigation="block.items as ContentNavigationItem[]"
-        :aria-label="block.heading ? undefined : block.label"
-        :aria-labelledby="block.heading ? `${id}-${index}` : undefined"
-      />
+      <ul :aria-labelledby="group.heading ? `${id}-${index}` : undefined">
+        <li v-for="item in group.items" :key="item.path">
+          <!-- `exact`: only the page at this very address is the current one, not the pages below it -->
+          <NuxtLink :to="item.path" class="docs-menu-link" :aria-current="item.path === path ? 'page' : undefined" :aria-label="item.name">
+            {{ item.title }}
+          </NuxtLink>
+          <ul v-if="item.children" class="docs-menu-below">
+            <li v-for="child in item.children" :key="child.path">
+              <NuxtLink :to="child.path" class="docs-menu-link" :aria-current="child.path === path ? 'page' : undefined">
+                {{ child.title }}
+              </NuxtLink>
+            </li>
+          </ul>
+        </li>
+      </ul>
     </div>
-  </div>
+  </nav>
 </template>
