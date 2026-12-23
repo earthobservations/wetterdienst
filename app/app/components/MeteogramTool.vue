@@ -16,6 +16,7 @@ import { formatRunTime } from '~/utils/format'
 import { meteogramSnowQuery, meteogramUnitsKey, meteogramValuesQuery, MOSMIX_METEOGRAM, snowStationsQuery } from '~/utils/meteogram'
 import { placeOfQuery, queryOfPlace } from '~/utils/place-link'
 import { NEAR_STATIONS_COUNT, stationForPlace, stationsNear } from '~/utils/place-stations'
+import { clockSkew } from '~/utils/provider-credit'
 import { backendFailure, describeRequestError, failureOfFetch, isOutage } from '~/utils/request-error'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { snowStationIds } from '~/utils/snow-stations'
@@ -68,6 +69,8 @@ const values = ref<any[]>([])
 const units = ref<Record<string, string>>({})
 // when DWD issued the run of the values on screen (the answer's `data_updated_at`), and whether they are answered
 const issuedAt = ref<string | null>(null)
+// how far the server's clock is from this device's, so that the run's age holds on a device whose clock is wrong
+const skew = ref(0)
 const answered = ref(false)
 // The snow forecast (MOSMIX-SNOW, GH-4091) of a station that has one: its own request, which the forecast does not wait for
 // and whose failure it does not show. The units are those of its answer, which the chart reads with the forecast's
@@ -350,6 +353,7 @@ async function fetchMeteogram(station: Station) {
       units.value = unitsOfAnswer(json)
       values.value = json.values ?? []
       issuedAt.value = json.metadata?.data_updated_at ?? null
+      skew.value = clockSkew(json.metadata)
       answered.value = true
     }
   }
@@ -631,6 +635,7 @@ defineExpose({
       ? t('meteogram.stationLookupFailed')
       : error.value ?? (answered.value && !values.value.length ? t('meteogram.chart.noData') : null),
     issuedAt: issuedAt.value,
+    clockSkew: skew.value,
     earlierRuns: availableIssues.value.length > 1,
   })),
   tourRetry: () => {

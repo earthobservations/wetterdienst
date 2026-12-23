@@ -13,6 +13,8 @@ export interface ForecastTourTool {
     failure: string | null
     /** When DWD issued the run shown, as the answer says */
     issuedAt: string | null
+    /** The server's clock less this device's, in ms */
+    clockSkew: number
     /** The list of runs offers more than the newest */
     earlierRuns: boolean
   }
@@ -34,7 +36,7 @@ export function forecastTourSteps(
     const issued = status()?.issuedAt
     const said = [t('tour.forecast.run.text', { latest: t('meteogram.runLatest') })]
     if (issued) {
-      const hours = (now() - new Date(issued).getTime()) / 3_600_000
+      const hours = (now() + status()!.clockSkew - new Date(issued).getTime()) / 3_600_000
       said.push(t('tour.forecast.run.issued', { time: runTime(issued) }))
       said.push(hours < 1 ? t('tour.forecast.run.ageUnder') : t('tour.forecast.run.age', Math.round(hours)))
     }

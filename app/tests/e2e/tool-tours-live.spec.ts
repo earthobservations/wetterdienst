@@ -266,6 +266,30 @@ test.describe('on a phone', () => {
     await expect.poll(async () => page.locator('.leaflet-tile').evaluateAll(tiles => Math.max(...tiles.map(tile => Number(/\/(\d+)\/\d+\/\d+\.png/.exec((tile as HTMLImageElement).src)?.[1] ?? 0))))).toBeGreaterThanOrEqual(4)
   })
 
+  test('keeps the position asked for before the radar map is in', async ({ page, context, baseURL }) => {
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation({ latitude: 53.55, longitude: 10 })
+    let release = () => {}
+    const held = new Promise<void>(resolve => (release = resolve))
+    await page.route(/\/_nuxt\/[^/]+\.js$/, async (route) => {
+      const response = await route.fetch()
+      if ((await response.text()).includes('station-map-over-group'))
+        await held
+      await route.fulfill({ response })
+    })
+    await open(page, baseURL!, '/radar')
+    await page.getByTestId('use-my-location-button').click()
+    await page.waitForTimeout(500)
+    await page.getByTestId('tour-start').click()
+    await expect(hint(page)).toBeVisible(SLOW)
+    release()
+    await page.waitForTimeout(1500)
+    await page.keyboard.press('Escape')
+    await expect(hint(page)).toHaveCount(0)
+    // close on the reader, not all of Germany
+    await expect.poll(async () => page.locator('.leaflet-tile').evaluateAll(tiles => Math.max(...tiles.map(tile => Number(/\/(\d+)\/\d+\/\d+\.png/.exec((tile as HTMLImageElement).src)?.[1] ?? 0))))).toBeGreaterThanOrEqual(9)
+  })
+
   test('has the radar\'s two chips apart', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/de-hh/radar')
     await page.getByTestId('radar-step-forward').click()

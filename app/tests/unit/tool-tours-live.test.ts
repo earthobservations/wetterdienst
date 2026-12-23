@@ -53,7 +53,7 @@ describe('the Forecast\'s tour', () => {
   const issued = '2026-10-14T09:00:00+00:00'
   const steps = (status: Partial<ForecastTourTool['tourStatus']>, after = 3, phone = false) => forecastTourSteps(
     t,
-    () => ({ tourStatus: { stationReady: true, ready: true, failure: null, issuedAt: issued, earlierRuns: true, ...status } }),
+    () => ({ tourStatus: { stationReady: true, ready: true, failure: null, issuedAt: issued, clockSkew: 0, earlierRuns: true, ...status } }),
     iso => `at ${iso}`,
     () => phone,
     () => Date.parse(issued) + after * 3_600_000,
@@ -69,6 +69,8 @@ describe('the Forecast\'s tour', () => {
   it('says when the run was issued and how old it is', () => {
     expect(run({})).toBe('tour.forecast.run.text tour.forecast.run.issued tour.forecast.run.age 3 tour.forecast.run.cycle tour.forecast.run.earlier')
     expect(run({}, 0.5)).toContain('tour.forecast.run.ageUnder')
+    // by the server's clock, where the device's is six hours slow
+    expect(run({ clockSkew: 6 * 3_600_000 }, -1)).toContain('tour.forecast.run.age 5')
     // the nearest hour, not the hours gone by in full
     expect(run({}, 5.7)).toContain('tour.forecast.run.age 6')
   })

@@ -739,8 +739,12 @@ let openViewDue = false
 useResizeObserver(container, () => {
   if (container.value?.clientWidth) {
     map?.invalidateSize({ animate: false })
-    if (openViewDue)
+    if (openViewDue) {
       openView()
+      // a position asked for meanwhile is looked at again: the box would take its place
+      located = 0
+      centreOnPosition()
+    }
   }
 })
 
