@@ -13,4 +13,4 @@ The station history of DWD observation, see [Station history](../usage/station_h
 
 The button stands in the empty area, and on a phone under the head of the page. Once you have a result, it is in the head of the page.
 
-Your own choice and result is kept and comes back when the tour ends. End it at any time with the X or the Escape key. If the data cannot be loaded, the tour says so and offers **Retry**.
+Your own choice and result are kept and come back when the tour ends. End it at any time with the X or the Escape key. If the data cannot be loaded, the tour says so and offers **Retry**.
