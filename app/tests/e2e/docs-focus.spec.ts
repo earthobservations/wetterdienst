@@ -210,6 +210,26 @@ test.describe('the menu of the documentation on a phone', () => {
     await expect(menu).not.toHaveAttribute('open')
     await expect(button).toBeFocused()
 
+    // and the search by its shortcut, over the open menu: it gives the focus back to the link it was opened from
+    await page.keyboard.press('Enter')
+    await menu.getByRole('link', { name: 'Concepts', exact: true }).focus()
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.getByRole('combobox')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('combobox')).toBeHidden()
+    await expect(menu.getByRole('link', { name: 'Concepts', exact: true })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(menu).not.toHaveAttribute('open')
+
+    // an address with a slash at its end is the same page
+    await page.goto('/docs/usage/quickstart/')
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await menu.getByRole('link', { name: 'Quickstart', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(menu).not.toHaveAttribute('open')
+    await expect(button).toBeFocused()
+
     await page.keyboard.press('Enter')
     await menu.getByRole('link', { name: 'Concepts', exact: true }).focus()
     await page.keyboard.press('Enter')

@@ -33,7 +33,7 @@ function onClick(event: MouseEvent) {
     return
   // where this tab stays on its page (the link of the page shown, or one opened in another tab), nothing else takes the focus the closing
   // panel would hide
-  const stays = event.ctrlKey || event.metaKey || event.shiftKey || link.pathname === window.location.pathname
+  const stays = event.ctrlKey || event.metaKey || event.shiftKey || link.pathname === path.value
   close()
   if (stays)
     details.value?.querySelector('summary')?.focus()
@@ -51,9 +51,11 @@ useEventListener('keydown', (event: KeyboardEvent) => {
 })
 onClickOutside(details, close)
 // the focus that leaves it closes it: what follows it in the order of the keyboard lies under its panel (WCAG 2.4.11). Not a press on
-// something that takes no focus (`relatedTarget` null), which `onClickOutside` sees
+// something that takes no focus (`relatedTarget` null), which `onClickOutside` sees; nor a dialog opened over the panel (the search by its
+// shortcut), which gives the focus back to the link it came from
 function onFocusOut(event: FocusEvent) {
-  if (event.relatedTarget && !details.value?.contains(event.relatedTarget as Node))
+  const next = event.relatedTarget as Element | null
+  if (next && !details.value?.contains(next) && !next.closest('[role="dialog"]'))
     close()
 }
 // the current page is in view in the panel when it opens: the pages of the providers are longer than a phone's window. From the top, as
