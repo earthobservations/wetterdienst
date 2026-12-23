@@ -121,6 +121,8 @@ _HELD_AT_FIRST = 100
 # the share of the steps at an hour of the day a station has to have a value at, as a part of what it has at its fullest
 # hour, for the hour to be one it gives an element at (`DwdMosmixValues._given_timestamps`)
 _RHYTHM_HOUR_SHARE = 0.5
+# MOSMIX-SNOW gives its elements every third hour, and every hour at a station while snow falls there
+_SNOW_SPACING_HOURS = 3
 
 
 def _run_stamp_of(url: str) -> str | None:
@@ -258,17 +260,13 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         MOSMIX gives some elements at some steps only, and at which differs by element and station: `TX` every 12th hour
         at one station, every 24th at another, `Rd02` at 06 and 07 UTC at many, `Sah` every 3rd hour and hourly while
         snow falls, and writes `-` for such a step as for a value that is missing. So that `skip_empty` measures a
-        station against its own rhythm (GH-5023), a step without a value is a hole only where both hold:
-
-        - it is at one of the station's hours of the day: one at which it has a value at least half as often (of the
-          steps of the run) as at its fullest hour, so that the hours of a stretch it gives more often are not missed
-          outside it;
-        - the gap between the values around it is longer than the gap before and the gap after, so that a spacing the
-          station keeps, however coarse, is its rhythm. Before the first value and after the last, it is at least as
-          far from that value as the two values at that end are from each other.
+        station against its own rhythm (GH-5023), a step without a value is a hole only if it is at one of the
+        station's hours of the day: one at which it has a value at least half as often (of the steps of the run) as at
+        the hour it has the most values at. In MOSMIX-SNOW, whose 48 hours say nothing of a day's rhythm and which goes
+        between every third hour and every hour within a run, it is a hole if it is at an hour divisible by three.
 
         The steps are those at which some station of the file has a value (GH-4093), so that the run's horizon is no
-        hole. A station that has a value at none of them (an element it never gives) is to give all of them. The file
+        hole. An element the station never gives has no value at any of them, and is so not covered at all. The file
         of a single station has no other to say which steps there are: they are the run's, at each hour of the day
         from the first to the last the station has a value at, so that an hour that is dark at the end of the run and
         not at its start (`RRad1`) is no hole.
@@ -289,30 +287,16 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         if single:
             at_value = pl.when("own").then("timestamp")
             steps = steps.filter(pl.col("timestamp").is_between(at_value.min().over(hour), at_value.max().over(hour)))
-        values = steps.filter("own").get_column("timestamp")
-        if values.is_empty():
+        # most elements of a station lack no step: nothing to tell apart
+        if steps.get_column("own").all():
             return steps.get_column("timestamp")
-        share = pl.col("own").mean().over(hour)
-        # per value of the station, whether the gap to its next one is longer than the gaps beside it
-        gap = pl.col("timestamp").shift(-1) - pl.col("timestamp")
-        holes = steps.filter("own").select(
-            "timestamp",
-            ((gap > gap.shift(1)).fill_null(value=True) & (gap > gap.shift(-1)).fill_null(value=True)).alias("hole"),
-        )
-        # before the first value and after the last, a whole spacing of those beside it has to be missing; a single
-        # value has none
-        first, last = values[0], values[-1]
-        no_spacing = dt.timedelta(0)
-        first_gap, last_gap = (values[1] - first, last - values[-2]) if len(values) > 1 else (no_spacing, no_spacing)
-        missed = (
-            pl.when(pl.col("timestamp") < first)
-            .then(first - pl.col("timestamp") >= first_gap)
-            .when(pl.col("timestamp") > last)
-            .then(pl.col("timestamp") - last >= last_gap)
-            .otherwise(pl.col("hole"))
-        )
-        expected = pl.col("own") | ((share >= share.max() * _RHYTHM_HOUR_SHARE) & missed)
-        return steps.join_asof(holes, on="timestamp").filter(expected).get_column("timestamp")
+        if parameter.dataset.name == DwdMosmixMetadata.hourly.snow.name:
+            in_rhythm = hour % _SNOW_SPACING_HOURS == 0
+        else:
+            count = pl.col("own").sum().over(hour)
+            share = pl.col("own").mean().over(hour)
+            in_rhythm = share >= share.filter(count == count.max()).max() * _RHYTHM_HOUR_SHARE
+        return steps.filter(pl.col("own") | in_rhythm).get_column("timestamp")
 
     def _reads_single_station_files(self, dataset: DatasetModel) -> bool:
         """Tell whether a dataset is read from a file for each station, as MOSMIX-L is by default."""

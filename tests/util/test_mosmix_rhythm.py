@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 from io import BytesIO
+from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
@@ -21,7 +22,9 @@ from wetterdienst.provider.dwd.mosmix.access import KMLReader
 UTC = dt.UTC
 _KML = "http://www.opengis.net/kml/2.2"
 _DWD_KML = "https://opendata.dwd.de/weather/lib/pointforecast_dwd_extension_V1_0.xsd"
-STEPS = [dt.datetime(2026, 10, 10, tzinfo=UTC) + dt.timedelta(hours=i) for i in range(72)]
+SNOW_RUN = Path(__file__).parents[1] / "provider/dwd/mosmix/MOSMIX-SNOW_S_2026111419_48.kmz"
+SNOW_URL = "https://example.invalid/MOSMIX-SNOW_S_2026111419_48.kmz"
+STEPS = [dt.datetime(2026, 10, 10, tzinfo=UTC) + dt.timedelta(hours=i) for i in range(120)]
 
 HOURLY = set(range(72))
 #: hourly on the first day and every third hour after it
@@ -193,23 +196,6 @@ def test_an_hour_given_half_as_often_as_the_fullest_counts(monkeypatch: pytest.M
     assert _kept(monkeypatch, stations, "A", threshold=0.75)
 
 
-@pytest.mark.parametrize(
-    "rhythm",
-    [
-        set(range(0, 24, 3)) | set(range(24, 48)) | set(range(48, 72, 3)),
-        set(range(0, 30, 3)) | set(range(30, 40)) | set(range(42, 72, 3)),
-    ],
-    ids=["a-day-hourly-between", "some-hours-hourly-between"],
-)
-def test_a_stretch_given_more_often_leaves_no_holes_outside_it(
-    monkeypatch: pytest.MonkeyPatch,
-    rhythm: set[int],
-) -> None:
-    """MOSMIX-SNOW gives an element every third hour, and hourly while snow falls."""
-    assert _kept(monkeypatch, {"A": rhythm, "B": HOURLY}, "A", threshold=1.0)
-    assert not _kept(monkeypatch, {"A": rhythm - {60}, "B": HOURLY}, "A", threshold=1.0)
-
-
 @pytest.mark.parametrize("kwargs", [{}, {"dataset": "large"}], ids=["all-stations-file", "single-station-file"])
 def test_values_outside_the_rhythm_of_the_rest_of_the_run_count_in_their_window(
     monkeypatch: pytest.MonkeyPatch,
@@ -231,10 +217,35 @@ def test_an_hour_dark_at_the_end_of_a_run_and_not_at_its_start_is_no_hole_in_a_s
     assert not _kept(monkeypatch, {"A": daylight - {36}}, "A", threshold=1.0, dataset="large")
 
 
-def test_the_run_beyond_the_ends_of_a_rhythm_is_no_hole(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every third hour from 02 to 22 of the last day, hourly in between: 00, 01 and 23 UTC count, but not there."""
-    stations = {"A": set(range(2, 24, 3)) | set(range(24, 50)) | set(range(52, 72, 3)), "B": HOURLY}
+def test_the_fullest_hour_is_that_of_the_most_values_not_of_the_fewest_steps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A file that is hourly on its first day only has one step at most hours: one value there is all of them."""
+    stations = {"A": set(range(24)) | set(range(24, 48, 3)), "B": set(range(24)) | set(range(24, 120, 3))}
 
-    assert _kept(monkeypatch, stations, "A", threshold=1.0)
-    # a whole spacing missing at an end is a hole
-    assert not _kept(monkeypatch, {**stations, "A": stations["A"] - {70}}, "A", threshold=1.0)
+    # 32 values, and every third hour of the three days after them is missing
+    assert not _kept(monkeypatch, stations, "A", threshold=32 / 56 + 0.001)
+    assert _kept(monkeypatch, stations, "A", threshold=32 / 56 - 0.001)
+
+
+def test_a_value_missing_beside_the_pause_of_the_night_is_a_hole(monkeypatch: pytest.MonkeyPatch) -> None:
+    """06, 12 and 18 UTC, one 12 UTC missing: the gap is as long as the night on either side."""
+    given = {24 * day + hour for day in range(3) for hour in (6, 12, 18)}
+
+    assert _kept(monkeypatch, {"A": given, "B": HOURLY}, "A", threshold=1.0)
+    assert not _kept(monkeypatch, {"A": given - {36}, "B": HOURLY}, "A", threshold=1.0)
+
+
+def test_every_station_of_a_snow_run_has_all_of_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stations go between every third hour and every hour at times of their own, and lack nothing."""
+    run = SNOW_RUN.read_bytes()
+    monkeypatch.setattr(api.KMLReader, "download", lambda _self, _url: BytesIO(run))
+    monkeypatch.setattr(api.DwdMosmixValues, "get_url_for_date", lambda *_args, **_kwargs: SNOW_URL)
+
+    skipped = []
+    for station_id in api.MOSMIX_SNOW_STATION_IDS:
+        request = DwdMosmixRequest(
+            parameters=[("hourly", "snow")], settings=_settings(), options=Options(skip_empty=True)
+        )
+        if not list(stations_result(request, "hourly", "snow", station_id).values().query()):
+            skipped.append(station_id)
+
+    assert skipped == []

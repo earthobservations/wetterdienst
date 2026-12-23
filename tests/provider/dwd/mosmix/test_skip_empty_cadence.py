@@ -135,11 +135,11 @@ def test_station_that_has_every_step_its_file_gives_is_not_skipped(run_of_the_14
     assert frames[0]["value"].is_not_null().sum() == 16
 
 
-def test_a_station_that_gives_every_other_step_is_complete_in_its_own_rhythm(
+def test_the_threshold_still_judges_what_the_file_gives(
     monkeypatch: pytest.MonkeyPatch,
     run_of_the_14th: list[str],  # noqa: ARG001
 ) -> None:
-    """A step every 6 hours, given without a hole, is a rhythm of its own, though others give one every 3 (GH-5023)."""
+    """A station lacking half of the steps its file gives is skipped, and is kept under a threshold of one half."""
     tokens = _tokens("Z914", "SnCv")
     given = [index for index, value in enumerate(tokens) if value != "-"]
     assert len(given) == 16
@@ -149,8 +149,8 @@ def test_a_station_that_gives_every_other_step_is_complete_in_its_own_rhythm(
     run = _run_edited({("Z914", "SnCv"): halved})
     monkeypatch.setattr(api.KMLReader, "download", lambda _self, _url: BytesIO(run))
 
-    assert len(_snow("Z914")) == 1
-    assert len(_snow("Z914", Options(skip_empty=True, skip_threshold=1.0))) == 1
+    assert _snow("Z914") == []
+    assert len(_snow("Z914", Options(skip_empty=True, skip_threshold=0.5))) == 1
 
 
 def test_a_step_another_station_gives_outside_the_rhythm_of_one_is_no_hole_in_it(

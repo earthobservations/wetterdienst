@@ -95,33 +95,28 @@ drops `10961`; the default returns its nulls.
 ## `skip_empty` and the rhythm of a station
 
 `skip_empty` measures a station against its own rhythm, not against every hour and not against what other stations of
-the file give (GH-5023). A step the station has a value at always counts. A step without one is a hole only if both
-hold, and is otherwise none of the station's:
-
-- it is at one of the station's hours of the day: one at which the station has a value at least half as often as at its
-  fullest hour, counted over the steps at which some station of the file has a value (GH-4093);
-- the gap between the values around it is longer than the gap before and the gap after. Before the first value and
-  after the last, the step is at least as far from that value as the two values at that end are from each other.
+the file give (GH-5023). The steps are those at which some station of the file has a value (GH-4093). A step the
+station has a value at always counts. A step without one is a hole only if it is at one of the station's hours of the
+day: one at which the station has a value at least half as often as at the hour it has the most values at.
 
 So `TX` at 18 UTC alone is complete with one value a day, though other stations give it at 06 and 18 UTC, and one value
-missing is a hole; `Sah`, which MOSMIX-SNOW gives every third hour and hourly while snow falls, is complete through
-both. An element the station never gives is not covered at all, and with `skip_criteria="min"` (the default) the
-station is skipped: of the 5,648 MOSMIX-S stations of the run of 2026-12-23 09 UTC, 2,727 give every element, and 2,724
-are kept for the whole dataset.
+missing is a hole. An element the station never gives is not covered at all, and with `skip_criteria="min"` (the
+default) the station is skipped: of the 5,648 MOSMIX-S stations of the run of 2026-12-23 09 UTC, 2,727 give every
+element, and 2,724 are kept for the whole dataset.
+
+MOSMIX-SNOW is read differently. Its 48 hours say nothing of a day's rhythm, and a station goes between every third hour
+and every hour within a run, so there a step without a value is a hole only at an hour divisible by three.
 
 Read from the values alone, some things cannot be told apart:
 
-- A spacing the station keeps is taken as its rhythm, so one that gives every second step without fail is complete,
-  and so is one that lacks every second step of a stretch.
 - A step that is missing on more than half of the days at its hour is none of the station's. Some stations lack `RR1c`
   from +4 to +9 h of every day and are complete without it; in a window inside those hours `RR1c` has no say, and a
-  request for more elements is judged by the others.
-- Where a stretch ends or begins with a single coarser gap, at a change from hourly to 3-hourly say, that gap can
-  count as a hole of a step or two.
+  request for more elements is judged by the others. An element given hourly at first and 3-hourly after is measured
+  by the three-hourly hours, so a value missing from the hourly days between them is not seen.
 - An element that ends before the run does at every station of the file cannot be told from one that is given so: its
   last step is whichever the file last gives. One that ends early at one station only has the rest as holes.
 
 The file of a single station of MOSMIX-L has no other station to say at which steps the element is given: it is
 measured, at each hour of the day, from the first to the last value it has at that hour. So a value missing between two
-others counts, and one at either end does not, which also keeps an hour that is light at the start of the run and dark
-at its end (`RRad1`) from counting as holes.
+others at its hour counts, and one before the first or after the last does not, which also keeps an hour that is light
+at the start of the run and dark at its end (`RRad1`) from counting as holes.
