@@ -29,9 +29,10 @@ Types of changes:
   in a file of a single MOSMIX-L station a value missing between others now counts and can skip it
   (GH-5023)
 - **Breaking**: `end_timestamp` in the historical station list of `dwd/observation` 1 minute
-  precipitation is no longer null for a station that still reports, but the date DWD wrote that
-  list, which can be months old (2026-06-23 on 2026-12-23). To tell whether a station still reports,
-  ask for the `recent` period or leave `periods` out, and compare that end date with today (GH-5019)
+  precipitation is no longer null for a station that still reports, but about the date DWD wrote
+  that list, which can be months old (22 or 23 June 2026 on 2026-12-23). To tell whether a station
+  still reports, ask for the `recent` period, or leave both `periods` and the time window out, and
+  check that its end date is within the last days (GH-5019)
 - The stations of `dwd/observation` 1 and 5 minute precipitation are read from DWD's station
   descriptions. For 1 minute that replaces one archive per station, so the first lookup of the
   historical stations takes a few seconds less. Some positions, elevations and names differ
