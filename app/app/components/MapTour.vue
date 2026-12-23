@@ -8,8 +8,9 @@ import { MAP_TOUR_EXAMPLE, mapTourSteps } from '~/utils/map-tour'
 const emit = defineEmits<{ end: [] }>()
 
 const { t } = useI18n()
-const phone = usePhone()
-const steps = (tool: () => MapTourTool | null) => mapTourSteps(t, tool, () => phone.value)
+// as `MapTool.vue` puts the panel beside the map
+const twoColumns = useHydratedMediaQuery('(min-width: 72rem)')
+const steps = (tool: () => MapTourTool | null) => mapTourSteps(t, tool, () => !twoColumns.value)
 </script>
 
 <template>

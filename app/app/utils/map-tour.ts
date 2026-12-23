@@ -23,7 +23,7 @@ export interface MapTourTool {
 export function mapTourSteps(
   t: (key: string, values?: Record<string, unknown>) => string,
   tool: () => MapTourTool | null | undefined,
-  phone: () => boolean,
+  oneColumn: () => boolean,
 ): TourStep[] {
   const status = () => tool()?.tourStatus
   const listFailure = () => status()?.listFailed ? t('mapTool.stationsFailed') : null
@@ -41,8 +41,8 @@ export function mapTourSteps(
     {
       target: '[data-tour="map-stage"]',
       title: () => t('tour.map.station.title'),
-      // a phone has the panel under the map, out of sight
-      text: () => t(phone() ? 'tour.map.station.textPhone' : 'tour.map.station.text'),
+      // a window too narrow for two columns has the panel under the map, out of sight
+      text: () => t(oneColumn() ? 'tour.map.station.textBelow' : 'tour.map.station.text'),
       prepare: hideWarnings,
       ready: () => status()?.picked ?? false,
       failure: listFailure,

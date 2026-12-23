@@ -2197,7 +2197,7 @@
       "station": {
         "title": "Wähle eine Station",
         "text": "Klicke auf einen Punkt oder suche eine Station nach Namen. Hier ist Hamburg-Fuhlsbüttel gewählt, mit Name und Nummer im Seitenfeld.",
-        "textPhone": "Klicke auf einen Punkt oder suche eine Station nach Namen. Hier ist Hamburg-Fuhlsbüttel gewählt, mit Name und Nummer im Feld darunter."
+        "textBelow": "Klicke auf einen Punkt oder suche eine Station nach Namen. Hier ist Hamburg-Fuhlsbüttel gewählt, mit Name und Nummer im Feld darunter."
       },
       "values": {
         "title": "Weiter zu Werten und Historie",

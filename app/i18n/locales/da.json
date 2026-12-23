@@ -2197,7 +2197,7 @@
       "station": {
         "title": "Vælg en station",
         "text": "Klik på en prik, eller søg en station efter navn. Her er Hamburg-Fuhlsbüttel valgt, og panelet viser navn og nummer.",
-        "textPhone": "Klik på en prik, eller søg en station efter navn. Her er Hamburg-Fuhlsbüttel valgt, og panelet nedenunder viser navn og nummer."
+        "textBelow": "Klik på en prik, eller søg en station efter navn. Her er Hamburg-Fuhlsbüttel valgt, og panelet nedenunder viser navn og nummer."
       },
       "values": {
         "title": "Videre til værdier og historik",
@@ -2230,7 +2230,7 @@
       "gaps": {
         "title": "Find hullerne",
         "text": "“{section}” tæller dagene uden en værdi, i alt og hul for hul. Koderne er DWD's: TMK er en dags middeltemperatur.",
-        "swipe": "Stryg tabellen til siden for at se antallet af manglende."
+        "swipe": "Stryg tabellen til siden for at se antallet af manglende værdier."
       }
     },
     "kostra": {

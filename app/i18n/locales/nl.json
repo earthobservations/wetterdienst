@@ -2197,7 +2197,7 @@
       "station": {
         "title": "Kies een station",
         "text": "Klik op een stip of zoek een station op naam. Hier is Hamburg-Fuhlsbüttel gekozen, en het paneel toont de naam en het nummer.",
-        "textPhone": "Klik op een stip of zoek een station op naam. Hier is Hamburg-Fuhlsbüttel gekozen, en het paneel eronder toont de naam en het nummer."
+        "textBelow": "Klik op een stip of zoek een station op naam. Hier is Hamburg-Fuhlsbüttel gekozen, en het paneel eronder toont de naam en het nummer."
       },
       "values": {
         "title": "Door naar waarden en geschiedenis",
@@ -2230,7 +2230,7 @@
       "gaps": {
         "title": "Vind de gaten",
         "text": "“{section}” telt de dagen zonder waarde, in totaal en gat voor gat. De codes zijn van de DWD: TMK is de gemiddelde temperatuur van een dag.",
-        "swipe": "Veeg de tabel opzij om het aantal ontbrekende te zien."
+        "swipe": "Veeg de tabel opzij om het aantal ontbrekende waarden te zien."
       }
     },
     "kostra": {

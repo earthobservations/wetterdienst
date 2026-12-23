@@ -2197,7 +2197,7 @@
       "station": {
         "title": "Choisis une station",
         "text": "Clique sur un point ou cherche une station par son nom. Ici, Hamburg-Fuhlsbüttel est choisie, et le panneau montre son nom et son numéro.",
-        "textPhone": "Clique sur un point ou cherche une station par son nom. Ici, Hamburg-Fuhlsbüttel est choisie, et le panneau en dessous montre son nom et son numéro."
+        "textBelow": "Clique sur un point ou cherche une station par son nom. Ici, Hamburg-Fuhlsbüttel est choisie, et le panneau en dessous montre son nom et son numéro."
       },
       "values": {
         "title": "Passe aux valeurs et à l'historique",

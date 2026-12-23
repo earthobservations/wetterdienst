@@ -2197,7 +2197,7 @@
       "station": {
         "title": "Vyber stanici",
         "text": "Klikni na bod, nebo vyhledej stanici podle názvu. Tady je vybraná Hamburg-Fuhlsbüttel a panel ukazuje její název a číslo.",
-        "textPhone": "Klikni na bod, nebo vyhledej stanici podle názvu. Tady je vybraná Hamburg-Fuhlsbüttel a panel pod mapou ukazuje její název a číslo."
+        "textBelow": "Klikni na bod, nebo vyhledej stanici podle názvu. Tady je vybraná Hamburg-Fuhlsbüttel a panel pod mapou ukazuje její název a číslo."
       },
       "values": {
         "title": "Dál k hodnotám a historii",

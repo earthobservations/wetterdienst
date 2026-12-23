@@ -2197,7 +2197,7 @@
       "station": {
         "title": "Wiel eng Statioun",
         "text": "Klick op e Punkt oder sich eng Statioun nom Numm. Hei ass Hamburg-Fuhlsbüttel gewielt, an de Panneau weist hiren Numm an hir Nummer.",
-        "textPhone": "Klick op e Punkt oder sich eng Statioun nom Numm. Hei ass Hamburg-Fuhlsbüttel gewielt, an de Panneau drënner weist hiren Numm an hir Nummer."
+        "textBelow": "Klick op e Punkt oder sich eng Statioun nom Numm. Hei ass Hamburg-Fuhlsbüttel gewielt, an de Panneau drënner weist hiren Numm an hir Nummer."
       },
       "values": {
         "title": "Weider bei Wäerter an Historique",

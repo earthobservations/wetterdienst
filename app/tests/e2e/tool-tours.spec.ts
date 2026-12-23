@@ -93,9 +93,9 @@ for (const [device, viewport] of Object.entries(sizes)) {
           await expect(hint(page)).toBeFocused()
           await expect(page.getByTestId('tour-ring')).toBeVisible()
           await MARKED[tool]![at + 1]?.(page)
-          // what a phone alone is told: where the panel is, and that a table goes sideways
+          // what a narrow window is told: where the panel is, and on a phone that a table goes sideways
           if (tool === 'map' && at === 1)
-            await expect(hint(page)).toContainText(device === 'phone' ? en.tour.map.station.textPhone : en.tour.map.station.text)
+            await expect(hint(page)).toContainText(device === 'phone' ? en.tour.map.station.textBelow : en.tour.map.station.text)
           if (tool === 'history' && at > 1)
             await expect(hint(page).getByText(en.tour.history[key].swipe)).toHaveCount(device === 'phone' ? 1 : 0)
           await next(page).click()
@@ -204,6 +204,15 @@ test.describe('around the tour', () => {
     await expect(retry).toBeVisible(SLOW)
     await retry.click()
     await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', SLOW)
+  })
+
+  test('the map\'s tour says that the panel is below on a tablet held upright', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 820, height: 1180 })
+    await open(page, baseURL!, '/map')
+    await page.getByTestId('tour-start').click()
+    await step(page, 1, 4, en.tour.map.layers.title)
+    await next(page).click()
+    await expect(hint(page)).toContainText(en.tour.map.station.textBelow)
   })
 
   test('a link to the map itself ends the map\'s tour', async ({ page, baseURL }) => {

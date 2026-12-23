@@ -65,7 +65,7 @@ describe('the Map\'s tour', () => {
   function tool(status: Partial<MapTourTool['tourStatus']> = {}) {
     return { tourStatus: { listReady: true, listFailed: false, picked: true, measuredReady: true, measuredFailed: false, warningsReady: true, warningsFailed: false, ...status }, showWarnings: vi.fn() }
   }
-  const steps = (of: MapTourTool, phone = false) => mapTourSteps(t, () => of, () => phone)
+  const steps = (of: MapTourTool, oneColumn = false) => mapTourSteps(t, () => of, () => oneColumn)
 
   it('turns the warnings on at the last step alone', () => {
     const map = tool()
@@ -75,9 +75,9 @@ describe('the Map\'s tour', () => {
     expect(map.showWarnings.mock.calls).toEqual([[false], [false], [false], [true]])
   })
 
-  it('says of a phone that the panel is below the map', () => {
+  it('says of one column that the panel is below the map', () => {
     expect(steps(tool())[1]!.text()).toBe('tour.map.station.text')
-    expect(steps(tool(), true)[1]!.text()).toBe('tour.map.station.textPhone')
+    expect(steps(tool(), true)[1]!.text()).toBe('tour.map.station.textBelow')
   })
 
   it('says what failed: the stations, the warnings', () => {

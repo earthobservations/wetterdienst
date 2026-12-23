@@ -2197,7 +2197,7 @@
       "station": {
         "title": "Pick a station",
         "text": "Click a dot, or search a station by name. Here Hamburg-Fuhlsbüttel is picked, and the panel shows its name and number.",
-        "textPhone": "Click a dot, or search a station by name. Here Hamburg-Fuhlsbüttel is picked, and the panel below shows its name and number."
+        "textBelow": "Click a dot, or search a station by name. Here Hamburg-Fuhlsbüttel is picked, and the panel below shows its name and number."
       },
       "values": {
         "title": "Go on to values and history",

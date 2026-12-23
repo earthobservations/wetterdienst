@@ -2197,7 +2197,7 @@
       "station": {
         "title": "Wähl en Station",
         "text": "Klick op en Punkt oder söök en Station na'n Naam. Hier is Hamburg-Fuhlsbüttel utwählt, mit Naam un Nummer in't Sietenfeld.",
-        "textPhone": "Klick op en Punkt oder söök en Station na'n Naam. Hier is Hamburg-Fuhlsbüttel utwählt, mit Naam un Nummer in't Feld dorünner."
+        "textBelow": "Klick op en Punkt oder söök en Station na'n Naam. Hier is Hamburg-Fuhlsbüttel utwählt, mit Naam un Nummer in't Feld dorünner."
       },
       "values": {
         "title": "Wieder to Weerten un Chronik",
