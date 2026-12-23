@@ -92,10 +92,27 @@ at all: the file has a `-` at every step. With `skip_empty=True` a station whose
 step counts as having no values and is skipped, so asking for {term}`precipitation_duration` with `skip_empty=True`
 drops `10961`; the default returns its nulls.
 
-## `skip_empty` and an element that ends early
+## `skip_empty` and the rhythm of a station
 
-`skip_empty` measures each element against the steps **the file gives**, not against every hour (the steps at which
-some station of the file has a value, GH-4093). That is what makes `TX` at 06 and 18 UTC or `RRdc` at 06 UTC a
-complete element, and it is why it cannot tell that an element ends before the run does: the element's last step is
-whichever step the file last gives. No file measured has an element that ends early (every element above reaches the
-last step of its cadence), but the fault would pass `skip_empty`.
+`skip_empty` measures a station against its own rhythm, not against every hour and not against what other stations of
+the file give (GH-5023). The steps of an element at a station are those at its hours of the day: an hour is one of them
+where the station has a value at it at least half as often as at its fullest hour, counted over the steps at which some
+station of the file has a value (GH-4093). So `TX` at 18 UTC alone is complete with one value a day, though other
+stations give it at 06 and 18 UTC, and one value missing is a hole. An element the station never gives is not covered
+at all, and with `skip_criteria="min"` (the default) the station is skipped: of the 5,648 MOSMIX-S stations of the run
+of 2026-12-23 09 UTC, 2,727 give every element, and 2,724 are kept for the whole dataset.
+
+Read from the values alone, three things cannot be told apart:
+
+- A step that is missing on more than half of the days at its hour is taken as none of the station's. That is so of a
+  station that lacks the same hours every day (some lack `RR1c` from +4 to +9 of each day), which is then complete
+  without them, and of one that gives every second step without fail, which is read as giving at that rhythm.
+- An element that is hourly on the first day and then 3-hourly (some `ww*6` elements) counts at the 3-hourly hours, so
+  a value missing from its first day at another hour is no hole. Were the change to come after more than half of the
+  run, the 3-hourly days would count as holes.
+- An element that ends before the run does at every station of the file cannot be told from one that is given so: its
+  last step is whichever the file last gives. One that ends early at one station only has the rest as holes.
+
+The file of a single station of MOSMIX-L has no other station to say at which steps the element is given: it is
+measured at its hours from its first value to its last, so that a hole between them counts, and one at either end does
+not.

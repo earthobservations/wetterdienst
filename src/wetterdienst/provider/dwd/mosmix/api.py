@@ -118,6 +118,9 @@ _ALIAS_FILE = re.compile(r"(?:LATEST|aktuell).*" + _FORECAST_FILE, re.IGNORECASE
 # the stations a ranked request reads a file for at first (`KMLReader(hold_first=...)`), or four times the `rank` where
 # that is more: the walk of the nearest stations goes this far only where it passes over most of those it meets
 _HELD_AT_FIRST = 100
+# the share of the steps at an hour of the day a station has to have a value at, as a part of what it has at its fullest
+# hour, for the hour to be one it gives an element at (`DwdMosmixValues._given_timestamps`)
+_RHYTHM_HOUR_SHARE = 0.5
 
 
 def _run_stamp_of(url: str) -> str | None:
@@ -198,7 +201,8 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         )
         # the run of each file that holds every station, as looked up for the walk in hand (`_run_of_all_stations`)
         self._runs: dict[tuple[str, dt.datetime | DwdForecastDate], str] = {}
-        # the file each dataset was read from for the station in hand (`_collect_station_data` starts it afresh)
+        # the station in hand and the files read for it, by dataset (`_collect_station_data` starts them afresh)
+        self._station_id: str | None = None
         self._file_urls: dict[str, str] = {}
 
     def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
@@ -227,6 +231,7 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         A dataset that is not available for this station is never read, and would keep the file of the station before
         it for `_given_timestamps`.
         """
+        self._station_id = station_id
         self._file_urls.clear()
         return super()._collect_station_data(station_id, available_datasets)
 
@@ -248,22 +253,45 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         return [p.name_original for p in cast("Iterable[ParameterModel]", self._sr.parameters) if p.dataset == dataset]
 
     def _given_timestamps(self, parameter: ParameterModel) -> pl.Series | None:
-        """Name the steps at which some station of the file the station was read from has a value of the element.
+        """Name the steps at which the station in hand gives an element, by the rhythm of its own values.
 
-        MOSMIX gives some elements at some steps only (`TX` and `TN` every 12th, `TM` every 24th, MOSMIX-SNOW's `SnCv`
-        every 3rd; `Sa3` every 3rd step early on and hourly after that, differing by element and station), and writes
-        `-` for such a step as for a value that is missing. A step at which no station of the file has a value is one
-        the product does not give: the cadence is read from the file, and `skip_empty` measures a station against it
-        (GH-4093). The file of a single station has that station only, so every step it has a value at counts.
+        MOSMIX gives some elements at some steps only, and at which differs by element and station: `TX` every 12th hour
+        at one station, every 24th at another, `Rd02` at 06 and 07 UTC at many, and writes `-` for such a step as for a
+        value that is missing. The steps of a station are those at its hours of the day, so that `skip_empty` measures
+        it against its own rhythm and counts real holes only (GH-5023). An hour of the day is one of them where the
+        station has a value at least half as often at it (of the steps of the run) as at its fullest hour: a single
+        value missing at an hour leaves it one, and the hours of the first day of an element that is hourly and then
+        3-hourly do not count against the days after. A station that has a value at none of the steps (an element it
+        never gives) is measured against all of them.
+
+        The steps are those at which some station of the file has a value (GH-4093), so that the run's horizon and a
+        change of rhythm every station makes are no holes. The file of a single station has no other to say so: its
+        steps are all of the run's between the first and the last the station has a value at.
         """
         url = self._file_urls.get(parameter.dataset.name)
-        if url is None:
+        if url is None or self._station_id is None:
             return None
-        steps = self.kml.given_timesteps(url, parameter.name_original)
-        if steps is None:
+        given = self.kml.given_timesteps(url, parameter.name_original)
+        if given is None:
             return None
-        return pl.Series("timestamp", steps, dtype=pl.String).str.to_datetime(
-            format="%Y-%m-%dT%H:%M:%S%.fZ", time_zone="UTC"
+        run_steps, own = self.kml.station_timesteps(url, self._station_id, parameter.name_original)
+        if given and self._reads_single_station_files(parameter.dataset):
+            # the format of the steps is fixed, so their text sorts as their time does
+            given = [step for step in run_steps if given[0] <= step <= given[-1]]
+        steps = pl.DataFrame({"timestamp": given}, schema={"timestamp": pl.String}).select(
+            pl.col("timestamp").str.to_datetime(format="%Y-%m-%dT%H:%M:%S%.fZ", time_zone="UTC"),
+            pl.col("timestamp").is_in(own).alias("own"),
+        )
+        share = pl.col("own").mean().over(pl.col("timestamp").dt.hour())
+        return steps.filter(share >= share.max() * _RHYTHM_HOUR_SHARE).get_column("timestamp")
+
+    def _reads_single_station_files(self, dataset: DatasetModel) -> bool:
+        """Tell whether a dataset is read from a file for each station, as MOSMIX-L is by default."""
+        from typing import cast  # noqa: PLC0415
+
+        station_group = cast("DwdMosmixRequest", self._sr.request).station_group
+        return dataset.name == DwdMosmixMetadata.hourly.large.name and station_group != (
+            DwdMosmixStationGroup.ALL_STATIONS
         )
 
     @property

@@ -18,6 +18,12 @@ Types of changes:
 
 ### Changed
 
+- `skip_empty` measures a `dwd/mosmix` station against its own rhythm: the steps of an element are
+  those at the station's hours of the day, and only a value missing among them counts. A request for
+  a whole dataset, which skipped every station, now answers with the stations that give every element.
+  A station that lacks the same hours every day, or gives every second step without fail, is now
+  complete without them; in a file of a single MOSMIX-L station a hole between two values now counts
+  and can skip it (GH-5023)
 - `dwd/mosmix` requests by `rank` take a fraction of the time and memory (the nearest station of
   MOSMIX-S: 7 s and 2.1 GB before, 2 s and 0.3 GB now), and `dwd/dmo` keeps less memory per
   station too; the values are the same. Where a ranked walk goes past the first 100 stations (or
