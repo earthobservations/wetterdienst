@@ -349,11 +349,15 @@ const placeButton = ref<HTMLButtonElement | null>(null)
 // a Retry that works takes its notice, and the focus in it, away: the focus goes on to the place, whose lookup it was
 useFocusAfterRetry(() => !!shownOutage.value, outageNotice, placeButton)
 function onPlace(chosen: { id: string }) {
+  // the station the link names, which is not the place (its lookup is under way, or failed): the link's `place` does not change, so nothing else looks it up (GH-5011)
+  const lookUpAgain = route.query.place === chosen.id && place.value.id !== chosen.id
   claim()
   placeOpen.value = false
   placeFailed.value = false
   townProblem.value = false
   void router.replace({ query: queryWithChanges({ place: chosen.id, ...NO_TOWN }) }).catch(() => {})
+  if (lookUpAgain)
+    void lookUpPlace(chosen.id)
 }
 
 /**

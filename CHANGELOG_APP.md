@@ -43,6 +43,9 @@ Types of changes:
 
 ### Fixed
 
+- `[Ask the weather]` Picking the link's own station in the place dialog, while it is still looked
+  up or after its lookup failed, looks it up again; it left the place before and its answers under a
+  link that names another (GH-5011)
 - `[Ask the weather, Forecast, Explorer, Query, widget]` A read that no answer came to (the
   backend is busy or does not answer: a 503, 504, 429 or no connection) is no longer told as an
   absence. Ask the weather says "The place could not be looked up just now." for the station of a
