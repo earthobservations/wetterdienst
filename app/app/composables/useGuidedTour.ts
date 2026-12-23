@@ -10,6 +10,8 @@ export interface TourStep {
   nextLabel?: () => string
   /** The reader may touch the marked area (a table to swipe); else it is shown and not operated */
   interactive?: boolean
+  /** Done as the reader goes on from the step by its button */
+  action?: () => void
   /** Brings the page to what the step shows. Called whenever what it reads changes, so it does nothing where there is nothing to do */
   prepare?: () => void
   /** Whether what the step shows is there; a step without it is always ready */
@@ -55,6 +57,7 @@ export function useGuidedTour(steps: () => readonly TourStep[], end: () => void)
     // a step whose content is not there is not left for the one that builds on it
     if (state.value !== 'ready')
       return
+    step.value.action?.()
     if (index.value === count.value - 1)
       end()
     else

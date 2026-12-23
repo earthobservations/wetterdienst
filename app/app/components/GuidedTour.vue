@@ -73,7 +73,9 @@ function bringIntoView() {
   const bottom = phone.value
     ? (own?.top ?? windowHeight()) - 16
     : roomBottom(target, own ?? { width: 0, height: 0 }, { width: window.innerWidth, height: windowHeight() }) - 16
-  let distance = scrollDistance(target, phone.value ? PHONE_HEADER_ROOM : HEADER_ROOM, bottom)
+  // a window too low for fixed bars scrolls its header away with the page (main.css), which leaves its room free
+  const low = window.matchMedia?.('(max-height: 30rem)').matches
+  let distance = scrollDistance(target, phone.value || low ? PHONE_HEADER_ROOM : HEADER_ROOM, bottom)
   // a phone's header is away while the page is scrolled down, and comes back as it is scrolled up
   if (phone.value && distance < 0)
     distance = scrollDistance(target, HEADER_ROOM, bottom)

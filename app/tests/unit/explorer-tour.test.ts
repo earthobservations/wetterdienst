@@ -69,6 +69,15 @@ describe('the Explorer\'s tour', () => {
     expect(steps(tool({ answered: true, chartFailed: true }))[4]!.interactive).toBe(true)
   })
 
+  it('asks again by "Show" for what failed before', () => {
+    const failed = tool({ fetchFailure: 'down' })
+    steps(failed)[2]!.action!()
+    expect(failed.refetchValues).toHaveBeenCalledOnce()
+    const fine = tool()
+    steps(fine)[2]!.action!()
+    expect(fine.refetchValues).not.toHaveBeenCalled()
+  })
+
   it('does not speak of numbers an answer without rows does not have', () => {
     const step = steps(tool({ answered: true, hasRows: false }))[3]!
     expect(step.ready!()).toBe(false)

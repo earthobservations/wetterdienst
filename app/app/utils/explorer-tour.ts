@@ -86,6 +86,11 @@ export function explorerTourSteps(
       title: () => t('tour.explorer.show.title'),
       text: () => t('tour.explorer.show.text', { button: t('common.fetch') }),
       nextLabel: () => t('common.fetch'),
+      // "Show" asks again for what failed before: "Back" leaves the old failure standing
+      action: () => {
+        if (status()?.fetchFailure)
+          tool()!.refetchValues()
+      },
       ready: () => status()?.placeReady ?? false,
       failure: placeFailure,
     },
