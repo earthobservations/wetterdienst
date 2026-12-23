@@ -1640,6 +1640,8 @@ html[data-docs]:not(.dark) {
   flex-wrap: wrap;
 }
 .docs-crumbs li + li::before {
+  /* the second says it is no text to read out; a browser that does not know the form keeps the first */
+  content: '/';
   content: '/' / '';
   padding-inline: 0.5rem;
 }

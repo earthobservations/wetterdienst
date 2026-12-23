@@ -196,6 +196,13 @@ test.describe('the menu of the documentation on a phone', () => {
     await expect(menu.getByRole('link', { name: 'Quickstart', exact: true })).toBeHidden()
     await expect(button).toBeFocused()
 
+    // and after a press on a heading of the panel, which leaves the focus on the body
+    await page.keyboard.press('Enter')
+    await menu.locator('h2').first().click()
+    await page.keyboard.press('Escape')
+    await expect(menu).not.toHaveAttribute('open')
+    await expect(button).toBeFocused()
+
     await page.keyboard.press('Enter')
     await menu.getByRole('link', { name: 'Concepts', exact: true }).focus()
     await page.keyboard.press('Enter')

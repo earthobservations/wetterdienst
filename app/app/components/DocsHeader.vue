@@ -32,12 +32,16 @@ function onClick(event: MouseEvent) {
     close()
 }
 // Escape closes it and gives the focus back to its button (WCAG 2.1.2, 2.4.3)
-function onEscape() {
-  if (!details.value?.open)
+// Escape is heard on the whole document, as in `useNavDisclosure`: a click on the panel's padding or a heading leaves the focus on the body.
+// Not where the focus is in another layer (a dialog the search opened over the panel): its Escape is its own
+useEventListener('keydown', (event: KeyboardEvent) => {
+  const active = document.activeElement
+  const elsewhere = active && active !== document.body && !details.value?.contains(active)
+  if (event.key !== 'Escape' || !details.value?.open || elsewhere)
     return
   close()
   details.value.querySelector('summary')?.focus()
-}
+})
 onClickOutside(details, close)
 // the focus that leaves it closes it: what follows it in the order of the keyboard lies under its panel (WCAG 2.4.11). Not a press on
 // something that takes no focus (`relatedTarget` null), which `onClickOutside` sees
@@ -79,7 +83,7 @@ function onToggle() {
           </NuxtLink>
           <SettingsMenu />
           <!-- without the side menu (no navigation file) there is nothing to open -->
-          <details v-if="menu.length" ref="details" class="docs-menu lg:hidden" data-testid="docs-header-menu" @toggle="onToggle" @keydown.esc="onEscape" @focusout="onFocusOut">
+          <details v-if="menu.length" ref="details" class="docs-menu lg:hidden" data-testid="docs-header-menu" @toggle="onToggle" @focusout="onFocusOut">
             <summary :aria-label="t('shell.docsMenu')">
               <UIcon name="i-ph-list" class="size-5" />
             </summary>
