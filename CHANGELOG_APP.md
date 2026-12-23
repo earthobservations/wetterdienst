@@ -21,6 +21,9 @@ Types of changes:
 - `[Explorer]` A guided tour, "Show me how": six short hints lead through a real example, the rain
   of the August 2002 flood at Zinnwald-Georgenfeld. Your own selection is there again when it ends.
   Desktop and phone, in every language of the app (GH-5035)
+- `[Query]` `[Map]` `[History]` `[Heavy rainfall]` The same guided tour, "Show me how", on four
+  more pages, each with the example of its "About"; on the map it is a chip over the map. Your own
+  query, station or point is there again when it ends (GH-5035)
 
 ## [0.66.0] - 2026-12-23
 
