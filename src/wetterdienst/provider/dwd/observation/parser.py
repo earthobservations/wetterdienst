@@ -8,13 +8,15 @@ import datetime as dt
 import logging
 import re
 from io import BytesIO
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import polars as pl
 from polars import selectors as cs
 
 from wetterdienst.metadata.period import Period
-from wetterdienst.metadata.resolution import Resolution
+from wetterdienst.metadata.resolution import Resolution, reading_step
+from wetterdienst.model.judge import RUN_GAP_FACTOR
+from wetterdienst.model.persistence import RULES as RUN_RULES
 from wetterdienst.model.quality_flags import (
     RAW_SUFFIX,
     Sentinel,
@@ -478,19 +480,112 @@ def local_mean_time_column(parameter: str) -> str:
     return f"{LOCAL_MEAN_TIME_PREFIX}{parameter}"
 
 
+#: what is read beside a window whatever the resolution: the neighbours of a jump (one step), the shifts of the stamps
+#: (MEZ, an hour) and the two rows of hourly solar that round to one hour (GH-3938)
+_NEIGHBOURS = dt.timedelta(days=2)
+#: the days read before the first and after the last whole year of a cut, so that the runs and jumps of the first days
+#: of the year are told from the rows before them, and the rows a shift moves over a year's end are there
+_EDGE = dt.timedelta(days=7)
+
+
+def window_margin(dataset: DatasetModel) -> dt.timedelta:
+    """Give how far beside a window the rows are that a check of the core reads for a row inside it (GH-5021).
+
+    The one check of `dwd/observation` that reaches further than a neighbour is `stuck`: a run of one value is as long
+    as its limit says, of readings at most `RUN_GAP_FACTOR` steps apart. So the longest limit of the resolution times
+    that gap is what a run that crosses the edge of the cut needs to be as long there as its limit, or longer:
+    480 readings of a dew point at 10 minutes (13.3 days), 120 of a pressure hourly (20 days), 90 snow depths daily
+    (360 days). The other resolutions have no run judged (`model/persistence.py`).
+    """
+    name = dataset.resolution.name
+    counts = [
+        count
+        for rules in RUN_RULES.values()
+        if (rule := rules.get(name)) is not None
+        for band in rule.bands
+        for count in band.counts
+        if count is not None
+    ]
+    step = reading_step(dataset.resolution.value)
+    run = max(counts) * RUN_GAP_FACTOR * step if counts and step is not None else dt.timedelta(0)
+    return run + _NEIGHBOURS
+
+
+class WindowCut(NamedTuple):
+    """The rows of a file that are read for a window: the stamps from `first` to `last`, as the files write them."""
+
+    #: the first day read (`YYYYMMDD`), None for an open start
+    first: str | None
+    #: the last day read (`YYYYMMDD`), None for an open end
+    last: str | None
+    #: the calendar years that are read whole
+    years: tuple[int, int]
+
+
+def window_cut(dataset: DatasetModel, window: tuple[dt.datetime | None, dt.datetime | None] | None) -> WindowCut | None:
+    """Give the rows a window of a dataset needs, None where every row of the files is read (GH-5021).
+
+    Whole calendar years of the window widened by `window_margin`, as the step a series is reported at, which the
+    limit of a run depends on, is read by calendar year (`model/judge.py`), and a few days beside them (`_EDGE`). The
+    monthly and annual files are not cut: they are small, and their stamps are the first and last day of a period.
+    Nor are the historical 1 minute precipitation files, which have the start and end of an event and no `MESS_DATUM`
+    (`_cut` leaves such a file), and which are monthly anyway.
+    """
+    if window is None or window == (None, None) or dataset.resolution.value in (Resolution.MONTHLY, Resolution.ANNUAL):
+        return None
+    margin = window_margin(dataset)
+    lower, upper = (bound.astimezone(dt.UTC) if bound else None for bound in window)
+    first = last = None
+    first_year, last_year = 1, 9999
+    if lower is not None and lower.year > 2:
+        first_year = (lower - margin).year
+        first = f"{(dt.date(first_year, 1, 1) - _EDGE):%Y%m%d}".zfill(8)
+    if upper is not None and upper.year < 9998:
+        last_year = (upper + margin).year
+        last = f"{(dt.date(last_year, 12, 31) + _EDGE):%Y%m%d}".zfill(8)
+    if first is None and last is None:
+        return None
+    return WindowCut(first, last, (first_year, last_year))
+
+
+def _cut(df: pl.LazyFrame, cut: WindowCut | None) -> pl.LazyFrame:
+    """Keep the rows of a file as it is read that the cut names, told by the text of `MESS_DATUM`.
+
+    Before anything is made of a row, so that polars leaves the others out while it reads. A file without the column is
+    left as it is.
+    """
+    if cut is None:
+        return df
+    stamp = next((name for name in df.collect_schema().names() if name.strip().lower() == "mess_datum"), None)
+    if stamp is None:
+        return df
+    day = pl.col(stamp).str.strip_chars().str.slice(0, 8)
+    if cut.first is not None:
+        df = df.filter(day >= cut.first)
+    if cut.last is not None:
+        df = df.filter(day <= cut.last)
+    return df
+
+
+class _Utf8(BytesIO):
+    """The content of a file that the parser has rewritten from latin-1 to UTF-8, which it does once."""
+
+
 def parse_climate_observations_data(
     files: list[File],
     dataset: DatasetModel,
     period: Period,
     window: tuple[dt.datetime | None, dt.datetime | None] | None = None,
+    cut: WindowCut | None = None,
 ) -> pl.LazyFrame:
     """Parse the climate observations data from the DWD.
 
     `window` is the request's (start, end), which the rows of a file that are left out for another are reported for
-    (the hourly solar, GH-3938); without it every row of the file is.
+    (the hourly solar, GH-3938); without it every row of the file is. With `cut` only the rows it names are read
+    (`window_cut`), and the others are in no frame.
     """
     if dataset == DwdObservationMetadata.subdaily.wind_extreme:
-        data = [_parse_climate_observations_data(file, dataset, period, window) for file in files]
+        data = [_parse_climate_observations_data(file, dataset, period, window, cut) for file in files]
         if not data:
             return pl.LazyFrame()
         try:
@@ -502,7 +597,7 @@ def parse_climate_observations_data(
     else:
         data = []
         for file in files:
-            data.append(_parse_climate_observations_data(file, dataset, period, window))
+            data.append(_parse_climate_observations_data(file, dataset, period, window, cut))
         if not data:
             return pl.LazyFrame()
         return pl.concat(_drop_mez_copies_of_utc_rows(files, data, dataset, period))
@@ -513,12 +608,13 @@ def _parse_climate_observations_data(  # noqa: C901, PLR0915
     dataset: DatasetModel,
     period: Period,
     window: tuple[dt.datetime | None, dt.datetime | None] | None = None,
+    cut: WindowCut | None = None,
 ) -> pl.LazyFrame:
     """Parse the climate observations data from the DWD."""
     if isinstance(file.content, Exception):
         return pl.LazyFrame()
-    if isinstance(file.content, BytesIO):
-        file.content = BytesIO(file.content.read().decode("latin1").encode("utf8"))
+    if isinstance(file.content, BytesIO) and not isinstance(file.content, _Utf8):
+        file.content = _Utf8(file.content.read().decode("latin1").encode("utf8"))
 
     try:
         # every column as text, as it is cast at the very end: with `null_values=["-999"]`, which this read had, a
@@ -537,6 +633,7 @@ def _parse_climate_observations_data(  # noqa: C901, PLR0915
         note_skipped_download(SkipCause.UNPARSEABLE)
         log.warning(f"The file representing {file.filename} is None and is skipped.")
         return pl.LazyFrame()
+    df = _cut(df, cut)
     df = df.with_columns(cs.string().str.strip_chars())
     # Column names contain spaces, so strip them away.
     df = df.rename(mapping=lambda col: col.strip().lower())

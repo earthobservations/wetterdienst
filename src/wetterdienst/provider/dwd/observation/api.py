@@ -30,6 +30,7 @@ from wetterdienst.model.history import (
     _NameHistory,
     _ParameterHistory,
 )
+from wetterdienst.model.judge import plan_for, runs_read_alike
 from wetterdienst.model.listing_gap import ListingGap
 from wetterdienst.model.metadata import DatasetModel, ParameterModel, ParameterSearch
 from wetterdienst.model.oscar import with_oscar_wigos_id
@@ -73,10 +74,12 @@ from wetterdienst.provider.dwd.observation.parser import (
     MEZ_BATCH_PREFIX,
     MEZ_MD_PREFIX,
     WOZ_COLUMN,
+    WindowCut,
     local_mean_time_column,
     mez_batch_column,
     mez_md_column,
     parse_climate_observations_data,
+    window_cut,
 )
 from wetterdienst.provider.dwd.observation.stationslexikon import with_wmo_id
 from wetterdienst.provider.dwd.observation.wigos import DWD_WIGOS_SCHEME
@@ -246,7 +249,7 @@ class DwdObservationValues(TimeseriesValues):
         stations = cast("DwdObservationRequest", self._sr.request)
         settings = cast("Settings", stations.settings)
         periods_and_date_ranges = self._periods_and_date_ranges(station_id, dataset, settings)
-        parameter_data = []
+        downloads: list[tuple[int, Period, list[File]]] = []
         # when DWD wrote the archives each period read (the `Last-Modified` of their download), by the rank of the
         # period: noted below for the periods whose rows are in the answer (GH-2567)
         written: dict[int, list[dt.datetime | None]] = {}
@@ -276,18 +279,94 @@ class DwdObservationValues(TimeseriesValues):
             if not filenames_and_files:
                 log.info(f"No data downloaded for {dataset_identifier}. Skipping period.")
                 continue
-            interval = stations._interval  # noqa: SLF001
-            period_df = parse_climate_observations_data(
-                filenames_and_files, dataset, period, (interval.lower, interval.upper) if interval else None
-            )
             written[rank] = [file.last_modified for file in filenames_and_files]
-            parameter_data.append(
-                period_df.with_columns(pl.lit(rank, dtype=pl.UInt8).alias(_PERIOD_RANK)),
+            downloads.append((rank, period, filenames_and_files))
+        interval = stations._interval  # noqa: SLF001
+        window = (interval.lower, interval.upper) if interval else None
+        # only the years the window needs are read of the files, which the checks of the core judge as they judge the
+        # whole record (GH-5021); where they would not, the files are read again, whole
+        cut = window_cut(dataset, window)
+        result = self._merge_periods(downloads, dataset, window, cut)
+        if (
+            result is not None
+            and window is not None
+            and cut is not None
+            and not self._cut_reads_alike(result, dataset, read, window, cut)
+        ):
+            log.info(
+                f"The rows read for the window do not tell the checks of {dataset.name}/{station_id}: reading all."
             )
+            result = self._merge_periods(downloads, dataset, window, None)
+        if result is None:
+            return pl.DataFrame()
+        # after the periods have settled the stamps they share: the archive of a period whose rows were all dropped for
+        # another's, or lie outside the window, is not what the answer was read from
+        self._note_written_of_periods_with_rows(result, written, dataset, _PERIOD_RANK)
+        result = result.drop(_PERIOD_RANK, _HAS_VALUE)
+        if read is None:
+            df = self._tidy_up_df(result)
+        else:
+            # the columns of the parameters that are read, as the core names them (`declared_names_of`: a column in
+            # another casing than the metadata's is the parameter it declares); the others are no rows of the answer
+            columns = [column for column in result.columns[2:] if _is_value_column(column)]
+            declared = declared_names_of(columns, dataset)
+            wanted = {column for column in columns if declared.get(column, column) in read}
+            if not wanted:
+                return pl.DataFrame()
+            df = self._tidy_up_df(result, wanted)
+        # the station, resolution and dataset are the core's to write (`shape_provider_frame`), and so is the number:
+        # the value is the text of the file (the parser maps the sentinels and decodes the letters, it does not
+        # cast), which the core reads and counts where it is none. The stamp is the UTC the parser made it, shifted
+        # in `_tidy_up_df` where the archive writes another zone
+        return df.select("parameter", "timestamp", "value", "quality_flags")
+
+    @staticmethod
+    def _cut_reads_alike(
+        df: pl.DataFrame,
+        dataset: DatasetModel,
+        read: Collection[str] | None,
+        window: tuple[dt.datetime, dt.datetime],
+        cut: WindowCut,
+    ) -> bool:
+        """Tell whether the checks judge the rows of a window in the cut frame as in the whole one (`runs_read_alike`).
+
+        A column that is read is named as the core names it (`declared_names_of`), and the stamps are those of the
+        files, an hour off where they are MEZ.
+        """
+        declared = declared_names_of([column for column in df.columns if _is_value_column(column)], dataset)
+        columns = [column for column in df.columns if _is_value_column(column)]
+        columns = [column for column in columns if read is None or declared.get(column, column) in read]
+        return runs_read_alike(
+            df.select("timestamp", *columns).rename({column: declared.get(column, column) for column in columns}),
+            plan_for("dwd/observation", dataset),
+            years=cut.years,
+            near=(
+                window[0].astimezone(dt.UTC) - dt.timedelta(days=2),
+                window[1].astimezone(dt.UTC) + dt.timedelta(days=2),
+            ),
+        )
+
+    @staticmethod
+    def _merge_periods(
+        downloads: list[tuple[int, Period, list[File]]],
+        dataset: DatasetModel,
+        window: tuple[dt.datetime, dt.datetime] | None,
+        cut: WindowCut | None,
+    ) -> pl.DataFrame | None:
+        """Parse the files of the periods and make one wide frame of them, None where there are none.
+
+        The stamps two periods share are settled, and each row has the rank of its period in `_PERIOD_RANK`.
+        """
+        parameter_data = [
+            parse_climate_observations_data(files, dataset, period, window, cut).with_columns(
+                pl.lit(rank, dtype=pl.UInt8).alias(_PERIOD_RANK)
+            )
+            for rank, period, files in downloads
+        ]
         try:
             parameter_df = pl.concat(parameter_data, how="align")
         except ValueError:
-            return pl.DataFrame()
+            return None
         # Where the periods overlap -- as historical, recent and now do for a 10 minute dataset --
         # settle each timestamp on the quality-marked historical record. The rank has to be carried
         # as a column and sorted on: `how="align"` orders the rows by the columns it aligns them on,
@@ -317,26 +396,7 @@ class DwdObservationValues(TimeseriesValues):
         if not isinstance(result, pl.DataFrame):
             msg = "Expected DataFrame from collect()"
             raise TypeError(msg)
-        # after the periods have settled the stamps they share: the archive of a period whose rows were all dropped for
-        # another's, or lie outside the window, is not what the answer was read from
-        self._note_written_of_periods_with_rows(result, written, dataset, _PERIOD_RANK)
-        result = result.drop(_PERIOD_RANK, _HAS_VALUE)
-        if read is None:
-            df = self._tidy_up_df(result)
-        else:
-            # the columns of the parameters that are read, as the core names them (`declared_names_of`: a column in
-            # another casing than the metadata's is the parameter it declares); the others are no rows of the answer
-            columns = [column for column in result.columns[2:] if _is_value_column(column)]
-            declared = declared_names_of(columns, dataset)
-            wanted = {column for column in columns if declared.get(column, column) in read}
-            if not wanted:
-                return pl.DataFrame()
-            df = self._tidy_up_df(result, wanted)
-        # the station, resolution and dataset are the core's to write (`shape_provider_frame`), and so is the number:
-        # the value is the text of the file (the parser maps the sentinels and decodes the letters, it does not
-        # cast), which the core reads and counts where it is none. The stamp is the UTC the parser made it, shifted
-        # in `_tidy_up_df` where the archive writes another zone
-        return df.select("parameter", "timestamp", "value", "quality_flags")
+        return result
 
     @staticmethod
     def _tidy_up_df(df: pl.DataFrame, only: Collection[str] | None = None) -> pl.DataFrame:
@@ -899,7 +959,9 @@ class DwdObservationRequest(TimeseriesRequest):
     _values = DwdObservationValues
     _history = DwdObservationHistory
     _selects_by_period = True
-    # a station's archives (zip files) are parsed whole for the periods read, whatever the window (GH-4946)
+    # a station's archives (zip files) are downloaded and decompressed whole for the periods read, whatever the window
+    # (GH-4946). Of their rows only the years a window needs are kept (GH-5021), which holds less; the budget counts the
+    # whole file all the same, as its text is held and a check may need it read whole (`_cut_reads_alike`)
     _reads_whole_files = True
 
     def _historical_files_of(
