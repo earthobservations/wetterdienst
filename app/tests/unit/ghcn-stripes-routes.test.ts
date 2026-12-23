@@ -1,17 +1,15 @@
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { backendReader, stripesStationsOf, UpstreamProblem } from '../../server/utils/ghcnStripes'
 import { AbortedError } from '../../server/utils/ttlCache'
 import * as stub from '../helpers/ghcn-stripes-stub'
+import { h3 } from '../setup/h3'
 
 // The two routes of the app's own server that the climate stripes of GHCN daily are made from (GH-4258), run for real on an h3
 // server with Nitro's auto-imports given as globals, and the backend a server of this test that answers as its generic API does:
 // what the browser sees is read off a real response, and what the backend is asked is noted.
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
-const h3 = nuxtRequire('h3') as typeof import('h3')
 
 const config = { apiBase: '' }
 /** The servers of the test: the fake backend, and for each test the routes under test, which have a cache of their own */

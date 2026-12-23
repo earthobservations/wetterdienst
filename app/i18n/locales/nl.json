@@ -2168,6 +2168,90 @@
         "title": "Neem ze mee",
         "text": "Download de waarden, of open “{button}” voor dezelfde aanvraag als link, Python-code of bronvermelding."
       }
+    },
+    "query": {
+      "example": {
+        "title": "Begin met een voorbeeld",
+        "text": "De pagina begint met een voorbeeld: de gemiddelde temperatuur van elk jaar van 1995 tot 2024 in Hamburg-Fuhlsbüttel en Potsdam. Onder “{button}” staan er meer."
+      },
+      "names": {
+        "title": "Zo heet een tabel",
+        "text": "Een tabelnaam gaat van breed naar smal: wetterdienst, de aanbieder (dwd), zijn netwerk (observation) en dan de gegevens (daily.climate_summary). De tabel “stations” toont de stations."
+      },
+      "run": {
+        "title": "Voer de query uit",
+        "text": "“{button}” vraagt de server alleen wat de query noemt: twee stations, de gemiddelde temperatuur en deze 30 jaar. Al het andere gebeurt in je browser."
+      },
+      "result": {
+        "title": "Lees het resultaat",
+        "text": "Een rij voor elk jaar en station. Op beide stations was 1996 het koudste van deze jaren en 2024 het warmste. “{button}” tekent de getallen."
+      },
+      "take": {
+        "title": "Neem het mee",
+        "text": "“{button}” slaat alle rijen van het resultaat op als bestand."
+      }
+    },
+    "map": {
+      "layers": {
+        "title": "Kies wat de stippen zijn",
+        "text": "Met deze knop wissel je van laag: verwachtingspunten, metende stations van de DWD of stations van over de hele wereld. Hier zijn de stippen metende stations met dagwaarden."
+      },
+      "station": {
+        "title": "Kies een station",
+        "text": "Klik op een stip of zoek een station op naam. Hier is Hamburg-Fuhlsbüttel gekozen, en het paneel toont de naam en het nummer.",
+        "textBelow": "Klik op een stip of zoek een station op naam. Hier is Hamburg-Fuhlsbüttel gekozen, en het paneel eronder toont de naam en het nummer."
+      },
+      "values": {
+        "title": "Door naar waarden en geschiedenis",
+        "text": "Vanuit het paneel toont “{values}” wat het station heeft gemeten en “{history}” hoe het station is veranderd."
+      },
+      "warnings": {
+        "title": "Zet waarschuwingen aan",
+        "text": "“{button}” tekent de waarschuwingen van de Duitse weerdienst die gelden of zijn aangekondigd. Ze veranderen met het weer: vandaag zijn er misschien geen."
+      }
+    },
+    "history": {
+      "station": {
+        "title": "Kies een station",
+        "text": "Stationsgeschiedenis is er voor de eigen stations van de Duitse weerdienst (DWD). Hier is het Hamburg-Fuhlsbüttel met zijn dagwaarden."
+      },
+      "show": {
+        "title": "Laad de geschiedenis",
+        "text": "“{button}” vraagt de gegevens van het station op. Er wordt niets geladen voordat je erop drukt."
+      },
+      "moves": {
+        "title": "Waar het stond",
+        "text": "“{section}” geeft de positie van het station en van wanneer tot wanneer die gold. Hier is de genoteerde positie sinds 1934 meer dan eens veranderd.",
+        "swipe": "Veeg de tabel opzij om de rest te zien."
+      },
+      "instruments": {
+        "title": "Vervangen instrumenten",
+        "text": "“{section}” toont elk instrument met hoogte, methode en periode. Als je getallen verspringen en het weer dat niet verklaart, kijk dan hier.",
+        "swipe": "Veeg de tabel opzij om hoogte en methode te zien."
+      },
+      "gaps": {
+        "title": "Vind de gaten",
+        "text": "“{section}” telt de dagen zonder waarde, in totaal en gat voor gat. De codes zijn van de DWD: TMK is de gemiddelde temperatuur van een dag.",
+        "swipe": "Veeg de tabel opzij om het aantal ontbrekende waarden te zien."
+      }
+    },
+    "kostra": {
+      "point": {
+        "title": "Kies een punt",
+        "text": "Zoek een plaats of een weerstation, gebruik je locatie of klik op de kaart. Hier is het een punt in Berlijn."
+      },
+      "cell": {
+        "title": "Het vak rond het punt",
+        "text": "De Duitse weerdienst (DWD) geeft deze waarden voor een vierkant van ongeveer 5 km breed, niet voor het precieze punt. De kaart omlijnt het."
+      },
+      "table": {
+        "title": "Hoe lang en hoe vaak",
+        "text": "De rijen zijn hoelang het regent, de kolommen hoe vaak zo'n bui gemiddeld terugkomt. In KOSTRA-DWD-2020 is 60 minuten eens in de 100 jaar 48,9 mm: 48,9 liter op elke vierkante meter."
+      },
+      "tolerance": {
+        "title": "Wat de tolerantie betekent",
+        "text": "±25 % is de onzekerheid die de DWD opgeeft: in plaats van 48,9 mm kan het ook zomaar ongeveer 37 of 61 mm zijn. Het is geen veiligheidsmarge."
+      }
     }
   }
 }

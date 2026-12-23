@@ -25,7 +25,8 @@ function classesDefinedIn(path: string): Set<string> {
 }
 
 const ALL = files(APP)
-const KOSTRA_FILES = ALL.filter(path => /(?:Kostra\w*\.vue|pages\/kostra\.vue)$/.test(path))
+// the tour's component (GH-5035) is no part of the tool's look: it has no styles
+const KOSTRA_FILES = ALL.filter(path => /(?:Kostra(?!Tour)\w*\.vue|pages\/kostra\.vue)$/.test(path))
 const DEFINED = new Map(ALL.map(path => [path, classesDefinedIn(path)]))
 
 describe('the classes of the heavy-rainfall tool', () => {

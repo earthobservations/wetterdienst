@@ -2,11 +2,11 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { StationSearchAnswer } from '../../app/utils/station-search'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { foldSpelled, prepareStations, searchPrepared } from '../../app/utils/station-search'
 import { createGhcnMapList } from '../../server/utils/ghcnStations'
 import { DEFAULT_LIMIT, MAX_LIMIT, MIN_SEARCH_STATIONS, parseSearchQuery, stationSearchHandler } from '../../server/utils/stationSearch'
+import { h3 } from '../setup/h3'
 
 // The stations the search of the header finds by name or number (GH-3790): the matching, and the route that matches the lists the server keeps.
 
@@ -127,9 +127,6 @@ describe('the query of the route', () => {
 })
 
 // The handler as Nitro runs it: h3's own functions are its auto-imports, and so are the utilities.
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
-const h3 = nuxtRequire('h3') as typeof import('h3')
-
 const BACKEND = 'http://backend.internal:7890/api'
 
 /** The CSV of a list of stations as the backend gives it (`format=csv`), a row for each, with the headers that the app's server checks the body against */

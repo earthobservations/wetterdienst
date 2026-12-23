@@ -2168,6 +2168,90 @@
         "title": "Take it with you",
         "text": "Download the values, or open “{button}” for the same request as a link, Python code or a citation."
       }
+    },
+    "query": {
+      "example": {
+        "title": "Start from an example",
+        "text": "The page begins with an example: the mean temperature of each year from 1995 to 2024 at Hamburg-Fuhlsbüttel and Potsdam. “{button}” has more."
+      },
+      "names": {
+        "title": "How a table is named",
+        "text": "A table name goes from wide to narrow: wetterdienst, the provider (dwd), its network (observation), then the data (daily.climate_summary). The table “stations” lists the stations."
+      },
+      "run": {
+        "title": "Run the query",
+        "text": "“{button}” asks the server only for what the query names: two stations, the mean temperature and these 30 years. Everything else happens in your browser."
+      },
+      "result": {
+        "title": "Read the result",
+        "text": "One row for each year and station. At both stations, 1996 was the coldest of these years and 2024 the warmest. “{button}” draws the numbers."
+      },
+      "take": {
+        "title": "Take it with you",
+        "text": "“{button}” saves all rows of the result as a file."
+      }
+    },
+    "map": {
+      "layers": {
+        "title": "Choose what the dots are",
+        "text": "This button switches the layer: forecast points, DWD stations that measure, or stations all over the world. Here the dots are stations that measure, with daily values."
+      },
+      "station": {
+        "title": "Pick a station",
+        "text": "Click a dot, or search a station by name. Here Hamburg-Fuhlsbüttel is picked, and the panel shows its name and number.",
+        "textBelow": "Click a dot, or search a station by name. Here Hamburg-Fuhlsbüttel is picked, and the panel below shows its name and number."
+      },
+      "values": {
+        "title": "Go on to values and history",
+        "text": "From the panel, “{values}” shows what the station measured, and “{history}” how the station has changed."
+      },
+      "warnings": {
+        "title": "Turn on warnings",
+        "text": "“{button}” draws the warnings of the German Weather Service that are in force or announced. They change with the weather: there may be none today."
+      }
+    },
+    "history": {
+      "station": {
+        "title": "Choose a station",
+        "text": "Station history exists for the German Weather Service's (DWD) own stations. Here it is Hamburg-Fuhlsbüttel, with its daily values."
+      },
+      "show": {
+        "title": "Load the history",
+        "text": "“{button}” asks for the station's records. Nothing is loaded before you press it."
+      },
+      "moves": {
+        "title": "Where it stood",
+        "text": "“{section}” gives the station's position with the dates it held. Here the recorded position has changed more than once since 1934.",
+        "swipe": "Swipe the table sideways to see the rest."
+      },
+      "instruments": {
+        "title": "Changed instruments",
+        "text": "“{section}” lists each instrument with its height, method and dates. If your numbers jump and the weather does not explain it, look here.",
+        "swipe": "Swipe the table sideways to see the height and method."
+      },
+      "gaps": {
+        "title": "Find the gaps",
+        "text": "“{section}” counts the days without a value, in total and gap by gap. The codes are DWD's: TMK is the mean temperature of a day.",
+        "swipe": "Swipe the table sideways to see the missing count."
+      }
+    },
+    "kostra": {
+      "point": {
+        "title": "Choose a point",
+        "text": "Search a place or a weather station, use your location, or click on the map. Here it is a point in Berlin."
+      },
+      "cell": {
+        "title": "The cell around the point",
+        "text": "The German Weather Service (DWD) gives these values for a square about 5 km wide, not for the exact point. The map outlines it."
+      },
+      "table": {
+        "title": "How long, and how often",
+        "text": "Rows are how long it rains, columns how often such a rain comes back on average. In KOSTRA-DWD-2020, 60 minutes once in 100 years is 48.9 mm: 48.9 litres on every square metre."
+      },
+      "tolerance": {
+        "title": "What the tolerance means",
+        "text": "±25 % is how uncertain DWD says the value is: 48.9 mm could well be about 37 or 61 mm. It is not a safety margin."
+      }
     }
   }
 }

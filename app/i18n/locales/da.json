@@ -2168,6 +2168,90 @@
         "title": "Tag dem med",
         "text": "Download værdierne, eller åbn “{button}” for at få den samme forespørgsel som link, Python-kode eller kildeangivelse."
       }
+    },
+    "query": {
+      "example": {
+        "title": "Start med et eksempel",
+        "text": "Siden begynder med et eksempel: middeltemperaturen for hvert år fra 1995 til 2024 i Hamburg-Fuhlsbüttel og Potsdam. Under “{button}” er der flere."
+      },
+      "names": {
+        "title": "Sådan hedder en tabel",
+        "text": "Et tabelnavn går fra bredt til smalt: wetterdienst, udbyderen (dwd), dens netværk (observation) og så dataene (daily.climate_summary). Tabellen “stations” viser stationerne."
+      },
+      "run": {
+        "title": "Kør forespørgslen",
+        "text": "“{button}” beder kun serveren om det, forespørgslen nævner: to stationer, middeltemperaturen og disse 30 år. Alt andet sker i din browser."
+      },
+      "result": {
+        "title": "Læs resultatet",
+        "text": "En række for hvert år og hver station. På begge stationer var 1996 det koldeste af disse år og 2024 det varmeste. “{button}” tegner tallene."
+      },
+      "take": {
+        "title": "Tag det med",
+        "text": "“{button}” gemmer alle resultatets rækker som en fil."
+      }
+    },
+    "map": {
+      "layers": {
+        "title": "Vælg, hvad prikkerne er",
+        "text": "Denne knap skifter lag: udsigtspunkter, DWD-stationer, der måler, eller stationer fra hele verden. Her er prikkerne stationer, der måler, med daglige værdier."
+      },
+      "station": {
+        "title": "Vælg en station",
+        "text": "Klik på en prik, eller søg en station efter navn. Her er Hamburg-Fuhlsbüttel valgt, og panelet viser navn og nummer.",
+        "textBelow": "Klik på en prik, eller søg en station efter navn. Her er Hamburg-Fuhlsbüttel valgt, og panelet nedenunder viser navn og nummer."
+      },
+      "values": {
+        "title": "Videre til værdier og historik",
+        "text": "Fra panelet viser “{values}”, hvad stationen har målt, og “{history}”, hvordan stationen har ændret sig."
+      },
+      "warnings": {
+        "title": "Slå varsler til",
+        "text": "“{button}” tegner de varsler fra den tyske vejrtjeneste, der gælder eller er annonceret. De skifter med vejret: i dag er der måske ingen."
+      }
+    },
+    "history": {
+      "station": {
+        "title": "Vælg en station",
+        "text": "Der findes stationshistorik for den tyske vejrtjenestes (DWD) egne stationer. Her er det Hamburg-Fuhlsbüttel med dens daglige værdier."
+      },
+      "show": {
+        "title": "Hent historikken",
+        "text": "“{button}” beder om stationens optegnelser. Der hentes intet, før du trykker på den."
+      },
+      "moves": {
+        "title": "Hvor den stod",
+        "text": "“{section}” viser stationens position, og fra hvornår til hvornår den gjaldt. Her har den noterede position ændret sig mere end én gang siden 1934.",
+        "swipe": "Stryg tabellen til siden for at se resten."
+      },
+      "instruments": {
+        "title": "Skiftede instrumenter",
+        "text": "“{section}” viser hvert instrument med højde, metode og tidsrum. Hvis dine tal springer, og vejret ikke forklarer det, så kig her.",
+        "swipe": "Stryg tabellen til siden for at se højde og metode."
+      },
+      "gaps": {
+        "title": "Find hullerne",
+        "text": "“{section}” tæller dagene uden en værdi, i alt og hul for hul. Koderne er DWD's: TMK er en dags middeltemperatur.",
+        "swipe": "Stryg tabellen til siden for at se antallet af manglende værdier."
+      }
+    },
+    "kostra": {
+      "point": {
+        "title": "Vælg et punkt",
+        "text": "Søg et sted eller en vejrstation, brug din position, eller klik på kortet. Her er det et punkt i Berlin."
+      },
+      "cell": {
+        "title": "Feltet omkring punktet",
+        "text": "Den tyske vejrtjeneste (DWD) angiver værdierne for et kvadrat på cirka 5 km, ikke for det præcise punkt. Kortet tegner det op."
+      },
+      "table": {
+        "title": "Hvor længe og hvor ofte",
+        "text": "Rækkerne er, hvor længe det regner, kolonnerne, hvor ofte sådan en regn i gennemsnit kommer igen. I KOSTRA-DWD-2020 er 60 minutter én gang på 100 år 48,9 mm: 48,9 liter på hver kvadratmeter."
+      },
+      "tolerance": {
+        "title": "Hvad tolerancen betyder",
+        "text": "±25 % er den usikkerhed, DWD angiver: 48,9 mm kunne lige så godt være omkring 37 eller 61 mm. Det er ikke en sikkerhedsmargen."
+      }
     }
   }
 }

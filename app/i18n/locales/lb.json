@@ -2168,6 +2168,90 @@
         "title": "Huel se mat",
         "text": "Lued d'Wäerter erof oder maach „{button}“ op, fir déiselwecht Ufro als Link, Python-Code oder Quelleugab ze kréien."
       }
+    },
+    "query": {
+      "example": {
+        "title": "Fänk mat engem Beispill un",
+        "text": "D'Säit fänkt mat engem Beispill un: d'Mëtteltemperatur vun all Joer vun 1995 bis 2024 zu Hamburg-Fuhlsbüttel a Potsdam. Ënner „{button}“ gëtt et der méi."
+      },
+      "names": {
+        "title": "Sou heescht eng Tabell",
+        "text": "Den Numm vun enger Tabell geet vu breet op schmuel: wetterdienst, den Ubidder (dwd), säin Netzwierk (observation), dann d'Donnéeën (daily.climate_summary). D'Tabell „stations“ weist d'Statiounen."
+      },
+      "run": {
+        "title": "Loos d'Ufro lafen",
+        "text": "„{button}“ freet beim Server just no deem, wat d'Ufro nennt: zwou Statiounen, d'Mëtteltemperatur an dës 30 Joer. Alles anescht geschitt an dengem Browser."
+      },
+      "result": {
+        "title": "Lies d'Resultat",
+        "text": "Eng Zeil fir all Joer a Statioun. Op béide Statioune war 1996 dat kaalst vun dëse Joren an 2024 dat wäermst. „{button}“ zeechent d'Zuelen."
+      },
+      "take": {
+        "title": "Huel et mat",
+        "text": "„{button}“ späichert all d'Zeile vum Resultat als Fichier."
+      }
+    },
+    "map": {
+      "layers": {
+        "title": "Wiel, wat d'Punkte sinn",
+        "text": "Mat dësem Knäppche wiessels du d'Schicht: Prognospunkten, Statioune vum DWD, déi moossen, oder Statiounen aus der ganzer Welt. Hei sinn d'Punkten Miessstatioune mat Dageswäerter."
+      },
+      "station": {
+        "title": "Wiel eng Statioun",
+        "text": "Klick op e Punkt oder sich eng Statioun nom Numm. Hei ass Hamburg-Fuhlsbüttel gewielt, an de Panneau weist hiren Numm an hir Nummer.",
+        "textBelow": "Klick op e Punkt oder sich eng Statioun nom Numm. Hei ass Hamburg-Fuhlsbüttel gewielt, an de Panneau drënner weist hiren Numm an hir Nummer."
+      },
+      "values": {
+        "title": "Weider bei Wäerter an Historique",
+        "text": "Vum Panneau aus weist „{values}“, wat d'Statioun gemooss huet, an „{history}“, wéi se sech geännert huet."
+      },
+      "warnings": {
+        "title": "Schalt d'Warnungen an",
+        "text": "„{button}“ zeechent d'Warnunge vum Däitsche Wiederdéngscht, déi gëllen oder ugekënnegt sinn. Si änneren sech mam Wieder: haut gëtt et vläicht keng."
+      }
+    },
+    "history": {
+      "station": {
+        "title": "Wiel eng Statioun",
+        "text": "En Historique gëtt et fir déi eege Statioune vum Däitsche Wiederdéngscht (DWD). Hei ass et Hamburg-Fuhlsbüttel mat hiren Dageswäerter."
+      },
+      "show": {
+        "title": "Lued den Historique",
+        "text": "„{button}“ freet no den Antréi vun der Statioun. Ier s du drop drécks, gëtt näischt gelueden."
+      },
+      "moves": {
+        "title": "Wou se stoung",
+        "text": "„{section}“ gëtt d'Positioun vun der Statioun a vu wéini bis wéini se gegollt huet. Hei huet sech déi notéiert Positioun zënter 1934 méi wéi eemol geännert.",
+        "swipe": "Wësch d'Tabell op d'Säit, fir de Rescht ze gesinn."
+      },
+      "instruments": {
+        "title": "Gewiesselt Instrumenter",
+        "text": "„{section}“ weist all Instrument mat Héicht, Method an Zäitraum. Wann deng Zuele sprangen an d'Wieder dat net erkläert, kuck hei no.",
+        "swipe": "Wësch d'Tabell op d'Säit, fir Héicht a Method ze gesinn."
+      },
+      "gaps": {
+        "title": "Fann d'Lächer",
+        "text": "„{section}“ zielt d'Deeg ouni Wäert, zesummen a Lach fir Lach. D'Ofkierzunge si vum DWD: TMK ass d'Mëtteltemperatur vun engem Dag.",
+        "swipe": "Wësch d'Tabell op d'Säit, fir d'Zuel ze gesinn."
+      }
+    },
+    "kostra": {
+      "point": {
+        "title": "Wiel e Punkt",
+        "text": "Sich eng Plaz oder eng Wiederstatioun, benotz deng Positioun oder klick op d'Kaart. Hei ass et e Punkt zu Berlin."
+      },
+      "cell": {
+        "title": "D'Zell ronderëm de Punkt",
+        "text": "Den Däitsche Wiederdéngscht (DWD) gëtt dës Wäerter fir e Karree vu ronn 5 km Breet un, net fir de genee Punkt. D'Kaart ëmrandt en."
+      },
+      "table": {
+        "title": "Wéi laang a wéi dacks",
+        "text": "D'Zeile soen, wéi laang et reent, d'Kolonnen, wéi dacks esou e Reen am Duerchschnëtt erëmkënnt. A KOSTRA-DWD-2020 si 60 Minutten eemol an 100 Joer 48,9 mm: 48,9 Liter op all Quadratmeter."
+      },
+      "tolerance": {
+        "title": "Wat d'Toleranz heescht",
+        "text": "±25 % ass d'Onsécherheet, déi den DWD uginn: amplaz 48,9 mm kéinten et gutt och ronn 37 oder 61 mm sinn. Et ass kee Sécherheetszouschlag."
+      }
     }
   }
 }

@@ -16,6 +16,12 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Query]` `[Map]` `[History]` `[Heavy rainfall]` The guided tour, "Show me how", on four more
+  pages, each with the example of its "About"; on the map it is a chip over the map. Your own query,
+  station or point is there again when it ends. All languages but `en` are machine-made (GH-5035)
+
 ### Changed
 
 - `[Docs]` The documentation has a header of its own (Guides, Data, API reference, Web app, search,

@@ -1,3 +1,4 @@
+import type { Component } from 'vue'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import KostraTool from '~/components/KostraTool.vue'
@@ -10,7 +11,7 @@ vi.mock('~/components/StationMap.vue', () => {
 
 const NOT_LOADED = 'The map could not be loaded. Reload the page to try again.'
 
-describe.each([
+describe.each<[string, Component]>([
   ['the radar', RadarTool],
   ['the design rainfall', KostraTool],
 ])('%s without its map', (_name, component) => {

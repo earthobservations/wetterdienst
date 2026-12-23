@@ -54,7 +54,6 @@ const router = useRouter()
 // the copy is made anew for another example, so this is read once
 const initialQuery: Record<string, any> = props.example ?? route.query
 provide(TOUR_FETCH_SCOPE, props.fetchScope)
-const phone = usePhone()
 
 function stationIdsFromQuery(q: Record<string, any>): string[] {
   return q.stations ? q.stations.toString().split(',').filter(Boolean) : []
@@ -694,6 +693,14 @@ defineExpose({
   }),
   fetchValues: () => fetchData(),
   refetchValues: () => dataViewerRef.value?.fetchData(),
+  // values that failed or are slow to come are asked for again, with the lists left as they are
+  tourRetry: () => {
+    const viewer = dataViewerRef.value
+    if (!viewer || !(viewer.valuesPending || viewer.fetchErrorMessage))
+      return false
+    void viewer.fetchData()
+    return true
+  },
   showView: (view: 'table' | 'graph', options?: { compact?: boolean }) => dataViewerRef.value?.showView(view, options),
 })
 
@@ -1332,7 +1339,7 @@ function removeParameterDistance(id: string, paramName: string) {
         <!-- where the result will be, until a place is chosen: the column of the result is not an empty hole -->
         <ToolPlaceholder v-else tool="explorer">
           <!-- on a phone the button stands beside the link to the documentation, above the tool -->
-          <UButton v-if="!phone && !example" :label="t('tour.start')" icon="i-ph-play" class="mt-4" data-testid="tour-start" @click="emit('tour')" />
+          <TourStartButton v-if="!example" place="empty" @press="emit('tour')" />
         </ToolPlaceholder>
       </template>
     </ToolWorkbench>

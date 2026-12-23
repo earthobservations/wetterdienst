@@ -1,14 +1,12 @@
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createServer, request as httpRequest } from 'node:http'
-import { createRequire } from 'node:module'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { h3 } from '../setup/h3'
 
 // The catch-all at `server/api/[...].get.ts` run for real: Nitro's auto-imports are h3's own functions, taken
-// from the h3 that Nuxt resolves, and the backend is a server of this test, which answers the way the backend's
+// from the h3 of the tests (`tests/setup/h3.ts`), and the backend is a server of this test, which answers the way the backend's
 // problems are written (docs/usage/restapi.md, "Errors"). What a client sees is read off a real response.
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
-const h3 = nuxtRequire('h3') as typeof import('h3')
 
 function listen(server: Server): Promise<string> {
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)))

@@ -206,7 +206,7 @@ def _cells(dataset_parameters: int, start: dt.datetime, end: dt.datetime, resolu
 
 
 def test_a_week_of_one_parameter_of_a_long_record_reads_the_record_it_is_in() -> None:
-    """The station's `historical` file is parsed whole: 7 rows returned, the record of the file read (GH-4946)."""
+    """The station's `historical` file is counted whole: 7 rows returned, the record of the file read (GH-4946)."""
     stations = _week_of("daily/climate_summary/temperature_air_mean_2m", 2000)
     dataset = stations.request.parameters[0].dataset
 

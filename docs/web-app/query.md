@@ -3,6 +3,14 @@
 ```{include} ../../app/i18n/about/query.en.md
 ```
 
+## The tour
+
+**Show me how** leads you through the page in five steps, with the query of the example above: the yearly mean temperature at Hamburg-Fuhlsbüttel and Potsdam. It runs the query when you press **Run** in the hint.
+
+The button stands in the empty result area, and on a phone under the head of the page. Once you have a result, it is in the head of the page.
+
+Your own query and result are kept and come back when the tour ends. End it at any time with the X or the Escape key. If the data cannot be loaded, the tour says so and offers **Retry**.
+
 ## The tables
 
 A query names its tables as `wetterdienst.<provider>.<network>.stations` or `wetterdienst.<provider>.<network>.<resolution>.<dataset>` (for example `wetterdienst.dwd.observation.daily.climate_summary`); `wetterdienst` is the first word of every name, so no table, alias or CTE of a query may be called that.

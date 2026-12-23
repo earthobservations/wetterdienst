@@ -62,9 +62,18 @@ function dispose() {
 }
 
 // Escape closes the tooltip wherever the pointer or the focus is (WCAG 1.4.13)
+// It listens before the others (capture), and a key that closed a tooltip says so: a tour around the chart ends at Escape (GH-5035)
 function onKey(event: KeyboardEvent) {
-  if (event.key === 'Escape')
-    chart?.dispatchAction({ type: 'hideTip' })
+  // a chart set aside with its tool (a tour shows another) is not on the screen, and takes no key
+  if (event.key !== 'Escape' || !stage.value?.isConnected)
+    return
+  chart?.dispatchAction({ type: 'hideTip' })
+  // ECharts leaves a tooltip that the pointer is in: it is hidden here, so that the next Escape is free again
+  const tip = stage.value.querySelector('.qc-tip')?.parentElement
+  if (tip && tip.style.visibility !== 'hidden' && tip.style.display !== 'none') {
+    tip.style.visibility = 'hidden'
+    event.preventDefault()
+  }
 }
 
 async function draw() {
@@ -104,7 +113,7 @@ async function draw() {
 // after the DOM is made: a chart that comes back from a reason has a stage that was not there when its option changed
 watch([option, width, height], () => void draw(), { flush: 'post' })
 onMounted(() => {
-  document.addEventListener('keydown', onKey)
+  document.addEventListener('keydown', onKey, true)
   measure()
   if (typeof ResizeObserver !== 'undefined' && root.value) {
     // a drag of the window ends before the chart is drawn again: the thinning and the drawing are of the width it stops at
@@ -117,7 +126,7 @@ onMounted(() => {
   void draw()
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onKey)
+  document.removeEventListener('keydown', onKey, true)
   drawing++
   observer?.disconnect()
   clearTimeout(resizing)
