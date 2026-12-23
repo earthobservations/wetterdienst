@@ -108,9 +108,11 @@ const isDocs = computed(() => /^\/docs(?:\/|$)/.test(route.path))
 watch(isDocs, (docs) => {
   if (docs || !import.meta.client)
     return
+  // the document of now: a test's may be gone when the timer fires
+  const page = document
   setTimeout(() => {
-    if (!document.activeElement || document.activeElement === document.body)
-      document.getElementById('content')?.focus({ preventScroll: true })
+    if (!page.activeElement || page.activeElement === page.body)
+      page.getElementById('content')?.focus({ preventScroll: true })
   }, 100)
 })
 </script>

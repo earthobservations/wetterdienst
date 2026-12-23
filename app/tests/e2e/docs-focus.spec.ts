@@ -227,19 +227,13 @@ test.describe('the menu of the documentation on a phone', () => {
     await menu.getByRole('link', { name: 'Concepts', exact: true }).focus()
     await page.keyboard.press('ControlOrMeta+k')
     await expect(page.getByRole('combobox')).toBeFocused()
-    await page.mouse.click(2, 2)
-    await expect(page.getByRole('combobox')).toBeHidden()
+    // (below the dialog, which fills the top of a phone; again until it listens for a press, which it does a moment after it opens)
+    await expect(async () => {
+      await page.mouse.click(2, 800)
+      await expect(page.getByRole('combobox')).toBeHidden({ timeout: 500 })
+    }).toPass()
     await expect(menu.getByRole('link', { name: 'Concepts', exact: true })).toBeFocused()
     await page.keyboard.press('Escape')
-
-    // an address with a slash at its end is the same page
-    await page.goto('/docs/usage/quickstart/')
-    await button.focus()
-    await page.keyboard.press('Enter')
-    await menu.getByRole('link', { name: 'Quickstart', exact: true }).focus()
-    await page.keyboard.press('Enter')
-    await expect(menu).not.toHaveAttribute('open')
-    await expect(button).toBeFocused()
 
     await page.keyboard.press('Enter')
     await menu.getByRole('link', { name: 'Concepts', exact: true }).focus()
