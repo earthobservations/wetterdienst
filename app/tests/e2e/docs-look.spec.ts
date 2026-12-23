@@ -108,6 +108,15 @@ test.describe('on a phone', () => {
   })
 })
 
+test('shows the title a link names, below the table of contents of a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/docs/usage/quickstart#quickstart')
+  await expect.poll(() => page.locator('[data-testid="docs-page"] h1').evaluate((title) => {
+    const { left, top, height } = title.getBoundingClientRect()
+    return title.contains(document.elementFromPoint(left + 5, top + height / 2))
+  })).toBe(true)
+})
+
 test('underlines a link whose words are code', async ({ page }) => {
   await page.goto('/docs/data/provider/dwd/observation/hourly')
   const link = page.locator('.docs-prose td a:has(> code)').first()

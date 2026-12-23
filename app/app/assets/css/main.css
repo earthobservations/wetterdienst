@@ -1440,6 +1440,8 @@ html[data-docs]:not(.dark) {
 @media (max-width: 63.99rem) {
   .docs-head {
     padding-block-start: 1.25rem;
+    /* a link to the title lands below that table of contents, as one to a section's heading does */
+    scroll-margin-top: calc(48px + 45px + var(--ui-header-height));
   }
 }
 .docs-head h1 {
