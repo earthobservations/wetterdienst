@@ -2377,8 +2377,8 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   downloaded and decompressed whole for the periods read, whatever the window. Of the rows only the calendar years the
   window needs are kept as the file is parsed (GH-5021), but the text of the whole file is held while that is done, and
   where those years cannot tell a check the whole file is read; so the file is counted whole, which is more than a
-  window of few years holds (measured 2026-12-23 for further requests at once: 25 MB for a week of daily data of 1990
-  and 95 MB for one of hourly data, against 55 MB and 309 MB when every row was kept). The request reserves the larger of the rows it
+  window of few years holds (measured 2026-12-23 for further requests at once: about 25 MB for a week of daily data of
+  1990 and about 100 MB for one of hourly data, against 55 MB and 309 MB when every row was kept). The request reserves the larger of the rows it
   returns and what its files hold, a cell of a file (a reading of a parameter of the dataset, the flags with it)
   counting 0.12 of a row (77 to 100 bytes a cell, measured for `daily/kl`, `10_minutes/temperature_air` and
   `hourly/temperature_air`; of the 1 and 5 minute precipitation the quality level is no cell), and the threshold of
