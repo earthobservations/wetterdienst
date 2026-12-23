@@ -450,7 +450,8 @@ async function showDetails() {
 }
 /** On a phone the panel is under the map: it comes up to the middle of the window, so that the map and the panel are both seen */
 function scrollPanelIntoView() {
-  if (wide.value || !panel.value)
+  // nor by the reader's map while a tour's copy stands in its place (GH-5035): its panel is not in the page
+  if (wide.value || !panel.value?.isConnected)
     return
   const top = panel.value.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.42
   window.scrollTo({ top: Math.max(0, top), behavior: reducedMotion.value ? 'auto' : 'smooth' })
@@ -1034,6 +1035,7 @@ function takeAddress(query: Record<string, unknown>) {
   origin.value = { kind: 'unknown' }
 }
 
+const CARDS_WAIT_MS = 8_000
 // The cards above the measurements: while one of them loads, the measurements' card still moves down the panel.
 // Each ref is a list, as the cards are in a `v-for`
 const forecastView = useTemplateRef<{ settled: boolean }[]>('forecastView')
@@ -1041,8 +1043,22 @@ const stripesView = useTemplateRef<{ settled: boolean }[]>('stripesView')
 const cardsAboveSettled = computed(() => {
   const forecastIn = forecastPoint.value ? forecastView.value?.[0]?.settled : !['idle', 'pending'].includes(forecast.status.value)
   const stripesIn = stripesPoint.value ? stripesView.value?.[0]?.settled : !['idle', 'pending'].includes(stripes.status.value)
-  return !!forecastIn && !!stripesIn
+  // the banner of the warnings stands above both, and grows where there is one
+  const bannerIn = !bannerPoint.value || !inWarningBox(bannerPoint.value) || !!warnings.snapshot.value || warnings.status.value === 'error'
+  return !!forecastIn && !!stripesIn && bannerIn
 })
+// they are waited for to scroll past them, no longer: a request that never answers does not hold the tour
+const cardsWaited = ref(false)
+if (props.example) {
+  let waiting: ReturnType<typeof setTimeout> | undefined
+  watch(() => !!measuredPoint.value, (there) => {
+    clearTimeout(waiting)
+    cardsWaited.value = false
+    if (there)
+      waiting = setTimeout(() => (cardsWaited.value = true), CARDS_WAIT_MS)
+  })
+  onBeforeUnmount(() => clearTimeout(waiting))
+}
 
 // what the tour waits for, step by step, and what it sets (GH-5035)
 defineExpose({
@@ -1050,7 +1066,7 @@ defineExpose({
     listReady: listStatus.value === 'success',
     listFailed: listStatus.value === 'error',
     picked: selected.value?.station_id === props.example?.station,
-    measuredReady: !!measuredPoint.value && cardsAboveSettled.value,
+    measuredReady: !!measuredPoint.value && (cardsAboveSettled.value || cardsWaited.value),
     measuredFailed: measured.status.value === 'error',
     warningsReady: warningsOn.value && !!warnings.snapshot.value,
     warningsFailed: !warnings.snapshot.value && warnings.status.value === 'error',
