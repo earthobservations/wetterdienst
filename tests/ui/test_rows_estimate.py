@@ -547,7 +547,10 @@ def _read_as_measured(parameters: str, first: dt.datetime, periods: str, record_
 def test_the_estimate_of_1_and_5_minute_data_covers_what_was_measured(
     resolution: str, record_start: dt.datetime, first: dt.datetime, periods: str, measured_mb: int
 ) -> None:
-    """At least a fifth over the memory each request added beside others (GH-5004), a row being about 1 KB."""
+    """At least a fifth over the memory each request added beside others (GH-5004), a row being about 1 KB.
+
+    The current 5 minute week added 125 to 176 MB: 160 here, the highest of a quiet machine; 176 leaves a seventh.
+    """
     read = _read_as_measured(f"{resolution}/precipitation/precipitation_amount", first, periods, record_start)
 
     assert read >= 1.2 * measured_mb * 1_000

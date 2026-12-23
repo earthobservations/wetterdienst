@@ -30,8 +30,8 @@ Types of changes:
   5 GB). Requests with large files now wait their turn, or are a 503 `server-busy` with
   `Retry-After` where too many wait. A current week of one parameter of the 5 minute data (one that
   reaches back into no earlier year) counts about 200,000 rows, so two are built at once under the
-  default budget; the whole dataset, and the 1 minute data, are served alone. The row limit is
-  unchanged, so none is refused for what it reads (GH-4946, GH-5004)
+  default budget; the whole dataset, and the current 1 minute data, are served alone. The row limit
+  is unchanged, so none is refused for what it reads (GH-4946, GH-5004)
 
 ## [0.207.0] - 2026-12-23
 
