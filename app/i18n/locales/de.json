@@ -2250,6 +2250,64 @@
         "title": "Was die Toleranz bedeutet",
         "text": "±25 % ist die Unsicherheit, die der DWD angibt: Aus 48,9 mm könnten gut auch etwa 37 oder 61 mm werden. Ein Sicherheitszuschlag ist das nicht."
       }
+    },
+    "stripes": {
+      "station": {
+        "title": "Wähle eine Station",
+        "text": "Suche eine Station nach Namen oder wähle sie auf der Karte. Hier ist es der Hohenpeißenberg in Bayern, dessen Jahre bis 1781 zurückreichen. „{button}“ zeichnet seine Streifen."
+      },
+      "colours": {
+        "title": "Was die Farben bedeuten",
+        "text": "Ein Streifen ist ein Jahr Temperatur. Blau ist kühler als das Mittel der Station von 1971 bis 2000, Rot wärmer, und je dunkler, desto weiter davon entfernt. Ein Jahr ohne Wert, hier etwa 1945, bleibt leer."
+      },
+      "years": {
+        "title": "Andere Jahre wählen",
+        "text": "Die beiden Felder wählen das erste und das letzte gezeichnete Jahr; hier beginnt es 1781. Drücke nach einer Änderung erneut „{button}“. Ein Jahr behält seine Farbe, denn die Farben werden aus der ganzen Messreihe der Station berechnet."
+      },
+      "take": {
+        "title": "Nimm das Bild mit",
+        "text": "„{button}“ speichert die Streifen als Bild: PNG, JPG oder SVG."
+      }
+    },
+    "forecast": {
+      "place": {
+        "title": "Wähle einen Ort",
+        "text": "Suche eine Station nach Namen oder einen Ort: Für einen Ort gilt die nächste Vorhersagestation im Umkreis von 50 km. Hier ist es die Station Hamburg-Fuhlsbüttel."
+      },
+      "curves": {
+        "title": "Lies die Kurven",
+        "text": "Von oben nach unten: Wind und Böen, Regen und Schnee, Wolken, Temperatur und Taupunkt sowie Luftdruck, für etwa zehn Tage. Die getönten Bänder sind das Tageslicht. „{compact}“ zeigt stattdessen eine Karte pro Tag.",
+        "swipe": "Wische das Diagramm zur Seite, um die späteren Tage zu sehen. Die unteren Kurven liegen hinter diesem Hinweis."
+      },
+      "run": {
+        "title": "Welcher Lauf, und wie alt",
+        "text": "„{latest}“ zeigt den neuesten Vorhersagelauf des DWD.",
+        "issued": "Dieser wurde am {time} ausgegeben.",
+        "ageUnder": "Das ist weniger als eine Stunde her.",
+        "age": "Das ist etwa {count} Stunde her. | Das ist etwa {count} Stunden her.",
+        "cycle": "Alle 6 Stunden kommt ein neuer Lauf, der ein bis zwei Stunden später veröffentlicht wird.",
+        "earlier": "Die Liste enthält auch frühere Läufe zum Vergleichen."
+      }
+    },
+    "radar": {
+      "play": {
+        "title": "Sieh den Regen ziehen",
+        "text": "Die Schleife reicht von etwa zwei Stunden zurück bis zwei Stunden voraus, ein Bild alle 5 Minuten. „{button}“ lässt sie laufen.",
+        "none": "Die Schleife umfasst etwa die letzten zwei Stunden, ein Bild alle 5 Minuten. „{button}“ lässt sie laufen."
+      },
+      "forecast": {
+        "title": "Radar oder Vorhersage",
+        "text": "Über dem Schieberegler steht die Zeit des Bildes. „{observed}“ heißt, das Radar hat es gemessen. Das schraffierte Ende des Reglers ist die Vorhersage: der Regen rechnerisch weitergeschoben, kein Wettermodell.",
+        "none": "Im Moment gibt es keine Vorhersage: Jedes Bild der Schleife ist vom Radar gemessen."
+      },
+      "legend": {
+        "title": "Was die Farben bedeuten",
+        "text": "Die Farben sagen, wie stark es regnet, in Millimetern pro Stunde: Hellgrün ist wenig, Dunkelblau viel. Wo keine Farbe ist, regnet es unter 0,1 mm/h oder es gibt keine Daten; an einem trockenen Tag kann die Karte also leer sein."
+      },
+      "position": {
+        "title": "Wo du bist",
+        "text": "„{button}“ markiert deinen Platz auf der Karte. Nach deinem Standort wird erst gefragt, wenn du darauf drückst. Er wird auf etwa 1 km gerundet und nirgendwohin gesendet."
+      }
     }
   }
 }

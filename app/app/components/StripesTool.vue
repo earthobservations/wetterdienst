@@ -4,6 +4,7 @@ import type { DataRequest } from '~/utils/data-request'
 import type { StripesView } from '~/utils/stripes-model'
 import type { StripesDisplay } from '~/utils/stripes-option'
 import SavePlace from '~/components/SavePlace.vue'
+import TourStartButton from '~/components/TourStartButton.vue'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
 import { comparePath } from '~/utils/compare-link'
@@ -18,7 +19,24 @@ import { MENU_SCALE } from '~/utils/stripes-option'
 import { MIN_RECORD_YEARS, StripesRefusedError } from '~/utils/stripes-scale'
 import { dwdStripesQuery, fetchStripes, fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { stripesCsv, stripesTableColumns, stripesTableYears } from '~/utils/stripes-table'
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { stripesUnitTargets, unitSymbol } from '~/utils/unit-targets'
+
+// The tour's own copy of the tool (GH-5035): it starts from the example in place of the address, writes no address, and asks for its list under a key of its
+// own, so that the reader's tool beside it keeps what it holds
+const props = defineProps<{
+  /** The query of the example the tour shows, as a shared link has it */
+  example?: Record<string, string>
+  /** What the list of this copy is asked for under */
+  fetchScope?: string
+}>()
+const emit = defineEmits<{
+  /** Whether there is a result where the empty area was */
+  selection: [chosen: boolean]
+  /** The reader presses "Show me how" */
+  tour: []
+}>()
+provide(TOUR_FETCH_SCOPE, props.fetchScope)
 
 const { t, locale } = useI18n()
 const creditLine = useCreditLine()
@@ -29,12 +47,14 @@ const toast = useToast()
 // The kind and the source come from the link, read where they are made: the stations are asked for the ones chosen, and not for
 // the defaults first (GH-4258)
 const route = useRoute()
+// the address, or for the tour's copy the example, which is read once
+const initialQuery: Record<string, any> = props.example ?? route.query
 // a kind that is none of the two is no choice: the temperature
-const kind = ref<StripesKind>(route.query.kind?.toString() === 'precipitation' ? 'precipitation' : 'temperature')
+const kind = ref<StripesKind>(initialQuery.kind?.toString() === 'precipitation' ? 'precipitation' : 'temperature')
 // Where the stations and the years are from (GH-4078): DWD's annual values (the default), or NOAA's GHCN daily, whose years are built from
 // the days. In the link as `provider` and `network`, as the REST API takes them, and left out for DWD's
 type StripesSource = 'dwd' | 'ghcn'
-const source = ref<StripesSource>(route.query.provider?.toString() === GHCN_NETWORK.provider && route.query.network?.toString() === GHCN_NETWORK.network ? 'ghcn' : 'dwd')
+const source = ref<StripesSource>(initialQuery.provider?.toString() === GHCN_NETWORK.provider && initialQuery.network?.toString() === GHCN_NETWORK.network ? 'ghcn' : 'dwd')
 const sourceItems = computed(() => [
   { label: t('stripes.sourceDwd'), value: 'dwd' },
   { label: t('stripes.sourceGhcn'), value: 'ghcn' },
@@ -65,7 +85,7 @@ const showSource = ref(settings.value.stripes.showSource)
 // The stations the stripes are made for (GH-4258): DWD's from the generic API, GHCN's from the app's own server, each as a read of
 // the source and kind chosen, which the key says so that a change of either is a new list and not the one before
 const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData(
-  computed(() => `stripes-stations-${source.value}-${kind.value}`),
+  computed(() => `stripes-stations-${source.value}-${kind.value}-${props.fetchScope ?? ''}`),
   () => fetchStripesStations(stripesFetch, source.value, kind.value),
 )
 
@@ -235,14 +255,17 @@ let shown: ShownStripes | null = null
 const shownState = ref<ShownStripes | null>(null)
 // the Share control offers the address of the stripes' picture (`/stripes.svg`, GH-4786) once there are stripes on the screen: for a station that is chosen and not drawn (or has no record
 // the stripes can be made of) it would answer an error picture
-provideShareAddition({
-  imageShown: () => hasPlot.value && !plotFailed.value && Boolean(lastFetchedData.value) && shownState.value !== null
-    && selectedStation.value?.station_id === shownState.value.station
-    // and the address says the same (the tool reads it once: a step back in the history, or a link to the page itself, changes the address and not the stripes)
-    && route.query.station?.toString() === shownState.value.station && (route.query.kind?.toString() === 'precipitation' ? 'precipitation' : 'temperature') === kind.value
-    && stripesYearFromQuery(route.query.start_year) === shownState.value.startYear && stripesYearFromQuery(route.query.end_year) === shownState.value.endYear
-    && (startYear.value || null) === (shownState.value.startYear || null) && (endYear.value || null) === (shownState.value.endYear || null),
-})
+// the Share control's picture is of the reader's tool, not of a tour's copy
+if (!props.example) {
+  provideShareAddition({
+    imageShown: () => hasPlot.value && !plotFailed.value && Boolean(lastFetchedData.value) && shownState.value !== null
+      && selectedStation.value?.station_id === shownState.value.station
+      // and the address says the same (the tool reads it once: a step back in the history, or a link to the page itself, changes the address and not the stripes)
+      && route.query.station?.toString() === shownState.value.station && (route.query.kind?.toString() === 'precipitation' ? 'precipitation' : 'temperature') === kind.value
+      && stripesYearFromQuery(route.query.start_year) === shownState.value.startYear && stripesYearFromQuery(route.query.end_year) === shownState.value.endYear
+      && (startYear.value || null) === (shownState.value.startYear || null) && (endYear.value || null) === (shownState.value.endYear || null),
+  })
+}
 // the unit changed while a fetch was under way: fetched again once it ends
 let refetchShownAfter = false
 
@@ -388,21 +411,21 @@ function clearStripes() {
 const router = useRouter()
 
 // Preserve initial station id from URL so we can apply it once stations have loaded
-const initialStationId = ref<string | null>(route.query.station?.toString() ?? null)
+const initialStationId = ref<string | null>(initialQuery.station?.toString() ?? null)
 
 // Initialize simple options from URL if present
 // a name that is none of the four is no choice: the stripes
-variant.value = stripesViewFromQuery(route.query.variant)
-if (route.query.show_title !== undefined && route.query.show_title !== null)
-  showTitle.value = route.query.show_title?.toString() === 'true'
-if (route.query.show_years !== undefined && route.query.show_years !== null)
-  showYears.value = route.query.show_years?.toString() === 'true'
-if (route.query.show_data_availability !== undefined && route.query.show_data_availability !== null)
-  showDataAvailability.value = route.query.show_data_availability?.toString() === 'true'
-if (route.query.show_source !== undefined && route.query.show_source !== null)
-  showSource.value = route.query.show_source?.toString() === 'true'
-startYear.value = stripesYearFromQuery(route.query.start_year)
-endYear.value = stripesYearFromQuery(route.query.end_year)
+variant.value = stripesViewFromQuery(initialQuery.variant)
+if (initialQuery.show_title !== undefined && initialQuery.show_title !== null)
+  showTitle.value = initialQuery.show_title?.toString() === 'true'
+if (initialQuery.show_years !== undefined && initialQuery.show_years !== null)
+  showYears.value = initialQuery.show_years?.toString() === 'true'
+if (initialQuery.show_data_availability !== undefined && initialQuery.show_data_availability !== null)
+  showDataAvailability.value = initialQuery.show_data_availability?.toString() === 'true'
+if (initialQuery.show_source !== undefined && initialQuery.show_source !== null)
+  showSource.value = initialQuery.show_source?.toString() === 'true'
+startYear.value = stripesYearFromQuery(initialQuery.start_year)
+endYear.value = stripesYearFromQuery(initialQuery.end_year)
 
 // a fetch under way is for the station chosen before: it is stopped, and its answer shows nothing
 watch(() => selectedStation.value?.station_id, () => {
@@ -515,7 +538,30 @@ watch([
   // Use replace to avoid polluting history while keeping URL in sync. A
   // rejected navigation (e.g. superseded by a subsequent replace() before
   // this one resolves) would otherwise be an unhandled promise rejection.
-  router.replace({ query: stripesToQuery() }).catch(() => {})
+  if (!props.example)
+    router.replace({ query: stripesToQuery() }).catch(() => {})
+})
+
+watch(() => hasPlot.value || isLoading.value || !!fetchError.value, chosen => emit('selection', chosen), { immediate: true })
+
+// what the tour waits for, step by step, and what it does (GH-5035)
+defineExpose({
+  tourStatus: computed(() => ({
+    stationReady: !!selectedStation.value,
+    listFailed: !!stationsError.value,
+    drawn: hasPlot.value && !isLoading.value && !plotFailed.value,
+    pending: isLoading.value,
+    failure: fetchError.value ?? (plotFailed.value ? t('dataViewer.fetchError') : null),
+  })),
+  drawStripes: () => fetchAndPlotStripes(),
+  tourRetry: () => {
+    // a list that failed or is slow is asked for by a new copy, which takes the station of the example again
+    if (!selectedStation.value || (!isLoading.value && !fetchError.value))
+      return false
+    clearStripes()
+    void fetchAndPlotStripes()
+    return true
+  },
 })
 </script>
 
@@ -542,6 +588,7 @@ watch([
             </UFormField>
 
             <StationPicker
+              data-tour="stripes-station"
               tool="stripes"
               :label="t('stripes.station')"
               :stations="stations"
@@ -572,7 +619,7 @@ watch([
 
             <USeparator />
 
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-2 gap-4" data-tour="stripes-years">
               <UFormField :label="t('stripes.startYear')">
                 <UInput v-model.number.nullable="startYear" type="number" :placeholder="t('stripes.auto')" class="w-full" />
               </UFormField>
@@ -619,7 +666,9 @@ watch([
         <!-- the card is for what there is to put in it: the loading, the error and the stripes; before that, the
              placeholder every tool shows (GH-3850). The chart's container is in the card, and is there before
              anything is drawn, since the card is shown while the fetch is under way -->
-        <ToolPlaceholder v-if="!isLoading && !fetchError && !hasPlot" tool="stripes" />
+        <ToolPlaceholder v-if="!isLoading && !fetchError && !hasPlot" tool="stripes">
+          <TourStartButton v-if="!example" place="empty" @press="emit('tour')" />
+        </ToolPlaceholder>
         <UCard v-else>
           <template #header>
             <div class="flex flex-wrap items-center gap-2">
@@ -635,7 +684,7 @@ watch([
             </div>
           </template>
 
-          <div>
+          <div data-tour="stripes-chart">
             <div v-if="isLoading" class="flex items-center justify-center h-64">
               <div class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
                 <UIcon name="i-ph-circle-notch" class="animate-spin" />
@@ -724,6 +773,7 @@ watch([
                   ]]"
               >
                 <UButton
+                  data-tour="stripes-take"
                   :label="showsTable ? t('stripes.downloadTable') : t('stripes.downloadImage')" color="primary" variant="outline"
                   icon="i-ph-download-simple" class="w-full justify-center"
                 />

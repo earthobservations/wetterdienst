@@ -1,6 +1,7 @@
 import type { MeteogramView } from '~/utils/meteogram'
 import type { PanelToggle } from '~/utils/meteogram-geometry'
 import { meteogramView, meteogramViewFromQuery } from '~/utils/meteogram'
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 
 export type PanelId = PanelToggle
 
@@ -63,9 +64,15 @@ export function useMeteogramView(options: { daysOnly?: boolean, widget?: boolean
       visiblePanels.value.temp = true
   }, { deep: true })
 
+  // the copy a tour shows (GH-5035) is the chart with every panel at every width: it takes nothing from the reader's
+  // preference or address, and writes to neither
+  const inTour = !!inject(TOUR_FETCH_SCOPE, undefined)
+
   // A choice of the reader's: remembered. A view that a link or the small screen gave is not.
   function chooseView(next: MeteogramView) {
     view.value = next
+    if (inTour)
+      return
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, next)
     }
@@ -78,7 +85,7 @@ export function useMeteogramView(options: { daysOnly?: boolean, widget?: boolean
   // with URL params taking precedence over localStorage.
   onMounted(() => {
     // the day rows and nothing else: no preference to restore, and no link to write
-    if (options.daysOnly)
+    if (options.daysOnly || inTour)
       return
     const stored = storedView()
     // the widget has no control to leave the table with: it shows the chart or the day cards

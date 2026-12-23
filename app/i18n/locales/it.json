@@ -2250,6 +2250,64 @@
         "title": "Che cosa significa la tolleranza",
         "text": "±25 % è l'incertezza indicata dal DWD: invece di 48,9 mm potrebbero benissimo essere circa 37 o 61 mm. Non è un margine di sicurezza."
       }
+    },
+    "stripes": {
+      "station": {
+        "title": "Scegli una stazione",
+        "text": "Cerca una stazione per nome o sceglila sulla mappa. Qui è l'Hohenpeißenberg, in Baviera, i cui anni risalgono al 1781. «{button}» ne disegna le strisce."
+      },
+      "colours": {
+        "title": "Cosa dicono i colori",
+        "text": "Ogni striscia è un anno di temperatura. Il blu è più freddo della media della stazione dal 1971 al 2000, il rosso più caldo, e più è scuro, più se ne allontana. Un anno senza valore, come qui il 1945, resta vuoto."
+      },
+      "years": {
+        "title": "Cambia gli anni",
+        "text": "I due campi scelgono il primo e l'ultimo anno disegnati; qui si parte dal 1781. Dopo una modifica premi di nuovo «{button}». Un anno conserva il suo colore, perché i colori sono calcolati su tutta la serie della stazione."
+      },
+      "take": {
+        "title": "Porta l'immagine con te",
+        "text": "«{button}» salva le strisce come immagine: PNG, JPG o SVG."
+      }
+    },
+    "forecast": {
+      "place": {
+        "title": "Scegli un luogo",
+        "text": "Cerca una stazione per nome, o una località: a una località spetta la stazione di previsione più vicina entro 50 km. Qui è la stazione Hamburg-Fuhlsbüttel."
+      },
+      "curves": {
+        "title": "Leggi le curve",
+        "text": "Dall'alto in basso: vento e raffiche, pioggia e neve, nuvole, temperatura e punto di rugiada e pressione dell'aria, per circa dieci giorni. Le fasce colorate sono le ore di luce. «{compact}» mostra invece una scheda al giorno.",
+        "swipe": "Scorri il grafico di lato per vedere i giorni successivi. Le curve in basso sono dietro questo suggerimento."
+      },
+      "run": {
+        "title": "Quale emissione, e di quando",
+        "text": "«{latest}» mostra l'emissione di previsione più recente del DWD.",
+        "issued": "Questa è stata emessa il {time}.",
+        "ageUnder": "È passata meno di un'ora.",
+        "age": "È passata circa {count} ora. | Sono passate circa {count} ore.",
+        "cycle": "Ogni 6 ore arriva una nuova emissione, pubblicata una o due ore dopo.",
+        "earlier": "L'elenco ha anche emissioni precedenti da confrontare."
+      }
+    },
+    "radar": {
+      "play": {
+        "title": "Guarda la pioggia muoversi",
+        "text": "La sequenza va da circa due ore fa a due ore avanti, un'immagine ogni 5 minuti. «{button}» la avvia.",
+        "none": "La sequenza copre circa le ultime due ore, un'immagine ogni 5 minuti. «{button}» la avvia."
+      },
+      "forecast": {
+        "title": "Radar o previsione",
+        "text": "Sopra il cursore vedi l'ora dell'immagine. «{observed}» significa che l'ha misurata il radar. La parte tratteggiata in fondo al cursore è la previsione: la pioggia spostata con un calcolo, non un modello meteorologico.",
+        "none": "In questo momento non c'è previsione: ogni immagine della sequenza è stata misurata dal radar."
+      },
+      "legend": {
+        "title": "Cosa dicono i colori",
+        "text": "I colori dicono quanto forte piove, in millimetri all'ora: il verde chiaro è poco, il blu scuro è molto. Dove non c'è colore piove meno di 0,1 mm/h o mancano i dati, quindi in un giorno asciutto la mappa può essere vuota."
+      },
+      "position": {
+        "title": "Dove sei",
+        "text": "«{button}» segna il tuo posto sulla mappa. La posizione non viene chiesta prima che tu lo prema. È arrotondata a circa 1 km e non viene inviata da nessuna parte."
+      }
     }
   }
 }

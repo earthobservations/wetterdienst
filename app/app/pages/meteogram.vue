@@ -1,5 +1,8 @@
 <script setup lang="ts">
 const { t } = useI18n()
+// The tour (GH-5035). The page is the app's most visited: the button moves nothing down, and nothing is loaded for it
+const chosen = ref(false)
+const { tour, start, end } = useTourStart(() => import('~/components/MeteogramTour.vue'), { endsOnLink: true })
 useHead({ title: () => t('meteogram.title') })
 </script>
 
@@ -9,10 +12,24 @@ useHead({ title: () => t('meteogram.title') })
       <template #about>
         <ToolAbout tool="forecast" />
       </template>
+      <template #actions>
+        <ClientOnly>
+          <TourStartButton place="header" still :chosen="chosen" @press="start" />
+        </ClientOnly>
+      </template>
+      <template #titleActions>
+        <ClientOnly>
+          <TourStartButton place="title" :chosen="chosen" @press="start" />
+        </ClientOnly>
+      </template>
     </PageHeader>
     <!-- the tool itself is the browser's alone (GH-4668): the page, its title and its About are the server's -->
     <ClientOnly>
-      <MeteogramTool />
+      <!-- kept while the tour shows a copy of its own, so that the reader finds everything as it was -->
+      <KeepAlive>
+        <MeteogramTool v-if="!tour" @selection="chosen = $event" @tour="start" />
+      </KeepAlive>
+      <component :is="tour.component" v-if="tour" @end="end" />
       <template #fallback>
         <ToolLoading />
       </template>

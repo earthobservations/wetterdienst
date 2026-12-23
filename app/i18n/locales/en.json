@@ -2250,6 +2250,64 @@
         "title": "What the tolerance means",
         "text": "±25 % is how uncertain DWD says the value is: 48.9 mm could well be about 37 or 61 mm. It is not a safety margin."
       }
+    },
+    "stripes": {
+      "station": {
+        "title": "Choose a station",
+        "text": "Search a station by name or pick it on the map. Here it is Hohenpeißenberg in Bavaria, whose years reach back to 1781. “{button}” draws its stripes."
+      },
+      "colours": {
+        "title": "What the colours mean",
+        "text": "One stripe is one year of temperature. Blue is cooler than the station's mean of 1971 to 2000, red is warmer, and darker is further from it. A year without a value, such as 1945 here, stays blank."
+      },
+      "years": {
+        "title": "Change the years",
+        "text": "The two fields choose the first and the last year drawn; here they start in 1781. Press “{button}” again after a change. A year keeps its colour, because the colours are worked out from the station's whole record."
+      },
+      "take": {
+        "title": "Take the picture with you",
+        "text": "“{button}” saves the stripes as a picture: PNG, JPG or SVG."
+      }
+    },
+    "forecast": {
+      "place": {
+        "title": "Choose a place",
+        "text": "Search a station by name, or a town: a town gets the closest forecast station within 50 km. Here it is the station Hamburg-Fuhlsbüttel."
+      },
+      "curves": {
+        "title": "Read the curves",
+        "text": "From top to bottom: wind and gusts, rain and snow, clouds, temperature and dew point, and air pressure, for about ten days. The tinted bands are daylight. “{compact}” shows one card a day instead.",
+        "swipe": "Swipe the chart sideways for the later days. The lower curves are behind this hint."
+      },
+      "run": {
+        "title": "Which run, and how old",
+        "text": "“{latest}” shows DWD's newest forecast run.",
+        "issued": "This one was issued on {time}.",
+        "ageUnder": "That is less than an hour ago.",
+        "age": "That is about {count} hour ago. | That is about {count} hours ago.",
+        "cycle": "A new run comes every 6 hours and is published an hour or two later.",
+        "earlier": "The list also has earlier runs to compare."
+      }
+    },
+    "radar": {
+      "play": {
+        "title": "Watch the rain move",
+        "text": "The loop runs from about two hours ago to two hours ahead, one picture every 5 minutes. “{button}” runs it.",
+        "none": "The loop covers about the last two hours, one picture every 5 minutes. “{button}” runs it."
+      },
+      "forecast": {
+        "title": "Radar or forecast",
+        "text": "Above the slider you see the time of the picture. “{observed}” means the radar measured it. The hatched end of the slider is the forecast: the rain moved onwards by calculation, not a weather model.",
+        "none": "At the moment there is no forecast: every picture of the loop is what the radar measured."
+      },
+      "legend": {
+        "title": "What the colours mean",
+        "text": "The colours say how hard it rains, in millimetres per hour: light green is little, dark blue is a lot. Where there is no colour, it rains under 0.1 mm/h or there is no data, so on a dry day the map can be clear."
+      },
+      "position": {
+        "title": "Where you are",
+        "text": "“{button}” marks your place on the map. Nothing asks for your position before you press it. It is rounded to about 1 km and sent nowhere."
+      }
     }
   }
 }

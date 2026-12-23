@@ -1,0 +1,222 @@
+import type { Page } from '@playwright/test'
+import type { Handlers } from './accessibility/mock-backend'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { expect, test } from '@playwright/test'
+import { radarAnswer } from '../helpers/radar-answer'
+import { ApiFailure, defaultHandlers, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
+
+// The guided tours of the Climate stripes, the Forecast and the Radar (GH-5035), on a desktop's window and a phone's, with
+// the API answered by the mock backend. What the tours share is `explorer-tour.spec.ts`'s.
+
+gotoWaitsForHydration(test)
+
+const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
+
+const sizes = { desktop: { width: 1280, height: 900 }, phone: { width: 390, height: 780 } }
+
+const HOHENPEISSENBERG = { station_id: '02290', name: 'Hohenpeißenberg', region: 'Bayern', latitude: 47.8009, longitude: 11.0108, elevation: 977, start_timestamp: '1781-01-01T00:00:00+00:00', end_timestamp: '2025-12-31T00:00:00+00:00' }
+const FUHLSBUETTEL = { station_id: '10147', name: 'HAMBURG-FU.', region: null, latitude: 53.63, longitude: 10, elevation: 16, start_timestamp: null, end_timestamp: null }
+
+async function open(page: Page, baseURL: string, path: string, broken: { source: boolean } = { source: false }, extra: Handlers = {}) {
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
+  const now = new Date()
+  const defaults = defaultHandlers(now)
+  const down = () => new ApiFailure(500, 'The source did not answer')
+  const handlers: Handlers = {
+    'stations': (url, route) => url.searchParams.get('network') === 'mosmix' ? { stations: [FUHLSBUETTEL] } : defaults.stations!(url, route),
+    'values': async (url, route) => {
+      if (url.searchParams.get('network') !== 'mosmix')
+        return defaults.values!(url, route)
+      if (broken.source)
+        return down()
+      // the run of the forecast, issued three hours ago
+      const answer = await defaults.values!(url, route) as { values: unknown, metadata?: object }
+      return { ...answer, metadata: { ...answer.metadata, data_updated_at: new Date(now.getTime() - 3 * 3_600_000).toISOString() } }
+    },
+    'stripes/stations': () => ({ stations: [HOHENPEISSENBERG] }),
+    'stripes/values': (url, route) => broken.source ? down() : defaults['stripes/values']!(url, route),
+    'radar/frames': (url, route) => broken.source ? down() : defaults['radar/frames']!(url, route),
+    ...extra,
+  }
+  await mockBackend(page, baseURL, handlers)
+  await page.goto(path)
+}
+
+const hint = (page: Page) => page.getByTestId('tour-hint')
+const next = (page: Page) => page.getByTestId('tour-next')
+
+const SLOW = { timeout: 30_000 }
+
+async function step(page: Page, at: number, total: number, title: string) {
+  await expect(hint(page)).toContainText(`Step ${at} of ${total}`)
+  await expect(hint(page).getByRole('heading', { name: title })).toBeVisible()
+  await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', SLOW)
+}
+
+const TOURS = [
+  { tool: 'stripes', path: '/stripes', chunk: 'Stripes', steps: ['station', 'colours', 'years', 'take'] },
+  { tool: 'forecast', path: '/meteogram', chunk: 'Meteogram', steps: ['place', 'curves', 'run'] },
+  { tool: 'radar', path: '/radar', chunk: 'Radar', steps: ['play', 'forecast', 'legend', 'position'] },
+] as const
+
+/** What the reader finds in the marked area of the step, by its number */
+const MARKED: Record<string, Record<number, (page: Page) => Promise<void>>> = {
+  stripes: {
+    3: async page => expect(page.locator('[data-tour="stripes-years"] input').first()).toHaveValue('1781'),
+    4: async page => expect(page.locator('[data-tour="stripes-take"]')).toBeInViewport(),
+  },
+  forecast: {
+    2: async (page) => {
+      await expect(page.locator('[data-tour="forecast-chart"] :is(svg, canvas)').first()).toBeVisible()
+      // a phone's chart is wider than its strip, as the hint says
+      const phone = page.viewportSize()!.width < 768
+      if (!phone)
+        return expect(hint(page)).not.toContainText(en.tour.forecast.curves.swipe)
+      await expect(hint(page)).toContainText(en.tour.forecast.curves.swipe)
+      expect(await page.locator('[data-tour="forecast-chart"]').evaluate(el => [el, ...el.querySelectorAll('*')].some(child => child.scrollWidth > child.clientWidth + 100 && ['auto', 'scroll'].includes(getComputedStyle(child).overflowX)))).toBe(true)
+    },
+    3: async (page) => {
+      await expect(hint(page)).toContainText('This one was issued on')
+      await expect(hint(page)).toContainText(en.tour.forecast.run.earlier)
+    },
+  },
+  radar: {
+    2: async (page) => {
+      await expect(page.getByTestId('radar-play')).toHaveAttribute('aria-label', en.radar.pause)
+      await expect(hint(page)).toContainText('hatched end')
+    },
+    4: async page => expect(page.getByTestId('use-my-location-button')).toBeInViewport(),
+  },
+}
+
+for (const [device, viewport] of Object.entries(sizes)) {
+  for (const { tool, path, chunk, steps } of TOURS) {
+    test.describe(`the tour of ${tool} on a ${device}`, () => {
+      test.use({ viewport })
+
+      test('leads through its steps and gives the page back', async ({ page, baseURL }) => {
+        // the position is asked for by the reader's press alone, which no tour makes
+        await page.addInitScript(() => {
+          (window as any).__asked = 0
+          navigator.geolocation.getCurrentPosition = () => {
+            (window as any).__asked++
+          }
+        })
+        await open(page, baseURL!, path)
+        const start = page.getByTestId('tour-start')
+        await expect(start).toHaveCount(1)
+        const address = page.url()
+        const remembered = () => page.evaluate(() => JSON.stringify(Object.entries(window.localStorage).filter(([key]) => key !== 'nuxt-color-mode').sort()))
+        const before = await remembered()
+        await expect(page.locator(`link[href*="${chunk}Tour"]`)).toHaveCount(0)
+        await start.click()
+        for (const [at, key] of steps.entries()) {
+          await step(page, at + 1, steps.length, en.tour[tool][key].title)
+          await expect(hint(page)).toBeFocused()
+          await expect(page.getByTestId('tour-ring')).toBeVisible()
+          await MARKED[tool]![at + 1]?.(page)
+          await next(page).click()
+        }
+        await expect(hint(page)).toHaveCount(0)
+        await expect(start).toBeFocused()
+        await expect(page).toHaveURL(address)
+        expect(await remembered()).toBe(before)
+        expect(await page.evaluate(() => (window as any).__asked)).toBe(0)
+      })
+
+      test('says that the source failed, asks again on Retry and can be ended', async ({ page, baseURL }) => {
+        const broken = { source: true }
+        await open(page, baseURL!, path, broken)
+        await page.getByTestId('tour-start').click()
+        const failure = page.getByTestId('tour-failure')
+        for (let at = 1; at <= steps.length; at++) {
+          await expect(hint(page)).toContainText(`Step ${at} of ${steps.length}`)
+          await expect(failure.or(next(page).and(page.locator(':not([aria-disabled])'))).first()).toBeVisible(SLOW)
+          if (await failure.isVisible())
+            break
+          await next(page).click()
+        }
+        await expect(failure).toBeVisible(SLOW)
+        await expect(next(page)).toHaveAttribute('aria-disabled', 'true')
+        broken.source = false
+        await page.getByTestId('tour-retry').click()
+        await expect(failure).toHaveCount(0, SLOW)
+        await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', SLOW)
+        await page.keyboard.press('Escape')
+        await expect(hint(page)).toHaveCount(0)
+      })
+    })
+  }
+}
+
+test.describe('live data', () => {
+  test.use({ viewport: sizes.desktop })
+
+  test('a radar with no forecast is told as that', async ({ page, baseURL }) => {
+    const answer = radarAnswer({ now: Date.now() })
+    await open(page, baseURL!, '/radar', undefined, {
+      'radar/frames': () => ({ ...answer, frames: answer.frames.filter(frame => frame.kind === 'observation') }),
+    })
+    await page.getByTestId('tour-start').click()
+    await step(page, 1, 4, en.tour.radar.play.title)
+    await next(page).click()
+    await expect(hint(page)).toContainText(en.tour.radar.forecast.none)
+  })
+
+  test('a forecast without its list of runs speaks of no earlier run', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/meteogram', undefined, { issues: () => new ApiFailure(500, 'down') })
+    await page.getByTestId('tour-start').click()
+    await step(page, 1, 3, en.tour.forecast.place.title)
+    await next(page).click()
+    await step(page, 2, 3, en.tour.forecast.curves.title)
+    await next(page).click()
+    await step(page, 3, 3, en.tour.forecast.run.title)
+    await expect(hint(page)).toContainText(en.tour.forecast.run.cycle)
+    await expect(hint(page)).not.toContainText(en.tour.forecast.run.earlier)
+  })
+
+  test('a radar list that is empty is told, and asked again by a new copy', async ({ page, baseURL }) => {
+    const none = { empty: true }
+    const answer = radarAnswer({ now: Date.now() })
+    await open(page, baseURL!, '/radar', undefined, { 'radar/frames': () => none.empty ? { ...answer, frames: [] } : answer })
+    await page.getByTestId('tour-start').click()
+    await expect(page.getByTestId('tour-failure')).toContainText(en.radar.empty, SLOW)
+    none.empty = false
+    await page.getByTestId('tour-retry').click()
+    await step(page, 1, 4, en.tour.radar.play.title)
+  })
+})
+
+test.describe('the reader\'s own', () => {
+  test.use({ viewport: sizes.desktop })
+
+  test('forecast station is there again', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/meteogram?station=10147&view=table')
+    await expect(page.getByRole('table').first()).toBeVisible(SLOW)
+    const address = page.url()
+    await page.getByTestId('tour-start').click()
+    await step(page, 1, 3, en.tour.forecast.place.title)
+    await expect(page.locator('[data-tour="forecast-chart"]')).toBeVisible()
+    await page.getByTestId('tour-end').click()
+    await expect(page.getByRole('table').first()).toBeVisible()
+    await expect(page).toHaveURL(address)
+  })
+})
+
+test.describe('the Forecast on a phone', () => {
+  test.use({ viewport: sizes.phone })
+
+  test('has its button where it moves nothing down', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/meteogram')
+    // in the empty area, under the station's card
+    await expect(page.getByTestId('tool-placeholder').getByTestId('tour-start')).toBeVisible()
+    const top = () => page.locator('[data-tour="forecast-station"]').evaluate(card => card.getBoundingClientRect().top + window.scrollY)
+    const before = await top()
+    await page.goto('/meteogram?station=10147')
+    // with a station, an icon in the title's row
+    await expect(page.locator('.page-title-row').getByTestId('tour-start')).toBeVisible(SLOW)
+    expect(await top()).toBe(before)
+  })
+})

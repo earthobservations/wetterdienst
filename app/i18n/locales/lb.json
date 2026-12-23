@@ -2250,6 +2250,64 @@
         "title": "Wat d'Toleranz heescht",
         "text": "±25 % ass d'Onsécherheet, déi den DWD uginn: amplaz 48,9 mm kéinten et gutt och ronn 37 oder 61 mm sinn. Et ass kee Sécherheetszouschlag."
       }
+    },
+    "stripes": {
+      "station": {
+        "title": "Wiel eng Statioun",
+        "text": "Sich eng Statioun nom Numm oder wiel se op der Kaart. Hei ass et den Hohenpeißenberg a Bayern, deem seng Joren bis 1781 zeréckginn. „{button}“ zeechent seng Sträifen."
+      },
+      "colours": {
+        "title": "Wat d'Faarwe bedeiten",
+        "text": "E Sträifen ass e Joer Temperatur. Blo ass méi kill wéi d'Mëttel vun der Statioun vun 1971 bis 2000, rout ass méi waarm, a wat méi donkel, wat méi wäit dovun ewech. E Joer ouni Wäert, wéi hei 1945, bleift eidel."
+      },
+      "years": {
+        "title": "Aner Joren wielen",
+        "text": "Déi zwee Felder wielen dat éischt an dat lescht gezeechent Joer; hei fänkt et 1781 un. Dréck no enger Ännerung erëm op „{button}“. E Joer behält seng Faarf, well d'Faarwen aus der ganzer Moossrei vun der Statioun berechent ginn."
+      },
+      "take": {
+        "title": "Huel d'Bild mat",
+        "text": "„{button}“ späichert d'Sträifen als Bild: PNG, JPG oder SVG."
+      }
+    },
+    "forecast": {
+      "place": {
+        "title": "Wiel eng Plaz",
+        "text": "Sich eng Statioun nom Numm oder eng Uertschaft: fir eng Uertschaft gëllt déi nootst Prognosstatioun bannent 50 km. Hei ass et d'Statioun Hamburg-Fuhlsbüttel."
+      },
+      "curves": {
+        "title": "Lies d'Kurven",
+        "text": "Vun uewe no ënnen: Wand a Béien, Reen a Schnéi, Wolleken, Temperatur an Daupunkt a Loftdrock, fir ongeféier zéng Deeg. Déi getéint Sträife sinn d'Dagesliicht. „{compact}“ weist amplaz eng Kaart pro Dag.",
+        "swipe": "Wësch d'Diagramm op d'Säit fir déi spéider Deeg ze gesinn. Déi ënnescht Kéiere leien hannert dësem Hiweis."
+      },
+      "run": {
+        "title": "Wéi e Laf, a wéi al",
+        "text": "„{latest}“ weist den neiste Prognoslaf vum DWD.",
+        "issued": "Dëse gouf den {time} erausginn.",
+        "ageUnder": "Dat ass manner wéi eng Stonn hier.",
+        "age": "Dat ass ongeféier {count} Stonn hier. | Dat ass ongeféier {count} Stonnen hier.",
+        "cycle": "All 6 Stonne kënnt en neie Laf, deen eng bis zwou Stonne méi spéit publizéiert gëtt.",
+        "earlier": "An der Lëscht stinn och fréier Leef fir ze vergläichen."
+      }
+    },
+    "radar": {
+      "play": {
+        "title": "Kuck, wéi de Reen zitt",
+        "text": "D'Schleef geet vun ongeféier zwou Stonnen zeréck bis zwou Stonne viraus, ee Bild all 5 Minutten. „{button}“ léisst se lafen.",
+        "none": "D'Schleef weist ongeféier déi lescht zwou Stonnen, ee Bild all 5 Minutten. „{button}“ léisst se lafen."
+      },
+      "forecast": {
+        "title": "Radar oder Prognos",
+        "text": "Iwwer dem Schieber steet d'Zäit vum Bild. „{observed}“ heescht, de Radar huet et gemooss. Dat schraffiert Enn vum Schieber ass d'Prognos: de Reen rechneresch weidergeréckelt, kee Wiedermodell.",
+        "none": "Am Moment gëtt et keng Prognos: all Bild vun der Schleef huet de Radar gemooss."
+      },
+      "legend": {
+        "title": "Wat d'Faarwe bedeiten",
+        "text": "D'Faarwe soen, wéi staark et reent, a Millimeter an der Stonn: hellgréng ass wéineg, donkelblo ass vill. Wou keng Faarf ass, reent et ënner 0,1 mm/h oder et gëtt keng Daten; un engem dréchenen Dag kann d'Kaart also eidel sinn."
+      },
+      "position": {
+        "title": "Wou s du bass",
+        "text": "„{button}“ markéiert deng Plaz op der Kaart. No denger Positioun gëtt eréischt gefrot, wann s du drop drécks. Si gëtt op ongeféier 1 km ofgerënnt an néierens higeschéckt."
+      }
     }
   }
 }
