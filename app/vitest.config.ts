@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { defineVitestProject } from '@nuxt/test-utils/config'
 import { defineConfig } from 'vitest/config'
-import { h3Directory } from './tests/setup/h3'
+import { h3Directory } from './tests/setup/h3.ts'
 
 // The `h3` of the tests (`tests/setup/h3.ts`), as the package's directory and in the object form of an alias, which
 // merges with the aliases of `defineVitestProject`
