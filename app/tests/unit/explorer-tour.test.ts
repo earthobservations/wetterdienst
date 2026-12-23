@@ -69,6 +69,14 @@ describe('the Explorer\'s tour', () => {
     expect(steps(tool({ answered: true, chartFailed: true }))[4]!.interactive).toBe(true)
   })
 
+  it('switches the view once for a step, so that the reader keeps what they then press', () => {
+    const answered = tool({ answered: true })
+    const step = steps(answered)[4]!
+    step.prepare!()
+    step.prepare!()
+    expect(answered.showView).toHaveBeenCalledOnce()
+  })
+
   it('asks again by "Show" for what failed before', () => {
     const failed = tool({ fetchFailure: 'down' })
     steps(failed)[2]!.action!()

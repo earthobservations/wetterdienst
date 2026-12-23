@@ -56,14 +56,23 @@ export function explorerTourSteps(
     return answered() && !status()?.hasRows ? t('dataViewer.fetchError') : placeFailure()
   }
   // the values are asked for where a step needs them and they are not there: by "Show", by Back and Next, and after a Retry
+  // The view is switched once for a step, not again while it stands: a reader given the buttons of a failed chart keeps the table they press
+  let switched: string | null = null
   const showValues = (view: 'table' | 'graph') => () => {
     const now = status()
     if (!now)
       return
-    if (!now.answered && !now.pending && !now.fetchFailure && now.placeReady)
-      tool()!.fetchValues()
-    else if (now.answered)
-      tool()!.showView(view, { compact: oneColumn() })
+    if (!now.answered) {
+      switched = null
+      if (!now.pending && !now.fetchFailure && now.placeReady)
+        tool()!.fetchValues()
+      return
+    }
+    const compact = oneColumn()
+    if (switched === `${view} ${compact}`)
+      return
+    switched = `${view} ${compact}`
+    tool()!.showView(view, { compact })
   }
 
   return [

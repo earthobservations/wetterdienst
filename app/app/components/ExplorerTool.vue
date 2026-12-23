@@ -280,7 +280,8 @@ function applyLinkChoices() {
     ...(dataSettings.value.humanize === undefined ? {} : { humanize: String(dataSettings.value.humanize) }),
     ...(dataSettings.value.convertUnits === undefined ? {} : { convertUnits: String(dataSettings.value.convertUnits) }),
   }
-  if (initialQuery.humanize != null || initialQuery.convertUnits != null)
+  // the address as it is now: the watcher drops these keys once the selection has settled, and the reader may have left
+  if (route.query.humanize != null || route.query.convertUnits != null)
     void router.replace({ query: { ...rest, ...kept } }).catch(() => {})
 }
 // the example names no choice of the names or the units, and the address is not this copy's to tidy
