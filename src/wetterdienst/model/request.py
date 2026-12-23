@@ -647,10 +647,15 @@ class TimeseriesRequest:
         """
         return None
 
-    def _read_columns_of(self, dataset: DatasetModel) -> int:
-        """Say how many columns of readings the files of a dataset hold once parsed: its declared parameters.
+    def _read_columns_of(
+        self,
+        dataset: DatasetModel,
+        requested: Sequence[ParameterModel],  # noqa: ARG002
+    ) -> float:
+        """Say how many columns of readings a request holds for the files of a dataset: its declared parameters.
 
-        The rows budget weighs a file by its cells (`ui.limits`, GH-5004); a provider whose files hold fewer says so.
+        The rows budget weighs a file by its cells (`ui.limits`, GH-5004); a provider that has measured it otherwise
+        says so, also for how many of the parameters are `requested`.
         """
         return len(dataset.parameters)
 

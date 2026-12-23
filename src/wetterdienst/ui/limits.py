@@ -498,7 +498,7 @@ def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tup
             starts.append(narrowed)
         station_id = row["station_id"]
         record, window = (record_start, record_end), (window_start, window_end)
-        read_rows = 0 if station_id in unread else _rows_read_of(request, dataset, record, window, now=now)
+        read_rows = 0 if station_id in unread else _rows_read_of(request, parameters, record, window, now=now)
         if read_rows:
             read[station_id] = read.get(station_id, 0) + read_rows
         if not starts:
@@ -554,7 +554,7 @@ def _ids_beginning_after(df: pl.DataFrame, window_end: dt.datetime | None) -> se
 
 def _rows_read_of(
     request: TimeseriesRequest,
-    dataset: DatasetModel,
+    parameters: list[ParameterModel],
     record: tuple[dt.datetime | None, dt.datetime | None],
     window: tuple[dt.datetime | None, dt.datetime | None],
     *,
@@ -573,6 +573,7 @@ def _rows_read_of(
     """
     if not request._reads_whole_files:  # noqa: SLF001
         return 0
+    dataset = parameters[0].dataset
     periods: set[Period] = set()
     if request._selects_by_period:  # noqa: SLF001
         periods = request._periods_of(dataset)  # noqa: SLF001
@@ -599,7 +600,7 @@ def _rows_read_of(
         readings *= max(len(periods & set(dataset.periods)), 1)
     # found once for a request that reads `historical`, whether its window narrows the files or not (GH-5004)
     index = request._file_index_rows_of(dataset) if Period.HISTORICAL in periods else 0  # noqa: SLF001
-    return math.ceil(readings * request._read_columns_of(dataset) * READ_CELL_WEIGHT) + index  # noqa: SLF001
+    return math.ceil(readings * request._read_columns_of(dataset, parameters) * READ_CELL_WEIGHT) + index  # noqa: SLF001
 
 
 def _spans_read(

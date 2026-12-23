@@ -936,16 +936,20 @@ class DwdObservationRequest(TimeseriesRequest):
             return dt.datetime(2022, 12, 31, tzinfo=dt.UTC)
         return None
 
-    def _read_columns_of(self, dataset: DatasetModel) -> int:
-        """Give the columns of readings of the 1 and 5 minute precipitation: the declared ones but quality (GH-5004).
+    def _read_columns_of(self, dataset: DatasetModel, requested: Sequence[ParameterModel]) -> float:
+        """Give the columns of readings a request holds for the 1 and 5 minute precipitation (GH-5004).
 
-        The `recent` and `now` files hold two of them (the amount and the index; the parser fills droplet and rocker
-        with nulls), `historical` all four. The quality level is no reading: a week of this data measured 125 to 160 MB
-        (5 minutes) and 670 to 820 MB (1 minute) for each request beside others, four columns cover that by a fifth.
+        The declared ones but quality, which is no reading: the `recent` and `now` files hold two of them (the amount
+        and the index; the parser fills droplet and rocker with nulls), `historical` all four. Each parameter
+        requested beyond the first adds 0.8 of a column, as every one is shaped and converted over the whole file: a
+        week of the 5 minute data measured 125 to 176 MB for one parameter and 266 MB for the dataset, for each
+        request beside others, and of the 1 minute data 670 to 820 MB for one.
         """
-        if dataset.resolution.value in (Resolution.MINUTE_1, Resolution.MINUTE_5):
-            return sum(parameter.name != "quality" for parameter in dataset.parameters)
-        return super()._read_columns_of(dataset)
+        if dataset.resolution.value not in (Resolution.MINUTE_1, Resolution.MINUTE_5):
+            return super()._read_columns_of(dataset, requested)
+        columns = sum(parameter.name != "quality" for parameter in dataset.parameters)
+        more = max(sum(parameter.name != "quality" for parameter in requested) - 1, 0)
+        return columns + 0.8 * more
 
     def _file_index_rows_of(self, dataset: DatasetModel) -> int:
         """Give what listing the monthly `historical` 1 and 5 minute archives holds, in budget rows (GH-5004).

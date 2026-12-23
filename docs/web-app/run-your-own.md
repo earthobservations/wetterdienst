@@ -101,7 +101,7 @@ Twelve and twenty-four answers of 36,000 rows at once peaked at 0.76 and 0.80 GB
 seven served and the others a 503 `server-busy` at the cap of 8, and `/health` still answered in 54 ms (p95). A request
 of more rows is a 400 `limit-exceeded` that says what to narrow; `format=ndjson` and `csv` still stream (a stream holds
 its largest station: one of 446,824 rows is served alone and takes about 0.4 GB). No value of these settings bounds one
-request alone: a week of the current 1 minute data of DWD takes about 1.2 GB, more than such a host has.
+request alone: a week of the current 1 minute data of DWD takes about 1.2 GB, more than its backend has.
 
 These values cost parts of the web app: a station list or a record above 40,000 rows is a 400 `limit-exceeded`, so the
 list of `noaa/ghcn` (133,000 stations) as one JSON body in the Explorer and the GHCN climate stripes of a station with

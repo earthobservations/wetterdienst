@@ -583,3 +583,15 @@ def test_the_index_of_the_archives_is_counted_without_a_window(resolution: str, 
     )
 
     assert estimate_largest_station_rows_read(stations) >= 175_000
+
+
+def test_the_whole_5_minute_dataset_counts_more_than_one_of_its_parameters() -> None:
+    """Every parameter requested is shaped over the whole file: 266 MB a request beside others (GH-5004)."""
+    record_start = dt.datetime(2008, 4, 29, tzinfo=_UTC)
+    first = dt.datetime(2026, 12, 10, tzinfo=_UTC)
+
+    one = _read_as_measured("5_minutes/precipitation/precipitation_amount", first, "recent", record_start)
+    whole = _read_as_measured("5_minutes/precipitation", first, "recent", record_start)
+
+    assert whole >= 1.2 * 266 * 1_000
+    assert whole > one

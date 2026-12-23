@@ -26,12 +26,12 @@ Types of changes:
   (GH-4939)
 - The rows budget (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) counts the files that `values` and `statistics`
   of DWD observation read, not only the rows they return: a week of one parameter of a long record
-  parses the whole archive of its station (20 such requests for 10 minute data at once took about 5
-  GB). Requests with large files now wait their turn, or are a 503 `server-busy` with `Retry-After`
-  where too many wait. A current week of the 5 minute data (one that reaches back into no earlier
-  year) counts about 200,000 rows, so two are built at once under the default budget; one of the 1
-  minute data counts about 1,000,000 and is served alone. The row limit is unchanged, so none is
-  refused for what it reads (GH-4946, GH-5004)
+  parses the whole archive of its station (20 such requests for 10 minute data at once took about
+  5 GB). Requests with large files now wait their turn, or are a 503 `server-busy` with
+  `Retry-After` where too many wait. A current week of one parameter of the 5 minute data (one that
+  reaches back into no earlier year) counts about 200,000 rows, so two are built at once under the
+  default budget; the whole dataset, and the 1 minute data, are served alone. The row limit is
+  unchanged, so none is refused for what it reads (GH-4946, GH-5004)
 
 ## [0.207.0] - 2026-12-23
 
