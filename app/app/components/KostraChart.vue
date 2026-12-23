@@ -199,6 +199,8 @@ async function render() {
     renderFailures.value++
   }
 }
+// a drawing that failed (the chart's code did not load) is made again when the connection returns, as its Retry would (GH-4866)
+useRetryWhenOnline(() => renderFailed.value, () => render())
 
 watch([() => props.table, () => props.quantity, theme, width, cursor, dismissed, formatLanguage], () => void render())
 

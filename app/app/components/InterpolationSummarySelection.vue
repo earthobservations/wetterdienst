@@ -62,6 +62,9 @@ const { data: stationsData, pending: stationsPending, error: stationsError, stat
 
 const allStations = computed(() => stationsData.value?.stations ?? [])
 
+// a list that failed is asked for again when the connection returns, as its Retry would (GH-4866)
+useRetryWhenOnline(() => !!stationsError.value && !stationsPending.value, () => refreshStations({ dedupe: 'defer' }))
+
 // A station offers the point it stands at, so one without a position, e.g. a postcode of
 // dwd/derived climate_correction_factor, has none to offer and is left out.
 const stationItems = computed(() =>

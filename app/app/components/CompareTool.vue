@@ -111,6 +111,8 @@ const compareFetch: CompareFetch = (url, options) => $fetch<never>(url, { ...opt
 const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData('compare-stations', () => fetchCompareStations(compareFetch))
 /** The list could not be had, or DWD did not deliver all of it: no station is then said not to be in it, and none is said to be missing near a place */
 const listFailed = computed(() => !!stationsError.value || !!stationsData.value?.outage)
+// asked again when the connection returns, as the Retry would (GH-4866)
+useRetryWhenOnline(() => listFailed.value && !stationsPending.value, () => refreshStations())
 /** The last whole list: a list that may be partial is no list (a place would take a station of the part there is, and keep it), and a failed Retry does not take away the one the page has */
 const wholeList = shallowRef<Station[]>([])
 watch(stationsData, (list) => {
@@ -234,7 +236,11 @@ const requestKey = computed(() => asked.value && askedPeriod.value ? `${[...aske
 /** The years the records in hand were read for: the roll-up is made over them, not over what the fields say now */
 const loadedPeriod = ref<{ from: number, to: number } | null>(null)
 
-async function load() {
+/**
+ * With `keep`, what is on the screen stays where the asking fails or leaves a station unread (the reader has not asked), and, where that is a comparison
+ * (`compared`), until a whole answer has come to replace it
+ */
+async function load(keep = false, compared = false) {
   const ids = asked.value
   const years = askedPeriod.value
   const key = requestKey.value
@@ -251,11 +257,13 @@ async function load() {
     status.value = 'done'
     return
   }
-  status.value = 'loading'
-  failure.value = ''
+  if (!keep) {
+    status.value = 'loading'
+    failure.value = ''
+  }
   try {
     const read = await fetchCompareRecords(compareFetch, [...ids].sort(), years)
-    if (mine !== generation)
+    if (mine !== generation || (keep && (read.notRead.length || (compared && hasOutage(read)))))
       return
     // an answer that left a station unread, or in which DWD did not deliver every file, is shown as far as it goes and not kept: a later look asks again
     if (!read.notRead.length && !hasOutage(read))
@@ -265,7 +273,7 @@ async function load() {
     status.value = 'done'
   }
   catch (error) {
-    if (mine !== generation)
+    if (mine !== generation || keep)
       return
     console.error('Failed to load the comparison:', error)
     failure.value = describeFetchError(error)
@@ -332,6 +340,8 @@ const context = computed(() => {
 })
 
 const outageNow = computed(() => !!records.value && hasOutage(records.value))
+// a comparison that failed, or left something unread, is asked for again when the connection returns (GH-4866); one on the screen is not taken away for it
+useRetryWhenOnline(() => status.value === 'failed' || (status.value === 'done' && (unread.value.length > 0 || outageNow.value)), () => load(status.value === 'done', complete.value))
 const honesty = computed(() => context.value ? honestyLines(context.value) : [])
 const rows = computed(() => context.value ? summaryRows(context.value) : [])
 /** The short line above the table: the years, the period and the height; the rest is behind "Details" */

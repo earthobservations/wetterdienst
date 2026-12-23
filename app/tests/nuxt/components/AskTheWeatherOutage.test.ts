@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { setHeader, setResponseStatus } from 'h3'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtData, clearNuxtState } from '#app'
 import AskTheWeather from '~/components/AskTheWeather.vue'
 import { DEFAULT_PLACE, PLACE_STORAGE_KEY } from '~/composables/usePlace'
@@ -125,7 +125,7 @@ describe('the station of a link (?place=)', () => {
     const chips = wrapper.findAll('[data-testid="questions"] button')
     expect(chips).toHaveLength(5)
     for (const chip of chips) {
-      expect(chip.attributes('disabled')).toBeDefined()
+      expect(chip.attributes('aria-disabled')).toBe('true')
       expect(chip.attributes('aria-pressed')).toBe('false')
     }
     expect(wrapper.find('[data-testid="ask-idle"]').exists()).toBe(false)
@@ -159,7 +159,7 @@ describe('the station of a link (?place=)', () => {
     expect(asked('stations')).toHaveLength(2)
     // the questions can be picked again, and the one of the link is the one shown as asked
     const chips = wrapper.findAll('[data-testid="questions"] button')
-    expect(chips.every(chip => chip.attributes('disabled') === undefined)).toBe(true)
+    expect(chips.every(chip => chip.attributes('aria-disabled') === undefined)).toBe(true)
     expect(wrapper.find('[data-testid="question-season"]').attributes('aria-pressed')).toBe('true')
   })
 
@@ -430,5 +430,154 @@ describe('a saved town', () => {
     await retryButton(wrapper).trigger('click')
     await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Bad Tölz', id: '00125' }))
     expect(wrapper.find('[data-testid="place-outage"]').exists()).toBe(false)
+  })
+})
+
+// The station of a link is looked up before anything is answered (GH-4981): until it has answered, the page shows the place before (the default), which is not the one the link asks
+// about, so nothing is asked for it and no answer is drawn: the answers are the link's place's, or none (as a town of a link is held, `townPending`).
+describe('the station of a link while it is looked up', () => {
+  it('answers nothing for the place before, and answers for the link\'s place once it is in', async () => {
+    const lookup = gate()
+    answer = async (): Promise<Outcome> => {
+      await lookup.closed
+      return 'ok'
+    }
+    const wrapper = await mountAsk('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(asked('stations').length).toBeGreaterThan(0))
+    await settle()
+    // no panel, no question about the place before, and none of the request for its values
+    expect(wrapper.find('[data-testid="answer"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="ask-idle"]').exists()).toBe(false)
+    expect(asked('values')).toHaveLength(0)
+    expect(placeName(wrapper)).toContain('Kiel-Holtenau')
+    lookup.open()
+    await vi.waitFor(() => expect(placeName(wrapper)).toContain('Hamburg-Fuhlsbüttel'))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+    await vi.waitFor(() => expect(asked('values').length).toBeGreaterThan(0))
+    // every request for values was for the link's station, none for the default's
+    expect(new Set(asked('values').map(request => request.query.get('stations')))).toEqual(new Set(['01975']))
+  })
+
+  it('answers for the place the reader picks while the link\'s is looked up, and not for the link\'s', async () => {
+    const lookup = gate()
+    answer = async (): Promise<Outcome> => {
+      await lookup.closed
+      return 'ok'
+    }
+    const wrapper = await mountAsk('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(asked('stations').length).toBeGreaterThan(0))
+    // the reader picks a place of the dialog, or a saved one: the lookup is overtaken, and what holds the answers goes with it
+    await (wrapper.vm as any).onPlace({ id: '03987' })
+    lookup.open()
+    await vi.waitFor(() => expect(placeName(wrapper)).toContain('Potsdam'))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+  })
+
+  it('has the answers back when a lookup that no answer came to has its Retry, and not before', async () => {
+    answer = inTurn('outage', 'ok')
+    const wrapper = await mountAsk('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(true))
+    expect(wrapper.find('[data-testid="answer"]').exists()).toBe(false)
+    await retryButton(wrapper).trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+  })
+})
+
+// A lookup that no answer came to is asked again when the connection returns (GH-4866), once, as its Retry would
+describe('the lookup of a place when the connection returns', () => {
+  it('asks again, once, and has the place; not when nothing failed', async () => {
+    answer = inTurn('outage', 'ok')
+    const wrapper = await mountAsk('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(true))
+    expect(asked('stations')).toHaveLength(1)
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(placeName(wrapper)).toContain('Hamburg-Fuhlsbüttel'))
+    expect(asked('stations')).toHaveLength(2)
+    window.dispatchEvent(new Event('online'))
+    await settle()
+    expect(asked('stations')).toHaveLength(2)
+  })
+})
+
+// The reader who goes back while the link's place is still looked up is not held for it
+describe('a link left while its place is looked up', () => {
+  it.each<[string, string]>([['station', '/?place=01975&ask=season'], ['town', `${TOWN}&ask=season`]])('gives the answers of the place shown back, and drops the late answer of a %s', async (_name, link) => {
+    const held = gate()
+    answer = async (): Promise<Outcome> => {
+      await held.closed
+      return 'ok'
+    }
+    const wrapper = await mountAsk('/?ask=season')
+    const router = useRouter()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+    const before = placeName(wrapper)
+    await router.push(link)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="ask-looking"]').exists()).toBe(true))
+    await router.push('/?ask=season')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+    held.open()
+    await settle()
+    expect(placeName(wrapper)).toBe(before)
+  })
+})
+
+// While a link's place is looked up, the questions of the place before are held as after a lookup that failed, and the answer's place says that it is worked out
+describe('the questions while the place of a link is looked up', () => {
+  const chips = (wrapper: Wrapper) => wrapper.findAll('[data-testid="questions"] button')
+  const looking = (wrapper: Wrapper) => wrapper.find('[data-testid="ask-looking"]')
+  const held = (wrapper: Wrapper) => chips(wrapper).filter(chip => chip.attributes('aria-disabled') === 'true')
+
+  it.each<[string, string]>([['a station', '/?place=01975&ask=season'], ['a town', `${TOWN}&ask=season`]])('holds them for %s, none pressed, with the loading line, keeps the focus, and answers the link\'s question', async (_name, link) => {
+    const waiting = gate()
+    answer = () => waiting.closed.then(() => 'ok' as const)
+    const wrapper = await mountAsk(link)
+    const rain = wrapper.find('[data-testid="question-rain"]').element as HTMLElement
+    rain.focus()
+    // nothing flashes for the first moment
+    expect(held(wrapper)).toHaveLength(0)
+    await vi.waitFor(() => expect(looking(wrapper).text()).toBe('Working out the answer …'))
+    expect(held(wrapper)).toHaveLength(5)
+    expect(chips(wrapper).every(chip => chip.attributes('aria-pressed') === 'false')).toBe(true)
+    expect(wrapper.find('[data-testid="ask-idle"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(rain)
+    // a press of a held question does nothing
+    await wrapper.find('[data-testid="question-rain"]').trigger('click')
+    await settle()
+    expect(useRoute().query.ask).toBe('season')
+    waiting.open()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+    expect(looking(wrapper).exists()).toBe(false)
+    expect(held(wrapper)).toHaveLength(0)
+    expect(wrapper.find('[data-testid="question-season"]').attributes('aria-pressed')).toBe('true')
+    expect(document.activeElement).toBe(rain)
+  })
+
+  it('shows neither for a lookup that is answered at once', async () => {
+    const seen: string[] = []
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[data-testid="ask-looking"], [data-testid="questions"] [aria-disabled="true"]'))
+        seen.push('held')
+    })
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true })
+    onTestFinished(() => observer.disconnect())
+    const wrapper = await mountAsk('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
+    // past the moment after which a slow lookup is shown: the timer went with the answer
+    await new Promise(resolve => setTimeout(resolve, 400))
+    expect(seen).toEqual([])
+  })
+
+  it('keeps the focus on a question through a lookup that fails', async () => {
+    const waiting = gate()
+    answer = () => waiting.closed.then(() => 'outage' as const)
+    const wrapper = await mountAsk('/?place=01975')
+    const rain = wrapper.find('[data-testid="question-rain"]').element as HTMLElement
+    rain.focus()
+    waiting.open()
+    await vi.waitFor(() => expect(outageText(wrapper).text()).toBe(OUTAGE))
+    expect(held(wrapper)).toHaveLength(5)
+    expect(looking(wrapper).exists()).toBe(false)
+    expect(document.activeElement).toBe(rain)
   })
 })

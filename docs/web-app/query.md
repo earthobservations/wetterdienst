@@ -25,7 +25,7 @@ A row of a wide table is a station and a timestamp at which one of the parameter
 
 ## The plan and the refusals
 
-Where the coverage of a network or its station list cannot be read during a run, the panel shows the backend's own words ("Backend error 503: The server is busy, try again in 30 seconds."), as it does for the values, and the next run asks again; a query that DuckDB could not run keeps "The query failed: …".
+Where the coverage of a network or its station list cannot be read during a run, the panel shows the backend's own words ("Backend error 503: The server is busy, try again in 30 seconds."), as it does for the values, and the next run asks again; a query that DuckDB could not run keeps "The query failed: …". Where the list of providers cannot be read, the tables say "The tables could not be loaded." with a **Retry**; where the datasets of an opened network cannot be read, its entry says "The datasets of this network could not be loaded." with a **Retry**.
 
 A plan under the editor shows the request, the parameters and an upper bound of its values and of the rows of the table before it is made, and which conditions were sent and which only filter in the browser.
 

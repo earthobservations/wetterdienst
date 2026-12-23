@@ -13,6 +13,7 @@
     "documentation": "Documentation",
     "stationSearch": "Rechercher par nom ou identifiant de station (p. ex. München, 10738)",
     "requestFailed": "La requête a échoué",
+    "offline": "Tu es hors ligne. Les requêtes échouées avec un bouton « Réessayer » sont relancées dès que tu es de nouveau en ligne.",
     "backendError": "Erreur du backend {status}",
     "backendErrorDetail": "Erreur du backend {status} : {detail}",
     "chartTableHint": "Les valeurs figurent dans le tableau sous le graphique.",
@@ -1185,6 +1186,7 @@
     "noneFound": "Aucune station trouvée pour les paramètres sélectionnés",
     "loadError": "Impossible de charger les stations. Réessaie en rouvrant le sélecteur.",
     "loadErrorList": "Impossible de charger les stations. Change la source des données ou l'élément météorologique, ou recharge la page.",
+    "loadFailed": "Les stations n'ont pas pu être chargées.",
     "selectStations": "Sélectionner les stations",
     "selectStation": "Sélectionner une station",
     "selectedStations": "Stations sélectionnées :",
@@ -1337,7 +1339,8 @@
     "centerAll": "Centrer sur toutes les stations",
     "centerSelected": "Centrer sur la station sélectionnée",
     "centerSelectedPlural": "Centrer sur les stations sélectionnées",
-    "markersNotShown": "Impossible d'afficher les stations sur la carte. Recharge la page pour réessayer."
+    "markersNotShown": "Impossible d'afficher les stations sur la carte. Recharge la page pour réessayer.",
+    "notLoaded": "Impossible de charger la carte. Recharge la page pour réessayer."
   },
   "mapTool": {
     "title": "Carte des stations",
@@ -1777,7 +1780,10 @@
     "insertParameter": "Mettre la colonne {name} dans la requête",
     "parametersOf": "Afficher les paramètres de {name} ({count})",
     "loadingDatasets": "Lecture des jeux de données…",
+    "loadingTables": "Lecture des tables…",
     "nothingMatches": "Rien ne correspond.",
+    "tablesFailed": "Les tables n'ont pas pu être chargées.",
+    "datasetsFailed": "Les jeux de données de ce réseau n'ont pas pu être chargés.",
     "editorLabel": "Requête SQL",
     "editorHint": "{keys} exécute la requête. Ctrl+Espace ouvre les suggestions et Échap les ferme. Tab accepte une suggestion ou indente ; pour quitter l'éditeur, appuie sur Échap, puis sur Tab.",
     "run": "Exécuter",

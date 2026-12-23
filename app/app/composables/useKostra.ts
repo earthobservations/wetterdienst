@@ -82,5 +82,9 @@ export function useKostra(point: Ref<Point | null>, version: Ref<KostraVersion> 
     controller?.abort()
   })
 
-  return { table, status, detail, retry: () => ask(point.value) }
+  const retry = () => ask(point.value)
+  // a table that failed is asked for again when the connection returns, as its Retry would (GH-4866)
+  useRetryWhenOnline(() => status.value === 'error', retry)
+
+  return { table, status, detail, retry }
 }

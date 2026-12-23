@@ -827,6 +827,23 @@ watch(sourceKey, () => {
     void ensureMeasured()
 })
 
+// what failed is asked for again when the connection returns (GH-4866): the list of the layer shown as its Retry does (the measurements' coverage with it), and the lists of the panel's
+// cards once a station is picked; a list of a layer that is not shown, and that no card needs, waits until it is wanted
+useRetryWhenOnline(() => true, () => {
+  if (listStatus.value === 'error')
+    void retryList()
+  if (!selected.value)
+    return
+  if (layer.value !== 'forecast' && forecast.status.value === 'error')
+    void forecast.ensure(true)
+  if (layer.value === 'ghcn')
+    return
+  if (stripes.status.value === 'error')
+    void stripes.ensure(true)
+  if (layer.value !== 'measured' && measured.status.value === 'error')
+    void ensureMeasured(true)
+})
+
 /**
  * The station of a card: the station picked, for the layer it is of, and for the others the nearest within reach of
  * the place (`stationFor`), with its distance from the place, none where it is under half a kilometre.

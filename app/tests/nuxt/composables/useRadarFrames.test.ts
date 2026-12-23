@@ -55,6 +55,19 @@ describe('the radar\'s list of frames', () => {
     expect(radar.loop.value?.run).toBe('2026-11-19T21:30:00Z')
   })
 
+  it('is asked for again when the connection returns, where it failed, and not otherwise (GH-4866)', async () => {
+    fetched.mockRejectedValueOnce(new Error('down'))
+    const { radar } = mount()
+    await settle()
+    expect(radar.status.value).toBe('error')
+    window.dispatchEvent(new Event('online'))
+    await settle()
+    expect(radar.status.value).toBe('success')
+    window.dispatchEvent(new Event('online'))
+    await settle()
+    expect(fetched).toHaveBeenCalledTimes(2)
+  })
+
   it('is not asked for while the page is not active', async () => {
     const { radar } = mount(false)
     await vi.advanceTimersByTimeAsync(RADAR_REFRESH_MS * 3)

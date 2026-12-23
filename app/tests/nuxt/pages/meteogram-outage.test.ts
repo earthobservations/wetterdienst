@@ -23,12 +23,12 @@ describe('the forecast page, a link\'s station that could not be looked up', () 
   let wrapper: VueWrapper | undefined
   const endpoints: Array<() => void> = []
   /** Each request of the station by id: `up` where it is answered, and the gate that holds it */
-  const lookup = { up: false, asked: 0, gate: null as Promise<void> | null, empty: false }
+  const lookup = { up: false, asked: 0, gate: null as Promise<void> | null, empty: false, nearDown: false }
   /** The requests of the values, which are made with `fetch` */
   let valuesAsked: string[] = []
 
   beforeEach(() => {
-    Object.assign(lookup, { up: false, asked: 0, gate: null, empty: false })
+    Object.assign(lookup, { up: false, asked: 0, gate: null, empty: false, nearDown: false })
     valuesAsked = []
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       if (isForecast(String(input)))
@@ -37,8 +37,14 @@ describe('the forecast page, a link\'s station that could not be looked up', () 
     })
     endpoints.push(registerEndpoint('/api/stations', async (event) => {
       const query = getQuery(event)
-      if (query.latitude)
+      if (query.latitude) {
+        if (lookup.nearDown) {
+          setHeader(event, 'retry-after', 30)
+          setResponseStatus(event, 503)
+          return { detail: 'The server is busy.' }
+        }
         return { stations: [STATIONS.M0814, STATIONS.M0818] }
+      }
       // only the lookup of the link's station is the test's: the other lists (the snow's) are not
       if (!query.stations || query.network !== 'mosmix')
         return { stations: [] }
@@ -108,6 +114,18 @@ describe('the forecast page, a link\'s station that could not be looked up', () 
     expect(valuesAsked).toEqual([])
   })
 
+  it('falls back to the closest station once the connection returns, where the link\'s station was not found and the stations near the place could not be asked (GH-4866)', async () => {
+    Object.assign(lookup, { empty: true, nearDown: true })
+    await mount(`/meteogram?station=BAD&${LINK}`)
+    await vi.waitFor(() => expect(vm().nearState).toBe('failed'))
+    await settle()
+    expect(vm().selectedStation).toBeNull()
+    lookup.nearDown = false
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(vm().selectedStation?.station_id).toBe('M0814'))
+    expect(vm().stationMissing).toBe('BAD')
+  })
+
   it('keeps its ways for a station that is not there: the list is empty, no notice and no Retry', async () => {
     lookup.empty = true
     await mount('/meteogram?station=XXXX')
@@ -136,6 +154,22 @@ describe('the forecast page, a link\'s station that could not be looked up', () 
     expect(useRoute().query).toMatchObject({ station: 'M0818', issue: '2026-10-03T06:00:00', horizon: '3d' })
     // the button went with its notice: the focus is on the result, not on the body
     expect(document.activeElement).toBe(wrapper!.find({ ref: 'resultRegion' }).element)
+  })
+
+  it('looks the station up again, once, when the connection returns (GH-4866), as the Retry would', async () => {
+    await mount('/meteogram?station=M0818')
+    await vi.waitFor(() => expect(retry().exists()).toBe(true))
+    const before = lookup.asked
+    lookup.up = true
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(vm().selectedStation?.station_id).toBe('M0818'))
+    expect(lookup.asked).toBe(before + 1)
+    expect(notice().exists()).toBe(false)
+    // nothing failed any more: another `online` asks for nothing
+    window.dispatchEvent(new Event('online'))
+    await settle()
+    expect(lookup.asked).toBe(before + 1)
   })
 
   it('keeps the notice and its button, with the text said again, after a Retry that fails too', async () => {
@@ -297,6 +331,30 @@ describe('the forecast page, a forecast whose values could not be read', () => {
     expect(asked.at(-1)).toContain('stations=M0818')
     await vi.waitFor(() => expect(failed().exists()).toBe(false))
     expect((wrapper.vm as any).selectedStation.station_id).toBe('M0818')
+  })
+
+  it('asks for the values again, once, when the connection returns (GH-4866), and not when nothing failed', async () => {
+    wrapper = await mountSuspended(MeteogramPage, { route: '/meteogram?station=M0818', attachTo: document.body })
+    await vi.waitFor(() => expect(retry().exists()).toBe(true))
+    const before = asked.length
+    up = true
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(failed().exists()).toBe(false))
+    expect(asked.length).toBe(before + 1)
+    window.dispatchEvent(new Event('online'))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(asked.length).toBe(before + 1)
+  })
+
+  it('says that the request failed, in the app\'s words, where nothing answered (GH-4981), and not the browser\'s', async () => {
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    wrapper = await mountSuspended(MeteogramPage, { route: '/meteogram?station=M0818', attachTo: document.body })
+    await vi.waitFor(() => expect(failed().text()).toContain('Request failed'))
+    expect(failed().text()).not.toContain('Failed to fetch')
+    expect(retry().exists()).toBe(true)
   })
 
   it('moves the focus to the result when a Retry that works takes the button it was on away', async () => {

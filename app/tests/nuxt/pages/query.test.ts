@@ -886,3 +886,78 @@ describe('the views of the result', () => {
     expect(byId(wrapper, 'query-view-columns').attributes('aria-selected')).toBe('true')
   })
 })
+
+// A list of providers or a network's datasets that could not be read is told so, with a Retry, and not as "Nothing matches." or as datasets that are still being read (GH-4866)
+describe('the tables of the query page, where they could not be read', () => {
+  const TABLES = 'The tables could not be loaded.'
+  const DATASETS = 'The datasets of this network could not be loaded.'
+
+  async function openNetwork(wrapper: Wrapper) {
+    const tree = byId(wrapper, 'query-tree')
+    await tree.findAll('button').find(button => button.text().startsWith('dwd'))!.trigger('click')
+    await tree.findAll('button').find(button => button.text().startsWith('observation'))!.trigger('click')
+    return tree
+  }
+
+  it('says that they could not be loaded, not that nothing matches, and reads them again on Retry', async () => {
+    providersStatus = 502
+    const wrapper = await mountQuery(false)
+    await vi.waitFor(() => expect(byId(wrapper, 'query-tables-failed-text').text()).toBe(TABLES))
+    expect(wrapper.text()).not.toContain('Nothing matches.')
+    providersStatus = 200
+    ;(byId(wrapper, 'query-tables-retry').element as HTMLElement).focus()
+    await byId(wrapper, 'query-tables-retry').trigger('click')
+    await vi.waitFor(() => expect(byId(wrapper, 'query-tree').text()).toContain('dwd'))
+    expect(byId(wrapper, 'query-tables-failed').exists()).toBe(false)
+    // the button went with its notice: the focus is on the filter of the tables
+    await vi.waitFor(() => expect(document.activeElement).toBe(byId(wrapper, 'query-filter').element.querySelector('input') ?? byId(wrapper, 'query-filter').element))
+  })
+
+  it('reads them again when the connection returns', async () => {
+    providersStatus = 502
+    const wrapper = await mountQuery(false)
+    await vi.waitFor(() => expect(byId(wrapper, 'query-tables-failed').exists()).toBe(true))
+    providersStatus = 200
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(byId(wrapper, 'query-tree').text()).toContain('dwd'))
+  })
+
+  it('says they are being read while the list is on its way', async () => {
+    const providers = gate()
+    providersGate = providers.promise
+    const wrapper = await mountQuery(false)
+    await vi.waitFor(() => expect(byId(wrapper, 'query-tree').text()).toContain('Reading the tables…'))
+    expect(wrapper.text()).not.toContain('Nothing matches.')
+    providers.open()
+    await vi.waitFor(() => expect(byId(wrapper, 'query-tree').text()).toContain('dwd'))
+  })
+
+  it('says that a network\'s datasets could not be loaded, and reads them again on Retry', async () => {
+    coverageStatus = 503
+    const wrapper = await mountQuery()
+    const tree = await openNetwork(wrapper)
+    await vi.waitFor(() => expect(byId(wrapper, 'query-datasets-failed').text()).toContain(DATASETS))
+    expect(tree.text()).not.toContain('Reading the datasets')
+    coverageStatus = 200
+    await byId(wrapper, 'query-datasets-retry').trigger('click')
+    await vi.waitFor(() => expect(tree.text()).toContain('daily.climate_summary'))
+    expect(byId(wrapper, 'query-datasets-failed').exists()).toBe(false)
+  })
+
+  it('keeps the focus on the datasets\' Retry that fails too, hands it to the network where it works, and asks again when the connection returns', async () => {
+    coverageStatus = 503
+    const wrapper = await mountQuery()
+    await openNetwork(wrapper)
+    await vi.waitFor(() => expect(byId(wrapper, 'query-datasets-failed').exists()).toBe(true))
+    const button = byId(wrapper, 'query-datasets-retry').element as HTMLElement
+    button.focus()
+    await byId(wrapper, 'query-datasets-retry').trigger('click')
+    await vi.waitFor(() => expect(button.getAttribute('aria-busy')).toBeNull())
+    expect(byId(wrapper, 'query-datasets-retry').element).toBe(button)
+    expect(document.activeElement).toBe(button)
+    coverageStatus = 200
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(byId(wrapper, 'query-datasets-failed').exists()).toBe(false))
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-network')).toContain('observation'))
+  })
+})

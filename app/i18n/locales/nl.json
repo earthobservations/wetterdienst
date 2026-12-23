@@ -13,6 +13,7 @@
     "documentation": "Documentatie",
     "stationSearch": "Zoek op naam of station-id (bijv. München, 10738)",
     "requestFailed": "Aanvraag mislukt",
+    "offline": "Je bent offline. Mislukte verzoeken met de knop “Opnieuw proberen” worden opnieuw uitgevoerd zodra je weer online bent.",
     "backendError": "Backendfout {status}",
     "backendErrorDetail": "Backendfout {status}: {detail}",
     "chartTableHint": "De waarden staan in de tabel onder de grafiek.",
@@ -1185,6 +1186,7 @@
     "noneFound": "Geen stations gevonden voor de geselecteerde parameters",
     "loadError": "Stations laden mislukt. Probeer de kiezer opnieuw te openen.",
     "loadErrorList": "Stations laden mislukt. Wijzig de gegevensbron of het weerelement, of laad de pagina opnieuw.",
+    "loadFailed": "De stations konden niet worden geladen.",
     "selectStations": "Stations selecteren",
     "selectStation": "Selecteer een station",
     "selectedStations": "Geselecteerde stations:",
@@ -1337,7 +1339,8 @@
     "centerAll": "Centreren op alle stations",
     "centerSelected": "Centreren op het geselecteerde station",
     "centerSelectedPlural": "Centreren op de geselecteerde stations",
-    "markersNotShown": "De stations konden niet op de kaart worden getoond. Laad de pagina opnieuw om het nog eens te proberen."
+    "markersNotShown": "De stations konden niet op de kaart worden getoond. Laad de pagina opnieuw om het nog eens te proberen.",
+    "notLoaded": "De kaart kon niet worden geladen. Laad de pagina opnieuw om het nog eens te proberen."
   },
   "mapTool": {
     "title": "Stationskaart",
@@ -1777,7 +1780,10 @@
     "insertParameter": "De kolom {name} in de zoekopdracht zetten",
     "parametersOf": "De parameters van {name} tonen ({count})",
     "loadingDatasets": "De datasets worden gelezen…",
+    "loadingTables": "De tabellen worden gelezen…",
     "nothingMatches": "Niets komt overeen.",
+    "tablesFailed": "De tabellen konden niet worden geladen.",
+    "datasetsFailed": "De datasets van dit netwerk konden niet worden geladen.",
     "editorLabel": "SQL-zoekopdracht",
     "editorHint": "{keys} voert de zoekopdracht uit. Ctrl+Spatie opent de suggesties en Escape sluit ze. Tab accepteert een suggestie of springt in; om de editor te verlaten druk je op Escape en dan op Tab.",
     "run": "Uitvoeren",

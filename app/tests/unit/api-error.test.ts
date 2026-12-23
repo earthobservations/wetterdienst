@@ -43,6 +43,21 @@ describe('describeApiError', () => {
     expect(describeApiError(body)).toBe('station: Cannot be combined with name')
   })
 
+  it('leaves the operator\'s sentence out of what a visitor reads (GH-4866)', () => {
+    // the backend's own failure, and the app's server where the backend could not be reached: the log is no visitor's
+    expect(describeApiError({ ...problem, status: 500, detail: 'Internal server error (RuntimeError). The cause is in the server log.' }))
+      .toBe('Internal server error (RuntimeError).')
+    expect(describeApiError({ ...problem, status: 502, detail: 'The backend could not be reached. The cause is in the server log.' }))
+      .toBe('The backend could not be reached.')
+    expect(describeFetchError({ statusCode: 502, data: { detail: 'The place search failed. The cause is in the server log.' } }))
+      .toBe('The place search failed.')
+  })
+
+  it('keeps a detail that says the sentence in its middle, or says nothing else', () => {
+    expect(describeApiError({ ...problem, detail: 'The cause is in the server log. Ask the operator.' })).toBe('The cause is in the server log. Ask the operator.')
+    expect(describeApiError({ ...problem, detail: 'The cause is in the server log.' })).toBe('The cause is in the server log.')
+  })
+
   it('returns null for a body without detail', () => {
     expect(describeApiError(null)).toBeNull()
     expect(describeApiError('Internal Server Error')).toBeNull()

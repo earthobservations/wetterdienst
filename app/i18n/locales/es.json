@@ -13,6 +13,7 @@
     "documentation": "Documentación",
     "stationSearch": "Buscar por nombre o ID de estación (p. ej. München, 10738)",
     "requestFailed": "La solicitud ha fallado",
+    "offline": "Estás sin conexión. Las solicitudes fallidas con el botón «Reintentar» se vuelven a ejecutar cuando recuperes la conexión.",
     "backendError": "Error del backend {status}",
     "backendErrorDetail": "Error del backend {status}: {detail}",
     "chartTableHint": "Los valores están en la tabla debajo del gráfico.",
@@ -1185,6 +1186,7 @@
     "noneFound": "No se encontraron estaciones para los parámetros seleccionados",
     "loadError": "No se pudieron cargar las estaciones. Vuelve a abrir el selector.",
     "loadErrorList": "No se pudieron cargar las estaciones. Cambia la fuente de datos o el elemento meteorológico, o recarga la página.",
+    "loadFailed": "No se pudieron cargar las estaciones.",
     "selectStations": "Seleccionar estaciones",
     "selectStation": "Seleccionar una estación",
     "selectedStations": "Estaciones seleccionadas:",
@@ -1337,7 +1339,8 @@
     "centerAll": "Centrar en todas las estaciones",
     "centerSelected": "Centrar en la estación seleccionada",
     "centerSelectedPlural": "Centrar en las estaciones seleccionadas",
-    "markersNotShown": "No se pudieron mostrar las estaciones en el mapa. Vuelve a cargar la página para intentarlo de nuevo."
+    "markersNotShown": "No se pudieron mostrar las estaciones en el mapa. Vuelve a cargar la página para intentarlo de nuevo.",
+    "notLoaded": "No se pudo cargar el mapa. Vuelve a cargar la página para intentarlo de nuevo."
   },
   "mapTool": {
     "title": "Mapa de estaciones",
@@ -1777,7 +1780,10 @@
     "insertParameter": "Poner la columna {name} en la consulta",
     "parametersOf": "Mostrar los parámetros de {name} ({count})",
     "loadingDatasets": "Leyendo los conjuntos de datos…",
+    "loadingTables": "Leyendo las tablas…",
     "nothingMatches": "Nada coincide.",
+    "tablesFailed": "No se pudieron cargar las tablas.",
+    "datasetsFailed": "No se pudieron cargar los conjuntos de datos de esta red.",
     "editorLabel": "Consulta SQL",
     "editorHint": "{keys} ejecuta la consulta. Ctrl+Espacio abre las sugerencias y Escape las cierra. Tab acepta una sugerencia o sangra el texto; para salir del editor, pulsa Escape y después Tab.",
     "run": "Ejecutar",

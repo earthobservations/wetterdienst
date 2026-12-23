@@ -19,7 +19,7 @@ import { analyse, QueryRefused, refuseTablesByName, resolve, vetNames } from '~/
 import { readSql, UnreadableQuery } from '~/utils/query-sql'
 import { stationsColumns, valuesColumns, wideRows } from '~/utils/query-tables'
 import { validateQuery } from '~/utils/query-validator'
-import { backendFailure, failureOfError, failureOfRead, isRequestFailure } from '~/utils/request-error'
+import { failureOfRead, isRequestFailure } from '~/utils/request-error'
 import { sumsUp } from '~/utils/value-details'
 
 // From the text of a query to its result (GH-4554), in the steps the page shows as its plan:
@@ -430,10 +430,9 @@ function columnsOf(kind: 'stations' | 'values', shape: 'wide' | 'long' | undefin
   return shape === 'long' || !dataset ? VALUES_COLUMNS : wideColumns(dataset)
 }
 
-/** Why a request failed: the REST API's own words where it answered (its refusal of a request over a limit says by how much), else what the browser says */
+/** Why a request failed: the REST API's own words where it answered (its refusal of a request over a limit says by how much), else that the request failed (GH-4981: not ofetch's or the browser's message) */
 function failureOfRequest(error: unknown): RequestError {
-  const response = (error as { response?: Response } | null)?.response
-  return response ? backendFailure(response.status, response.statusText, (error as { data?: unknown }).data) : failureOfError(error)
+  return failureOfRead(error)
 }
 
 function planOf(analysis: Analysis, requests: ValuesRequest[], warnings: Plan['warnings'] | null, lists: StationLists | never[], datasets: Record<string, string[]> = {}): Plan {

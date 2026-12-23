@@ -64,7 +64,7 @@ const showSource = ref(settings.value.stripes.showSource)
 
 // The stations the stripes are made for (GH-4258): DWD's from the generic API, GHCN's from the app's own server, each as a read of
 // the source and kind chosen, which the key says so that a change of either is a new list and not the one before
-const { data: stationsData, pending: stationsPending, error: stationsError } = useAsyncData(
+const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData(
   computed(() => `stripes-stations-${source.value}-${kind.value}`),
   () => fetchStripesStations(stripesFetch, source.value, kind.value),
 )
@@ -110,6 +110,10 @@ async function takeLinkedStation(id: string) {
       linkedFailure.value = { id, message: describeFetchError(failure) }
   }
 }
+
+// what of the stations failed is asked for again when the connection returns (GH-4866)
+useRetryWhenOnline(() => !!stationsError.value && !stationsPending.value, () => refreshStations())
+useRetryWhenOnline(() => !!linkedFailure.value, () => takeLinkedStation(linkedFailure.value!.id))
 
 // The station picker's selection, one array per chosen station: a new array on every render read to the map
 // as a new selection, which turned centring on it back on.

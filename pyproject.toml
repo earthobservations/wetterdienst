@@ -1,6 +1,6 @@
 [project]
 name = "wetterdienst"
-version = "0.206.0"
+version = "0.207.0"
 authors = [
     { name = "Benjamin Gutzmann", email = "benjamin@eobs.org" },
     { name = "Andreas Motl", email = "andreas.motl@panodata.org" },
@@ -662,9 +662,3 @@ build-constraint-dependencies = [
 # Cooldown: ignore releases younger than this, so freshly published (and possibly
 # yanked or broken) versions never enter the lockfile.
 exclude-newer = "3 days"
-# Two releases inside the cooldown that the lock takes anyway, each with the time just after it was uploaded: pypdf 7.4.2
-# (2026-12-19T09:25Z, GHSA-rv89-cpj4-746j, reached by `extract_text()`) and starlette 1.11.2 (2026-12-19T14:19Z; 1.10.0
-# has GHSA-g2cf-gvmv-xqv6 and three more; only GHSA-r9ph-x68w-rx5r reaches this server, see the floor in the `restapi` extra).
-# Delete this line once the three days have passed (from 2026-12-22T09:26Z and 2026-12-22T14:20Z): left in, its two
-# entries hold the packages at these cutoffs and no newer release enters the lock.
-exclude-newer-package = { pypdf = "2026-12-19T09:26:00Z", starlette = "2026-12-19T14:20:00Z" }

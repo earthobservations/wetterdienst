@@ -13,6 +13,7 @@
     "documentation": "Dokumentace",
     "stationSearch": "Hledat podle názvu nebo ID stanice (např. München, 10738)",
     "requestFailed": "Požadavek selhal",
+    "offline": "Jsi offline. Neúspěšné požadavky s tlačítkem „Zkusit znovu“ se spustí znovu, jakmile budeš opět online.",
     "backendError": "Chyba backendu {status}",
     "backendErrorDetail": "Chyba backendu {status}: {detail}",
     "chartTableHint": "Hodnoty jsou v tabulce pod grafem.",
@@ -1185,6 +1186,7 @@
     "noneFound": "Pro vybrané parametry nebyly nalezeny žádné stanice",
     "loadError": "Načtení stanic se nezdařilo. Zkus výběr znovu otevřít.",
     "loadErrorList": "Načtení stanic se nezdařilo. Změň zdroj dat nebo meteorologický prvek, nebo stránku načti znovu.",
+    "loadFailed": "Stanice se nepodařilo načíst.",
     "selectStations": "Vybrat stanice",
     "selectStation": "Vyber stanici",
     "selectedStations": "Vybrané stanice:",
@@ -1337,7 +1339,8 @@
     "centerAll": "Vycentrovat na všechny stanice",
     "centerSelected": "Vycentrovat na vybranou stanici",
     "centerSelectedPlural": "Vycentrovat na vybrané stanice",
-    "markersNotShown": "Stanice se nepodařilo zobrazit na mapě. Zkus stránku načíst znovu."
+    "markersNotShown": "Stanice se nepodařilo zobrazit na mapě. Zkus stránku načíst znovu.",
+    "notLoaded": "Mapu se nepodařilo načíst. Zkus stránku načíst znovu."
   },
   "mapTool": {
     "title": "Mapa stanic",
@@ -1777,7 +1780,10 @@
     "insertParameter": "Vložit sloupec {name} do dotazu",
     "parametersOf": "Zobrazit parametry {name} ({count})",
     "loadingDatasets": "Čtou se datové sady…",
+    "loadingTables": "Čtou se tabulky…",
     "nothingMatches": "Nic nevyhovuje.",
+    "tablesFailed": "Tabulky se nepodařilo načíst.",
+    "datasetsFailed": "Datové sady této sítě se nepodařilo načíst.",
     "editorLabel": "Dotaz SQL",
     "editorHint": "{keys} spustí dotaz. Ctrl+Mezerník otevře návrhy a Escape je zavře. Tab přijme návrh nebo odsadí text; editor opustíš klávesou Escape a potom Tab.",
     "run": "Spustit",

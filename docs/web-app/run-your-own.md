@@ -120,9 +120,10 @@ cap 2,100,000 and 500,000.
 
 The budget counts the files a request reads for DWD observation, which parses the whole archive of its station. Before
 it did, 32 requests for a week of one parameter of a station of 446,824 rows (a few hundred bytes of answer) took 1.1 GB
-over an idle server, about 35 MB each, and 20 requests for a week of the 10 minute data took 4.9 GB, a decade file of
-about 245 MB each. Now each cell of a file counts 0.12 of a row: at the default cap, 40 of the first peaked at 0.44 GB
-over idle instead of 0.78 GB, and 20 of the second at 0.27 GB, some served in turn and some a 503 `server-busy`. The
+over an idle server, about 35 MB each, and 20 requests for a week of the 10 minute data took 5.2 GB, a decade file of
+about 260 MB each. Now each cell of a file counts 0.12 of a row: at the default cap, 40 of the first peaked at 0.48 GB
+over idle instead of 0.76 GB, 20 of the second at 0.33 GB, and 20 for a week of the hourly data at 0.9 GB instead of
+4.2 GB, some served in turn and some a 503 `server-busy`. The
 files of the other providers are not counted yet: there the requests at work are the cap's, about 35 MB each for such a
 station, 0.7 GB at the default 20. More than the cores that can build answers (one at a time, as the interpreter lock
 lets one thread work) does not make the answers faster, it makes more of them wait. A request that is refused for its
@@ -277,7 +278,7 @@ The pages of the app ask a failed read of stations, values, history and the like
 `503` that asks for 1 to 10 seconds in `Retry-After` is waited for, and asked once more; one that asks for more (this limit's
 window, the backend's `server-busy`, which says 30) and a `504` (the source was too slow, and a second request is as slow) are
 shown at once, with the `detail` of the answer and without a second request, which would only add load to what is busy. A `502`,
-and a `503` or `429` without `Retry-After`, are asked once more at once. The catalogue reads (providers, coverage, glossary, version) keep one immediate second try, and the radar's frames have a loop of their own (2 s and 6 s).
+and a `503` or `429` without `Retry-After`, are asked once more at once. The catalogue reads (providers, coverage, glossary, version) follow the same rule, and the radar's frames have a loop of their own (2 s and 6 s).
 
 What counts is what waits for the backend: the routes under `/api` that are counted above but for the radar's frame images, the
 `/_ghcn/*` routes, and the `POST` and `DELETE` requests of `/mcp` (they are answered and end). Not counted are the `GET` of

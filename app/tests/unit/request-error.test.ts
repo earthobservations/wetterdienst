@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { UnexpectedAnswerError } from '../../app/utils/api-answer'
-import { backendFailure, describeRequestError, failureOfRead, isOutage, isRequestFailure } from '../../app/utils/request-error'
+import { backendFailure, describeRequestError, failureOfFetch, failureOfRead, isOutage, isRequestFailure } from '../../app/utils/request-error'
 
 // a translation that shows which message it was asked for, with its named values
 const t = (key: string, named?: Record<string, unknown>) => `${key}${named ? JSON.stringify(named) : ''}`
@@ -85,5 +85,21 @@ describe('failureOfRead (GH-4964): what a run says of a read of the catalogue th
   it('says the request failed where nothing answered, and does not give ofetch\'s message', () => {
     const error = Object.assign(new Error('[GET] "/api/coverage?provider=dwd": <no response> Failed to fetch'), { name: 'FetchError' })
     expect(failureOfRead(error)).toEqual({ kind: 'requestFailed' })
+  })
+})
+
+describe('failureOfFetch (GH-4981): what a read of the values says where nothing answered', () => {
+  it('says the request failed for a plain fetch that the browser could not complete, whatever its words', () => {
+    for (const message of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.'])
+      expect(failureOfFetch(new TypeError(message))).toEqual({ kind: 'requestFailed' })
+  })
+
+  it('says it for what ofetch throws where no answer came, without its request in front of the message', () => {
+    const error = Object.assign(new Error('[GET] "/api/stations?stations=01001": <no response> Failed to fetch'), { name: 'FetchError' })
+    expect(failureOfFetch(error)).toEqual({ kind: 'requestFailed' })
+  })
+
+  it('has the backend\'s own words where it answered', () => {
+    expect(failureOfFetch(Object.assign(fetchError(503), { data: { detail: 'The server is busy.' } }))).toEqual({ kind: 'backendDetail', status: 503, detail: 'The server is busy.' })
   })
 })

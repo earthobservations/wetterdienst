@@ -17,7 +17,7 @@ import { bestPerTarget, buildIndex, searchIndex } from '~/utils/search-index'
 let glossaryAnswer: Promise<GlossaryEntry[]> | null = null
 
 function glossaryEntries(): Promise<GlossaryEntry[]> {
-  glossaryAnswer ??= $fetch<GlossaryResponse>('/api/glossary', API_ANSWER).then(answer => answer.parameters).catch((error) => {
+  glossaryAnswer ??= $fetch<GlossaryResponse>('/api/glossary', API_FETCH).then(answer => answer.parameters).catch((error) => {
     // forgotten, so that the next opening asks again
     glossaryAnswer = null
     throw error
