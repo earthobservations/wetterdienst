@@ -17,8 +17,8 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "timestamp=2002-08-11/2002-08-13"
 ```
 
-The answer, shortened to the first of its three values (the other two are 312.0 mm on 12 August and 26.3 mm on
-13 August):
+The answer, shortened to a part of `metadata` and the first of its three values (the other two are 312.0 mm on
+12 August and 26.3 mm on 13 August):
 
 ```json
 {
@@ -122,11 +122,12 @@ Separate the entries of a list with commas. A server may set its own default for
 - **`issue`** · text · optional
 
   The model run of a `dwd/mosmix`, `dwd/dmo` or `dwd/swsmos` forecast. Left out, the latest one. Other networks
-  ignore it. Example: `issue=2026-12-01T06:00`
+  ignore it. DWD keeps only recent runs, which
+  [`/api/v1/issues`](../restapi.md#issues-available-model-run-datetimes) lists. Example: `issue=2026-12-01T06:00`
 
 - **`lead_time`** · one of `short`, `long` · optional
 
-  The forecast range of `dwd/dmo`. Other networks ignore it. Example: `lead_time=long`
+  The forecast range of `dwd/dmo`. Left out, `short`. Other networks ignore it. Example: `lead_time=long`
 
 <!-- /parameters -->
 
@@ -194,7 +195,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 - **`region`** · list · optional
 
-  A state or province, spelled as the provider lists it. A region the network does not have is refused.
+  A state or province, named as the provider lists it, in any case. A region the network does not have is refused.
   Example: `region=Hamburg`
 
 - **`all`** · true or false · default `false`
@@ -269,11 +270,13 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 - **`with_stations`** · true or false · default `false`
 
-  Add the stations that have rows. `ndjson` refuses it, `compact` ignores it. Example: `with_stations=true`
+  Add the stations that have rows, in `json`. `ndjson` refuses it, the other formats ignore it: `geojson` and
+  `compact` have the stations anyway. Example: `with_stations=true`
 
 - **`with_metadata`** · true or false · default `false`
 
-  Add the units of the parameters, what the quality flags mean and the settings used.
+  Add the units of the parameters, what the quality flags mean and the settings used. A `csv` or a chart has no
+  place for them.
   Example: `with_metadata=true`
 
 <!-- /parameters -->
@@ -290,7 +293,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 - **`unit_targets`** · JSON object · optional
 
   The unit you want per quantity ([units](../units.md)).
-  Example: `unit_targets={"temperature": "degree_fahrenheit"}`
+  With `curl`, send it with `--data-urlencode`. Example: `unit_targets={"temperature": "degree_fahrenheit"}`
 
 - **`humanize`** · true or false · default `true`
 
@@ -306,11 +309,11 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 - **`width`** · whole number, above 0 · optional
 
-  Width of a chart in pixels. Example: `width=800`
+  Width of a chart image in pixels. Example: `width=800`
 
 - **`height`** · whole number, above 0 · optional
 
-  Height of a chart in pixels. Example: `height=400`
+  Height of a chart image in pixels. Example: `height=400`
 
 - **`scale`** · number, above 0 · optional
 
@@ -329,7 +332,8 @@ reports about its search, is under [Choose the rows](../restapi.md#choose-the-ro
 
 - **`filter`** · text · optional
 
-  Keep the rows that meet every condition, separated by commas. Example: `filter=value<=-20,month=12`
+  Keep the rows that meet every condition, separated by commas. A condition on `value` needs parameters of one unit
+  and `shape=long`, so name one parameter. Example: `filter=value<=-20,month=12`
 
 - **`sort`** · text · optional
 
@@ -360,6 +364,9 @@ Values are checked for [plausibility](../../data/plausibility.md). Each check ha
 | `hard` | removed (the floor check sets 0.0 instead) | `rejected:<check>,raw:<number>` |
 | `soft` | kept | `suspect:<check>` |
 
+A removed value is empty, and rows without a value are left out. The warning `rejected-by-plausibility` counts them.
+To see those rows and their flags, add `drop_nulls=false` (or `shape=wide`).
+
 <!-- parameters -->
 
 - **`plausibility`** · one of `soft`, `hard` · optional
@@ -368,7 +375,8 @@ Values are checked for [plausibility](../../data/plausibility.md). Each check ha
 
 - **`limits`** · JSON object · optional
 
-  Your own lowest and highest value per parameter, `null` for no bound.
+  Your own lowest and highest value per parameter, `null` for no bound. With `curl`, send it with
+  `--data-urlencode`.
   Example: `limits={"temperature_air_mean_2m": [-30, 45]}`
 
 <!-- /parameters -->
@@ -406,7 +414,7 @@ Values are checked for [plausibility](../../data/plausibility.md). Each check ha
 
 - **`plausibility_source`** · one of `soft`, `hard` · default `soft`
 
-  A value the source itself marks as wrong or doubtful. A doubtful one of a source that tells the two apart is only
+  A value the source itself marks as wrong or doubtful, such as GHCN-Daily `QFLAG` or DMI `validity:false`. A doubtful one of a source that tells the two apart is only
   flagged, in either mode. Example: `plausibility_source=hard`
 
 - **`plausibility_step`** · one of `soft`, `hard` · default `soft`
@@ -416,6 +424,7 @@ Values are checked for [plausibility](../../data/plausibility.md). Each check ha
 - **`plausibility_relations`** · one of `soft`, `hard` · default `soft`
 
   Two readings that contradict each other, such as a maximum below the mean, or more sunshine than the day is long.
+  Not the same as `consistency`, which is a provider's own rules.
   Example: `plausibility_relations=hard`
 
 <!-- /parameters -->
@@ -431,9 +440,9 @@ Values are checked for [plausibility](../../data/plausibility.md). Each check ha
   `plausibility_limits=soft`.
 - A name that is no parameter is refused with a 400. A low bound above the high one, two `null`, a bound that is no
   finite number and text that is no JSON object are a 422.
-- Your entries are added to the server's `WD_TS_LIMITS`, and yours win. `/api/settings` reports the server's.
-- On a forecast network (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) every check but `floor` and
-  `limits` only flags, whatever its mode.
+- Your entries are added to the server's `WD_TS_LIMITS`, and yours win. `/api/settings` reports the server's under `values`.
+- On a forecast network (`kind` `forecast`: `dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) every
+  check but `floor` and `limits` only flags, whatever its mode.
 - A server can set each mode with `WD_TS_PLAUSIBILITY__RANGE` and so on. A check you do not name keeps the server's.
 - `interpolate` and `summarize` take no mode: they always leave out a suspect value.
 
@@ -453,14 +462,17 @@ JSON has these parts:
 - Timestamps are UTC, in ISO 8601.
 - The entries are grouped by station, then resolution, dataset and parameter, each group in time order, unless
   `filter`, `sort` or `first` chose the rows.
-- With `shape=wide` an entry is one time of one station, with one key per parameter and its `_quality_flags`.
+- With `shape=wide` an entry is one time of one station and resolution, with one key per parameter and its
+  `_quality_flags`. If you ask for several datasets, each key starts with the dataset name
+  (`climate_summary_wind_gust_max`).
 - `format=geojson` is a [FeatureCollection](../restapi.md#what-every-endpoint-shares), with the values under each
   feature.
 - A time window without readings is a 200 with an empty `values`, not an error.
 
 > [!NOTE]
-> **A station you named is missing?** It has no rows for your request. If another named station has rows, the warning
-> `station-without-rows` in `metadata.warnings` names it.
+> **A station you named is missing?** Look in `metadata.warnings`: `station-without-rows` (no readings, told if another
+> named station has rows), `unknown-station`, `station-skipped` (with `skip_empty`) or `file-skipped`. A station whose
+> rows `filter`, `first` or `max_rows` left out is not named.
 
 ## Time windows
 
@@ -489,7 +501,9 @@ answers up to 500,000 rows as one body and 10,000,000 as a stream. `GET /api/ver
 [All limits](../restapi.md#limits), and [how to get more data](../large-requests.md).
 
 A request has 60 seconds on the hosted server. One that runs out of time after some stations can be a 200 with
-[part of the answer](../restapi.md#an-answer-in-part) and the warning `timeout-partial`.
+[part of the answer](../restapi.md#an-answer-in-part) and the warning `timeout-partial`. A stream (`csv`, `ndjson`)
+may take longer: the 60 seconds hold between two pieces of it. If it runs out, `ndjson` ends with an `error` line and
+`csv` is cut off.
 
 ## What can go wrong
 
@@ -497,12 +511,12 @@ An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |
-| 400 | `request-refused` | a parameter the network does not have, a window that ends before it starts, an unknown region |
+| 400 | `request-refused` | a weather parameter or dataset the network does not have, a window that ends before it starts, an unknown region |
 | 400 | `limit-exceeded` | too many stations or rows |
 | 400 | `image-too-large` | a chart longer than 8192 px on a side |
 | 403 | `charts-disabled` | a chart format on a server that draws none |
 | 404 | `unknown-network`, `not-found` | no such provider and network, or forecast run |
-| 422 | `invalid-parameters` | an unknown or malformed parameter, or not exactly one way to choose stations |
+| 422 | `invalid-parameters` | a query parameter that is unknown or malformed, or not exactly one way to choose stations |
 | 500 | `internal-error` | a defect of the server: report it with the `request_id` |
 | 501 | `credential-missing`, … | the server lacks a key or a package that the network needs |
 | 502, 503, 504 | `upstream-…` | the data provider failed or did not answer: retry |
@@ -520,7 +534,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "stations=01048,04411" \
   -d "timestamp=2020-08"
 
-# The lowest temperature of a station, and the day it was measured.
+# The lowest temperature of a station from 1950 to 2024, and the day or days it was measured.
 curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "provider=dwd" \
   -d "network=observation" \
