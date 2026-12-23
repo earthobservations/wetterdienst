@@ -433,6 +433,7 @@ def test_the_refusal_of_the_rows_chosen_names_a_stream_over_rest_only_and_what_t
         max_groups=0,
         max_rows_in_flight=0,
         timeout=0,
+        stall_timeout=0,
         max_concurrent=0,
     )
     with pytest.raises(ProblemError) as error:

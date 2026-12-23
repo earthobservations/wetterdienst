@@ -74,6 +74,11 @@ RESTAPI_MAX_ROWS_IN_FLIGHT = 500_000
 RESTAPI_MAX_GROUPS = 50_000
 #: seconds a request may take before its answer begins; a reverse proxy usually gives up after 60
 RESTAPI_TIMEOUT = 60.0
+#: seconds a client of a stream (ndjson, csv) may take nothing of it before its connection is cut, which gives back the
+#: request's place and rows (GH-4947). Twice the five minutes after which the app's proxy lets a client of its own go
+#: (`STALLED_AFTER_MS` of `app/server/utils/streamProxy.ts`), so that the app's watchdog ends first: behind it the
+#: server sees the app take nothing only after the app's client has
+RESTAPI_STALL_TIMEOUT = 600.0
 #: the requests under `/api` a server works on at once (GH-3089). Each holds a thread of the pool (40 by default)
 #: until its handler is done, also after a timeout answered it, so the cap bounds the threads; it leaves the
 #: rest of the pool to the routes it does not count, such as `/health`. A request that waits for the rows budget
@@ -558,6 +563,8 @@ class Settings(BaseSettings):
     # seconds a request may take until its answer begins (and a streamed answer between two of its chunks),
     # else a 504, and the work of the request stops at the next station or file (GH-4429). 0 switches the timeout off
     restapi_timeout: float = Field(default=RESTAPI_TIMEOUT, ge=0, allow_inf_nan=False)
+    # seconds a client of a streamed answer may take nothing of it before its connection is cut (GH-4947). 0: never
+    restapi_stall_timeout: float = Field(default=RESTAPI_STALL_TIMEOUT, ge=0, allow_inf_nan=False)
     # the requests under `/api` served at once (GH-3089), counted until the handler is done, else a 503 with
     # `Retry-After`. 0 switches the cap off
     restapi_max_concurrent: int = Field(default=RESTAPI_MAX_CONCURRENT, ge=0)
@@ -632,6 +639,7 @@ class Settings(BaseSettings):
             restapi_max_stream_rows: int = ...,
             restapi_max_groups: int = ...,
             restapi_timeout: float = ...,
+            restapi_stall_timeout: float = ...,
             restapi_max_concurrent: int = ...,
             restapi_allowed_hosts: str | list[str] | tuple[str, ...] = ...,
             restapi_plotting: bool = ...,

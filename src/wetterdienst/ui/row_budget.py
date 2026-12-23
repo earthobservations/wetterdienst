@@ -21,8 +21,8 @@ hold in all, however many requests there are: a request that would pass it waits
   `RowTicket` in a context variable, as it gives it a `Cancellation`, and takes the rows back when the task of the
   request is done, whatever ended it: an answer, an error, the client that left, a stream that was cut, a cancellation,
   and a timeout (the work of a request that was given up holds its rows until its thread has ended, as it holds its
-  place of the cap; a stream that was cut by the timeout of its chunk ends with its response, and its thread may go on
-  for the station in hand). Python and the command line have no ticket: nothing is reserved there.
+  place of the cap, a stream's chunk included). Python and the command line have no ticket: nothing is reserved
+  there.
 - **A request that does not fit waits its turn.** Those that wait are served in order, so that a large one is not passed
   for ever by the ones behind it, and a request of more rows than the whole budget is served alone, when nothing else
   holds rows, instead of waiting for what cannot be. The wait ends with the work of the request (the timeout, a client
@@ -37,9 +37,9 @@ hold in all, however many requests there are: a request that would pass it waits
 - **A client that leaves** is heard for the whole of its request (`ui.middleware`), which sets its `Cancellation`: the
   wait for rows looks at it every `POLL_SECONDS` and leaves the queue, and the work that holds rows ends at its next
   check. The rows are given back when the task of the request is done, which is when its thread is: a client that
-  left, a timeout and a cancelled call alike are told to stop and hold their rows until they have (GH-4936). A
-  stream is the exception, as above: it gives them back with its response, and the thread of the chunk in hand may
-  outlast it (on Python 3.11 also for a client that left, where `asyncio.wait_for` of the stream detaches the thread).
+  left, a timeout and a cancelled call alike are told to stop and hold their rows until they have (GH-4936), and so
+  does a stream whose response ended while the thread of its chunk still worked (GH-4962). A stream whose client takes
+  nothing of it is cut after `WD_RESTAPI_STALL_TIMEOUT` (GH-4947).
 """
 
 from __future__ import annotations
