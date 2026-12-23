@@ -1515,6 +1515,15 @@ html[data-docs]:not(.dark) {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+/* a word of code is not broken after a hyphen or another sign: a word joiner there (`app/utils/docs-code-words.ts`). Generated content,
+   so it is not copied. A word wider than the line still wraps (`overflow-wrap`) */
+.docs-join::after {
+  content: '\2060';
+}
+/* but in a table, a long word breaks at its signs: kept whole, it widens the column until the text beside it is cut off */
+.docs-prose :is(td, th) .docs-join-long::after {
+  content: none;
+}
 /* a link whose words are code has no colour of its own (Nuxt UI marks it by the code's edge, which the tint has not): it is underlined,
    and a thicker line says that the pointer is on it. Not the headings, whose link is their own address */
 .docs-prose a:has(> code):not(:where(h2, h3, h4) > a) {

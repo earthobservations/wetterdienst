@@ -2,6 +2,7 @@
 import type { ContentSurroundLink } from '@nuxt/ui'
 import { canonicalUrl } from '#shared/utils/seo'
 import DocsCodeBlock from '~/components/DocsCodeBlock.vue'
+import DocsInlineCode from '~/components/DocsInlineCode.vue'
 
 // A page of the documentation (GH-3419): a file of `../docs`, converted by `modules/docs` and rendered by Nuxt Content. The navigation is
 // the toctrees of `docs/` (`/docs-navigation.json`: the captions of the root's toctrees are its groups), the table of contents the page's
@@ -142,7 +143,7 @@ useSeoMeta({
 
 // the documentation is English (it has no catalogue of its own), so the words are here, not in `t()`
 // one object, not one for each render: ContentRenderer reads its tags again where this changes
-const contentComponents = { pre: DocsCodeBlock }
+const contentComponents = { pre: DocsCodeBlock, code: DocsInlineCode }
 const WORDS = { page: 'Copy page', copied: 'Copied', copy: 'Copy as Markdown', markdown: 'View as Markdown', edit: 'Edit on GitHub', menu: 'Documentation menu', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 
 // the toast is not part of the page: it is drawn by the app's toaster, outside the page's `lang="en"`, and announced through a live region that takes no
