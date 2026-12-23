@@ -24,3 +24,11 @@ A banner over the chart lists the DWD warnings for the forecast point: see [Weat
 ## On another site
 
 The chart can be framed on a website or drawn as an image: see [Embedding](embedding.md).
+
+## The tour
+
+**Show me how** leads you through the page in three steps with the forecast of Hamburg-Fuhlsbüttel: the place, the curves and which forecast run is shown, with its age.
+
+The button stands in the empty area. Once a station is chosen it is in the head of the page, on a phone as an icon beside the title, so that the forecast does not move down.
+
+Your own station and view are kept and come back when the tour ends. The tour always shows the chart. End it at any time with the X or the Escape key. If the data cannot be loaded, the tour says so and offers **Retry**.
