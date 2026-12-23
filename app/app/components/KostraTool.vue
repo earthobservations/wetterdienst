@@ -7,7 +7,7 @@ import type { Point } from '~/utils/map-tool'
 import { defineAsyncComponent } from 'vue'
 import KostraChart from '~/components/KostraChart.vue'
 import KostraTable from '~/components/KostraTable.vue'
-import MapStationsNotLoaded from '~/components/MapStationsNotLoaded.vue'
+import MapNotLoaded from '~/components/MapNotLoaded.vue'
 import PlaceField from '~/components/PlaceField.vue'
 import ProviderCredit from '~/components/ProviderCredit.vue'
 import SavePlace from '~/components/SavePlace.vue'
@@ -41,7 +41,7 @@ const router = useRouter()
 // the map's code, Leaflet with it, is loaded apart from the page: the panel is there before the map is
 const StationMap = defineAsyncComponent({
   loader: () => import('~/components/StationMap.vue'),
-  errorComponent: MapStationsNotLoaded,
+  errorComponent: MapNotLoaded,
 })
 
 // ---- the point -----------------------------------------------------------------------------------------------------

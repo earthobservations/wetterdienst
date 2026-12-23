@@ -801,6 +801,39 @@ describe('the answers that fail', () => {
   })
 })
 
+// what failed is asked for again when the connection returns (GH-4866), as the Retry would
+describe('the map when the connection returns', () => {
+  it('asks for the list of the layer shown again', async () => {
+    stationsFailures = 1
+    const wrapper = await mountMap()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="map-failure"]').exists()).toBe(true))
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="map-count"]').exists()).toBe(true))
+    expect(wrapper.find('[data-testid="map-failure"]').exists()).toBe(false)
+  })
+
+  it('asks for the list a card is made from again', async () => {
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    registerEndpoint('/api/stations', (event) => {
+      if ((getQuery(event) as Record<string, string>).network === 'observation') {
+        setResponseStatus(event, 502)
+        return { detail: 'down' }
+      }
+      return { stations: FORECAST_STATIONS }
+    })
+    onTestFinished(() => {
+      registerEndpoint('/api/stations', stationsOf)
+    })
+    stage.emit('pick', { latitude: 53.6, longitude: 10.0, tolerance: 0.5 })
+    const card = () => wrapper.find('[data-testid="map-card-measured"]')
+    await vi.waitFor(() => expect(card().find('[role="alert"]').exists()).toBe(true))
+    registerEndpoint('/api/stations', stationsOf)
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(card().findAll('a')).toHaveLength(3))
+  })
+})
+
 describe('the address', () => {
   it('is empty for the plain map, and holds the station and the place picked, the layer and the source, so that a link opens the same map', async () => {
     const wrapper = await mountMap()

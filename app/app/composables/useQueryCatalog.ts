@@ -2,7 +2,7 @@ import type { GlossaryEntry, GlossaryResponse, ProviderNetworkCoverageAnswer, St
 import type { QueryCatalog } from '~/utils/query-catalog'
 import type { Suggestions } from '~/utils/query-completion'
 import type { ListedStation } from '~/utils/query-planner'
-import { API_ANSWER, API_FETCH } from '~/utils/api-answer'
+import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
 import { createLimiter } from '~/utils/limiter'
 import { catalogOf, datasetsOf, networkKey } from '~/utils/query-catalog'
@@ -40,13 +40,30 @@ export class ProvidersUnavailableError extends Error {}
 
 /** The glossary, once for the visit: it is only for the units and the words of a parameter, so a page without it has them without */
 function glossary(): Promise<readonly GlossaryEntry[]> {
-  glossaryAsked ??= $fetch<GlossaryResponse>('/api/glossary', API_ANSWER).then(answer => answer.parameters).catch(() => [])
+  // a read that failed is not kept: the next network opened, and a Retry, asks again
+  glossaryAsked ??= $fetch<GlossaryResponse>('/api/glossary', API_FETCH).then(answer => answer.parameters).catch(() => {
+    glossaryAsked = null
+    return []
+  })
   return glossaryAsked
 }
 
 export function useQueryCatalog() {
   const { data: providers, status, error, refresh } = useProviders()
   const catalog = ref<QueryCatalog>({})
+
+  /**
+   * Whether the networks are there, are on their way or could not be read (GH-4866): a list that could not be read is no list with nothing in it, which the tables
+   * would tell as "Nothing matches". `reloadProviders` asks again, as the reader's Retry does.
+   */
+  const providersState = computed<'ready' | 'loading' | 'failed'>(() => {
+    if (providers.value)
+      return 'ready'
+    return status.value === 'error' ? 'failed' : 'loading'
+  })
+  const reloadProviders = () => refresh()
+  /** The networks whose datasets could not be read, by key: their note says so, with a Retry, and not that they are loading for ever */
+  const failedCoverage = ref<Record<string, true>>({})
 
   let applied: typeof providers.value
   function applyProviders(answer: typeof providers.value) {
@@ -97,6 +114,11 @@ export function useQueryCatalog() {
       return Promise.resolve()
     let asked = coverageAsked.get(key)
     if (!asked) {
+      // asked again (the Retry, or the network opened once more): the note that it failed goes
+      if (failedCoverage.value[key]) {
+        const { [key]: _, ...rest } = failedCoverage.value
+        failedCoverage.value = rest
+      }
       asked = (async () => {
         const [coverage, entries] = await Promise.all([
           catalogRequests(() => $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query: { provider: network.provider, network: network.network }, ...API_FETCH })),
@@ -107,7 +129,10 @@ export function useQueryCatalog() {
           current.datasets = datasetsOf(coverage.resolutions, entries)
         catalog.value = { ...catalog.value }
       })()
-      asked.catch(() => coverageAsked.delete(key))
+      asked.catch(() => {
+        coverageAsked.delete(key)
+        failedCoverage.value = { ...failedCoverage.value, [key]: true }
+      })
       coverageAsked.set(key, asked)
     }
     return asked
@@ -176,7 +201,7 @@ export function useQueryCatalog() {
     return held.length === 1 ? held[0] : mergeStations(held as Station[][])
   }
 
-  return { catalog, providersStatus: status, ensureProviders, ensureCoverage, ensureStations, ensureForSuggestions, stationsOf, keyOf: networkKey }
+  return { catalog, providersStatus: status, providersState, reloadProviders, failedCoverage, ensureProviders, ensureCoverage, ensureStations, ensureForSuggestions, stationsOf, keyOf: networkKey }
 }
 
 /** Forgets what was read, for the tests: the lists and the coverages are kept for the visit, which a test is not */

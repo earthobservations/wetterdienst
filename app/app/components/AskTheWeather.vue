@@ -42,10 +42,6 @@ const choices = computed(() => {
   return Object.fromEntries(CHIPS.map(chip => [chip.id, readChoices(chip, route.query, now)]))
 })
 
-function toggle(id: string) {
-  void router.replace({ query: queryOfPress(route.query, CHIPS, id, question.value) }).catch(() => {})
-}
-
 /** Only what the link names of the open question's choices: the data gives the rest (the season completed most recently that has enough of it) */
 const explicit = computed(() => {
   const open = chipOf(question.value)
@@ -105,17 +101,45 @@ const shownOutage = computed(() => outage.value ?? (retrying.value ? lastFailed.
 // the place the reader asked about is not known, so nothing is answered, and no question is offered that would get no answer: the questions are named for the place before, which is not it
 const answersHeld = computed(() => !!shownOutage.value?.holdsAnswer)
 const outageNotice = useTemplateRef<HTMLElement>('outageNotice')
+// the lookup is asked again when the connection returns (GH-4866), as the Retry would
+useRetryWhenOnline(() => !!outage.value, retryLookup)
+
+// While the place of a link is looked up (GH-4981) the questions, worded for the place before, are held too, and the answer's place says that it is being worked out.
+// Only for a lookup that takes a moment: one answered at once would make them flash.
+const LOOKUP_SHOWN_AFTER_MS = 300
+const linkLooking = ref(false)
+const slowLookup = ref(false)
+let slowTimer: ReturnType<typeof setTimeout> | undefined
+watch(linkLooking, (looking) => {
+  clearTimeout(slowTimer)
+  slowLookup.value = false
+  // on the server no time passes for the reader: the page it renders holds nothing
+  if (looking && import.meta.client) {
+    slowTimer = setTimeout(() => {
+      slowLookup.value = true
+    }, LOOKUP_SHOWN_AFTER_MS)
+  }
+}, { flush: 'sync' })
+onScopeDispose(() => clearTimeout(slowTimer))
+const questionsHeld = computed(() => answersHeld.value || slowLookup.value)
+function toggle(id: string) {
+  // held questions are `aria-disabled`, not `disabled`, so that the focus stays on the one that has it: the press is refused here
+  if (questionsHeld.value)
+    return
+  void router.replace({ query: queryOfPress(route.query, CHIPS, id, question.value) }).catch(() => {})
+}
 
 // What puts a place on the page is one action at a time (GH-4618): a link, a choice in the search or the list, the page's start at the default
 // entry, "Use my location". Each takes the next ticket (`claim`) as it begins, and an answer whose ticket is no longer the latest is dropped
 // whole: it sets no place (so it takes nothing out of the browser either) and no status, and the button names the place chosen last.
 let latestPlace = 0
-/** The town of the link, or the default entry at the page's start, is being looked up: no question is asked about the place before it, which is not its */
+/** The place or town of the link, or the default entry at the page's start, is being looked up: no question is asked about the place before it, which is not its */
 const townPending = ref(false)
 /** The name of the default entry that the page starts at while its station is looked up: the button names it, not the place before */
 const startingName = ref('')
 function claim(): number {
   townPending.value = false
+  linkLooking.value = false
   startingName.value = ''
   outage.value = null
   currentTicket.value = ++latestPlace
@@ -125,9 +149,15 @@ function claim(): number {
 // A link that names a place (`?place=02564`) asks about that station: it is looked up once, by its id, and is the
 // place of the visit (it writes nothing)
 const placeFailed = ref(false)
+/** The ticket of the latest lookup of a link's place */
+let linkTicket = 0
 async function lookUpPlace(id: string) {
   const ticket = claim()
+  linkTicket = ticket
   placeFailed.value = false
+  // nothing is answered for the place before while the link's is looked up (GH-4981): it is not the one the link asks about
+  townPending.value = true
+  linkLooking.value = true
   try {
     const response = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, stations: id }, ...API_FETCH })
     if (ticket !== latestPlace)
@@ -147,12 +177,19 @@ async function lookUpPlace(id: string) {
     else
       placeFailed.value = true
   }
+  finally {
+    if (ticket === latestPlace)
+      townPending.value = linkLooking.value = false
+  }
 }
 watch(() => route.query.place, (id) => {
   if (typeof id !== 'string' || !/^\w+$/.test(id) || id === place.value.id) {
     // the link no longer names the station that could not be looked up (it names none, or the place that is shown): its notice goes, and the answers of the place come back
     if (outage.value?.kind === 'link')
       outage.value = null
+    // nor is its lookup under way waited for (the reader went back): its answer is dropped, and the answers of the place shown come back
+    if (linkTicket === latestPlace && townPending.value)
+      claim()
     return
   }
   return lookUpPlace(id)
@@ -186,11 +223,22 @@ async function resolveTown(town: PlaceInLink, ticket: number, label?: string): P
   setPlace(label && label !== town.name ? { ...found, name: label, origin: town.name } : found)
   return true
 }
+/** The ticket of the latest lookup of a link's town */
+let townTicket = 0
+/** The link no longer asks for the town that could not be looked up, or is being looked up (the reader went back): its notice goes, its answer is dropped, and the answers of the place shown come back */
+function leaveLinkTown() {
+  if (outage.value?.kind === 'town')
+    outage.value = null
+  if (townTicket === latestPlace && townPending.value)
+    claim()
+}
 async function lookUpLinkTown(named: PlaceInLink) {
   const ticket = claim()
+  townTicket = ticket
   townProblem.value = false
   townProblemName.value = named.name
   townPending.value = true
+  linkLooking.value = true
   try {
     const found = await resolveTown(named, ticket)
     if (found !== null)
@@ -206,21 +254,19 @@ async function lookUpLinkTown(named: PlaceInLink) {
   }
   finally {
     if (ticket === latestPlace)
-      townPending.value = false
+      townPending.value = linkLooking.value = false
   }
 }
 watch(() => [route.query.lat, route.query.lon, route.query.placeName, route.query.placeRegion].join('\n'), () => {
   const named = placeOfQuery(route.query)
   if (!named) {
-    if (outage.value?.kind === 'town')
-      outage.value = null
+    leaveLinkTown()
     return
   }
   const current = place.value
   // the town that is the place already is not looked up again (a renamed entry's own name is the link's)
   if (current.town && (current.origin ?? current.name) === named.name && Math.abs(current.latitude - named.latitude) < 0.00006 && Math.abs(current.longitude - named.longitude) < 0.00006) {
-    if (outage.value?.kind === 'town')
-      outage.value = null
+    leaveLinkTown()
     return
   }
   return lookUpLinkTown(named)
@@ -482,8 +528,8 @@ const stationLine = computed(() => {
         <button
           type="button"
           class="ask-chip"
-          :aria-pressed="!answersHeld && entry.id === question"
-          :disabled="answersHeld"
+          :aria-pressed="!questionsHeld && entry.id === question"
+          :aria-disabled="questionsHeld ? 'true' : undefined"
           :data-testid="`question-${entry.id}`"
           @click="toggle(entry.id)"
         >
@@ -496,8 +542,12 @@ const stationLine = computed(() => {
     <div ref="answer" class="ask-answer">
       <!-- while the stored position is checked against the browser's permission (GH-4014), nothing is asked about the station it made -->
       <!-- a town that could not be given a station is no reason to answer for the place before: nothing is said of it until the reader picks -->
-      <AnswerPanel v-if="question && !checking && !townPending && !townProblem && !answersHeld" :question="question" :choices="choices[question]!" :explicit="explicit" @update:choice="setChoice" @effective="settled = $event" />
-      <p v-else-if="!question && !answersHeld" class="ask-idle" data-testid="ask-idle">
+      <p v-if="slowLookup" role="status" class="flex items-center gap-2 text-muted" data-testid="ask-looking">
+        <UIcon name="i-ph-circle-notch" class="size-5 shrink-0 animate-spin text-primary" aria-hidden="true" />
+        {{ t('ask.working') }}
+      </p>
+      <AnswerPanel v-else-if="question && !checking && !townPending && !townProblem && !answersHeld" :question="question" :choices="choices[question]!" :explicit="explicit" @update:choice="setChoice" @effective="settled = $event" />
+      <p v-else-if="!question && !questionsHeld" class="ask-idle" data-testid="ask-idle">
         <UIcon name="i-ph-cursor-click" class="size-5 shrink-0" aria-hidden="true" />
         {{ t('ask.idle') }}
       </p>
@@ -557,12 +607,12 @@ const stationLine = computed(() => {
   color: var(--ui-text-toned);
   transition: border-color 150ms, background-color 150ms, color 150ms;
 }
-.ask-chip:hover:not(:disabled) {
+.ask-chip:hover:not([aria-disabled="true"]) {
   border-color: var(--ui-primary);
   color: var(--ui-text-highlighted);
 }
-/* while the place the reader asked about could not be looked up: nothing can be asked until it is, or another is chosen */
-.ask-chip:disabled {
+/* while the place the reader asked about is looked up, or could not be: nothing can be asked until it is, or another is chosen */
+.ask-chip[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }

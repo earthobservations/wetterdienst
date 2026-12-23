@@ -88,6 +88,8 @@ const failureText = computed(() => failure.value || (answered.value && 'error' i
 const failureNotice = useTemplateRef<HTMLElement>('failureNotice')
 const heading = useTemplateRef<HTMLElement>('heading')
 useFocusAfterRetry(() => status.value === 'error', failureNotice, heading)
+// asked again when the connection returns, as the Retry would (GH-4866)
+useRetryWhenOnline(() => status.value === 'error', () => ask())
 
 /** What the definition's requests brought back, and the answer it made of that (null where the data holds none) */
 const outcome = computed<{ loaded: unknown, result: unknown } | null>(() =>

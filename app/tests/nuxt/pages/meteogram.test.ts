@@ -644,9 +644,10 @@ describe('meteogram Page failure after a language switch', () => {
     expect(after).not.toBe(before)
   })
 
-  it('leaves a message of the browser\'s own as it is', async () => {
+  it('writes a request that nothing answered in the app\'s words, not the browser\'s, and in the language of the moment (GH-4981)', async () => {
     const { before, after } = await failedThenSwitched('de', async () => Promise.reject(new TypeError('Failed to fetch')))
-    expect(before).toBe('Failed to fetch')
-    expect(after).toBe('Failed to fetch')
+    expect(before).toBe('Request failed')
+    expect(after).toBe(messages('de').requestFailed)
+    expect(after).not.toBe('Failed to fetch')
   })
 })

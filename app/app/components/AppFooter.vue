@@ -12,7 +12,7 @@ const localePath = useAppLocalePath()
 // Deliberately not awaited, and not asked on the server (GH-4668): the version is no part of what a page says, so a page the server draws does not wait for
 // the backend for it, and does not fail with it. The browser asks once the page is its own, and the footer has nothing to show for the backend until the
 // answer lands. A page that draws nothing (framed by another origin outside the widget) has no footer, so does not ask.
-const { data: versionData, status: versionStatus } = useFetch<{ version: string }>('/api/version', { ...API_ANSWER, server: false, key: VERSION_KEY })
+const { data: versionData, status: versionStatus } = useFetch<{ version: string }>('/api/version', { ...API_FETCH, server: false, key: VERSION_KEY })
 
 const backendVersion = computed(() => {
   const version = versionData.value?.version

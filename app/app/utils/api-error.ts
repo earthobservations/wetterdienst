@@ -18,6 +18,19 @@ function describeValidationErrors(entries: ValidationErrorEntry[]): string | nul
 }
 
 /**
+ * The sentence the backend's and the app's own server's problems end with where the failure is theirs (`The cause is in the server log.`): it is
+ * for the operator, who has the log, and tells a visitor of a page only that there is something they cannot read (GH-4866). The answer itself keeps it.
+ */
+const FOR_THE_OPERATOR = /\s*The cause is in the server log\.?\s*$/
+
+/** What a visitor reads of a problem's `detail`: without the sentence that sends the operator to the log */
+function forReaders(detail: string): string {
+  // a detail that is nothing else is left as it is
+  const told = detail.replace(FOR_THE_OPERATOR, '')
+  return told.trim() ? told : detail
+}
+
+/**
  * Describe an error response body of the REST API as one line of text.
  *
  * The backend answers every error with an RFC 9457 problem (`application/problem+json`):
@@ -42,7 +55,7 @@ export function describeApiError(body: unknown): string | null {
   }
   const detail = problem?.detail
   if (typeof detail === 'string')
-    return detail
+    return forReaders(detail)
   if (!Array.isArray(detail))
     return null
   return describeValidationErrors(detail as ValidationErrorEntry[])

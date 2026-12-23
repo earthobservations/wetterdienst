@@ -25,7 +25,7 @@ const hold = useModalDialogHold(open)
 
 const { data: providerList } = useProviders()
 // the footer's own request, by its key: one request for the page, which the dialog finds answered
-const { data: versionData } = useFetch<{ version: string }>('/api/version', { ...API_ANSWER, server: false, key: VERSION_KEY })
+const { data: versionData } = useFetch<{ version: string }>('/api/version', { ...API_FETCH, server: false, key: VERSION_KEY })
 const version = computed(() => versionData.value?.version ?? null)
 
 // ---- the four ways ----------------------------------------------------------------------------------------------------------------------------------------
