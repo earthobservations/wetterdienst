@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { copiedText, stubClipboard } from './clipboard'
 import { gotoWaitsForHydration } from './hydration'
 
 // The look of the documentation (GH-5029), where only the drawn page can tell: the colours of code against what they lie on,
@@ -81,7 +82,7 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: false })
 
   test('never scrolls the page sideways', async ({ page }) => {
-    for (const path of ['/docs', '/docs/usage/quickstart', '/docs/usage/restapi', '/docs/data/provider/dwd/observation', '/docs/data/parameters', '/docs/changelog', '/docs/web-app', '/docs/web-app/explorer', '/docs/web-app/embedding']) {
+    for (const path of ['/docs', '/docs/usage/quickstart', '/docs/usage/restapi', '/docs/data/provider/dwd/observation', '/docs/data/parameters', '/docs/changelog', '/docs/web-app', '/docs/web-app/explorer', '/docs/web-app/embedding', '/docs/data/provider/wsv']) {
       await page.goto(path)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBeLessThanOrEqual(0)
     }
@@ -101,12 +102,26 @@ test.describe('the menu of a page', () => {
     await expect(button).toBeFocused()
   })
 
-  test('copies the page as Markdown', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  test('lies above the page, which stays in reach of assistive technology', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/docs/data/provider/dwd/observation')
+    await page.getByRole('button', { name: 'Copy page' }).click()
+    for (const item of await page.getByRole('menuitem').all()) {
+      // nothing of the page is drawn over an item: the point in its middle is the item's
+      expect(await item.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+      })).toBe(true)
+    }
+    expect(await page.getByRole('heading', { level: 1 }).evaluate(element => element.closest('[aria-hidden="true"]'))).toBeNull()
+  })
+
+  test('copies the page as Markdown', async ({ page }) => {
+    await stubClipboard(page)
     await page.goto('/docs/usage/quickstart')
     await page.getByRole('button', { name: 'Copy page' }).click()
     await page.getByRole('menuitem', { name: 'Copy as Markdown' }).click()
     await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('# Quickstart')
+    expect(await copiedText(page)).toContain('# Quickstart')
   })
 })

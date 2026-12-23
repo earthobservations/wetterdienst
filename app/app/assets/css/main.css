@@ -1447,6 +1447,11 @@ html[data-docs]:not(.dark) {
   line-height: 1.1;
   font-weight: 600;
   letter-spacing: -0.015em;
+  /* a compound that is longer than a phone is wide */
+  overflow-wrap: anywhere;
+}
+.docs-head [data-slot="title"] {
+  min-width: 0;
 }
 .docs-prose {
   line-height: 1.65;
@@ -1540,8 +1545,8 @@ html[data-docs]:not(.dark) {
 }
 
 /* tables: hairlines between the rows, no box */
-.docs-prose :where(table) {
-  font-size: 0.9375rem;
+.docs-prose :where(table),
+.docs-prose div:has(> table) {
   border-radius: 0;
 }
 .docs-prose :where(thead) {
@@ -1552,6 +1557,7 @@ html[data-docs]:not(.dark) {
   border-width: 0 0 1px;
   border-radius: 0;
   border-color: var(--ui-border);
+  font-size: 0.9375rem;
 }
 .docs-prose :where(th:last-child, td:last-child) {
   padding-inline-end: 0;

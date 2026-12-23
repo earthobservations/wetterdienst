@@ -205,8 +205,9 @@ const pageActions = computed(() => [
             :to="localePath(explorerUrl)"
             data-testid="docs-open-explorer"
           />
-          <!-- not portalled: the menu is in the page, and so in its language (`lang="en"`, above) -->
-          <UDropdownMenu :items="pageActions" :portal="false" :content="{ align: 'end' }">
+          <!-- not portalled: the menu is in the page, and so in its language (`lang="en"`, above), and above what follows it there. Not modal, or
+               the page around it, its own button among it, would be hidden from assistive technology and could not be scrolled -->
+          <UDropdownMenu :items="pageActions" :portal="false" :modal="false" :content="{ align: 'end' }" :ui="{ content: 'z-20' }">
             <UButton
               color="neutral"
               variant="outline"
