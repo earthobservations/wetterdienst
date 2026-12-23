@@ -28,34 +28,37 @@ Types of changes:
   element without real holes. A station that lacks the same hours every day is now complete; in a
   file of a single MOSMIX-L station a value missing between others now counts and can skip it
   (GH-5023)
+- **Breaking**: `end_timestamp` in the historical station list of `dwd/observation` 1 minute
+  precipitation is no longer null for a station that still reports, but the date of DWD's station
+  description. Do not read a null there as "still reporting"; compare the date with today (GH-5019)
 - The stations of `dwd/observation` 1 and 5 minute precipitation are read from DWD's station
   descriptions. For 1 minute that replaces one archive per station, so the first lookup of the
-  historical stations takes a few seconds less. Their `end_timestamp` in the 1 minute historical list
-  is no longer null: a station that still reports has the date of the description. Some positions,
-  elevations and names differ slightly, and station 15851, which no 1 minute description lists, is no
-  longer offered. The 5 minute historical list has other start and end dates, mostly earlier starts.
-  Both historical lookups now read the `recent` list too, so a server error there fails them. A 1
-  minute window that ends in the first hour of a record that began before 2000 can find nothing
-  (GH-5019)
+  historical stations takes a few seconds less. Some positions, elevations and names differ slightly,
+  and station 15851, which no 1 minute description lists, is no longer offered. The 5 minute
+  historical list has other start and end dates, mostly earlier starts. Both historical lookups now
+  read the `recent` list too, so a server error there fails them. A 1 minute window that ends in the
+  first hour of a record that began before 2000 can find nothing (GH-5019)
 - Large requests, above all of one dataset over many years or stations, are up to a third faster: the
   values are no longer read a second time to count unreadable ones for a debug line nobody sees, and
   the sort and the parameter names take a shorter way where a request names one dataset (GH-5019)
 - A cached listing of a directory with subdirectories, as `dwd/observation` has for 1 and 5 minute
   historical data, is read about twice as fast, so those requests answer sooner (GH-5019)
-- `dwd/mosmix` requests by `rank` take a fraction of the time and memory (the nearest station of
-  MOSMIX-S: 7 s and 2.1 GB before, 2 s and 0.3 GB now), and `dwd/dmo` requests keep less memory;
-  the values are the same. Where a ranked walk over a file of all stations goes past the first 100
+- `dwd/mosmix` requests by `rank` of MOSMIX-S and of the all-stations file of MOSMIX-L take a
+  fraction of the time and memory (the nearest station of MOSMIX-S: 7 s and 2.1 GB before, 2 s and
+  0.3 GB now), and `dwd/dmo` requests with `station_group="all_stations"` keep less memory; the
+  values are the same. Where a ranked walk over a file of all stations goes past the first 100
   stations (or four times the `rank`, if that is more), the file is parsed a second time, without a
   second download (GH-5020, GH-5022)
 - `dwd/mosmix` and `dwd/dmo` look up the run of a file that holds every station once per request and
   not at each station, so a run that DWD publishes while the stations are read is no longer mixed
-  into the answer. A `dwd/dmo` request for many stations is faster for it (the 200 nearest of `icon`:
-  10 s before, 3 s now), and one for `icon` and `icon_eu` together, which parsed a file at each
-  station, no longer does (5 stations: 7 s before, 2 s now) (GH-5020, GH-5022)
+  into the answer. A `dwd/dmo` request with `station_group="all_stations"` for many stations is
+  faster for it (the 200 nearest of `icon`: 10 s before, 3 s now), and one for `icon` and `icon_eu`
+  together, which parsed a file at each station, no longer does (5 stations: 7 s before, 2 s now)
+  (GH-5020, GH-5022)
 
 ### Fixed
 
-- The REST API's row limit and rows budget count a forecast request without a `timestamp` (MOSMIX,
+- **Breaking**: The REST API's row limit and rows budget count a forecast request without a `timestamp` (MOSMIX,
   DMO, SWSMOS, UV index, pollen), which 0.207.0 left uncounted (estimated at 0 rows). It is now the
   steps of one run, up to its horizon, for each parameter and station, so a request such as 100
   stations of MOSMIX-L with all parameters as JSON (over 2 million rows) is a 400 `limit-exceeded`:
