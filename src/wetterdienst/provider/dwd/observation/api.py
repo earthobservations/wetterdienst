@@ -249,7 +249,13 @@ class DwdObservationValues(TimeseriesValues):
         stations = cast("DwdObservationRequest", self._sr.request)
         settings = cast("Settings", stations.settings)
         periods_and_date_ranges = self._periods_and_date_ranges(station_id, dataset, settings)
+        interval = stations._interval  # noqa: SLF001
+        window = (interval.lower, interval.upper) if interval else None
+        # only the years the window needs are read of the files, which the checks of the core judge as they judge the
+        # whole record (GH-5021); where they would not, the files are read again, whole
+        cut = window_cut(dataset, window)
         downloads: list[tuple[int, Period, list[File]]] = []
+        parsed: list[pl.LazyFrame] = []
         # when DWD wrote the archives each period read (the `Last-Modified` of their download), by the rank of the
         # period: noted below for the periods whose rows are in the answer (GH-2567)
         written: dict[int, list[dt.datetime | None]] = {}
@@ -281,12 +287,10 @@ class DwdObservationValues(TimeseriesValues):
                 continue
             written[rank] = [file.last_modified for file in filenames_and_files]
             downloads.append((rank, period, filenames_and_files))
-        interval = stations._interval  # noqa: SLF001
-        window = (interval.lower, interval.upper) if interval else None
-        # only the years the window needs are read of the files, which the checks of the core judge as they judge the
-        # whole record (GH-5021); where they would not, the files are read again, whole
-        cut = window_cut(dataset, window)
-        result = self._merge_periods(downloads, dataset, window, cut)
+            # parsed before the next period is downloaded: a file the parser cannot read is then the only one taken
+            # from the cache, and its copy is dropped (GH-4957)
+            parsed.append(self._parse_period(downloads[-1], dataset, window, cut))
+        result = self._merge_periods(parsed)
         if result is None:
             return pl.DataFrame()
         df = self._tidy_up_read(result, dataset, read)
@@ -299,7 +303,8 @@ class DwdObservationValues(TimeseriesValues):
             log.info(
                 f"The rows read for the window do not tell the checks of {dataset.name}/{station_id}: reading all."
             )
-            result = cast("pl.DataFrame", self._merge_periods(downloads, dataset, window, None))
+            whole = [self._parse_period(download, dataset, window, None) for download in downloads]
+            result = cast("pl.DataFrame", self._merge_periods(whole))
             df = self._tidy_up_read(result, dataset, read)
         # after the periods have settled the stamps they share: the archive of a period whose rows were all dropped for
         # another's, or lie outside the window, is not what the answer was read from
@@ -355,22 +360,23 @@ class DwdObservationValues(TimeseriesValues):
         )
 
     @staticmethod
-    def _merge_periods(
-        downloads: list[tuple[int, Period, list[File]]],
+    def _parse_period(
+        download: tuple[int, Period, list[File]],
         dataset: DatasetModel,
         window: tuple[dt.datetime, dt.datetime] | None,
         cut: WindowCut | None,
-    ) -> pl.DataFrame | None:
-        """Parse the files of the periods and make one wide frame of them, None where there are none.
+    ) -> pl.LazyFrame:
+        """Parse the files of a period, each row with the rank of the period in `_PERIOD_RANK`."""
+        rank, period, files = download
+        frame = parse_climate_observations_data(files, dataset, period, window, cut)
+        return frame.with_columns(pl.lit(rank, dtype=pl.UInt8).alias(_PERIOD_RANK))
 
-        The stamps two periods share are settled, and each row has the rank of its period in `_PERIOD_RANK`.
+    @staticmethod
+    def _merge_periods(parameter_data: list[pl.LazyFrame]) -> pl.DataFrame | None:
+        """Make one wide frame of the frames of the periods, None where there are none.
+
+        The stamps two periods share are settled.
         """
-        parameter_data = [
-            parse_climate_observations_data(files, dataset, period, window, cut).with_columns(
-                pl.lit(rank, dtype=pl.UInt8).alias(_PERIOD_RANK)
-            )
-            for rank, period, files in downloads
-        ]
         try:
             parameter_df = pl.concat(parameter_data, how="align")
         except ValueError:

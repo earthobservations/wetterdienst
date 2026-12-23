@@ -236,6 +236,43 @@ def test_window_cut_judges_the_stamps_the_core_judges(
     assert "reading all" in caplog.text
 
 
+def test_window_cut_parses_a_period_before_the_next_is_downloaded(
+    monkeypatch: pytest.MonkeyPatch, default_settings: Settings
+) -> None:
+    """A file that cannot be parsed is the last one taken from the cache, whose copy is then dropped (GH-4957)."""
+    content = _file(["P", "P0"], _pressures(_stamp(2019, 1, 1), 100, lambda i: 1000.0 + i % 7), "%Y%m%d%H")
+    _serve(monkeypatch, content)
+    events = []
+    parse = dwd_observation_api.parse_climate_observations_data
+    monkeypatch.setattr(
+        dwd_observation_api,
+        "create_file_list_for_climate_observations",
+        lambda *_, **__: pl.Series(["file.zip"]),
+    )
+    monkeypatch.setattr(
+        dwd_observation_api,
+        "download_climate_observations_data",
+        lambda _files, _settings, _dataset, period: (
+            events.append(("download", period))
+            or [ProductFile(url="https://example.invalid/file.zip", content=BytesIO(content.encode()), status=200)]
+        ),
+    )
+    monkeypatch.setattr(
+        dwd_observation_api,
+        "parse_climate_observations_data",
+        lambda files, dataset, period, *args: events.append(("parse", period)) or parse(files, dataset, period, *args),
+    )
+    request = DwdObservationRequest(
+        parameters=[("hourly", "pressure")],
+        periods={Period.HISTORICAL, Period.RECENT},
+        start=_stamp(2019, 1, 2),
+        end=_stamp(2019, 1, 3),
+        settings=default_settings,
+    )
+    stations_result(request, "hourly", "pressure", "00183").values().all()
+    assert events == [(kind, period) for period in (Period.HISTORICAL, Period.RECENT) for kind in ("download", "parse")]
+
+
 def _series(rng: random.Random, first: dt.datetime, last: dt.datetime, step: dt.timedelta) -> list[tuple]:
     """Make the stamps and values of a series with gaps, stopped stretches, jumps and coarse and fine years."""
     stamp, value, rows = first, 1000.0, []
