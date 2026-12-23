@@ -16,6 +16,14 @@ Types of changes:
 
 ## [Unreleased]
 
+### Changed
+
+- A request of `dwd/observation` for a window reads of each station file only the calendar years that
+  the window and the checks need, and not the whole record. It takes less time and memory (a week of
+  hourly data of 1990 about 0.1 s instead of 0.8 s), and its values, flags and warnings are the same.
+  Where the years read could not tell a check, the whole file is read as before. A file row of a year
+  that is not read is not looked at, so a broken one there no longer fails the request (GH-5021)
+
 ### Fixed
 
 - The REST API's row limit and rows budget count a forecast request without a `timestamp` (MOSMIX,
