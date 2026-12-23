@@ -115,6 +115,15 @@ _LATEST_FILE = re.compile(r"LATEST.*" + _FORECAST_FILE, re.IGNORECASE)
 _ALIAS_FILE = re.compile(r"(?:LATEST|aktuell).*" + _FORECAST_FILE, re.IGNORECASE)
 
 
+# the share of the steps at an hour of the day a station has to have a value at, as a part of what it has at its fullest
+# hour, for the hour to be one it gives an element at (`DwdMosmixValues._given_timestamps`)
+_RHYTHM_HOUR_SHARE = 0.5
+# MOSMIX-SNOW gives its snow elements every third hour, and every hour at a station while snow falls there; these it
+# gives every hour
+_SNOW_SPACING_HOURS = 3
+_SNOW_HOURLY_ELEMENTS = frozenset({"dd", "ff", "fx1", "rr1c", "td", "ttt"})
+
+
 def _run_stamp_of(url: str) -> str | None:
     """Read the run a single URL is named for, or None -- `_run_stamp`'s rule, one name at a time."""
     match = re.search(rf"(?i)_(\d{{10}})(?:_[^.]*)?{_FORECAST_FILE}", url.rsplit("/", 1)[-1])
@@ -191,7 +200,8 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
             keep_parsed=len(datasets),
             hold_first=held_at_first(rank) if holds_every_station else None,
         )
-        # the file each dataset was read from for the station in hand (`_collect_station_data` starts it afresh)
+        # the station in hand and the files read for it, by dataset (`_collect_station_data` starts them afresh)
+        self._station_id: str | None = None
         self._file_urls: dict[str, str] = {}
 
     def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
@@ -215,6 +225,7 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         A dataset that is not available for this station is never read, and would keep the file of the station before
         it for `_given_timestamps`.
         """
+        self._station_id = station_id
         self._file_urls.clear()
         return super()._collect_station_data(station_id, available_datasets)
 
@@ -236,22 +247,60 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         return [p.name_original for p in cast("Iterable[ParameterModel]", self._sr.parameters) if p.dataset == dataset]
 
     def _given_timestamps(self, parameter: ParameterModel) -> pl.Series | None:
-        """Name the steps at which some station of the file the station was read from has a value of the element.
+        """Name the steps at which the station in hand is to give an element: those it has, and its real holes.
 
-        MOSMIX gives some elements at some steps only (`TX` and `TN` every 12th, `TM` every 24th, MOSMIX-SNOW's `SnCv`
-        every 3rd; `Sa3` every 3rd step early on and hourly after that, differing by element and station), and writes
-        `-` for such a step as for a value that is missing. A step at which no station of the file has a value is one
-        the product does not give: the cadence is read from the file, and `skip_empty` measures a station against it
-        (GH-4093). The file of a single station has that station only, so every step it has a value at counts.
+        MOSMIX gives some elements at some steps only, and at which differs by element and station: `TX` every 12th hour
+        at one station, every 24th at another, `Rd02` at 06 and 07 UTC at many, `Sah` every 3rd hour and hourly while
+        snow falls, and writes `-` for such a step as for a value that is missing. So that `skip_empty` measures a
+        station against its own rhythm (GH-5023), a step without a value is a hole only if it is at one of the
+        station's hours of the day: one at which it has a value at least half as often (of the steps of the run) as at
+        the hour it has the most values at. MOSMIX-SNOW's 48 hours say nothing of a day's rhythm, and its snow elements
+        go between every third hour and every hour within a run: of them it is a hole if it is at an hour divisible by
+        three, of the others (`_SNOW_HOURLY_ELEMENTS`) wherever it is.
+
+        The steps are those at which some station of the file has a value (GH-4093), so that the run's horizon is no
+        hole. An element the station never gives has no value at any of them, and is so not covered at all. The file
+        of a single station has no other to say which steps there are: they are the run's, at each hour of the day
+        from the first to the last the station has a value at, so that an hour that is dark at the end of the run and
+        not at its start (`RRad1`) is no hole, and how often an hour is given is taken over those steps.
         """
         url = self._file_urls.get(parameter.dataset.name)
-        if url is None:
+        if url is None or self._station_id is None:
             return None
-        steps = self.kml.given_timesteps(url, parameter.name_original)
-        if steps is None:
+        given = self.kml.given_timesteps(url, parameter.name_original)
+        if given is None:
             return None
-        return pl.Series("timestamp", steps, dtype=pl.String).str.to_datetime(
-            format="%Y-%m-%dT%H:%M:%S%.fZ", time_zone="UTC"
+        run_steps, own = self.kml.station_timesteps(url, self._station_id, parameter.name_original)
+        single = bool(given) and self._reads_single_station_files(parameter.dataset)
+        steps = pl.DataFrame({"timestamp": run_steps if single else given}, schema={"timestamp": pl.String}).select(
+            pl.col("timestamp").str.to_datetime(format="%Y-%m-%dT%H:%M:%S%.fZ", time_zone="UTC"),
+            pl.col("timestamp").is_in(own).alias("own"),
+        )
+        hour = pl.col("timestamp").dt.hour()
+        if single:
+            at_value = pl.when("own").then("timestamp")
+            steps = steps.filter(pl.col("timestamp").is_between(at_value.min().over(hour), at_value.max().over(hour)))
+        # most elements of a station lack no step, and one it never gives is to give them all, on the hour or not
+        has_values = steps.get_column("own")
+        if has_values.all() or not has_values.any():
+            return steps.get_column("timestamp")
+        if parameter.dataset.name == DwdMosmixMetadata.hourly.snow.name:
+            if parameter.name_original.lower() in _SNOW_HOURLY_ELEMENTS:
+                return steps.get_column("timestamp")
+            in_rhythm = hour % _SNOW_SPACING_HOURS == 0
+        else:
+            count = pl.col("own").sum().over(hour)
+            share = pl.col("own").mean().over(hour)
+            in_rhythm = share >= share.filter(count == count.max()).max() * _RHYTHM_HOUR_SHARE
+        return steps.filter(pl.col("own") | in_rhythm).get_column("timestamp")
+
+    def _reads_single_station_files(self, dataset: DatasetModel) -> bool:
+        """Tell whether a dataset is read from a file for each station, as MOSMIX-L is by default."""
+        from typing import cast  # noqa: PLC0415
+
+        station_group = cast("DwdMosmixRequest", self._sr.request).station_group
+        return dataset.name == DwdMosmixMetadata.hourly.large.name and station_group != (
+            DwdMosmixStationGroup.ALL_STATIONS
         )
 
     @property

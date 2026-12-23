@@ -472,6 +472,20 @@ class KMLReader:
             return None
         return run.given.get(element.lower(), [])
 
+    def station_timesteps(self, url: str, station_id: str, element: str) -> tuple[list[str], list[str]]:
+        """Give the steps of a held file, and those of them at which a station of it has a value of the element.
+
+        The station has none where the file does not give it the element. Both lists are empty where the file is not
+        held.
+        """
+        run = self._parsed.get(url)
+        if run is None:
+            return [], []
+        values = run.data.get(station_id, {}).get(element.lower(), "").split()
+        return run.timesteps, [
+            step for step, value in zip(run.timesteps, values, strict=False) if value != MISSING_VALUE
+        ]
+
     def _read_again_for(self, station_id: str) -> None:
         """Parse the current file again where it was not read for a station of `station_ids` (`hold_first`)."""
         url = self._url

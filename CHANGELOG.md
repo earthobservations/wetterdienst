@@ -18,6 +18,13 @@ Types of changes:
 
 ### Changed
 
+- `skip_empty` measures a `dwd/mosmix` station against its own rhythm: a step without a value counts
+  against it only at an hour of the day the station gives the element at (of the snow elements of
+  MOSMIX-SNOW, at an hour divisible by three). A request for a whole dataset, which skipped every
+  station of MOSMIX-S and of the all-stations file of MOSMIX-L and nearly every one of MOSMIX-SNOW,
+  now answers with the stations that have every element without real holes. A station that lacks the
+  same hours every day is now complete; in a file of a single MOSMIX-L station a value missing
+  between others now counts and can skip it (GH-5023)
 - `dwd/dmo` looks up the run of a file that holds every station (`station_group="all_stations"`)
   once per request and not at each station, so a run that DWD publishes while the stations are read
   is no longer mixed into the answer, and a request for many stations is faster (the 200 nearest of

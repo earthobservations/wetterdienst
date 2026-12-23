@@ -153,21 +153,20 @@ def test_the_threshold_still_judges_what_the_file_gives(
     assert len(_snow("Z914", Options(skip_empty=True, skip_threshold=0.5))) == 1
 
 
-def test_the_steps_are_those_of_every_station_of_the_file_and_not_of_the_ones_asked_for(
+def test_a_step_another_station_gives_outside_the_rhythm_of_one_is_no_hole_in_it(
     monkeypatch: pytest.MonkeyPatch,
     run_of_the_14th: list[str],  # noqa: ARG001
 ) -> None:
-    """A step that only another station of the file has a value at counts for `Z914` too: 16 of 17 steps are 0.94."""
+    """A step that only `Z901` gives, at an hour `Z914` has no value at, does not count against `Z914` (GH-5023)."""
     tokens = _tokens("Z901", "SnCv")
     assert tokens[0] == "-"
     extra = " ".join(["0.14", *tokens[1:]])
     run = _run_edited({("Z901", "SnCv"): extra})
     monkeypatch.setattr(api.KMLReader, "download", lambda _self, _url: BytesIO(run))
 
-    assert _snow("Z914") == []
-    # the station that has it is complete, and `Z914` under a threshold that lets one step in seventeen go
+    assert len(_snow("Z914")) == 1
     assert len(_snow("Z901")) == 1
-    assert len(_snow("Z914", Options(skip_empty=True, skip_threshold=0.9))) == 1
+    assert len(_snow("Z914", Options(skip_empty=True, skip_threshold=1.0))) == 1
 
 
 def test_an_element_no_station_has_a_value_of_is_a_station_without_it(
