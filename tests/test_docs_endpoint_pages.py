@@ -10,6 +10,9 @@ A page lists its parameters between `<!-- parameters -->` and `<!-- /parameters 
 
 The name, the type with its allowed values and bounds, and the default are what the document says. A parameter that is
 added, removed or retyped fails here until the page follows. The sentences are written by hand.
+
+A parameter that the page of `values` has as well is described in the same words, unless `OWN_WORDS` says that the
+endpoint treats it differently.
 """
 
 import datetime as dt
@@ -23,6 +26,7 @@ from urllib.parse import parse_qsl, urlsplit
 import pytest
 from pydantic import BaseModel
 
+from wetterdienst.api import Wetterdienst
 from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.metadata.period import Period
 from wetterdienst.model.metadata import parse_parameters
@@ -30,16 +34,41 @@ from wetterdienst.model.row_selection import ParameterNames, parse_row_selection
 from wetterdienst.model.unit import UnitConverter
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.settings import Settings
-from wetterdienst.ui.core import ValuesRequest, timestamp_parts
+from wetterdienst.ui.core import (
+    HistoryRequest,
+    StationIdsRequest,
+    StationsRequest,
+    ValuesRequest,
+    timestamp_parts,
+)
 from wetterdienst.ui.problems import PROBLEMS, ProblemKind
 from wetterdienst.util.datetime import parse_date_window
 
 ROOT = Path(__file__).parent.parent
 SNAPSHOT = ROOT / "tests" / "ui" / "openapi.snapshot.json"
 
+_DOCS = ROOT / "docs" / "usage" / "restapi"
+
 #: the page of each endpoint that has one, with the model its requests are read by
 PAGES: dict[str, tuple[Path, type[BaseModel]]] = {
-    "/api/v1/values": (ROOT / "docs" / "usage" / "restapi" / "values.md", ValuesRequest),
+    "/api/v1/values": (_DOCS / "values.md", ValuesRequest),
+    "/api/v1/stations": (_DOCS / "stations.md", StationsRequest),
+    "/api/v1/history": (_DOCS / "history.md", HistoryRequest),
+    "/api/v1/station-ids": (_DOCS / "station-ids.md", StationIdsRequest),
+}
+
+#: the parameters of `values` that an endpoint treats differently, so that its page has words of its own for them
+OWN_WORDS: dict[str, set[str]] = {
+    "/api/v1/stations": {
+        "name",
+        "rank",
+        "all",
+        "timestamp",
+        "station_window_end_buffer",
+        "with_metadata",
+    },
+    "/api/v1/history": {"format", "with_stations", "with_metadata", "pretty"},
+    "/api/v1/station-ids": {"wmo_id", "wigos_id", "icao_id", "provider", "network", "format", "pretty"},
 }
 
 _LIST = re.compile(r"^<!-- parameters -->\n(.*?)^<!-- /parameters -->$", re.MULTILINE | re.DOTALL)
@@ -49,7 +78,8 @@ _EXAMPLE = re.compile(r"Example: `([^`]+)`")
 
 #: the keys of a parameter's schema that the type and the default of an entry say, or need not
 _WORDED = {"type", "enum", "items", "minimum", "exclusiveMinimum", "maximum", "default", "title", "description"}
-_WORDED |= {"additionalProperties"}
+#: `uniqueItems` needs no words: a value given twice is read once
+_WORDED |= {"additionalProperties", "uniqueItems"}
 
 
 def _number(value: float) -> str:
@@ -64,7 +94,10 @@ def _type(schema: dict) -> str:
     # a constraint there are no words for must not go missing from a page without a word
     unknown = set(schema) - _WORDED
     assert not unknown, f"no words for {sorted(unknown)} of {schema}"
-    assert set(schema.get("items", {})) <= {"type"}, f"no words for the items of {schema}"
+    items = schema.get("items", {})
+    assert set(items) <= {"type", "enum"}, f"no words for the items of {schema}"
+    if "enum" in items:
+        return "list of " + ", ".join(f"`{value}`" for value in items["enum"])
     if "enum" in schema:
         return "one of " + ", ".join(f"`{value}`" for value in schema["enum"])
     name = {
@@ -140,7 +173,10 @@ _BOX = {"left": "13", "bottom": "50", "right": "15", "top": "51"}
 _SELECTING = ("stations", "name", "wmo_id", "wigos_id", "icao_id", "region", "all")
 
 
-def _request_for(name: str, value: str) -> dict[str, str]:
+def _request_for(route: str, name: str, value: str) -> dict[str, str]:
+    if route == "/api/v1/station-ids":
+        ids = {} if name in ("wmo_id", "wigos_id", "icao_id") else {"wmo_id": "10381"}
+        return ids | {name: value}
     base = {"provider": "dwd", "network": "observation", "parameters": "daily/kl"}
     if name in _SELECTING:
         selection = {}
@@ -163,7 +199,10 @@ def _check_content(name: str, value: str) -> None:
     """Check what the request model takes as text and reads later: names of parameters, units, columns and times."""
     metadata = DwdObservationRequest.metadata
     daily = parse_parameters(["daily/climate_summary"], metadata)
-    if name == "parameters":
+    if name in ("provider", "network"):
+        given = {"provider": "dwd", "network": "observation"} | {name: value}
+        assert Wetterdienst.resolve(given["provider"], given["network"])
+    elif name == "parameters":
         assert parse_parameters(value.split(","), metadata)
     elif name == "periods":
         assert [Period(period) for period in value.split(",")]
@@ -204,17 +243,47 @@ def test_the_errors_of_the_page_are_kinds_with_that_status(route: str) -> None:
         assert found <= given or "…" in kinds, (kinds, given, found)
 
 
-def test_the_limits_of_the_page_are_the_defaults() -> None:
-    """Test that the limits the page states for the hosted server are those a server has unless told otherwise."""
+def _stated_limits(text: str) -> dict[str, list[str]]:
+    """Give the numbers a page states as limits of the hosted server, by the setting each is the default of."""
+    patterns = {
+        "restapi_max_stations": r"up to ([\d,]+) stations",
+        "restapi_max_rows": r"up to ([\d,]+) rows",
+        "restapi_max_stream_rows": r"([\d,]+) as a stream",
+        "restapi_timeout": r"has ([\d,]+) seconds",
+    }
+    return {setting: re.findall(pattern, text) for setting, pattern in patterns.items()}
+
+
+@pytest.mark.parametrize("route", PAGES)
+def test_the_limits_of_the_page_are_the_defaults(route: str) -> None:
+    """Test that the limits a page states for the hosted server are those a server has unless told otherwise."""
     settings = Settings()
-    text = " ".join(PAGES["/api/v1/values"][0].read_text(encoding="utf8").split())
-    for stated in (
-        f"up to {settings.restapi_max_stations} stations",
-        f"up to {settings.restapi_max_rows:,} rows as one body",
-        f"{settings.restapi_max_stream_rows:,} as a stream",
-        f"has {settings.restapi_timeout:g} seconds",
-    ):
-        assert stated in text, stated
+    stated = _stated_limits(" ".join(PAGES[route][0].read_text(encoding="utf8").split()))
+    for setting, numbers in stated.items():
+        for number in numbers:
+            assert float(number.replace(",", "")) == getattr(settings, setting), f"{setting}: the page says {number}"
+    expected = {
+        "/api/v1/values": set(stated),
+        "/api/v1/stations": {"restapi_max_rows", "restapi_max_stream_rows", "restapi_timeout"},
+        "/api/v1/history": {"restapi_max_stations", "restapi_timeout"},
+        "/api/v1/station-ids": set(),
+    }[route]
+    # a sentence reworded so that its number is no longer read would leave the number held by nothing
+    assert {setting for setting, numbers in stated.items() if numbers} == expected
+
+
+def _sentences(page: Path) -> dict[str, str]:
+    """Give what a page says of each parameter, without its example."""
+    return {name: " ".join(text.split("Example:")[0].split()) for name, _, _, text in _entries(page)}
+
+
+@pytest.mark.parametrize("route", [route for route in PAGES if route != "/api/v1/values"])
+def test_a_shared_parameter_has_the_words_of_values(route: str) -> None:
+    """Test that a parameter `values` has as well is described as there, or is listed as one with its own words."""
+    reference = _sentences(PAGES["/api/v1/values"][0])
+    own = _sentences(PAGES[route][0])
+    differing = {name for name in set(own) & set(reference) if own[name] != reference[name]}
+    assert differing == OWN_WORDS.get(route, set())
 
 
 @pytest.mark.parametrize("route", PAGES)
@@ -226,7 +295,7 @@ def test_each_example_of_a_parameter_is_accepted(route: str) -> None:
         assert example, f"{name} has no example"
         given, _, value = example[1].partition("=")
         assert given == name, f"the example of {name} is one of {given}"
-        model.model_validate(_request_for(name, value))
+        model.model_validate(_request_for(route, name, value))
         _check_content(name, value)
 
 

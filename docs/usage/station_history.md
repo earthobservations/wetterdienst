@@ -108,6 +108,7 @@ As on the command line, each history gives its station's `station_id` and the `r
 
 The answer is JSON with the `metadata` block of the [REST API](restapi.md#response-metadata) and a list `histories`
 with one entry for each station and dataset.
+[Read a station's history](restapi/history.md) has every parameter of the route.
 
 ## Notes
 

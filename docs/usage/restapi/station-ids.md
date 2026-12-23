@@ -1,0 +1,160 @@
+# Look up station ids
+
+Find the stations of every provider that carry a WMO number, a WIGOS identifier or an ICAO code.
+
+`GET /api/v1/station-ids`, and `/api/station-ids` is [the same route](../restapi.md#versioning).
+
+Which networks publish these ids, and how the ids relate: [Find a station by id](../station_ids.md).
+
+## Example
+
+Where is the station with WMO number `10381`, Berlin-Dahlem?
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/station-ids" \
+  -d "wmo_id=10381" \
+  -d "format=csv"
+```
+
+The answer, at the time of writing:
+
+```text
+provider,network,resolution,dataset,station_id,name,latitude,longitude,elevation,wmo_id,wigos_id,icao_id,matched_by,match
+dwd,derived,daily,soil,00403,Berlin-Dahlem (FU),52.45,13.3,51.0,10381,,,wmo_id,direct
+dwd,dmo,hourly,icon,10381,BERLIN-DAHLEM,52.47,13.3,58.0,10381,,,wmo_id,direct
+dwd,mosmix,hourly,small,10381,BERLIN-DAHLEM,52.47,13.3,58.0,10381,,,wmo_id,direct
+dwd,observation,daily,climate_summary,00403,Berlin-Dahlem (FU),52.4537,13.3017,51.0,10381,,,wmo_id,direct
+dwd,poi,hourly,data,10381,BERLIN-DAHLEM,52.47,13.3,58.0,10381,,,wmo_id,direct
+noaa,ghcn,daily,data,GM000003319,BERLIN-DAHLEM,52.4639,13.3017,51.0,10381,,,wmo_id,direct
+```
+
+The same question in Python. The library needs no server:
+
+```python
+from wetterdienst.core.station_search import find_stations_by_id
+
+result = find_stations_by_id(wmo_id="10381")
+print(result.df)
+```
+
+On the [command line](../cli.md):
+
+```bash
+wetterdienst station-ids --wmo-id=10381
+```
+
+As a call of the [MCP](../mcp.md) tool `station_ids`, which answers [compact text](../compact.md#station-ids) unless
+told otherwise:
+
+```json
+{
+  "wmo_id": "10381"
+}
+```
+
+## Parameters
+
+A request needs at least one of `wmo_id`, `wigos_id` and `icao_id`. Separate the entries of a list with commas.
+
+### The ids to find
+
+<!-- parameters -->
+
+- **`wmo_id`** · list · optional
+
+  WMO numbers of five digits; `1001` is read as `01001`. Example: `wmo_id=10381,10147`
+
+- **`wigos_id`** · list · optional
+
+  WIGOS identifiers. One of WMO's own issuer, `0-20000-0-10381`, finds the WMO number `10381` too.
+  Example: `wigos_id=0-20000-0-10381`
+
+- **`icao_id`** · list · optional
+
+  ICAO codes of aerodromes, in any case. The WMO numbers of the stations found are searched too.
+  Example: `icao_id=EDDH`
+
+<!-- /parameters -->
+
+### Narrow the search
+
+<!-- parameters -->
+
+- **`provider`** · text · optional
+
+  Only the networks of this provider. Example: `provider=dwd`
+
+- **`network`** · text · optional
+
+  Only networks of this name. With `provider`, that one network. Example: `network=observation`
+
+<!-- /parameters -->
+
+### Shape of the answer
+
+<!-- parameters -->
+
+- **`format`** · one of `json`, `csv`, `compact` · default `json`
+
+  JSON, the table alone, or [compact text](../compact.md#station-ids). Example: `format=csv`
+
+- **`pretty`** · true or false · default `false`
+
+  Indent JSON. Example: `pretty=true`
+
+<!-- /parameters -->
+
+## The answer
+
+JSON has `metadata` and `stations`, one entry per station and network. `csv` is the table alone, with the metadata in
+the headers.
+
+| Field | What it holds |
+| --- | --- |
+| `provider`, `network`, `station_id` | what to [get values](values.md) with |
+| `resolution`, `dataset` | the station list that was read |
+| `name`, `latitude`, `longitude`, `elevation` | as the provider lists the station |
+| `wmo_id`, `wigos_id`, `icao_id` | the ids of the station, null where the provider publishes none |
+| `matched_by` | the id that matched |
+| `match` | `direct` for the id you asked for, `equivalent` for one that means the same |
+
+- No row means no listed station has the id. That is an answer, not an error.
+- `metadata` differs from that of the other endpoints: `providers` holds the licence and credit line of each provider in
+  the answer, and `searched` every network that was asked ([all of it](../station_ids.md#the-answer)).
+- A network that could not be read is left out and named in `metadata.warnings` and `searched`.
+
+## Limits
+
+The first search reads the station lists of every network, about 9 seconds; the same search again takes about a second.
+[All limits](../restapi.md#limits).
+
+## What can go wrong
+
+An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+
+| Status | `type` ends in | Usual cause |
+| --- | --- | --- |
+| 404 | `unknown-network` | `provider` and `network` name no network that lists these ids |
+| 422 | `invalid-parameters` | a query parameter that is unknown or malformed, or no id |
+| 429 | `rate-limited` | the hosted server: too many requests from one client, retry after `Retry-After` |
+| 500 | `internal-error` | a defect of the server: report it with the `request_id` |
+| 502, 503, 504 | `upstream-…` | every provider asked failed or did not answer: retry |
+| 503 | `server-busy` | too many requests at once: retry after `Retry-After` |
+| 504 | `request-timeout` | the server ran out of time: retry |
+
+## More examples
+
+```bash
+# An aerodrome by its ICAO code, also at the stations that list its WMO number only.
+curl -G "https://wetterdienst.eobs.org/api/v1/station-ids" \
+  -d "icao_id=EDDH"
+
+# A WIGOS identifier of WMO's own issuer is the WMO number as well.
+curl -G "https://wetterdienst.eobs.org/api/v1/station-ids" \
+  -d "wigos_id=0-20000-0-10381"
+
+# Only DWD's networks.
+curl -G "https://wetterdienst.eobs.org/api/v1/station-ids" \
+  -d "wmo_id=10381" \
+  -d "provider=dwd"
+```

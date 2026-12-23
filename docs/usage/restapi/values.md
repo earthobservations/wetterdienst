@@ -136,6 +136,7 @@ Separate the entries of a list with commas. A server may set its own default for
 ### Choose the stations
 
 Use exactly one of these ways: ids, a name, a point, a box, international ids, a region, or all.
+[Find stations](stations.md) shows what each of them finds.
 
 <!-- parameters -->
 
