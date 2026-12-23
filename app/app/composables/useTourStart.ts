@@ -22,7 +22,9 @@ export function useTourStart(load: () => Promise<{ default: Component }>) {
       return
     starting = true
     const path = route.path
-    starter = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    // Safari gives a button no focus on a click: the body is then the active element, which is no starter
+    const active = document.activeElement
+    starter = active instanceof HTMLElement && active !== document.body ? active : null
     try {
       const loaded = await load()
       // the reader has moved on while it was on its way

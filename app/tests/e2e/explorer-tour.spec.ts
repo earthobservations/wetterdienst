@@ -52,9 +52,12 @@ for (const [device, viewport] of Object.entries(sizes)) {
       const start = page.getByTestId('tour-start')
       await expect(start).toHaveCount(1)
       const address = page.url()
-      const remembered = () => page.evaluate(() => JSON.stringify(Object.entries(window.localStorage).sort()))
+      // but for the colour mode, which the app notes by itself some time after the page has come
+      const remembered = () => page.evaluate(() => JSON.stringify(Object.entries(window.localStorage).filter(([key]) => key !== 'nuxt-color-mode').sort()))
       await expect(page.getByTestId('tool-placeholder')).toBeVisible()
       const before = await remembered()
+      // the tour is not asked for ahead of the press (a production build names its stylesheet after it)
+      await expect(page.locator('link[href*="ExplorerTour"]')).toHaveCount(0)
       await start.click()
 
       const titles = ['data', 'place', 'show', 'table', 'chart', 'take'].map(key => en.tour.explorer[key].title)
@@ -133,6 +136,49 @@ for (const [device, viewport] of Object.entries(sizes)) {
     })
   })
 }
+
+test.describe('what lies in the marked area', () => {
+  test.use({ viewport: sizes.desktop })
+
+  test('keeps the map of a picker remembered as one under the dimming and the hint', async ({ page, baseURL }) => {
+    await mockTour(page, baseURL!)
+    await page.addInitScript(() => window.localStorage.setItem('wd-station-picker', '{"explorer":"map"}'))
+    await page.goto('/explorer')
+    await page.getByTestId('tour-start').click()
+    await step(page, 1, en.tour.explorer.data.title)
+    const map = page.locator('.leaflet-container')
+    await expect(map).toBeVisible()
+    await map.scrollIntoViewIfNeeded()
+    // what is on top at the middle of the map is the dimming or the hint
+    await expect.poll(() => map.evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      const top = document.elementFromPoint(box.left + box.width / 2, Math.min(box.top + box.height / 2, window.innerHeight - 10))
+      return !!top?.closest('.guided-tour')
+    })).toBe(true)
+  })
+
+  test('leaves Escape to an open list of it', async ({ page, baseURL }) => {
+    await mockTour(page, baseURL!)
+    await page.goto('/explorer')
+    await page.getByTestId('tour-start').click()
+    for (const [at, key] of ['data', 'place', 'show'].entries()) {
+      await step(page, at + 1, en.tour.explorer[key].title)
+      await next(page).click()
+    }
+    await step(page, 4, en.tour.explorer.table.title)
+    const size = page.getByRole('combobox', { name: en.dataViewer.rowsPerPage })
+    await size.click()
+    await expect(page.getByRole('listbox')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+    await expect(hint(page)).toBeVisible()
+    // and the marked area is found again in a window made narrow at a later step
+    await page.setViewportSize(sizes.phone)
+    await expect(page.getByTestId('tour-ring')).toBeVisible()
+    // the first column: the value is reached by swiping the table sideways
+    await expect(page.getByRole('cell', { name: '05779', exact: true }).first()).toBeInViewport()
+  })
+})
 
 test.describe('a window made narrow during the tour', () => {
   test.use({ viewport: sizes.desktop })

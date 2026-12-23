@@ -36,6 +36,14 @@ describe('useTourStart', () => {
     expect(document.activeElement).toBe(button())
   })
 
+  it('focuses the button after a click that gave it no focus, as Safari\'s', async () => {
+    const { tour, button } = await mount(async () => ({ default: Tour }))
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await tour.start()
+    await tour.end()
+    expect(document.activeElement).toBe(button())
+  })
+
   it('leaves the page as it is where the code cannot be loaded', async () => {
     const { tour } = await mount(() => Promise.reject(new Error('gone')))
     await tour.start()

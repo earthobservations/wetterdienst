@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TourStep } from '~/composables/useGuidedTour'
 import type { TourBox, TourPlacement } from '~/utils/tour-placement'
+import { overlayIsOpen } from '~/composables/useBarsHideOnScroll'
 import { useGuidedTour } from '~/composables/useGuidedTour'
 import { placeTour, scrollDistance, unionBox } from '~/utils/tour-placement'
 
@@ -48,8 +49,20 @@ function place() {
     placement.value = found
 }
 
-// The page is scrolled to what a step marks once, when it is there: a reader who scrolls afterwards is left to it
+// The page is scrolled to what a step marks once, when it is there: a reader who scrolls afterwards is left to it. It is
+// scrolled again where the target moved away for a reason of the tour's: a window of another width, a step that loads anew
 let scrolledTo = -1
+let width = 0
+useEventListener('resize', () => {
+  // the height alone changes with a phone's address bar, which moves nothing
+  if (window.innerWidth !== width)
+    scrolledTo = -1
+  width = window.innerWidth
+})
+watch(state, (now) => {
+  if (now !== 'ready')
+    scrolledTo = -1
+})
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 function bringIntoView() {
   const target = targetBox()
@@ -57,7 +70,11 @@ function bringIntoView() {
     return
   scrolledTo = index.value
   const sheet = phone.value ? hint.value?.getBoundingClientRect().top : undefined
-  const distance = scrollDistance(target, phone.value ? PHONE_HEADER_ROOM : HEADER_ROOM, (sheet ?? windowHeight()) - 16)
+  const bottom = (sheet ?? windowHeight()) - 16
+  let distance = scrollDistance(target, phone.value ? PHONE_HEADER_ROOM : HEADER_ROOM, bottom)
+  // a phone's header is away while the page is scrolled down, and comes back as it is scrolled up
+  if (phone.value && distance < 0)
+    distance = scrollDistance(target, HEADER_ROOM, bottom)
   window.scrollBy({ top: distance, behavior: reducedMotion() ? 'auto' : 'smooth' })
 }
 
@@ -86,8 +103,8 @@ watch(index, () => {
 })
 
 function onKeydown(event: KeyboardEvent) {
-  // a menu or a dialog that is open answers this key first
-  if (event.key !== 'Escape' || event.defaultPrevented || covered.value)
+  // a list, menu or dialog that is open is closed by this key, and not the tour: they listen on the window, after this
+  if (event.key !== 'Escape' || event.defaultPrevented || overlayIsOpen(document))
     return
   event.preventDefault()
   emit('end')
@@ -95,6 +112,7 @@ function onKeydown(event: KeyboardEvent) {
 useEventListener(document, 'keydown', onKeydown)
 
 onMounted(() => {
+  width = window.innerWidth
   follow()
   void focusHint()
 })
@@ -203,6 +221,12 @@ const last = computed(() => index.value === count.value - 1)
 /* a list or menu opened in the marked area is over the dimming */
 body:has(.guided-tour) [data-reka-popper-content-wrapper] {
   z-index: 70 !important;
+}
+/* the sheet goes down with the tab bar where the bars hide on scroll (main.css) */
+@media (width < 40rem) and (min-height: 30.01rem) {
+  :root[data-bars='hidden'] .tour-sheet {
+    --bars-shown: 0;
+  }
 }
 /* over the header and the tab bar */
 .tour-shade,

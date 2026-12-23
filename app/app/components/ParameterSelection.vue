@@ -478,6 +478,8 @@ watch(() => props.leadTime, (_, previous) => {
 
 // what could not be loaded, in the words of the notice above the fields (for the tour, GH-5035)
 defineExpose({
+  // the selection has been checked against what the network has, and holds parameters
+  settled: computed(() => !isInitializing.value && !coveragePending.value && parameters.value.length > 0),
   failure: computed(() => {
     if (coverageFailed.value)
       return t('parameterSelection.backendUnreachable')

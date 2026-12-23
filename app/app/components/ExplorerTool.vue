@@ -679,13 +679,14 @@ defineExpose({
   tourStatus: computed(() => {
     const viewer = dataViewerRef.value
     return {
-      dataReady: parameterSelectionState.value.selection.parameters.length > 0,
+      dataReady: parameterSelectionRef.value?.settled ?? false,
       dataFailure: parameterSelectionRef.value?.failure ?? null,
       placeReady: stationSelectionState.value.selection.stations.length > 0 && !!stationSelectionState.value.dateRange.startDate,
       placeFailed: stationSelectionRef.value?.failed ?? false,
       // the values asked for have been answered, with rows or with none
       answered: !!viewer?.holdsSelection && !viewer.valuesPending,
       pending: !!viewer?.valuesPending,
+      hasRows: viewer?.hasRows ?? false,
       fetchFailure: viewer && !viewer.valuesPending ? viewer.fetchErrorMessage : null,
     }
   }),

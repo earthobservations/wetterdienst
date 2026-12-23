@@ -12,10 +12,11 @@ const emit = defineEmits<{ end: [] }>()
 
 const { t } = useI18n()
 const phone = usePhone()
+const twoColumns = useHydratedMediaQuery('(min-width: 72rem)')
 const tool = ref<InstanceType<typeof ExplorerTool> & ExplorerTourTool | null>(null)
 // another one is another copy of the tool, which asks for everything anew
 const attempt = ref(0)
-const steps = computed(() => explorerTourSteps(t, () => tool.value, () => phone.value))
+const steps = computed(() => explorerTourSteps(t, () => tool.value, () => phone.value, () => !twoColumns.value))
 
 const { refresh: refreshProviders } = useProviders()
 

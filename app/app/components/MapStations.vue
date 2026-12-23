@@ -234,6 +234,9 @@ function nameZooms() {
 }
 watch(() => [t('mapTool.zoomIn'), t('mapTool.zoomOut')], nameZooms)
 
+// a map that was set aside (the reader's tool while the tour shows its own, GH-5035) measured no size if the window changed meanwhile
+onActivated(() => focusMap?.invalidateSize())
+
 // `ready` hands over the Leaflet map itself: the template ref to the component is not set yet when it fires
 async function onMapReady(readyMap?: L.Map) {
   focusContainer?.removeEventListener('focusin', keepFocusedMarkerInView)
@@ -294,7 +297,8 @@ watch([
     <p v-if="markersFailure !== null" :key="markersFailure" role="alert" class="mb-2 text-sm font-medium text-center text-red-600 dark:text-red-400">
       {{ t('map.markersNotShown') }}
     </p>
-    <div class="relative">
+    <!-- isolated, so that Leaflet's panes (z-index up to 1000) stay under what lies over the map: the header, the tour's dimming (GH-5035) -->
+    <div class="relative isolate">
       <!-- a control of the map, beside Leaflet's zoom buttons, which it is drawn like; Tab reaches it before the map -->
       <button
         type="button"

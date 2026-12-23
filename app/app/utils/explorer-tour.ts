@@ -26,6 +26,7 @@ export interface ExplorerTourTool {
     placeReady: boolean
     placeFailed: boolean
     answered: boolean
+    hasRows: boolean
     pending: boolean
     fetchFailure: string | null
   }
@@ -38,15 +39,21 @@ export function explorerTourSteps(
   t: (key: string, values?: Record<string, unknown>) => string,
   tool: () => ExplorerTourTool | null | undefined,
   phone: () => boolean,
+  /** The result stands under the choices and not beside them (below 72 rem, `ToolWorkbench`) */
+  oneColumn: () => boolean,
 ): TourStep[] {
   const status = () => tool()?.tourStatus
   const dataFailure = () => status()?.dataFailure ?? null
   const placeFailure = () => dataFailure() ?? (status()?.placeFailed ? t('stationSelection.loadFailed') : null)
+  const answered = () => status()?.answered ?? false
+  const shown = () => answered() && !!status()?.hasRows
   const valuesFailure = () => {
     const failed = status()?.fetchFailure
-    return failed ? `${t('dataViewer.fetchError')}${t('common.colon')} ${failed}` : placeFailure()
+    if (failed)
+      return `${t('dataViewer.fetchError')}${t('common.colon')} ${failed}`
+    // an answer with no rows: the hints would speak of numbers that are not there
+    return answered() && !status()?.hasRows ? t('dataViewer.fetchError') : placeFailure()
   }
-  const answered = () => status()?.answered ?? false
   // the values are asked for where a step needs them and they are not there: by "Show", by Back and Next, and after a Retry
   const showValues = (view: 'table' | 'graph') => () => {
     const now = status()
@@ -55,7 +62,7 @@ export function explorerTourSteps(
     if (!now.answered && !now.pending && !now.fetchFailure && now.placeReady)
       tool()!.fetchValues()
     else if (now.answered)
-      tool()!.showView(view, { compact: phone() })
+      tool()!.showView(view, { compact: oneColumn() })
   }
 
   return [
@@ -87,7 +94,7 @@ export function explorerTourSteps(
       text: () => [t('tour.explorer.table.text'), ...(phone() ? [t('tour.explorer.table.swipe')] : [])].join(' '),
       interactive: true,
       prepare: showValues('table'),
-      ready: answered,
+      ready: shown,
       failure: valuesFailure,
     },
     {
@@ -95,7 +102,7 @@ export function explorerTourSteps(
       title: () => t('tour.explorer.chart.title'),
       text: () => t('tour.explorer.chart.text'),
       prepare: showValues('graph'),
-      ready: answered,
+      ready: shown,
       failure: valuesFailure,
     },
     {
@@ -104,7 +111,7 @@ export function explorerTourSteps(
       text: () => t('tour.explorer.take.text', { button: t('getData.button') }),
       // back to the table, whose download is of the values (the chart's is of its picture)
       prepare: showValues('table'),
-      ready: answered,
+      ready: shown,
       failure: valuesFailure,
     },
   ]

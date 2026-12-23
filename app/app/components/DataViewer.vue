@@ -1015,6 +1015,7 @@ defineExpose({
   holdsSelection,
   valuesPending,
   fetchErrorMessage,
+  hasRows: computed(() => allValues.value.length > 0),
   /** The tour switches between the table and the chart (GH-5035), on a phone with the chart's settings closed, so that the chart is in view */
   showView: (view: ViewMode, options: { compact?: boolean } = {}) => {
     compactChart.value = options.compact ?? false

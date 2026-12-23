@@ -8,7 +8,7 @@ import { EXPLORER_TOUR_EXAMPLE, explorerTourSteps } from '../../app/utils/explor
 
 function tool(status: Partial<ExplorerTourTool['tourStatus']> = {}) {
   return {
-    tourStatus: { dataReady: true, dataFailure: null, placeReady: true, placeFailed: false, answered: false, pending: false, fetchFailure: null, ...status },
+    tourStatus: { dataReady: true, dataFailure: null, placeReady: true, placeFailed: false, answered: false, hasRows: true, pending: false, fetchFailure: null, ...status },
     fetchValues: vi.fn(),
     refetchValues: vi.fn(),
     showView: vi.fn(),
@@ -16,7 +16,7 @@ function tool(status: Partial<ExplorerTourTool['tourStatus']> = {}) {
 }
 
 const t = (key: string) => key
-const steps = (of: ExplorerTourTool, phone = false) => explorerTourSteps(t, () => of, () => phone)
+const steps = (of: ExplorerTourTool, phone = false, oneColumn = phone) => explorerTourSteps(t, () => of, () => phone, () => oneColumn)
 
 describe('the Explorer\'s tour', () => {
   it('shows the example of the About', () => {
@@ -56,6 +56,18 @@ describe('the Explorer\'s tour', () => {
       all[index]!.prepare!()
       expect(answered.showView).toHaveBeenLastCalledWith(view, { compact: false })
     }
+  })
+
+  it('closes the chart settings wherever the result stands under the choices', () => {
+    const answered = tool({ answered: true })
+    steps(answered, false, true)[4]!.prepare!()
+    expect(answered.showView).toHaveBeenLastCalledWith('graph', { compact: true })
+  })
+
+  it('does not speak of numbers an answer without rows does not have', () => {
+    const step = steps(tool({ answered: true, hasRows: false }))[3]!
+    expect(step.ready!()).toBe(false)
+    expect(step.failure!()).toBe('dataViewer.fetchError')
   })
 
   it('says what failed: the data, the stations, the values', () => {
