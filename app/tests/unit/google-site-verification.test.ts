@@ -2,9 +2,9 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { Mock } from 'vitest'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { verificationFile, verificationName, verificationWarning } from '../../server/utils/googleSiteVerification'
+import { h3 } from '../setup/h3'
 
 // Google Search Console's HTML-file verification (GH-4108): the name is a setting of the instance, never a file of
 // `public/`, and the answer is the one line Google's own file holds.
@@ -50,9 +50,6 @@ describe('the name an operator sets', () => {
 })
 
 // the middleware as Nitro runs it, in front of a handler that stands for the shell
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
-const h3 = nuxtRequire('h3') as typeof import('h3')
-
 const config: { googleSiteVerification: unknown } = { googleSiteVerification: '' }
 
 describe('the middleware', () => {

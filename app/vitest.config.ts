@@ -1,6 +1,11 @@
 import { fileURLToPath } from 'node:url'
 import { defineVitestProject } from '@nuxt/test-utils/config'
 import { defineConfig } from 'vitest/config'
+import { h3Directory } from './tests/setup/h3.ts'
+
+// The `h3` of the tests (`tests/setup/h3.ts`), as the package's directory and in the object form of an alias, which
+// merges with the aliases of `defineVitestProject`
+const alias = { h3: h3Directory }
 
 export default defineConfig({
   test: {
@@ -12,7 +17,7 @@ export default defineConfig({
         // this is the one place to follow it (the build and the typecheck use the module's own alias and would
         // catch the move first)
         resolve: {
-          alias: { '#i18n-kit': fileURLToPath(new URL('./node_modules/@nuxtjs/i18n/dist/runtime/kit', import.meta.url)) },
+          alias: { ...alias, '#i18n-kit': fileURLToPath(new URL('./node_modules/@nuxtjs/i18n/dist/runtime/kit', import.meta.url)) },
         },
         test: {
           name: 'unit',
@@ -27,6 +32,7 @@ export default defineConfig({
         },
       },
       await defineVitestProject({
+        resolve: { alias },
         test: {
           name: 'nuxt',
           include: ['tests/nuxt/**/*.{test,spec}.ts'],
@@ -50,6 +56,7 @@ export default defineConfig({
         },
       }),
       await defineVitestProject({
+        resolve: { alias },
         test: {
           name: 'nuxt-urls',
           include: ['tests/nuxt-urls/**/*.{test,spec}.ts'],

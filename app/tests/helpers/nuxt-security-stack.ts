@@ -1,6 +1,6 @@
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { vi } from 'vitest'
+import { h3 } from '../setup/h3'
 
 // nuxt-security's own server middleware, run as it is by the tests that put a proxy behind it (GH-4362, GH-4364),
 // with the rules that the module resolves for a path from `nuxt.config.ts`: its `security` options are the rules of
@@ -10,9 +10,8 @@ import { vi } from 'vitest'
 
 const APP = join(__dirname, '..', '..')
 const SECURITY = join(APP, 'node_modules', 'nuxt-security', 'dist', 'runtime')
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
 
-export const h3 = nuxtRequire('h3') as typeof import('h3')
+export { h3 }
 
 // h3's mark on a request whose body `readBody` or `readRawBody` has begun to read: it is set when the reading
 // starts, before the last byte is in

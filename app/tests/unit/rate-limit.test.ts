@@ -2,10 +2,10 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { EventEmitter } from 'node:events'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { bucketOf, clientKey, createInFlightCounter, createRateLimiter, holdsSlot, IN_FLIGHT_RETRY_AFTER_SECONDS, isLimited, positiveInteger, RATE_LIMIT_DEFAULTS } from '../../server/utils/rateLimit'
 import { requestIdOf } from '../../server/utils/requestId'
+import { h3 } from '../setup/h3'
 
 // The rate limit of the server (GH-3093): the table of what is counted, the clients told apart, and the
 // middleware run for real, on an h3 server with the limit lowered through its runtime config, which is
@@ -270,9 +270,6 @@ describe('the count of the requests under way', () => {
 })
 
 // The middleware as Nitro runs it: h3's own functions are its auto-imports, and so are the utilities.
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
-const h3 = nuxtRequire('h3') as typeof import('h3')
-
 const config = {
   rateLimit: { enabled: true, tokens: 3, windowSeconds: 300, frameTokens: 1000, inFlight: 2, clientIpHeader: '' as string },
 }
