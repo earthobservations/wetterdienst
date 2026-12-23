@@ -337,12 +337,12 @@ curl -G "https://wetterdienst.eobs.org/api/v1/stations" \
   -d "all=true" \
   -d "format=csv"
 
-# A misspelled name, matched less strictly than by default.
+# A misspelled name that finds nothing by default, matched less strictly.
 curl -G "https://wetterdienst.eobs.org/api/v1/stations" \
   -d "provider=dwd" \
   -d "network=observation" \
   -d "parameters=daily/kl" \
-  -d "name=Darmstatt" \
+  -d "name=Drezden" \
   -d "name_threshold=0.7"
 
 # The stations of the ICON forecast.

@@ -89,7 +89,7 @@ otherwise:
   "network": "observation",
   "parameters": "daily/kl",
   "stations": "05779",
-  "sections": "name"
+  "sections": ["name"]
 }
 ```
 

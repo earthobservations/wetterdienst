@@ -48,7 +48,7 @@ told otherwise:
 
 ```json
 {
-  "wmo_id": "10381"
+  "wmo_id": ["10381"]
 }
 ```
 
