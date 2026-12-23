@@ -49,7 +49,13 @@ useEventListener('keydown', (event: KeyboardEvent) => {
   close()
   details.value.querySelector('summary')?.focus()
 })
-onClickOutside(details, close)
+// (not a press in a dialog over the panel or on its backdrop: the focus goes back into the panel, which has to be there for it)
+onClickOutside(details, close, { ignore: ['[role="dialog"]', '[data-slot="overlay"]'] })
+// from 64 rem the side menu is beside the page and this one is not shown: closed, so that it does not cover the page again on the way back
+watch(useHydratedMediaQuery('(min-width: 64rem)'), (isWide) => {
+  if (isWide)
+    close()
+})
 // the focus that leaves it closes it: what follows it in the order of the keyboard lies under its panel (WCAG 2.4.11). Not a press on
 // something that takes no focus (`relatedTarget` null), which `onClickOutside` sees; nor a dialog opened over the panel (the search by its
 // shortcut), which gives the focus back to the link it came from

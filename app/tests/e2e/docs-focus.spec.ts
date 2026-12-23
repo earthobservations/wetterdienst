@@ -221,6 +221,17 @@ test.describe('the menu of the documentation on a phone', () => {
     await page.keyboard.press('Escape')
     await expect(menu).not.toHaveAttribute('open')
 
+    // dismissed by a press on its backdrop, the menu is still there for the focus
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await menu.getByRole('link', { name: 'Concepts', exact: true }).focus()
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.getByRole('combobox')).toBeFocused()
+    await page.mouse.click(2, 2)
+    await expect(page.getByRole('combobox')).toBeHidden()
+    await expect(menu.getByRole('link', { name: 'Concepts', exact: true })).toBeFocused()
+    await page.keyboard.press('Escape')
+
     // an address with a slash at its end is the same page
     await page.goto('/docs/usage/quickstart/')
     await button.focus()
@@ -257,6 +268,19 @@ test.describe('the menu of the documentation on a phone', () => {
     await menu.locator('summary').click()
     await menu.locator('summary').click()
     await expect(current).toBeInViewport()
+  })
+
+  test('is closed by a window that gets wide, and stays closed as it narrows again', async ({ page }) => {
+    await page.goto('/docs/usage/quickstart')
+    const menu = page.getByTestId('docs-header-menu')
+    await menu.locator('summary').click()
+    await expect(menu).toHaveAttribute('open')
+
+    await page.setViewportSize({ width: 1280, height: 844 })
+    await expect(menu).not.toHaveAttribute('open')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(menu.locator('summary')).toBeVisible()
+    await expect(menu).not.toHaveAttribute('open')
   })
 
   test('has the parts in the header, and "On this page" directly under it, wherever the page is scrolled to', async ({ page }) => {
