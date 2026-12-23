@@ -159,7 +159,7 @@ with commas.
 
 ## The answer
 
-`metadata` says [where the data is from and what was done](../restapi.md#response-metadata). `histories` has one entry
+`metadata` says [where the data is from and what was done](../restapi.md#response-metadata). `histories` has up to one entry
 per station and dataset, with its `station_id`, `resolution`, `dataset` and these sections:
 
 | Section | What it holds |
@@ -172,6 +172,8 @@ per station and dataset, with its `station_id`, `resolution`, `dataset` and thes
 
 - Every record says when it applied, as `valid_from` and `valid_to`, in UTC. A name, operator or position that still
   holds has an empty `valid_to`. An instrument or parameter in use ends at the date DWD's file was written.
+- A station with no historical file in a dataset, such as one that began lately, has no history of it, and no warning
+  says so.
 - An id the requested datasets do not have is named in `metadata.warnings` (`unknown-station`) and has no history.
 - If DWD's server lists a directory as empty, the answer is a 200 with what there is and a `file-skipped` warning
   ([more](../station_history.md)).
