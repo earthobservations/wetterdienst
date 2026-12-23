@@ -82,7 +82,10 @@ class _ParsedRun:
 
     metadata: dict[str, Any]
     timesteps: list[str]
-    data: dict[str, dict[str, list[float | None]]]
+    #: per station and element, the text the file has for its values (`get_station_forecast` makes the numbers)
+    data: dict[str, dict[str, str]]
+    #: the stations the file was read for: `data` has those of them that are in the file
+    held: frozenset[str]
     #: the steps at which some station of the file has a value, per element (lower case); None where the reader was not
     #: asked to collect them (`read(steps_of=...)`)
     given: dict[str, list[str]] | None = None
@@ -91,7 +94,9 @@ class _ParsedRun:
 class KMLReader:
     """Read DWD XML Weather Forecast File of Type KML."""
 
-    def __init__(self, station_ids: list[str], settings: Settings, *, keep_parsed: int = 1) -> None:
+    def __init__(
+        self, station_ids: list[str], settings: Settings, *, keep_parsed: int = 1, hold_first: int | None = None
+    ) -> None:
         """Initialize KMLReader.
 
         Args:
@@ -102,9 +107,17 @@ class KMLReader:
                 file parses the other's again at the next station (MOSMIX-S is 36 MB). The one held longest ago is
                 dropped for a new one, so the memory is that of `keep_parsed` files' stations and never grows with
                 the request.
+            hold_first: Read a file for the first this many of `station_ids` only, None for all of them. For a
+                caller that asks for the stations in the order given and stops early (a `rank`), which would
+                otherwise hold the text of every station of a file that has them all. Asked for one of the rest,
+                the reader parses the file again, for all of `station_ids`, and holds them all from then on: a file
+                is parsed twice at most.
 
         """
         self.station_ids = station_ids
+        self._requested = frozenset(station_ids)
+        self._held = self._requested if hold_first is None else frozenset(station_ids[:hold_first])
+        self._url: str | None = None
         self.metadata = {}
         self.data = {}
         self.given: dict[str, list[str]] | None = None
@@ -269,6 +282,7 @@ class KMLReader:
                 them has been seen (an element the file does not have is never complete).
 
         """
+        self._url = url
         # Skip if this URL's forecasts are already parsed: made the current ones again, and the newest of those held
         run = self._parsed.get(url)
         if run is not None:
@@ -319,7 +333,7 @@ class KMLReader:
         # release the head subtree before iterating placemarks
         prod_definition.clear()
         self._store_station_forecasts(None if steps_of is None else frozenset(e.lower() for e in steps_of))
-        self._parsed[url] = _ParsedRun(self.metadata, self.timesteps, self.data, self.given)
+        self._parsed[url] = _ParsedRun(self.metadata, self.timesteps, self.data, self._held, self.given)
         while len(self._parsed) > self._keep_parsed:
             self._parsed.popitem(last=False)
 
@@ -350,6 +364,9 @@ class KMLReader:
         multiple downloads/parses of the same file when users want to access
         data of multiple stations.
 
+        What is stored is the text of the file: as Python floats, the stations of MOSMIX-S take twice the memory
+        (GH-5020), and a `rank` names every station while it reads only the nearest.
+
         Returns:
             None
 
@@ -368,17 +385,16 @@ class KMLReader:
             if station_id is None:
                 continue
             station_id = station_id.text
-            requested = station_id in self.station_ids
+            requested = station_id in self._held
             if not requested and not (unseen and any(unseen.values())):
                 continue
             if requested:
                 self.data[station_id] = {}
             for element, measurement_string in self._elements_of(station_forecast, nsmap):
-                tokens = self._note_steps(unseen, element, measurement_string) if unseen else None
+                if unseen:
+                    self._note_steps(unseen, element, measurement_string)
                 if requested:
-                    # str.split() already collapses the whitespace-separated value list
-                    tokens = tokens if tokens is not None else measurement_string.split()
-                    self.data[station_id][element] = [None if i == MISSING_VALUE else float(i) for i in tokens]
+                    self.data[station_id][element] = measurement_string
             station_forecast.clear()
         if unseen is not None:
             self.given = {
@@ -386,17 +402,13 @@ class KMLReader:
                 for element, pending in unseen.items()
             }
 
-    def _note_steps(self, unseen: dict[str, set[int]], element: str, measurement_string: str) -> list[str] | None:
-        """Strike the steps a station has a value of off those of the element that no station has had one at yet.
-
-        Gives the split values where they were read, None where every step of the element was seen already.
-        """
+    def _note_steps(self, unseen: dict[str, set[int]], element: str, measurement_string: str) -> None:
+        """Strike the steps a station has a value of off those of the element that no station has had one at yet."""
         pending = unseen.get(element)
         if not pending:
-            return None
+            return
         tokens = measurement_string.split()
         pending.difference_update(i for i in tuple(pending) if i < len(tokens) and tokens[i] != MISSING_VALUE)
-        return tokens
 
     @staticmethod
     def _elements_of(station_forecast: Element, nsmap: dict[str, str]) -> Iterator[tuple[str, str]]:
@@ -421,16 +433,30 @@ class KMLReader:
             return None
         return run.given.get(element.lower(), [])
 
+    def _read_again_for(self, station_id: str) -> None:
+        """Parse the current file again where it was not read for a station of `station_ids` (`hold_first`)."""
+        url = self._url
+        run = None if url is None else self._parsed.get(url)
+        if url is None or run is None or station_id in run.held or station_id not in self._requested:
+            return
+        self._held = self._requested
+        del self._parsed[url]
+        self.read(url, run.given)
+
     def get_station_forecast(self, station_id: str) -> pl.DataFrame:
         """Get forecasts as DataFrame."""
+        self._read_again_for(station_id)
         station_forecast_values = self.data.get(station_id)
         if not station_forecast_values:
             return pl.DataFrame()
-        data = {"timestamp": self.timesteps} | station_forecast_values
+        # str.split() already collapses the whitespace-separated value list
+        data = {"timestamp": self.timesteps} | {
+            element: [None if i == MISSING_VALUE else float(i) for i in text.split()]
+            for element, text in station_forecast_values.items()
+        }
         df = pl.DataFrame(data)
-        # a value the file writes as "-" was stored as None, so the text beside each None is that "-". It is kept
-        # beside its column for `quality_flags` (GH-2759); the stored lists stay floats, as MOSMIX-S holds
-        # tens of millions of them for all stations
+        # a value the file writes as "-" is None now, so the text beside each None is that "-". It is kept beside its
+        # column for `quality_flags` (GH-2759)
         return df.with_columns(
             pl.when(pl.col(parameter).is_null()).then(pl.lit(MISSING_VALUE)).alias(raw_column(parameter))
             for parameter in station_forecast_values
