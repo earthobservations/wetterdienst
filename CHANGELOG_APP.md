@@ -25,7 +25,8 @@ them too.
 
 - `[Explorer]` A guided tour, "Show me how": six short hints lead through a real example, the rain
   of the August 2002 flood at Zinnwald-Georgenfeld. Your own selection, result and view are there
-  again when it ends. It works on desktop and phone, in every language of the app (GH-5035)
+  again when it ends. It works on desktop and phone, in every language of the app; all but `en` are
+  machine-made, none read by a native speaker (GH-5035)
 
 ### Changed
 
