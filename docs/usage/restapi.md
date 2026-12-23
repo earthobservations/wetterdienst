@@ -707,13 +707,11 @@ what the answer is missing:
   DWD uploads the description after the files (#3834). The warning has no
   `stations`. It names the directory that was listed, the dataset and the periods that were skipped for it (`the
   historical stations of daily/climate_summary were not looked up`): what is certain is that a station that only that
-  release lists is not in the answer, and its values or history are not read. What the directory was read for is not
-  always the period's own (the 1 minute precipitation reads the daily `more_precip` directory for the region of its
-  `historical` stations), so the period named is the one skipped. A dataset whose one directory is empty (the solar
-  datasets list the same for every period) answers no station. `values` and `history` say the rest at the stations they
-  read: a station found in another period whose `historical` file list is empty is named by `file-skipped` as for any
-  file the provider let go (`values`), or by a second warning of the directory that lists the stations whose history was
-  not read (`history`); the two state different facts and both are kept. A station that only the skipped release lists
+  release lists is not in the answer, and its values or history are not read. A dataset whose one directory is empty
+  (the solar datasets list the same for every period) answers no station. `values` and `history` say the rest at the
+  stations they read: a station found in another period whose `historical` file list is empty is named by `file-skipped`
+  as for any file the provider let go (`values`), or by a second warning of the directory that lists the stations whose
+  history was not read (`history`); the two state different facts and both are kept. A station that only the skipped release lists
   is not found, and `interpolate` and `summarize` with such a `station` have no
   answer to put a warning in: an error answer has no `warnings`. They answer a 502 of the kind `upstream-failed`
   whose `detail` names the directory and why it was skipped (``No station found for 00044. The lookup of the stations

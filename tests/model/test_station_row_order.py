@@ -80,7 +80,7 @@ def _file_ids() -> pl.LazyFrame:
 def _observation_lists(monkeypatch: pytest.MonkeyPatch) -> None:
     """Serve every station for every dataset and period, as the descriptions and file indexes of DWD would."""
     monkeypatch.setattr(
-        observation_api, "create_meta_index_for_climate_observations", lambda dataset, *_: _station_list(dataset)
+        observation_api, "create_meta_index_for_climate_observations", lambda dataset, *_, **__: _station_list(dataset)
     )
     monkeypatch.setattr(observation_api, "create_file_index_for_climate_observations", lambda *_: _file_ids())
 

@@ -150,7 +150,7 @@ def _serve_stations(
     """Serve a description and a file index for the periods of each dataset, and note each one the reader asks for."""
     asked: list[tuple[str, Period]] = []
 
-    def meta_index(dataset: DatasetModel, period: Period, _settings: object) -> pl.LazyFrame:
+    def meta_index(dataset: DatasetModel, period: Period, _settings: object, **_: object) -> pl.LazyFrame:
         asked.append((dataset.name, period))
         return pl.LazyFrame(
             {

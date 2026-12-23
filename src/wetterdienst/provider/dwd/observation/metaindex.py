@@ -5,31 +5,43 @@
 from __future__ import annotations
 
 import logging
-from io import StringIO
-from typing import TYPE_CHECKING
+from io import BytesIO, StringIO
+from typing import TYPE_CHECKING, cast
 
 import polars as pl
 
-from wetterdienst.exceptions import MetaFileFormatError
+from wetterdienst.exceptions import DownloadError, MetaFileFormatError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.period import Period
 from wetterdienst.provider.dwd.observation.fileindex import (
     DescriptionFileMissingError,
+    EmptyListingError,
     _build_url_from_dataset_and_period,
     _create_file_index_for_dwd_server,
     forget_description_missing,
+    forget_listing_of_missing_file,
     station_ids_of_files,
 )
 from wetterdienst.provider.dwd.observation.metadata import DWD_URBAN_DATASETS, DwdObservationMetadata
-from wetterdienst.util.archive import open_zip
-from wetterdienst.util.network import File, download_file, download_files
+from wetterdienst.util.network import File, download_file, drop_unreadable_download
 from wetterdienst.util.polars_util import read_csv_without_header
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from wetterdienst.model.metadata import DatasetModel
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
+
+#: the name of a description of stations, in lower case
+_STATION_LIST_NAME = r".*beschreibung.*\.txt"
+
+#: the datasets whose historical directory holds a directory per year, and whose lists of stations are in those
+DATASETS_WITH_LISTS_BY_YEAR = (
+    DwdObservationMetadata.minute_1.precipitation,
+    DwdObservationMetadata.minute_5.precipitation,
+)
 
 DWD_COLUMN_NAMES_MAPPING = {
     "column_1": "station_id",
@@ -47,13 +59,18 @@ def create_meta_index_for_climate_observations(
     dataset: DatasetModel,
     period: Period,
     settings: Settings,
+    on_missing_list: Callable[[EmptyListingError | DescriptionFileMissingError, frozenset[str]], None] | None = None,
 ) -> pl.LazyFrame:
-    """Create metadata DataFrame for climate observations."""
-    cond1 = dataset == DwdObservationMetadata["minute_1"]["precipitation"] and period == Period.HISTORICAL
+    """Create metadata DataFrame for climate observations.
+
+    `on_missing_list` is called where stations may be missing for want of the list of another directory, with those
+    stations: the historical 1 and 5 minute precipitation without the list of `recent`.
+    """
+    cond1 = period == Period.HISTORICAL and dataset in DATASETS_WITH_LISTS_BY_YEAR
     cond2 = dataset == DwdObservationMetadata["subdaily"]["wind_extreme"]
     cond3 = dataset in DWD_URBAN_DATASETS
     if cond1:
-        meta_index = _create_meta_index_for_1minute_historical_precipitation(settings)
+        meta_index = _create_meta_index_for_lists_by_year(dataset, settings, on_missing_list)
     elif cond2:
         meta_index = _create_meta_index_for_subdaily_extreme_wind(period, settings)
     elif cond3:
@@ -65,25 +82,6 @@ def create_meta_index_for_climate_observations(
         meta_index = _create_meta_index_for_climate_observations(dataset, period, settings, urban=True)
     else:
         meta_index = _create_meta_index_for_climate_observations(dataset, period, settings)
-    # If no region column available, take the region from daily historical
-    # precipitation
-    if cond1:
-        try:
-            mdp = _create_meta_index_for_climate_observations(
-                DwdObservationMetadata["daily"]["precipitation_more"],
-                Period.HISTORICAL,
-                settings=settings,
-            )
-        except DescriptionFileMissingError as e:
-            # the ids its files carry are those of the daily stations, not of the 1 minute ones the skip hides: the
-            # period is skipped for the daily directory, and any id may be one of its stations (GH-3834)
-            raise DescriptionFileMissingError(e.url, e.what) from e
-        meta_index = meta_index.join(
-            other=mdp.select(["station_id", "region"]),
-            on=["station_id"],
-            how="left",
-            maintain_order="left",
-        )
     meta_index = meta_index.sort(by=["station_id"], maintain_order=True)
     # The climate_urban lists frequently leave von_datum/bis_datum blank; parse those leniently so
     # blanks become null instead of raising. The well-formed non-urban lists keep strict parsing so a
@@ -107,13 +105,9 @@ def _create_meta_index_for_climate_observations(
     """Create metadata DataFrame for climate observations."""
     url = _build_url_from_dataset_and_period(dataset, period)
     df_files = _create_file_index_for_dwd_server(url, settings=settings, ttl=CacheExpiry.METAINDEX)
-    # the directory of 2022 holds a second station list (`5min_rr_Beschreibung_Stationen.txt`), so the search for the
-    # meta file leaves that directory out. DWD still publishes that list (December 2026)
-    if dataset == DwdObservationMetadata.minute_5.precipitation and period == Period.HISTORICAL:
-        df_files = df_files.filter(pl.col("url").str.split("/").list.get(-2) != "2022")
     # Find the one meta file from the files listed on the server
     names = df_files.select("filename").collect(background=False).get_column("filename").to_list()
-    df_files = df_files.filter(pl.col("filename").str.to_lowercase().str.contains(r".*beschreibung.*\.txt"))
+    df_files = df_files.filter(pl.col("filename").str.to_lowercase().str.contains(_STATION_LIST_NAME))
     df_files = df_files.collect(background=False)
     if not isinstance(df_files, pl.DataFrame):
         msg = "Expected a DataFrame after collect()"
@@ -121,9 +115,13 @@ def _create_meta_index_for_climate_observations(
     if df_files.is_empty():
         forget_description_missing(url, settings, CacheExpiry.METAINDEX)
         raise DescriptionFileMissingError(url, station_ids=station_ids_of_files(names))
-    meta_file = df_files.get_column("url").to_list()[0]
+    return _read_station_list(df_files.get_column("url").to_list()[0], settings, urban=urban)
+
+
+def _read_station_list(url: str, settings: Settings, *, urban: bool = False) -> pl.LazyFrame:
+    """Download and read one description of stations."""
     file = download_file(
-        url=meta_file,
+        url=url,
         cache_dir=settings.cache_dir,
         ttl=CacheExpiry.METAINDEX,
         client_kwargs=settings.fsspec_client_kwargs,
@@ -131,7 +129,135 @@ def _create_meta_index_for_climate_observations(
         use_certifi=settings.use_certifi,
     )
     file.raise_if_exception()
+    content = cast("BytesIO", file.content)  # raised above where it is a failure
+    lines = content.readlines()
+    content.seek(0)
+    # under the two lines of the head, or three where the first names the columns once more
+    if not any(line.strip() and not line.startswith(b"SP") for line in lines[2:]):
+        directory = url.rsplit("/", maxsplit=1)[0] + "/"
+        error = DescriptionFileMissingError(directory)
+        # a body caught while DWD was writing it, which the cache would otherwise keep for 12 hours (GH-4957)
+        drop_unreadable_download(error, file=file)
+        raise error
     return _read_meta_df(file, urban=urban)
+
+
+def _read_list_if_any(url: str, settings: Settings) -> pl.DataFrame | None:
+    """Read one of the lists of the year directories, None where it names no station or is gone."""
+    try:
+        return _read_station_list(url, settings).collect(background=False)
+    except DescriptionFileMissingError:
+        log.info("The list of stations %s names none, so it is passed over.", url)
+    except DownloadError as e:
+        if not isinstance(e.__cause__, FileNotFoundError):
+            raise
+        # renamed or withdrawn since the listing that names it
+        forget_listing_of_missing_file(e.url, settings, CacheExpiry.METAINDEX)
+        log.info("The list of stations %s is gone, so it is passed over.", url)
+    return None
+
+
+def _create_meta_index_for_lists_by_year(
+    dataset: DatasetModel,
+    settings: Settings,
+    on_missing_list: Callable[[EmptyListingError | DescriptionFileMissingError, frozenset[str]], None] | None,
+) -> pl.LazyFrame:
+    """Create metadata DataFrame for the historical 1 and 5 minute precipitation.
+
+    Their historical directory holds a directory per year, of which some have a description of the stations, and no
+    one list names every station with files. A station is described by the first of these that lists it:
+
+    - the list of the newest year directory that has one with stations (a year that has begun may have none yet);
+    - where a station with files is in neither that nor the list of `recent`, the list of the year before it, that
+      one only: for a new year's list that is not complete yet, and for stations DWD has left out of the newest;
+    - the list of the `recent` directory, which has the stations that report now.
+
+    A `recent` directory that is empty, has no list or answers it with a 404 is done without, and `on_missing_list`
+    is told of the stations with files that no list then names; a server that fails is raised, as for any listing.
+
+    Where no year directory has a list, one beside them is read (5 minutes has one). `end_timestamp` of a station is
+    what its list says, for one that still reports the date of the list.
+    """
+    url = _build_url_from_dataset_and_period(dataset, Period.HISTORICAL)
+    df_files = _create_file_index_for_dwd_server(url, settings=settings, ttl=CacheExpiry.METAINDEX).collect(
+        background=False
+    )
+    # by the directory below `historical/`, the first list of each by name; "" is the one beside the years
+    lists: dict[str, str] = {}
+    descriptions = df_files.filter(pl.col("filename").str.to_lowercase().str.contains(_STATION_LIST_NAME))
+    for file_url in sorted(descriptions.get_column("url")):
+        lists.setdefault(file_url.removeprefix(url).rpartition("/")[0], file_url)
+    newest_first = [lists[directory] for directory in sorted(lists, reverse=True)]
+    readable = (df for list_url in newest_first if (df := _read_list_if_any(list_url, settings)) is not None)
+    newest = next(readable, None)
+    if newest is None:
+        forget_description_missing(url, settings, CacheExpiry.METAINDEX)
+        # the lists are in the year directories, whose listings are kept under their own URLs
+        for directory in df_files.get_column("url").str.replace(r"[^/]*$", "").unique():
+            forget_listing_of_missing_file(directory, settings, CacheExpiry.METAINDEX)
+        names = df_files.get_column("filename").to_list()
+        raise DescriptionFileMissingError(url, station_ids=station_ids_of_files(names))
+    files = _spans_of_historical_files(df_files)
+    with_files = set(files.get_column("station_id"))
+    frames = [newest]
+    no_recent: EmptyListingError | DescriptionFileMissingError | None = None
+    try:
+        recent = _create_meta_index_for_climate_observations(dataset, Period.RECENT, settings).collect(background=False)
+    except (EmptyListingError, DescriptionFileMissingError) as e:
+        log.info("No list of the recent stations at %s, so the historical ones alone are read.", e.url)
+        no_recent, recent = e, newest.clear()
+    except DownloadError as e:
+        # a list that the listing names and the server does not have has been renamed or withdrawn since: it is
+        # done without like one that is not listed. A server that fails otherwise is raised
+        if not isinstance(e.__cause__, FileNotFoundError):
+            raise
+        forget_listing_of_missing_file(e.url, settings, CacheExpiry.METAINDEX)
+        log.info("The list of the recent stations is gone (%s), so the historical ones alone are read.", e.url)
+        no_recent = DescriptionFileMissingError(_build_url_from_dataset_and_period(dataset, Period.RECENT))
+        recent = newest.clear()
+    unlisted = with_files - set(newest.get_column("station_id")) - set(recent.get_column("station_id"))
+    if unlisted and (older := next(readable, None)) is not None:
+        frames.append(older)
+        unlisted -= set(older.get_column("station_id"))
+    if no_recent and unlisted and on_missing_list:
+        on_missing_list(no_recent, frozenset(unlisted))
+    meta_index = pl.concat([*frames, recent]).unique(subset=["station_id"], keep="first", maintain_order=True)
+    return _widen_to_files(meta_index, files).lazy()
+
+
+def _spans_of_historical_files(df_files: pl.DataFrame) -> pl.DataFrame:
+    """Give for each station the dates that the names of its historical files carry, as `YYYYMMDD`."""
+    return (
+        df_files.select(pl.col("filename").str.extract_groups(r"_(\d{5})_(\d{8})_(\d{8})_hist").alias("file"))
+        .unnest("file")
+        .drop_nulls()
+        .rename({"1": "station_id", "2": "from", "3": "to"})
+        .group_by("station_id")
+        .agg(first_from=pl.col("from").min(), last_from=pl.col("from").max(), last_to=pl.col("to").max())
+    )
+
+
+def _widen_to_files(meta_index: pl.DataFrame, files: pl.DataFrame) -> pl.DataFrame:
+    """Widen the dates of a station to what its historical files cover.
+
+    The lists of the year directories state some records shorter than the files show: 5 minute starts after readings
+    of the first file (00161 is listed from 2011-08-31 and reads on the 30th), for hundreds of stations years after
+    it, and 1 minute station 00181 ends in 2000 with files up to 2007. A window there would leave the station out.
+    A start after the first day of the first file is that day. An end moves only to a file that begins after it: the
+    listed ends hold within the last file, and are compared with a buffer of days.
+    """
+    return (
+        meta_index.join(files, on="station_id", how="left", maintain_order="left")
+        .with_columns(
+            start_timestamp=pl.when(pl.col("first_from") < pl.col("start_timestamp"))
+            .then(pl.col("first_from"))
+            .otherwise(pl.col("start_timestamp")),
+            end_timestamp=pl.when(pl.col("last_from") > pl.col("end_timestamp"))
+            .then(pl.col("last_to"))
+            .otherwise(pl.col("end_timestamp")),
+        )
+        .drop("first_from", "last_from", "last_to")
+    )
 
 
 def _read_meta_df(file: File, *, urban: bool = False) -> pl.LazyFrame:
@@ -274,84 +400,3 @@ def _create_meta_index_for_subdaily_extreme_wind(period: Period, settings: Setti
     df_fx6 = _read_meta_df(file_fx6)
     df_fx6 = df_fx6.join(df_fx3.select("station_id"), on=["station_id"], how="inner")
     return pl.concat([df_fx3, df_fx6])
-
-
-def _create_meta_index_for_1minute_historical_precipitation(settings: Settings) -> pl.LazyFrame:
-    """Create metadata DataFrame for 1minute precipitation historical."""
-    url = (
-        "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/1_minute/precipitation/meta_data/"
-    )
-    df_files = _create_file_index_for_dwd_server(url, settings=settings, ttl=CacheExpiry.METAINDEX)
-    df_files = df_files.with_columns(
-        pl.col("filename").str.split("_").list.last().str.split(".").list.first().alias("station_id"),
-    )
-    df_urls_and_station_ids = df_files.select(["url", "station_id"]).collect(background=False)
-    if not isinstance(df_urls_and_station_ids, pl.DataFrame):
-        msg = "Expected a DataFrame after collect()"
-        raise TypeError(msg)
-    urls_and_station_ids = df_urls_and_station_ids.rows()
-    remote_files = [url for url, _ in urls_and_station_ids]
-    files = download_files(
-        urls=remote_files,
-        cache_dir=settings.cache_dir,
-        ttl=CacheExpiry.NO_CACHE,
-        client_kwargs=settings.fsspec_client_kwargs,
-        cache_disable=settings.cache_disable,
-        use_certifi=settings.use_certifi,
-    )
-    # a failed download, a lost connection included (GH-2640), is raised rather than parsed as an archive
-    for file in files:
-        file.raise_if_exception()
-    dfs = [
-        _parse_geo_metadata(file=file, station_id=station_id)
-        for file, (_, station_id) in zip(files, urls_and_station_ids, strict=False)
-    ]
-    df = pl.concat(dfs)
-    df = df.with_columns(pl.all().str.strip_chars())
-    # DWD leaves `bis_datum` blank for the position a station still stands at, so a station still
-    # reporting has no end: null, as other providers give it, rather than the day before the call
-    df = df.with_columns(pl.when(pl.col("end_timestamp").ne("")).then(pl.col("end_timestamp")).alias("end_timestamp"))
-    # Make station id str
-    return df.with_columns(pl.col("station_id").cast(str).str.pad_start(5, "0"))
-
-
-def _parse_geo_metadata(file: File, station_id: str) -> pl.LazyFrame:
-    """Parse metadata file into DataFrame."""
-    zfs = open_zip(file)
-    file = zfs.open(f"Metadaten_Geographie_{station_id}.txt").read()
-    df = _parse_zipped_data_into_df(file)
-    df = df.rename(
-        mapping={
-            "Stations_id": "station_id",
-            "Stationshoehe": "elevation",
-            "Geogr.Breite": "latitude",
-            "Geogr.Laenge": "longitude",
-            "von_datum": "start_timestamp",
-            "bis_datum": "end_timestamp",
-            "Stationsname": "name",
-        },
-    )
-    df = df.with_columns(pl.col("start_timestamp").first().cast(str), pl.col("end_timestamp").cast(str))
-    df = df.last()
-    return df.select(
-        pl.col("station_id"),
-        pl.col("start_timestamp"),
-        pl.col("end_timestamp"),
-        pl.col("elevation"),
-        pl.col("latitude"),
-        pl.col("longitude"),
-        pl.col("name"),
-    )
-
-
-def _parse_zipped_data_into_df(file: bytes) -> pl.LazyFrame:
-    """Parse zipped data into DataFrame."""
-    try:
-        file_decoded = file.decode("utf-8")
-    except UnicodeDecodeError:
-        file_decoded = file.decode("ISO-8859-1")
-    return pl.read_csv(
-        source=StringIO(file_decoded),
-        separator=";",
-        null_values=["-999"],
-    ).lazy()

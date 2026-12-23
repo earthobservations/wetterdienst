@@ -120,7 +120,7 @@ def _serve_periods(
 ) -> None:
     """Serve a description and a file index for each period of `daily/climate_summary`, as the reader asks."""
 
-    def meta_index(_dataset: object, period: Period, _settings: object) -> pl.LazyFrame:
+    def meta_index(_dataset: object, period: Period, _settings: object, **_: object) -> pl.LazyFrame:
         return pl.LazyFrame(
             {"station_id": described[period], "resolution": "daily", "dataset": "climate_summary"},
             schema={"station_id": pl.String, "resolution": pl.String, "dataset": pl.String},

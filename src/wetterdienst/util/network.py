@@ -3539,18 +3539,20 @@ def _same_directory_test(url: str) -> Callable[[str], bool]:
 
     Same answer for every name and URL (`tests/util/test_same_directory_test.py` holds it to `_is_the_same_directory`
     over names that are made to be the hard cases), at a tenth of the cost for the names a listing is made of: the URL
-    is parsed and normalised once, and a name that is the URL and a plain file name (`_PLAIN_FILE_NAME`) is another
-    path whichever it is, so it is not parsed. Everything else, a `./`, a `?C=N;O=D`, a subdirectory, an absolute URL
-    with another spelling, is compared as `_is_the_same_directory` does.
+    is parsed and normalised once, and a name that is the URL, a `/` and a plain file name (`_PLAIN_FILE_NAME`) is
+    another path whichever it is, so it is not parsed. Everything else, a `./`, a `?C=N;O=D`, a subdirectory, an
+    absolute URL with another spelling, is compared as `_is_the_same_directory` does.
     """
     own_url = urlsplit(url)
     own_netloc = own_url.netloc
     own_path = posixpath.normpath(own_url.path)
-    # a directory that is written plainly: with a host, a `/` to end the path and no query or fragment, so that
-    # `url + file` is a URL of the same host whose path is the path of the directory and the file
+    # a directory that is written plainly: with a host and no query or fragment, so that the URL, a `/` and a file is a
+    # URL of the same host whose path is the path of the directory and the file
+    # a walk asks for a subdirectory without the `/` (`find` of `/x/` lists `/x/1993`), and the names of its files
+    # begin with `/x/1993/` all the same, so it is added here (GH-5019)
     prefix = (
-        url
-        if own_netloc and url.endswith("/") and not own_url.query and not own_url.fragment and "?" not in url
+        (url if url.endswith("/") else f"{url}/")
+        if own_netloc and not own_url.query and not own_url.fragment and "?" not in url
         else None
     )
     if prefix is not None and ("#" in prefix or any(char in prefix for char in "\t\r\n")):

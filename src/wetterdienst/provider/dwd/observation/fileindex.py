@@ -389,9 +389,7 @@ def warn_skipped_listings(label: str, skipped: dict[str, list[Period]], reason: 
 
     One `file-skipped` warning for each directory, which names it, the dataset (`label`) and the periods it was to list.
     That is what is certain: the stations that only those periods list are not in the answer, which may be partial,
-    and the values or the history of such a station are not read. What a directory was read for is not always the
-    period's own (the 1 minute precipitation reads the daily `more_precip` directory for the region of its
-    `historical` stations), so the message names the periods that were skipped, not what the directory holds.
+    and the values or the history of such a station are not read.
     `reason` is why: the listing came back empty or missing (`EMPTY_LISTING`), or the directory lists files but no
     description of its stations (`NO_DESCRIPTION`).
     """

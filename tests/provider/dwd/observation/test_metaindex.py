@@ -3,20 +3,23 @@
 """Tests for DWD observation meta index creation."""
 
 import datetime as dt
-import zipfile
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import polars as pl
 import pytest
 
+from tests.nginx_stub import serving
 from wetterdienst import Settings
-from wetterdienst.exceptions import MetaFileFormatError, MetaFileNotFoundError
+from wetterdienst.exceptions import DownloadError, MetaFileFormatError, MetaFileNotFoundError
 from wetterdienst.metadata.period import Period
+from wetterdienst.model.metadata import DatasetModel
 from wetterdienst.model.request import shape_stations_frame
 from wetterdienst.provider.dwd.observation import metaindex
 from wetterdienst.provider.dwd.observation.api import DwdObservationRequest
+from wetterdienst.provider.dwd.observation.fileindex import DescriptionFileMissingError
 from wetterdienst.provider.dwd.observation.metadata import DwdObservationMetadata
 from wetterdienst.provider.dwd.observation.metaindex import (
     _create_csv_line,
@@ -24,6 +27,7 @@ from wetterdienst.provider.dwd.observation.metaindex import (
     _read_meta_df_urban,
     create_meta_index_for_climate_observations,
 )
+from wetterdienst.util import network
 from wetterdienst.util.network import File
 
 
@@ -57,8 +61,8 @@ def test_meta_index_1mph_creation(default_settings: Settings) -> None:
             "1_minute",
             "precipitation",
             "00003",
-            dt.datetime(1829, 6, 1, 0, 0, tzinfo=ZoneInfo("UTC")),
-            dt.datetime(2012, 4, 6, 0, 0, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(1993, 6, 30, 0, 0, tzinfo=ZoneInfo("UTC")),
+            dt.datetime(2012, 4, 4, 0, 0, tzinfo=ZoneInfo("UTC")),
             50.7827,
             6.0941,
             202.00,
@@ -193,59 +197,338 @@ def test_missing_meta_file_skipped(default_settings: Settings) -> None:
         assert request.df.is_empty()
 
 
-def _geography_zip(station_id: str, lines: list[str]) -> BytesIO:
-    """Pack a ``Metadaten_Geographie_<id>.txt`` the way DWD's 1-minute ``meta_data`` zips carry it."""
-    header = "Stations_id;Stationshoehe;Geogr.Breite;Geogr.Laenge;von_datum;bis_datum;Stationsname"
-    buffer = BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr(f"Metadaten_Geographie_{station_id}.txt", "\n".join([header, *lines]) + "\n")
-    buffer.seek(0)
-    return buffer
+_HEADER = (
+    "Stations_id von_datum bis_datum Stationshoehe geoBreite geoLaenge Stationsname Bundesland Abgabe\r\n"
+    "----------- --------- --------- ------------- --------- --------- ------------ ---------- ------\r\n"
+)
+_DATES = dict.fromkeys(("station_id", "start_timestamp", "end_timestamp"), pl.String)
+_1_MINUTE = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/1_minute/precipitation/"
 
 
-def test_meta_index_1mph_leaves_an_open_station_without_an_end(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Test that a station still reporting has a null ``end_timestamp`` in the 1-minute precipitation index.
+def _list(*stations: str) -> bytes:
+    """Make a description of the stations, each given as ``<id> <name>``."""
+    rows = [
+        f"{station.split()[0]} 19930630 20260623 202 50.7827 6.0941 {station.split()[1]} Sachsen Frei\r\n"
+        for station in stations
+    ]
+    return (_HEADER + "".join(rows)).encode("latin-1")
 
-    DWD leaves ``bis_datum`` blank (eight spaces) on the position a station still stands at. The
-    index filled that blank with the day before the call, so the end moved every day and a caller
-    could not tell an open station from one that closed the day before.
+
+def _serve_lists(
+    monkeypatch: pytest.MonkeyPatch,
+    historical: dict[str, bytes | None],
+    stations_with_files: list[str],
+    recent: bytes | None,
+) -> list[str]:
+    """Stand in for the 1 minute directories, and give the list the downloads are noted in.
+
+    ``historical`` is the description of each directory below ``historical/`` (``""`` beside them), None where a year
+    has files and no description.
     """
-    base = (
-        "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/1_minute/precipitation/meta_data/"
-    )
-    zips = {
-        "01048": _geography_zip(
-            "01048",
-            [
-                "  1048;  227.00; 51.1280; 13.7543;20120302;20190813;Dresden-Klotzsche",
-                "  1048;  227.57; 51.1278; 13.7543;20190814;        ;Dresden-Klotzsche",
-            ],
-        ),
-        "00003": _geography_zip("00003", ["     3;  202.00; 50.7827;  6.0941;18910101;20110331;Aachen"]),
-    }
-    file_index = pl.LazyFrame(
-        {
-            "filename": [f"Meta_Daten_ein_min_rr_{station_id}.zip" for station_id in zips],
-            "url": [f"{base}Meta_Daten_ein_min_rr_{station_id}.zip" for station_id in zips],
-        },
-    )
-    regions = pl.LazyFrame({"station_id": ["00003", "01048"], "region": ["Nordrhein-Westfalen", "Sachsen"]})
+    name = "ein_hist_rr_Beschreibung_Stationen.txt"
+    files: dict[str, bytes] = {}
+    for directory, content in historical.items():
+        if content is not None:
+            files[f"{_1_MINUTE}historical/{directory}/{name}".replace("//" + name, "/" + name)] = content
+    for station_id in stations_with_files:
+        name = (
+            station_id
+            if station_id.endswith(".zip")
+            else f"1minutenwerte_nieder_{station_id}_19930701_19930731_hist.zip"
+        )
+        files[f"{_1_MINUTE}historical/1993/{name}"] = b""
+    if recent is not None:
+        files[f"{_1_MINUTE}recent/ein_min_rr_Beschreibung_Stationen.txt"] = recent
+    else:
+        files[f"{_1_MINUTE}recent/1minutenwerte_nieder_00001_akt.zip"] = b""
 
-    def _download_files(urls: list[str], **_: object) -> list[File]:
-        return [File(url=url, content=zips[url.rsplit("_", 1)[-1].removesuffix(".zip")], status=200) for url in urls]
+    def _file_index(url: str, **_: object) -> pl.LazyFrame:
+        urls = [file_url for file_url in files if file_url.startswith(url)]
+        return pl.LazyFrame({"filename": [file_url.rsplit("/", 1)[-1] for file_url in urls], "url": urls})
 
-    monkeypatch.setattr(metaindex, "_create_file_index_for_dwd_server", lambda *_, **__: file_index)
-    monkeypatch.setattr(metaindex, "download_files", _download_files)
-    monkeypatch.setattr(metaindex, "_create_meta_index_for_climate_observations", lambda *_, **__: regions)
+    downloads: list[str] = []
 
+    def _download_file(url: str, **_: object) -> File:
+        downloads.append(url.removeprefix(_1_MINUTE))
+        return File(url=url, content=BytesIO(files[url]), status=200)
+
+    monkeypatch.setattr(metaindex, "_create_file_index_for_dwd_server", _file_index)
+    monkeypatch.setattr(metaindex, "download_file", _download_file)
+    return downloads
+
+
+def _read_1_minute_historical(missing: list[tuple[str, set[str]]] | None = None) -> list[tuple[str, str]]:
     df = create_meta_index_for_climate_observations(
         dataset=DwdObservationMetadata.minute_1.precipitation,
         period=Period.HISTORICAL,
         settings=Settings(),
+        on_missing_list=None
+        if missing is None
+        else lambda e, ids: missing.append((e.url.removeprefix(_1_MINUTE), set(ids))),
+    ).collect()
+    assert df.get_column("start_timestamp").dtype == pl.Datetime("us", "UTC")
+    return df.select("station_id", "name").rows()
+
+
+_NEWEST = "historical/2025/ein_hist_rr_Beschreibung_Stationen.txt"
+_BEFORE = "historical/2024/ein_hist_rr_Beschreibung_Stationen.txt"
+_RECENT = "recent/ein_min_rr_Beschreibung_Stationen.txt"
+
+
+def test_the_1_minute_stations_are_those_of_the_newest_list_and_of_recent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The newest year's list comes first, `recent` adds what only it has, and no older year is downloaded."""
+    downloads = _serve_lists(
+        monkeypatch,
+        historical={"1993": _list("00001 Old"), "2024": _list("00001 Older"), "2025": _list("00001 New")},
+        stations_with_files=["00001", "00002"],
+        recent=_list("00001 Recent", "00002 OnlyRecent"),
+    )
+
+    assert _read_1_minute_historical() == [("00001", "New"), ("00002", "OnlyRecent")]
+    assert downloads == [_NEWEST, _RECENT]
+
+
+@pytest.mark.parametrize("newest_year", ["2025", "2026"])
+def test_the_1_minute_stations_with_files_in_no_new_list_are_taken_from_the_year_before(
+    monkeypatch: pytest.MonkeyPatch, newest_year: str
+) -> None:
+    """A list that is not complete yet loses no station, and one older list is read for it, not every one.
+
+    A new year directory without a description is passed over (``2026``).
+    """
+    downloads = _serve_lists(
+        monkeypatch,
+        historical={
+            "2023": _list("00003 TooOld"),
+            "2024": _list("00001 Older", "00002 Left"),
+            "2025": _list("00001 New"),
+            newest_year: _list("00001 New"),
+            **({"2026": None} if newest_year == "2025" else {}),
+        },
+        stations_with_files=["00001", "00002", "00003"],
+        recent=_list("00004 Recent"),
+    )
+
+    stations = _read_1_minute_historical()
+
+    before = "2024" if newest_year == "2025" else "2025"
+    newest = f"historical/{newest_year}/ein_hist_rr_Beschreibung_Stationen.txt"
+    assert downloads == [newest, _RECENT, f"historical/{before}/ein_hist_rr_Beschreibung_Stationen.txt"]
+    expected = [("00001", "New"), ("00004", "Recent")]
+    if newest_year == "2025":
+        expected.insert(1, ("00002", "Left"))
+    assert stations == expected
+
+
+def test_a_list_beside_the_year_directories_is_read_only_where_no_year_has_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """5 minutes has a list at the root of `historical` too: the year's list comes before it."""
+    downloads = _serve_lists(
+        monkeypatch,
+        historical={"": _list("00001 Root"), "2025": _list("00001 Year")},
+        stations_with_files=["00001"],
+        recent=_list("00001 Recent"),
+    )
+    assert _read_1_minute_historical() == [("00001", "Year")]
+    assert downloads == [_NEWEST, _RECENT]
+
+    downloads = _serve_lists(
+        monkeypatch, historical={"": _list("00001 Root")}, stations_with_files=["00001"], recent=None
+    )
+    assert _read_1_minute_historical() == [("00001", "Root")]
+    assert downloads == ["historical/ein_hist_rr_Beschreibung_Stationen.txt"]
+
+
+def test_the_1_minute_historical_stations_do_not_need_a_recent_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A `recent` directory without a description costs the stations of no historical list."""
+    _serve_lists(
+        monkeypatch,
+        historical={"2024": _list("00003 Older"), "2025": _list("00001 New")},
+        stations_with_files=["00001", "00002", "00003"],
+        recent=None,
+    )
+
+    missing: list[tuple[str, set[str]]] = []
+    assert _read_1_minute_historical(missing) == [("00001", "New"), ("00003", "Older")]
+    assert missing == [("recent/", {"00002"})]
+
+
+def test_no_description_in_any_historical_directory_names_the_stations_of_the_files(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The period is then skipped as any other without a description."""
+    _serve_lists(monkeypatch, historical={}, stations_with_files=["00001"], recent=_list("00001 Recent"))
+
+    with pytest.raises(DescriptionFileMissingError) as error:
+        _read_1_minute_historical()
+
+    assert error.value.station_ids == frozenset({"00001"})
+
+
+def test_the_dates_of_a_list_are_widened_to_a_file_wholly_outside_them(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A start after the first file is moved to it, and an end before a later file to that file."""
+    # the lists say 1993-06-30 to 2026-06-23: 00001 has files before and after, 00002 files that overlap both dates
+    # (the start of one is moved to the first day of its file, the end of one is not)
+    _serve_lists(
+        monkeypatch,
+        historical={"2025": _list("00001 A", "00002 B")},
+        stations_with_files=[
+            "1minutenwerte_nieder_00001_19920101_19920131_hist.zip",
+            "1minutenwerte_nieder_00001_20270101_20270131_hist.zip",
+            "1minutenwerte_nieder_00002_19930601_19930630_hist.zip",
+            "1minutenwerte_nieder_00002_20260601_20260630_hist.zip",
+        ],
+        recent=None,
+    )
+
+    df = create_meta_index_for_climate_observations(
+        dataset=DwdObservationMetadata.minute_1.precipitation, period=Period.HISTORICAL, settings=Settings()
     ).collect()
 
-    assert df.select("station_id", "start_timestamp", "end_timestamp").rows() == [
-        ("00003", dt.datetime(1891, 1, 1, tzinfo=ZoneInfo("UTC")), dt.datetime(2011, 3, 31, tzinfo=ZoneInfo("UTC"))),
-        ("01048", dt.datetime(2012, 3, 2, tzinfo=ZoneInfo("UTC")), None),
+    assert [
+        (station, start.date(), end.date())
+        for station, start, end in df.select("station_id", "start_timestamp", "end_timestamp").iter_rows()
+    ] == [
+        ("00001", dt.date(1992, 1, 1), dt.date(2027, 1, 31)),
+        ("00002", dt.date(1993, 6, 1), dt.date(2026, 6, 23)),
     ]
-    assert df.schema["end_timestamp"] == pl.Datetime(time_zone="UTC")
+
+
+@pytest.mark.parametrize(
+    "dataset", [DwdObservationMetadata.minute_1.precipitation, DwdObservationMetadata.minute_5.precipitation]
+)
+def test_the_historical_list_of_1_and_5_minutes_is_made_of_the_lists_by_year(
+    monkeypatch: pytest.MonkeyPatch, dataset: DatasetModel
+) -> None:
+    """Both datasets have a directory per year below `historical`, and neither takes whichever list comes first."""
+    asked: list[DatasetModel] = []
+
+    def _lists_by_year(dataset: DatasetModel, _settings: Settings, _on_missing_list: object) -> pl.LazyFrame:
+        asked.append(dataset)
+        return pl.LazyFrame({"station_id": [], "start_timestamp": [], "end_timestamp": []}, schema=_DATES)
+
+    monkeypatch.setattr(metaindex, "_create_meta_index_for_lists_by_year", _lists_by_year)
+
+    create_meta_index_for_climate_observations(dataset=dataset, period=Period.HISTORICAL, settings=Settings())
+
+    assert asked == [dataset]
+
+
+def test_a_recent_list_that_is_gone_is_done_without_and_the_listing_is_dropped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The listing kept for 12 hours may name a list DWD has renamed since; another failure is raised."""
+    _serve_lists(
+        monkeypatch,
+        historical={"2025": _list("00001 New")},
+        stations_with_files=["00001", "00002"],
+        recent=_list("00001 R"),
+    )
+    download_file = metaindex.download_file
+    failure: list[Exception] = [FileNotFoundError("gone")]
+
+    def _download_file(url: str, **kwargs: object) -> File:
+        if "/recent/" in url:
+            return File(url=url, content=failure[0], status=404)
+        return download_file(url=url, **kwargs)
+
+    dropped: list[str] = []
+    monkeypatch.setattr(metaindex, "download_file", _download_file)
+    monkeypatch.setattr(metaindex, "forget_listing_of_missing_file", lambda url, *_: dropped.append(url))
+    missing: list[tuple[str, set[str]]] = []
+
+    assert _read_1_minute_historical(missing) == [("00001", "New")]
+    assert missing == [("recent/", {"00002"})]
+    assert dropped == [f"{_1_MINUTE}{_RECENT}"]
+
+    failure[0] = TimeoutError()
+    with pytest.raises(DownloadError):
+        _read_1_minute_historical(missing)
+
+
+def test_no_description_drops_the_listings_of_the_year_directories(monkeypatch: pytest.MonkeyPatch) -> None:
+    """DWD uploads a description after the files, into a year directory whose listing is kept under its own URL."""
+    _serve_lists(monkeypatch, historical={}, stations_with_files=["00001"], recent=None)
+    dropped: list[str] = []
+    monkeypatch.setattr(metaindex, "forget_listing_of_missing_file", lambda url, *_: dropped.append(url))
+    monkeypatch.setattr(metaindex, "forget_description_missing", lambda *_: None)
+
+    with pytest.raises(DescriptionFileMissingError):
+        _read_1_minute_historical()
+
+    assert dropped == [f"{_1_MINUTE}historical/1993/"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"", _HEADER.encode("latin-1"), (_HEADER + "SP von_datum bis_datum\r\n").encode("latin-1")],
+    ids=["no bytes", "the head alone", "a head of three lines alone"],
+)
+def test_a_list_that_names_no_station_is_passed_over(monkeypatch: pytest.MonkeyPatch, content: bytes) -> None:
+    """A file DWD has begun is no list: the year before is read, and `recent` is done without as a missing one."""
+    _serve_lists(
+        monkeypatch,
+        historical={"2024": _list("00001 Older"), "2025": content},
+        stations_with_files=["00001", "00002"],
+        recent=content,
+    )
+    missing: list[tuple[str, set[str]]] = []
+
+    assert _read_1_minute_historical(missing) == [("00001", "Older")]
+    assert missing == [("recent/", {"00002"})]
+
+
+def test_no_list_that_names_a_station_is_as_no_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The period is then skipped as any other without a description."""
+    _serve_lists(monkeypatch, historical={"2025": b""}, stations_with_files=["00001"], recent=None)
+    monkeypatch.setattr(metaindex, "forget_listing_of_missing_file", lambda *_: None)
+    monkeypatch.setattr(metaindex, "forget_description_missing", lambda *_: None)
+
+    with pytest.raises(DescriptionFileMissingError):
+        _read_1_minute_historical()
+
+
+def test_a_year_list_that_is_gone_is_passed_over_and_the_listing_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The year before answers for a list the listing names and the server has not; another failure is raised."""
+    _serve_lists(
+        monkeypatch,
+        historical={"2024": _list("00001 Older"), "2025": _list("00001 New")},
+        stations_with_files=["00001"],
+        recent=None,
+    )
+    download_file = metaindex.download_file
+    failure: list[Exception] = [FileNotFoundError("gone")]
+
+    def _download_file(url: str, **kwargs: object) -> File:
+        if "/2025/" in url:
+            return File(url=url, content=failure[0], status=404)
+        return download_file(url=url, **kwargs)
+
+    dropped: list[str] = []
+    monkeypatch.setattr(metaindex, "download_file", _download_file)
+    monkeypatch.setattr(metaindex, "forget_listing_of_missing_file", lambda url, *_: dropped.append(url))
+
+    assert _read_1_minute_historical() == [("00001", "Older")]
+    assert dropped == [f"{_1_MINUTE}{_NEWEST}"]
+
+    failure[0] = TimeoutError()
+    with pytest.raises(DownloadError):
+        _read_1_minute_historical()
+
+
+def test_the_cached_copy_of_a_list_that_names_no_station_is_dropped(tmp_path: Path) -> None:
+    """A body caught while DWD was writing it would otherwise answer for 12 hours."""
+    path = "/KL_Tageswerte_Beschreibung_Stationen.txt"
+    network._unreadable_dropped.clear()  # noqa: SLF001
+    with serving() as server:
+        server.contents[path] = _HEADER.encode("latin-1")
+        server.files.add(path)
+        settings = Settings(cache_dir=str(tmp_path / "cache"))
+        with pytest.raises(DescriptionFileMissingError):
+            metaindex._read_station_list(f"{server.base}{path}", settings)  # noqa: SLF001
+
+        server.contents[path] = _list("00001 Written")
+
+        df = metaindex._read_station_list(f"{server.base}{path}", settings).collect()  # noqa: SLF001
+    assert df.get_column("station_id").to_list() == ["00001"]
