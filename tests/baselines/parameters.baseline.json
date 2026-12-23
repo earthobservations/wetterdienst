@@ -18,6 +18,7 @@
     "eccc/observation",
     "fmi/observation",
     "geosphere/observation",
+    "hungaromet/observation",
     "imgw/hydrology",
     "imgw/meteorology",
     "ipma/observation",
@@ -120,7 +121,7 @@
           "temperature_air_max_2m",
           "temperature_air_mean_2m",
           "temperature_air_min_2m",
-          "wind_speed_max",
+          "wind_gust_max",
           "wind_speed_mean"
         ]
       },
@@ -1986,6 +1987,111 @@
         ]
       }
     },
+    "hungaromet/observation": {
+      "10_minutes": {
+        "data": [
+          "humidity_relative",
+          "precipitation_amount",
+          "pressure_air_site",
+          "radiation_global_intensity_mean",
+          "temperature_air",
+          "temperature_air_max",
+          "temperature_air_mean",
+          "temperature_air_min",
+          "temperature_soil_0_05m",
+          "temperature_soil_0_1m",
+          "temperature_soil_0_2m",
+          "temperature_soil_0_5m",
+          "temperature_soil_1m",
+          "temperature_water",
+          "visibility",
+          "wind_direction",
+          "wind_direction_gust_max",
+          "wind_gust_max",
+          "wind_speed_mean"
+        ],
+        "wind": [
+          "wind_direction",
+          "wind_direction_gust_max",
+          "wind_gust_max",
+          "wind_speed_mean"
+        ]
+      },
+      "hourly": {
+        "data": [
+          "humidity_relative",
+          "precipitation_amount",
+          "pressure_air_sea_level",
+          "pressure_air_site",
+          "radiation_global",
+          "temperature_air",
+          "temperature_air_max",
+          "temperature_air_mean",
+          "temperature_air_min",
+          "temperature_soil_0_05m",
+          "temperature_soil_0_1m",
+          "temperature_soil_0_2m",
+          "temperature_soil_0_5m",
+          "temperature_soil_1m",
+          "temperature_water",
+          "visibility",
+          "wind_direction",
+          "wind_direction_gust_max",
+          "wind_direction_mean_last_10min",
+          "wind_gust_max",
+          "wind_speed_mean",
+          "wind_speed_mean_last_10min"
+        ]
+      },
+      "daily": {
+        "data": [
+          "humidity_relative_mean",
+          "precipitation_amount",
+          "pressure_air_sea_level_mean",
+          "pressure_air_site_mean",
+          "radiation_global",
+          "temperature_air_max",
+          "temperature_air_mean",
+          "temperature_air_min",
+          "temperature_soil_mean_0_05m",
+          "temperature_soil_mean_0_1m",
+          "temperature_soil_mean_0_2m",
+          "temperature_soil_mean_0_5m",
+          "temperature_soil_mean_1m",
+          "temperature_water_mean",
+          "visibility_mean",
+          "wind_direction_gust_max",
+          "wind_gust_max",
+          "wind_speed_mean"
+        ],
+        "rain": [
+          "precipitation_amount",
+          "snow_depth"
+        ]
+      },
+      "monthly": {
+        "data": [
+          "humidity_relative_mean",
+          "precipitation_amount",
+          "pressure_air_sea_level_mean",
+          "pressure_air_site_mean",
+          "radiation_global",
+          "temperature_air_max",
+          "temperature_air_mean",
+          "temperature_air_min",
+          "temperature_soil_mean_0_05m",
+          "temperature_soil_mean_0_1m",
+          "temperature_soil_mean_0_2m",
+          "temperature_soil_mean_0_5m",
+          "temperature_soil_mean_1m",
+          "temperature_water_mean",
+          "visibility_mean",
+          "wind_direction_gust_max",
+          "wind_gust_max",
+          "wind_speed_mean"
+        ]
+      }
+    },
     "imgw/hydrology": {
       "daily": {
         "hydrology": [
@@ -3248,8 +3354,8 @@
         "daily/data": {
           "humidity_relative": "humidity_relative_mean",
           "pressure_air_site": "pressure_air_site_mean",
-          "wind_gust_max": "wind_speed_max",
-          "wind_speed": "wind_speed_mean"
+          "wind_speed": "wind_speed_mean",
+          "wind_speed_max": "wind_gust_max"
         },
         "monthly/data": {
           "temperature_air_max_2m": "temperature_air_max_2m_mean",
@@ -3688,5 +3794,5 @@
     "parameters": {},
     "in_dataset": {}
   },
-  "x-release": "0.206.0"
+  "x-release": "0.207.0"
 }

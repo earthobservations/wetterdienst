@@ -35,13 +35,7 @@ from tests.baselines.common import DIRECTORY, RELEASE, read, write
 BASELINE = DIRECTORY / "parameters.baseline.json"
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a caller
-ACCEPTED_BREAKS: dict[str, str] = {
-    "rename of wind_gust_max in chmi/observation/daily/data was removed": (
-        "the daily `Fmax` is `wind_gust_max` again (GH-4863), the name of 0.139.0 that 0.166.0 had changed to "
-        "`wind_speed_max`: the name is a parameter of the dataset, so no rename leads from it, and `wind_speed_max` "
-        "is refused with `wind_gust_max` named"
-    ),
-}
+ACCEPTED_BREAKS: dict[str, str] = {}
 
 #: a rename that ends up in a name that is renamed again is followed this far
 _CHAIN = 10
