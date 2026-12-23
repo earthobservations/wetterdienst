@@ -297,7 +297,7 @@ defineExpose({
     /** A picture is on the map */
     ready: !!picture.value,
     listed: frames.value.length > 0,
-    hasForecast: frames.value.some(frame => frame.kind === 'forecast'),
+    hasForecast: player.playable.value.some(frame => frame.kind === 'forecast'),
     failure: tourFailure.value,
   })),
   play: () => {
@@ -439,14 +439,17 @@ defineExpose({
         <!-- The map, the player under it and the legend of its colours -->
         <div v-else class="radar-stage" data-testid="radar-stage">
           <div class="radar-canvas">
-            <!-- the tour (GH-5035): the radar has no empty area to hold its button -->
-            <button v-if="!example" type="button" class="radar-chip radar-tour" data-testid="tour-start" data-print="hide" @click="emit('tour')">
-              <UIcon name="i-ph-play" class="size-4 shrink-0" />
-              {{ t('tour.start') }}
-            </button>
-            <div v-if="pictureWords && picture" class="radar-chip" :data-kind="picture.kind" aria-hidden="true" data-testid="radar-chip">
-              <UIcon :name="picture.kind === 'forecast' ? 'i-ph-fast-forward-fill' : 'i-ph-eye-fill'" class="size-4 shrink-0" />
-              {{ pictureWords.time }} · {{ pictureWords.ahead ?? pictureWords.kind }}
+            <!-- one row, which wraps where the map is too narrow for both chips -->
+            <div class="radar-chips">
+              <div v-if="pictureWords && picture" class="radar-chip" :data-kind="picture.kind" aria-hidden="true" data-testid="radar-chip">
+                <UIcon :name="picture.kind === 'forecast' ? 'i-ph-fast-forward-fill' : 'i-ph-eye-fill'" class="size-4 shrink-0" />
+                {{ pictureWords.time }} · {{ pictureWords.ahead ?? pictureWords.kind }}
+              </div>
+              <!-- the tour (GH-5035): the radar has no empty area to hold its button -->
+              <button v-if="!example" type="button" class="radar-chip radar-tour" data-testid="tour-start" data-print="hide" @click="emit('tour')">
+                <UIcon name="i-ph-play" class="size-4 shrink-0" />
+                {{ t('tour.start') }}
+              </button>
             </div>
             <ClientOnly>
               <StationMap
@@ -543,10 +546,6 @@ defineExpose({
 }
 /* which frame is on the map, over its top left corner: the time, and observed or forecast in words with an icon; a forecast has a dashed edge as the player's has */
 .radar-chip {
-  position: absolute;
-  z-index: 1001;
-  inset-inline-start: 0.75rem;
-  top: 0.75rem;
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -561,9 +560,21 @@ defineExpose({
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-/* the way into the tour, over the other corner */
+.radar-chips {
+  position: absolute;
+  z-index: 1001;
+  inset-inline: 0.75rem;
+  top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+  /* the row's empty space is the map's */
+  pointer-events: none;
+}
+/* the way into the tour, at the other end of the row */
 .radar-tour {
-  inset-inline: auto 0.75rem;
+  margin-inline-start: auto;
   min-height: 2.25rem;
   pointer-events: auto;
   cursor: pointer;

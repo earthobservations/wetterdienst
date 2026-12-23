@@ -56,9 +56,9 @@ async function step(page: Page, at: number, total: number, title: string) {
 }
 
 const TOURS = [
-  { tool: 'stripes', path: '/stripes', chunk: 'Stripes', steps: ['station', 'colours', 'years', 'take'] },
-  { tool: 'forecast', path: '/meteogram', chunk: 'Meteogram', steps: ['place', 'curves', 'run'] },
-  { tool: 'radar', path: '/radar', chunk: 'Radar', steps: ['play', 'forecast', 'legend', 'position'] },
+  { tool: 'stripes', path: '/stripes', chunk: 'Stripes', failsAt: 2, steps: ['station', 'colours', 'years', 'take'] },
+  { tool: 'forecast', path: '/meteogram', chunk: 'Meteogram', failsAt: 1, steps: ['place', 'curves', 'run'] },
+  { tool: 'radar', path: '/radar', chunk: 'Radar', failsAt: 1, steps: ['play', 'forecast', 'legend', 'position'] },
 ] as const
 
 /** What the reader finds in the marked area of the step, by its number */
@@ -92,7 +92,7 @@ const MARKED: Record<string, Record<number, (page: Page) => Promise<void>>> = {
 }
 
 for (const [device, viewport] of Object.entries(sizes)) {
-  for (const { tool, path, chunk, steps } of TOURS) {
+  for (const { tool, path, chunk, failsAt, steps } of TOURS) {
     test.describe(`the tour of ${tool} on a ${device}`, () => {
       test.use({ viewport })
 
@@ -131,13 +131,13 @@ for (const [device, viewport] of Object.entries(sizes)) {
         await open(page, baseURL!, path, broken)
         await page.getByTestId('tour-start').click()
         const failure = page.getByTestId('tour-failure')
-        for (let at = 1; at <= steps.length; at++) {
+        // the steps before the one that needs what is missing, which Next does not leave
+        for (let at = 1; at < failsAt; at++) {
           await expect(hint(page)).toContainText(`Step ${at} of ${steps.length}`)
-          await expect(failure.or(next(page).and(page.locator(':not([aria-disabled])'))).first()).toBeVisible(SLOW)
-          if (await failure.isVisible())
-            break
+          await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', SLOW)
           await next(page).click()
         }
+        await expect(hint(page)).toContainText(`Step ${failsAt} of ${steps.length}`)
         await expect(failure).toBeVisible(SLOW)
         await expect(next(page)).toHaveAttribute('aria-disabled', 'true')
         broken.source = false
@@ -208,6 +208,14 @@ test.describe('the reader\'s own', () => {
 test.describe('the Forecast on a phone', () => {
   test.use({ viewport: sizes.phone })
 
+  test('has the radar\'s two chips apart', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/de-hh/radar')
+    await page.getByTestId('radar-step-forward').click()
+    const chip = (await page.getByTestId('radar-chip').boundingBox())!
+    const button = (await page.getByTestId('tour-start').boundingBox())!
+    expect(button.x >= chip.x + chip.width || button.y >= chip.y + chip.height).toBe(true)
+  })
+
   test('has its button where it moves nothing down', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/meteogram')
     // in the empty area, under the station's card
@@ -215,8 +223,33 @@ test.describe('the Forecast on a phone', () => {
     const top = () => page.locator('[data-tour="forecast-station"]').evaluate(card => card.getBoundingClientRect().top + window.scrollY)
     const before = await top()
     await page.goto('/meteogram?station=10147')
-    // with a station, an icon in the title's row
-    await expect(page.locator('.page-title-row').getByTestId('tour-start')).toBeVisible(SLOW)
+    // with a station, a link at the end of the eyebrow's line
+    const link = page.locator('.page-corner').getByTestId('tour-start')
+    await expect(link).toBeVisible(SLOW)
     expect(await top()).toBe(before)
+    // no row of actions, which empty would be a gap above the tool
+    await expect(page.locator('.page-header > div > [data-print="hide"]')).toHaveCount(0)
+  })
+
+  test('has a button there that lies over no other, in any language', async ({ page }) => {
+    for (const locale of ['', '/de-hh', '/es', '/lb', '/fr']) {
+      await page.goto(`${locale}/meteogram?station=10147`)
+      const link = page.locator('.page-corner').getByTestId('tour-start')
+      await expect(link).toBeVisible(SLOW)
+      const box = (await link.boundingBox())!
+      expect(box.height).toBeGreaterThanOrEqual(43)
+      for (const other of [page.getByTestId('page-info'), page.locator('.page-title-row button').last(), page.locator('.page-eyebrow')]) {
+        const its = (await other.boundingBox())!
+        // the eyebrow's line is shared: its words end before the link begins
+        const words = await other.evaluate((el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          return range.getBoundingClientRect().toJSON() as { x: number, y: number, width: number, height: number }
+        })
+        const area = (await other.getAttribute('class'))?.includes('page-eyebrow') ? words : its
+        const apart = box.x >= area.x + area.width || area.x >= box.x + box.width || box.y >= area.y + area.height || area.y >= box.y + box.height
+        expect(apart, `${locale || 'en'}: ${JSON.stringify([box, area])}`).toBe(true)
+      }
+    }
   })
 })

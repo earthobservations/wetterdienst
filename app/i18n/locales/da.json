@@ -2296,9 +2296,9 @@
         "none": "Løkken dækker cirka de sidste to timer, et billede hvert 5. minut. “{button}” sætter den i gang."
       },
       "forecast": {
-        "title": "Radar eller prognose",
-        "text": "Over skyderen ses billedets tidspunkt. “{observed}” betyder, at radaren har målt det. Skyderens skraverede ende er prognosen: regnen flyttet videre ved beregning, ikke en vejrmodel.",
-        "none": "Lige nu er der ingen prognose: alle billeder i løkken er målt af radaren."
+        "title": "Radar eller udsigt",
+        "text": "Over skyderen ses billedets tidspunkt. “{observed}” betyder, at radaren har målt det. Skyderens skraverede ende er udsigten: regnen flyttet videre ved beregning, ikke en vejrmodel.",
+        "none": "Lige nu er der ingen udsigt: alle billeder i løkken er målt af radaren."
       },
       "legend": {
         "title": "Hvad farverne betyder",

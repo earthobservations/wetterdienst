@@ -3,9 +3,9 @@
 // a phone, or once there is no empty area, there as a link.
 //
 // A page whose header must not grow on a phone (`still`, the Forecast's) keeps the button in the empty area at every
-// width, and once that is gone has an icon beside the title on a phone (`title`), which adds no row
+// width, and once that is gone has a link at the end of the eyebrow's line on a phone (`corner`), which adds no row
 const props = defineProps<{
-  place: 'header' | 'empty' | 'title'
+  place: 'header' | 'empty' | 'corner'
   /** Something is chosen, so that the empty area is gone */
   chosen?: boolean
   still?: boolean
@@ -15,7 +15,7 @@ const emit = defineEmits<{ press: [] }>()
 const { t } = useI18n()
 const phone = usePhone()
 const shown = computed(() => {
-  if (props.place === 'title')
+  if (props.place === 'corner')
     return phone.value && props.chosen
   if (props.place === 'empty')
     return props.still || !phone.value
@@ -25,14 +25,14 @@ const quiet = computed(() => props.place === 'header' && !(phone.value && !props
 </script>
 
 <template>
+  <!-- its box reaches up from the eyebrow's line, so that it stays clear of the title's row under it -->
   <UButton
-    v-if="shown && place === 'title'"
+    v-if="shown && place === 'corner'"
+    :label="t('tour.start')"
     icon="i-ph-play"
-    color="neutral"
-    variant="ghost"
-    class="min-h-11 min-w-11 shrink-0 justify-center"
-    :aria-label="t('tour.start')"
-    :title="t('tour.start')"
+    size="sm"
+    variant="link"
+    class="h-11 items-end px-0 pb-0"
     data-testid="tour-start"
     @click="emit('press')"
   />

@@ -481,6 +481,9 @@ watch(stations, () => {
 
 // Persist the display toggles to the settings store; the chart draws what they say as they change
 watch([showTitle, showYears, showDataAvailability, showSource], () => {
+  // the tour's copy remembers nothing
+  if (props.example)
+    return
   settings.value.stripes.showTitle = showTitle.value
   settings.value.stripes.showYears = showYears.value
   settings.value.stripes.showDataAvailability = showDataAvailability.value

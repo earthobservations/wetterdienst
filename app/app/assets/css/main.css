@@ -1193,6 +1193,13 @@
 .page-title-row .page-title {
   min-width: 0;
 }
+/* A phone's small action at the end of the eyebrow's line. Its box reaches up from that line into the header's padding, so
+   that it moves nothing and stays clear of the title's row under it */
+.page-corner {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: calc(100% - 1.125rem);
+}
 .page-info.page-info {
   flex: none;
   width: 2.75rem;

@@ -2,6 +2,7 @@
 const { t } = useI18n()
 // The tour (GH-5035). The page is the app's most visited: the button moves nothing down, and nothing is loaded for it
 const chosen = ref(false)
+const phone = usePhone()
 const { tour, start, end } = useTourStart(() => import('~/components/MeteogramTour.vue'), { endsOnLink: true })
 useHead({ title: () => t('meteogram.title') })
 </script>
@@ -12,14 +13,15 @@ useHead({ title: () => t('meteogram.title') })
       <template #about>
         <ToolAbout tool="forecast" />
       </template>
-      <template #actions>
+      <!-- not on a phone, where an empty row of actions would still be a gap above the tool -->
+      <template v-if="!phone" #actions>
         <ClientOnly>
           <TourStartButton place="header" still :chosen="chosen" @press="start" />
         </ClientOnly>
       </template>
-      <template #titleActions>
+      <template #corner>
         <ClientOnly>
-          <TourStartButton place="title" :chosen="chosen" @press="start" />
+          <TourStartButton place="corner" :chosen="chosen" @press="start" />
         </ClientOnly>
       </template>
     </PageHeader>

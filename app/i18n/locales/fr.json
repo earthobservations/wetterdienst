@@ -2277,7 +2277,7 @@
       "curves": {
         "title": "Lis les courbes",
         "text": "De haut en bas : vent et rafales, pluie et neige, nuages, température et point de rosée, puis pression de l'air, pour environ dix jours. Les bandes teintées sont les heures de jour. « {compact} » montre à la place une carte par jour.",
-        "swipe": "Faites glisser le graphique sur le côté pour voir les jours suivants. Les courbes du bas sont derrière cette explication."
+        "swipe": "Fais glisser le graphique sur le côté pour voir les jours suivants. Les courbes du bas sont derrière cette explication."
       },
       "run": {
         "title": "Quelle prévision, et de quand",

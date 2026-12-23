@@ -2296,9 +2296,9 @@
         "none": "De Slööp wiest üm un bi de lesten twee Stünnen, een Bild elkeen 5 Minuten. „{button}“ lett ehr lopen."
       },
       "forecast": {
-        "title": "Radar oder Vörutsaag",
-        "text": "Över den Schuver steiht de Tiet vun dat Bild. „{observed}“ heet, dat Radar hett dat meten. Dat strichelte Enn vun den Schuver is de Vörutsaag: de Regen utrekent wiederschaven, keen Wedermodell.",
-        "none": "Opstunns gifft dat keen Vörutsaag: Elkeen Bild vun de Slööp hett dat Radar meten."
+        "title": "Radar oder Utsicht",
+        "text": "Över den Schuver steiht de Tiet vun dat Bild. „{observed}“ heet, dat Radar hett dat meten. Dat strichelte Enn vun den Schuver is de Utsicht: de Regen utrekent wiederschaven, keen Wedermodell.",
+        "none": "Opstunns gifft dat keen Utsicht: Elkeen Bild vun de Slööp hett dat Radar meten."
       },
       "legend": {
         "title": "Wat de Farven heet",

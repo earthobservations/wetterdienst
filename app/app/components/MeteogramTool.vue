@@ -639,7 +639,8 @@ defineExpose({
       return true
     }
     if (selectedStation.value && (pending.value || failure.value)) {
-      void retryValues()
+      // not `retryValues`, which does nothing while the Retry before it still waits: this gives that request up
+      void fetchMeteogram(selectedStation.value)
       return true
     }
     return false
