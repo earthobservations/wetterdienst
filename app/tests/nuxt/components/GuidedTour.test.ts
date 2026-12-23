@@ -91,6 +91,16 @@ describe('guidedTour', () => {
     await vi.waitFor(() => expect(layer.style.display).toBe(''))
   })
 
+  it('leaves Escape to what closes on it by itself', async () => {
+    const wrapper = await mount()
+    const readout = document.createElement('div')
+    readout.dataset.closesOnEscape = ''
+    document.body.append(readout)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true }))
+    expect(wrapper.emitted('end')).toBeUndefined()
+    readout.remove()
+  })
+
   it('says what failed, with a Retry, and does not go on', async () => {
     const wrapper = await mount()
     await press('tour-next')

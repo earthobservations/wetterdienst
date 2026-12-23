@@ -8,7 +8,7 @@ import { EXPLORER_TOUR_EXAMPLE, explorerTourSteps } from '../../app/utils/explor
 
 function tool(status: Partial<ExplorerTourTool['tourStatus']> = {}) {
   return {
-    tourStatus: { dataReady: true, dataFailure: null, placeReady: true, placeFailed: false, answered: false, hasRows: true, pending: false, fetchFailure: null, ...status },
+    tourStatus: { dataReady: true, dataFailure: null, placeReady: true, placeFailed: false, answered: false, hasRows: true, chartFailed: false, pending: false, fetchFailure: null, ...status },
     fetchValues: vi.fn(),
     refetchValues: vi.fn(),
     showView: vi.fn(),
@@ -62,6 +62,11 @@ describe('the Explorer\'s tour', () => {
     const answered = tool({ answered: true })
     steps(answered, false, true)[4]!.prepare!()
     expect(answered.showView).toHaveBeenLastCalledWith('graph', { compact: true })
+  })
+
+  it('leaves the buttons of a chart that could not be drawn to the reader', () => {
+    expect(steps(tool({ answered: true }))[4]!.interactive).toBe(false)
+    expect(steps(tool({ answered: true, chartFailed: true }))[4]!.interactive).toBe(true)
   })
 
   it('does not speak of numbers an answer without rows does not have', () => {

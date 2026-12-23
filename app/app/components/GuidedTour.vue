@@ -106,7 +106,8 @@ watch(index, () => {
 
 function onKeydown(event: KeyboardEvent) {
   // a list, menu or dialog that is open is closed by this key, and not the tour: they listen on the window, after this
-  if (event.key !== 'Escape' || event.defaultPrevented || overlayIsOpen(document))
+  // and what closes on it by itself says so (the chart's readout)
+  if (event.key !== 'Escape' || event.defaultPrevented || overlayIsOpen(document) || document.querySelector('[data-closes-on-escape]'))
     return
   event.preventDefault()
   emit('end')

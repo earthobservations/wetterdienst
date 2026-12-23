@@ -687,6 +687,7 @@ defineExpose({
       answered: !!viewer?.holdsSelection && !viewer.valuesPending,
       pending: !!viewer?.valuesPending,
       hasRows: viewer?.hasRows ?? false,
+      chartFailed: viewer?.chartFailed ?? false,
       fetchFailure: viewer && !viewer.valuesPending ? viewer.fetchErrorMessage : null,
     }
   }),

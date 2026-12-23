@@ -27,6 +27,7 @@ export interface ExplorerTourTool {
     placeFailed: boolean
     answered: boolean
     hasRows: boolean
+    chartFailed: boolean
     pending: boolean
     fetchFailure: string | null
   }
@@ -99,6 +100,10 @@ export function explorerTourSteps(
     },
     {
       target: '[data-tour="view"], [data-tour="result"]',
+      // a chart that could not be drawn says so itself, with a Retry and a Reload, which then take clicks
+      get interactive() {
+        return status()?.chartFailed
+      },
       title: () => t('tour.explorer.chart.title'),
       text: () => t('tour.explorer.chart.text'),
       prepare: showValues('graph'),
