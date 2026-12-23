@@ -205,6 +205,8 @@ test.describe('what lies in the marked area', () => {
       const [over, under] = [await toast.boundingBox(), await hint(page).boundingBox()]
       return !!over && !!under && over.y >= 0 && over.y + over.height <= under.y
     }).toBe(true)
+    // and no room is made at the foot of the page for a toast that stands at the top
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--app-toast-inset'))).toBe('0px')
     await next(page).click()
     await expect(hint(page)).toHaveCount(0)
   })
