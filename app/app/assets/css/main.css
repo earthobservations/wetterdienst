@@ -1989,3 +1989,26 @@ html[data-dialog-viewport] .app-vv-dialog {
   --compare-a: #3b82f6;
   --compare-b: #f59e0b;
 }
+
+/* the parameters of an endpoint (`docs/usage/restapi/*.md`, GH-5030): a list without bullets, each entry under a hairline with its
+   name, type and default on the first line. The names are as long as `plausibility_consistency`, which fits 320 px */
+.docs-prose .docs-parameters > ul {
+  /* an empty marker, not `none`, which makes VoiceOver in Safari drop the list */
+  list-style-type: "";
+  padding-inline-start: 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.docs-prose .docs-parameters > ul > li {
+  margin: 0;
+  padding-block: 0.75rem;
+  padding-inline-start: 0;
+  border-top: 1px solid var(--ui-border);
+}/* what is folded away on such a page */
+.docs-prose details {
+  margin-block: 1rem;
+}
+.docs-prose summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ui-primary);
+}

@@ -28,6 +28,25 @@ every command (the options of one command are `wetterdienst <command> --help`). 
 behind, so that the links to its sections still land somewhere: the app links to `restapi.html#mcp-endpoint`, and the
 README and PyPI to the pages by name.
 
+## The page of a REST endpoint
+
+An endpoint has a page under `usage/restapi/` (`values.md` is the pattern, GH-5030), named in the hidden toctree at
+the end of `usage/restapi.md`. In this order: one sentence, the method and address, one real call with its answer (a
+fixed past window, run against the hosted server), the parameters in groups, the answer, the errors, more calls. Short
+sentences; what few readers need is folded away in `<details>`.
+
+The parameters stand between `<!-- parameters -->` and `<!-- /parameters -->`, one list entry each:
+
+```markdown
+- **`rank`** · whole number, 1 to 1000000 · optional
+
+  The nearest so many stations that have values. Example: `rank=3`
+```
+
+`tests/test_docs_endpoint_pages.py` holds name, type, allowed values, bounds and default to the OpenAPI document
+(`tests/ui/openapi.snapshot.json`) and each example to the request model: add the page to its `PAGES`. A test cannot
+judge a sentence, so read each against the code.
+
 ## Samples
 
 Show the simplest call first and add one idea per sample. The same example data runs through the pages: DWD

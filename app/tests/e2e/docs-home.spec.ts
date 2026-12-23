@@ -132,6 +132,20 @@ test.describe('the side menu and the header of the documentation', () => {
     await expect(page.getByTestId('docs-crumbs').getByRole('link')).toHaveText(['Data', 'Providers', 'DWD', 'Observation'])
   })
 
+  test('has the pages of the REST API below its link in the API reference, and only there (GH-5030)', async ({ page }) => {
+    const nav = page.locator(SIDEBAR)
+    await page.goto('/docs/usage/python-api')
+    await expect(nav.getByRole('link', { name: 'REST API', exact: true })).toHaveAttribute('href', '/docs/usage/restapi')
+    await expect(nav.getByRole('link', { name: 'Get values', exact: true })).toHaveCount(0)
+
+    await nav.getByRole('link', { name: 'REST API', exact: true }).click()
+    await expect(nav.getByRole('link', { name: 'REST API', exact: true })).toHaveAttribute('aria-current', 'page')
+    await nav.getByRole('link', { name: 'Get values', exact: true }).click()
+    await expect(page).toHaveURL(/\/docs\/usage\/restapi\/values$/)
+    await expect(nav.getByRole('link', { name: 'Get values', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByTestId('docs-crumbs').getByRole('link')).toHaveText(['API reference', 'REST API'])
+  })
+
   test('cuts off no link, however deep the page', async ({ page }) => {
     for (const path of ['/docs/data/provider/dwd/observation', '/docs/data/provider/dwd/observation/10_minutes']) {
       await page.goto(path)
