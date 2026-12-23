@@ -139,6 +139,13 @@ async function openNetwork(key: string) {
 }
 
 const PHASES = new Set(['starting', 'providers', 'planning', 'stations', 'fetching', 'loading', 'running'])
+/** How long a start of DuckDB, a large download, is waited for by the tour's Retry before it is made anew (GH-5035) */
+const START_GIVEN_UP_MS = 30_000
+let startingSince = 0
+watch(phase, (now) => {
+  if (now === 'starting')
+    startingSince = Date.now()
+})
 const phaseText = computed(() => PHASES.has(phase.value) ? t(`queryPage.phase.${phase.value}`, detail.value) : '')
 
 const failureText = computed(() => failure.value ? describeFailure(failure.value) : '')
@@ -288,9 +295,9 @@ defineExpose({
     view.value = 'table'
   },
   tourRetry: () => {
-    // a DuckDB that does not start is not waited for again: a new copy starts one of its own
+    // a DuckDB that is slow to start is waited for, one that does not start is not: a new copy starts one of its own
     if (phase.value === 'starting')
-      return false
+      return Date.now() - startingSince < START_GIVEN_UP_MS
     if (!busy.value && !failure.value)
       return false
     void run(sql.value)

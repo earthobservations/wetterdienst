@@ -191,9 +191,13 @@ test.describe('around the tour', () => {
       await step(page, at, 5, en.tour.query[TOURS[0].steps[at - 1]!].title)
       await next(page).click()
     }
-    await expect(page.getByTestId('tour-retry')).toBeVisible(SLOW)
+    const retry = page.getByTestId('tour-retry')
+    await expect(retry).toBeVisible(SLOW)
     stalled = false
-    await page.getByTestId('tour-retry').click()
+    // the first Retry waits on: a slow download is not begun again. Offered anew after that, it starts another database
+    await retry.click()
+    await expect(retry).toBeVisible(SLOW)
+    await retry.click()
     await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', SLOW)
   })
 
