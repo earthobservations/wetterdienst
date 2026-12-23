@@ -564,11 +564,12 @@ def _rows_read_of(
 
     A provider that reads whole files (`_reads_whole_files`) parses the files of the periods it reads for the dataset
     (`_periods_of`) whatever the window: the record of the station, from where the release of the periods begins
-    (`_start_of_periods_read`; for a station whose record is not published, from the start its dataset assumes, as the
+    (`_recent_read_start_of`, else `_start_of_periods_read`; for a station whose record is not published, from the start its dataset assumes, as the
     rows returned count it) to its end. Where `historical` is read and the provider cuts it into files
     (`_historical_files_of`), only those that overlap the window, and the files of the other periods read, which are
-    parsed whole as well. A cell of a file weighs `READ_CELL_WEIGHT`, the cells being the readings times the parameters
-    of the dataset (the files hold all of them, whichever were asked for).
+    parsed whole as well. A cell of a file weighs `READ_CELL_WEIGHT`, the cells being the readings times the columns of
+    readings of the dataset (`_read_columns_of`: the files hold all of them, whichever were asked for). Reading
+    `historical` adds what finding its files holds (`_file_index_rows_of`).
     """
     if not request._reads_whole_files:  # noqa: SLF001
         return 0
@@ -587,7 +588,7 @@ def _rows_read_of(
         start = None if assumed is None else (assumed if span is not None else _ASSUMED_RECORD_START)
     if start is None:
         return 0
-    spans, cut = _spans_read(request, dataset, periods, (start, end), window, now=now)
+    spans = _spans_read(request, dataset, periods, (start, end), window, now=now)
     # `subdaily` names no interval (three readings a day, four of the extreme wind): counted at 6 hours
     resolution = dataset.resolution.value
     resolution = Resolution.HOUR_6 if resolution is Resolution.SUBDAILY else resolution
@@ -596,7 +597,8 @@ def _rows_read_of(
     # parsed once for each period read
     if len(spans) == 1 and request._recent_span_of(dataset) is None:  # noqa: SLF001
         readings *= max(len(periods & set(dataset.periods)), 1)
-    index = request._file_index_rows_of(dataset) if cut else 0  # noqa: SLF001
+    # found once for a request that reads `historical`, whether its window narrows the files or not (GH-5004)
+    index = request._file_index_rows_of(dataset) if Period.HISTORICAL in periods else 0  # noqa: SLF001
     return math.ceil(readings * request._read_columns_of(dataset) * READ_CELL_WEIGHT) + index  # noqa: SLF001
 
 
@@ -608,11 +610,8 @@ def _spans_read(
     window: tuple[dt.datetime | None, dt.datetime | None],
     *,
     now: dt.datetime,
-) -> tuple[list[tuple[dt.datetime, dt.datetime]], bool]:
-    """Give the spans of time the files of the periods read cover: one, or the cut `historical` files and the rest.
-
-    With them, whether cut `historical` files are read.
-    """
+) -> list[tuple[dt.datetime, dt.datetime]]:
+    """Give the spans of time the files of the periods read cover: one, or the cut `historical` files and the rest."""
 
     def since_release(read: set[Period]) -> tuple[dt.datetime, dt.datetime]:
         start, end = record
@@ -632,7 +631,7 @@ def _spans_read(
 
     window_start, window_end = window
     if Period.HISTORICAL not in periods or window_start is None or window_end is None:
-        return [since_release(periods)], False
+        return [since_release(periods)]
     # the window brought into the record: a window may reach any year, which the bounds of a file cannot, and a station
     # named by id is read whatever its record says, so one outside of it counts the file at that end
     start, end = record
@@ -640,11 +639,11 @@ def _spans_read(
     last = max(min(end, window_end), first)
     files = request._historical_files_of(dataset, first, last)  # noqa: SLF001
     if files is None:
-        return [since_release(periods)], False
+        return [since_release(periods)]
     spans = [(max(start, files[0]), min(end, files[1]))]
     if others := periods - {Period.HISTORICAL}:
         spans.append(since_release(others))
-    return spans, True
+    return spans
 
 
 def _forecast_span(

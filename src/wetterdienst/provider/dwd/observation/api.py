@@ -929,7 +929,7 @@ class DwdObservationRequest(TimeseriesRequest):
         """Give where the `recent` 1 and 5 minute precipitation archives begin, for what a request reads (GH-5004).
 
         Their files begin on 2023-01-01 (stations 01975 and 15444, 2026-12-23), 4 years where `_recent_span_of` allows
-        8 for the row limit. A day is taken off for the MEZ. Should DWD cut the release later, this counts too much;
+        8 for the row limit. A day of margin is taken off. Should DWD cut the release later, this counts too much;
         should it not cut it, the estimate grows with the files.
         """
         if dataset.resolution.value in (Resolution.MINUTE_1, Resolution.MINUTE_5):

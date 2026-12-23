@@ -620,8 +620,8 @@ class TimeseriesRequest:
     #: whether a station's data is read from files that hold more than the window asks for: the files of the periods
     #: read, whole, though the answer is the rows of a window. The rows budget of the REST API reserves what such a file
     #: holds while it is parsed, which is more than the rows the request returns (`ui.limits`, GH-4946). A provider that
-    #: reads whole files sets it and says what its files hold by `_recent_span_of`, `_now_span_of` and
-    #: `_historical_files_of`.
+    #: reads whole files sets it and says what its files hold by `_recent_span_of`, `_recent_read_start_of`,
+    #: `_now_span_of`, `_historical_files_of`, `_read_columns_of` and `_file_index_rows_of`.
     _reads_whole_files: ClassVar[bool] = False
 
     def _historical_files_of(

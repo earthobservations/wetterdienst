@@ -2366,14 +2366,15 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   month, and the 10 minute data, cut by decade (the urban datasets are not cut), the `historical` archives that overlap
   the window, and the `recent` one beside them where both are read. A request that reads monthly `historical` archives
   of the 1 or 5 minute data counts 175,000 rows more, for the index of all of them that it builds (100 to 145 MB a
-  request, measured). So a current week of the 5 minute data is about 200,000 rows, and two such requests are built at
-  once under the default budget; one of the 1 minute data is about 1,000,000, more than the whole budget, and is served
-  alone. A week of the 10 minute data of 2005 holds its decade (about 0.26 GB): twenty of them at once took 5.2 GB over
-  an idle server before and 0.3 GB now, with 13 served and the rest a 503 `server-busy` that asks to be retried. The
-  limit of the rows (`WD_RESTAPI_MAX_ROWS`) stays on the rows returned: no request is refused for what it reads. A
-  `rank` request is counted from its first `rank` stations though it may read farther ones
-  ([#5002](https://github.com/earthobservations/wetterdienst/issues/5002)). Other providers are not counted by what they
-  read, only by what they return ([#4997](https://github.com/earthobservations/wetterdienst/issues/4997)).
+  request, measured). So a current week of the 5 minute data, one that reaches back into no earlier year, is about
+  200,000 rows, and two such requests are built at once under the default budget; one of the 1 minute data is about
+  1,000,000, more than the whole budget, and is served alone. A week of the 10 minute data of 2005 holds its decade
+  (about 0.26 GB): twenty of them at once took 5.2 GB over an idle server before and 0.3 GB now, with 13 served and the
+  rest a 503 `server-busy` that asks to be retried. The limit of the rows (`WD_RESTAPI_MAX_ROWS`) stays on the rows
+  returned: no request is refused for what it reads. A `rank` request is counted from its first `rank` stations though
+  it may read farther ones ([#5002](https://github.com/earthobservations/wetterdienst/issues/5002)). Other providers are
+  not counted by what they read, only by what they return
+  ([#4997](https://github.com/earthobservations/wetterdienst/issues/4997)).
 - **What is not counted**: a request is reserved after the refusals of its limits (not after those of a `filter` or
   `sort` name its request does not have: those are told as the values are read), so one that is refused for them is a
   400 at once; `interpolate` and `summarize` reserve the rows of their window, not the readings of the

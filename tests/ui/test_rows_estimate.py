@@ -571,3 +571,15 @@ def test_the_row_limit_still_reads_the_recent_release_of_1_minute_data_as_eight_
     stations = _stations_of(request, 1, start=dt.datetime(2008, 4, 29, tzinfo=_UTC), end=_MEASURED_ON)
 
     assert estimate_rows(stations) > 8 * 365 * 1440
+
+
+@pytest.mark.parametrize("periods", [None, "historical"])
+@pytest.mark.parametrize("resolution", ["1_minute", "5_minutes"])
+def test_the_index_of_the_archives_is_counted_without_a_window(resolution: str, periods: str | None) -> None:
+    """A request with no `timestamp` finds the monthly archives too, whatever little its station holds (GH-5004)."""
+    request = DwdObservationRequest(parameters=f"{resolution}/precipitation/precipitation_amount", periods=periods)
+    stations = _stations_of(
+        request, 1, start=dt.datetime(2015, 6, 1, tzinfo=_UTC), end=dt.datetime(2015, 7, 1, tzinfo=_UTC)
+    )
+
+    assert estimate_largest_station_rows_read(stations) >= 175_000
