@@ -27,6 +27,16 @@ import { cellView } from '~/utils/storm-cells'
 // rounded to about 1 km in the browser, kept only with the tick): the map marks it and centres on it, and the marker can be hidden. The
 // radar is the same picture for everyone, so the position goes to no request of the backend; it is only drawn.
 
+// The tour's own copy of the tool (GH-5035): its loop waits for the reader's "Play"
+const props = defineProps<{
+  /** Given for the tour's copy, which has nothing of the address to take */
+  example?: Record<string, string>
+}>()
+const emit = defineEmits<{
+  /** The reader presses "Show me how" */
+  tour: []
+}>()
+
 const { t } = useI18n()
 const creditLine = useCreditLine()
 const formatLanguage = useFormatLanguage()
@@ -45,10 +55,27 @@ const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
 // ---- the radar ------------------------------------------------------------------------------------------------------
 
-const radar = useRadarFrames(() => true)
+// the reader's tool, set aside while the tour shows its copy, asks for no new list and no cells meanwhile
+const active = ref(true)
+
+const radar = useRadarFrames(() => active.value)
 const loop = computed(() => radar.loop.value)
 const frames = computed(() => loop.value?.frames ?? [])
-const player = useRadarPlayer(frames, { autoplay: () => !reducedMotion.value })
+const player = useRadarPlayer(frames, { autoplay: () => !props.example && !reducedMotion.value })
+// and its loop rests until it is back
+let restedPlaying = false
+onDeactivated(() => {
+  active.value = false
+  restedPlaying = player.playing.value
+  if (restedPlaying)
+    player.pause()
+})
+onActivated(() => {
+  active.value = true
+  if (restedPlaying)
+    player.play()
+  restedPlaying = false
+})
 
 /**
  * The frame whose picture is on the map: the one the loop is at, once its image is in hand. A frame the reader moved to that is not in yet
@@ -123,7 +150,7 @@ const radarCredit = computed(() => {
 // ---- the thunderstorm cells of DWD's radar (GH-4208) ---------------------------------------------------------------
 
 const cellsOn = ref(true)
-const storm = useStormCells(() => cellsOn.value)
+const storm = useStormCells(() => active.value && cellsOn.value)
 /**
  * The cells the map draws: none where they are off, the scan has not come, or it is out of date (more than 20 minutes old: the list
  * keeps it and says so, and the map does not draw cells that were true then as the sky now)
@@ -226,7 +253,8 @@ const positionStatus = computed(() => {
 
 /** Brings the map into view on a phone, where it is over the panel */
 async function showMap() {
-  if (wide.value)
+  // not where the tool is set aside: the stage the page holds then is the tour's copy's
+  if (wide.value || !active.value)
     return
   await nextTick()
   document.querySelector('.radar-stage')?.scrollIntoView({ block: 'start', behavior: reducedMotion.value ? 'auto' : 'smooth' })
@@ -267,6 +295,36 @@ watch(canHide, (now, before) => {
 }, { flush: 'pre' })
 
 const licenseLink = computed(() => loop.value?.credit?.license ?? null)
+
+// what the tour waits for, step by step, and what it does (GH-5035)
+const tourFailure = computed(() => {
+  if (radar.status.value === 'error')
+    return unavailable.value ? t('radar.unavailable') : t('radar.failed')
+  if (loop.value && !frames.value.length)
+    return t('radar.empty')
+  const { loaded, failed, total } = player.progress.value
+  return total > 0 && loaded === 0 && failed === total ? t('radar.framesNone') : null
+})
+defineExpose({
+  tourStatus: computed(() => ({
+    /** A picture is on the map */
+    ready: !!picture.value,
+    listed: frames.value.length > 0,
+    hasForecast: player.playable.value.some(frame => frame.kind === 'forecast'),
+    failure: tourFailure.value,
+  })),
+  play: () => {
+    if (!player.playing.value)
+      player.toggle()
+  },
+  // the list is asked for again where it failed; pictures that failed, or are slow, by a new copy
+  tourRetry: () => {
+    if (radar.status.value !== 'error')
+      return false
+    void radar.retry()
+    return true
+  },
+})
 </script>
 
 <template>
@@ -394,9 +452,17 @@ const licenseLink = computed(() => loop.value?.credit?.license ?? null)
         <!-- The map, the player under it and the legend of its colours -->
         <div v-else class="radar-stage" data-testid="radar-stage">
           <div class="radar-canvas">
-            <div v-if="pictureWords && picture" class="radar-chip" :data-kind="picture.kind" aria-hidden="true" data-testid="radar-chip">
-              <UIcon :name="picture.kind === 'forecast' ? 'i-ph-fast-forward-fill' : 'i-ph-eye-fill'" class="size-4 shrink-0" />
-              {{ pictureWords.time }} · {{ pictureWords.ahead ?? pictureWords.kind }}
+            <!-- one row, which wraps where the map is too narrow for both chips -->
+            <div class="radar-chips">
+              <div v-if="pictureWords && picture" class="radar-chip" :data-kind="picture.kind" aria-hidden="true" data-testid="radar-chip">
+                <UIcon :name="picture.kind === 'forecast' ? 'i-ph-fast-forward-fill' : 'i-ph-eye-fill'" class="size-4 shrink-0" />
+                {{ pictureWords.time }} · {{ pictureWords.ahead ?? pictureWords.kind }}
+              </div>
+              <!-- the tour (GH-5035): the radar has no empty area to hold its button -->
+              <button v-if="!example" type="button" class="radar-chip radar-tour" data-testid="tour-start" data-print="hide" @click="emit('tour')">
+                <UIcon name="i-ph-play" class="size-4 shrink-0" />
+                {{ t('tour.start') }}
+              </button>
             </div>
             <ClientOnly>
               <StationMap
@@ -493,10 +559,6 @@ const licenseLink = computed(() => loop.value?.credit?.license ?? null)
 }
 /* which frame is on the map, over its top left corner: the time, and observed or forecast in words with an icon; a forecast has a dashed edge as the player's has */
 .radar-chip {
-  position: absolute;
-  z-index: 1001;
-  inset-inline-start: 0.75rem;
-  top: 0.75rem;
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -510,6 +572,29 @@ const licenseLink = computed(() => loop.value?.credit?.license ?? null)
   box-shadow: 0 1px 3px rgb(15 23 42 / 0.15);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+.radar-chips {
+  position: absolute;
+  z-index: 1001;
+  inset-inline: 0.75rem;
+  top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+  /* the row's empty space is the map's */
+  pointer-events: none;
+}
+/* the way into the tour, at the other end of the row */
+.radar-tour {
+  margin-inline-start: auto;
+  min-height: 2.25rem;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.radar-tour:focus-visible {
+  outline: 2px solid var(--app-focus-ring);
+  outline-offset: 2px;
 }
 .radar-chip[data-kind="forecast"] {
   border-style: dashed;

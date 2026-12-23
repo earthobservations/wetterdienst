@@ -811,6 +811,7 @@ const selectionStyle = computed(() => {
           :aria-label="t('stripes.chart.readoutFor', { year: readout.year })"
           :style="readoutStyle"
           data-testid="stripes-readout"
+          data-closes-on-escape
         >
           <div class="flex items-start gap-2">
             <span class="sc-swatch" aria-hidden="true" :style="{ background: readout.colour }" />

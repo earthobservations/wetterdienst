@@ -349,7 +349,8 @@ export default defineNuxtConfig({
     // The tour (GH-5035) is fetched when its button is pressed, and not ahead of it: the server's page would otherwise ask for it as a prefetch of every reader
     'build:manifest': (manifest) => {
       for (const [source, chunk] of Object.entries(manifest)) {
-        if (/(?:^|\/)(?:Explorer|Guided)Tour\b/.test(source))
+        // by the file's path, and by the chunk's name for the part the tours share, whose key is a hash
+        if ([source, chunk.name, chunk.file].some(of => /(?:^|\/)[A-Z]\w*Tour\b/.test(of ?? '')))
           chunk.prefetch = chunk.preload = false
       }
     },

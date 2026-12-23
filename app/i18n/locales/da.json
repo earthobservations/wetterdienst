@@ -2252,6 +2252,64 @@
         "title": "Hvad tolerancen betyder",
         "text": "±25 % er den usikkerhed, DWD angiver: 48,9 mm kunne lige så godt være omkring 37 eller 61 mm. Det er ikke en sikkerhedsmargen."
       }
+    },
+    "stripes": {
+      "station": {
+        "title": "Vælg en station",
+        "text": "Søg en station efter navn, eller vælg den på kortet. Her er det Hohenpeißenberg i Bayern, hvis år går tilbage til 1781. “{button}” tegner dens striber."
+      },
+      "colours": {
+        "title": "Hvad farverne betyder",
+        "text": "En stribe er et års temperatur. Blå er koldere end stationens gennemsnit for 1971 til 2000, rød er varmere, og jo mørkere, jo længere fra det. Et år uden værdi, her for eksempel 1945, er tomt."
+      },
+      "years": {
+        "title": "Skift årene",
+        "text": "De to felter vælger det første og det sidste år, der tegnes; her begynder det i 1781. Tryk på “{button}” igen efter en ændring. Et år beholder sin farve, for farverne beregnes ud fra hele stationens måleserie."
+      },
+      "take": {
+        "title": "Tag billedet med",
+        "text": "“{button}” gemmer striberne som billede: PNG, JPG eller SVG."
+      }
+    },
+    "forecast": {
+      "place": {
+        "title": "Vælg et sted",
+        "text": "Søg en station efter navn, eller en by: for en by gælder den nærmeste prognosestation inden for 50 km. Her er det stationen Hamburg-Fuhlsbüttel."
+      },
+      "curves": {
+        "title": "Læs kurverne",
+        "text": "Oppefra og ned: vind og vindstød, regn og sne, skyer, temperatur og dugpunkt samt lufttryk, for omkring ti dage. De tonede bånd er dagslys. “{compact}” viser i stedet ét kort pr. dag.",
+        "swipe": "Stryg diagrammet til siden for at se de senere dage. De nederste kurver ligger bag dette tip."
+      },
+      "run": {
+        "title": "Hvilken kørsel, og hvor gammel",
+        "text": "“{latest}” viser DWD's nyeste prognosekørsel.",
+        "issued": "Denne blev udsendt {time}.",
+        "ageUnder": "Det er under en time siden.",
+        "age": "Det er omkring {count} time siden. | Det er omkring {count} timer siden.",
+        "cycle": "En ny kørsel kommer hver 6. time og udgives en til to timer senere.",
+        "earlier": "Listen har også tidligere kørsler at sammenligne med."
+      }
+    },
+    "radar": {
+      "play": {
+        "title": "Se regnen bevæge sig",
+        "text": "Løkken går fra cirka to timer tilbage til to timer frem, et billede hvert 5. minut. “{button}” sætter den i gang.",
+        "none": "Løkken dækker cirka de sidste to timer, et billede hvert 5. minut. “{button}” sætter den i gang."
+      },
+      "forecast": {
+        "title": "Radar eller udsigt",
+        "text": "Over skyderen ses billedets tidspunkt. “{observed}” betyder, at radaren har målt det. Skyderens skraverede ende er udsigten: regnen flyttet videre ved beregning, ikke en vejrmodel.",
+        "none": "Lige nu er der ingen udsigt: alle billeder i løkken er målt af radaren."
+      },
+      "legend": {
+        "title": "Hvad farverne betyder",
+        "text": "Farverne viser, hvor kraftigt det regner, i millimeter i timen: lysegrøn er lidt, mørkeblå er meget. Hvor der ikke er farve, regner det under 0,1 mm/h, eller der er ingen data, så på en tør dag kan kortet være tomt."
+      },
+      "position": {
+        "title": "Hvor du er",
+        "text": "“{button}” markerer dit sted på kortet. Der spørges ikke om din placering, før du trykker. Den afrundes til omkring 1 km og sendes ingen steder."
+      }
     }
   }
 }
