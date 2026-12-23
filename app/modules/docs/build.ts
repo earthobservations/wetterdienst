@@ -117,7 +117,8 @@ function countHeadings(markdown: string, level: number): number {
   let open: ReturnType<typeof fenceOf> = null
   for (const line of markdown.split('\n')) {
     const mark = fenceOf(line)
-    if (open === null && mark) {
+    // (colons are components of the app in the converted text, not code)
+    if (open === null && mark && mark.char !== ':') {
       open = mark
       continue
     }

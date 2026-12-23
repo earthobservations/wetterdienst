@@ -322,6 +322,11 @@ describe('the variants of an example (`<!-- tabs -->`, GH-5029)', () => {
     expect(made.body).toContain(':::docs-tabs{tabs="python rest" block="1"}\n::::docs-tab{name="python"}\n')
   })
 
+  it('hide no heading after them from a label, inside a part of a page too', () => {
+    const made = convertMyst(`# T\n\n<!-- example -->\n\n## Example\n\n<!-- tabs -->\n\n${PYTHON}\n\n${REST}\n\n<!-- /tabs -->\n\n<!-- /example -->\n\n## Second\n\n(here)=\n## Third\n`, base)
+    expect(made.labels).toEqual([{ name: 'here', before: 2 }])
+  })
+
   it('take a `{code-cell}`, with its recorded output', () => {
     const cell = '**Python**\n\n```{code-cell}\n1\n```'
     const made = convertMyst(block(cell, REST), { ...base, cellOutput: () => 'one' })

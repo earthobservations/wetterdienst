@@ -124,13 +124,13 @@ const TAB_LABEL = /^\*\*([^*]+)\*\*$/
 /** The start of the line that marks where a `(label)=` stood; not a character a page has */
 const LABEL_MARK = '\u0001'
 
-/** How many headings a list of lines has before the line at `upto`, the ones in code blocks not counted */
+/** How many headings a converted text has before the line at `upto`, the ones in code blocks not counted (a line of colons opens none there: it is a component of the app) */
 function headingsBefore(lines: readonly string[], upto: number): number {
   let count = 0
   let open: ReturnType<typeof fenceOf> = null
   for (const line of lines.slice(0, upto)) {
     const mark = fenceOf(line)
-    if (open === null && mark) {
+    if (open === null && mark && mark.char !== ':') {
       open = mark
       continue
     }

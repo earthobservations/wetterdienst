@@ -149,9 +149,9 @@ useSeoMeta({
 })
 
 // the documentation is English (it has no catalogue of its own), so the words are here, not in `t()`
-// one object, not one for each render: ContentRenderer reads its tags again where this changes
 // what can be done with the page: in its head, and on the home below it
 const [DefineActions, ReuseActions] = createReusableTemplate()
+// one object, not one for each render: ContentRenderer reads its tags again where this changes
 const contentComponents = { 'pre': DocsCodeBlock, 'code': DocsInlineCode, 'docs-tabs': DocsTabs, 'docs-tab': DocsTab }
 const WORDS = { page: 'Copy page', copied: 'Copied', copy: 'Copy as Markdown', markdown: 'View as Markdown', edit: 'Edit on GitHub', path: 'Breadcrumb', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 
