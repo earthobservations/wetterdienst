@@ -1,9 +1,9 @@
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { corsHeaders, parseAllowedOrigins } from '../../server/utils/cors'
+import { h3 } from '../setup/h3'
 
 // Same origin unless named (GH-3095): the app answers no `access-control-allow-origin` to a page of another
 // origin, `*` least, unless `NUXT_CORS_ALLOWED_ORIGINS` lists it.
@@ -42,9 +42,6 @@ describe('what a response says', () => {
 })
 
 // the middleware as Nitro runs it
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
-const h3 = nuxtRequire('h3') as typeof import('h3')
-
 const config = { corsAllowedOrigins: '' }
 const servers: Server[] = []
 let app: string

@@ -1,18 +1,16 @@
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STRIPE_PALETTES, stripeColour } from '../../app/utils/stripes-look'
 import * as ghcnStub from '../helpers/ghcn-stripes-stub'
 import { recordOf, stripesAnswer } from '../helpers/stripes-answer'
 import { ghcnAnnualAnswer, valuesAnswer } from '../helpers/stripes-backend'
+import { h3 } from '../setup/h3'
 
 // `GET /stripes.svg` (GH-4581), run for real on an h3 server with Nitro's auto-imports given as globals, and the backend a server of this
 // test that answers as its generic API does: what a README's image proxy sees is read off a real response, and what the backend is asked
 // is noted.
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
-const h3 = nuxtRequire('h3') as typeof import('h3')
 
 const config = { apiBase: '' }
 let backendServer: Server

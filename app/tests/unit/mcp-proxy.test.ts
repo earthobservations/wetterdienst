@@ -2,14 +2,12 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { Buffer } from 'node:buffer'
 import { createServer, request as httpRequest } from 'node:http'
-import { createRequire } from 'node:module'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { h3 } from '../setup/h3'
 
 // The `/mcp` proxy (`server/utils/mcpProxy.ts`) run for real against a backend of this test, which answers with
 // what it was sent. The client's credentials are none of the backend's business (GH-3095), and the headers
 // the transport itself uses have to get through.
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
-const h3 = nuxtRequire('h3') as typeof import('h3')
 
 const servers: Server[] = []
 // the paths the backend was asked for

@@ -3,12 +3,12 @@ import type { AddressInfo } from 'node:net'
 import type { GhcnStationColumns } from '../../shared/types/ghcn-stations'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
 import process from 'node:process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stationsOfColumns } from '../../app/utils/ghcn-stations'
 import { ghcnReportingRule, yearOf } from '../../app/utils/map-tool'
 import { compactGhcnStations, GHCN_STATIONS_PATH, ghcnMapStationsHandler, MIN_STATIONS, readGhcnMapStations } from '../../server/utils/ghcnStations'
+import { h3 } from '../setup/h3'
 
 // The list of the stations of NOAA GHCN daily that the app's server hands to the map (GH-4267): the columns it makes of the
 // backend's answer, the stations the map makes of the columns, and the handler that keeps the list for a day.
@@ -363,9 +363,6 @@ function manyStations(count: number) {
 }
 
 // The handler as Nitro runs it: h3's own functions are its auto-imports, and so are the utilities.
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
-const h3 = nuxtRequire('h3') as typeof import('h3')
-
 describe('the handler of the route', () => {
   const servers: Server[] = []
 
