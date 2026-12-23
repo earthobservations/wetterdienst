@@ -1,122 +1,161 @@
 # Wetterdienst
 
-Wetterdienst gives you weather, climate and hydrology data from 24 national services through one request
-model. Use it from Python, on the command line, over REST and MCP, or in the
-[web app](web-app/index.md). One way to find a station, one way to ask for values, one shape of
-result.
+<!-- intro -->
 
-![Warming stripes for Hohenpeißenberg, Germany: one stripe per year from 1781 to the last complete year, blue for cold years and red for warm ones](https://wetterdienst.eobs.org/stripes.svg?station=02290&start_year=1781)
+**Weather and climate data, asked for one way**
 
-Hohenpeißenberg, Germany, 1781 to the last complete year: the mean air temperature of each year. Draw the stripes of a DWD or NOAA
-station with the [climate stripes of the web app](https://wetterdienst.eobs.org/stripes).
+Observations, forecasts and river levels from 24 national services, through Python, the command line, REST or an
+assistant. No account or key is needed for the German Weather Service (DWD).
 
-**Global warming is not an opinion.** *Erderwärmung ist keine Meinung.*
+- [Quickstart](usage/quickstart.md)
+- [Browse the data](data/index.md)
 
-## Two ways in
+<!-- /intro -->
 
-- **[Web app](web-app/index.md)**: pick a station on a map, read a forecast, draw climate stripes and download data at
-  [wetterdienst.eobs.org](https://wetterdienst.eobs.org/), with no code. One page for each tool, and how to run your own.
-- **[Library & API](usage/quickstart.md)**: the same data from Python, the command line, REST and MCP. It starts with
-  an install and a first request, below.
+<!-- demo -->
 
-## Install and make a first request
+How much rain fell at Zinnwald-Georgenfeld (station `05779`) in the flood of August 2002?
 
-```bash
-pip install wetterdienst
-```
+<!-- tabs -->
 
-You need Python 3.11 or newer. No account or key is needed for the German Weather Service (DWD). This asks for
-the daily precipitation in millimetres at Zinnwald-Georgenfeld during the flood of August 2002. The frame
-has more columns; this shows the two that matter:
+**Python**
 
 ```python
-from wetterdienst.provider.dwd.observation import DwdObservationRequest
+# pip install wetterdienst
+from wetterdienst.provider.dwd.observation import (
+    DwdObservationRequest,
+)
 
 request = DwdObservationRequest(
-    parameters=[("daily", "climate_summary", "precipitation_amount")],
+    parameters="daily/climate_summary/precipitation_amount",
     start="2002-08-11",
     end="2002-08-13",
 )
-stations = request.filter_by_station_id(station_id="05779")
-stations.values().all().df.select("timestamp", "value")
-# ┌─────────────────────────┬───────┐
-# │ timestamp               ┆ value │
-# │ ---                     ┆ ---   │
-# │ datetime[μs, UTC]       ┆ f64   │
-# ╞═════════════════════════╪═══════╡
-# │ 2002-08-11 00:00:00 UTC ┆ 67.9  │
-# │ 2002-08-12 00:00:00 UTC ┆ 312.0 │
-# │ 2002-08-13 00:00:00 UTC ┆ 26.3  │
-# └─────────────────────────┴───────┘
+values = request.filter_by_station_id("05779").values().all()
+print(values.df)
 ```
 
-The same request on the command line:
+**Command line**
 
 ```bash
-wetterdienst values --provider=dwd --network=observation \
+wetterdienst values \
+  --provider=dwd \
+  --network=observation \
   --parameters=daily/climate_summary/precipitation_amount \
-  --stations=05779 --start=2002-08-11 --end=2002-08-13
+  --stations=05779 \
+  --timestamp=2002-08-11/2002-08-13
 ```
 
-And over REST, once `wetterdienst restapi` is running (the `restapi` extra):
+**REST**
 
 ```bash
-curl -G "http://localhost:7890/api/v1/values" \
-  -d provider=dwd -d network=observation \
-  -d parameters=daily/climate_summary/precipitation_amount \
-  -d stations=05779 -d timestamp=2002-08-11/2002-08-13
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/precipitation_amount" \
+  -d "stations=05779" \
+  -d "timestamp=2002-08-11/2002-08-13"
 ```
 
-The [Quickstart](usage/quickstart.md) takes you through it step by step, with the extras, an assistant and the app.
+**MCP**
 
-## Start here
+Add `https://wetterdienst.eobs.org/mcp/v1` to your assistant as an MCP server. It then calls the tool `values` with:
 
-- [Quickstart](usage/quickstart.md): install, and a first request from Python, the command line, REST, an assistant and the app.
-- [Concepts](usage/concepts.md): providers, networks, resolutions, datasets, parameters and stations, in one page.
-- [Choose your surface](usage/index.md): which page fits what you want to do.
+```json
+{
+  "provider": "dwd",
+  "network": "observation",
+  "parameters": "daily/climate_summary/precipitation_amount",
+  "stations": "05779",
+  "timestamp": "2002-08-11/2002-08-13"
+}
+```
 
-## Do something
+<!-- /tabs -->
 
-- [Find a station](usage/python-api.md#stations): by name, id, distance from a point, bounding box or rank.
-- [Get values](usage/python-api.md#values): observations and forecasts for the stations you picked.
-- [Count frost days per year](usage/restapi.md#statistics): counts, means, sums and extremes per year, month, day or hour.
-- [Interpolate to a point](usage/interpolation.md): a series for a place between stations.
-- [Find a station by WMO, WIGOS or ICAO id](usage/station_ids.md): one id, every provider that lists it.
-- [Read a station's history](usage/station_history.md): renames, instrument changes and moves.
-- [Export to a file or a database](usage/export.md): CSV, Excel, Parquet, SQLite, PostgreSQL and more.
-- [Get more than the limit](usage/large-requests.md): narrow, stream or ask in slices.
-- [Read weather alerts](data/provider/dwd/alerts/index.md): DWD warnings by place, with their geometry.
-- [Follow thunderstorm cells](data/provider/dwd/storm_cells/index.md): DWD cells near a place, with outline and track.
+The result, shortened to two of its columns:
 
-## Look something up
+| timestamp | precipitation, mm |
+| --- | ---: |
+| 2002-08-11 | 67.9 |
+| 2002-08-12 | 312.0 |
+| 2002-08-13 | 26.3 |
 
-- [Python API](usage/python-api.md): requests, stations, values, formats and errors.
-- [Generated reference](library/index.md): every public class and function.
-- [Command line](usage/cli.md): what holds for every command, and examples.
-- [REST API](usage/restapi.md): the endpoints, the response metadata, limits and [errors](usage/restapi.md#errors); the
-  [OpenAPI document](usage/restapi.md#the-openapi-document) and the interactive reference are described there.
-- [MCP server](usage/mcp.md): the same data as tools for an assistant.
-- [For an assistant that reads](usage/mcp.md#use-the-hosted-endpoint): every page as `.md`, `/llms.txt` and `/llms-full.txt`.
-- [Settings and options](usage/settings.md): the host's settings and a request's options.
-- [Warning codes](usage/warnings.md): every code of `metadata.warnings`, what it means and what to do.
-- [Parameters](data/parameters.md): what each quantity is, and its unit.
-- [Providers at a glance](data/overview.md): who serves what, and where.
+<!-- /demo -->
 
-## Run it yourself
+![Warming stripes for Hohenpeißenberg, Germany: one stripe per year from 1781 to the last complete year, blue for cold years and red for warm ones](https://wetterdienst.eobs.org/stripes.svg?station=02290&start_year=1781)
 
-- [Docker](usage/docker.md): the image, Compose, and the REST API and the app from it.
-- [Scheduling](usage/scheduling.md): a request on a timer, with cron, systemd or launchd.
-- [Troubleshooting](usage/troubleshooting.md): an empty answer, credentials, outages and limits.
+Hohenpeißenberg, Germany, 1781 to the last complete year: the mean air temperature of each year. **Global warming is not
+an opinion.** *Erderwärmung ist keine Meinung.*
 
-## Stay current
+## Pick how you want to work
 
-- [Compatibility](usage/compatibility.md): what is stable, and how a break is announced.
-- [Migrating from 0.139.0](usage/migrating.md): what to change to upgrade.
-- [Changelog](changelog.md): what changed in each release.
+<!-- cards -->
 
-## The project
+- **[Python](usage/python-api.md)**
 
-Wetterdienst is open source. [Contribute](contribution/index.md) a fix or a provider, read the [licence](license.md),
+  Requests, stations and values as polars data frames.
+
+- **[Command line](usage/cli.md)**
+
+  One command from a question to a file.
+
+- **[REST API](usage/restapi.md)**
+
+  Ask the hosted server, or run your own.
+
+- **[Assistants (MCP)](usage/mcp.md)**
+
+  Let an assistant read the data.
+
+<!-- /cards -->
+
+No code? The [web app](web-app/index.md) has the same data on a map, with forecasts, downloads and
+[climate stripes](https://wetterdienst.eobs.org/stripes).
+
+## Common tasks
+
+<!-- tasks -->
+
+- **[Find a station](usage/python-api.md#stations)**
+
+  By name, id, distance or area.
+
+- **[Get values](usage/restapi/values.md)**
+
+  For a day, a year or the whole record.
+
+- **[Count frost days per year](usage/restapi.md#statistics)**
+
+  Sums, means and extremes by period.
+
+- **[Interpolate to a point](usage/interpolation.md)**
+
+  A series for a place between stations.
+
+- **[Export to a file or database](usage/export.md)**
+
+  CSV, Excel, Parquet, SQL and more.
+
+- **[Read weather alerts](data/provider/dwd/alerts/index.md)**
+
+  DWD warnings for a place.
+
+- **[Get more than the limit](usage/large-requests.md)**
+
+  Narrow, stream or ask in slices.
+
+- **[Run your own server](usage/docker.md)**
+
+  With Docker, on your own host.
+
+- **[Upgrade to a new version](usage/migrating.md)**
+
+  What changed and what to do.
+
+<!-- /tasks -->
+
+Wetterdienst is open source: [contribute](contribution/index.md) a fix or a provider, read the [licence](license.md),
 open an [issue](https://github.com/earthobservations/wetterdienst/issues) for what you miss, or see who supports it
 and whom we thank in the [README](https://github.com/earthobservations/wetterdienst#readme).
 

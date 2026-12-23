@@ -12,7 +12,8 @@ first, it is one page. For the full feature set, continue with the [Python API](
 
 ## Installation
 
-Wetterdienst is available on PyPI and requires Python 3.11 or newer:
+Wetterdienst is available on PyPI and requires Python 3.11 or newer. No account or key is needed for the German Weather
+Service (DWD).
 
 ```bash
 pip install wetterdienst
@@ -49,6 +50,10 @@ A request is defined by the data you want (`parameters`) and, optionally, a time
 Here we ask the German Weather Service (DWD) for the daily climate summary and then pick a
 single station by its id — `1048`, Dresden-Klotzsche:
 
+<!-- tabs -->
+
+**Python**
+
 ```{code-cell}
 ---
 mystnb:
@@ -79,9 +84,9 @@ values.df
 That's it — `values.df` is a [polars](https://pola.rs/) DataFrame you can filter, plot or
 export.
 
-## The same request on the command line
+**Command line**
 
-Everything the Python API can do is also available via the CLI:
+Everything the Python API can do is also available via the [CLI](cli.md):
 
 ```bash
 # List the station's metadata.
@@ -93,7 +98,7 @@ wetterdienst values --provider dwd --network observation \
   --parameters daily/climate_summary/temperature_air_mean_2m --periods recent --stations 1048
 ```
 
-## The same request from the REST API
+**REST**
 
 Start the API (it needs the `restapi` extra) and ask it, here with [httpie](https://github.com/httpie/cli) (`curl`
 works as well, with the query in the URL):
@@ -110,10 +115,27 @@ The answer is JSON with the values and a `metadata` block that says where the da
 with which credit line. The interactive reference of every endpoint is at <http://localhost:7890/docs>. A hosted
 instance is at [wetterdienst.eobs.org](https://wetterdienst.eobs.org). See [REST API](restapi.md).
 
-## From an assistant or the app
+**MCP**
 
 An assistant that speaks the [Model Context Protocol](mcp.md) reads the same data as tools: add
-`https://wetterdienst.eobs.org/mcp/v1` as a server and ask in words how warm it was somewhere. No account is needed. And
+`https://wetterdienst.eobs.org/mcp/v1` as a server, no account needed, and ask in words. For the request above it calls
+the tool `values` with:
+
+```json
+{
+  "provider": "dwd",
+  "network": "observation",
+  "parameters": "daily/climate_summary/temperature_air_mean_2m",
+  "periods": "recent",
+  "stations": "1048"
+}
+```
+
+<!-- /tabs -->
+
+## From an assistant or the app
+
+An assistant asks through [MCP](mcp.md), as the MCP tab above shows: ask in words how warm it was somewhere. And
 the [web app](../web-app/index.md) at [wetterdienst.eobs.org](https://wetterdienst.eobs.org) is the same data on a map, with
 forecasts and climate stripes, for anyone who would rather click.
 

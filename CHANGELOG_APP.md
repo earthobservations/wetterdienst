@@ -21,9 +21,16 @@ Types of changes:
 - `[Query]` `[Map]` `[History]` `[Heavy rainfall]` The guided tour, "Show me how", on four more
   pages, each with the example of its "About"; on the map it is a chip over the map. Your own query,
   station or point is there again when it ends. All languages but `en` are machine-made (GH-5035)
+- `[Docs]` Python, command line, REST and MCP of one example are tabs ("Get values", Quickstart and
+  the start page). The chosen one holds on every page and is kept in the browser (localStorage
+  `wd-docs-tab`, named on the privacy page). Without scripts and in print all are shown (GH-5029)
 
 ### Changed
 
+- `[Docs]` A new, shorter start page: one request with its result, the four ways in and common tasks.
+  It has no side menu (GH-5029)
+- `[Docs]` On a wide screen (from 1280 px) the call and answer of an API page stand beside its
+  parameters, in place of "On this page" (GH-5029)
 - `[Docs]` The documentation has a header of its own (Guides, Data, API reference, Web app, search,
   "Open the app"), a side menu of the part you are in, at most two levels deep, and the path above
   each title, which the structured data of the Data pages now includes too. On a phone or tablet the
