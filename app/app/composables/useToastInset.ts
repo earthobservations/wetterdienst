@@ -26,7 +26,8 @@ export function useToastInset() {
   const apply = () => {
     const rect = viewport?.getBoundingClientRect()
     // a region with no toast in it is as high as nothing, wherever it stands
-    const atBottom = !!rect && rect.height > 0 && rect.top > window.innerHeight / 2
+    // by the edge it stands at, not by where its top is: a stack in a low window reaches far up
+    const atBottom = !!rect && rect.height > 0 && window.innerHeight - rect.bottom < rect.top
     const inset = atBottom ? Math.max(0, Math.ceil(window.innerHeight - rect.top)) : 0
     root.style.setProperty(TOAST_INSET_PROPERTY, `${inset}px`)
   }

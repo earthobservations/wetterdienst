@@ -39,6 +39,18 @@ describe('the room a toast needs at the foot of the page', () => {
     await vi.waitFor(() => expect(inset()).toBe('116px'))
   })
 
+  it('is made for a stack that reaches far up a low window, and not for one that stands at the top', async () => {
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(256)
+    const wrapper = await mountSuspended(Harness)
+    const element = region(50, 190)
+    wrapper.vm.toasts.add({ id: 'one', title: 'Something failed' })
+    await vi.waitFor(() => expect(inset()).toBe('206px'))
+    element.getBoundingClientRect = () => ({ top: 8, height: 80, bottom: 88, left: 0, right: 0, width: 0, x: 0, y: 8, toJSON: () => ({}) })
+    window.dispatchEvent(new Event('resize'))
+    await vi.waitFor(() => expect(inset()).toBe('0px'))
+    wrapper.unmount()
+  })
+
   it('is nothing once the toasts are gone', async () => {
     vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(720)
     const wrapper = await mountSuspended(Harness)
