@@ -47,7 +47,11 @@ The same question in Python. The library needs no server:
 ```python
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
-request = DwdObservationRequest(parameters="daily/kl", start="2002-08", end="2002-08")
+request = DwdObservationRequest(
+    parameters="daily/kl",
+    start="2002-08",
+    end="2002-08",
+)
 stations = request.filter_by_name("Dresden", rank=5)
 print(stations.df)
 ```

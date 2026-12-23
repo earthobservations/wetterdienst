@@ -541,7 +541,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "stations=01048,04411" \
   -d "timestamp=2020-08"
 
-# The lowest temperature of a station from 1950 to 2024, and the day or days it was measured.
+# A station's lowest temperature from 1950 to 2024, and when it was measured.
 curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -551,14 +551,15 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "sort=value" \
   -d "first=1"
 
-# The latest ICON forecast run for a station. A forecast has no past: an old `timestamp` finds nothing.
+# The latest ICON forecast run for a station. A forecast has no past,
+# so an old `timestamp` finds nothing.
 curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "provider=dwd" \
   -d "network=dmo" \
   -d "parameters=hourly/icon/temperature_air_2m" \
   -d "stations=01001"
 
-# Keep what the range check rejects, flagged, and remove what a stuck sensor wrote.
+# Keep what the range check rejects, flagged; remove what a stuck sensor wrote.
 curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -585,5 +586,5 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "parameters=daily/kl" \
   -d "stations=01048" \
   -d "timestamp=2024-01" \
-  --data-urlencode 'limits={"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}'
+  --data-urlencode 'limits={"precipitation_amount": [null, 200]}'
 ```

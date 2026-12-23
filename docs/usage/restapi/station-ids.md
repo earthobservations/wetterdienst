@@ -12,20 +12,37 @@ Where is the station with WMO number `10381`, Berlin-Dahlem?
 
 ```bash
 curl -G "https://wetterdienst.eobs.org/api/v1/station-ids" \
-  -d "wmo_id=10381" \
-  -d "format=csv"
+  -d "wmo_id=10381"
 ```
 
-The answer, at the time of writing:
+The answer, shortened to the first of six stations (at the time of writing) and to a part of `metadata`. The others are
+DWD's stations in MOSMIX, DMO, POI and the observations, and NOAA's `GM000003319`:
 
-```text
-provider,network,resolution,dataset,station_id,name,latitude,longitude,elevation,wmo_id,wigos_id,icao_id,matched_by,match
-dwd,derived,daily,soil,00403,Berlin-Dahlem (FU),52.45,13.3,51.0,10381,,,wmo_id,direct
-dwd,dmo,hourly,icon,10381,BERLIN-DAHLEM,52.47,13.3,58.0,10381,,,wmo_id,direct
-dwd,mosmix,hourly,small,10381,BERLIN-DAHLEM,52.47,13.3,58.0,10381,,,wmo_id,direct
-dwd,observation,daily,climate_summary,00403,Berlin-Dahlem (FU),52.4537,13.3017,51.0,10381,,,wmo_id,direct
-dwd,poi,hourly,data,10381,BERLIN-DAHLEM,52.47,13.3,58.0,10381,,,wmo_id,direct
-noaa,ghcn,daily,data,GM000003319,BERLIN-DAHLEM,52.4639,13.3017,51.0,10381,,,wmo_id,direct
+```json
+{
+  "metadata": {
+    "counts": {"stations": 6, "stations_matched": 6},
+    "warnings": []
+  },
+  "stations": [
+    {
+      "provider": "dwd",
+      "network": "derived",
+      "resolution": "daily",
+      "dataset": "soil",
+      "station_id": "00403",
+      "name": "Berlin-Dahlem (FU)",
+      "latitude": 52.45,
+      "longitude": 13.3,
+      "elevation": 51.0,
+      "wmo_id": "10381",
+      "wigos_id": null,
+      "icao_id": null,
+      "matched_by": "wmo_id",
+      "match": "direct"
+    }
+  ]
+}
 ```
 
 The same question in Python. The library needs no server:
@@ -146,7 +163,7 @@ An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and
 ## More examples
 
 ```bash
-# An aerodrome by its ICAO code, also at the stations that list its WMO number only.
+# An aerodrome by its ICAO code, also where only its WMO number is listed.
 curl -G "https://wetterdienst.eobs.org/api/v1/station-ids" \
   -d "icao_id=EDDH"
 
@@ -154,8 +171,9 @@ curl -G "https://wetterdienst.eobs.org/api/v1/station-ids" \
 curl -G "https://wetterdienst.eobs.org/api/v1/station-ids" \
   -d "wigos_id=0-20000-0-10381"
 
-# Only DWD's networks.
+# Only DWD's networks, as a table.
 curl -G "https://wetterdienst.eobs.org/api/v1/station-ids" \
   -d "wmo_id=10381" \
-  -d "provider=dwd"
+  -d "provider=dwd" \
+  -d "format=csv"
 ```
