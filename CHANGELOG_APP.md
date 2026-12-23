@@ -16,6 +16,13 @@ Types of changes:
 
 ## [Unreleased]
 
+### Changed
+
+- `[Docs]` A new look: code colours of at least 4.5:1 (most were 2.1 to 2.7:1), a white page in
+  light mode, a narrower text, larger introductions, and the current page as a filled row in the
+  menu. "Copy page" is one menu that copies the page as Markdown, shows it or edits it on GitHub
+  (GH-5029)
+
 ## [0.66.0] - 2026-12-23
 
 Paired with backend 0.207.0. It needs no route or field that 0.206.0 lacks and runs with it too, but

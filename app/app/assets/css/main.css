@@ -186,6 +186,8 @@
   --app-focus-ring: var(--color-brand-700);
   /* the bar under the tab of the page one is on: navy, as the logo's ground */
   --app-current: var(--color-tile-navy);
+  /* the filled row of the current page in the documentation's menu (GH-5029) */
+  --docs-pick: var(--color-brand-100);
   /* The two lines that say which tools are in the phone's tab bar (GH-3934): a short line at the left of a tool in the
      Menu's sheet, and the dashed line between the two lists of the chooser. The bar's tools: shade 700, the menu-only
      tools: a lighter shade 500. 1.4.11 asks 3:1 against the ground: white (the sheet and the card) 6.9:1 and 3.5:1,
@@ -251,6 +253,7 @@
   --app-focus-ring: var(--color-brand-300);
   /* the sun rises at night: the bar under the current tab is the logo's yellow (10.2:1 on a card) */
   --app-current: var(--color-tile-sun);
+  --docs-pick: #1d3660;
   /* the same two lines at night: shade 300 (8.7:1 on the sheet's #12233f, 7.6:1 on the hovered link) and the lighter,
      which at night is the less bright one, shade 500 (4.5:1 and 4.0:1) */
   --app-mark-bar: var(--color-brand-300);
@@ -1415,6 +1418,170 @@
   }
   100% {
     box-shadow: 0 0 0 0 color-mix(in oklab, var(--ui-primary) 0%, transparent);
+  }
+}
+
+/* ---- The documentation (GH-5029) -------------------------------------------------------------------------------
+   Its pages (`layouts/docs.vue` marks <html>) are white in light mode, not the paper; at night they keep the navy. The
+   rules are unlayered, so they win over the utilities of Nuxt UI's prose components, and are scoped to the documentation:
+   the same components draw the tools' intros. */
+html[data-docs]:not(.dark) {
+  --app-canvas: #ffffff;
+}
+/* the measure of the text: 736 px at 16 px. Wider tables scroll inside their own box */
+.docs-head,
+.docs-body {
+  max-width: var(--measure);
+}
+/* clear of the table of contents, which stands above the title below the width of the sidebar */
+.docs-head {
+  padding-block-start: 0.5rem;
+}
+@media (max-width: 63.99rem) {
+  .docs-head {
+    padding-block-start: 1.25rem;
+  }
+}
+.docs-head h1 {
+  font-size: clamp(1.875rem, 1.25rem + 1.6vw, 2.5rem);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.docs-prose {
+  line-height: 1.65;
+}
+.docs-prose :where(p, ul, ol) {
+  margin-block: 0.875rem 0;
+}
+.docs-prose :where(p, li) {
+  line-height: 1.65;
+}
+.docs-prose :where(li) {
+  margin-block: 0.375rem 0;
+}
+.docs-prose :where(li) > :where(p, ul, ol) {
+  margin-block-start: 0.375rem;
+}
+.docs-prose :where(h2, h3, h4) {
+  font-weight: 600;
+  line-height: 1.2;
+}
+.docs-prose :where(h2) {
+  margin-block: 3.25rem 0;
+  font-size: 1.625rem;
+  letter-spacing: -0.015em;
+}
+.docs-prose :where(h3) {
+  margin-block: 2rem 0;
+  font-size: 1.125rem;
+  letter-spacing: 0;
+}
+.docs-prose :where(h4) {
+  margin-block: 1.5rem 0;
+  font-size: 1rem;
+}
+/* the names of the Python reference */
+.docs-prose :where(h5, h6) {
+  margin-block: 1.5rem 0;
+  font-size: 0.9375rem;
+}
+/* nothing stands above the first element of the text but the title */
+.docs-prose > :first-child {
+  margin-block-start: 0;
+}
+/* the introduction of a page (`app/utils/docs-lead.ts`) */
+.docs-has-lead > p:first-child {
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  color: var(--ui-text-muted);
+}
+
+/* code in a line of text: a soft tint, no border, no weight of its own, and it wraps with its line */
+.docs-prose :not(pre) > code {
+  display: inline;
+  padding: 0.0625rem 0.3125rem;
+  border: 0;
+  border-radius: 0.3125rem;
+  background-color: var(--ui-bg-elevated);
+  color: inherit;
+  font-size: 0.92em;
+  font-weight: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* a code block: the page's ground with a hairline around it, and the colours of `shared/utils/docs-code-theme.ts` */
+.docs-prose pre {
+  margin-block: 1.125rem 0;
+  padding: 1rem 1.125rem;
+  /* room for the copy button */
+  padding-inline-end: 3.5rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 0.75rem;
+  background-color: var(--app-canvas);
+  color: var(--ui-text-highlighted);
+  font-size: 0.90625rem;
+  line-height: 1.6;
+}
+/* the block's wrapper (`DocsCodeBlock.vue`) brings Nuxt UI's margin, which the `pre` has already */
+.docs-prose .docs-code > div {
+  margin-block: 0;
+}
+/* the copy button shows on hover and keyboard focus where there is a pointer that hovers, and always on touch */
+@media (hover: hover) and (min-width: 64rem) {
+  .docs-copy {
+    opacity: 0;
+  }
+  .docs-code:hover > .docs-copy,
+  .docs-copy:focus-visible {
+    opacity: 1;
+  }
+}
+
+/* tables: hairlines between the rows, no box */
+.docs-prose :where(table) {
+  font-size: 0.9375rem;
+  border-radius: 0;
+}
+.docs-prose :where(thead) {
+  background-color: transparent;
+}
+.docs-prose :where(th, td) {
+  padding: 0.625rem 0.875rem 0.625rem 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  border-color: var(--ui-border);
+}
+.docs-prose :where(th:last-child, td:last-child) {
+  padding-inline-end: 0;
+}
+.docs-prose :where(th) {
+  color: var(--ui-text-highlighted);
+}
+.docs-prose td code {
+  font-size: 0.875em;
+}
+
+/* the menu: the current page is a filled row; the pages above it are not */
+.docs-sidebar button::before {
+  background-color: transparent;
+}
+.docs-sidebar button:hover::before {
+  background-color: color-mix(in oklab, var(--ui-bg-elevated) 60%, transparent);
+}
+.docs-sidebar a[aria-current="page"] {
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+}
+.docs-sidebar a[aria-current="page"]::before {
+  background-color: var(--docs-pick);
+}
+/* the dark theme's colours of code are for the screen: a page is printed light (GH-3558) */
+@media print {
+  html.dark .shiki span,
+  html .dark .shiki span {
+    color: var(--shiki-default) !important;
   }
 }
 

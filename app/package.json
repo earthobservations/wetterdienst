@@ -84,6 +84,7 @@
     "happy-dom": "^21.0.4",
     "openapi-typescript": "^7.13.0",
     "oxlint": "^1.86.0",
+    "shiki": "^4.6.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.1",
     "vue-tsc": "^3.3.12"

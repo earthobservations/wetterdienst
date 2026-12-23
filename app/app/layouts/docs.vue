@@ -8,6 +8,10 @@ import { sidebarNeedsRebuild } from '~/utils/docs-focus'
 const route = useRoute()
 const path = computed(() => route.path.replace(/\/$/, '') || '/docs')
 
+// the documentation's ground is white in light mode, not the app's paper (GH-5029, main.css): said on <html>, which the server
+// writes too, so the page is not drawn on the paper first
+useHead({ htmlAttrs: { 'data-docs': '' } })
+
 // the file is asked for with the build's id, so that a deploy that changes the toctrees is not served the sidebar of the one before from the
 // browser's cache (the server keeps its hour); a file that is not a list (the app's shell, which answers a missing file with a 200) is no sidebar
 const { app: { buildId } } = useRuntimeConfig()

@@ -70,6 +70,8 @@ interface TocLink { id: string, depth: number, text: string, children?: TocLink[
 function cut(links: TocLink[], depth: number): TocLink[] {
   return links.filter(link => link.depth <= depth).map(link => ({ ...link, children: link.children ? cut(link.children, depth) : undefined }))
 }
+// the first paragraph is set as a lead where the page opens with one (`app/utils/docs-lead.ts`)
+const lead = computed(() => hasLead(page.value?.body))
 const links = computed(() => cut((page.value?.body.toc?.links ?? []) as TocLink[], page.value?.tocDepth ?? 3))
 const markdownUrl = computed(() => path.value === '/docs' ? '/docs.md' : `${path.value}.md`)
 const editUrl = computed(() => `https://github.com/earthobservations/wetterdienst/edit/main/${page.value?.source}`)
@@ -141,7 +143,7 @@ useSeoMeta({
 // the documentation is English (it has no catalogue of its own), so the words are here, not in `t()`
 // one object, not one for each render: ContentRenderer reads its tags again where this changes
 const contentComponents = { pre: DocsCodeBlock }
-const WORDS = { copy: 'Copy page', copied: 'Copied', markdown: 'Markdown', edit: 'Edit on GitHub', menu: 'Documentation menu', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
+const WORDS = { page: 'Copy page', copied: 'Copied', copy: 'Copy as Markdown', markdown: 'View as Markdown', edit: 'Edit on GitHub', menu: 'Documentation menu', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 
 // the toast is not part of the page: it is drawn by the app's toaster, outside the page's `lang="en"`, and announced through a live region that takes no
 // attributes, so it is in the language of the page around the documentation (the catalogue's, GH-4723), like the chrome
@@ -160,6 +162,13 @@ async function copyMarkdown() {
     toast.add({ title: t('common.pageNotCopied'), color: 'error' })
   }
 }
+
+// what can be done with the page as a text, in one menu (GH-5029). The two links leave the app: a file of the server and GitHub
+const pageActions = computed(() => [
+  { label: WORDS.copy, icon: 'i-ph-copy', onSelect: copyMarkdown },
+  { label: WORDS.markdown, icon: 'i-ph-file-text', to: markdownUrl.value, target: '_blank', external: true },
+  { label: WORDS.edit, icon: 'i-ph-pencil-simple', to: editUrl.value, target: '_blank', external: true },
+])
 </script>
 
 <template>
@@ -170,7 +179,7 @@ async function copyMarkdown() {
   <div v-if="page" ref="pageRoot" lang="en" data-testid="docs-page">
     <UPage :ui="{ root: 'lg:grid-cols-8', center: links.length ? 'lg:col-span-6' : 'lg:col-span-8' }">
       <!-- no description under the title: it is the first paragraph of the page, which the page repeats; it is for the meta tag and llms.txt -->
-      <UPageHeader :id="titleId" :as="{ root: 'div', title: 'div' }" :ui="{ root: 'pb-6' }">
+      <UPageHeader :id="titleId" :as="{ root: 'div', title: 'div' }" :ui="{ root: 'docs-head border-b-0 py-0', wrapper: 'flex flex-row flex-wrap items-start justify-between gap-4 lg:flex-row lg:items-start' }">
         <template #title>
           <!-- takes the focus by script when the reader has come from another page (`tabindex` -1: no stop of the keyboard), and draws no ring for it, as the other pages' headings -->
           <h1 ref="heading" tabindex="-1" class="focus-visible:outline-none">
@@ -182,8 +191,6 @@ async function copyMarkdown() {
           <UButton
             v-if="path === '/docs'"
             color="primary"
-            variant="subtle"
-            size="sm"
             icon="i-ph-code"
             :label="WORDS.reference"
             :to="REST_REFERENCE"
@@ -193,27 +200,27 @@ async function copyMarkdown() {
           <UButton
             v-if="explorerUrl"
             color="primary"
-            variant="subtle"
-            size="sm"
             icon="i-ph-compass"
             :label="WORDS.explorer"
             :to="localePath(explorerUrl)"
             data-testid="docs-open-explorer"
           />
-          <UButton
-            color="neutral"
-            variant="outline"
-            size="sm"
-            :icon="copied ? 'i-ph-check' : 'i-ph-copy'"
-            :label="copied ? WORDS.copied : WORDS.copy"
-            @click="copyMarkdown"
-          />
-          <UButton color="neutral" variant="outline" size="sm" icon="i-ph-file-text" :label="WORDS.markdown" :to="markdownUrl" target="_blank" />
-          <UButton color="neutral" variant="outline" size="sm" icon="i-ph-pencil-simple" :label="WORDS.edit" :to="editUrl" target="_blank" />
+          <!-- not portalled: the menu is in the page, and so in its language (`lang="en"`, above) -->
+          <UDropdownMenu :items="pageActions" :portal="false" :content="{ align: 'end' }">
+            <UButton
+              color="neutral"
+              variant="outline"
+              :icon="copied ? 'i-ph-check' : 'i-ph-copy'"
+              trailing-icon="i-ph-caret-down"
+              :label="copied ? WORDS.copied : WORDS.page"
+              data-testid="docs-page-menu"
+              data-print="hide"
+            />
+          </UDropdownMenu>
         </template>
       </UPageHeader>
 
-      <UPageBody>
+      <UPageBody class="docs-body mt-5">
         <!-- below the width of the sidebar: the navigation is a disclosure above the page -->
         <UCollapsible class="mb-6 lg:hidden">
           <UButton color="neutral" variant="outline" block trailing-icon="i-ph-caret-down" :label="WORDS.menu" />
@@ -221,7 +228,7 @@ async function copyMarkdown() {
             <DocsSidebar :blocks="blocks" class="pt-2" />
           </template>
         </UCollapsible>
-        <ContentRenderer :value="rendered!" :components="contentComponents" />
+        <ContentRenderer :value="rendered!" :components="contentComponents" class="docs-prose" :class="{ 'docs-has-lead': lead }" />
         <USeparator class="my-8" />
         <UContentSurround :surround="surround ?? []" />
       </UPageBody>
