@@ -104,8 +104,10 @@ missing is a hole. An element the station never gives is not covered at all, and
 default) the station is skipped: of the 5,648 MOSMIX-S stations of the run of 2026-12-23 09 UTC, 2,727 give every
 element, and 2,724 are kept for the whole dataset.
 
-MOSMIX-SNOW is read differently. Its 48 hours say nothing of a day's rhythm, and a station goes between every third hour
-and every hour within a run, so there a step without a value is a hole only at an hour divisible by three.
+MOSMIX-SNOW is read differently, as its 48 hours say nothing of a day's rhythm. `TTT`, `Td`, `DD`, `FF`, `FX1` and
+`RR1c` it gives every hour, so there every step without a value is a hole. Its snow elements (`Sa*`, `Sah*`, `Sad*`,
+`SnCv`) go at a station between every third hour and every hour within a run, so of them a step without a value is a
+hole only at an hour divisible by three.
 
 Read from the values alone, some things cannot be told apart:
 
@@ -115,8 +117,11 @@ Read from the values alone, some things cannot be told apart:
   by the three-hourly hours, so a value missing from the hourly days between them is not seen.
 - An element that ends before the run does at every station of the file cannot be told from one that is given so: its
   last step is whichever the file last gives. One that ends early at one station only has the rest as holes.
+- A value missing from an hourly stretch of a snow element of MOSMIX-SNOW, at an hour not divisible by three, is not
+  seen.
 
 The file of a single station of MOSMIX-L has no other station to say at which steps the element is given: it is
 measured, at each hour of the day, from the first to the last value it has at that hour. So a value missing between two
 others at its hour counts, and one before the first or after the last does not, which also keeps an hour that is light
-at the start of the run and dark at its end (`RRad1`) from counting as holes.
+at the start of the run and dark at its end (`RRad1`) from counting as holes. The two `station_group` settings can
+so answer differently: an element that ends early at a station counts against it in the file of all stations only.

@@ -121,8 +121,10 @@ _HELD_AT_FIRST = 100
 # the share of the steps at an hour of the day a station has to have a value at, as a part of what it has at its fullest
 # hour, for the hour to be one it gives an element at (`DwdMosmixValues._given_timestamps`)
 _RHYTHM_HOUR_SHARE = 0.5
-# MOSMIX-SNOW gives its elements every third hour, and every hour at a station while snow falls there
+# MOSMIX-SNOW gives its snow elements every third hour, and every hour at a station while snow falls there; these it
+# gives every hour
 _SNOW_SPACING_HOURS = 3
+_SNOW_HOURLY_ELEMENTS = frozenset({"dd", "ff", "fx1", "rr1c", "td", "ttt"})
 
 
 def _run_stamp_of(url: str) -> str | None:
@@ -262,8 +264,9 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         snow falls, and writes `-` for such a step as for a value that is missing. So that `skip_empty` measures a
         station against its own rhythm (GH-5023), a step without a value is a hole only if it is at one of the
         station's hours of the day: one at which it has a value at least half as often (of the steps of the run) as at
-        the hour it has the most values at. In MOSMIX-SNOW, whose 48 hours say nothing of a day's rhythm and which goes
-        between every third hour and every hour within a run, it is a hole if it is at an hour divisible by three.
+        the hour it has the most values at. MOSMIX-SNOW's 48 hours say nothing of a day's rhythm, and its snow elements
+        go between every third hour and every hour within a run: of them it is a hole if it is at an hour divisible by
+        three, of the others (`_SNOW_HOURLY_ELEMENTS`) wherever it is.
 
         The steps are those at which some station of the file has a value (GH-4093), so that the run's horizon is no
         hole. An element the station never gives has no value at any of them, and is so not covered at all. The file
@@ -287,10 +290,13 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         if single:
             at_value = pl.when("own").then("timestamp")
             steps = steps.filter(pl.col("timestamp").is_between(at_value.min().over(hour), at_value.max().over(hour)))
-        # most elements of a station lack no step: nothing to tell apart
-        if steps.get_column("own").all():
+        # most elements of a station lack no step, and one it never gives is to give them all, on the hour or not
+        has_values = steps.get_column("own")
+        if has_values.all() or not has_values.any():
             return steps.get_column("timestamp")
         if parameter.dataset.name == DwdMosmixMetadata.hourly.snow.name:
+            if parameter.name_original.lower() in _SNOW_HOURLY_ELEMENTS:
+                return steps.get_column("timestamp")
             in_rhythm = hour % _SNOW_SPACING_HOURS == 0
         else:
             count = pl.col("own").sum().over(hour)

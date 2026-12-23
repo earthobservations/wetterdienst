@@ -34,14 +34,21 @@ TWICE_A_DAY = set(range(6, 72, 12))
 ONCE_A_DAY = set(range(18, 72, 24))
 
 
-def _zipped_run(stations: dict[str, set[int]]) -> bytes:
-    """Build a zipped run in which each station has a `TTT` at the given steps and `-` at the others."""
+def _zipped_run(stations: dict[str, set[int]], element: str = "TTT", beside: str | None = None) -> bytes:
+    """Build a zipped run in which each station has the element at the given steps and `-` at the others.
+
+    `beside` is an element that every station gives at every step.
+    """
     steps = "".join(f"<dwd:TimeStep>{step:%Y-%m-%dT%H:%M:%S}.000Z</dwd:TimeStep>" for step in STEPS)
     placemarks = "".join(
         f"<kml:Placemark><kml:name>{station_id}</kml:name><kml:ExtendedData>"
-        '<dwd:Forecast dwd:elementName="TTT"><dwd:value>'
-        + " ".join("280.15" if i in given else "-" for i in range(len(STEPS)))
-        + "</dwd:value></dwd:Forecast></kml:ExtendedData></kml:Placemark>"
+        + "".join(
+            f'<dwd:Forecast dwd:elementName="{name}"><dwd:value>'
+            + " ".join(("280.15" if name == "TTT" else "0.5") if i in steps_of else "-" for i in range(len(STEPS)))
+            + "</dwd:value></dwd:Forecast>"
+            for name, steps_of in [(element, given), *([(beside, set(range(len(STEPS))))] if beside else [])]
+        )
+        + "</kml:ExtendedData></kml:Placemark>"
         for station_id, given in stations.items()
     )
     kml = (
@@ -66,10 +73,13 @@ def _kept(
     threshold: float = 0.99,
     window: tuple[dt.datetime, dt.datetime] | None = None,
     dataset: str = "small",
+    parameter: str = "ttt",
+    beside: str | None = None,
     **kwargs: str,
 ) -> bool:
     """Tell whether `skip_empty` keeps a station of a run of the given stations."""
-    run = _zipped_run(stations)
+    names = {"ttt": "TTT", "sncv": "SnCv"}
+    run = _zipped_run(stations, names[parameter], beside and names[beside])
     monkeypatch.setattr(KMLReader, "download", lambda _self, _url: BytesIO(run))
     monkeypatch.setattr(
         api.DwdMosmixValues,
@@ -77,7 +87,7 @@ def _kept(
         lambda *_args, **_kwargs: "https://example.invalid/MOSMIX_S_2026100923_240.kmz",
     )
     request = DwdMosmixRequest(
-        parameters=[("hourly", dataset, "ttt")],
+        parameters=[("hourly", dataset, name) for name in (parameter, beside) if name],
         start=window[0] if window else None,
         end=window[1] if window else None,
         settings=_settings(),
@@ -232,6 +242,34 @@ def test_a_value_missing_beside_the_pause_of_the_night_is_a_hole(monkeypatch: py
 
     assert _kept(monkeypatch, {"A": given, "B": HOURLY}, "A", threshold=1.0)
     assert not _kept(monkeypatch, {"A": given - {36}, "B": HOURLY}, "A", threshold=1.0)
+
+
+@pytest.mark.parametrize(
+    ("parameter", "kept"),
+    [("ttt", False), ("sncv", True)],
+    ids=["hourly-element", "snow-element"],
+)
+def test_the_hourly_elements_of_snow_are_measured_at_every_step(
+    monkeypatch: pytest.MonkeyPatch,
+    parameter: str,
+    kept: bool,  # noqa: FBT001
+) -> None:
+    """Values at every third hour alone are all of a snow element, and a third of the temperature."""
+    stations = {"A": set(range(0, 120, 3)), "B": HOURLY}
+
+    assert _kept(monkeypatch, stations, "A", threshold=1.0, dataset="snow", parameter=parameter) is kept
+
+
+def test_a_snow_element_never_given_is_not_covered_in_a_window_without_a_third_hour(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A window of 22:00 and 23:00, and the station that never has the element is still without it."""
+    window = (STEPS[22], STEPS[23])
+    stations = {"A": set(), "B": HOURLY}
+
+    assert not _kept(
+        monkeypatch, stations, "A", threshold=0.001, window=window, dataset="snow", parameter="sncv", beside="ttt"
+    )
 
 
 def test_every_station_of_a_snow_run_has_all_of_it(monkeypatch: pytest.MonkeyPatch) -> None:
