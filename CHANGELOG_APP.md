@@ -33,9 +33,9 @@ them too.
 - `[Docs]` A new look: code blocks have colours of at least 4.5:1 (in light mode most were 2.1 to
   2.7:1), the page is white in light mode, the text column is narrower, a plain opening paragraph is
   set larger, and the current page is a filled row in the menu. Code within a line no longer breaks
-  after a hyphen inside a short word, and the copy button of a code block shows on wide touch screens
-  too. "Copy page" is one menu that copies the page as Markdown, shows it or edits it on GitHub
-  (GH-5029)
+  after a hyphen inside a short word, and the copy button of a code block shows on wide touch
+  screens too. "Copy page" is one menu that copies the page as Markdown, shows it or edits it on
+  GitHub (GH-5029)
 
 ### Fixed
 
