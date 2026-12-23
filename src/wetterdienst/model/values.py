@@ -353,18 +353,19 @@ def _value_as_number(df: pl.DataFrame, provider: str) -> pl.Expr:
 
     A text is read as the number it writes, padding aside, and one that writes none is null, ``nan`` and ``inf`` too,
     which a cast would take for numbers (GH-3222): counted in one debug line, never named. A blank cell is no reading
-    and is not counted.
+    and is not counted. Nothing is counted where debug lines are not logged.
     """
     dtype = df.schema["value"]
     if dtype == pl.String:
         cell = pl.col("value").str.strip_chars()
         number = cell.cast(pl.Float64, strict=False)
         value = pl.when(number.is_nan() | number.is_infinite()).then(None).otherwise(number)
-        unreadable = df.select(((cell.str.len_chars() > 0) & value.is_null()).sum()).item()
+        unread = ((cell.str.len_chars() > 0) & value.is_null()).sum()
     else:
         value = pl.col("value").cast(pl.Float64, strict=False)
-        unreadable = 0 if dtype == pl.Float64 else df.select(value.null_count()).item() - df["value"].null_count()
-    if unreadable:
+        unread = None if dtype == pl.Float64 else value.null_count() - pl.col("value").null_count()
+    # counting reads every cell a second time, so it is done only where somebody reads the line (GH-5019)
+    if unread is not None and log.isEnabledFor(logging.DEBUG) and (unreadable := df.select(unread).item()):
         log.debug("%s: %d of %d value cells are no number and are null", provider, unreadable, df.height)
     return value
 
@@ -722,6 +723,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         )
         # mapping of original to humanized parameter names is always the same
         hpm = self._create_humanized_parameters_mapping() if self._sr.options.humanize else None
+        # sorted by resolution first in either shape: two resolutions are two series, and sorting by the dataset alone
+        # interleaves them when they share one -- an hourly and a 10-minute precipitation series came out shuffled into
+        # each other. The rows of a request for one dataset hold one resolution and one dataset, which order nothing
+        # and cost most of the sort, so they are left out of it then (GH-5019)
+        sort_columns = ["parameter", "timestamp"] if self._sr.options.tidy else ["timestamp"]
+        if len(group_parameters_by_dataset(cast("Iterable[ParameterModel]", self._sr.parameters))) > 1:
+            sort_columns = ["resolution", "dataset", *sort_columns]
         for position, ((station_id,), df_station_meta) in enumerate(groups):
             if stations_collected == self._sr._rank:  # noqa: SLF001
                 break
@@ -790,15 +798,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             if not self._sr.options.tidy:
                 # a parameter the cut left no row of keeps its columns, null, as it did when the cut came after
                 df = self._widen_df(df=df, uncut=uncut if self._cut_station_rows is not None else None)
-            # sorted by resolution first in either shape: two resolutions are two series, and
-            # sorting by the dataset alone interleaves them when they share one -- an hourly and a
-            # 10-minute precipitation series came out shuffled into each other. `unique()` in
-            # `_widen_df` leaves the wide rows in no particular order to begin with.
-            sort_columns = (
-                ["resolution", "dataset", "parameter", "timestamp"]
-                if self._sr.options.tidy
-                else ["resolution", "dataset", "timestamp"]
-            )
+            # `unique()` in `_widen_df` leaves the wide rows in no particular order to begin with
             df = df.sort(sort_columns)
             stations_collected += 1
             rows.returned(station_id)
@@ -1941,6 +1941,18 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         resolution and the dataset of the row as well (GH-3605). A name the mapping does not hold stays as it is.
         """
         keys = ["resolution", "dataset", "parameter"]
+        datasets = humanized_parameters_mapping.select("resolution", "dataset").unique()
+        if datasets.height == 1:
+            # one dataset, so the name alone tells the parameter: looked up, rather than joined on three text columns
+            # over every row (GH-5019)
+            resolution, dataset = datasets.row(0)
+            names = dict(humanized_parameters_mapping.select("parameter", "humanized").iter_rows())
+            return df.with_columns(
+                pl.when(pl.col("resolution") == resolution, pl.col("dataset") == dataset)
+                .then(pl.col("parameter").replace(names))
+                .otherwise(pl.col("parameter"))
+                .alias("parameter")
+            )
         return (
             df.join(humanized_parameters_mapping, on=keys, how="left", maintain_order="left")
             .with_columns(pl.coalesce("humanized", "parameter").alias("parameter"))

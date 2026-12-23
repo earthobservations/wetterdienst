@@ -28,6 +28,9 @@ Types of changes:
   answer (GH-5020)
 - A cached listing of a directory with subdirectories, as `dwd/observation` has for 1 and 5 minute
   historical data, is read about twice as fast, so those requests answer sooner (GH-5019)
+- Large requests, above all of one dataset over many years or stations, are up to a third faster: the
+  values are no longer read a second time to count unreadable ones for a debug line nobody sees, and
+  the sort and the parameter names take a shorter way where a request names one dataset (GH-5019)
 
 ### Fixed
 
