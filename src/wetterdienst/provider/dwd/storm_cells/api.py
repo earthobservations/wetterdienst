@@ -43,7 +43,7 @@ from wetterdienst.provider.dwd.storm_cells.place import check_place, is_for_box,
 from wetterdienst.settings import Settings
 from wetterdienst.util.datetime import format_timestamp, refuse_span_with_offset
 from wetterdienst.util.json_util import dumps_json, json_indent
-from wetterdienst.util.network import download_file, list_remote_directory_fsspec
+from wetterdienst.util.network import download_file, dropping_unreadable_downloads, list_remote_directory_fsspec
 from wetterdienst.util.response_warnings import RESPONSE_WARNING_RECORD, record_response_warning, warn_response
 from wetterdienst.util.url import ConnectionString, redact_password
 
@@ -558,7 +558,9 @@ class DwdStormCellsRequest:
         url, file_time = self._resolve_scan()
         self._warn_if_stale(file_time)
         log.info(f"acquiring storm cells from {url}")
-        scan = self._read(url)
+        # a scan that does not parse, again after it was fetched anew, is dropped from the cache (GH-4957)
+        with dropping_unreadable_downloads():
+            scan = self._read(url)
         cells = self._keep(scan.cells)
         return DwdStormCellsResult(
             df=self._build_dataframe(cells),

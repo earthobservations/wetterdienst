@@ -34,7 +34,7 @@ from wetterdienst.provider.noaa.ghcn.metadata import (
     NoaaGhcnMetadata,
 )
 from wetterdienst.util.geo import EARTH_RADIUS_IN_KM
-from wetterdienst.util.network import download_file, drop_cached_file, silence_timeout
+from wetterdienst.util.network import download_file, drop_cached_file, drop_unreadable_download, silence_timeout
 from wetterdienst.util.polars_util import read_fwf_from_df
 from wetterdienst.util.response_warnings import (
     UNREADABLE_TIMESTAMP,
@@ -896,6 +896,40 @@ def _check_inventory_body(body: BytesIO) -> None:
         raise DownloadError(_HOURLY_INVENTORY_URL, msg)
 
 
+def _inventory_starts(body: BytesIO, slice_rows: int) -> pl.DataFrame:
+    """Read the inventory body into a row of its first month for each station, or raise it as a `DownloadError`."""
+    # one column, so that nothing is split: the separator is a byte that the file does not hold
+    try:
+        lines = pl.read_csv(
+            body,
+            has_header=False,
+            separator="\x1f",
+            quote_char=None,
+            new_columns=["line"],
+            schema_overrides={"line": pl.String},
+        )
+    except pl.exceptions.NoDataError as error:
+        msg = "the inventory is empty"
+        raise DownloadError(_HOURLY_INVENTORY_URL, msg) from error
+    if lines.is_empty() or not lines.item(0, "line").startswith("GHCNh_ID"):
+        msg = "the body is no inventory: it does not begin with the header `GHCNh_ID YEAR JAN ...`"
+        raise DownloadError(_HOURLY_INVENTORY_URL, msg)
+    _check_inventory_body(body)
+    # in slices, so that the numbers of the million rows are never all in memory at once
+    firsts = (
+        pl.concat(_first_months(chunk) for chunk in lines.iter_slices(slice_rows))
+        .group_by("station_id")
+        .agg(pl.col("first_month").min())
+    )
+    if firsts.is_empty():
+        msg = "the inventory has no row with a report"
+        raise DownloadError(_HOURLY_INVENTORY_URL, msg)
+    return firsts.select(
+        "station_id",
+        pl.date(pl.col("first_month") // 12, pl.col("first_month") % 12 + 1, 1).alias("first_month"),
+    ).sort("station_id")
+
+
 def read_hourly_inventory(settings: Settings, *, slice_rows: int = _INVENTORY_SLICE_ROWS) -> pl.DataFrame:
     """Read `ghcnh-inventory.txt`: one row per station with its first month with reports (GH-4569).
 
@@ -933,36 +967,13 @@ def read_hourly_inventory(settings: Settings, *, slice_rows: int = _INVENTORY_SL
         if kept is not None and kept[0] == key:
             return kept[1]
     body = cast("BytesIO", inventory_file.content)
-    # one column, so that nothing is split: the separator is a byte that the file does not hold
     try:
-        lines = pl.read_csv(
-            body,
-            has_header=False,
-            separator="\x1f",
-            quote_char=None,
-            new_columns=["line"],
-            schema_overrides={"line": pl.String},
-        )
-    except pl.exceptions.NoDataError as error:
-        msg = "the inventory is empty"
-        raise DownloadError(_HOURLY_INVENTORY_URL, msg) from error
-    if lines.is_empty() or not lines.item(0, "line").startswith("GHCNh_ID"):
-        msg = "the body is no inventory: it does not begin with the header `GHCNh_ID YEAR JAN ...`"
-        raise DownloadError(_HOURLY_INVENTORY_URL, msg)
-    _check_inventory_body(body)
-    # in slices, so that the numbers of the million rows are never all in memory at once
-    firsts = (
-        pl.concat(_first_months(chunk) for chunk in lines.iter_slices(slice_rows))
-        .group_by("station_id")
-        .agg(pl.col("first_month").min())
-    )
-    if firsts.is_empty():
-        msg = "the inventory has no row with a report"
-        raise DownloadError(_HOURLY_INVENTORY_URL, msg)
-    starts = firsts.select(
-        "station_id",
-        pl.date(pl.col("first_month") // 12, pl.col("first_month") % 12 + 1, 1).alias("first_month"),
-    ).sort("station_id")
+        starts = _inventory_starts(body, slice_rows)
+    except DownloadError as error:
+        # GH-4957: a body that arrived and is no inventory would be served for the whole of METAINDEX, and every station
+        # list of the network would fail the same way until it expired; dropped once in five minutes, as it is 93 MB
+        drop_unreadable_download(error, file=inventory_file)
+        raise
     if inventory_file.cached_at is not None:
         # the key is the address, so this replaces the entry of an older copy
         with _HOURLY_STARTS_LOCK:

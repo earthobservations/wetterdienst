@@ -16,6 +16,12 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-23
+
+Paired with backend 0.207.0. It needs no route or field that 0.206.0 lacks and runs with it too, but
+the app's limits are set for the backend's new cap of 20 requests at once, and HungaroMet and the
+`wind_gust_max` of CHMI's daily data come with 0.207.0.
+
 ### Added
 
 - `[Providers]` "Get this data" gives the Python request of `hungaromet/observation`, the new
@@ -23,73 +29,85 @@ Types of changes:
 
 ### Security
 
-- Locked dependencies that December's advisories name are updated. In the page and the
-  server that ships: vue-i18n 11.4.23 to 11.5.2 (a sanitizer gap in translated HTML, which the app
-  does not render, and a denial of service in the locale fallback) and Nuxt UI 4.12.2 to 4.13.3
-  (the code tree of the markdown components could render untrusted components; the pages are the
-  repository's own). The rest is build tooling the image does not contain: node-forge, tar, glob,
-  minimatch, seroval, js-yaml, undici and others. Nuxt UI 4.13 words the Luxembourgish label of
-  the number field's buttons differently (GH-4925).
+- Dependencies named in December's security advisories are updated. In the page and the server that
+  ships: vue-i18n 11.4.23 to 11.5.2 (a sanitizer gap in translated HTML, which the app does not
+  render, and a denial of service in the locale fallback) and Nuxt UI 4.12.2 to 4.13.3 (the code
+  tree of the markdown components could render untrusted components; the pages are the repository's
+  own). The rest is build tooling the image does not contain: node-forge, tar, glob, minimatch,
+  seroval, js-yaml, undici and others. Nuxt UI 4.13 words the Luxembourgish label of the number
+  field's buttons differently (GH-4925).
 - `[Server]` The server caps the requests one client has under way at once at 12
-  (`NUXT_RATE_LIMIT_IN_FLIGHT`), so that a client cannot fill the backend's 20 places with slow data
-  requests: the next one is answered with the 429 `urn:wetterdienst:problem:rate-limited` of the
-  rate limit, whose `detail` says so, and `Retry-After: 5`, which the requests of `API_FETCH` wait
-  for before their one more try (so do the `values` of the Forecast, its snow, the map forecast,
-  the widget, the UV index and the pollen, GH-4943). A refused request does not count against the
-  window's 300. The app's own pages ask for at most 5 at once when they load (two tabs opened
-  together 10). The radar's frame images, the search, the catalogue routes and `GET /mcp` are not
-  counted. A request the client abandoned keeps its place in the backend until the backend has
-  finished it (GH-4901, GH-4936)
+  (`NUXT_RATE_LIMIT_IN_FLIGHT`), so that one client cannot fill the backend's 20 places (32 in
+  backend 0.206.0) with slow data requests: a request over the cap is answered with the 429
+  `urn:wetterdienst:problem:rate-limited` of the rate limit, whose `detail` says so, and
+  `Retry-After: 5`, which the requests of `API_FETCH` wait for before their one more try (so do the
+  `values` of the Forecast, its snow, the map forecast, the widget, the UV index and the pollen,
+  GH-4943). A refused request does not count against the window's 300. The app's own pages ask for
+  at most 5 at once when they load (two tabs opened together 10). The radar's frame images, the
+  search, the catalogue routes and `GET /mcp` are not counted. A request the client abandoned keeps
+  its place in the backend until the backend has stopped working on it: with 0.207.0 at its next
+  station, file or listing, with 0.206.0 once it has finished (GH-4901, GH-4936)
 
 ### Fixed
 
+- `[Radar]` The time of the thunderstorm cells' scan has its weekday once it is of the day before,
+  as the frames' times do; after midnight it could stay a plain time of day (GH-5010)
+- `[Ask the weather]` Picking the link's own station in the place dialog, while it is still looked
+  up or after its lookup failed, looks it up again; it left the place before and its answers under a
+  link that names another (GH-5011)
+- `[Query]` A network's datasets no longer stay at "Reading the datasets…" when the Query page is
+  left and opened again (GH-5006)
 - `[Ask the weather, Forecast, Explorer, Query, widget]` A read that no answer came to (the
   backend is busy or does not answer: a 503, 504, 429 or no connection) is no longer told as an
   absence. Ask the weather says "The place could not be looked up just now." for the station of a
   link, a town and the reader's position (not "not found"), the Forecast says "The station in the
   link could not be looked up just now." and keeps the link as it is instead of showing another
+- `[Ask the weather, Forecast, Explorer, Query, widget]` A request that fails because the backend is
+  busy or does not answer (a 503, 504, 429 or no connection) is no longer shown as "not found" or as
+  an empty result. Ask the weather says "The place could not be looked up just now." for the station
+  of a link, a town and the reader's position (not "not found"), the Forecast says "The station in
+  the link could not be looked up just now." and keeps the link as it is instead of showing another
   station, the Explorer says "The data of this network could not be loaded." instead of an empty
   list, the download question adds "Not every network could be checked, so the list may be
-  incomplete." (and asks again at the next question), and a run of the Query shows the backend's
-  own words for a coverage or station list that failed, not a raw message. Each has a **Retry**
-  that repeats only what failed (the Forecast's and the widget's failures too), is pressed once
-  at a time and keeps the keyboard's focus. While the place of a link or a town is not known, the
-  questions, which are worded for the place before, cannot be picked. "Not found" stays for what
-  is not there (GH-4964)
-- `[All pages]` A notice "You are offline" is shown while the browser has no connection, and what
-  failed and has a Retry is asked for again when the connection returns (GH-4866)
-- `[Explorer, History]` A station list that no answer came to says "The stations could not be
+  incomplete." (and asks again at the next question), and a run of the Query shows the backend's own
+  words for a coverage or station list that failed, not a raw message. Each of these, except a run
+  of the Query and the download question, has a **Retry** that repeats only what failed (the
+  Forecast's and the widget's failures too), is pressed once at a time and keeps the keyboard's
+  focus. While the place of a link or a town is not known, the questions, which are worded for the
+  place before, cannot be picked. "Not found" stays for what is not there (GH-4964)
+- `[All pages]` A notice "You are offline" is shown while the browser has no connection, and failed
+  requests with a **Retry** run again when the connection returns (GH-4866)
+- `[Explorer, History]` A station list that cannot be loaded now says "The stations could not be
   loaded." with a **Retry**, in the open search too, instead of "No matching data" (GH-4866)
 - `[Query]` Tables or datasets that could not be read say so, with a **Retry**, instead of
   "Nothing matches." or a datasets line that stayed for ever (GH-4866)
-- `[Radar, Heavy rainfall]` A map that could not be loaded is told as the map, not as stations
-  that could not be shown (GH-4866)
-- `[All pages]` The sentence "The cause is in the server log." is left out of what a page shows;
-  the answers of the server keep it (GH-4866)
-- `[All pages]` The catalogue reads (providers, coverage, glossary, version) follow the rule of the
-  other reads: no second request at once for a 500 or a 504, or for a 503 or 429 that asks for
-  more than 10 seconds (GH-4981)
+- `[Radar, Heavy rainfall]` When the map itself cannot be loaded, the message now says so, instead
+  of saying that the stations could not be shown (GH-4866)
+- `[All pages]` Error messages on the pages no longer include the sentence "The cause is in the
+  server log."; the API's answers still carry it (GH-4866)
+- `[All pages]` The catalogue reads (providers, coverage, glossary, version) are no longer asked a
+  second time at once after a 500 or a 504, or after a 503 or 429 that asks for more than 10
+  seconds, as is now the case for the other reads (GH-4981)
 - `[Ask the weather]` While the station or town of a link is looked up, nothing is answered for the
   place before, and the questions, worded for it, cannot be picked; a loading line stands where the
   answer comes (GH-4981)
-- `[Forecast, widget, map, Query]` A read of the values that nothing answered says "Request failed"
-  in the page's language, not the browser's "Failed to fetch" (GH-4981)
-- `[Forecast]` A station picked while the one before is still loading ends the requests of the
-  one before (the forecast, its snow, the UV index and the pollen) instead of leaving them under
-  way at the app's server: quick changes on a cold backend are far less likely to reach its cap
-  of 12 requests per client (the backend finishes a request whose client has gone, GH-4936). The
-  `values` of the Forecast, its snow, the map's forecast, the widget, the UV index and the pollen
-  ask once more for the answers that the rest of the app asks once more for (a 429, 502, 503 and
-  others), and wait the seconds a 429 or 503 asks for, instead of failing (or, for the snow, UV
-  and pollen, going missing) at once (GH-4943)
-- `[All pages]` The reads of stations, values, history, statistics and the like that the server
-  answers with a 504, or with a 503 or 429 that asks for more than 10 seconds in `Retry-After`
-  (the backend's busy answer says 30), are not asked again: the page shows its error at once,
-  with the answer's own text where it has a place for one. The second request used to be made at
-  once, which added load to a busy backend and, for a slow source (a 504), doubled the wait
-  before the error. A 503 that asks for 1 to 10 seconds is waited for and asked once more, as a
-  429 was; a 502, and a 503 or 429 without `Retry-After`, are asked once more at once, as before.
-  The radar's frames keep their own tries (GH-4960)
+- `[Forecast, widget, map, Query]` When a request for values gets no answer at all, the page says
+  "Request failed" in its own language, instead of the browser's "Failed to fetch" (GH-4981)
+- `[Forecast]` Picking a station while the previous one is still loading now cancels the previous
+  one's requests (the forecast, its snow, the UV index and the pollen) instead of leaving them under
+  way at the app's server, so quick changes on a cold backend are far less likely to reach the cap
+  of 12 requests per client. The `values` of the Forecast, its snow, the map's forecast, the widget,
+  the UV index and the pollen are now retried once, like the app's other requests (after a 429, 502,
+  503 and others), waiting first where a 429 or 503 asks for up to 10 seconds, instead of failing
+  (or, for the snow, UV and pollen, going missing) at once (GH-4943)
+- `[All pages]` Requests for stations, values, history, statistics and the like that the server
+  answers with a 504, or with a 503 or 429 that asks for more than 10 seconds in `Retry-After` (the
+  backend's busy answer says 30), are not asked again: the page shows its error at once, with the
+  answer's own text where it has a place for one. The second request used to be made at once, which
+  added load to a busy backend and, for a slow source (a 504), doubled the wait before the error. A
+  503 that asks for 1 to 10 seconds is waited for and asked once more, as a 429 was; a 502, and a
+  503 or 429 without `Retry-After`, are asked once more at once, as before. The radar's frames keep
+  their own tries (GH-4960)
 - `[Query]` The editor asks for the coverages and station lists of the networks and datasets a
   query names 4 at a time instead of all at once, so that a query over many datasets is no longer
   partly refused by the server's cap of 12 requests per client (GH-4938)
@@ -3378,7 +3396,8 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 - Add Andreas Motl to authors list
 -
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.65.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.66.0...HEAD
+[0.66.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.65.0...app-v0.66.0
 [0.65.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.64.0...app-v0.65.0
 [0.64.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.63.0...app-v0.64.0
 [0.63.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.62.0...app-v0.63.0

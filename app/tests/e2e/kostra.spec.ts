@@ -121,8 +121,20 @@ test.describe('the heavy rainfall on a wide screen', () => {
     const order = await page.locator('.leaflet-station-marks-pane svg path').evaluateAll(paths => paths.map(path => path.getAttribute('fill')))
     expect(order[0], 'the cell is the first path of the pane, so under the marker').toBe('#ffc93c')
     expect(order.length).toBe(3)
-    // and once more, after the table of the cell has come and the box has been drawn again for a second point
+    // and once more, after the table of the cell has come and the box has been drawn again for a second point. The answer is held, so that
+    // the old box is gone before the new one is waited for: it is taken off while its cell is asked for, and a count made before would be met
+    // by the old one, and the order then read with no box at all (GH-5008)
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/api/kostra?*', async (route) => {
+      await held
+      await route.fallback()
+    })
     await page.getByRole('application', { name: en.kostra.mapLabel }).click({ position: { x: 260, y: 150 } })
+    await expect(page.locator('.leaflet-station-marks-pane path[fill="#ffc93c"]')).toHaveCount(0)
+    release()
     await expect(page.locator('.leaflet-station-marks-pane path[fill="#ffc93c"]')).toHaveCount(1)
     const again = await page.locator('.leaflet-station-marks-pane svg path').evaluateAll(paths => paths.map(path => path.getAttribute('fill')))
     expect(again[0]).toBe('#ffc93c')

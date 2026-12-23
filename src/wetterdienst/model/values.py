@@ -63,6 +63,7 @@ from wetterdienst.util.cancellation import answer_is_due
 from wetterdienst.util.cancellation import check as check_cancelled
 from wetterdienst.util.datetime import is_plausible_update, newest
 from wetterdienst.util.logging import TqdmToLogger
+from wetterdienst.util.network import dropping_unreadable_downloads
 from wetterdienst.util.polars_util import without_negative_zero
 from wetterdienst.util.response_warnings import (
     CALM_WIND_DIRECTION,
@@ -1396,10 +1397,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         else:
             data = []
             for parameter in parameters:
-                df = self._collect_station_parameter_or_dataset(
-                    station_id=station_id,
-                    parameter_or_dataset=cast("_UnitT", parameter),
-                )
+                # a file of the cache that the provider could not read is dropped from it (GH-4957)
+                with dropping_unreadable_downloads():
+                    df = self._collect_station_parameter_or_dataset(
+                        station_id=station_id,
+                        parameter_or_dataset=cast("_UnitT", parameter),
+                    )
                 # shaped per call, so that the frames of the parameters have one schema to concatenate by: a parameter
                 # with no data for this station is the empty frame of that schema, whatever the provider handed over
                 # (a bare frame with no columns would raise "unable to append to a DataFrame of width 6 with a
@@ -1482,12 +1485,14 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         """
         token = _GROUPED_READ.set(frozenset(read))
         try:
-            return self._collect_station_parameter_or_dataset(
-                station_id=station_id,
-                # a dataset marked `grouped` is collected as a whole: the provider asked for it by
-                # saying so, and the type parameter is what it said it would be handed
-                parameter_or_dataset=cast("_UnitT", dataset),
-            )
+            # a file of the cache that the provider could not read is dropped from it (GH-4957)
+            with dropping_unreadable_downloads():
+                return self._collect_station_parameter_or_dataset(
+                    station_id=station_id,
+                    # a dataset marked `grouped` is collected as a whole: the provider asked for it by
+                    # saying so, and the type parameter is what it said it would be handed
+                    parameter_or_dataset=cast("_UnitT", dataset),
+                )
         finally:
             _GROUPED_READ.reset(token)
 

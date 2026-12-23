@@ -473,6 +473,38 @@ describe('the station of a link while it is looked up', () => {
     await vi.waitFor(() => expect(wrapper.find('[data-testid="answer"]').exists()).toBe(true))
   })
 
+  // the route does not change where the reader picks the station the link names, so nothing else looks it up again (GH-5011)
+  it('looks up the link\'s own station again where the reader picks it while it is looked up, and does not answer for the place before', async () => {
+    const lookups = [gate(), gate()]
+    let calls = 0
+    answer = async (): Promise<Outcome> => {
+      await lookups[calls++]!.closed
+      return 'ok'
+    }
+    const wrapper = await mountAsk('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(asked('stations')).toHaveLength(1))
+    await (wrapper.vm as any).onPlace({ id: '01975' })
+    await vi.waitFor(() => expect(asked('stations')).toHaveLength(2))
+    await settle()
+    expect(wrapper.find('[data-testid="answer"]').exists()).toBe(false)
+    expect(asked('values')).toHaveLength(0)
+    lookups.forEach(lookup => lookup.open())
+    await vi.waitFor(() => expect(placeName(wrapper)).toContain('Hamburg-Fuhlsbüttel'))
+    await vi.waitFor(() => expect(asked('values').length).toBeGreaterThan(0))
+    expect(new Set(asked('values').map(request => request.query.get('stations')))).toEqual(new Set(['01975']))
+  })
+
+  it.each<[string, Outcome]>([['a lookup that no answer came to', 'outage'], ['a station that was not found', 'empty']])('looks up the link\'s own station again where the reader picks it after %s', async (_name, outcome) => {
+    answer = inTurn(outcome, 'ok')
+    const wrapper = await mountAsk('/?place=01975&ask=season')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-outage"]').exists() || wrapper.text().includes(NOT_FOUND)).toBe(true))
+    await (wrapper.vm as any).onPlace({ id: '01975' })
+    await vi.waitFor(() => expect(placeName(wrapper)).toContain('Hamburg-Fuhlsbüttel'))
+    expect(wrapper.find('[data-testid="place-outage"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain(NOT_FOUND)
+    await vi.waitFor(() => expect(asked('values').at(-1)?.query.get('stations')).toBe('01975'))
+  })
+
   it('has the answers back when a lookup that no answer came to has its Retry, and not before', async () => {
     answer = inTurn('outage', 'ok')
     const wrapper = await mountAsk('/?place=01975&ask=season')

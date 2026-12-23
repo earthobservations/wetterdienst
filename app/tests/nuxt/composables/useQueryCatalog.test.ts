@@ -194,6 +194,37 @@ describe('how many reads of the catalogue are under way at once (GH-4938)', () =
   })
 })
 
+// the page is left and come back to: what was read once is kept for the visit, and each catalogue made of it is filled (GH-5006)
+describe('a network read through an earlier instance of the composable', () => {
+  it('has its datasets in the catalogue of the next one, with one read for both', async () => {
+    const first = await catalogWith('dwd.observation')
+    await first.ensureCoverage('dwd.observation')
+    const second = await catalogWith('dwd.observation')
+    await second.ensureCoverage('dwd.observation')
+    expect(second.catalog.value['dwd.observation']!.datasets).toEqual(first.catalog.value['dwd.observation']!.datasets)
+    expect(second.catalog.value['dwd.observation']!.datasets).not.toBeNull()
+    expect(askedOf('coverage', 'dwd')).toHaveLength(1)
+  })
+
+  it('is told as failed to the one that asked while the read was still under way, and is read again at its next ask', async () => {
+    let open!: () => void
+    gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    failing.add('coverage|dwd')
+    const first = await catalogWith('dwd.observation')
+    const second = await catalogWith('dwd.observation')
+    const reads = Promise.allSettled([first.ensureCoverage('dwd.observation'), second.ensureCoverage('dwd.observation')])
+    open()
+    expect((await reads).map(read => read.status)).toEqual(['rejected', 'rejected'])
+    expect(second.failedCoverage.value['dwd.observation']).toBe(true)
+    failing.clear()
+    await second.ensureCoverage('dwd.observation')
+    expect(second.failedCoverage.value['dwd.observation']).toBeUndefined()
+    expect(second.catalog.value['dwd.observation']!.datasets).not.toBeNull()
+  })
+})
+
 describe('the stations in hand', () => {
   it('follow a list read through another instance of the composable', async () => {
     const reading = await catalogWith('dwd.observation')

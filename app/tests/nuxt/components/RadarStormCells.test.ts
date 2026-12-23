@@ -16,13 +16,26 @@ const when = (iso: string) => formatFrameTime(Date.parse(iso), 'en-GB', Date.now
 
 const mounted: Array<{ unmount: () => void }> = []
 async function mountCells(props: Record<string, unknown>) {
-  const wrapper = await mountSuspended(RadarStormCells, { props: { status: 'success', refreshFailed: false, outdated: false, scan: null, ...props }, attachTo: document.body })
+  const wrapper = await mountSuspended(RadarStormCells, { props: { status: 'success', refreshFailed: false, outdated: false, scan: null, now: Date.now(), ...props }, attachTo: document.body })
   mounted.push(wrapper)
   return wrapper
 }
 afterEach(() => mounted.splice(0).forEach(wrapper => wrapper.unmount()))
 
 const text = (wrapper: Awaited<ReturnType<typeof mountCells>>, testid: string) => wrapper.find(`[data-testid="${testid}"]`).text()
+
+// the page stays open over midnight, and a scan that is kept (a refresh that fails) is then of the day before (GH-5010)
+describe('the day of the scan', () => {
+  it('is told against the moment the page has, which moves on: the scan has its weekday once it is of another day', async () => {
+    const scan = parseScan(emptyScan(new Date(2026, 10, 17, 23, 55).toISOString().replace('Z', '000+00:00')))
+    const at = Date.parse(scan.referenceTime!)
+    const wrapper = await mountCells({ scan, now: at })
+    const before = text(wrapper, 'radar-cells-scan')
+    await wrapper.setProps({ now: at + 10 * 60_000 })
+    expect(text(wrapper, 'radar-cells-scan')).not.toBe(before)
+    expect(text(wrapper, 'radar-cells-scan')).toBe(`Scan of ${formatFrameTime(at, 'en-GB', at + 10 * 60_000)}`)
+  })
+})
 
 describe('a scan with no cell', () => {
   it('says there are no thunderstorm cells in the latest scan, with the scan\'s time in the reader\'s zone, and lists none', async () => {

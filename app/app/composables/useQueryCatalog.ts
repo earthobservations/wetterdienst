@@ -14,7 +14,8 @@ import { mergeStations } from '~/utils/query-tables'
 // for the first time something needs it and kept for the visit: the coverage of a network when a query or the table browser names
 // it, a list when a condition or the stations table needs it.
 
-const coverageAsked = new Map<string, Promise<void>>()
+/** The answers, not what a caller made of them: every catalogue is filled from them (GH-5006) */
+const coverageAsked = new Map<string, Promise<ProviderNetworkCoverageAnswer>>()
 const listsAsked = new Map<string, Promise<Station[]>>()
 const listsHeld = new Map<string, Station[]>()
 /** Bumped when a list arrives, for what reads `stationsOf`: module-level like `listsHeld`, so a list read through one instance moves them all (GH-4704) */
@@ -112,30 +113,29 @@ export function useQueryCatalog() {
     const network = catalog.value[key]
     if (!network || network.datasets)
       return Promise.resolve()
+    // asked again (the Retry, or the network opened once more): the note that it failed goes
+    if (failedCoverage.value[key]) {
+      const { [key]: _, ...rest } = failedCoverage.value
+      failedCoverage.value = rest
+    }
     let asked = coverageAsked.get(key)
     if (!asked) {
-      // asked again (the Retry, or the network opened once more): the note that it failed goes
-      if (failedCoverage.value[key]) {
-        const { [key]: _, ...rest } = failedCoverage.value
-        failedCoverage.value = rest
-      }
-      asked = (async () => {
-        const [coverage, entries] = await Promise.all([
-          catalogRequests(() => $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query: { provider: network.provider, network: network.network }, ...API_FETCH })),
-          glossary(),
-        ])
-        const current = catalog.value[key]
-        if (current)
-          current.datasets = datasetsOf(coverage.resolutions, entries)
-        catalog.value = { ...catalog.value }
-      })()
-      asked.catch(() => {
-        coverageAsked.delete(key)
-        failedCoverage.value = { ...failedCoverage.value, [key]: true }
-      })
+      asked = catalogRequests(() => $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query: { provider: network.provider, network: network.network }, ...API_FETCH }))
+      asked.catch(() => coverageAsked.delete(key))
       coverageAsked.set(key, asked)
     }
-    return asked
+    // the glossary is asked for beside the coverage, not after it
+    const read = Promise.all([asked, glossary()]).then(([coverage, entries]) => {
+      const current = catalog.value[key]
+      if (current)
+        current.datasets = datasetsOf(coverage.resolutions, entries)
+      catalog.value = { ...catalog.value }
+    })
+    // for each catalogue that asked, also where the request is another's, which was made before this one
+    read.catch(() => {
+      failedCoverage.value = { ...failedCoverage.value, [key]: true }
+    })
+    return read
   }
 
   /** The list of a network's dataset, read once */

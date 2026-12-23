@@ -15,6 +15,7 @@ import datetime as dt
 import polars as pl
 
 from wetterdienst.model.quality_flags import Sentinel, join_quality_flags, null_sentinels
+from wetterdienst.util.network import drop_unreadable_download
 
 # how the files write a value they do not have
 _MISSING = "NA"
@@ -63,6 +64,9 @@ def _data_section(content: bytes, *, na_is_null: bool = True) -> pl.DataFrame:
     try:
         start = lines.index("data") + 1
     except ValueError:
+        # an outage page answered with a 200 reads as a file without data, so nothing else would see that it is kept
+        # (GH-4957); the answer stays as it was
+        drop_unreadable_download(ValueError("no data section"))
         return pl.DataFrame()
     end = next((i for i in range(start, len(lines)) if lines[i].strip() == "end data"), len(lines))
     body = "\n".join(lines[start:end])

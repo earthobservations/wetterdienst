@@ -368,6 +368,7 @@ const licenseLink = computed(() => loop.value?.credit?.license ?? null)
             :refresh-failed="storm.refreshFailed.value"
             :outdated="storm.outdated.value"
             :faded-on-frame="cellsFaded"
+            :now="Math.max(now, storm.now.value)"
             @retry="storm.retry()"
             @centre="centreCell"
           />

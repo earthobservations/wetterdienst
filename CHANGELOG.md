@@ -32,6 +32,17 @@ Types of changes:
   reaches back into no earlier year) counts about 200,000 rows, so two are built at once under the
   default budget; the whole dataset, and the current 1 minute data, are served alone. The row limit
   is unchanged, so none is refused for what it reads (GH-4946, GH-5004)
+- A file of the cache that a provider could not read (a body that was cut, an outage page answered
+  with a 200, a file that is not what its name says) is dropped from it when the read fails on it,
+  so the next request asks the provider again, and no longer fails the same way for the 12 hours or
+  the week the file is kept for. Only the file the reader was taking when it failed is dropped,
+  never a good file read beside it, whichever order the files were fetched in (where a polars
+  failure does not say which of several files it is of, as in `dwd/observation`, none is dropped);
+  a file that fails again right after it was fetched anew is kept for five minutes. Covered: the
+  stations and the values of every provider, the station history, `dwd/alerts`, `dwd/storm_cells`,
+  the NOAA hourly inventory, `smhi/observation`, and a body refused for being compressed against
+  its name. Not covered: `dwd/radar`, the KML runs of `dwd/mosmix` and `dwd/dmo`, and the few
+  readers that skip a file they cannot parse, which the docs name (GH-4957)
 
 ## [0.207.0] - 2026-12-23
 

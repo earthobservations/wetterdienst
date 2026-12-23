@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.provider.metoffice.observation.download import raise_if_ceda_rejected
-from wetterdienst.util.network import download_file
+from wetterdienst.util.network import download_file, drop_unreadable_download
 
 if TYPE_CHECKING:
     from wetterdienst.settings import Settings
@@ -65,7 +65,8 @@ def latest_release_version(settings: Settings, token: str | None) -> str | None:
         # the listing is a network boundary: a non-JSON body (e.g. a temporary HTML error page) or an
         # unexpected shape should read as "no release found", not crash the request
         listing = json.loads(file.content.read())
-    except json.JSONDecodeError:
+    except json.JSONDecodeError as error:
+        drop_unreadable_download(error, file=file)
         return None
     if not isinstance(listing, dict):
         return None
