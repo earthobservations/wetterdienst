@@ -26,6 +26,8 @@ const slots = defineSlots<{
   /** The panel's text, in the page whether the panel is open or not */
   about?: () => unknown
   actions?: () => unknown
+  /** A phone's: a small action at the end of the eyebrow's line, which adds no row and takes none of the title's width */
+  corner?: () => unknown
   eyebrow?: () => unknown
   /** In place of the tile: what stands for the page (a provider's flag) */
   leading?: () => unknown
@@ -81,7 +83,10 @@ if (import.meta.client) {
             class="mt-1 max-sm:hidden"
           />
         </slot>
-        <div class="min-w-0">
+        <div class="relative min-w-0 max-sm:flex-1">
+          <div v-if="phone && slots.corner" class="page-corner" data-print="hide">
+            <slot name="corner" />
+          </div>
           <p v-if="slots.eyebrow || groupLabel" class="page-eyebrow" :class="compact && phone ? 'sr-only' : undefined">
             <slot name="eyebrow">
               {{ groupLabel }}

@@ -319,7 +319,7 @@ const summaryStats = computed(() => meteogramSummary(seriesCache.value, units.va
       </div>
 
       <!-- Main Interactive Chart Container -->
-      <div v-if="view === 'chart'">
+      <div v-if="view === 'chart'" data-tour="forecast-chart">
         <div class="bleed-in rounded-xl border border-gray-200 dark:border-gray-800 bg-default shadow-sm overflow-hidden">
           <!-- a figure, as the app's other charts, and no landmark. Described by what it shows; the table has the values -->
           <MeteogramChart

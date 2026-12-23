@@ -1320,7 +1320,7 @@ test.describe('the map tool: NOAA GHCN daily (GH-4078, GH-4267)', () => {
     // the stripes page of the station says it too
     await stripes.getByRole('link', { name: en.mapTool.openStripes }).click()
     await expect(page).toHaveURL(/\/stripes\?.*provider=noaa&network=ghcn/)
-    await page.getByRole('button', { name: en.common.fetch }).click()
+    await page.getByRole('button', { name: en.common.fetch, exact: true }).click()
     await expect(page.getByTestId('stripes-method')).toContainText('midrange of the daily maximum and minimum, not a 24-hour mean')
   })
 })

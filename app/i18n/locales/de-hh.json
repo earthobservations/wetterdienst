@@ -2252,6 +2252,64 @@
         "title": "Wat de Toleranz heet",
         "text": "±25 % is de Unsekerheit, de de DWD angifft: ut 48,9 mm kunnen ok goot üm un bi 37 oder 61 mm warrn. En Tosla för de Sekerheit is dat nich."
       }
+    },
+    "stripes": {
+      "station": {
+        "title": "Wähl en Station",
+        "text": "Söök en Station na'n Naam oder wähl ehr op de Koort. Hier is dat de Hohenpeißenberg in Bayern, den sien Johren bet 1781 trüchgaht. „{button}“ teekt sien Striepen."
+      },
+      "colours": {
+        "title": "Wat de Farven heet",
+        "text": "Een Striepen is een Johr Temperatur. Blau is köhler as dat Middel vun de Station vun 1971 bet 2000, root is warmer, un je düüsterer, desto wieder weg dorvun. En Johr ahn Weert, as hier 1945, blifft leddig."
+      },
+      "years": {
+        "title": "Annere Johren wählen",
+        "text": "De twee Feller wählt dat eerste un dat letzte Johr ut; hier geiht dat 1781 los. Drück na en Ännern wedder „{button}“. En Johr behollt sien Farv, wieldat de Farven ut de hele Meetreeg vun de Station utrekent warrt."
+      },
+      "take": {
+        "title": "Nehm dat Bild mit",
+        "text": "„{button}“ spiekert de Striepen as Bild: PNG, JPG oder SVG."
+      }
+    },
+    "forecast": {
+      "place": {
+        "title": "Wähl en Oort",
+        "text": "Söök en Station na'n Naam oder en Oort: För en Oort gellt de neegste Vörutsaag-Station binnen 50 km. Hier is dat de Station Hamburg-Fuhlsbüttel."
+      },
+      "curves": {
+        "title": "Lees de Kurven",
+        "text": "Vun baven na nerrn: Wind un Böen, Regen un Snee, Wulken, Temperatur un Daupunkt un Luftdruck, för üm un bi teihn Daag. De schadderten Bännen sünd dat Daglicht. „{compact}“ wiest ansteed een Koort för elkeen Dag.",
+        "swipe": "Wisch dat Diagramm to Siet, denn sühst du de laterigen Daag. De nerrsten Kurven liggt achter düssen Henwies."
+      },
+      "run": {
+        "title": "Wat för en Loop, un wo oolt",
+        "text": "„{latest}“ wiest den neesten Vörutsaag-Loop vun'n DWD.",
+        "issued": "Disse is an'n {time} rutgeven worrn.",
+        "ageUnder": "Dat is weniger as en Stünn her.",
+        "age": "Dat is üm un bi {count} Stünn her. | Dat is üm un bi {count} Stünnen her.",
+        "cycle": "Elkeen 6 Stünnen kümmt en nee Loop, de een bet twee Stünnen later rutkümmt.",
+        "earlier": "In de List staht ok fröhere Löpen to'n Verglieken."
+      }
+    },
+    "radar": {
+      "play": {
+        "title": "Kiek, wo de Regen trecken deit",
+        "text": "De Slööp geiht vun üm un bi twee Stünnen torüch bet twee Stünnen vörut, een Bild elkeen 5 Minuten. „{button}“ lett ehr lopen.",
+        "none": "De Slööp wiest üm un bi de lesten twee Stünnen, een Bild elkeen 5 Minuten. „{button}“ lett ehr lopen."
+      },
+      "forecast": {
+        "title": "Radar oder Utsicht",
+        "text": "Över den Schuver steiht de Tiet vun dat Bild. „{observed}“ heet, dat Radar hett dat meten. Dat strichelte Enn vun den Schuver is de Utsicht: de Regen utrekent wiederschaven, keen Wedermodell.",
+        "none": "Opstunns gifft dat keen Utsicht: Elkeen Bild vun de Slööp hett dat Radar meten."
+      },
+      "legend": {
+        "title": "Wat de Farven heet",
+        "text": "De Farven seggt, wo dull dat regent, in Millimeter de Stünn: hellgröön is wenig, düüsterblau is veel. Wo keen Farv is, regent dat ünner 0,1 mm/h oder dat gifft keen Daten; an en dröögen Dag kann de Koort also leddig sien."
+      },
+      "position": {
+        "title": "Wo du büst",
+        "text": "„{button}“ markt dien Platz op de Koort. Na dien Standoort warrt eerst fraagt, wenn du dorop drückst. He warrt op üm un bi 1 km rundt un nargens henschickt."
+      }
     }
   }
 }

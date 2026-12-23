@@ -18,9 +18,12 @@ Types of changes:
 
 ### Added
 
-- `[Query]` `[Map]` `[History]` `[Heavy rainfall]` The guided tour, "Show me how", on four more
-  pages, each with the example of its "About"; on the map it is a chip over the map. Your own query,
-  station or point is there again when it ends. All languages but `en` are machine-made (GH-5035)
+- `[Query]` `[Map]` `[History]` `[Heavy rainfall]` `[Stripes]` `[Forecast]` `[Radar]` The guided
+  tour, "Show me how", on seven more pages, each with an example: four as in their "About", the
+  climate stripes of Hohenpeißenberg, the forecast of Hamburg-Fuhlsbüttel and the radar of now; on
+  the map and the radar it is a chip over the map. What you had chosen is there again when a tour
+  ends; on the radar, your own picture stops updating while its tour runs. All languages but `en`
+  are machine-made (GH-5035)
 
 ### Changed
 

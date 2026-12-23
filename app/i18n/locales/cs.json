@@ -2252,6 +2252,64 @@
         "title": "Co znamená tolerance",
         "text": "±25 % je nejistota, kterou DWD uvádí: místo 48,9 mm to klidně může být asi 37 nebo 61 mm. Není to bezpečnostní přirážka."
       }
+    },
+    "stripes": {
+      "station": {
+        "title": "Vyber stanici",
+        "text": "Vyhledej stanici podle názvu, nebo ji vyber na mapě. Tady je to Hohenpeißenberg v Bavorsku, jehož roky sahají až do roku 1781. „{button}“ nakreslí jeho pruhy."
+      },
+      "colours": {
+        "title": "Co znamenají barvy",
+        "text": "Jeden pruh je jeden rok teploty. Modrá je chladnější než průměr stanice za roky 1971 až 2000, červená teplejší a čím tmavší, tím dál od něj. Rok bez hodnoty, tady třeba 1945, zůstává prázdný."
+      },
+      "years": {
+        "title": "Změň roky",
+        "text": "Dvě pole určují první a poslední kreslený rok; tady začíná rokem 1781. Po změně stiskni znovu „{button}“. Rok si svou barvu ponechá, protože barvy se počítají z celé řady měření stanice."
+      },
+      "take": {
+        "title": "Vezmi si obrázek s sebou",
+        "text": "„{button}“ uloží pruhy jako obrázek: PNG, JPG nebo SVG."
+      }
+    },
+    "forecast": {
+      "place": {
+        "title": "Vyber místo",
+        "text": "Vyhledej stanici podle názvu, nebo obec: pro obec platí nejbližší předpovědní stanice do 50 km. Tady je to stanice Hamburg-Fuhlsbüttel."
+      },
+      "curves": {
+        "title": "Přečti křivky",
+        "text": "Shora dolů: vítr a nárazy, déšť a sníh, oblačnost, teplota a rosný bod a tlak vzduchu, asi na deset dní. Tónované pásy jsou denní světlo. „{compact}“ místo toho ukáže jednu kartu na den.",
+        "swipe": "Pozdější dny uvidíš, když graf posuneš do strany. Spodní křivky jsou za touto nápovědou."
+      },
+      "run": {
+        "title": "Který běh a jak starý",
+        "text": "„{latest}“ ukazuje nejnovější běh předpovědi DWD.",
+        "issued": "Tento byl vydán {time}.",
+        "ageUnder": "To je méně než hodina.",
+        "age": "Je starý asi {count} hodinu. | Je starý asi {count} hodiny. | Je starý asi {count} hodin.",
+        "cycle": "Nový běh přichází každých 6 hodin a zveřejňuje se o hodinu až dvě později.",
+        "earlier": "V seznamu jsou i dřívější běhy k porovnání."
+      }
+    },
+    "radar": {
+      "play": {
+        "title": "Sleduj, jak se déšť pohybuje",
+        "text": "Smyčka sahá zhruba od dvou hodin zpět po dvě hodiny dopředu, jeden snímek každých 5 minut. „{button}“ ji spustí.",
+        "none": "Smyčka pokrývá zhruba poslední dvě hodiny, jeden snímek každých 5 minut. „{button}“ ji spustí."
+      },
+      "forecast": {
+        "title": "Radar, nebo předpověď",
+        "text": "Nad posuvníkem vidíš čas snímku. „{observed}“ znamená, že ho naměřil radar. Šrafovaný konec posuvníku je předpověď: déšť posunutý dál výpočtem, ne model počasí.",
+        "none": "Právě teď žádná předpověď není: každý snímek smyčky naměřil radar."
+      },
+      "legend": {
+        "title": "Co znamenají barvy",
+        "text": "Barvy říkají, jak silně prší, v milimetrech za hodinu: světle zelená je málo, tmavě modrá hodně. Kde barva není, prší méně než 0,1 mm/h nebo chybí data, takže v suchý den může být mapa čistá."
+      },
+      "position": {
+        "title": "Kde jsi",
+        "text": "„{button}“ označí tvé místo na mapě. Na polohu se nikdo neptá, dokud tlačítko nestiskneš. Zaokrouhlí se na zhruba 1 km a nikam se neposílá."
+      }
     }
   }
 }

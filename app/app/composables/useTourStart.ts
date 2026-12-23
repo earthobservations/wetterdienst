@@ -6,8 +6,11 @@ import type { Component } from 'vue'
  * (a link, Back, another language), and what had the focus at the start has it again, at the place the reader was.
  *
  * @param load the tour's component, `() => import(...)`
+ * @param options
+ * @param options.endsOnLink a link to the page itself (a station picked in the header's search) ends the tour too: the
+ * tour's copy does not read the address, and the reader's tool shows what was linked
  */
-export function useTourStart(load: () => Promise<{ default: Component }>) {
+export function useTourStart(load: () => Promise<{ default: Component }>, options: { endsOnLink?: boolean } = {}) {
   const { t } = useI18n()
   const toast = useToast()
   const route = useRoute()
@@ -59,6 +62,18 @@ export function useTourStart(load: () => Promise<{ default: Component }>) {
   watch(() => route.path, () => {
     tour.value = null
   })
+  if (options.endsOnLink) {
+    // an entry of the history is what tells a link from the tool writing its own address
+    let entry: unknown
+    watch(tour, (now) => {
+      if (now)
+        entry = window.history.state?.position
+    })
+    watch(() => route.fullPath, () => {
+      if (tour.value && window.history.state?.position !== entry)
+        tour.value = null
+    })
+  }
 
   return { tour, start, end }
 }

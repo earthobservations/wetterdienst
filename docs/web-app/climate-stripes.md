@@ -37,3 +37,11 @@ most, and a read beyond that is answered `503` with a `Retry-After` of 10 second
 connection is given up, in the queue or under way, unless another client waits for the same station, and a read the backend
 does not answer in 90 seconds is a `504`. Neither route is part of the backend's API: a deployment that serves the app serves them, one that serves the backend
 alone does not.
+
+## The tour
+
+**Show me how** leads you through the page in four steps with the temperature of Hohenpeißenberg: the station, what the colours mean, the years and the picture to take with you.
+
+The button stands in the empty area, and on a phone under the head of the page. Once you have a result, it is in the head of the page.
+
+Your own choice and result are kept and come back when the tour ends. End it at any time with the X or the Escape key. If the data cannot be loaded, the tour says so and offers **Retry**.

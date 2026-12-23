@@ -2252,6 +2252,64 @@
         "title": "Co znaczy tolerancja",
         "text": "±25 % to niepewność podawana przez DWD: zamiast 48,9 mm równie dobrze może to być około 37 lub 61 mm. To nie jest zapas bezpieczeństwa."
       }
+    },
+    "stripes": {
+      "station": {
+        "title": "Wybierz stację",
+        "text": "Wyszukaj stację po nazwie albo wybierz ją na mapie. Tutaj to Hohenpeißenberg w Bawarii, którego lata sięgają 1781 roku. „{button}” rysuje jej paski."
+      },
+      "colours": {
+        "title": "Co znaczą kolory",
+        "text": "Jeden pasek to jeden rok temperatury. Niebieski jest chłodniejszy niż średnia stacji z lat 1971–2000, czerwony cieplejszy, a im ciemniejszy, tym dalej od niej. Rok bez wartości, tutaj np. 1945, pozostaje pusty."
+      },
+      "years": {
+        "title": "Zmień lata",
+        "text": "Dwa pola wybierają pierwszy i ostatni rysowany rok; tutaj od 1781. Po zmianie naciśnij ponownie „{button}”. Rok zachowuje swój kolor, bo kolory są liczone z całej serii pomiarów stacji."
+      },
+      "take": {
+        "title": "Zabierz obraz ze sobą",
+        "text": "„{button}” zapisuje paski jako obraz: PNG, JPG lub SVG."
+      }
+    },
+    "forecast": {
+      "place": {
+        "title": "Wybierz miejsce",
+        "text": "Wyszukaj stację po nazwie albo miejscowość: miejscowości odpowiada najbliższa stacja prognozy w promieniu 50 km. Tutaj to stacja Hamburg-Fuhlsbüttel."
+      },
+      "curves": {
+        "title": "Czytaj krzywe",
+        "text": "Od góry: wiatr i porywy, deszcz i śnieg, chmury, temperatura i punkt rosy oraz ciśnienie, na około dziesięć dni. Zabarwione pasy to pora dnia z dziennym światłem. „{compact}” pokazuje zamiast tego jedną kartę na dzień.",
+        "swipe": "Przesuń wykres w bok, aby zobaczyć dalsze dni. Dolne krzywe są schowane za tą wskazówką."
+      },
+      "run": {
+        "title": "Które uruchomienie i jak stare",
+        "text": "„{latest}” pokazuje najnowsze uruchomienie prognozy DWD.",
+        "issued": "To wydano {time}.",
+        "ageUnder": "To mniej niż godzinę temu.",
+        "age": "To około {count} godzinę temu. | To około {count} godziny temu. | To około {count} godzin temu.",
+        "cycle": "Nowe uruchomienie pojawia się co 6 godzin i jest publikowane godzinę lub dwie później.",
+        "earlier": "Na liście są też wcześniejsze uruchomienia do porównania."
+      }
+    },
+    "radar": {
+      "play": {
+        "title": "Zobacz, jak przesuwa się deszcz",
+        "text": "Pętla obejmuje czas od około dwóch godzin wstecz do dwóch godzin naprzód, jeden obraz co 5 minut. „{button}” ją odtwarza.",
+        "none": "Pętla obejmuje mniej więcej ostatnie dwie godziny, jeden obraz co 5 minut. „{button}” ją odtwarza."
+      },
+      "forecast": {
+        "title": "Radar czy prognoza",
+        "text": "Nad suwakiem widać czas obrazu. „{observed}” oznacza, że zmierzył go radar. Zakreskowany koniec suwaka to prognoza: deszcz przesunięty dalej obliczeniem, a nie model pogody.",
+        "none": "W tej chwili nie ma prognozy: każdy obraz pętli zmierzył radar."
+      },
+      "legend": {
+        "title": "Co znaczą kolory",
+        "text": "Kolory mówią, jak mocno pada, w milimetrach na godzinę: jasnozielony to mało, ciemnoniebieski to dużo. Gdzie nie ma koloru, pada poniżej 0,1 mm/h albo brak danych, więc w suchy dzień mapa może być czysta."
+      },
+      "position": {
+        "title": "Gdzie jesteś",
+        "text": "„{button}” zaznacza twoje miejsce na mapie. O lokalizację nic nie pyta, dopóki nie naciśniesz. Jest zaokrąglana do około 1 km i nigdzie nie jest wysyłana."
+      }
     }
   }
 }

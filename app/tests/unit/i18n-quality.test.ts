@@ -139,6 +139,7 @@ describe('plural forms', () => {
       'glossary.count',
       'kostra.returnPeriodYears',
       'shell.resultsCount',
+      'tour.forecast.run.age',
     ])
   })
 

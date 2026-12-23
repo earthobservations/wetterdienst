@@ -2252,6 +2252,64 @@
         "title": "Wat de tolerantie betekent",
         "text": "±25 % is de onzekerheid die de DWD opgeeft: in plaats van 48,9 mm kan het ook zomaar ongeveer 37 of 61 mm zijn. Het is geen veiligheidsmarge."
       }
+    },
+    "stripes": {
+      "station": {
+        "title": "Kies een station",
+        "text": "Zoek een station op naam of kies het op de kaart. Hier is het de Hohenpeißenberg in Beieren, waarvan de jaren teruggaan tot 1781. “{button}” tekent de strepen."
+      },
+      "colours": {
+        "title": "Wat de kleuren betekenen",
+        "text": "Eén streep is één jaar temperatuur. Blauw is koeler dan het gemiddelde van het station van 1971 tot 2000, rood is warmer, en hoe donkerder, hoe verder ervan. Een jaar zonder waarde, hier bijvoorbeeld 1945, blijft leeg."
+      },
+      "years": {
+        "title": "Kies andere jaren",
+        "text": "De twee velden kiezen het eerste en het laatste getekende jaar; hier begint het in 1781. Druk na een wijziging opnieuw op “{button}”. Een jaar houdt zijn kleur, want de kleuren worden berekend uit de hele meetreeks van het station."
+      },
+      "take": {
+        "title": "Neem het plaatje mee",
+        "text": "“{button}” slaat de strepen op als afbeelding: PNG, JPG of SVG."
+      }
+    },
+    "forecast": {
+      "place": {
+        "title": "Kies een plaats",
+        "text": "Zoek een station op naam, of een woonplaats: voor een woonplaats geldt het dichtstbijzijnde verwachtingsstation binnen 50 km. Hier is het station Hamburg-Fuhlsbüttel."
+      },
+      "curves": {
+        "title": "Lees de lijnen",
+        "text": "Van boven naar beneden: wind en windstoten, regen en sneeuw, bewolking, temperatuur en dauwpunt en luchtdruk, voor ongeveer tien dagen. De getinte banden zijn het daglicht. “{compact}” toont in plaats daarvan één kaart per dag.",
+        "swipe": "Veeg de grafiek opzij om de latere dagen te zien. De onderste lijnen zitten achter deze uitleg."
+      },
+      "run": {
+        "title": "Welke run, en hoe oud",
+        "text": "“{latest}” toont de nieuwste verwachtingsrun van de DWD.",
+        "issued": "Deze is uitgegeven op {time}.",
+        "ageUnder": "Dat is minder dan een uur geleden.",
+        "age": "Dat is ongeveer {count} uur geleden. | Dat is ongeveer {count} uur geleden.",
+        "cycle": "Elke 6 uur komt er een nieuwe run, die een à twee uur later verschijnt.",
+        "earlier": "De lijst heeft ook eerdere runs om te vergelijken."
+      }
+    },
+    "radar": {
+      "play": {
+        "title": "Zie de regen bewegen",
+        "text": "De lus loopt van ongeveer twee uur terug tot twee uur vooruit, elke 5 minuten een beeld. “{button}” speelt hem af.",
+        "none": "De lus beslaat ongeveer de laatste twee uur, elke 5 minuten een beeld. “{button}” speelt hem af."
+      },
+      "forecast": {
+        "title": "Radar of verwachting",
+        "text": "Boven de schuifbalk zie je de tijd van het beeld. “{observed}” betekent dat de radar het heeft gemeten. Het gearceerde einde van de schuifbalk is de verwachting: de regen rekenkundig doorgeschoven, geen weermodel.",
+        "none": "Op dit moment is er geen verwachting: elk beeld van de lus is door de radar gemeten."
+      },
+      "legend": {
+        "title": "Wat de kleuren betekenen",
+        "text": "De kleuren zeggen hoe hard het regent, in millimeter per uur: lichtgroen is weinig, donkerblauw is veel. Waar geen kleur is, regent het minder dan 0,1 mm/h of zijn er geen gegevens, dus op een droge dag kan de kaart leeg zijn."
+      },
+      "position": {
+        "title": "Waar je bent",
+        "text": "“{button}” markeert je plek op de kaart. Er wordt niet om je locatie gevraagd voordat je erop drukt. Ze wordt afgerond op ongeveer 1 km en nergens heen gestuurd."
+      }
     }
   }
 }

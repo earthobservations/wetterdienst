@@ -9,17 +9,35 @@ import Meteogram from '~/components/Meteogram.vue'
 import PlaceStations from '~/components/PlaceStations.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import StationPicker from '~/components/StationPicker.vue'
+import TourStartButton from '~/components/TourStartButton.vue'
 import UvPollenPanel from '~/components/UvPollenPanel.vue'
 import { fetchRetrying } from '~/utils/fetch-retry'
 import { formatRunTime } from '~/utils/format'
 import { meteogramSnowQuery, meteogramUnitsKey, meteogramValuesQuery, MOSMIX_METEOGRAM, snowStationsQuery } from '~/utils/meteogram'
 import { placeOfQuery, queryOfPlace } from '~/utils/place-link'
 import { NEAR_STATIONS_COUNT, stationForPlace, stationsNear } from '~/utils/place-stations'
+import { clockSkew } from '~/utils/provider-credit'
 import { backendFailure, describeRequestError, failureOfFetch, isOutage } from '~/utils/request-error'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { snowStationIds } from '~/utils/snow-stations'
 import { zoneOfPosition } from '~/utils/station-zone'
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { unitsOfAnswer } from '~/utils/units'
+
+// The tour's own copy of the tool (GH-5035): it starts from the example in place of the address and writes no address
+const props = defineProps<{
+  /** The query of the example the tour shows, as a shared link has it */
+  example?: Record<string, string>
+  /** As the other tools' copies have it */
+  fetchScope?: string
+}>()
+const emit = defineEmits<{
+  /** Whether there is something where the empty area was */
+  selection: [chosen: boolean]
+  /** The reader presses "Show me how" */
+  tour: []
+}>()
+provide(TOUR_FETCH_SCOPE, props.fetchScope)
 
 // Auto-composed MOSMIX parameters – user never configures these; the map's panel asks for the same
 const MOSMIX = MOSMIX_METEOGRAM
@@ -28,6 +46,13 @@ const { t, locale, localeProperties } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
+
+// the address, or for the tour's copy a query of its own that holds the example and does not change
+const query = computed<Record<string, any>>(() => props.example ?? route.query)
+function replaceQuery(next: Record<string, any>) {
+  if (!props.example)
+    void router.replace({ query: next }).catch(() => {})
+}
 
 const selectedStation = ref<Station | null>(null)
 // the place found by its name that the station shown is the closest to (GH-3791), and the stations near it
@@ -42,6 +67,11 @@ let placeLookup: Promise<void> | null = null
 const values = ref<any[]>([])
 // the unit of each parameter of the values, as the answer says (GH-3980)
 const units = ref<Record<string, string>>({})
+// when DWD issued the run of the values on screen (the answer's `data_updated_at`), and whether they are answered
+const issuedAt = ref<string | null>(null)
+// how far the server's clock is from this device's, so that the run's age holds on a device whose clock is wrong
+const skew = ref(0)
+const answered = ref(false)
 // The snow forecast (MOSMIX-SNOW, GH-4091) of a station that has one: its own request, which the forecast does not wait for
 // and whose failure it does not show. The units are those of its answer, which the chart reads with the forecast's
 // `null` while the request is under way (or the station is not known to have a snow forecast yet), `[]` where there is none
@@ -68,7 +98,9 @@ const failure = ref<RequestError | null>(null)
 // the Share control offers the address of the forecast's picture (`/meteogram.svg`, GH-4786) once the forecast is on the screen: for a station whose forecast is not there (or failed) it
 // would answer an error picture
 // the forecast on the screen is the address's: a link to another station (the header's search) is not shown until that station's forecast is
-provideShareAddition({ imageShown: () => Boolean(selectedStation.value) && route.query.station === selectedStation.value?.station_id && values.value.length > 0 && !pending.value && !failure.value })
+// the Share control's picture is of the reader's tool, not of a tour's copy
+if (!props.example)
+  provideShareAddition({ imageShown: () => Boolean(selectedStation.value) && route.query.station === selectedStation.value?.station_id && values.value.length > 0 && !pending.value && !failure.value })
 const error = computed(() => failure.value ? describeRequestError(failure.value, t) : null)
 
 // '' = latest (auto), iso string = a specific run
@@ -236,7 +268,7 @@ function onPickNear(station: Station) {
 
 /** The place the link names, shown without asking the search of places; its closest station is picked where the link names no station */
 async function applyPlaceFromUrl() {
-  const named = placeOfQuery(route.query)
+  const named = placeOfQuery(query.value)
   place.value = named
   if (!named) {
     nearTicket++
@@ -245,7 +277,7 @@ async function applyPlaceFromUrl() {
   }
   placeLookup = loadNear()
   await placeLookup
-  if (nearState.value === 'ready' && !route.query.station && !selectedStation.value)
+  if (nearState.value === 'ready' && !query.value.station && !selectedStation.value)
     selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
 }
 
@@ -295,6 +327,8 @@ async function fetchMeteogram(station: Station) {
   pending.value = true
   failure.value = null
   values.value = []
+  issuedAt.value = null
+  answered.value = false
   snowValues.value = null
   snowUnits.value = {}
   void fetchSnow(station, ticket, controller.signal)
@@ -318,6 +352,9 @@ async function fetchMeteogram(station: Station) {
     if (ticket === valuesTicket) {
       units.value = unitsOfAnswer(json)
       values.value = json.values ?? []
+      issuedAt.value = json.metadata?.data_updated_at ?? null
+      skew.value = clockSkew(json.metadata)
+      answered.value = true
     }
   }
   catch (e: any) {
@@ -357,7 +394,7 @@ useRetryWhenOnline(() => nearState.value === 'failed', async () => {
   // a station of the link whose lookup is under way, or failed, is `restoreFromUrl`'s; one that was answered "not found" while there was no list to fall back to is fallen back from now
   if (nearState.value !== 'ready' || selectedStation.value || isRestoringFromUrl.value || stationOutage.value)
     return
-  stationMissing.value = typeof route.query.station === 'string' ? route.query.station : ''
+  stationMissing.value = typeof query.value.station === 'string' ? query.value.station : ''
   selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
 })
 // asked again when the connection returns (GH-4866), as the Retry would
@@ -393,8 +430,8 @@ function leaveStationOutage(picked: Station | undefined) {
     return
   cancelRestore()
   requestedFromUrl = undefined
-  if (picked && route.query.station !== picked.station_id)
-    void router.replace({ query: { ...route.query, station: picked.station_id } }).catch(() => {})
+  if (picked && query.value.station !== picked.station_id)
+    replaceQuery({ ...query.value, station: picked.station_id })
 }
 
 /**
@@ -402,7 +439,7 @@ function leaveStationOutage(picked: Station | undefined) {
  * place's closest station as a link without a station would, and says that the station of the link was not found. Without a place there is nothing to fall back to.
  */
 async function fallBackToPlace(stationId: string, ticket: number) {
-  if (!placeOfQuery(route.query))
+  if (!placeOfQuery(query.value))
     return
   await placeLookup
   if (ticket !== restoreTicket || selectedStation.value || nearState.value !== 'ready')
@@ -436,7 +473,7 @@ watch(selectedStation, (station) => {
     // this one resolves) would otherwise be an unhandled promise rejection.
     // not while the station of the link is being looked up: the link's station, its run and the display of the chart are still to come, and a link written now would take them away
     if (!isRestoringFromUrl.value)
-      void router.replace({ query: placeQuery() }).catch(() => {})
+      replaceQuery(placeQuery())
   }
 })
 
@@ -461,7 +498,7 @@ watch([selectedStation, selectedIssue, place], ([station, issue, here], [before,
   if (!station) {
     // a place with no station within reach is in the link all the same; but not while the link's own station is being looked up (see above)
     if (place.value && !isRestoringFromUrl.value)
-      void router.replace({ query: placeQuery() }).catch(() => {})
+      replaceQuery(placeQuery())
     return
   }
   // not while the link's station is being looked up either: the station still shown is the one before, and writing it would take the link's away (the header's search
@@ -474,20 +511,20 @@ watch([selectedStation, selectedIssue, place], ([station, issue, here], [before,
     q.issue = issue
   // Preserve display params managed by the Meteogram component
   for (const k of ['horizon', 'panels', 'view', 'compact'] as const) {
-    const v = route.query[k]
+    const v = query.value[k]
     if (v)
       q[k] = v.toString()
   }
   // A rejected navigation (e.g. superseded by a subsequent replace() before
   // this one resolves) would otherwise be an unhandled promise rejection.
-  void router.replace({ query: q }).catch(() => {})
+  replaceQuery(q)
 })
 
 // Restore selected station and issue from URL query params on page load, and when the URL names another station
 // while the page is shown (the search of the header goes to `/meteogram?station=…`, GH-3518)
 async function restoreFromUrl() {
-  const stationId = route.query.station as string | undefined
-  const issueFromUrl = route.query.issue?.toString()
+  const stationId = query.value.station as string | undefined
+  const issueFromUrl = query.value.issue?.toString()
   if (!stationId)
     return
   requestedFromUrl = stationId
@@ -514,7 +551,7 @@ async function restoreFromUrl() {
       // a link without a run is the latest one, not the run chosen for the station before
       applyingUrl = true
       // the run of the URL as it is now: a link to the same station may have taken the run away while it was looked up
-      selectedIssue.value = (route.query.station === stationId ? route.query.issue?.toString() : issueFromUrl) ?? ''
+      selectedIssue.value = (query.value.station === stationId ? query.value.issue?.toString() : issueFromUrl) ?? ''
       selectedStation.value = station
       // the watchers run before this resolves, and see the flag
       try {
@@ -553,7 +590,7 @@ onMounted(() => {
 })
 // the page's own choice is written to the URL as well (the watch above): only a station it did not choose is loaded
 // and a station asked for already (whose answer may still be coming, or was a failure) is not asked for again
-watch(() => route.query.station, (stationId) => {
+watch(() => query.value.station, (stationId) => {
   // a link without a station (the tab bar's) while the lookup of one is under way: the lookup is not wanted any
   // more, and the station it names may be asked for again
   if (!stationId) {
@@ -571,7 +608,7 @@ watch(() => route.query.station, (stationId) => {
   }
   if (stationId && stationId !== selectedStation.value?.station_id && stationId !== requestedFromUrl) {
     // a link from elsewhere (the header's search) names a station and no place: the place of before is not this station's
-    if (!placeOfQuery(route.query) && place.value)
+    if (!placeOfQuery(query.value) && place.value)
       void applyPlaceFromUrl()
     // this lookup overtakes a Retry that is under way: the notice of the Retry is not the page's any more
     stationRetryCurrent.value = false
@@ -581,10 +618,38 @@ watch(() => route.query.station, (stationId) => {
 // a link to the station that is shown, without a run (the header's search), is the latest run, as for any other
 // station: the run follows the URL whenever the URL is at the station that is shown (also where its station changed
 // back to it, a lookup of another having left the run alone)
-watch([() => route.query.station, () => route.query.issue?.toString() ?? ''], ([station, issue]) => {
+watch([() => query.value.station, () => query.value.issue?.toString() ?? ''], ([station, issue]) => {
   if (issue === selectedIssue.value || isRestoringFromUrl.value || !selectedStation.value || station !== selectedStation.value.station_id)
     return
   selectedIssue.value = issue
+})
+// whether the empty area, and the button in it, has made way for something else
+watch(() => !!selectedStation.value || stationNoticeShown.value || pending.value || !!error.value, chosen => emit('selection', chosen), { immediate: true })
+
+// what the tour waits for, step by step, and what it does (GH-5035)
+defineExpose({
+  tourStatus: computed(() => ({
+    stationReady: !!selectedStation.value,
+    ready: values.value.length > 0 && !pending.value,
+    failure: stationOutage.value
+      ? t('meteogram.stationLookupFailed')
+      : error.value ?? (answered.value && !values.value.length ? t('meteogram.chart.noData') : null),
+    issuedAt: issuedAt.value,
+    clockSkew: skew.value,
+    earlierRuns: availableIssues.value.length > 1,
+  })),
+  tourRetry: () => {
+    if (stationOutage.value) {
+      void retryStation()
+      return true
+    }
+    if (selectedStation.value && (pending.value || failure.value)) {
+      // not `retryValues`, which does nothing while the Retry before it still waits: this gives that request up
+      void fetchMeteogram(selectedStation.value)
+      return true
+    }
+    return false
+  },
 })
 </script>
 
@@ -593,14 +658,14 @@ watch([() => route.query.station, () => route.query.issue?.toString() ?? ''], ([
     <ToolWorkbench>
       <template #setup>
         <!-- Station search -->
-        <UCard>
+        <UCard data-tour="forecast-station">
           <template #header>
             <div class="flex items-center gap-2 flex-wrap">
               <UIcon name="i-ph-map-pin" class="text-primary-600 dark:text-primary-500 shrink-0" />
               <h2 class="text-lg font-bold">
                 {{ t('cardTitle.station') }}
               </h2>
-              <div class="ml-auto flex items-center gap-2">
+              <div class="ml-auto flex items-center gap-2" data-tour="forecast-run">
                 <label for="meteogram-run" class="text-xs text-gray-500 dark:text-gray-400 shrink-0">{{ t('meteogram.runLabel') }}</label>
                 <select
                   id="meteogram-run"
@@ -722,7 +787,9 @@ watch([() => route.query.station, () => route.query.issue?.toString() ?? ''], ([
           </UCard>
 
           <!-- Empty state before selection -->
-          <ToolPlaceholder v-else-if="!selectedStation" tool="forecast" />
+          <ToolPlaceholder v-else-if="!selectedStation" tool="forecast">
+            <TourStartButton v-if="!example" place="empty" still @press="emit('tour')" />
+          </ToolPlaceholder>
         </div>
       </template>
     </ToolWorkbench>
