@@ -27,8 +27,9 @@ Types of changes:
 ### Fixed
 
 - `[Docs]` The side menu no longer cuts off deep pages (GH-5039)
-- `[Docs]` On a phone, "On this page" stands directly under the header, on the page's ground, and a
-  long name in code breaks at its signs, not inside a part of it (GH-5029)
+- `[Docs]` On a phone, "On this page" stands directly under the header, on the page's ground. On a
+  screen narrower than 360 px a name in code of more than 30 characters may break at its signs,
+  rather than inside a part of it (GH-5029)
 - `[Docs]` A link in a note or warning is readable in light mode (GH-5038)
 
 ## [0.67.0] - 2026-12-23
