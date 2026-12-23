@@ -19,7 +19,8 @@ const attempt = ref(0)
 const steps = computed(() => explorerTourSteps(t, () => tool.value, () => phone.value, () => !twoColumns.value))
 
 function retry() {
-  if (tool.value?.tourStatus.fetchFailure) {
+  // values that failed or are slow to come are asked for again, with the lists left as they are
+  if (tool.value?.tourStatus.fetchFailure || tool.value?.tourStatus.pending) {
     tool.value.refetchValues()
     return
   }

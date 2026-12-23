@@ -171,6 +171,22 @@ test.describe('what lies in the marked area', () => {
     expect(await page.evaluate(() => window.localStorage.getItem('wd-station-picker'))).toBeNull()
   })
 
+  test('opens "Get this data" at the last step, and Escape closes that alone', async ({ page, baseURL }) => {
+    await mockTour(page, baseURL!)
+    await page.goto('/explorer')
+    await page.getByTestId('tour-start').click()
+    for (const [at, key] of ['data', 'place', 'show', 'table', 'chart'].entries()) {
+      await step(page, at + 1, en.tour.explorer[key].title)
+      await next(page).click()
+    }
+    await step(page, 6, en.tour.explorer.take.title)
+    await page.getByRole('button', { name: en.getData.button }).click()
+    await expect(page.getByRole('dialog', { name: en.getData.title })).toBeVisible()
+    await expect(hint(page)).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(hint(page)).toBeVisible()
+  })
+
   test('leaves Escape to an open list of it', async ({ page, baseURL }) => {
     await mockTour(page, baseURL!)
     await page.goto('/explorer')

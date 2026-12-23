@@ -126,6 +126,8 @@ export function explorerTourSteps(
     },
     {
       target: '[data-tour="take"]',
+      // the text says to download or to open "Get this data": both can be done from here
+      interactive: true,
       title: () => t('tour.explorer.take.title'),
       text: () => t('tour.explorer.take.text', { button: t('getData.button') }),
       // back to the table, whose download is of the values (the chart's is of its picture)
