@@ -58,11 +58,11 @@ the app's limits are set for the backend's new cap of 20 requests at once, and H
   station, the Explorer says "The data of this network could not be loaded." instead of an empty
   list, the download question adds "Not every network could be checked, so the list may be
   incomplete." (and asks again at the next question), and a run of the Query shows the backend's own
-  words for a coverage or station list that failed, not a raw message. Each has a **Retry** that
-  repeats only what failed (the Forecast's and the widget's failures too), is pressed once at a time
-  and keeps the keyboard's focus. While the place of a link or a town is not known, the questions,
-  which are worded for the place before, cannot be picked. "Not found" stays for what is not there
-  (GH-4964)
+  words for a coverage or station list that failed, not a raw message. Each of these, except a run
+  of the Query and the download question, has a **Retry** that repeats only what failed (the
+  Forecast's and the widget's failures too), is pressed once at a time and keeps the keyboard's
+  focus. While the place of a link or a town is not known, the questions, which are worded for the
+  place before, cannot be picked. "Not found" stays for what is not there (GH-4964)
 - `[All pages]` A notice "You are offline" is shown while the browser has no connection, and failed
   requests with a **Retry** run again when the connection returns (GH-4866)
 - `[Explorer, History]` A station list that cannot be loaded now says "The stations could not be
