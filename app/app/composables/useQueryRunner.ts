@@ -417,7 +417,8 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () =
 
   onBeforeUnmount(() => {
     cancel()
-    started?.close().catch(() => {})
+    // also one that is still starting, once it is up
+    engine?.then(value => value.close()).catch(() => {})
   })
 
   return { phase, detail, plan, result, failure, credits, answerWarnings, units, sums, busy, run, cancel, exportCsv, chartRows, summarize }

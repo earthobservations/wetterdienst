@@ -288,6 +288,9 @@ defineExpose({
     view.value = 'table'
   },
   tourRetry: () => {
+    // a DuckDB that does not start is not waited for again: a new copy starts one of its own
+    if (phase.value === 'starting')
+      return false
     if (!busy.value && !failure.value)
       return false
     void run(sql.value)
