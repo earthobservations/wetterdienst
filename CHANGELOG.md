@@ -24,12 +24,13 @@ Types of changes:
   stations of MOSMIX-L with all parameters as JSON (over 2 million rows) is a 400 `limit-exceeded`:
   name fewer stations or parameters, a shorter `timestamp` window, or stream it as `ndjson` or `csv`
   (GH-4939)
-- The rows budget (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) counts the files a request for DWD observation
-  reads, not only the rows it returns: a week of one parameter of a long record parses the whole
-  archive of its station (20 such requests for 10 minute data at once took about 5 GB). Requests
-  with large files now wait their turn, or are a 503 `server-busy` with `Retry-After` where too many
-  wait. A current window of the 1 or 5 minute data reads years of readings and is served alone.
-  The row limit is unchanged, so none is refused for what it reads (GH-4946)
+- The rows budget (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`) counts the files that `values` and `statistics`
+  of DWD observation read, not only the rows they return: a week of one parameter of a long record
+  parses the whole archive of its station (20 such requests for 10 minute data at once took about
+  5 GB). Requests with large files now wait their turn, or are a 503 `server-busy` with
+  `Retry-After` where too many wait. A window of the 1 or 5 minute data that reaches back before
+  today reads years of readings and is served alone. The row limit is unchanged, so none is refused
+  for what it reads (GH-4946)
 
 ## [0.207.0] - 2026-12-23
 

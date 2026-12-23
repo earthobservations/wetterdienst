@@ -2363,8 +2363,9 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   from where the periods read begin (for `recent` the last two years, six for annual data and eight for the 1 and 5
   minute data; the whole record for `historical` and for the solar and hourly urban data); for the 1 and 5 minute data,
   which DWD cuts by month, and the 10 minute data, cut by decade (the urban datasets are not cut), the `historical`
-  archives that overlap the window, and the `recent` one beside them where both are read. So a current window of the 1
-  or 5 minute data is more than the whole default budget, and such a request is served alone. A
+  archives that overlap the window, and the `recent` one beside them where both are read. So a window of the 1
+  or 5 minute data that reaches back before today (German time) is more than the whole default budget, and such a
+  request is served alone. A
   week of the 10 minute data of 2005 holds its decade (about 0.26 GB): twenty of them at once took 5.2 GB over an idle
   server before and 0.3 GB now, with 13 served and the rest a 503 `server-busy` that asks to be retried. The limit of the
   rows (`WD_RESTAPI_MAX_ROWS`) stays on the rows returned: no request is refused for what it reads. A `rank` request is counted
@@ -2383,8 +2384,8 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
 Size it to the memory the answers may have, at 1 KB a row: `restapi_max_rows_in_flight` is the rows, the cap
 `restapi_max_concurrent` how many requests work at once, `restapi_max_rows` the most one answer may have. The defaults
 (500,000 rows in flight, 20 requests, 500,000 rows an answer) need a backend of about **2.5 GB**: the server itself holds
-about 0.5 GB, and the answers and the station files being read together 0.5 GB at their peak (both are counted by the
-budget), and the allocator keeps part of it after large answers; the files of the providers that are not counted (see
+about 0.5 GB, the answers being built 0.5 GB at their peak, and with the station files of DWD observation up to 0.9 GB
+over idle was measured (both are counted by the budget), and the allocator keeps part of it after large answers; the files of the providers that are not counted (see
 above) hold about 35 MB a request at work, 0.7 GB at the cap. A smaller host lowers `rows` and the
 budget; values for a host of 2 GB are in [Run your own](../web-app/run-your-own.md#sizing-the-backend), with what was
 measured.
