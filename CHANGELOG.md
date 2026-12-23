@@ -20,19 +20,20 @@ Types of changes:
 
 ### Added
 
-- A budget of rows in flight, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` (`restapi_max_rows_in_flight`,
-  500,000 rows by default, 0 for none): the answers that `values`, `statistics`, `interpolate`
-  and `summarize` (and the MCP tools) are building hold at most this many rows together, over
-  every request, counted from the estimate of each (a forecast request without a `timestamp` has
-  none and is not counted). Before, only the cap on requests and the limit of one answer applied,
-  which let a dozen of the largest answers be built at once (about 3.4 GB of memory); with the
-  budget they are built one after the other and peak at 2.3 GB. A request that does not fit waits
-  for the others to be sent, and is a 503 `server-busy` with `Retry-After` if it has not had room
-  by half of its timeout; one larger than the whole budget is served alone. An answer of up to
-  10,000 rows, a streamed listing, `/health` and the routes that are not counted do not wait (a
-  listing of stations as one body is counted by twice its rows), and a waiting request does not
-  count against the cap. `GET /api/version` reports `limits.max_rows_in_flight`. The docs say what
-  the defaults need (a backend of about 2.5 GB) and give the values for a host of 2 GB (GH-4899)
+- A budget of rows in flight, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` (`restapi_max_rows_in_flight`, 500,000
+  rows by default, 0 for none): the answers that `values`, `statistics`, `interpolate` and
+  `summarize` (and the MCP tools) are building hold at most this many rows together, over every
+  request, counted from the estimate of each (a forecast request without a `timestamp` has none and
+  is not counted). Before, only the cap on requests and the limit of one answer applied, which let a
+  dozen of the largest answers be built at once (about 3.4 GB of memory); with the budget they are
+  built one after the other and peak at 2.3 GB. A request that does not fit waits for the others to
+  be sent, and is a 503 `server-busy` with `Retry-After` if it has not had room by half of its
+  timeout (only so many wait, 12 at the default cap: one more is that 503 at once); one larger than
+  the whole budget is served alone. An answer of up to 10,000 rows, a streamed listing, `/health`
+  and the routes that are not counted do not wait (a listing of stations as one body is counted by
+  twice its rows), and a waiting request does not count against the cap. `GET /api/version` reports
+  `limits.max_rows_in_flight`. The docs say what the defaults need (a backend of about 2.5 GB) and
+  give the values for a host of 2 GB (GH-4899)
 - A setting `max_download_bytes` (`WD_MAX_DOWNLOAD_BYTES`; a number or a size such as `512MiB`) is
   the most a single download may be, counted on the bytes as they arrive after a
   `Content-Encoding` is undone; 256 MiB by default, see Changed (GH-4903)
@@ -76,10 +77,7 @@ Types of changes:
   largest measured is 1.44 GB), a month of DWD's RADOLAN grids (2 GiB), the readings of one
   `ea/hydrology` measure (1 GiB) and a page of `rmi/observation` (320 MiB). Set
   `WD_MAX_DOWNLOAD_BYTES` to raise it. Directory listing pages and the answers to POST requests,
-  which had no limit, are held to it as well (GH-4903)
-
-### Fixed
-
+  which had no limit, are now held to 256 MiB, which the setting does not change (GH-4903) ### Fixed
 - `eaufrance/hubeau`: every values request failed with a 400 (`DownloadError`), as Hub'Eau now
   refuses a window starting more than 30 days ago and ours started up to five minutes before that.
   The window now starts 30 minutes later, so the oldest 30 minutes of the 30 days are no longer
