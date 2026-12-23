@@ -2130,5 +2130,42 @@
     "imageCopiedHint": "Nutze sie als Quelle eines Bildes in einer README, einem Wiki oder auf einer Seite.",
     "linkNotCopied": "Der Link konnte nicht kopiert werden",
     "imageNotCopied": "Die Bildadresse konnte nicht kopiert werden"
+  },
+  "tour": {
+    "start": "Zeig mir, wie",
+    "progress": "Schritt {n} von {total}",
+    "end": "Tour beenden",
+    "back": "Zurück",
+    "next": "Weiter",
+    "done": "Fertig",
+    "slow": "Das dauert länger als gewöhnlich.",
+    "notLoaded": "Die Tour konnte nicht geladen werden.",
+    "explorer": {
+      "data": {
+        "title": "Wähle, was du lesen willst",
+        "text": "Anbieter ist der Deutsche Wetterdienst (dwd). Wir nehmen seine täglichen Messungen und daraus die Regenmenge."
+      },
+      "place": {
+        "title": "Wähle Ort und Zeitraum",
+        "text": "Suche eine Station nach Namen oder wähle sie auf der Karte. Hier ist es Zinnwald-Georgenfeld im Erzgebirge, während der Flut im August 2002."
+      },
+      "show": {
+        "title": "Lade die Werte",
+        "text": "„{button}“ fragt die Daten ab. Bevor du darauf drückst, werden sie nicht geladen."
+      },
+      "table": {
+        "title": "Lies das Ergebnis",
+        "text": "Eine Zeile pro Tag. Am 12. August 2002 fielen 312 mm: 312 Liter auf jeden Quadratmeter.",
+        "swipe": "Wische die Tabelle zur Seite, um den Wert zu sehen."
+      },
+      "chart": {
+        "title": "Als Diagramm ansehen",
+        "text": "Die beiden Knöpfe darüber wechseln zwischen Tabelle und Diagramm. Ein Diagramm hilft am meisten bei langen Zeiträumen."
+      },
+      "take": {
+        "title": "Nimm sie mit",
+        "text": "Lade die Werte herunter oder öffne „{button}“ für dieselbe Anfrage als Link, Python-Code oder Quellenangabe."
+      }
+    }
   }
 }

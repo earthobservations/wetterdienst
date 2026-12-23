@@ -746,6 +746,7 @@ const selectionStyle = computed(() => {
           :aria-label="t('dataViewer.chart.readoutFor', { moment: readout.time })"
           :style="readoutStyle"
           data-testid="explorer-readout"
+          data-closes-on-escape
         >
           <div class="flex items-start gap-2">
             <div class="min-w-0 flex-1 font-semibold text-highlighted tabular-nums">

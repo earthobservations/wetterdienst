@@ -2130,5 +2130,42 @@
     "imageCopiedHint": "Použij ji jako zdroj obrázku v README, na wiki nebo na stránce.",
     "linkNotCopied": "Odkaz se nepodařilo zkopírovat",
     "imageNotCopied": "Adresu obrázku se nepodařilo zkopírovat"
+  },
+  "tour": {
+    "start": "Ukaž mi jak",
+    "progress": "Krok {n} z {total}",
+    "end": "Ukončit prohlídku",
+    "back": "Zpět",
+    "next": "Další",
+    "done": "Hotovo",
+    "slow": "Trvá to déle než obvykle.",
+    "notLoaded": "Prohlídku se nepodařilo načíst.",
+    "explorer": {
+      "data": {
+        "title": "Vyber, co chceš číst",
+        "text": "Poskytovatelem je německá meteorologická služba (dwd). Vezmeme její denní měření a z nich množství srážek."
+      },
+      "place": {
+        "title": "Vyber místo a období",
+        "text": "Vyhledej stanici podle názvu nebo ji vyber na mapě. Tady je to Zinnwald-Georgenfeld v Krušných horách během povodně v srpnu 2002."
+      },
+      "show": {
+        "title": "Načti hodnoty",
+        "text": "„{button}“ si vyžádá data. Dřív, než ho stiskneš, se nic nestáhne."
+      },
+      "table": {
+        "title": "Přečti výsledek",
+        "text": "Jeden řádek na den. 12. srpna 2002 spadlo 312 mm: 312 litrů na každý metr čtvereční.",
+        "swipe": "Posuň tabulku do strany, ať uvidíš hodnotu."
+      },
+      "chart": {
+        "title": "Zobraz si to jako graf",
+        "text": "Dvě tlačítka nahoře přepínají mezi tabulkou a grafem. Graf pomůže hlavně u dlouhých období."
+      },
+      "take": {
+        "title": "Vezmi si je s sebou",
+        "text": "Stáhni si hodnoty, nebo otevři „{button}“ pro stejný dotaz jako odkaz, kód v Pythonu nebo citaci."
+      }
+    }
   }
 }

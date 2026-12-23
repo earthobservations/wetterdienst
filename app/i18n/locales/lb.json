@@ -2130,5 +2130,42 @@
     "imageCopiedHint": "Benotz se als Quell vun engem Bild, zum Beispill an engem README oder op enger Säit.",
     "linkNotCopied": "De Link konnt net kopéiert ginn",
     "imageNotCopied": "D'Bildadress konnt net kopéiert ginn"
+  },
+  "tour": {
+    "start": "Weis mer wéi",
+    "progress": "Schrëtt {n} vun {total}",
+    "end": "Tour ophalen",
+    "back": "Zréck",
+    "next": "Weider",
+    "done": "Fäerdeg",
+    "slow": "Dat dauert méi laang wéi soss.",
+    "notLoaded": "D'Tour konnt net geluede ginn.",
+    "explorer": {
+      "data": {
+        "title": "Wiel, wat s du liese wëlls",
+        "text": "Den Ubidder ass den däitsche Wiederdéngscht (dwd). Mir huele seng deeglech Miessungen an dovun d'Reemenge."
+      },
+      "place": {
+        "title": "Wiel Plaz a Period",
+        "text": "Sich eng Statioun nom Numm oder wiel se op der Kaart. Hei ass et Zinnwald-Georgenfeld am Äerzgebierg, während dem Héichwaasser am August 2002."
+      },
+      "show": {
+        "title": "Lued d'Wäerter",
+        "text": "„{button}“ freet no den Donnéeën. Ier s du drop drécks, gëtt näischt gelueden."
+      },
+      "table": {
+        "title": "Lies d'Resultat",
+        "text": "Eng Zeil pro Dag. Den 12. August 2002 sinn 312 mm gefall: 312 Liter op all Quadratmeter.",
+        "swipe": "Wësch d'Tabell op d'Säit, fir de Wäert ze gesinn."
+      },
+      "chart": {
+        "title": "Kuck et als Diagramm",
+        "text": "Déi zwee Knäppercher driwwer wiesselen tëscht Tabell an Diagramm. En Diagramm hëlleft am meeschte bei laange Perioden."
+      },
+      "take": {
+        "title": "Huel se mat",
+        "text": "Lued d'Wäerter erof oder maach „{button}“ op, fir déiselwecht Ufro als Link, Python-Code oder Quelleugab ze kréien."
+      }
+    }
   }
 }

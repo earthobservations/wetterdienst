@@ -12,7 +12,8 @@ export const TOAST_INSET_PROPERTY = '--app-toast-inset'
  * height it covers is written to `--app-toast-inset` on `<html>`, and `main.css` makes it room at the
  * foot of the page and a scroll padding, so that the browser scrolls a focused element above the
  * toasts. It is `0px` when there is none. Call it once, in the root component. The toasts are at the
- * bottom of the window: for toasts at the top the inset would have to be the top one.
+ * bottom of the window, but for a phone's during a tour (GH-5035), which stand at the top and are given
+ * no room: that would be room at the foot of the page, as high as the window.
  */
 export function useToastInset() {
   if (import.meta.server)
@@ -25,7 +26,9 @@ export function useToastInset() {
   const apply = () => {
     const rect = viewport?.getBoundingClientRect()
     // a region with no toast in it is as high as nothing, wherever it stands
-    const inset = rect && rect.height > 0 ? Math.max(0, Math.ceil(window.innerHeight - rect.top)) : 0
+    // by the edge it stands at, not by where its top is: a stack in a low window reaches far up
+    const atBottom = !!rect && rect.height > 0 && window.innerHeight - rect.bottom < rect.top
+    const inset = atBottom ? Math.max(0, Math.ceil(window.innerHeight - rect.top)) : 0
     root.style.setProperty(TOAST_INSET_PROPERTY, `${inset}px`)
   }
   const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(apply)

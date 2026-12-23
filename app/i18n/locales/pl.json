@@ -2130,5 +2130,42 @@
     "imageCopiedHint": "Użyj go jako źródła obrazu w README, na wiki lub na stronie.",
     "linkNotCopied": "Nie udało się skopiować linku",
     "imageNotCopied": "Nie udało się skopiować adresu obrazu"
+  },
+  "tour": {
+    "start": "Pokaż mi jak",
+    "progress": "Krok {n} z {total}",
+    "end": "Zakończ przewodnik",
+    "back": "Wstecz",
+    "next": "Dalej",
+    "done": "Gotowe",
+    "slow": "Trwa to dłużej niż zwykle.",
+    "notLoaded": "Nie udało się wczytać przewodnika.",
+    "explorer": {
+      "data": {
+        "title": "Wybierz, co chcesz odczytać",
+        "text": "Dostawcą jest niemiecka służba meteorologiczna (dwd). Bierzemy jej pomiary dobowe, a z nich ilość deszczu."
+      },
+      "place": {
+        "title": "Wybierz miejsce i okres",
+        "text": "Wyszukaj stację po nazwie lub wskaż ją na mapie. Tutaj to Zinnwald-Georgenfeld w Rudawach, podczas powodzi w sierpniu 2002 roku."
+      },
+      "show": {
+        "title": "Wczytaj wartości",
+        "text": "„{button}” pobiera dane. Nic się nie wczyta, zanim go naciśniesz."
+      },
+      "table": {
+        "title": "Odczytaj wynik",
+        "text": "Jeden wiersz na dzień. 12 sierpnia 2002 spadło 312 mm: 312 litrów na każdy metr kwadratowy.",
+        "swipe": "Przesuń tabelę w bok, aby zobaczyć wartość."
+      },
+      "chart": {
+        "title": "Zobacz to na wykresie",
+        "text": "Dwa przyciski powyżej przełączają między tabelą a wykresem. Wykres pomaga najbardziej przy długich okresach."
+      },
+      "take": {
+        "title": "Weź je ze sobą",
+        "text": "Pobierz wartości albo otwórz „{button}”, aby otrzymać to samo zapytanie jako link, kod Pythona lub cytowanie."
+      }
+    }
   }
 }
