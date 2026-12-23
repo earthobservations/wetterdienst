@@ -45,6 +45,19 @@ describe('convertMyst', () => {
     expect(result.body.trim()).toBe('Text')
   })
 
+  it('makes the list between the parameter marks a block of the app, and drops the marks from the `.md`', () => {
+    const source = '# T\n\n<!-- parameters -->\n\n- **`a`** \u00B7 text\n\n<!-- /parameters -->\n'
+    expect(convertMyst(source, base).body).toBe('::div{.docs-parameters}\n\n- **`a`** \u00B7 text\n\n::\n')
+    expect(convertMyst(source, { ...base, target: 'gfm' }).body).toBe('- **`a`** \u00B7 text\n')
+  })
+
+  it('says so where the parameter marks do not alternate or the list is not closed', () => {
+    const problems = (source: string) => convertMyst(source, base).problems.length
+    expect(problems('# T\n\n<!-- parameters -->\n\ntext\n')).toBe(1)
+    expect(problems('# T\n\ntext\n\n<!-- /parameters -->\n')).toBe(1)
+    expect(problems('# T\n\n<!-- parameters -->\n\n<!-- parameters -->\n\n<!-- /parameters -->\n')).toBe(1)
+  })
+
   it('keeps the caption of each toctree with its entries, in order, a `Title <path>` entry as written, and none where there is none', () => {
     const source = [
       '# T',

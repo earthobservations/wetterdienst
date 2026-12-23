@@ -11,6 +11,7 @@
 //   {include}             3   the file's text (the README from a marker, LICENSE, CHANGELOG)
 //   {parameter-glossary}, {aggregation-definitions}, {timestamp-position-definitions}, {mosmix-elements}, {provider-licenses}, {warning-codes}:
 //                             the Markdown `docs/_gen/generate.py` wrote under that name
+//   <!-- parameters --> the list of an endpoint's parameters: a `div` of its own in the app, nothing in the `.md`
 //   {ref}                 2   a link to the heading that follows the `(label)=` line
 //   [text](page.md#a)   796   a link to the page's route, or to the repository where the file is outside `docs/`; `docs:page.md#a`
 //                             (what the generator writes) is the same from the root of `docs/`
@@ -101,6 +102,9 @@ interface Block {
   raw: string[]
 }
 
+/** `<!-- parameters -->` and `<!-- /parameters -->`, each a line of its own */
+const PARAMETERS_MARK = /^<!-- (\/)?parameters -->$/
+
 /** The start of the line that marks where a `(label)=` stood; not a character a page has */
 const LABEL_MARK = '\u0001'
 
@@ -134,6 +138,8 @@ interface Context {
   toctrees: Toctree[]
   /** How many `{code-cell}` blocks the page has had so far, of any language: the place of a cell is its number */
   cells: number
+  /** Whether a `<!-- parameters -->` is open */
+  inParameters: boolean
 }
 
 /** Resolve `target` from the folder of the page `from`: the path below `docs/`, or one that leaves it (`../README.md`) with its leading `..` */
@@ -526,6 +532,20 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
       i++
       continue
     }
+    // the list of an endpoint's parameters (GH-5030) stands between two comments, which GitHub and the `.md` do not show: in the app it is
+    // a block of its own, which `main.css` sets off
+    const list = PARAMETERS_MARK.exec(line)
+    if (list) {
+      flush()
+      // one that is not closed would take the rest of the page into its block, and the search would lose those sections
+      if (!list[1] === ctx.inParameters)
+        problems.push(`${opts.file}: <!-- ${list[1] ?? ''}parameters --> does not alternate with its other mark`)
+      ctx.inParameters = !list[1]
+      if (target === 'mdc')
+        out.push(list[1] ? '::' : '::div{.docs-parameters}')
+      i++
+      continue
+    }
     const alert = alertOf(line)
     if (alert !== null) {
       flush()
@@ -624,10 +644,12 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
 }
 
 export function convertMyst(source: string, opts: ConvertOptions): ConvertResult {
-  const ctx: Context = { opts, target: opts.target ?? 'mdc', problems: [], toctree: [], toctrees: [], cells: 0 }
+  const ctx: Context = { opts, target: opts.target ?? 'mdc', problems: [], toctree: [], toctrees: [], cells: 0, inParameters: false }
   // the front matter is MyST-NB's (`file_format: mystnb`, the kernel): nothing the app reads
   const text = source.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '')
   const marked = convertLines(text, ctx, 0).join('\n').trim().split('\n')
+  if (ctx.inParameters)
+    ctx.problems.push(`${ctx.opts.file}: <!-- parameters --> is not closed`)
   // the title is the heading the page starts with, which the page then does not repeat
   let title = ''
   const heading = headingOf(marked[0] ?? '')

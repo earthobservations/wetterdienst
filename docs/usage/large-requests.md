@@ -63,7 +63,7 @@ one parameter of one station is 36,500 rows and does not meet it. What narrows a
 removes:
 
 - **The window.** `timestamp=2020` is the year, `timestamp=2020-08` the month and `timestamp=2020-08-01/2020-08-05`
-  the five days; a date covers everything it names, see [Values](restapi.md#values).
+  the five days; a date covers everything it names, see [Time windows](restapi/values.md#time-windows).
 - **The periods.** Where a provider reads per period (DWD does), a request without a `timestamp` is counted over the
   release it reads: `periods=recent` is about the last two years, so the hourly parameter of Potsdam that is more than
   a million rows over its whole record is about 17,500 with it.
