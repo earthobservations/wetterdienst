@@ -20,8 +20,9 @@ Types of changes:
 
 - `dwd/mosmix` requests by `rank` take a fraction of the time and memory (the nearest station of
   MOSMIX-S: 7 s and 2.1 GB before, 2 s and 0.3 GB now), and `dwd/dmo` keeps less memory per
-  station too; the values are the same. Where a ranked walk passes over more than 100 stations, or
-  four times the `rank`, the file is parsed a second time, without a second download (GH-5020)
+  station too; the values are the same. Where a ranked walk goes past the first 100 stations (or
+  four times the `rank`, if that is more), the file is parsed a second time, without a second
+  download (GH-5020)
 - `dwd/mosmix` looks up the run of a file that holds every station once per request and not at each
   station, so a run that DWD publishes while the stations are read is no longer mixed into the
   answer (GH-5020)
