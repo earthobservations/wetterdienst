@@ -30,6 +30,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.ui.test_operations import _HANG, _async_client, _first_served, _no_ambient_settings, _until  # noqa: F401
+from tests.ui.test_row_budget import _middleware
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
 from wetterdienst.ui import restapi
@@ -58,6 +59,7 @@ class SlowProvider:
     def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """Stand the provider in for the DWD observations, with a cache directory of its own."""
         self.read: list[str] = []
+        self.started = 0
         self.ended = 0
         self.lock = threading.Lock()
         self._holds: dict[str, threading.Event] = {}
@@ -74,6 +76,8 @@ class SlowProvider:
 
         class Values(DwdObservationValues):
             def query(self) -> Iterator[ValuesResult]:
+                with provider.lock:
+                    provider.started += 1
                 try:
                     yield from super().query()
                     with provider.lock:
@@ -157,9 +161,12 @@ class SlowProvider:
         """Tell whether what the walk held in its frame is gone, with the collector of cycles switched off."""
         return bool(self.walks) and self.walks[0]() is None
 
-    async def until_ended(self, walks: int = 1) -> None:
-        """Wait until `walks` walks are over: their threads are done and their places of the cap are given back."""
-        await _until(lambda: self.ended >= walks, f"{walks} walks ended")
+    async def until_ended(self) -> None:
+        """Wait until the work is over: the places of the cap are given back and every walk that began has ended.
+
+        On a slow runner the timeout can come before a walk begins, and then there is none to wait for.
+        """
+        await _until(lambda: _middleware().in_flight == 0 and self.ended == self.started, "an end of the work")
 
 
 @pytest.fixture
@@ -288,7 +295,7 @@ def test_requests_in_flight_together_never_see_each_others_cancellation(
             timed_out = await client.get("/api/v1/values", params=_params(STATIONS[:6]))
             assert timed_out.status_code == 504
             slow.release()
-            await slow.until_ended(2)
+            await slow.until_ended()
             return timed_out, await other
 
     _, other = asyncio.run(run())

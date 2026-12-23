@@ -25,6 +25,7 @@ import polars as pl
 import pytest
 
 from tests.ui.test_operations import _HANG, _async_client, _no_ambient_settings, _until  # noqa: F401
+from tests.ui.test_row_budget import _middleware
 from wetterdienst.model.row_selection import RowSelection
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
@@ -58,6 +59,7 @@ class Walk:
     def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """Stand the provider in for the DWD observations, with a cache directory of its own."""
         self.read: list[str] = []
+        self.started = 0
         self.ended = 0
         self.completed = 0
         self.frames: list[weakref.ref[Any]] = []
@@ -72,6 +74,8 @@ class Walk:
 
         class Values(DwdObservationValues):
             def query(self, **rows: Any) -> Iterator[ValuesResult]:  # noqa: ANN401
+                with walk.lock:
+                    walk.started += 1
                 try:
                     for result in super().query(**rows):
                         with walk.lock:
@@ -156,8 +160,11 @@ class Walk:
             return list(self.read)
 
     async def until_ended(self) -> None:
-        """Wait until the walk is over: its thread is done and its place of the cap is given back."""
-        await _until(lambda: self.ended >= 1, "a walk that ended")
+        """Wait until the work is over: the place of the cap is given back and every walk that began has ended.
+
+        On a slow runner the timeout can come before a walk begins, and then there is none to wait for.
+        """
+        await _until(lambda: _middleware().in_flight == 0 and self.ended == self.started, "an end of the work")
 
 
 @pytest.fixture

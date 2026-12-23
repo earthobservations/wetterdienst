@@ -658,7 +658,7 @@ def test_a_station_that_outlasts_the_timeout_is_the_504_with_no_partial_answer(
     The second station begins past the deadline (the clock moves there as it begins) and is held for longer than the
     timeout, which the event loop's own timer ends. When the station is let go the walk finds its answer gone and ends,
     before it asks about the deadline, so no answer in part follows. On a slow runner the timeout can come before the
-    second station begins; the walk then ends after the first.
+    second station begins, or the first; the walk then ends sooner.
     """
     clock = Clock(0)
     monkeypatch.setattr(cancellation, "now", clock)
@@ -678,7 +678,7 @@ def test_a_station_that_outlasts_the_timeout_is_the_504_with_no_partial_answer(
     assert response.status_code == 504
     assert response.json()["type"] == "urn:wetterdienst:problem:request-timeout"
     assert "timeout-partial" not in response.text
-    assert walk.snapshot() in (ASKED[:1], ASKED[:2])
+    assert walk.snapshot() in (ASKED[:0], ASKED[:1], ASKED[:2])
     assert walk.completed == 0
 
 
