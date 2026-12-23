@@ -1622,6 +1622,8 @@ html[data-docs]:not(.dark) {
     --ui-text-toned: var(--color-ink-700);
     --ui-text: #000000;
     --ui-text-highlighted: #000000;
+    /* the current row of the documentation's menu, where the menu is on the paper */
+    --docs-pick: var(--color-brand-100);
     --ui-text-inverted: #ffffff;
     --ui-bg-inverted: var(--color-ink-950);
     --ui-border: var(--color-ink-300);
