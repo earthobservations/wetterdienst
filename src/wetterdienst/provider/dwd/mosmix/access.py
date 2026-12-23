@@ -36,6 +36,8 @@ if TYPE_CHECKING:
     from typing import BinaryIO
     from xml.etree.ElementTree import Element
 
+    from fsspec.implementations.zip import ZipFileSystem
+
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import HTTPFileSystem
 
@@ -89,6 +91,8 @@ class _ParsedRun:
     #: the steps at which some station of the file has a value, per element (lower case); None where the reader was not
     #: asked to collect them (`read(steps_of=...)`)
     given: dict[str, list[str]] | None = None
+    #: the zipped file, kept where it was read for a part of the stations only, to be parsed again
+    archive: ZipFileSystem | None = None
 
 
 class KMLReader:
@@ -111,7 +115,8 @@ class KMLReader:
                 caller that asks for the stations in the order given and stops early (a `rank`), which would
                 otherwise hold the text of every station of a file that has them all. Asked for one of the rest,
                 the reader parses the file again, for all of `station_ids`, and holds them all from then on: a file
-                is parsed twice at most.
+                is parsed twice at most. The second parse is of the zipped file the first was of, which is kept
+                for it (36 MB for MOSMIX-S), so it asks the server for nothing and cannot read another run.
 
         """
         self.station_ids = station_ids
@@ -292,6 +297,11 @@ class KMLReader:
 
         log.info(f"Downloading KMZ file {Path(url).name}")
         handle = self.fetch(url)
+        archive = None if self._held == self._requested or self._zip_refs is None else self._zip_refs[1]
+        self._parse(url, handle, archive, steps_of)
+
+    def _parse(self, url: str, handle: BinaryIO, archive: ZipFileSystem | None, steps_of: Iterable[str] | None) -> None:
+        """Parse the KML of an opened file and keep what it holds for the stations to be held."""
         log.info("Parsing KML data")
 
         # Stream straight from the (incrementally decompressed) zip handle. Using end-only events
@@ -333,7 +343,7 @@ class KMLReader:
         # release the head subtree before iterating placemarks
         prod_definition.clear()
         self._store_station_forecasts(None if steps_of is None else frozenset(e.lower() for e in steps_of))
-        self._parsed[url] = _ParsedRun(self.metadata, self.timesteps, self.data, self._held, self.given)
+        self._parsed[url] = _ParsedRun(self.metadata, self.timesteps, self.data, self._held, self.given, archive)
         while len(self._parsed) > self._keep_parsed:
             self._parsed.popitem(last=False)
 
@@ -437,11 +447,17 @@ class KMLReader:
         """Parse the current file again where it was not read for a station of `station_ids` (`hold_first`)."""
         url = self._url
         run = None if url is None else self._parsed.get(url)
-        if url is None or run is None or station_id in run.held or station_id not in self._requested:
+        if url is None or run is None or run.archive is None:
+            return
+        if station_id in run.held or station_id not in self._requested:
             return
         self._held = self._requested
+        # let go of what the first parse held before the second one builds the whole
         del self._parsed[url]
-        self.read(url, run.given)
+        self.data = {}
+        archive, steps_of = run.archive, run.given
+        del run
+        self._parse(url, archive.open(archive.glob("*")[0]), None, steps_of)
 
     def get_station_forecast(self, station_id: str) -> pl.DataFrame:
         """Get forecasts as DataFrame."""

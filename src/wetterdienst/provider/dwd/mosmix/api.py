@@ -182,13 +182,19 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
 
         super().__post_init__()
         rank = self._sr._rank  # noqa: SLF001
+        datasets = self._sr.request._requested_datasets  # noqa: SLF001
+        # a single station's file of MOSMIX-L holds that station alone, so there is nothing to leave out of it
+        holds_every_station = cast("DwdMosmixRequest", self._sr.request).station_group == (
+            DwdMosmixStationGroup.ALL_STATIONS
+        ) or any(name != DwdMosmixMetadata.hourly.large.name for _, name in datasets)
         # one parsed file per dataset of the request, so that small + large (+ snow) parse each file once and not
         # the other dataset's again at every station (GH-4093)
         self.kml = KMLReader(
-            station_ids=self._sr.station_id.to_list(),
+            # in the order the walk meets them, each once: the stations have a row per dataset
+            station_ids=self._sr.station_id.unique(maintain_order=True).to_list(),
             settings=cast("Settings", self._sr.request.settings),
-            keep_parsed=len(self._sr.request._requested_datasets),  # noqa: SLF001
-            hold_first=None if rank is None else max(4 * rank, _HELD_AT_FIRST),
+            keep_parsed=len(datasets),
+            hold_first=None if rank is None or not holds_every_station else max(4 * rank, _HELD_AT_FIRST),
         )
         # the run of each file that holds every station, as looked up for the walk in hand (`_run_of_all_stations`)
         self._runs: dict[tuple[str, dt.datetime | DwdForecastDate], str] = {}
