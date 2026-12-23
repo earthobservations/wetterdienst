@@ -329,7 +329,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/stations" \
   -d "rank=2" \
   -d "timestamp=2002-08"
 
-# Every station of a network, as CSV.
+# Every station of a dataset, as CSV.
 curl -G "https://wetterdienst.eobs.org/api/v1/stations" \
   -d "provider=dwd" \
   -d "network=observation" \
