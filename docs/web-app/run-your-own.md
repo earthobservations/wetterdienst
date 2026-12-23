@@ -61,7 +61,7 @@ backend can fail on a request the backend has since changed.
 
 ## Sizing the backend
 
-The backend holds an answer in memory while it builds it, and what a host can take is set by four settings of the
+The backend holds an answer in memory while it builds it, and what a host can take is set by five settings of the
 backend (`WD_RESTAPI_*`, see [Settings](../usage/settings.md)). Measured on a local server with the answer of one
 station (446,824 rows of `daily/kl`, cached, so that the provider was asked once):
 
@@ -73,7 +73,7 @@ station (446,824 rows of `daily/kl`, cached, so that the provider was asked once
 
 So **a row takes about 1 KB** (a row of the JSON body is 200 bytes), a quarter of it as `csv`. A server with no other
 bound takes, at its peak, the cap times the rows of an answer times 1 KB: the old defaults, 32 requests of 500,000
-rows, were 16 GB of rows asked for at once, and a dozen of them took about 3.4 GB. Four settings bound it now:
+rows, were 16 GB of rows asked for at once, and a dozen of them took about 3.4 GB. Five settings bound it now:
 
 | Setting | Default | What it bounds | At 1 KB a row |
 | --- | --- | --- | --- |
@@ -81,6 +81,7 @@ rows, were 16 GB of rows asked for at once, and a dozen of them took about 3.4 G
 | `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 500,000 | the rows the answers being built hold together; the others wait their turn, see [Rows in flight](../usage/restapi.md#rows-in-flight) | about 0.5 GB at the peak |
 | `WD_RESTAPI_MAX_CONCURRENT` | 20 | the requests worked on at once (and up to 12 more wait for rows), so the threads | the files the requests read, whatever they answer: about 35 MB each for a station of 446,824 rows, 0.7 GB for 20 |
 | `WD_RESTAPI_TIMEOUT` | 60 | the seconds a request may take, and, a half of it, the wait for the budget | |
+| `WD_RESTAPI_STALL_TIMEOUT` | 600 | how long a stream holds its place and rows for a client that takes nothing of it, see [A client that stops reading](../usage/restapi.md#a-client-that-stops-reading); the app's proxy lets its own clients go after 300 | |
 
 **What the defaults need: a backend of about 2.5 GB.** The budget serves an answer larger than itself alone and the
 others in turn, so large answers do not add up, but the process keeps part of what each of them gave back. Measured

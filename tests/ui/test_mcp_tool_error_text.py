@@ -45,6 +45,7 @@ _LIMITS = limits_module.Limits(
     max_groups=1,
     max_rows_in_flight=0,
     timeout=1,
+    stall_timeout=0,
     max_concurrent=0,
 )
 

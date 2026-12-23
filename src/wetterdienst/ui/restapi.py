@@ -185,6 +185,7 @@ from wetterdienst.ui.middleware import (
     RequestContextMiddleware,
     request_timeout,
     route_path,
+    stall_timeout,
     timeout_detail,
 )
 from wetterdienst.ui.problems import (
@@ -1331,6 +1332,7 @@ class VersionAnswer(BaseModel):
                         "max_groups": 50000,
                         "max_rows_in_flight": 500000,
                         "timeout": 60.0,
+                        "stall_timeout": 600.0,
                         "max_concurrent": 20,
                     },
                 }
@@ -1378,7 +1380,8 @@ def version() -> VersionAnswer:
     these is a 400 problem of the kind `limit-exceeded`, the timeout a 504. `max_rows_in_flight` (the rows all the
     answers being built hold together) and `max_concurrent` (the requests worked on at once) are the server's, not a
     request's: past `max_rows_in_flight` a request waits, then is a 503 `server-busy`, and past `max_concurrent` it is
-    that 503 at once. 0 means the instance sets none.
+    that 503 at once. A client of a streamed answer that takes nothing of it for `stall_timeout` seconds has its
+    connection cut. 0 means the instance sets none.
     """
     settings = Settings()
     return VersionAnswer(
@@ -2500,6 +2503,7 @@ def _stream_response(
         context=contextvars.copy_context(),
         timeout=seconds,
         on_timeout=on_timeout,
+        stall_timeout=stall_timeout(),
     )
 
 

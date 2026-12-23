@@ -140,7 +140,7 @@ examples on this page and the web app use the alias.
   "mcp_path": "/mcp/v1",
   "mcp_alias_path": "/mcp",
   "plotting": false,
-  "limits": {"max_stations": 100, "max_rows": 500000, "max_stream_rows": 10000000, "max_groups": 50000, "max_rows_in_flight": 500000, "timeout": 60.0, "max_concurrent": 20}
+  "limits": {"max_stations": 100, "max_rows": 500000, "max_stream_rows": 10000000, "max_groups": 50000, "max_rows_in_flight": 500000, "timeout": 60.0, "stall_timeout": 600.0, "max_concurrent": 20}
 }
 ```
 
@@ -1988,8 +1988,8 @@ The host sets them with the settings of the same names (`restapi_max_stations`, 
 and `0` switches a limit off. They hold for the REST API and the MCP tools; the library and the command line have
 none. The default of 100 stations is the number `request.stations.ids` of the `metadata` block lists.
 `GET /api/version` reports the values of the instance as `limits` (`max_stations`, `max_rows`, `max_stream_rows`, `max_groups`,
-`max_rows_in_flight`, the `timeout` in seconds and `max_concurrent`), so a client can size its requests before one is
-refused. `max_rows_in_flight` is no limit of one request but the [budget of the server](#rows-in-flight).
+`max_rows_in_flight`, the `timeout` and the `stall_timeout` in seconds and `max_concurrent`), so a client can size its
+requests before one is refused. `max_rows_in_flight` is no limit of one request but the [budget of the server](#rows-in-flight).
 
 The stations are counted from the selection, which the server holds already, **per station**: a station asked for
 three datasets is one station, though three datasets are read for it. A request with a `timestamp` counts, and reads,
@@ -2225,9 +2225,28 @@ has a timeout of its own, usually 60 seconds too; set this one below it for the 
 
 A client that leaves, at any time, stops the work in the same way (see [Concurrency](#concurrency)), for a stream as for
 a request that answers in one body, and so does a stream that a chunk of ran into the timeout. A server
-with `WD_RESTAPI_TIMEOUT=0` holds a stream to no time: it ends when it is read to the end or when its client leaves.
+with `WD_RESTAPI_TIMEOUT=0` holds a stream to no time: it ends when it is read to the end, when its client leaves or
+when its client stops reading.
 Nothing of this is seen by Python or the command line, which have no timeout, and a request that ends in time is the
 answer it was.
+
+### A client that stops reading
+
+A stream (`ndjson`, `csv`) holds its request's place in the [limit on requests](#concurrency) and its
+[rows in flight](#rows-in-flight) until it has been taken. A client that stays connected and reads nothing would hold
+them for ever, so the server cuts its connection when it has taken nothing for `WD_RESTAPI_STALL_TIMEOUT`
+(`restapi_stall_timeout`, in seconds), 600 by default, `0` for never. Such an answer is incomplete and shows it: the
+transfer ends without its last chunk, which a client reports as an error, and an NDJSON answer has no `end` line. No
+`error` line is sent, since the client is taking nothing. The server logs a warning.
+
+A client that reads slowly is not cut, however long the whole answer takes, as long as it takes what the buffers of
+the connection hold, up to about 2 MB, once in the time: at the default, about 3 KB/s. Since the server hands the
+answer on only as the client takes it, the next station is read when the last is nearly taken, not while it is, so a
+long stream to a client that is not much faster than the server takes longer than the slower of the two needs.
+
+The app's proxy passes a stream on no faster than its own client reads it, and lets a client that takes nothing go
+after five minutes, so behind the app that ends first and this limit is for clients of the backend itself. Set it
+above those five minutes where the app is in front.
 
 ### An answer in part
 
@@ -2343,9 +2362,9 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
 - **The rows are the request's until its work is over**: an answer, an error, a timeout, a client that left (a stream
   or any request) or a request that was cancelled give them back when the work of the request has stopped, and the
   budget never counts less than the answers being built hold: the work that goes on after a 504, a client that left or
-  a cancelled call holds its rows until it has ended. The exception is a stream: its response ends with the chunk
-  that ran into the timeout (and, on Python 3.11, with the client that left), and gives the rows back then, while the
-  thread of the station in hand may still hold them for a moment.
+  a cancelled call holds its rows until it has ended. That holds for a stream as well: where its response ends before
+  the thread of the station in hand does (the timeout of a chunk, a client that left), the rows are given back when
+  that thread has ended.
 - **A request that waits holds a thread**, so the requests that wait are bounded too: as many wait as are worked on
   (the cap), and no more than leave 8 of the pool's 40 threads for the routes that are not counted and the chunks of
   the streams: 12 at the default cap of 20, none from a cap of 32 up (a request that does not fit is then a 503 at
@@ -2356,9 +2375,9 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   held to no rows and reserves none; `interpolate` and `summarize` reserve the rows of their window, not the readings of the
   stations around the point (not measured); and a `shape=wide` row is counted as 0.4 rows for each of its parameters, from
   one measurement. A stream whose largest station has as many rows as the whole budget holds all of it until the
-  client has read it, so a client that stops reading holds it, and every request over 10,000 rows is then a 503 after
-  its wait, for as long as that connection stays open: a host that serves long records as streams needs a larger
-  budget, and a proxy in front of it a limit on the time a response may take to be read.
+  client has read it, so a client that reads slowly holds it, and every request over 10,000 rows is then a 503 after
+  its wait. One that stops reading is cut after the [stall timeout](#a-client-that-stops-reading); a host that serves
+  long records as streams needs a larger budget.
 
 Size it to the memory the answers may have, at 1 KB a row: `restapi_max_rows_in_flight` is the rows, the cap
 `restapi_max_concurrent` how many requests work at once, `restapi_max_rows` the most one answer may have. The defaults

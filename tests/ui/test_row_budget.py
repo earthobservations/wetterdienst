@@ -62,6 +62,7 @@ def _limits(**changes: Any) -> Limits:  # noqa: ANN401
         "max_groups": 0,
         "max_rows_in_flight": _TOTAL,
         "timeout": 60.0,
+        "stall_timeout": 0,
         "max_concurrent": 8,
     }
     return Limits(**{**base, **changes})

@@ -271,6 +271,7 @@ def test_version(client: TestClient) -> None:
         "max_groups": 50_000,
         "max_rows_in_flight": 500_000,
         "timeout": 60.0,
+        "stall_timeout": 600.0,
         "max_concurrent": 20,
     }
 
@@ -291,6 +292,7 @@ def test_version_reports_the_limits_the_server_holds(client: TestClient, monkeyp
         "max_groups": 50_000,
         "max_rows_in_flight": 500_000,
         "timeout": 2.5,
+        "stall_timeout": 600.0,
         "max_concurrent": 20,
     }
 
