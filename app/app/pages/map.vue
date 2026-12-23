@@ -9,6 +9,18 @@ const pageHeader = ref<{ $el: HTMLElement } | null>(null)
 const { height: headHeight } = useElementSize(computed(() => pageHeader.value?.$el), undefined, { box: 'border-box' })
 // The tour (GH-5035), whose button is a chip over the map
 const { tour, start, end } = useTourStart(() => import('~/components/MapTour.vue'))
+// A place picked in the header's search while the tour runs is a link to this page, which the tour's copy does not read:
+// the tour ends, and the reader's map shows it. An entry of the history is what tells it from the map writing its address
+const route = useRoute()
+let entry: unknown
+watch(tour, (now) => {
+  if (now)
+    entry = window.history.state?.position
+})
+watch(() => route.fullPath, () => {
+  if (tour.value && window.history.state?.position !== entry)
+    tour.value = null
+})
 useHead({ title: () => t('mapTool.title') })
 </script>
 
