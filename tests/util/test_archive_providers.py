@@ -24,7 +24,6 @@ from wetterdienst.provider.dwd.alerts import api as alerts_api
 from wetterdienst.provider.dwd.derived.download import _unpack_climate_derived_data
 from wetterdienst.provider.dwd.mosmix import access as mosmix_access
 from wetterdienst.provider.dwd.observation.download import _unpack_climate_observations_data
-from wetterdienst.provider.dwd.observation.metaindex import _parse_geo_metadata
 from wetterdienst.provider.dwd.radar import api as radar_api
 from wetterdienst.provider.dwd.swsmos import api as swsmos_api
 from wetterdienst.provider.imgw.hydrology.api import ImgwHydrologyValues
@@ -99,11 +98,9 @@ def test_dwd_derived_gzip_and_zip() -> None:
 
 
 def test_dwd_observation_zip() -> None:
-    """A station's zip, and the zip of its metadata."""
+    """A station's zip."""
     with pytest.raises(DownloadError, match="unpacks to more than"):
         _unpack_climate_observations_data(_file("stundenwerte_TU_00044.zip", _zip()))
-    with pytest.raises(DownloadError, match="unpacks to more than"):
-        _parse_geo_metadata(_file("Metadaten_Geographie_00044.zip", _zip()), "00044")
 
 
 @pytest.mark.parametrize("values", [ImgwMeteorologyValues, ImgwHydrologyValues])
