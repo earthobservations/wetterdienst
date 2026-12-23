@@ -11,21 +11,19 @@ const id = useId()
 </script>
 
 <template>
-  <div class="grid gap-5" lang="en" data-testid="docs-sidebar">
+  <div class="docs-sidebar grid gap-6" lang="en" data-testid="docs-sidebar">
     <div
       v-for="(block, index) in blocks"
       :key="block.label"
-      :class="index > 0 ? 'border-t border-default pt-4' : ''"
       :data-testid="`docs-block-${index}`"
     >
-      <h2 v-if="block.heading" :id="`${id}-${index}`" class="px-2.5 pb-2 text-xs font-semibold uppercase tracking-wider text-muted">
+      <h2 v-if="block.heading" :id="`${id}-${index}`" class="pb-2.5 text-sm font-medium text-muted">
         {{ block.heading }}
       </h2>
       <UContentNavigation
         :navigation="block.items as ContentNavigationItem[]"
         :aria-label="block.heading ? undefined : block.label"
         :aria-labelledby="block.heading ? `${id}-${index}` : undefined"
-        highlight
       />
     </div>
   </div>

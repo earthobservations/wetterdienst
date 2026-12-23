@@ -1228,9 +1228,11 @@ What no check covers, and why:
   merged over the periods it read, **before** the window of the request is cut, and it never reads more than the reader
   did (a check never downloads): the earlier values of a run that crosses the start of the window are in the verdict
   where the reader read them anyway, and are not where it did not. So:
-  - *A reader that reads whole files* (DWD observation: the historical, recent and now files of a station) judges the
-    merged series of the files: the same file answers the same for any window inside it, and a run that crosses the start
-    of the window is found. A request for the recent period alone sees the runs of the recent file alone.
+  - *A reader that downloads whole files* (DWD observation: the historical, recent and now files of a station) judges
+    the merged series of the files. Of each file it keeps only the calendar years that the window needs, with a margin
+    for the longest run, and reads the files whole again where those would not be judged alike: the same file answers
+    the same for any window inside it, and a run that crosses the start of the window is found. A request for the recent
+    period alone sees the runs of the recent file alone.
   - *A reader that asks its source for the window only* (DWD road, FMI, DMI) has nothing before the start of the window,
     so a run that crosses it is found only when the window covers enough of it, and a request for an hour has fewer
     readings than any limit: the same day can answer differently for a different window. For this reason the road
@@ -1246,8 +1248,8 @@ What no check covers, and why:
   - *RMI's sunshine*: the periods are fixed dates of one station (6477), so the verdict depends on neither.
 - **What `step` finds depends on what was read, as `stuck` does.** It judges the series the reader hands the core,
   merged over the periods and **before** the window of the request is cut, and never reads more than the reader did, so
-  a reader that reads whole files (DWD observation) finds a jump across the start of the window, and one that asks its
-  source for the window only (DWD road, FMI, DMI) does not. The first reading of the series that is read has no
+  a reader that downloads whole files (DWD observation) finds a jump across the start of the window, and one that asks
+  its source for the window only (DWD road, FMI, DMI) does not. The first reading of the series that is read has no
   predecessor and is never flagged; if it is the wrong one, the reading after it is flagged for the change, and a
   bad first reading of a short window costs that. A spike needs both neighbours, so the last reading of a series is no
   spike.

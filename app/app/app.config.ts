@@ -36,6 +36,10 @@ export default defineAppConfig({
         base: 'data-[state=unchecked]:bg-(--ui-border-accented)',
       },
     },
+    prose: {
+      // a name for the documentation's rules (main.css): Nuxt UI's callout has none
+      callout: { slots: { base: 'docs-callout' } },
+    },
     alert: {
       slots: {
         root: 'rounded-xl',

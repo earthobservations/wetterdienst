@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { YR_SYMBOLS_ASSET, YR_SYMBOLS_DIR } from './app/utils/weather-symbols'
 import { ICON_SCAN } from './icon-scan'
 import { RATE_LIMIT_DEFAULTS } from './server/utils/rateLimit'
+import { DOCS_CODE_DAY, DOCS_CODE_NIGHT } from './shared/utils/docs-code-theme'
 import { DEFAULT_LOCALE, LOCALES } from './shared/utils/locales'
 import { DEFAULT_SITE_URL } from './shared/utils/seo'
 
@@ -264,7 +265,8 @@ export default defineNuxtConfig({
       markdown: {
         toc: { depth: 3, searchDepth: 3 },
         highlight: {
-          theme: { default: 'github-light', dark: 'github-dark' },
+          // all three keys Nuxt UI sets (it gives Material's pale themes to any that is left out, GH-5029)
+          theme: { default: DOCS_CODE_DAY, light: DOCS_CODE_DAY, dark: DOCS_CODE_NIGHT },
           langs: ['python', 'bash', 'json', 'html', 'ini', 'yaml', 'xml', 'markdown', 'sql'],
         },
       },
