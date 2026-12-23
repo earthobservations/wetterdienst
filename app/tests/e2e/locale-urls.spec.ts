@@ -478,7 +478,7 @@ test.describe('a remembered language', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
     await expect(page).toHaveURL(/\/docs\/usage\/python-api$/)
     // the link of the header to a page of the app is in the language
-    await expect(page.locator('header').first().getByRole('link', { name: messages('de').nav.explorer }).first()).toHaveAttribute('href', '/de/explorer')
+    await expect(page.locator('header').first().getByRole('link', { name: messages('de').shell.openApp }).first()).toHaveAttribute('href', '/de')
   })
 
   test('moves the widget\'s language, and not its URL', async ({ page, context, baseURL }) => {

@@ -179,7 +179,7 @@ const pageActions = computed(() => [
        contents and the neighbours. The words of Nuxt UI inside it follow the page around it, and are set in English where the page has one (`DocsCodeBlock`) -->
   <div v-if="page" ref="pageRoot" lang="en" data-testid="docs-page">
     <UPage :ui="{ root: 'lg:grid-cols-8', center: links.length ? 'lg:col-span-6' : 'lg:col-span-8' }">
-      <!-- where the page is, above its title (GH-5029); the server says the same in the page's structured data (`seoHead`) -->
+      <!-- where the page is, above its title (GH-5029); for a page of Data the server's structured data names the same pages (`seoHead`) -->
       <nav v-if="crumbs.length" class="docs-crumbs" :aria-label="WORDS.path" data-testid="docs-crumbs">
         <ol>
           <li v-for="crumb in crumbs" :key="crumb.path">

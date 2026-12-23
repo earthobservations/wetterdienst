@@ -12,6 +12,7 @@ useHead({ htmlAttrs: { 'data-docs': '' } })
 
 const { data: groups } = await useDocsNavigationFile()
 const menu = computed(() => docsMenu(groups.value, path.value))
+const menuLabel = computed(() => docsMenuLabel(groups.value, path.value))
 provideDocsNavigation({ groups, crumbs: computed(() => docsCrumbs(groups.value, path.value)) })
 
 // the current page is in view in the sidebar, which on the pages of the providers is longer than the window. Only the sidebar is scrolled:
@@ -44,7 +45,7 @@ watch(path, async () => {
     <UPage>
       <template #left>
         <UPageAside>
-          <DocsSidebar :menu="menu" :path="path" />
+          <DocsSidebar :menu="menu" :path="path" :label="menuLabel" />
         </UPageAside>
       </template>
 

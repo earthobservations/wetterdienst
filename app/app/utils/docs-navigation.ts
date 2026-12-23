@@ -106,6 +106,14 @@ export function sectionOfPath(groups: readonly DocsNavGroup[], path: string): Do
   return open ? sectionOfGroup(groups[open.group]!) : null
 }
 
+/**
+ * The parts the header offers: those whose first page the navigation has, so that a build without `docs/`, which has the home alone, offers no
+ * page it has not. All four where there is no navigation to say (the file is not there, or not yet): the pages are.
+ */
+export function sectionsOffered(groups: readonly DocsNavGroup[]): DocsSection[] {
+  return DOCS_SECTIONS.filter(section => !groups.length || openChain(groups, section.to))
+}
+
 /** A link of the side menu, with the pages below it where the current page is it or below it */
 export interface DocsMenuItem {
   title: string
@@ -177,8 +185,10 @@ export function docsMenu(groups: readonly DocsNavGroup[], path: string): DocsMen
   if (!open)
     return []
   const section = sectionOfGroup(groups[open.group]!)
-  if (!section)
-    return [{ items: DOCS_SECTIONS.map(({ label, to }) => ({ title: label, path: to })) }]
+  if (!section) {
+    const items = sectionsOffered(groups).map(({ label, to }) => ({ title: label, path: to }))
+    return items.length ? [{ items }] : []
+  }
   const on = new Set([...open.ancestors, path])
   return groups.filter(group => sectionOfGroup(group) === section).flatMap((group) => {
     const catalogue = group.children.find(isCatalogue)
@@ -192,6 +202,12 @@ export function docsMenu(groups: readonly DocsNavGroup[], path: string): DocsMen
     }
     return [{ heading: group.caption, items: group.children.map(node => menuItem(node, on)) }]
   })
+}
+
+/** The name of the side menu's landmark: after the part of the documentation it lists, or "Sections" on the home, which lists the four */
+export function docsMenuLabel(groups: readonly DocsNavGroup[], path: string): string {
+  const section = sectionOfPath(groups, path)
+  return section ? `${section.label} pages` : 'Sections'
 }
 
 /**

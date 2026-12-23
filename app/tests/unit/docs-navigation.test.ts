@@ -1,6 +1,6 @@
 import type { DocsNavGroup } from '../../app/utils/docs-navigation'
 import { describe, expect, it } from 'vitest'
-import { asNavigation, DOCS_NAVIGATION_URL, DOCS_SECTIONS, docsCrumbs, docsMenu, neighbours, openChain, REST_REFERENCE, sectionOfPath, SERVER_ROUTES, swaggerDeepLink, walkOrder } from '../../app/utils/docs-navigation'
+import { asNavigation, DOCS_NAVIGATION_URL, DOCS_SECTIONS, docsCrumbs, docsMenu, docsMenuLabel, neighbours, openChain, REST_REFERENCE, sectionOfPath, sectionsOffered, SERVER_ROUTES, swaggerDeepLink, walkOrder } from '../../app/utils/docs-navigation'
 
 // The navigation of the documentation (GH-3419, GH-5029): the groups of the toctrees' captions, the four parts of the header they make, the
 // side menu and the path above the title of a page, and the pages before and after it. Swagger UI is a page of the server, not in it.
@@ -65,6 +65,22 @@ describe('the part of the header a page is in', () => {
     expect(part('/docs/license')).toBe('Guides')
     expect(part('/docs')).toBeNull()
     expect(part('/docs/nowhere')).toBeNull()
+  })
+})
+
+describe('the parts the header offers', () => {
+  it('are those whose first page the navigation has, and all four where there is no navigation', () => {
+    expect(sectionsOffered(GROUPS).map(section => section.key)).toEqual(['guides', 'data', 'api', 'web-app'])
+    // a build without `docs/` has the home alone
+    const home: DocsNavGroup[] = [{ caption: 'Documentation', children: [{ title: 'Documentation', path: '/docs' }] }]
+    expect(sectionsOffered(home)).toEqual([])
+    expect(docsMenu(home, '/docs')).toEqual([])
+    expect(sectionsOffered([])).toHaveLength(4)
+  })
+
+  it('name the side menu', () => {
+    expect(docsMenuLabel(GROUPS, '/docs/data/provider/dwd')).toBe('Data pages')
+    expect(docsMenuLabel(GROUPS, '/docs')).toBe('Sections')
   })
 })
 

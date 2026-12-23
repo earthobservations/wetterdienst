@@ -204,6 +204,27 @@ test.describe('the menu of the documentation on a phone', () => {
     await expect(heading(page)).toBeFocused()
   })
 
+  test('closes as the focus leaves it, and is in view of the current page each time it opens', async ({ page }) => {
+    await page.goto('/docs/data/provider/dwd/observation/daily')
+    const menu = page.getByTestId('docs-header-menu')
+    const current = menu.getByRole('link', { name: 'daily', exact: true })
+    await menu.locator('summary').click()
+    await expect(current).toBeInViewport()
+
+    // past its last link, which is what lies under the panel
+    await menu.getByRole('link', { name: 'Open the app' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(menu).not.toHaveAttribute('open')
+
+    await menu.locator('summary').click()
+    await menu.locator('.docs-menu-panel').evaluate((panel) => {
+      panel.scrollTop = panel.scrollHeight
+    })
+    await menu.locator('summary').click()
+    await menu.locator('summary').click()
+    await expect(current).toBeInViewport()
+  })
+
   test('has the parts in the header, and "On this page" directly under it, wherever the page is scrolled to', async ({ page }) => {
     await page.goto('/docs/usage/restapi')
     const header = page.locator('header.app-header')
@@ -218,6 +239,14 @@ test.describe('the menu of the documentation on a phone', () => {
     const ground = await page.locator('.docs-toc').evaluate(element => getComputedStyle(element).backgroundColor)
     expect(ground).toBe(await page.evaluate(() => getComputedStyle(document.body).backgroundColor))
   })
+})
+
+test('leads back to the app with the focus on its page, not on nothing', async ({ page }) => {
+  await page.goto('/docs/usage/quickstart')
+  await page.locator('header').getByRole('link', { name: 'Open the app' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.locator('#content')).toBeFocused()
 })
 
 test('the menu of the documentation opens on a phone without scripts', async ({ browser, baseURL }) => {

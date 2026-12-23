@@ -1656,7 +1656,7 @@ html[data-docs]:not(.dark) {
   .docs-crumbs {
     padding-block-start: 1.25rem;
   }
-  .docs-crumbs + * .docs-head {
+  .docs-crumbs + .docs-head {
     padding-block-start: 0.25rem;
   }
 }

@@ -4,15 +4,9 @@ import type { DocsMenuGroup } from '~/utils/docs-navigation'
 // The side menu of the documentation (GH-3419, GH-5029): the part of the documentation the page is in (`docsMenu`), as plain links under
 // headings, at most two levels deep, so it is all there without a script. The documentation is English (it has no catalogue of its own),
 // and the menu says so (`lang="en"`, GH-4709, WCAG 3.1.2): the page around it may be in another language.
-const props = defineProps<{ menu: DocsMenuGroup[], path: string }>()
+// the landmark is named after the part of the documentation it lists (`label`), or "Sections" on the home, which lists the four
+defineProps<{ menu: DocsMenuGroup[], path: string, label: string }>()
 const id = useId()
-
-// the landmark is named after the part of the documentation it lists, or "Sections" on the home, which lists the four
-const { data: groups } = useDocsNavigationFile()
-const label = computed(() => {
-  const section = sectionOfPath(groups.value, props.path)
-  return section ? `${section.label} pages` : 'Sections'
-})
 </script>
 
 <template>

@@ -25,7 +25,7 @@ test.describe('a page of the documentation', () => {
 
     expect(html).toMatch(/<html[^>]*\slang="en"/)
     // the tags are found by what they carry, whatever the order of their attributes
-    const tags = html.match(/<div\b[^>]*>/g) ?? []
+    const tags = html.match(/<(?:div|nav)\b[^>]*>/g) ?? []
     expect(tags.some(tag => tag.includes('data-testid="docs-sidebar"') && /\slang="en"/.test(tag)), 'the sidebar').toBe(true)
     expect(tags.some(tag => tag.includes('data-testid="docs-page"') && /\slang="en"/.test(tag)), 'the page').toBe(true)
   })
@@ -36,9 +36,11 @@ test.describe('a page of the documentation', () => {
     await page.goto('/docs/usage/python-api')
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
     // the chrome is the pick's: the header and the footer have no `lang` of their own
-    await expect(page.locator('header').first().getByRole('link', { name: messages('de').nav.meteogram }).first()).toBeVisible()
+    await expect(page.locator('header').first().getByRole('link', { name: messages('de').shell.openApp }).first()).toBeVisible()
     for (const chrome of ['header', 'footer'])
       expect(await page.locator(chrome).first().evaluate(element => element.closest('[lang]')?.getAttribute('lang')), chrome).toBe('de')
+    // the parts of the documentation in the header are named in its language, and say so
+    expect(await page.locator('header').getByRole('link', { name: 'API reference' }).first().evaluate(element => element.closest('[lang]')?.getAttribute('lang'))).toBe('en')
 
     // the parts that are English say so: the heading with the text, the table of contents, the sidebar
     const languageOf = (locator: ReturnType<typeof page.locator>) => locator.first().evaluate(element => element.closest('[lang]')?.getAttribute('lang'))

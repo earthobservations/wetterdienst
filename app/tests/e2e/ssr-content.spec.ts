@@ -100,7 +100,16 @@ test.describe('the links of the shell', () => {
   const TOOL_LINKS = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query']
   const hrefsOf = (fragment: string) => [...fragment.matchAll(/<a\s[^>]*href="([^"]+)"/g)].map(match => match[1]!)
 
-  for (const path of ['/', '/about', '/providers/dwd', '/explorer', '/docs/usage/python-api']) {
+  // the documentation has a header of its own (GH-5029); the app's tools are in the tab bar of its narrow layout, which the server writes
+  test('a page of the documentation has its parts in its header, the way back to the app, and the tools as links', async ({ request }) => {
+    const html = await fetchPage(request, '/docs/usage/python-api')
+    const header = /<header\s[^>]*class="app-header docs-header"[\s\S]*?<\/header>/.exec(html)
+
+    expect(hrefsOf(header![0])).toEqual(expect.arrayContaining(['/', '/docs', '/docs/usage/quickstart', '/docs/data', '/docs/usage/python-api', '/docs/web-app']))
+    expect(hrefsOf(html)).toEqual(expect.arrayContaining(TOOL_LINKS))
+  })
+
+  for (const path of ['/', '/about', '/providers/dwd', '/explorer']) {
     test(`${path} has the tools in its header and the pages in its footer as links`, async ({ request }) => {
       const html = await fetchPage(request, path)
       const header = /<header\s[^>]*class="app-header"[\s\S]*?<\/header>/.exec(html)

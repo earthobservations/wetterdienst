@@ -11,14 +11,14 @@ gotoWaitsForHydration(test)
 test.use({ viewport: { width: 1280, height: 900 } })
 
 test.describe('the home of the documentation', () => {
-  test('is /docs, a page of the app and not Swagger UI, and is the first entry of the navigation', async ({ page }) => {
+  test('is /docs, a page of the app and not Swagger UI, and is where the name in the header leads', async ({ page }) => {
     await page.goto('/docs')
 
     await expect(page.getByRole('heading', { level: 1, name: 'Wetterdienst' })).toBeVisible()
     await expect(page.locator('.swagger-ui')).toHaveCount(0)
-    const first = page.locator('aside nav a').first()
-    await expect(first).toHaveText('Wetterdienst')
-    await expect(first).toHaveAttribute('href', '/docs')
+    const name = page.locator('header').getByRole('link', { name: 'Wetterdienst Docs' })
+    await expect(name).toHaveAttribute('href', '/docs')
+    await expect(name).toHaveAttribute('aria-current', 'page')
     // and its own page as Markdown
     expect((await page.request.get('/docs.md')).status()).toBe(200)
   })
