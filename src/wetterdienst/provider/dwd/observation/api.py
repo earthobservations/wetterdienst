@@ -925,6 +925,39 @@ class DwdObservationRequest(TimeseriesRequest):
             case _:
                 return None
 
+    def _recent_read_start_of(self, dataset: DatasetModel) -> dt.datetime | None:
+        """Give where the `recent` 1 and 5 minute precipitation archives begin, for what a request reads (GH-5004).
+
+        Their files begin on 2023-01-01 (stations 01975 and 15444, 2026-12-23), 4 years where `_recent_span_of` allows
+        8 for the row limit. A day is taken off for the MEZ. Should DWD cut the release later, this counts too much;
+        should it not cut it, the estimate grows with the files.
+        """
+        if dataset.resolution.value in (Resolution.MINUTE_1, Resolution.MINUTE_5):
+            return dt.datetime(2022, 12, 31, tzinfo=dt.UTC)
+        return None
+
+    def _read_columns_of(self, dataset: DatasetModel) -> int:
+        """Give the columns of readings of the 1 and 5 minute precipitation: the declared ones but quality (GH-5004).
+
+        The `recent` and `now` files hold two of them (the amount and the index; the parser fills droplet and rocker
+        with nulls), `historical` all four. The quality level is no reading: a week of this data measured 125 to 160 MB
+        (5 minutes) and 670 to 820 MB (1 minute) for each request beside others, four columns cover that by a fifth.
+        """
+        if dataset.resolution.value in (Resolution.MINUTE_1, Resolution.MINUTE_5):
+            return sum(parameter.name != "quality" for parameter in dataset.parameters)
+        return super()._read_columns_of(dataset)
+
+    def _file_index_rows_of(self, dataset: DatasetModel) -> int:
+        """Give what listing the monthly `historical` 1 and 5 minute archives holds, in budget rows (GH-5004).
+
+        Every request that reads one builds the index of the whole directory (every station and month), whatever it
+        reads of it: 100 to 145 MB for each request beside others, measured 2026-12-23. 175,000 rows of 1 KB is a
+        fifth over.
+        """
+        if dataset.resolution.value in (Resolution.MINUTE_1, Resolution.MINUTE_5):
+            return 175_000
+        return 0
+
     def _recent_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:
         """Give how far back the recent release of a dataset reaches, which is not 500 days for all of them.
 

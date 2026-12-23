@@ -27,6 +27,7 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.pollen import DwdPollenRequest
 from wetterdienst.provider.dwd.swsmos import DwdSwsmosRequest
 from wetterdienst.provider.dwd.uvi import DwdUviRequest
+from wetterdienst.settings import RESTAPI_MAX_ROWS_IN_FLIGHT
 from wetterdienst.ui import restapi
 from wetterdienst.ui.limits import (
     READ_CELL_WEIGHT,
@@ -239,7 +240,7 @@ def test_the_recent_release_is_read_for_a_window_that_only_it_holds() -> None:
 
 
 @pytest.mark.parametrize(
-    ("parameters", "year", "begin", "finish"),
+    ("parameters", "year", "begin", "finish", "columns", "index"),
     [
         # a decade of 10 minute readings: the archive 2000-2009 and a day of margin on each side
         (
@@ -247,25 +248,29 @@ def test_the_recent_release_is_read_for_a_window_that_only_it_holds() -> None:
             2005,
             dt.datetime(1999, 12, 31, tzinfo=_UTC),
             dt.datetime(2010, 1, 2, tzinfo=_UTC),
+            6,
+            0,
         ),
-        # a month of 1 minute readings
+        # a month of 1 minute readings: four columns of readings (the quality is none) and the index of every archive
         (
             "1_minute/precipitation/precipitation_amount",
             2015,
             dt.datetime(2015, 5, 31, tzinfo=_UTC),
             dt.datetime(2015, 7, 2, tzinfo=_UTC),
+            4,
+            175_000,
         ),
     ],
 )
 def test_a_high_resolution_reads_the_archives_that_overlap_the_window(
-    parameters: str, year: int, begin: dt.datetime, finish: dt.datetime
+    parameters: str, year: int, begin: dt.datetime, finish: dt.datetime, columns: int, index: int
 ) -> None:
     """DWD cuts these into archives of a decade (10 minutes) or a month (1 and 5): the window's archives are read."""
     stations = _week_of(parameters, year)
     dataset = stations.request.parameters[0].dataset
 
-    assert estimate_largest_station_rows_read(stations) == _cells(
-        len(dataset.parameters), begin, finish, dataset.resolution.value
+    assert estimate_largest_station_rows_read(stations) == index + _cells(
+        columns, begin, finish, dataset.resolution.value
     )
 
 
@@ -388,7 +393,8 @@ def test_a_window_over_historical_and_recent_reads_the_recent_archive_too(parame
         return estimate_largest_station_rows_read(_stations_of(request, 1, **_RECORD))
 
     assert read(["historical", "recent"]) >= read("historical") + read("recent") - 1
-    assert read("recent") > 50 * read("historical")
+    # the index of the `historical` archives is counted with them (GH-5004)
+    assert read("recent") > 5 * (read("historical") - 175_000)
 
 
 @pytest.mark.parametrize(
@@ -510,3 +516,58 @@ def test_a_station_closed_long_ago_has_no_recent_file(parameters: str) -> None:
     )
 
     assert estimate_largest_station_rows_read(replace(closed, _stations_filter=StationsFilter.BY_STATION_ID)) == 0
+
+
+#: the end of the record the cases below were measured with, 2026-12-23, so that they do not move with the clock
+_MEASURED_ON = dt.datetime(2026, 12, 23, tzinfo=_UTC)
+
+
+def _read_as_measured(parameters: str, first: dt.datetime, periods: str, record_start: dt.datetime) -> int:
+    """Estimate what a week from `first` reads, for a station whose record ends when the sizes were measured."""
+    request = DwdObservationRequest(
+        parameters=parameters, periods=periods, start=first, end=first + dt.timedelta(days=6)
+    )
+    return estimate_largest_station_rows_read(_stations_of(request, 1, start=record_start, end=_MEASURED_ON))
+
+
+@pytest.mark.parametrize(
+    ("resolution", "record_start", "first", "periods", "measured_mb"),
+    [
+        # a current week of station 01975 reads the `recent` archive, from 2023
+        ("5_minutes", dt.datetime(2008, 4, 29, tzinfo=_UTC), dt.datetime(2026, 12, 10, tzinfo=_UTC), "recent", 160),
+        ("1_minute", dt.datetime(2008, 4, 29, tzinfo=_UTC), dt.datetime(2026, 12, 10, tzinfo=_UTC), "recent", 823),
+        # a month of 2020 reads one small archive, and the index of every one
+        ("5_minutes", dt.datetime(2008, 4, 29, tzinfo=_UTC), dt.datetime(2020, 6, 1, tzinfo=_UTC), "historical", 145),
+        ("1_minute", dt.datetime(2008, 4, 29, tzinfo=_UTC), dt.datetime(2020, 6, 1, tzinfo=_UTC), "historical", 100),
+        # station 19912, which began in June 2026
+        ("5_minutes", dt.datetime(2026, 6, 24, tzinfo=_UTC), dt.datetime(2026, 12, 10, tzinfo=_UTC), "recent", 16),
+        ("1_minute", dt.datetime(2026, 6, 24, tzinfo=_UTC), dt.datetime(2026, 12, 10, tzinfo=_UTC), "recent", 63),
+    ],
+)
+def test_the_estimate_of_1_and_5_minute_data_covers_what_was_measured(
+    resolution: str, record_start: dt.datetime, first: dt.datetime, periods: str, measured_mb: int
+) -> None:
+    """At least a fifth over the memory each request added beside others (GH-5004), a row being about 1 KB."""
+    read = _read_as_measured(f"{resolution}/precipitation/precipitation_amount", first, periods, record_start)
+
+    assert read >= 1.2 * measured_mb * 1_000
+
+
+def test_two_current_5_minute_requests_are_served_side_by_side() -> None:
+    """A week of the current 5 minute data takes under half of the default budget, so it is not served alone."""
+    read = _read_as_measured(
+        "5_minutes/precipitation/precipitation_amount",
+        dt.datetime(2026, 12, 10, tzinfo=_UTC),
+        "recent",
+        dt.datetime(2008, 4, 29, tzinfo=_UTC),
+    )
+
+    assert 2 * read <= RESTAPI_MAX_ROWS_IN_FLIGHT
+
+
+def test_the_row_limit_still_reads_the_recent_release_of_1_minute_data_as_eight_years() -> None:
+    """The measured begin of the release is for what is read, not for the rows returned without a window."""
+    request = DwdObservationRequest(parameters="1_minute/precipitation/precipitation_amount", periods="recent")
+    stations = _stations_of(request, 1, start=dt.datetime(2008, 4, 29, tzinfo=_UTC), end=_MEASURED_ON)
+
+    assert estimate_rows(stations) > 8 * 365 * 1440

@@ -587,7 +587,7 @@ def _rows_read_of(
         start = None if assumed is None else (assumed if span is not None else _ASSUMED_RECORD_START)
     if start is None:
         return 0
-    spans = _spans_read(request, dataset, periods, (start, end), window, now=now)
+    spans, cut = _spans_read(request, dataset, periods, (start, end), window, now=now)
     # `subdaily` names no interval (three readings a day, four of the extreme wind): counted at 6 hours
     resolution = dataset.resolution.value
     resolution = Resolution.HOUR_6 if resolution is Resolution.SUBDAILY else resolution
@@ -596,7 +596,8 @@ def _rows_read_of(
     # parsed once for each period read
     if len(spans) == 1 and request._recent_span_of(dataset) is None:  # noqa: SLF001
         readings *= max(len(periods & set(dataset.periods)), 1)
-    return math.ceil(readings * len(dataset.parameters) * READ_CELL_WEIGHT)
+    index = request._file_index_rows_of(dataset) if cut else 0  # noqa: SLF001
+    return math.ceil(readings * request._read_columns_of(dataset) * READ_CELL_WEIGHT) + index  # noqa: SLF001
 
 
 def _spans_read(
@@ -607,11 +608,20 @@ def _spans_read(
     window: tuple[dt.datetime | None, dt.datetime | None],
     *,
     now: dt.datetime,
-) -> list[tuple[dt.datetime, dt.datetime]]:
-    """Give the spans of time the files of the periods read cover: one, or the cut `historical` files and the rest."""
+) -> tuple[list[tuple[dt.datetime, dt.datetime]], bool]:
+    """Give the spans of time the files of the periods read cover: one, or the cut `historical` files and the rest.
+
+    With them, whether cut `historical` files are read.
+    """
 
     def since_release(read: set[Period]) -> tuple[dt.datetime, dt.datetime]:
         start, end = record
+        # where the release of `recent` is measured, it begins there and no `_recent_span_of` back from the end
+        if Period.RECENT in read and Period.HISTORICAL not in read:
+            begins = request._recent_read_start_of(dataset)  # noqa: SLF001
+            if begins is not None:
+                # a station that closed before it has no file of it: an empty span
+                return (now, end) if end < begins else (max(start, begins), end)
         narrowed = _start_of_periods_read(request, dataset, read, end) if read else None
         if narrowed is None:
             return start, end
@@ -622,7 +632,7 @@ def _spans_read(
 
     window_start, window_end = window
     if Period.HISTORICAL not in periods or window_start is None or window_end is None:
-        return [since_release(periods)]
+        return [since_release(periods)], False
     # the window brought into the record: a window may reach any year, which the bounds of a file cannot, and a station
     # named by id is read whatever its record says, so one outside of it counts the file at that end
     start, end = record
@@ -630,11 +640,11 @@ def _spans_read(
     last = max(min(end, window_end), first)
     files = request._historical_files_of(dataset, first, last)  # noqa: SLF001
     if files is None:
-        return [since_release(periods)]
+        return [since_release(periods)], False
     spans = [(max(start, files[0]), min(end, files[1]))]
     if others := periods - {Period.HISTORICAL}:
         spans.append(since_release(others))
-    return spans
+    return spans, True
 
 
 def _forecast_span(

@@ -2357,21 +2357,23 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
 - **What a request reads counts as well, where its provider reads whole files**: DWD's observation archives are parsed
   whole for the periods read, whatever the window, so a week of one parameter of a station of 33,000 daily readings
   holds its file (about 39 MB, measured) while 7 rows are answered. The request reserves the larger of the rows it
-  returns and what its files hold, a cell of a file (a reading of a parameter of the dataset, the flags with it) counting
-  0.12 of a row (77 to 100 bytes a cell, measured for `daily/kl`, `10_minutes/temperature_air` and
-  `hourly/temperature_air`), and the threshold of 10,000 is on that larger number. The files are those of the station
-  from where the periods read begin (for `recent` the last two years, six for annual data and eight for the 1 and 5
-  minute data; the whole record for `historical` and for the solar and hourly urban data); for the 1 and 5 minute data,
-  which DWD cuts by month, and the 10 minute data, cut by decade (the urban datasets are not cut), the `historical`
-  archives that overlap the window, and the `recent` one beside them where both are read. So a window of the 1
-  or 5 minute data that reaches back before today (German time) is more than the whole default budget, and such a
-  request is served alone. A
-  week of the 10 minute data of 2005 holds its decade (about 0.26 GB): twenty of them at once took 5.2 GB over an idle
-  server before and 0.3 GB now, with 13 served and the rest a 503 `server-busy` that asks to be retried. The limit of the
-  rows (`WD_RESTAPI_MAX_ROWS`) stays on the rows returned: no request is refused for what it reads. A `rank` request is counted
-  from its first `rank` stations though it may read farther ones ([#5002](https://github.com/earthobservations/wetterdienst/issues/5002)). Other
-  providers are not counted by what they read, only by what they return
-  ([#4997](https://github.com/earthobservations/wetterdienst/issues/4997)).
+  returns and what its files hold, a cell of a file (a reading of a parameter of the dataset, the flags with it)
+  counting 0.12 of a row (77 to 100 bytes a cell, measured for `daily/kl`, `10_minutes/temperature_air` and
+  `hourly/temperature_air`; of the 1 and 5 minute precipitation the quality level is no cell), and the threshold of
+  10,000 is on that larger number. The files are those of the station from where the periods read begin (for `recent`
+  the last two years, six for annual data, and from 2023 for the 1 and 5 minute data, where their archives begin; the
+  whole record for `historical` and for the solar and hourly urban data); for the 1 and 5 minute data, which DWD cuts by
+  month, and the 10 minute data, cut by decade (the urban datasets are not cut), the `historical` archives that overlap
+  the window, and the `recent` one beside them where both are read. A request that reads monthly `historical` archives
+  of the 1 or 5 minute data counts 175,000 rows more, for the index of all of them that it builds (100 to 145 MB a
+  request, measured). So a current week of the 5 minute data is about 200,000 rows, and two such requests are built at
+  once under the default budget; one of the 1 minute data is about 1,000,000, more than the whole budget, and is served
+  alone. A week of the 10 minute data of 2005 holds its decade (about 0.26 GB): twenty of them at once took 5.2 GB over
+  an idle server before and 0.3 GB now, with 13 served and the rest a 503 `server-busy` that asks to be retried. The
+  limit of the rows (`WD_RESTAPI_MAX_ROWS`) stays on the rows returned: no request is refused for what it reads. A
+  `rank` request is counted from its first `rank` stations though it may read farther ones
+  ([#5002](https://github.com/earthobservations/wetterdienst/issues/5002)). Other providers are not counted by what they
+  read, only by what they return ([#4997](https://github.com/earthobservations/wetterdienst/issues/4997)).
 - **What is not counted**: a request is reserved after the refusals of its limits (not after those of a `filter` or
   `sort` name its request does not have: those are told as the values are read), so one that is refused for them is a
   400 at once; `interpolate` and `summarize` reserve the rows of their window, not the readings of the
@@ -2384,8 +2386,8 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
 Size it to the memory the answers may have, at 1 KB a row: `restapi_max_rows_in_flight` is the rows, the cap
 `restapi_max_concurrent` how many requests work at once, `restapi_max_rows` the most one answer may have. The defaults
 (500,000 rows in flight, 20 requests, 500,000 rows an answer) need a backend of about **2.5 GB**: the server itself holds
-about 0.5 GB, the answers being built 0.5 GB at their peak, and with the station files of DWD observation up to 0.9 GB
-over idle was measured (both are counted by the budget), and the allocator keeps part of it after large answers; the files of the providers that are not counted (see
+about 0.5 GB, the answers being built 0.5 GB at their peak, and with the station files of DWD observation up to 1.2 GB
+over idle was measured, for one request of the 1 minute data (both are counted by the budget), and the allocator keeps part of it after large answers; the files of the providers that are not counted (see
 above) hold about 35 MB a request at work, 0.7 GB at the cap. A smaller host lowers `rows` and the
 budget; values for a host of 2 GB are in [Run your own](../web-app/run-your-own.md#sizing-the-backend), with what was
 measured.

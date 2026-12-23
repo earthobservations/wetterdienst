@@ -78,7 +78,7 @@ rows, were 16 GB of rows asked for at once, and a dozen of them took about 3.4 G
 | Setting | Default | What it bounds | At 1 KB a row |
 | --- | --- | --- | --- |
 | `WD_RESTAPI_MAX_ROWS` | 500,000 | the rows of one answer sent as one body | about 0.5 GB for one |
-| `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 500,000 | the rows the answers being built hold together; the others wait their turn, see [Rows in flight](../usage/restapi.md#rows-in-flight) | about 0.5 GB at the peak for the answers; with the station files of DWD observation up to 0.9 GB over idle was measured |
+| `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 500,000 | the rows the answers being built hold together; the others wait their turn, see [Rows in flight](../usage/restapi.md#rows-in-flight) | about 0.5 GB at the peak for the answers; with the station files of DWD observation up to 1.2 GB over idle was measured, for one request of the 1 minute data |
 | `WD_RESTAPI_MAX_CONCURRENT` | 20 | the requests worked on at once (and up to 12 more wait for rows), so the threads | the files of providers the budget does not count by what they read (everything but `values` and `statistics` of DWD observation): about 35 MB each for a station of 446,824 rows |
 | `WD_RESTAPI_TIMEOUT` | 60 | the seconds a request may take, and, a half of it, the wait for the budget | |
 

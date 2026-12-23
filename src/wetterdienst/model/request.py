@@ -638,6 +638,29 @@ class TimeseriesRequest:
         """
         return None
 
+    def _recent_read_start_of(self, dataset: DatasetModel) -> dt.datetime | None:  # noqa: ARG002
+        """Say from what time the files of the `recent` release hold readings, None for `_recent_span_of` back.
+
+        The rows budget counts what is read (`ui.limits`, GH-5004). `_recent_span_of` is a margin the row limit reads a
+        request as at most; a provider that has measured where the release begins says so here, so that a large file is
+        not counted by several times its size. It must not be later than what the files hold.
+        """
+        return None
+
+    def _read_columns_of(self, dataset: DatasetModel) -> int:
+        """Say how many columns of readings the files of a dataset hold once parsed: its declared parameters.
+
+        The rows budget weighs a file by its cells (`ui.limits`, GH-5004); a provider whose files hold fewer says so.
+        """
+        return len(dataset.parameters)
+
+    def _file_index_rows_of(self, dataset: DatasetModel) -> int:  # noqa: ARG002
+        """Say what finding the files of a cut `historical` record holds, in rows of the budget, 0 if it is nothing.
+
+        A provider whose listing of those files is large enough to count (`_historical_files_of`) says so (GH-5004).
+        """
+        return 0
+
     def _narrowed_by(self, dataset: DatasetModel) -> list[tuple[str, str | None]]:
         """Name what the request asked for that holds back some of the source for a dataset: a phrase and a hint.
 
