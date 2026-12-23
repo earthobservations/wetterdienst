@@ -55,15 +55,27 @@ const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
 // ---- the radar ------------------------------------------------------------------------------------------------------
 
-// the reader's tool, set aside while the tour shows its copy, asks for nothing meanwhile
+// the reader's tool, set aside while the tour shows its copy, asks for no new list and no cells meanwhile
 const active = ref(true)
-onActivated(() => active.value = true)
-onDeactivated(() => active.value = false)
 
 const radar = useRadarFrames(() => active.value)
 const loop = computed(() => radar.loop.value)
 const frames = computed(() => loop.value?.frames ?? [])
 const player = useRadarPlayer(frames, { autoplay: () => !props.example && !reducedMotion.value })
+// and its loop rests until it is back
+let restedPlaying = false
+onDeactivated(() => {
+  active.value = false
+  restedPlaying = player.playing.value
+  if (restedPlaying)
+    player.pause()
+})
+onActivated(() => {
+  active.value = true
+  if (restedPlaying)
+    player.play()
+  restedPlaying = false
+})
 
 /**
  * The frame whose picture is on the map: the one the loop is at, once its image is in hand. A frame the reader moved to that is not in yet
@@ -241,7 +253,8 @@ const positionStatus = computed(() => {
 
 /** Brings the map into view on a phone, where it is over the panel */
 async function showMap() {
-  if (wide.value)
+  // not where the tool is set aside: the stage the page holds then is the tour's copy's
+  if (wide.value || !active.value)
     return
   await nextTick()
   document.querySelector('.radar-stage')?.scrollIntoView({ block: 'start', behavior: reducedMotion.value ? 'auto' : 'smooth' })

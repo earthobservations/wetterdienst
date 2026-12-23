@@ -110,8 +110,8 @@ for (const [device, viewport] of Object.entries(sizes)) {
         const address = page.url()
         const remembered = () => page.evaluate(() => JSON.stringify(Object.entries(window.localStorage).filter(([key]) => key !== 'nuxt-color-mode').sort()))
         const before = await remembered()
-        // (chunks are named by their hash, save for the style of the shared part, which comes with any tour)
-        await expect(page.locator('link[rel="stylesheet"][href*="ToolTour"]')).toHaveCount(0)
+        // (chunks are named by their hash, save for the style of the shared part, which comes with any tour: not even as a prefetch)
+        await expect(page.locator('link[href*="ToolTour"]')).toHaveCount(0)
         await start.click()
         // and that style is in the page then, so that the line above says something
         await expect(page.locator('link[rel="stylesheet"][href*="ToolTour"]')).not.toHaveCount(0)
