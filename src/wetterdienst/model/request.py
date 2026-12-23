@@ -605,6 +605,68 @@ class TimeseriesRequest:
         """
         return None
 
+    def _forecast_horizon_of(self, dataset: DatasetModel) -> dt.timedelta:  # noqa: ARG002
+        """Say how far ahead of its start a forecast run of a dataset reaches, as an upper bound.
+
+        What the row limit and the rows budget of the REST API count a forecast request without a `timestamp` from
+        (`ui.limits`): a run holds the steps from its start to this, so its rows are the steps, for each parameter, of
+        each station. A forecast has no record to count from, and a request that names no window would be counted as
+        empty (GH-4939). The default is 16 days, which no model run the library reads reaches, so a provider that has
+        not said overestimates; one that publishes forecasts overrides it with the horizon its source states (a run of
+        240 hours has 241 hourly steps, both ends counted). It is read only for a dataset whose periods are `future`
+        alone.
+        """
+        return dt.timedelta(days=16)
+
+    #: whether a station's data is read from files that hold more than the window asks for: the files of the periods
+    #: read, whole, though the answer is the rows of a window. The rows budget of the REST API reserves what such a file
+    #: holds while it is parsed, which is more than the rows the request returns (`ui.limits`, GH-4946). A provider that
+    #: reads whole files sets it and says what its files hold by `_recent_span_of`, `_recent_read_start_of`,
+    #: `_now_span_of`, `_historical_files_of`, `_read_columns_of` and `_file_index_rows_of`.
+    _reads_whole_files: ClassVar[bool] = False
+
+    def _historical_files_of(
+        self,
+        dataset: DatasetModel,  # noqa: ARG002
+        start: dt.datetime,  # noqa: ARG002
+        end: dt.datetime,  # noqa: ARG002
+    ) -> tuple[dt.datetime, dt.datetime] | None:
+        """Say what time the files of the `historical` release that overlap a window cover, None for the whole record.
+
+        Where a provider cuts the record of a high resolution into files (DWD's 1 and 5 minute data by month, the 10
+        minute data by decade), a request reads the files that overlap its window, and they hold more than the window.
+        The rows budget counts what is read (`ui.limits`, GH-4946); this is an upper bound of its first and last stamp.
+        """
+        return None
+
+    def _recent_read_start_of(self, dataset: DatasetModel) -> dt.datetime | None:  # noqa: ARG002
+        """Say from what time the files of the `recent` release hold readings, None for `_recent_span_of` back.
+
+        The rows budget counts what is read (`ui.limits`, GH-5004). `_recent_span_of` is a margin the row limit reads a
+        request as at most; a provider that has measured where the release begins says so here, so that a large file is
+        not counted by several times its size. It must not be later than what the files hold.
+        """
+        return None
+
+    def _read_columns_of(
+        self,
+        dataset: DatasetModel,
+        requested: Sequence[ParameterModel],  # noqa: ARG002
+    ) -> float:
+        """Say how many columns of readings a request holds for the files of a dataset: its declared parameters.
+
+        The rows budget weighs a file by its cells (`ui.limits`, GH-5004); a provider that has measured it otherwise
+        says so, also for how many of the parameters are `requested`.
+        """
+        return len(dataset.parameters)
+
+    def _file_index_rows_of(self, dataset: DatasetModel) -> int:  # noqa: ARG002
+        """Say what finding the files of a cut `historical` record holds, in rows of the budget, 0 if it is nothing.
+
+        A provider whose listing of those files is large enough to count (`_historical_files_of`) says so (GH-5004).
+        """
+        return 0
+
     def _narrowed_by(self, dataset: DatasetModel) -> list[tuple[str, str | None]]:
         """Name what the request asked for that holds back some of the source for a dataset: a phrase and a hint.
 
@@ -644,6 +706,14 @@ class TimeseriesRequest:
         interval no period covers; see ``DwdObservationRequest._get_periods``.
         """
         return None
+
+    def _periods_of(self, dataset: DatasetModel) -> set[Period]:
+        """Give the periods the request reads for one dataset, for a provider that selects by period.
+
+        The ones of the request it publishes, else all it publishes. A provider that falls back otherwise overrides it.
+        """
+        published = set(dataset.periods)
+        return published & cast("set[Period]", self.periods) or published
 
     def _periods_read(self) -> set[Period]:
         """Give the periods the request reads, which the response says it read.

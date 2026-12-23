@@ -467,6 +467,11 @@ class DwdMosmixRequest(TimeseriesRequest):
     station_group: DwdMosmixStationGroup = DwdMosmixStationGroup.SINGLE_STATIONS
 
     _url = MOSMIX_STATION_CATALOGUE_URL
+
+    def _forecast_horizon_of(self, dataset: DatasetModel) -> dt.timedelta:
+        """Give how far a run reaches: MOSMIX-L to +247 h, MOSMIX-S to +240 h, MOSMIX-SNOW to +48 h (GH-4939)."""
+        return dt.timedelta(hours={"small": 240, "snow": 48}.get(dataset.name.lower(), 247))
+
     # per request, not per class: the stations of the newest MOSMIX-SNOW run, read once (`_snow_station_ids`); the
     # request sets it, so it is no constructor argument (`init=False`)
     _snow_stations: set[str] | None = dataclasses.field(default=None, init=False, repr=False, compare=False)

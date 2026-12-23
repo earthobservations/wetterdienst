@@ -78,8 +78,8 @@ rows, were 16 GB of rows asked for at once, and a dozen of them took about 3.4 G
 | Setting | Default | What it bounds | At 1 KB a row |
 | --- | --- | --- | --- |
 | `WD_RESTAPI_MAX_ROWS` | 500,000 | the rows of one answer sent as one body | about 0.5 GB for one |
-| `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 500,000 | the rows the answers being built hold together; the others wait their turn, see [Rows in flight](../usage/restapi.md#rows-in-flight) | about 0.5 GB at the peak |
-| `WD_RESTAPI_MAX_CONCURRENT` | 20 | the requests worked on at once (and up to 12 more wait for rows), so the threads | the files the requests read, whatever they answer: about 35 MB each for a station of 446,824 rows, 0.7 GB for 20 |
+| `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 500,000 | the rows the answers being built hold together; the others wait their turn, see [Rows in flight](../usage/restapi.md#rows-in-flight) | about 0.5 GB at the peak for the answers; with the station files of DWD observation up to 1.2 GB over idle was measured, for one request of the 1 minute data |
+| `WD_RESTAPI_MAX_CONCURRENT` | 20 | the requests worked on at once (and up to 12 more wait for rows), so the threads | the files of providers the budget does not count by what they read (everything but `values` and `statistics` of DWD observation): about 35 MB each for a station of 446,824 rows |
 | `WD_RESTAPI_TIMEOUT` | 60 | the seconds a request may take, and, a half of it, the wait for the budget | |
 
 **What the defaults need: a backend of about 2.5 GB.** The budget serves an answer larger than itself alone and the
@@ -99,8 +99,9 @@ WD_RESTAPI_MAX_ROWS=40000 WD_RESTAPI_MAX_ROWS_IN_FLIGHT=160000 WD_RESTAPI_MAX_CO
 
 Twelve and twenty-four answers of 36,000 rows at once peaked at 0.76 and 0.80 GB of the process (0.38 GB idle), with
 seven served and the others a 503 `server-busy` at the cap of 8, and `/health` still answered in 54 ms (p95). A request
-of more rows is a 400 `limit-exceeded` that says what to narrow; `format=ndjson` and `csv` still stream (a stream
-holds its largest station: one of 446,824 rows is served alone and takes about 0.4 GB).
+of more rows is a 400 `limit-exceeded` that says what to narrow; `format=ndjson` and `csv` still stream (a stream holds
+its largest station: one of 446,824 rows is served alone and takes about 0.4 GB). No value of these settings bounds one
+request alone: a week of the current 1 minute data of DWD takes about 1.2 GB, more than its backend has.
 
 These values cost parts of the web app: a station list or a record above 40,000 rows is a 400 `limit-exceeded`, so the
 list of `noaa/ghcn` (133,000 stations) as one JSON body in the Explorer and the GHCN climate stripes of a station with
@@ -109,7 +110,8 @@ of two visitors opening the Forecast at once, so one of them can meet a 503 `ser
 `NUXT_RATE_LIMIT_IN_FLIGHT` to at most the cap (for example 6), so that one client cannot fill the backend alone.
 
 To size another host, take the memory the backend may have, subtract the server itself (about 0.5 GB with the lists of
-stations in its cache) and the requests at work, `restapi_max_concurrent` times about 35 MB, and take three quarters of
+stations in its cache) and, for the files the budget does not count (other providers, and `interpolate` and `summarize`), the requests at work,
+`restapi_max_concurrent` times about 35 MB, and take three quarters of
 the rest as rows at 1 KB: a quarter is for the memory that the allocator keeps after large answers (measured on a Mac:
 half to four fifths of the peak stayed in the process, and a following round of the same load reused it, the memory did not grow; the
 answers' own Python objects were all freed, so it is not held by a reference). That is `restapi_max_rows_in_flight`,
@@ -117,13 +119,19 @@ and `restapi_max_rows` a quarter of it or less, so that four large answers can b
 host of 2 GB and a cap of 8 (0.28 GB) that is 165,000 rows in flight and 40,000 of one answer, for 4 GB and the default
 cap 2,100,000 and 500,000.
 
-The requests at work are the cap's: a request reads the whole file of its station, so 32 requests for a week of one
-parameter of a station of 446,824 rows (a few hundred bytes of answer) took 1.1 GB over an idle server, about 35 MB
-each, and 20 took 0.7 GB; where the requests that waited for rows are admitted too, at the default 20 and 12, about
-1.1 GB. More than the cores that can build answers (one at a time, as the interpreter lock lets one thread work) does
-not make the answers faster, it makes more of them wait. A request that is refused for its rows is a 400
-`limit-exceeded` that says what to narrow, and one that waited too long for the rows of others is a 503 `server-busy`
-with `Retry-After`.
+The budget counts the files a `values` or `statistics` request reads for DWD observation, which parses the whole archive
+of its station (`interpolate` and `summarize` are not counted by what they read,
+[#4998](https://github.com/earthobservations/wetterdienst/issues/4998)). Before
+it did, 32 requests for a week of one parameter of a station of 446,824 rows (a few hundred bytes of answer) took 1.1 GB
+over an idle server, about 35 MB each, and 20 requests for a week of the 10 minute data took 5.2 GB, a decade file of
+about 260 MB each. Now each cell of a file counts 0.12 of a row: at the default cap, 40 of the first peaked at 0.48 GB
+over idle instead of 0.76 GB, 20 of the second at 0.33 GB, and 20 for a week of the hourly data at 0.9 GB instead of
+4.2 GB, some served in turn and some a 503 `server-busy`. The
+files of the other providers are not counted yet: there the requests at work are the cap's, about 35 MB each for such a
+station, 0.7 GB at the default 20. More than the cores that can build answers (one at a time, as the interpreter lock
+lets one thread work) does not make the answers faster, it makes more of them wait. A request that is refused for its
+rows is a 400 `limit-exceeded` that says what to narrow, and one that waited too long for the rows of others is a 503
+`server-busy` with `Retry-After`.
 
 ## What the cache needs on disk
 

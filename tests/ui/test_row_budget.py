@@ -738,6 +738,7 @@ def test_what_a_request_holds_is_its_whole_answer_or_its_largest_station(
     """Three stations of 30,000 rows with two parameters each (`first` counts the series, stations times parameters)."""
     monkeypatch.setattr(restapi, "estimate_rows", lambda _stations, **_kw: 90_000)
     monkeypatch.setattr(restapi, "estimate_largest_station_rows", lambda _stations, **_kw: 30_000)
+    monkeypatch.setattr(restapi, "estimate_largest_station_rows_read", lambda _stations: 0)
     monkeypatch.setattr(restapi, "selected_station_count", lambda _stations: 3)
 
     class Stations:
@@ -757,6 +758,7 @@ def test_the_row_limit_of_a_body_holds_what_a_filter_keeps(monkeypatch: pytest.M
     """A `filter` keeps at most the rows of one body (`rows`), so the rows held are the largest station and those."""
     monkeypatch.setattr(restapi, "estimate_rows", lambda _stations, **_kw: 900_000)
     monkeypatch.setattr(restapi, "estimate_largest_station_rows", lambda _stations, **_kw: 30_000)
+    monkeypatch.setattr(restapi, "estimate_largest_station_rows_read", lambda _stations: 0)
     monkeypatch.setattr(restapi, "selected_station_count", lambda _stations: 30)
 
     class Stations:
@@ -948,6 +950,7 @@ def test_a_wide_filter_keeps_up_to_the_limit_in_cells(monkeypatch: pytest.Monkey
     """The limit counts the rows of a frame, a wide row is one: what a filter keeps is weighed as the estimate is."""
     monkeypatch.setattr(restapi, "estimate_rows", lambda _stations, held=False: 600_000 if held else 100_000)
     monkeypatch.setattr(restapi, "estimate_largest_station_rows", lambda _stations, **_kw: 10_000)
+    monkeypatch.setattr(restapi, "estimate_largest_station_rows_read", lambda _stations: 0)
     monkeypatch.setattr(restapi, "selected_station_count", lambda _stations: 10)
 
     class Stations:
