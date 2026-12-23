@@ -43,6 +43,8 @@ Types of changes:
 
 ### Fixed
 
+- `[Radar]` The time of the thunderstorm cells' scan has its weekday once it is of the day before,
+  as the frames' times do; after midnight it could stay a plain time of day (GH-5010)
 - `[Ask the weather]` Picking the link's own station in the place dialog, while it is still looked
   up or after its lookup failed, looks it up again; it left the place before and its answers under a
   link that names another (GH-5011)
