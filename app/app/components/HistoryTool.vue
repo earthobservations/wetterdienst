@@ -7,18 +7,37 @@ import StationSelection from '~/components/StationSelection.vue'
 import { describeFetchError } from '~/utils/api-error'
 import { formatDate } from '~/utils/format'
 import { historyRequestQuery } from '~/utils/history-request'
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
+
+// The tour's own copy of the tool (GH-5035): it starts from the example in place of the address, writes no address, and asks for its lists under keys of its
+// own, so that the reader's tool beside it keeps what it holds
+const props = defineProps<{
+  /** The query of the example the tour shows, as a shared link has it */
+  example?: Record<string, string>
+  /** What the lists of this copy are asked for under */
+  fetchScope?: string
+}>()
+const emit = defineEmits<{
+  /** Whether there is a result where the empty area was */
+  selection: [chosen: boolean]
+  /** The reader presses "Show me how" */
+  tour: []
+}>()
+provide(TOUR_FETCH_SCOPE, props.fetchScope)
 
 const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
+// the copy is made anew for another example, so this is read once
+const initialQuery: Record<string, any> = props.example ?? route.query
 
 // Parameter selection state — driven by ParameterSelection component
 const paramSel = ref({
-  provider: route.query.provider?.toString() ?? 'dwd',
-  network: route.query.network?.toString() ?? 'observation',
-  resolution: route.query.resolution?.toString() ?? '',
-  dataset: route.query.dataset?.toString() ?? '',
+  provider: initialQuery.provider?.toString() ?? 'dwd',
+  network: initialQuery.network?.toString() ?? 'observation',
+  resolution: initialQuery.resolution?.toString() ?? '',
+  dataset: initialQuery.dataset?.toString() ?? '',
   parameters: [] as string[],
 })
 
@@ -40,11 +59,11 @@ const stationSelectionState = ref<StationSelectionState>({
 
 const availableSections = ['name', 'parameter', 'device', 'geography', 'missing_data']
 const selectedSections = ref<Array<string>>(
-  route.query.sections ? route.query.sections.toString().split(',').filter(Boolean) : [],
+  initialQuery.sections ? initialQuery.sections.toString().split(',').filter(Boolean) : [],
 )
 
 const initialStationIds = ref<string[]>(
-  route.query.stations ? route.query.stations.toString().split(',').filter(Boolean) : [],
+  initialQuery.stations ? initialQuery.stations.toString().split(',').filter(Boolean) : [],
 )
 
 // Reset stations when resolution or dataset changes via ParameterSelection
@@ -98,7 +117,7 @@ watch(
   [paramSel, () => stationIds.value, selectedSections, initialStationIds],
   // A rejected navigation (e.g. superseded by a subsequent replace() before
   // this one resolves) would otherwise be an unhandled promise rejection.
-  () => router.replace({ query: historyToQuery() }).catch(() => {}),
+  () => props.example ? undefined : router.replace({ query: historyToQuery() }).catch(() => {}),
   { deep: true },
 )
 
@@ -214,6 +233,52 @@ function clear() {
   answered.value = false
   clearHistories()
 }
+
+watch(hasResult, chosen => emit('selection', chosen), { immediate: true })
+
+// which sections of which station are open
+const opened = reactive<Record<string, boolean>>({})
+// The tour's copy opens and closes a section at once: the tour scrolls to a section as soon as it is there, and one that
+// still grows, or one above that still closes, would leave the page elsewhere
+const sectionUi = props.example ? { content: 'data-[state=open]:animate-none data-[state=closed]:animate-none' } : undefined
+const stationSelectionRef = ref<InstanceType<typeof StationSelection> | null>(null)
+
+function refetch() {
+  clear()
+  run()
+}
+
+// what the tour waits for, step by step, and what it does (GH-5035)
+defineExpose({
+  tourStatus: computed(() => {
+    const first = data.value?.histories?.[0]
+    return {
+      placeReady: stationSelectionState.value.selection.stations.length > 0,
+      placeFailed: stationSelectionRef.value?.failed ?? false,
+      answered: answered.value && !pending.value,
+      pending: pending.value,
+      sections: [
+        ...(first?.geography?.length ? ['geography' as const] : []),
+        ...(first?.device?.length ? ['device' as const] : []),
+        ...(first?.missing_data?.summary?.length || first?.missing_data?.periods?.length ? ['missing_data' as const] : []),
+      ],
+      fetchFailure: fetchErrorMessage.value,
+    }
+  }),
+  fetchHistory: run,
+  refetchHistory: refetch,
+  openSection: (section: string) => {
+    for (const key of Object.keys(opened))
+      opened[key] = false
+    opened[`${data.value.histories[0]!.station_id}-${section}`] = true
+  },
+  tourRetry: () => {
+    if (!pending.value && !fetchErrorMessage.value)
+      return false
+    refetch()
+    return true
+  },
+})
 </script>
 
 <template>
@@ -222,7 +287,7 @@ function clear() {
       <template #setup>
         <ParameterSelection v-model="paramSel" :show-parameters="false" restrict-provider="dwd" restrict-network="observation" />
 
-        <UCard>
+        <UCard data-tour="history-station">
           <template #header>
             <div class="flex items-center gap-2">
               <UIcon name="i-ph-map-pin" class="text-primary-600 dark:text-primary-500 shrink-0" />
@@ -233,6 +298,7 @@ function clear() {
           </template>
           <div v-if="resolution && dataset">
             <StationSelection
+              ref="stationSelectionRef"
               v-model="stationSelectionState.selection"
               v-model:initial-station-ids="initialStationIds"
               :parameter-selection="parameterSelection"
@@ -263,7 +329,7 @@ function clear() {
               class="w-full"
             />
             <div class="flex flex-col sm:flex-row gap-2">
-              <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch" class="w-full" @click="run" />
+              <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch" class="w-full" data-tour="history-show" @click="run" />
               <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" @click="clear" />
             </div>
             <div v-if="pending" class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
@@ -279,7 +345,9 @@ function clear() {
       </template>
       <template #result>
         <!-- the card is for what there is to put in it; before a query the placeholder every tool shows (GH-3850) -->
-        <ToolPlaceholder v-if="!hasResult" tool="history" />
+        <ToolPlaceholder v-if="!hasResult" tool="history">
+          <TourStartButton v-if="!example" place="empty" @press="emit('tour')" />
+        </ToolPlaceholder>
         <UCard v-else>
           <template #header>
             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -533,7 +601,11 @@ function clear() {
 
                       <!-- Device History -->
                       <div v-if="history.device?.length" class="mb-6">
-                        <UCollapsible>
+                        <UCollapsible
+                          v-model:open="opened[`${history.station_id}-device`]"
+                          :ui="sectionUi"
+                          :data-tour="idx === 0 ? 'history-device' : undefined"
+                        >
                           <UButton
                             :label="t('history.deviceHistory')"
                             variant="ghost"
@@ -590,7 +662,11 @@ function clear() {
 
                       <!-- Geography History -->
                       <div v-if="history.geography?.length" class="mb-6">
-                        <UCollapsible>
+                        <UCollapsible
+                          v-model:open="opened[`${history.station_id}-geography`]"
+                          :ui="sectionUi"
+                          :data-tour="idx === 0 ? 'history-geography' : undefined"
+                        >
                           <UButton
                             :label="t('history.geographyHistory')"
                             variant="ghost"
@@ -649,7 +725,11 @@ function clear() {
                       <div
                         v-if="history.missing_data && (history.missing_data.summary?.length || history.missing_data.periods?.length)"
                       >
-                        <UCollapsible>
+                        <UCollapsible
+                          v-model:open="opened[`${history.station_id}-missing_data`]"
+                          :ui="sectionUi"
+                          :data-tour="idx === 0 ? 'history-missing_data' : undefined"
+                        >
                           <UButton
                             :label="t('history.missingDataHistory')"
                             variant="ghost"
