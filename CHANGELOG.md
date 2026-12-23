@@ -16,6 +16,12 @@ Types of changes:
 
 ## [Unreleased]
 
+### Fixed
+
+- Docs: the plausibility and run-your-own pages said that `dwd/observation` parses a station's whole
+  files. Since 0.208.0 it keeps of them the calendar years that a window needs; the files are still
+  downloaded whole and counted whole against the server's row budget (GH-5021)
+
 ## [0.208.0] - 2026-12-23
 
 ### Changed

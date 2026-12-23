@@ -71,7 +71,7 @@ class Plausibility(BaseModel):
     ``range`` and ``elevation`` judge every network), except ``stuck``, ``step``, ``source`` and ``relations``,
     which are soft. ``stuck`` judges a series and not a value (identical readings are a sign of a stuck sensor and
     no proof), and what it finds depends on what was read: the window of the request where the provider asks its
-    source for the window only (``dwd/road``, FMI, DMI), the periods and files read where it reads whole files
+    source for the window only (``dwd/road``, FMI, DMI), the periods and files read where it downloads whole files
     (``dwd/observation``). ``step`` judges a series as well: a change between two consecutive readings beyond what
     the weather does, or a reading that jumps away and back (``model/rate_of_change.py``); real weather has fronts,
     and the check is a judgement with false positives. Set it from ``WD_TS_PLAUSIBILITY__<CHECK>``

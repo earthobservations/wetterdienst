@@ -120,9 +120,10 @@ and `restapi_max_rows` a quarter of it or less, so that four large answers can b
 host of 2 GB and a cap of 8 (0.28 GB) that is 165,000 rows in flight and 40,000 of one answer, for 4 GB and the default
 cap 2,100,000 and 500,000.
 
-The budget counts the files a `values` or `statistics` request reads for DWD observation, which parses the whole archive
-of its station (`interpolate` and `summarize` are not counted by what they read,
-[#4998](https://github.com/earthobservations/wetterdienst/issues/4998)). Before
+The budget counts the files a `values` or `statistics` request reads for DWD observation, which downloads and
+decompresses the archives of its station whole for the periods read, whatever the window, and counts each file whole
+though it keeps only the rows of the calendar years the window needs (`interpolate` and `summarize` are not counted by
+what they read, [#4998](https://github.com/earthobservations/wetterdienst/issues/4998)). Before
 it did, 32 requests for a week of one parameter of a station of 446,824 rows (a few hundred bytes of answer) took 1.1 GB
 over an idle server, about 35 MB each, and 20 requests for a week of the 10 minute data took 5.2 GB, a decade file of
 about 260 MB each. Now each cell of a file counts 0.12 of a row: at the default cap, 40 of the first peaked at 0.48 GB
