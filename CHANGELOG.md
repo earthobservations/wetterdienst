@@ -21,6 +21,9 @@ Types of changes:
 - Docs: `/api/values` has a page of its own, and it corrects the REST page: the plausibility check
   `floor` sets a value to 0.0 in `hard` mode, it does not remove it, and `stuck` is `soft` by default
   (GH-5030)
+- Docs: the plausibility and run-your-own pages said that `dwd/observation` parses a station's whole
+  files. Since 0.208.0 it keeps of them the calendar years that a window needs; the files are still
+  downloaded whole and counted whole against the server's row budget (GH-5021)
 
 ## [0.208.0] - 2026-12-23
 

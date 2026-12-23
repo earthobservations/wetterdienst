@@ -1,15 +1,13 @@
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BADGE_FILLS, LEVEL_FILLS } from '../../app/utils/warnings-badge'
 import { ALERTS, alertsAnswer, emptyAlerts } from '../helpers/warnings-answer'
+import { h3 } from '../setup/h3'
 
 // `GET /warnings.svg` (GH-4582), run for real on an h3 server with Nitro's auto-imports given as globals, and the backend a server of this test that
 // answers as its `/api/alerts` does: what a README's image proxy sees is read off a real response, and what the backend is asked is noted.
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
-const h3 = nuxtRequire('h3') as typeof import('h3')
 
 const config = { apiBase: '' }
 let backendServer: Server

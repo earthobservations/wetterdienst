@@ -2,7 +2,6 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { PlacesAnswer } from '../../shared/utils/places'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createPlacesSearch,
@@ -19,15 +18,13 @@ import {
   retryAfterSeconds,
 } from '../../server/utils/placesSearch'
 import { PLACES_ATTRIBUTION } from '../../shared/utils/places'
+import { h3 } from '../setup/h3'
 
 // The places the search of the header finds by name (GH-3790, GH-3791): the route that asks Photon for them from the server, its cache, its pace
 // towards Photon, its switch, and what it passes on to Photon, which is the text and nothing of the reader. Photon itself is never asked: every
 // test hands the route a stand-in for `fetch`.
 
 // The handler as Nitro runs it: h3's own functions are its auto-imports, and so are the utilities.
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
-const h3 = nuxtRequire('h3') as typeof import('h3')
-
 const feature = (lon: number, lat: number, properties: Record<string, unknown>) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties })
 const BAD_TOELZ = feature(11.5583, 47.7614, { osm_id: 240109189, osm_type: 'N', osm_key: 'place', osm_value: 'town', type: 'city', name: 'Bad Tölz', state: 'Bayern', country: 'Deutschland' })
 const photon = (...features: unknown[]) => new Response(JSON.stringify({ type: 'FeatureCollection', features }), { headers: { 'content-type': 'application/json;charset=UTF-8' } })

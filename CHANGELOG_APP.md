@@ -16,18 +16,36 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-23
+
+Paired with backend 0.208.0. It needs no route or field that 0.207.0 or 0.206.0 lacks and runs with
+them too.
+
 ### Added
 
 - `[Explorer]` A guided tour, "Show me how": six short hints lead through a real example, the rain
-  of the August 2002 flood at Zinnwald-Georgenfeld. Your own selection is there again when it ends.
-  Desktop and phone, in every language of the app (GH-5035)
+  of the August 2002 flood at Zinnwald-Georgenfeld. Your own selection, result and view are there
+  again when it ends. It works on desktop and phone, in every language of the app; all but `en` are
+  machine-made, none read by a native speaker (GH-5035)
 
 ### Changed
 
-- `[Docs]` A new look: code colours of at least 4.5:1 (most were 2.1 to 2.7:1), a white page in
-  light mode, a narrower text, larger introductions, and the current page as a filled row in the
-  menu. "Copy page" is one menu that copies the page as Markdown, shows it or edits it on GitHub
-  (GH-5029)
+- `[Docs]` A new look: code blocks have colours of at least 4.5:1 (in light mode most were 2.1 to
+  2.7:1), the page is white in light mode, the text column is narrower, a plain opening paragraph is
+  set larger, and the current page is a filled row in the menu. Code within a line no longer breaks
+  after a hyphen inside a short word, and the copy button of a code block shows on wide touch
+  screens too. "Copy page" is one menu that copies the page as Markdown, shows it or edits it on
+  GitHub (GH-5029)
+
+### Fixed
+
+- `[Radar]` The time of the thunderstorm cells' scan shows its weekday once the scan is from the day
+  before, as the frames' times do; after midnight it could stay a plain time of day (GH-5010)
+- `[Ask the weather]` Picking the link's own station in the place dialog, while it is still being
+  looked up or after its lookup failed, now looks it up again. Before, the page showed the previous
+  place and its answers under a link that named another (GH-5011)
+- `[Query]` A network's datasets no longer stay at "Reading the datasets…" when the Query page is
+  left and opened again (GH-5006)
 
 ## [0.66.0] - 2026-12-23
 
@@ -63,18 +81,6 @@ the app's limits are set for the backend's new cap of 20 requests at once, and H
 
 ### Fixed
 
-- `[Radar]` The time of the thunderstorm cells' scan has its weekday once it is of the day before,
-  as the frames' times do; after midnight it could stay a plain time of day (GH-5010)
-- `[Ask the weather]` Picking the link's own station in the place dialog, while it is still looked
-  up or after its lookup failed, looks it up again; it left the place before and its answers under a
-  link that names another (GH-5011)
-- `[Query]` A network's datasets no longer stay at "Reading the datasets…" when the Query page is
-  left and opened again (GH-5006)
-- `[Ask the weather, Forecast, Explorer, Query, widget]` A read that no answer came to (the
-  backend is busy or does not answer: a 503, 504, 429 or no connection) is no longer told as an
-  absence. Ask the weather says "The place could not be looked up just now." for the station of a
-  link, a town and the reader's position (not "not found"), the Forecast says "The station in the
-  link could not be looked up just now." and keeps the link as it is instead of showing another
 - `[Ask the weather, Forecast, Explorer, Query, widget]` A request that fails because the backend is
   busy or does not answer (a 503, 504, 429 or no connection) is no longer shown as "not found" or as
   an empty result. Ask the weather says "The place could not be looked up just now." for the station
@@ -3409,7 +3415,8 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 - Add Andreas Motl to authors list
 -
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.66.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.67.0...HEAD
+[0.67.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.66.0...app-v0.67.0
 [0.66.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.65.0...app-v0.66.0
 [0.65.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.64.0...app-v0.65.0
 [0.64.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.63.0...app-v0.64.0

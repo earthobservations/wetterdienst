@@ -8,13 +8,12 @@ import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { gzipSync } from 'node:zlib'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { h3, h3Require } from '../setup/h3'
 
 // `streamProxy` (GH-4900) run for real, behind the `/api` catch-all and the `/mcp` handler, against a backend of this
 // test that serves what the real one does: a large `values` answer, a problem, a stream that stays open. What
 // the clients see is read off real sockets: a client that never reads is a raw socket that sends the request and
 // then says nothing.
-const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
-const h3 = nuxtRequire('h3') as typeof import('h3')
 
 const servers: Server[] = []
 const sockets = new Set<Socket>()
@@ -401,7 +400,7 @@ describe('a backend that breaks off before the first byte of its answer', () => 
 describe('a request the server makes to itself', () => {
   it('is answered, or fails, where the backend breaks off: a response that is no socket is never left waiting', async () => {
     // Nitro's own `$fetch` of a relative URL runs the handler on a mock of the response, whose `destroy` takes the listeners away
-    const mock = createRequire(nuxtRequire.resolve('h3'))('node-mock-http') as { callNodeRequestHandler: (handler: unknown, options: { url: string }) => Promise<{ status: number }> }
+    const mock = createRequire(h3Require.resolve('h3'))('node-mock-http') as { callNodeRequestHandler: (handler: unknown, options: { url: string }) => Promise<{ status: number }> }
     const router = h3.createApp()
     const { default: apiHandler } = await import('../../server/api/[...].get')
     router.use(apiHandler)
