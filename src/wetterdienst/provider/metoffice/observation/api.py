@@ -57,7 +57,7 @@ from wetterdienst.provider.metoffice.observation.parser import (
     split_days_a_release_completes,
 )
 from wetterdienst.settings import Settings
-from wetterdienst.util.network import _without_url_secrets, download_file
+from wetterdienst.util.network import _without_url_secrets, download_file, naming_unreadable_download
 from wetterdienst.util.response_warnings import note_left_out, note_open_window
 
 if TYPE_CHECKING:
@@ -209,7 +209,8 @@ class MetOfficeObservationValues(TimeseriesValues):
         content = self._download(_station_metadata_url(midas_dataset, version), settings, token, missing_ok=False)
         if content is None:
             return None
-        stations = parse_station_metadata(content)
+        with naming_unreadable_download():
+            stations = parse_station_metadata(content)
         if stations.is_empty():
             return None
         row = stations.filter(pl.col("station_id") == station_id)
@@ -243,16 +244,18 @@ class MetOfficeObservationValues(TimeseriesValues):
         if content is None:
             return None
         if config.get("climatological_day"):
-            rows = parse_window_rows(content, time_column=config["time_column"], columns=columns)
+            with naming_unreadable_download():
+                rows = parse_window_rows(content, time_column=config["time_column"], columns=columns)
             return rows if not rows.is_empty() else None
-        df = parse_values(
-            content,
-            time_column=config["time_column"],
-            columns=columns,
-            granularity=granularity,
-            scale=_SCALE,
-            period_count_column=config["period_count_column"],
-        )
+        with naming_unreadable_download():
+            df = parse_values(
+                content,
+                time_column=config["time_column"],
+                columns=columns,
+                granularity=granularity,
+                scale=_SCALE,
+                period_count_column=config["period_count_column"],
+            )
         return df if not df.is_empty() else None
 
     def _collect_station_parameter_or_dataset(
@@ -439,7 +442,8 @@ class MetOfficeObservationRequest(TimeseriesRequest):
             if isinstance(file.content, Exception):
                 continue
             content = file.content.read()
-            stations = parse_station_metadata(content)
+            with naming_unreadable_download():
+                stations = parse_station_metadata(content)
             if stations.is_empty():
                 continue
             frames.append(

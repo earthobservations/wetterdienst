@@ -17,7 +17,7 @@ from wetterdienst.model.metadata import DATASET_NAME_DEFAULT, DatasetModel, Lice
 from wetterdienst.model.quality_flags import Sentinel, join_quality_flags, null_sentinels
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import TimeseriesValues
-from wetterdienst.util.network import download_file, fetchable_link
+from wetterdienst.util.network import download_file, fetchable_link, naming_unreadable_download
 from wetterdienst.util.polars_util import read_csv_without_header
 
 if TYPE_CHECKING:
@@ -461,7 +461,8 @@ class NwsObservationValues(TimeseriesValues[DatasetModel]):
             # narrows the type; `raise_if_exception` has raised for any failed download
             if isinstance(file.content, Exception):
                 return pl.DataFrame()
-            page, next_url = self._read_page(file.content)
+            with naming_unreadable_download():
+                page, next_url = self._read_page(file.content)
             pages.append(page)
             if page.height < _PAGE_SIZE:
                 break

@@ -18,7 +18,9 @@ import pytest
 from tests.nginx_stub import NginxLike, serving
 from wetterdienst import Settings
 from wetterdienst.exceptions import DownloadError, MetaFileFormatError, MetaFileNotFoundError, ProviderRateLimitError
+from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.provider.dwd.storm_cells import DwdStormCellsRequest
+from wetterdienst.util.network import cached_copy_is_held
 
 from .stubs import EMPTY_SCAN, TWO_CELLS_SCAN
 
@@ -171,3 +173,31 @@ def test_a_scan_read_while_it_was_written_is_fetched_again_once_it_is_whole(dwd:
     dwd.server.requests.clear()
     assert dwd.request().query().df.height == 2
     assert dwd.asked(path) == 0
+
+
+def test_a_scan_that_cannot_be_read_even_whole_is_not_kept_for_its_time(dwd: _Dwd) -> None:
+    """An outage page answered as a 200 is not a scan, and is not the file of the scan for 12 hours (GH-4957).
+
+    The copy is dropped when the read fails on it, so the next request asks DWD, once it answers well again; a request
+    that comes within five minutes of a drop is served the copy it was given and fails at no cost to DWD
+    (`tests/util/test_unreadable_cached_files.py` holds that rule).
+    """
+    path = f"{DIRECTORY}{NEWEST}"
+    url = f"{dwd.server.base}{path}"
+    dwd.server.contents[path] = b"<html>Service unavailable</html>"
+
+    def held() -> bool:
+        return cached_copy_is_held(
+            url, dwd.settings.cache_dir, CacheExpiry.TWELVE_HOURS, dwd.settings.fsspec_client_kwargs
+        )
+
+    with pytest.raises(MetaFileFormatError):
+        dwd.request().query()
+    assert not held()
+    assert dwd.asked(path) == 1
+
+    # DWD answers well again: the next request asks, and has the scan
+    dwd.server.contents[path] = TWO_CELLS_SCAN
+    assert dwd.request().query().df.height == 2
+    assert dwd.asked(path) == 2
+    assert held()

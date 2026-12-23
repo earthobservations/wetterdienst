@@ -34,7 +34,12 @@ from wetterdienst.provider.chmi.observation.parser import (
     parse_chmi_values_daily,
     parse_chmi_values_subdaily,
 )
-from wetterdienst.util.network import _without_url_secrets, download_file, list_remote_files_fsspec
+from wetterdienst.util.network import (
+    _without_url_secrets,
+    download_file,
+    list_remote_files_fsspec,
+    naming_unreadable_download,
+)
 from wetterdienst.util.response_warnings import warn_response
 
 if TYPE_CHECKING:
@@ -239,7 +244,8 @@ class ChmiObservationValues(TimeseriesValues):
             for url in urls:
                 content = self._download(url, settings, station_id)
                 if content is not None:
-                    df = parse_chmi_values_subdaily(content, element=element)
+                    with naming_unreadable_download():
+                        df = parse_chmi_values_subdaily(content, element=element)
                     if not df.is_empty():
                         frames.append(self._dated(url, df))
             return frames
@@ -247,16 +253,17 @@ class ChmiObservationValues(TimeseriesValues):
         content = self._download(url, settings, station_id)
         if content is None:
             return []
-        if layout == "daily":
-            df = parse_chmi_values_daily(content, element=element, timefunc=element_config[1])
-        else:
-            df = parse_chmi_values_aggregate(
-                content,
-                element=element,
-                timefunc=element_config[1],
-                mdfunc=element_config[2],
-                has_month=config["has_month"],
-            )
+        with naming_unreadable_download():
+            if layout == "daily":
+                df = parse_chmi_values_daily(content, element=element, timefunc=element_config[1])
+            else:
+                df = parse_chmi_values_aggregate(
+                    content,
+                    element=element,
+                    timefunc=element_config[1],
+                    mdfunc=element_config[2],
+                    has_month=config["has_month"],
+                )
         if df.is_empty():
             return []
         return [self._dated(url, df)]

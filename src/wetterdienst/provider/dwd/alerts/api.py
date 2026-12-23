@@ -48,7 +48,7 @@ from wetterdienst.settings import Settings
 from wetterdienst.util.archive import check_zip, read_unpacked
 from wetterdienst.util.datetime import format_timestamp, refuse_span_with_offset, timestamps_to_string
 from wetterdienst.util.json_util import dumps_json, json_indent
-from wetterdienst.util.network import download_file, list_remote_directory_fsspec
+from wetterdienst.util.network import download_file, dropping_unreadable_downloads, list_remote_directory_fsspec
 from wetterdienst.util.response_warnings import RESPONSE_WARNING_RECORD, record_response_warning
 from wetterdienst.util.url import ConnectionString, redact_password
 
@@ -672,7 +672,10 @@ class DwdWeatherAlertRequest:
         if isinstance(content, Exception):  # raised above
             raise content
         try:
-            alerts = self._parse_archive(content, url)
+            # GH-4957: a snapshot that is no archive, or one that does not read, is dropped from the cache, in which a
+            # dated one is kept for 12 hours
+            with dropping_unreadable_downloads():
+                alerts = self._parse_archive(content, url)
             sent = [alert["sent"] for alert in alerts if alert.get("sent") is not None]
             snapshot_updated_at = max(sent) if sent else None
             name_matched = self._name_is_among(alerts)
