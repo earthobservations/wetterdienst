@@ -64,12 +64,16 @@ function dispose() {
 // Escape closes the tooltip wherever the pointer or the focus is (WCAG 1.4.13)
 // It listens before the others (capture), and a key that closed a tooltip says so: a tour around the chart ends at Escape (GH-5035)
 function onKey(event: KeyboardEvent) {
-  if (event.key !== 'Escape')
+  // a chart set aside with its tool (a tour shows another) is not on the screen, and takes no key
+  if (event.key !== 'Escape' || !stage.value?.isConnected)
     return
-  const tip = stage.value?.querySelector('.qc-tip')?.parentElement
-  if (tip && tip.style.visibility !== 'hidden' && tip.style.display !== 'none')
-    event.preventDefault()
   chart?.dispatchAction({ type: 'hideTip' })
+  // ECharts leaves a tooltip that the pointer is in: it is hidden here, so that the next Escape is free again
+  const tip = stage.value.querySelector('.qc-tip')?.parentElement
+  if (tip && tip.style.visibility !== 'hidden' && tip.style.display !== 'none') {
+    tip.style.visibility = 'hidden'
+    event.preventDefault()
+  }
 }
 
 async function draw() {
