@@ -77,7 +77,10 @@ Types of changes:
   largest measured is 1.44 GB), a month of DWD's RADOLAN grids (2 GiB), the readings of one
   `ea/hydrology` measure (1 GiB) and a page of `rmi/observation` (320 MiB). Set
   `WD_MAX_DOWNLOAD_BYTES` to raise it. Directory listing pages and the answers to POST requests,
-  which had no limit, are now held to 256 MiB, which the setting does not change (GH-4903) ### Fixed
+  which had no limit, are now held to 256 MiB, which the setting does not change (GH-4903)
+
+### Fixed
+
 - `eaufrance/hubeau`: every values request failed with a 400 (`DownloadError`), as Hub'Eau now
   refuses a window starting more than 30 days ago and ours started up to five minutes before that.
   The window now starts 30 minutes later, so the oldest 30 minutes of the 30 days are no longer
