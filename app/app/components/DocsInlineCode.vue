@@ -10,8 +10,11 @@ function content() {
   const nodes = slots.default?.() ?? []
   if (!nodes.every(node => typeof node.children === 'string'))
     return nodes
-  return codePieces(nodes.map(node => node.children).join('')).flatMap((piece, index) =>
-    index ? [h('span', { class: piece.long ? 'docs-join docs-join-long' : 'docs-join' }), piece.text] : [piece.text])
+  return codePieces(nodes.map(node => node.children).join('')).flatMap((piece) => {
+    if (piece.nowrap)
+      return [h('span', { class: 'docs-nowrap' }, piece.text)]
+    return piece.join ? [h('span', { class: `docs-join docs-join-${piece.join}` }), piece.text] : [piece.text]
+  })
 }
 </script>
 

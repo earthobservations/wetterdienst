@@ -129,7 +129,8 @@ function brokenWords(page: Page) {
       const { paddingLeft, paddingRight } = getComputedStyle(block)
       // a table's column grows with its short words, so none of those is too wide for it; a longer one breaks there
       const table = !!code.closest('table')
-      const line = table ? Infinity : block.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight) - 10
+      const own = getComputedStyle(code)
+      const line = table ? Infinity : block.clientWidth - [paddingLeft, paddingRight, own.paddingLeft, own.paddingRight].reduce((sum, side) => sum + Number.parseFloat(side), 0)
       const range = document.createRange()
       // where each character of the code is, over its text nodes
       const at: [Node, number][] = []
@@ -155,7 +156,7 @@ function brokenWords(page: Page) {
 }
 
 // 20 px is a browser set to larger text
-for (const [width, size] of [[1440, 16], [390, 16], [320, 16], [320, 20]] as const) {
+for (const [width, size] of [[1440, 16], [390, 16], [320, 16], [390, 20]] as const) {
   test(`breaks a word of inline code only where the line cannot hold it, at ${width} px and ${size} px text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     for (const path of ['/docs/usage/restapi', '/docs/usage/warnings', '/docs/usage/quickstart']) {

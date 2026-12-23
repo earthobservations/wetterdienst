@@ -1,31 +1,52 @@
 // Where inline code of the documentation may break (GH-5029). A browser breaks a line after a hyphen (`--` | `pretty`,
 // `Retry-` | `After`) and after some other signs, where code is to break at its spaces, and inside a word only where the
-// word alone is wider than the line (`overflow-wrap` of the body does that). So the code is cut after each such sign, and
-// DocsInlineCode.vue puts a word joiner between the pieces, as generated content: what is copied and searched is the code
-// as it is written.
+// word alone is wider than the line. So DocsInlineCode.vue holds each such word together, in one of two ways, and the
+// text stays as it is written.
+
+/** A word up to this long is not wrapped at all: it fits a line of a phone, and every browser sizes a table's column by it */
+export const LONGEST_SHORT_WORD = 20
 
 /** A word longer than this is wider than the measure: it keeps the browser's own places to break, which read better than a cut anywhere */
 export const LONGEST_WORD = 72
 
-/** A word longer than this breaks at its signs in a table cell: kept whole, it widens the column until the text beside it is cut off */
-export const LONGEST_WORD_IN_TABLE = 20
-
+/**
+ * A piece of inline code. `nowrap`: a short word. `join`: a word joiner, as generated content, goes before the piece, which
+ * holds a longer word together and lets it wrap where the line cannot hold it (`overflow-wrap` of the body). Not in a table
+ * cell (`outside-tables`): kept whole, the word widens the column until the text beside it is cut off, and Firefox sizes the
+ * column as if it could still break there and cuts it anywhere.
+ */
 export interface CodePiece {
   text: string
-  /** whether a table cell is to break before this piece: in a long word, but never after the signs a word starts with (`--`) */
-  long: boolean
+  nowrap?: true
+  join?: 'always' | 'outside-tables'
 }
 
-/** The pieces of inline code, to be joined: letters, digits, `_` and `.` give a browser no place to break */
 export function codePieces(code: string): CodePiece[] {
-  const pieces: CodePiece[] = [{ text: '', long: false }]
+  const pieces: CodePiece[] = []
+  const plain = (text: string) => {
+    const last = pieces.at(-1)
+    if (last && !last.nowrap)
+      last.text += text
+    else if (text)
+      pieces.push({ text })
+  }
   for (const word of code.split(/(\s+)/)) {
-    const [first, ...rest] = word.length > LONGEST_WORD ? [word] : word.split(/(?<=[^\p{L}\p{N}_.\s])/u)
-    pieces.at(-1)!.text += first ?? ''
-    let before = first ?? ''
-    for (const text of rest) {
-      pieces.push({ text, long: word.length > LONGEST_WORD_IN_TABLE && /[\p{L}\p{N}]/u.test(before) })
-      before += text
+    // letters, digits, `_` and `.` give a browser no place to break
+    const [first = '', ...rest] = word.split(/(?<=[^\p{L}\p{N}_.\s])/u)
+    if (!rest.length || word.length > LONGEST_WORD) {
+      plain(word)
+    }
+    else if (word.length <= LONGEST_SHORT_WORD) {
+      pieces.push({ text: word, nowrap: true })
+    }
+    else {
+      plain(first)
+      let before = first
+      for (const text of rest) {
+        // the signs a word starts with (`--`) stay with it in a table cell as well
+        pieces.push({ text, join: /[\p{L}\p{N}]/u.test(before) ? 'outside-tables' : 'always' })
+        before += text
+      }
     }
   }
   return pieces
