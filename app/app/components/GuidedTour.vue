@@ -233,6 +233,13 @@ body:has(.guided-tour) [data-reka-popper-content-wrapper] {
     --bars-shown: 0;
   }
 }
+/* a phone's toasts stand at the top while the sheet is at the bottom, not over its buttons */
+@media (width < 40rem) {
+  body:has(.guided-tour .tour-sheet) .app-toast-viewport {
+    top: calc(var(--safe-top, 0px) + 0.5rem);
+    bottom: auto;
+  }
+}
 /* over the header and the tab bar */
 .tour-shade,
 .tour-ring,

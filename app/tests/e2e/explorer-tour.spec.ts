@@ -187,6 +187,28 @@ test.describe('what lies in the marked area', () => {
     await expect(hint(page)).toBeVisible()
   })
 
+  test('keeps the toast of a download off the buttons of a phone', async ({ page, baseURL }) => {
+    await page.setViewportSize(sizes.phone)
+    await mockTour(page, baseURL!)
+    await page.goto('/explorer')
+    await page.getByTestId('tour-start').click()
+    for (const [at, key] of ['data', 'place', 'show', 'table', 'chart'].entries()) {
+      await step(page, at + 1, en.tour.explorer[key].title)
+      await next(page).click()
+    }
+    await step(page, 6, en.tour.explorer.take.title)
+    await page.getByRole('button', { name: en.dataViewer.download, exact: true }).click()
+    await page.getByRole('menuitem', { name: /CSV/ }).click()
+    const toast = page.locator('.app-toast-viewport li').first()
+    await expect(toast).toBeVisible()
+    await expect.poll(async () => {
+      const [over, under] = [await toast.boundingBox(), await hint(page).boundingBox()]
+      return !!over && !!under && over.y >= 0 && over.y + over.height <= under.y
+    }).toBe(true)
+    await next(page).click()
+    await expect(hint(page)).toHaveCount(0)
+  })
+
   test('leaves Escape to an open list of it', async ({ page, baseURL }) => {
     await mockTour(page, baseURL!)
     await page.goto('/explorer')
