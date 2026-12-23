@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import logging
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
@@ -46,6 +47,7 @@ from wetterdienst.provider.dwd.observation.download import (
 from wetterdienst.provider.dwd.observation.fileindex import (
     EMPTY_LISTING,
     NO_DESCRIPTION,
+    DescriptionFileMissingError,
     EmptyListingError,
     _build_url_from_dataset_and_period,
     _create_file_index_for_1minute_or_5minute_historical_precipitation_metadata,
@@ -574,14 +576,13 @@ class DwdObservationHistory(TimeseriesHistory):
     the warning names the stations that asked for the dataset.
 
     The lookup of the stations lists directories first: the `historical` one of the dataset (and its `recent` and `now`
-    ones), and the `meta_data` directory of the 1 minute precipitation. A directory of those that comes back empty is
-    skipped there, for every request (`DwdObservationRequest._all`, #3819): the stations of the other periods are
-    answered, and a `file-skipped` warning names the directory, the dataset and the periods skipped, with no station,
-    since the lookup does not know one. So a history of a station found in `recent` whose `historical` directory is
-    empty is told twice, by the lookup and here with the stations whose history was not read. A history reads
-    `historical` (a low resolution) or `meta_data` (1, 5 and 10 minutes) only, so an empty `recent` directory loses the
-    stations that only it lists and no history of the others. Everything else is raised: a connection that cannot be
-    made (`NoInternetError`), a reset, a timeout or a 5xx (`DownloadError`).
+    ones). A directory of those that comes back empty is skipped there, for every request (`DwdObservationRequest._all`,
+    #3819): the stations of the other periods are answered, and a `file-skipped` warning names the directory, the
+    dataset and the periods skipped, with no station, since the lookup does not know one. So a history of a station
+    found in `recent` whose `historical` directory is empty is told twice, by the lookup and here with the stations
+    whose history was not read. A history reads `historical` (a low resolution) or `meta_data` (1, 5 and 10 minutes)
+    only, so an empty `recent` directory loses the stations that only it lists and no history of the others. Everything
+    else is raised: a connection that cannot be made (`NoInternetError`), a reset, a timeout or a 5xx (`DownloadError`).
     """
 
     #: the stations whose history was not read for want of a listing, by the directory that came back empty
@@ -1252,6 +1253,28 @@ class DwdObservationRequest(TimeseriesRequest):
         log.info(f"Acquiring field information from {description_file_url}")
         return read_description(description_file_url, language=language)
 
+    @staticmethod
+    def _note_missing_list(
+        skipped: dict[str, list[Period]],
+        undescribed: dict[str, list[Period]],
+        gaps: dict[str, ListingGap],
+        error: EmptyListingError | DescriptionFileMissingError,
+        station_ids: frozenset[str],
+    ) -> None:
+        """Note a `recent` directory whose list another period's lookup went without, as one of its own is noted.
+
+        `station_ids` are the stations that may be missing for it. A `recent` period that the request reads has noted
+        its own directory already, which may hold more, and is left as it is.
+        """
+        directory = directory_of(error.url)
+        if isinstance(error, EmptyListingError):
+            noted, reason = skipped, EMPTY_LISTING
+        else:
+            noted, reason = undescribed, NO_DESCRIPTION
+        gaps.setdefault(directory, ListingGap(reason, station_ids))
+        if Period.RECENT not in (periods := noted.setdefault(directory, [])):
+            periods.append(Period.RECENT)
+
     @remembering_empty_directories
     def _all(self) -> pl.LazyFrame:
         """:return:"""
@@ -1278,10 +1301,13 @@ class DwdObservationRequest(TimeseriesRequest):
             # to the set's own iteration order, which varies from one interpreter run to the next
             skipped: dict[str, list[Period]] = {}
             undescribed: dict[str, list[Period]] = {}
+            without_recent_list = functools.partial(self._note_missing_list, skipped, undescribed, gaps)
             for period in sorted(periods, reverse=True):
                 try:
                     try:
-                        df = create_meta_index_for_climate_observations(dataset, period, settings)
+                        df = create_meta_index_for_climate_observations(
+                            dataset, period, settings, on_missing_list=without_recent_list
+                        )
                     except MetaFileNotFoundError as e:
                         # files and no description of their stations: the period has no stations to look up, which the
                         # warning below says, as it does for an empty directory (GH-3834)

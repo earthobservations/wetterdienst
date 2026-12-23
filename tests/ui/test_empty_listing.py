@@ -29,7 +29,6 @@ import zipfile
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
-import polars as pl
 import pytest
 from click.testing import CliRunner
 from starlette.testclient import TestClient
@@ -57,7 +56,6 @@ from wetterdienst.provider.dwd.observation.fileindex import (
     DescriptionFileMissingError,
     EmptyListingError,
 )
-from wetterdienst.provider.dwd.observation.metadata import DwdObservationMetadata
 from wetterdienst.ui import restapi
 from wetterdienst.ui.cli import cli
 from wetterdienst.util.network import File, forget_remote_listing, list_remote_files_fsspec
@@ -131,23 +129,6 @@ _PARAMS = {"provider": "dwd", "network": "observation", "stations": "00044"}
 _MONTHLY = "monthly/climate_summary"
 _MONTHLY_HISTORICAL = "climate/monthly/kl/historical/"
 _MONTHLY_RECENT = "climate/monthly/kl/recent/"
-
-
-#: the stations of the 1 minute precipitation `historical` meta index (the region is joined from the daily list)
-_MINUTE_1 = pl.LazyFrame(
-    {
-        "station_id": ["00044"],
-        "start_timestamp": ["20070401"],
-        "end_timestamp": [None],
-        "elevation": ["44"],
-        "latitude": ["52.9"],
-        "longitude": ["8.2"],
-        "name": ["Grossenkneten"],
-    },
-    schema=dict.fromkeys(
-        ("station_id", "start_timestamp", "end_timestamp", "elevation", "latitude", "longitude", "name"), pl.String
-    ),
-)
 
 
 def _description_for(url: str, station_ids: list[str]) -> bytes:
@@ -355,40 +336,11 @@ def test_an_empty_recent_directory_does_not_say_the_history_is_lost(client: Test
     assert "Cache-Control" not in response.headers
 
 
-def test_the_warning_names_the_periods_skipped_not_the_directory_it_was_listed_for(
+def test_rest_stations_of_the_one_minute_precipitation_do_not_need_the_meta_data_directory(
     client: TestClient, dwd: _Dwd
 ) -> None:
-    """The 1 minute precipitation reads the daily `more_precip` directory for the region of its `historical` stations.
-
-    That directory is empty, which costs the stations of the 1 minute `historical` release (the lookup of the
-    stations that came from it): the warning says that, not that the stations of a daily directory were not looked up.
-    """
-    directory = "climate/daily/more_precip/historical/"
-    dwd.set(empty=(directory,))
-    with patch.object(metaindex, "_create_meta_index_for_1minute_historical_precipitation", return_value=_MINUTE_1):
-        response = client.get(
-            "/api/v1/stations",
-            params={"provider": "dwd", "network": "observation", "parameters": "1_minute/precipitation", "all": "true"},
-        )
-
-    assert response.status_code == 200
-    body = response.json()
-    label = f"{DwdObservationMetadata.minute_1.precipitation.resolution.name}/precipitation"
-    (skipped,) = _skipped(body)
-    assert skipped["message"].startswith(
-        f"The listing of the directory `{directory}` came back empty or missing, so the"
-    )
-    assert f"historical stations of {label} were not looked up" in skipped["message"]
-    # the stations of `recent` and `now` are there
-    assert [station["station_id"] for station in body["stations"]] == ["00044"]
-
-
-def test_rest_stations_of_the_one_minute_precipitation_skip_an_empty_meta_data_directory(
-    client: TestClient, dwd: _Dwd
-) -> None:
-    """The lookup of its `historical` stations lists `meta_data`: with it empty the period is skipped."""
-    directory = "climate/1_minute/precipitation/meta_data/"
-    dwd.set(empty=(directory,))
+    """The stations come from the descriptions of the period directories: an empty `meta_data` costs none of them."""
+    dwd.set(empty=("climate/1_minute/precipitation/meta_data/",))
 
     response = client.get(
         "/api/v1/stations",
@@ -397,26 +349,93 @@ def test_rest_stations_of_the_one_minute_precipitation_skip_an_empty_meta_data_d
 
     assert response.status_code == 200
     body = response.json()
+    assert not _skipped(body)
+    assert [station["station_id"] for station in body["stations"]] == ["00044"]
+    assert not [directory for directory in dwd.asked if "meta_data" in directory]
+
+
+@pytest.mark.parametrize("periods", [{"periods": "historical"}, {}])
+def test_the_one_minute_historical_stations_tell_of_an_empty_recent_directory(
+    client: TestClient, dwd: _Dwd, periods: dict[str, str]
+) -> None:
+    """Their lookup reads the list of `recent` too, and tells once where it has to do without."""
+    directory = "climate/1_minute/precipitation/recent/"
+    dwd.set(empty=(directory,))
+    # a historical station that no historical list names: only that of `recent` could
+    dwd.server.directories[dwd._path("climate/1_minute/precipitation/historical/")] = [  # noqa: SLF001
+        *_FILES,
+        "stundenwerte_KL_00099_19700101_20241231_hist.zip",
+    ]
+
+    response = client.get(
+        "/api/v1/stations",
+        params={
+            "provider": "dwd",
+            "network": "observation",
+            "parameters": "1_minute/precipitation",
+            "all": "true",
+            **periods,
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
     (skipped,) = _skipped(body)
-    assert f"`{directory}` came back empty or missing" in skipped["message"]
-    assert "the historical stations of" in skipped["message"]
+    assert f"`{directory}` came back empty or missing, so the recent stations of" in skipped["message"]
     assert [station["station_id"] for station in body["stations"]] == ["00044"]
 
 
-def test_an_empty_file_index_of_a_period_is_skipped_as_its_meta_index_is(client: TestClient, dwd: _Dwd) -> None:
-    """Skip a period whose file index is the empty listing, as one whose meta index is.
+def test_the_one_minute_historical_stations_that_miss_nothing_do_not_tell_of_an_empty_recent_directory(
+    client: TestClient, dwd: _Dwd
+) -> None:
+    """Every station with files is listed, so the answer is whole, and an unknown station is unknown."""
+    dwd.set(empty=("climate/1_minute/precipitation/recent/",))
+    params = {
+        "provider": "dwd",
+        "network": "observation",
+        "parameters": "1_minute/precipitation",
+        "periods": "historical",
+    }
 
-    The second listing of a period may be the empty one: the 1 minute `historical` meta index lists `meta_data`, its
-    file index the `historical` directory.
-    """
+    listed = client.get("/api/v1/stations", params={**params, "all": "true"})
+    unknown = client.get("/api/v1/stations", params={**params, "station": "99999"})
+
+    assert listed.status_code == 200
+    assert not _skipped(listed.json())
+    assert unknown.status_code != 502, unknown.text
+
+
+@pytest.mark.parametrize(
+    ("periods", "unknown_may_be_there"),
+    # `recent` asked for: any station may be one of its own
+    [("historical", False), (None, True)],
+)
+def test_the_one_minute_precipitation_keeps_to_the_stations_an_empty_recent_directory_may_hold(
+    dwd: _Dwd, periods: str | None, *, unknown_may_be_there: bool
+) -> None:
+    """A historical lookup misses only stations with historical files that no historical list names."""
+    dwd.set(empty=("climate/1_minute/precipitation/recent/",))
+    dwd.server.directories[dwd._path("climate/1_minute/precipitation/historical/")] = [  # noqa: SLF001
+        *_FILES,
+        "stundenwerte_KL_00099_19700101_20241231_hist.zip",
+    ]
+    request = _request("1_minute/precipitation", periods=periods)
+
+    request.all()
+
+    assert request._gaps_that_may_list("00099")  # noqa: SLF001
+    assert bool(request._gaps_that_may_list("99999")) is unknown_may_be_there  # noqa: SLF001
+
+
+def test_an_empty_file_index_of_a_period_is_skipped_as_its_meta_index_is(client: TestClient, dwd: _Dwd) -> None:
+    """Skip the `historical` period of the 1 minute precipitation when its one directory is the empty listing."""
     directory = "climate/1_minute/precipitation/historical/"
     dwd.set(empty=(directory,))
 
-    with patch.object(metaindex, "_create_meta_index_for_1minute_historical_precipitation", return_value=_MINUTE_1):
-        response = client.get(
-            "/api/v1/stations",
-            params={"provider": "dwd", "network": "observation", "parameters": "1_minute/precipitation", "all": "true"},
-        )
+    response = client.get(
+        "/api/v1/stations",
+        params={"provider": "dwd", "network": "observation", "parameters": "1_minute/precipitation", "all": "true"},
+    )
 
     assert response.status_code == 200
     body = response.json()
@@ -856,8 +875,8 @@ def test_a_populated_listing_and_an_error_are_not_remembered(dwd: _Dwd) -> None:
 # --- the Python API --------------------------------------------------------------------------------------------------
 
 
-def _request(parameters: str = _MONTHLY) -> DwdObservationRequest:
-    return DwdObservationRequest(parameters=[parameters], settings=Settings(cache_disable=True))
+def _request(parameters: str = _MONTHLY, periods: str | None = None) -> DwdObservationRequest:
+    return DwdObservationRequest(parameters=[parameters], periods=periods, settings=Settings(cache_disable=True))
 
 
 def test_python_the_stations_of_a_request_skip_an_empty_directory_and_log_the_warning(
@@ -1614,23 +1633,3 @@ def test_rest_a_cache_that_cannot_drop_the_listing_leaves_the_skip_a_200_with_th
 
     assert response.status_code == 200, response.text
     assert [warning["message"] for warning in _skipped(response.json())] == [_NO_DESCRIPTION_WARNING]
-
-
-def test_python_the_one_minute_precipitation_skipped_for_the_daily_description_may_hold_any_station(
-    dwd: _Dwd,
-) -> None:
-    """The 1 minute `historical` stations take their region from the daily `more_precip` description.
-
-    With that directory listing files and no description, the period is skipped for the directory, and the ids its
-    files carry are the daily stations', not the 1 minute ones the skip hides: any id may be one of them.
-    """
-    daily = "climate/daily/more_precip/historical/"
-    _without_description(dwd, daily, ["tageswerte_RR_00123_19700101_20241231_hist.zip"])
-    request = _request("1_minute/precipitation")
-
-    with patch.object(metaindex, "_create_meta_index_for_1minute_historical_precipitation", return_value=_MINUTE_1):
-        request.all()
-
-    assert request._lookup_gaps() == {f"`{daily}`": ListingGap(NO_DESCRIPTION)}  # noqa: SLF001
-    # 00044 is a 1 minute station that is not among the daily files: the 404 would say it does not exist
-    assert request._gaps_that_may_list("00044") == {f"`{daily}`": NO_DESCRIPTION}  # noqa: SLF001

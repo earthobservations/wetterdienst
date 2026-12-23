@@ -39,9 +39,26 @@ Types of changes:
 - `dwd/mosmix` looks up the run of a file that holds every station once per request and not at each
   station, so a run that DWD publishes while the stations are read is no longer mixed into the
   answer (GH-5020)
+- The stations of `dwd/observation` 1 minute precipitation are read from DWD's station descriptions
+  instead of one archive per station, so the first lookup of the historical stations takes a few
+  seconds less. Their `end_timestamp` there is now the date of the description, not null, for a
+  station that still reports; some positions, elevations and names differ slightly; and station
+  15851, which no 1 minute description lists, is no longer offered (GH-5019)
+- A cached listing of a directory with subdirectories, as `dwd/observation` has for 1 and 5 minute
+  historical data, is read about twice as fast, so those requests answer sooner (GH-5019)
+- Large requests, above all of one dataset over many years or stations, are up to a third faster: the
+  values are no longer read a second time to count unreadable ones for a debug line nobody sees, and
+  the sort and the parameter names take a shorter way where a request names one dataset (GH-5019)
 
 ### Fixed
 
+- `dwd/observation` 1 minute precipitation: the record of most historical stations began with the
+  station, not with its 1 minute readings (Aachen 1829 instead of 1993), and stations 03704 and 04211
+  could not be asked for at all (GH-5019)
+- `dwd/observation` 1 and 5 minute precipitation: stations whose description starts a record after
+  its first file or ends it before its last one (5 minute starts up to ten years late) are no longer
+  left out of a request of the `historical` period for that time, and the 5 minute historical list
+  has 43 more stations (GH-5019)
 - The REST API's row limit and rows budget count a forecast request without a `timestamp` (MOSMIX,
   DMO, SWSMOS, UV index, pollen), which 0.207.0 left uncounted (estimated at 0 rows). It is now the
   steps of one run, up to its horizon, for each parameter and station, so a request such as 100
