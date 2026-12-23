@@ -341,7 +341,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/stations" \
   -d "all=true" \
   -d "format=csv"
 
-# A misspelled name that finds nothing by default, matched less strictly.
+# A misspelled name that finds nothing by default, matched loosely.
 curl -G "https://wetterdienst.eobs.org/api/v1/stations" \
   -d "provider=dwd" \
   -d "network=observation" \

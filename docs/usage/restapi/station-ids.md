@@ -163,7 +163,7 @@ An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and
 ## More examples
 
 ```bash
-# An aerodrome by its ICAO code, also where only its WMO number is listed.
+# An ICAO code also finds stations listed by their WMO number only.
 curl -G "https://wetterdienst.eobs.org/api/v1/station-ids" \
   -d "icao_id=EDDH"
 

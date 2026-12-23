@@ -541,7 +541,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "stations=01048,04411" \
   -d "timestamp=2020-08"
 
-# A station's lowest temperature from 1950 to 2024, and when it was measured.
+# A station's lowest temperature of 1950 to 2024, and when it was.
 curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -559,7 +559,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "parameters=hourly/icon/temperature_air_2m" \
   -d "stations=01001"
 
-# Keep what the range check rejects, flagged; remove what a stuck sensor wrote.
+# Flag what the range check rejects; remove what a stuck sensor wrote.
 curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "provider=dwd" \
   -d "network=observation" \
