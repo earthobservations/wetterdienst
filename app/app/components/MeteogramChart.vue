@@ -771,6 +771,7 @@ const selectionStyle = computed(() => {
             :aria-label="t('meteogram.chart.readoutFor', { time: readout.time })"
             :style="readoutStyle"
             data-testid="meteogram-readout"
+            data-closes-on-escape
           >
             <div class="flex shrink-0 items-start gap-2">
               <img v-if="readout.symbol" :src="readout.symbol" alt="" width="28" height="28" class="size-7 shrink-0">

@@ -208,6 +208,24 @@ test.describe('the reader\'s own', () => {
 test.describe('the Forecast on a phone', () => {
   test.use({ viewport: sizes.phone })
 
+  test('keeps the Forecast\'s tour when Escape closes the chart\'s readout', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/meteogram')
+    await page.getByTestId('tour-start').click()
+    await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', SLOW)
+    await next(page).click()
+    await expect(hint(page)).toContainText('Step 2 of 3')
+    const readout = page.getByTestId('meteogram-readout')
+    await expect(async () => {
+      await page.locator('[data-tour="forecast-chart"] .mg-canvas').first().hover({ position: { x: 200, y: 150 } })
+      await expect(readout).toBeVisible({ timeout: 1000 })
+    }).toPass()
+    await page.keyboard.press('Escape')
+    await expect(readout).toHaveCount(0)
+    await expect(hint(page)).toContainText('Step 2 of 3')
+    await page.keyboard.press('Escape')
+    await expect(hint(page)).toHaveCount(0)
+  })
+
   test('has the radar\'s two chips apart', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/de-hh/radar')
     await page.getByTestId('radar-step-forward').click()

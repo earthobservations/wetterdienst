@@ -24,12 +24,14 @@ export function radarTourSteps(
   const status = () => tool()?.tourStatus
   const ready = () => status()?.ready ?? false
   const failure = () => status()?.failure ?? null
+  // only of a list that is in: one that is loading, or failed, says nothing about a forecast
+  const noForecast = () => !!status()?.listed && !status()!.hasForecast
 
   return [
     {
       target: '[data-testid="radar-player"]',
       title: () => t('tour.radar.play.title'),
-      text: () => t(status()?.hasForecast === false ? 'tour.radar.play.none' : 'tour.radar.play.text', { button: t('radar.play') }),
+      text: () => t(noForecast() ? 'tour.radar.play.none' : 'tour.radar.play.text', { button: t('radar.play') }),
       nextLabel: () => t('radar.play'),
       action: () => tool()!.play(),
       ready,
@@ -38,7 +40,7 @@ export function radarTourSteps(
     {
       target: '[data-testid="radar-player"]',
       title: () => t('tour.radar.forecast.title'),
-      text: () => t(status()?.hasForecast === false ? 'tour.radar.forecast.none' : 'tour.radar.forecast.text', { observed: t('radar.observed') }),
+      text: () => t(noForecast() ? 'tour.radar.forecast.none' : 'tour.radar.forecast.text', { observed: t('radar.observed') }),
       ready,
       failure,
     },

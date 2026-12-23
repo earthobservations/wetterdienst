@@ -101,6 +101,12 @@ describe('the Radar\'s tour', () => {
     expect(steps(tool({ hasForecast: false }))[0]!.text()).toBe('tour.radar.play.none')
   })
 
+  it('claims nothing of a list that is not in', () => {
+    const all = steps(tool({ ready: false, listed: false, hasForecast: false }))
+    expect(all[0]!.text()).toBe('tour.radar.play.text')
+    expect(all[1]!.text()).toBe('tour.radar.forecast.text')
+  })
+
   it('says what failed', () => {
     expect(steps(tool({ ready: false, failure: 'radar.failed' }))[0]!.failure!()).toBe('radar.failed')
   })
