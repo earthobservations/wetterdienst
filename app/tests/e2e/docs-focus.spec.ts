@@ -249,6 +249,30 @@ test('leads back to the app with the focus on its page, not on nothing', async (
   await expect(page.locator('#content')).toBeFocused()
 })
 
+// the header's search and settings go with the header of the documentation, and so would the focus they give back
+for (const [name, leave] of [
+  ['the search', async (page: Page) => {
+    await page.locator('header').getByRole('button', { name: 'Search', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('combobox').fill('Explorer')
+    await expect(page.getByRole('option', { name: /^Explorer/ }).first()).toBeVisible()
+    await page.keyboard.press('Enter')
+  }],
+  ['the settings', async (page: Page) => {
+    await page.locator('header').getByRole('button', { name: 'Settings', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('link', { name: 'Settings', exact: true }).focus()
+    await page.keyboard.press('Enter')
+  }],
+] as const) {
+  test(`leaves the focus on the page of the app, not on nothing, after leaving by ${name}`, async ({ page }) => {
+    await page.goto('/docs/usage/quickstart')
+    await leave(page)
+    await expect(page).not.toHaveURL(/\/docs\//)
+    await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('#content, header')))).toBe(true)
+  })
+}
+
 test('the menu of the documentation opens on a phone without scripts', async ({ browser, baseURL }) => {
   // a context of its own, whose pages wait for no hydration
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, javaScriptEnabled: false })

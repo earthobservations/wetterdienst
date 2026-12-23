@@ -15,17 +15,6 @@ const menu = computed(() => docsMenu(groups.value, path.value))
 const menuLabel = computed(() => docsMenuLabel(groups.value, path.value))
 const sections = computed(() => sectionsOffered(groups.value))
 
-// The way back to the app takes this header away with the link the focus was on: the focus goes to the page's `main`, as the skip link's
-// does, not to nothing (WCAG 2.4.3). Only for that link: a page of the documentation takes the focus itself
-let toApp = false
-function leaveForApp() {
-  toApp = true
-}
-onBeforeUnmount(() => {
-  if (toApp)
-    void nextTick(() => document.getElementById('content')?.focus({ preventScroll: true }))
-})
-
 // the search's word, where there is room for it beside the four parts and the link to the app
 const wide = useHydratedMediaQuery('(min-width: 80rem)')
 
@@ -85,7 +74,7 @@ function onToggle() {
 
         <div class="ms-auto flex items-center gap-0.5 sm:gap-1.5 lg:order-last">
           <AppSearch :labelled="wide" />
-          <NuxtLink :to="localePath('/')" @click="leaveForApp" class="px-2 py-1.5 text-sm font-semibold whitespace-nowrap text-primary hover:underline max-sm:hidden">
+          <NuxtLink :to="localePath('/')" class="px-2 py-1.5 text-sm font-semibold whitespace-nowrap text-primary hover:underline max-sm:hidden">
             {{ t('shell.openApp') }}
           </NuxtLink>
           <SettingsMenu />
@@ -96,7 +85,7 @@ function onToggle() {
             </summary>
             <div ref="panel" class="docs-menu-panel" @click="onClick">
               <DocsSidebar :menu="menu" :path="path" :label="menuLabel" />
-              <NuxtLink :to="localePath('/')" @click="leaveForApp" class="mt-4 block border-t border-default px-2.5 pt-4 text-sm font-semibold text-primary">
+              <NuxtLink :to="localePath('/')" class="mt-4 block border-t border-default px-2.5 pt-4 text-sm font-semibold text-primary">
                 {{ t('shell.openApp') }}
               </NuxtLink>
             </div>

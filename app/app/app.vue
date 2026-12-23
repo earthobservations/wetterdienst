@@ -102,6 +102,17 @@ const blank = useFrameBlank()
 const isWidget = computed(() => isWidgetPath(route.path))
 // the documentation has a header of its own (GH-5029)
 const isDocs = computed(() => /^\/docs(?:\/|$)/.test(route.path))
+// Leaving the documentation takes its header away, with what had the focus or would get it back (a link, the search's button, the settings'):
+// where the focus is then on nothing, it goes to the page's `main`, as the skip link's does (WCAG 2.4.3). After the dialog or popover that
+// was left has given the focus back, which it does a moment later
+watch(isDocs, (docs) => {
+  if (docs || !import.meta.client)
+    return
+  setTimeout(() => {
+    if (!document.activeElement || document.activeElement === document.body)
+      document.getElementById('content')?.focus({ preventScroll: true })
+  }, 100)
+})
 </script>
 
 <template>
