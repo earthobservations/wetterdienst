@@ -157,6 +157,20 @@ test.describe('what lies in the marked area', () => {
     })).toBe(true)
   })
 
+  test('remembers no choice made in it', async ({ page, baseURL }) => {
+    await mockTour(page, baseURL!)
+    await page.goto('/explorer')
+    await page.getByTestId('tour-start').click()
+    await step(page, 1, en.tour.explorer.data.title)
+    await next(page).click()
+    await step(page, 2, en.tour.explorer.place.title)
+    // by keyboard: the dimming stops the pointer alone
+    const toggle = page.locator('[data-tour="place"]').getByRole('radio', { name: en.stationSelection.modeMap })
+    await toggle.press('Space')
+    await expect(page.locator('.leaflet-container')).toBeVisible()
+    expect(await page.evaluate(() => window.localStorage.getItem('wd-station-picker'))).toBeNull()
+  })
+
   test('leaves Escape to an open list of it', async ({ page, baseURL }) => {
     await mockTour(page, baseURL!)
     await page.goto('/explorer')
