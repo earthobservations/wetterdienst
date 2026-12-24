@@ -565,7 +565,7 @@ const columns = computed(() => {
       accessorFn: (row: Value) => fieldText(field(row, key)),
       ...(cell ? { cell } : {}),
       header: () => h('span', {
-        class: 'cursor-pointer select-none flex items-center gap-1',
+        class: 'cursor-pointer select-none flex items-center gap-1 whitespace-nowrap',
         onClick: () => toggleSort(key),
       }, [
         headerText(key),
