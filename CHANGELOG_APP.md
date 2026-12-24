@@ -45,6 +45,10 @@ Types of changes:
   settings of an interpolation or summary (nearby station distance, search radii, also per
   parameter, minimum gain, additional stations). Before, the link showed other numbers than the
   screen it was copied from. A setting at the server's default is not in the link (GH-4842)
+- `[Query]` A read of the catalogue that never answers (the providers, a network's datasets or station
+  list) is given up after 90 seconds, and the next Run or Retry asks again, where it held the page
+  until a reload. The other pages give up the list of providers, which they share, the same way
+  (GH-5050)
 
 ## [0.68.0] - 2026-12-24
 
