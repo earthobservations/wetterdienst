@@ -929,6 +929,57 @@ describe('explorer Page settings from the server (GH-2359)', () => {
     expect((reopened.vm as any).dataSettings).toMatchObject({ shape: 'wide', skipEmpty: false, dropNulls: false })
   })
 
+  // each setting, a value that is not the server's, the server's own, and its key and text in the address (GH-4842)
+  it.each([
+    ['skipThreshold', 0.5, 0.8, 'skipThreshold', '0.5'],
+    ['skipCriteria', 'mean', 'max', 'skipCriteria', 'mean'],
+    ['useNearbyStationDistance', 0, 2.5, 'useNearbyStationDistance', '0'],
+    ['stationDistanceHomogeneous', 10, 60, 'stationDistanceHomogeneous', '10'],
+    ['stationDistanceHeterogeneous', 20, 30, 'stationDistanceHeterogeneous', '20'],
+    ['useStationDistancePerParameter', { temperature_air_max_2m: 12 }, {}, 'stationDistancePerParameter', 'temperature_air_max_2m:12'],
+    ['minGainOfValuePairs', 0.5, 0.2, 'minGainOfValuePairs', '0.5'],
+    ['numAdditionalStations', 7, 5, 'numAdditionalStations', '7'],
+  ])('keeps %s in the link, which reads it back, and leaves the server\'s own out', async (key, value, own, name, text) => {
+    endpoints.push(registerEndpoint('/api/settings', () => serverSettings()))
+    const { wrapper, vm } = await mountWithSelection(() => ({ values: [VALUE_ROW] }))
+    await vi.waitFor(() => expect(vm.dataSettings.skipEmpty).toBe(true))
+
+    vm.dataSettings[key] = value
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query[name]).toBe(text))
+    const link = useRouter().currentRoute.value.fullPath
+
+    vm.dataSettings[key] = own
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query).not.toHaveProperty(name))
+
+    const reopened = await mountSuspended(ExplorerPage, { route: link })
+    mounted.push(reopened)
+    await useServerSettings()
+    await reopened.vm.$nextTick()
+    expect((reopened.vm as any).dataSettings[key]).toEqual(value)
+    await wrapper.vm.$nextTick()
+  })
+
+  it('keeps a link\'s setting that is wetterdienst\'s default while the server, whose own differs, has not answered', async () => {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    endpoints.push(registerEndpoint('/api/settings', async () => {
+      await held
+      return serverSettings()
+    }))
+    const wrapper = await mountSuspended(ExplorerPage, { route: '/explorer?provider=dwd&network=observation&stationDistanceHomogeneous=40&numAdditionalStations=99' })
+    mounted.push(wrapper)
+    const vm = wrapper.vm as any
+    vm.dataSettings.dropNulls = false
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query).toMatchObject({ dropNulls: 'false', stationDistanceHomogeneous: '40' }))
+    // one out of bounds is no setting of the link
+    expect(useRouter().currentRoute.value.query).not.toHaveProperty('numAdditionalStations')
+    release()
+    await useServerSettings()
+    expect(vm.dataSettings).toMatchObject({ stationDistanceHomogeneous: 40, numAdditionalStations: 5 })
+  })
+
   it('keeps a setting the user changed and changed back while the answer was on its way', async () => {
     let release!: () => void
     const held = new Promise<void>((resolve) => {
