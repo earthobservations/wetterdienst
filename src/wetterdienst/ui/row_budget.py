@@ -38,8 +38,9 @@ hold in all, however many requests there are: a request that would pass it waits
   wait for rows looks at it every `POLL_SECONDS` and leaves the queue, and the work that holds rows ends at its next
   check. The rows are given back when the task of the request is done, which is when its thread is: a client that
   left, a timeout and a cancelled call alike are told to stop and hold their rows until they have (GH-4936), and so
-  does a stream whose response ended while the thread of its chunk still worked (GH-4962). A stream whose client takes
-  nothing of it is cut after `WD_RESTAPI_STALL_TIMEOUT` (GH-4947).
+  does a stream whose response ended while the thread of its chunk still worked (GH-4962). The task of a large answer
+  lasts until the client has taken it (GH-5018). A client that takes nothing of a stream or a large answer is cut
+  after `WD_RESTAPI_STALL_TIMEOUT` (GH-4947).
 """
 
 from __future__ import annotations

@@ -1636,19 +1636,22 @@ answer it was.
 
 ### A client that stops reading
 
-A stream (`ndjson`, `csv`) holds its request's place in the [limit on requests](#concurrency) and its
-[rows in flight](#rows-in-flight) until it has been taken. A client that stays connected and reads nothing would hold
-them for ever, so the server cuts its connection when it has taken nothing for `WD_RESTAPI_STALL_TIMEOUT`
-(`restapi_stall_timeout`, in seconds), 600 by default, `0` for never. Such an answer is incomplete and shows it: the
-transfer ends without its last chunk, which a client reports as an error, and an NDJSON answer has no `end` line. No
-`error` line is sent, since the client is taking nothing. The server logs a warning.
+A stream (`ndjson`, `csv`), and an answer sent as one body of more than 256 KiB, hold their request's place in the
+[limit on requests](#concurrency) and its [rows in flight](#rows-in-flight) until they have been taken (but for the
+last pieces, which the server buffers). A smaller body is handed over whole and holds nothing, unless earlier answers
+on the same connection are still waiting to be taken. A client that stays connected and reads nothing would hold them
+for ever, so the server cuts its connection when it has taken nothing for `WD_RESTAPI_STALL_TIMEOUT`
+(`restapi_stall_timeout`, in seconds), 600 by default, `0` for never. Such an answer is incomplete and shows it: a
+stream ends without its last chunk and an NDJSON answer has no `end` line, and a body is shorter than its
+`Content-Length`, each of which a client reports as an error. No `error` line is sent, since the client is taking
+nothing. The server logs a warning.
 
 A client that reads slowly is not cut, however long the whole answer takes, as long as it takes what the buffers of
 the connection hold, up to about 2 MB, once in the time: at the default, about 3 KB/s. Since the server hands the
 answer on only as the client takes it, the next station is read when the last is nearly taken, not while it is, so a
 long stream to a client that is not much faster than the server takes longer than the slower of the two needs.
 
-The app's proxy passes a stream on no faster than its own client reads it, and lets a client that takes nothing go
+The app's proxy passes an answer on no faster than its own client reads it, and lets a client that takes nothing go
 after five minutes, so behind the app that ends first and this limit is for clients of the backend itself. Set it
 above those five minutes where the app is in front.
 
@@ -1719,18 +1722,21 @@ default, `0` for no limit. A request under `/api` past it is not started but ans
 kind `server-busy` and `Retry-After`, and a client retries it after that time. `/health`, `/ready` and the index page
 are not counted. A tool of the MCP endpoint makes its request to the API in process and is counted as one request there.
 
-A request keeps its place until the work of its handler is done, not until its answer is sent: a request that timed
-out is told to stop and ends at the station in hand (see [Timeout](#timeout)), so the limit bounds the threads of the
-server, which the timeout alone does not. So does a request whose client has left, however far it had come: the server
-hears the connection close (while the request waits for rows, while it reads and while it builds its answer), the work
-is told to stop and ends at its next check, and the place, and the rows of the [budget](#rows-in-flight), are given back
-when it has, and not before. A tool call that its MCP client cancels does the same. What a check does not reach is
-finished first: a download that was begun (up to the time and the size the library holds a file to), the parse of a file,
-the readings of one station, the pause before a retry (about a second), and the building of the answer once the last
-station is read (serialising, a chart, the statistics of what was read). A request that leaves while it is in one of
-those holds its place until it is out of it; that is the time of that step, not the time of the whole request. The default leaves the rest of the 40 threads of the pool to the routes
-that are not counted. Set it to what the host can take, and put a rate limit in front of the server; a cap is no
-protection against a client that sends requests faster than they are answered, it only keeps them from piling up.
+A request keeps its place until the work of its handler is done and its answer is sent (a body of up to 256 KiB is
+sent at once, a larger one and a stream at the pace of the client, see [A client that stops
+reading](#a-client-that-stops-reading)): a request that timed out is told to stop and ends at the station in hand (see
+[Timeout](#timeout)), so the limit bounds the threads of the server, which the timeout alone does not. So does a
+request whose client has left, however far it had come: the server hears the connection close (while the request waits
+for rows, while it reads and while it builds its answer), the work is told to stop and ends at its next check, and the
+place, and the rows of the [budget](#rows-in-flight), are given back when it has, and not before. A tool call that its
+MCP client cancels does the same. What a check does not reach is finished first: a download that was begun (up to the
+time and the size the library holds a file to), the parse of a file, the readings of one station, the pause before a
+retry (about a second), and the building of the answer once the last station is read (serialising, a chart, the
+statistics of what was read). A request that leaves while it is in one of those holds its place until it is out of it;
+that is the time of that step, not the time of the whole request. The default leaves the rest of the 40 threads of the
+pool to the routes that are not counted. Set it to what the host can take, and put a rate limit in front of the
+server; a cap is no protection against a client that sends requests faster than they are answered, it only keeps them
+from piling up.
 
 A request that waits for the rows budget (below) is not counted while it waits, so that small requests are served
 meanwhile, but no more of them wait than the cap lets work, and the pool keeps 8 threads for the others (12 wait at the default
@@ -1764,7 +1770,7 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   answered with the 503 problem of `server-busy` and `Retry-After` that the cap gives, with nothing downloaded. A
   request of more rows than the whole budget is served alone, when nothing else holds rows, not refused: the limit of
   its rows is `rows`. The wait ends when the client goes away or the request times out.
-- **The rows are the request's until its work is over**: an answer, an error, a timeout, a client that left (a stream
+- **The rows are the request's until its work is over** and a large answer has been taken: an answer, an error, a timeout, a client that left (a stream
   or any request) or a request that was cancelled give them back when the work of the request has stopped, and the
   budget never counts less than the answers being built hold: the work that goes on after a 504, a client that left or
   a cancelled call holds its rows until it has ended. That holds for a stream as well: where its response ends before
@@ -1805,7 +1811,8 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   stations around the point ([#4998](https://github.com/earthobservations/wetterdienst/issues/4998)); and a `shape=wide` row is counted as 0.4 rows for each of its parameters, from
   one measurement. A stream whose largest station has as many rows as the whole budget, returned or read, holds
   all of it until the client has read it (a few rows of the recent 1 minute data are enough), so a client that reads
-  slowly holds it, and every request over 10,000 rows is then a 503 after its wait. One that stops reading is cut after
+  slowly holds it, and every request over 10,000 rows is then a 503 after its wait. So does a slow reader of one body of
+  as many rows, of more than 256 KiB. One that stops reading is cut after
   the [stall timeout](#a-client-that-stops-reading); a host that serves long records as streams needs a larger budget.
 
 Size it to the memory the answers may have, at 1 KB a row: `restapi_max_rows_in_flight` is the rows, the cap

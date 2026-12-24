@@ -1381,8 +1381,8 @@ def version() -> VersionAnswer:
     these is a 400 problem of the kind `limit-exceeded`, the timeout a 504. `max_rows_in_flight` (the rows all the
     answers being built hold together) and `max_concurrent` (the requests worked on at once) are the server's, not a
     request's: past `max_rows_in_flight` a request waits, then is a 503 `server-busy`, and past `max_concurrent` it is
-    that 503 at once. A client of a streamed answer that takes nothing of it for `stall_timeout` seconds has its
-    connection cut. 0 means the instance sets none.
+    that 503 at once. A client that takes nothing of a streamed answer, or of one of more than 256 KiB, for
+    `stall_timeout` seconds has its connection cut. 0 means the instance sets none.
     """
     settings = Settings()
     return VersionAnswer(
