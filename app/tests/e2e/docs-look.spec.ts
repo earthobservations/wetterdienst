@@ -87,6 +87,85 @@ for (const [scheme, ground] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(1
   })
 }
 
+/**
+ * The contrast of the text and the icons of the page's callouts against what they lie on, the worst of each kind of callout,
+ * with the four kinds Nuxt UI has on every page of them: the others are made of the one the page has
+ */
+function calloutContrast(page: Page) {
+  return page.evaluate(() => {
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+    const paint = (layers: string[]) => {
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, 1, 1)
+      for (const layer of layers) {
+        context.fillStyle = layer
+        context.fillRect(0, 0, 1, 1)
+      }
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).map(c => c / 255).map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+    }
+    const layersOf = (element: Element) => {
+      const layers: string[] = []
+      for (let node: Element | null = element; node; node = node.parentElement)
+        layers.unshift(getComputedStyle(node).backgroundColor)
+      return layers
+    }
+    const ratio = (element: Element, lies = element) => {
+      const [high, low] = [paint([...layersOf(lies), getComputedStyle(element).color]), paint(layersOf(lies))].sort((x, y) => y - x)
+      return (high! + 0.05) / (low! + 0.05)
+    }
+    let text = 21
+    let icon = 21
+    let count = 0
+    for (const box of document.querySelectorAll('.docs-callout')) {
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent!.replace(/\u2060/g, '').trim())
+          continue
+        count++
+        text = Math.min(text, ratio(node.parentElement!))
+      }
+      for (const svg of box.querySelectorAll('[data-slot="icon"]'))
+        // the icon is painted by a mask over a background in its own colour: it lies on what is behind it
+        icon = Math.min(icon, ratio(svg, svg.parentElement!))
+    }
+    return { text, icon, count }
+  })
+}
+
+/** The classes of the callout component for each of its four colours, which a page's one kind is swapped for: the docs have no tip or caution */
+async function paintCalloutAs(page: Page, color: 'info' | 'success' | 'warning' | 'error') {
+  await page.evaluate((to) => {
+    for (const element of document.querySelectorAll('.docs-callout, .docs-callout [data-slot="icon"]')) {
+      element.setAttribute('class', element.getAttribute('class')!.replace(/-(info|success|warning|error)\b/g, `-${to}`))
+    }
+  }, color)
+}
+
+for (const mode of ['light', 'dark'] as const) {
+  test.describe(`a callout in ${mode} mode`, () => {
+    useColorMode(mode)
+
+    test('has 4.5:1 of its text and 3:1 of its icon, of every kind, on screen and on paper', async ({ page }) => {
+      for (const path of ['/docs/usage/python-api', '/docs/data/provider/dwd/phenology', '/docs/data/provider/nws/observation']) {
+        await page.goto(path)
+        await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${mode}\\b`))
+        for (const media of ['screen', 'print'] as const) {
+          await page.emulateMedia({ media, colorScheme: mode })
+          for (const color of ['info', 'success', 'warning', 'error'] as const) {
+            await paintCalloutAs(page, color)
+            // the callout fades from one colour to the other
+            await expect.poll(async () => (await calloutContrast(page)).text, { message: `${path} ${media} ${color}` }).toBeGreaterThanOrEqual(4.5)
+            const { icon, count } = await calloutContrast(page)
+            expect(count, path).toBeGreaterThan(0)
+            expect(icon, `${path} ${media} ${color}`).toBeGreaterThanOrEqual(3)
+          }
+        }
+      }
+    })
+  })
+}
+
 test.describe('a page printed from dark mode', () => {
   useColorMode('dark')
 
@@ -166,8 +245,52 @@ function brokenWords(page: Page) {
   })
 }
 
+/** The words of inline code cut inside a part, at a point where the browser had no sign to break at, in lines that hold the part */
+function cutParts(page: Page) {
+  return page.evaluate(() => {
+    const cut: string[] = []
+    for (const code of document.querySelectorAll('.docs-prose :not(pre) > code')) {
+      if (code.closest('table'))
+        continue
+      let block = code.parentElement!
+      while (getComputedStyle(block).display.startsWith('inline'))
+        block = block.parentElement!
+      const { paddingLeft, paddingRight } = getComputedStyle(block)
+      const own = getComputedStyle(code)
+      const line = block.clientWidth - [paddingLeft, paddingRight, own.paddingLeft, own.paddingRight].reduce((sum, side) => sum + Number.parseFloat(side), 0)
+      const range = document.createRange()
+      const at: [Node, number][] = []
+      const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (let i = 0; i < node.textContent!.length; i++) at.push([node, i])
+      }
+      for (const match of code.textContent!.matchAll(/[\w.]+[^\w\s.]?|[^\w\s.]/g)) {
+        const [first, last] = [at[match.index]!, at[match.index + match[0].length - 1]!]
+        range.setStart(first[0], first[1])
+        range.setEnd(last[0], last[1] + 1)
+        const rects = [...range.getClientRects()].filter(rect => rect.width > 0)
+        const width = rects.reduce((sum, rect) => sum + rect.width, 0)
+        // a part and the sign after it, shorter than the line, on two lines
+        if (width < line && new Set(rects.map(rect => Math.round(rect.top))).size > 1)
+          cut.push(match[0])
+      }
+    }
+    return cut
+  })
+}
+
+for (const width of [320, 360, 390, 430]) {
+  test(`cuts a long word of inline code at its signs, not inside a part, at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    for (const path of ['/docs/usage/concepts', '/docs/usage/interpolation', '/docs/usage/station_history']) {
+      await page.goto(path)
+      expect(await cutParts(page), path).toEqual([])
+    }
+  })
+}
+
 // 20 px is a browser set to larger text
-for (const [width, size] of [[1440, 16], [390, 16], [320, 16], [390, 20]] as const) {
+for (const [width, size] of [[1440, 16], [430, 16], [390, 16], [360, 16], [320, 16], [390, 20]] as const) {
   test(`breaks a word of inline code only where the line cannot hold it, at ${width} px and ${size} px text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     for (const path of ['/docs/usage/restapi', '/docs/usage/warnings', '/docs/usage/quickstart']) {

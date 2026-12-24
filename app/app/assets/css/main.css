@@ -1462,6 +1462,9 @@ html[data-docs]:not(.dark) {
 }
 .docs-prose {
   line-height: 1.65;
+  /* the width of the text, which says where a long word of code may break (`codeWordCss`); a part of the page that is
+     narrower than the text says its own (below) */
+  container: docs-prose / inline-size;
 }
 .docs-prose :where(p, ul, ol) {
   margin-block: 0.875rem 0;
@@ -1524,7 +1527,7 @@ html[data-docs]:not(.dark) {
 }
 /* a word of code is not broken after a hyphen or another sign (`app/utils/docs-code-words.ts`): a short one does not wrap, a longer one
    has a word joiner after each sign, as generated content, so it is not copied, and still wraps where the line cannot hold it. Not in a
-   table cell, where it breaks at its signs */
+   table cell, nor on a line too narrow for the word (the rules of `codeWordCss`), where it breaks at its signs */
 /* (not where the screen is narrow for the reader's text size, a `rem` query being of the browser's own: the word would leave the page) */
 @media (min-width: 18rem) {
   .docs-nowrap {
@@ -1605,7 +1608,21 @@ html[data-docs]:not(.dark) {
   font-size: 0.875em;
 }
 
-/* a link in a note or a warning is the page's text, underlined: the callout's own colour leaves 3.3:1 (GH-5038) */
+/* the text of a callout (a note, a tip, a warning, a caution) is the page's: in the light theme the callout's own colour leaves
+   2.7:1 of a warning and 2.9:1 of a tip on their tints. The kind is said by the tint, the edge and the icon (GH-5038) */
+.docs-prose .docs-callout {
+  color: var(--ui-text-highlighted);
+}
+/* the tip's green icon is 2:1 on its tint, under the 3:1 of a graphic (WCAG 1.4.11): a darker one in the light theme and on paper */
+html:not(.dark) .docs-prose .docs-callout > [data-slot="icon"].text-success {
+  color: var(--ui-color-success-700);
+}
+@media print {
+  .docs-prose .docs-callout > [data-slot="icon"].text-success {
+    color: var(--ui-color-success-700);
+  }
+}
+/* a link in a callout is its text, underlined */
 .docs-prose .docs-callout a {
   color: var(--ui-text-highlighted);
   text-decoration: underline;
@@ -1803,12 +1820,6 @@ html[data-docs] {
 @media (prefers-reduced-motion: reduce) {
   .docs-toc {
     transition: none;
-  }
-}
-/* a long word of code breaks at its signs on a narrow phone, not inside a part of it */
-@media (width < 22.5rem) {
-  .docs-prose .docs-join-long::after {
-    content: none;
   }
 }
 /* the dark theme's colours of code are for the screen: a page is printed light (GH-3558) */
@@ -2194,6 +2205,7 @@ html[data-docs-tab="mcp"] .docs-tabs-block:has(> [data-tab="mcp"]) > .docs-tabba
     max-width: min(var(--measure), 100% - var(--docs-example) - var(--docs-example-gap));
   }
   .docs-has-example .docs-example {
+    container: docs-prose / inline-size;
     float: inline-end;
     position: sticky;
     top: calc(var(--ui-header-height) + 1rem);
@@ -2339,6 +2351,7 @@ html[data-docs] body:has(.docs-home) {
   }
   .docs-home .docs-prose > .docs-intro {
     grid-column: 1;
+    container: docs-prose / inline-size;
   }
   .docs-home .docs-prose > .docs-demo {
     grid-column: 2;

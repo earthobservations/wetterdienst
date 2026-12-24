@@ -23,6 +23,12 @@ Types of changes:
   for "interpolate" or "statistics" now leads to these pages (GH-5030)
 ### Fixed
 
+- `[Docs]` The text of a warning, tip or caution callout is now readable in the light theme (it was
+  2.7 to 4.1:1 on its tint): callouts are written in the page's own text colour, and the tint, the
+  edge and the icon say their kind (GH-5038)
+- `[Docs]` A long name in inline code that does not fit its line, such as
+  `daily/climate_summary/temperature_air_mean_2m` on a phone, breaks after `/`, `_` or `=` instead
+  of inside a part of it (GH-5054)
 - `[Query]` A read of the catalogue that never answers (the providers, a network's datasets or
   station list) is given up after 90 seconds, and the next Run or Retry asks again, where it held
   the page until a reload. The other pages give up the list of providers, which they share, the same
