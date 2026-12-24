@@ -149,9 +149,9 @@ seconds to answer.
 
 The default of 256 MiB is 1.6 times the largest file an ordinary request downloads. Raise it with
 `WD_MAX_DOWNLOAD_BYTES` (or `Settings(max_download_bytes=...)`) if a provider's file is refused; the message names the
-size it was held to. Four kinds of files are larger and keep a ceiling of their own, which the setting can raise but not
-lower: the hourly record of one NOAA GHCN station (3 GiB), a month of DWD RADOLAN grids (2 GiB), the readings of one
-`ea/hydrology` measure (1 GiB) and a page of `rmi/observation` (320 MiB). The setting is kept for the cache directory
+size it was held to. Three kinds of files are larger and keep a ceiling of their own, which the setting can raise but not
+lower: the hourly record of one NOAA GHCN station (3 GiB), a month of DWD RADOLAN grids (2 GiB) and the readings of
+one `ea/hydrology` measure (1 GiB). The setting is kept for the cache directory
 (see `wetterdienst.util.limits`), and the page of a directory, the answer of a post and the KML runs of `dwd/mosmix` and
 `dwd/dmo` are held to the default whatever it says.
 

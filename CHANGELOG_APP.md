@@ -21,6 +21,10 @@ Types of changes:
 - `[Docs]` pages of their own for `/api/v1/interpolate`, `summarize` and `statistics`, and "Choose
   the rows"; the old sections of the REST API page are short summaries that link to them. A search
   for "interpolate" or "statistics" now leads to these pages (GH-5030)
+- `[Docs]` pages of their own for `/api/v1/providers`, `coverage`, `glossary`, `issues`, `alerts`,
+  `storm-cells`, `kostra`, the two radar routes and the server's routes (`version`, `settings`,
+  `auth`, `/health`, `/ready`); the old sections of the REST API page are short summaries that link
+  to them (GH-5030)
 ### Fixed
 
 - `[Docs]` A page's description (in search results, `llms.txt` and the search of the header) keeps
