@@ -633,7 +633,7 @@ def test_the_work_of_a_stream_whose_client_has_gone_ends_at_the_station_in_hand(
             # the walk is held at the third station, and is let go when the server has told it to stop, as the server
             # does where it hears the client leave: not before, or the test would let it read on by itself
             await _until(
-                lambda: (c := slow.cancellations.get("00002")) is not None and c.is_set(), "the work told to stop", 5
+                lambda: (c := slow.cancellations.get("00002")) is not None and c.is_set(), "the work told to stop"
             )
             assert slow.cancellations["00002"].reason == "client-left"
             slow.release()

@@ -458,14 +458,12 @@ def test_a_tool_that_the_assistant_gave_up_on_holds_its_place_and_rows_until_its
 
     async def call() -> tuple[int, int, int, int]:
         async with Client(build_mcp_server(restapi.app)) as client:
-            with pytest.raises(Exception, match=r"(?i)timed out|timeout"):
-                await client.call_tool(
-                    "values",
-                    _params(STATIONS[:6], timestamp="2000-01-01/2000-12-31"),
-                    # long enough for the walk to be at the second station on a slow runner, where it is held
-                    timeout=4,
-                    raise_on_error=False,
-                )
+            # given up once the walk is at the second station, where it is held, however long it took to get there
+            params = _params(STATIONS[:6], timestamp="2000-01-01/2000-12-31")
+            given_up = asyncio.ensure_future(client.call_tool("values", params, raise_on_error=False))
+            await _until(slow.arrived("00001").is_set, "the walk at the second station")
+            given_up.cancel()
+            await asyncio.gather(given_up, return_exceptions=True)
             walk = slow.cancellations.get("00001")
             assert walk is not None
             await _until(walk.is_set, "the work told to stop", 10)
