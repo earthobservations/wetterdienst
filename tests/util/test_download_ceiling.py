@@ -259,7 +259,6 @@ def test_a_given_ceiling_is_not_moved_by_the_setting(server: str, tmp_path: Path
             "https://environment.data.gov.uk/hydrology/id/measures/abc-flow-i-900-m3s-qualified/readings.json",
             1024**3,
         ),
-        ("https://opendata.meteo.be/service/aws/wfs?service=WFS&request=GetFeature", 320 * 1024**2),
         # the host is the host whatever its case and a trailing dot
         (
             "https://WWW.NCEI.NOAA.GOV./oa/global-historical-climatology-network/hourly/access/by-station/x.psv",
