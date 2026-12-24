@@ -448,7 +448,7 @@ class HungaroMetObservationValues(TimeseriesValues):
             columns = _judged_differently(rows, dataset, window, years)
             if not columns:
                 break
-            # read again for these alone, the others are settled; what was read of them is let go of first
+            # read again for these alone, the others are settled
             rows = rows.filter(~pl.col("parameter").is_in(columns))
             frames, archives = self._parse(archives, dataset, columns, cut)
             rows = pl.concat([rows, *frames])
