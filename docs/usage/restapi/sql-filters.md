@@ -8,7 +8,7 @@ ran a caller's text in DuckDB on the server.
 
 | Instead of | Use |
 | --- | --- |
-| choosing stations | `stations`, `name`, `wmo_id`, `wigos_id`, `icao_id`, a point with `rank` or `distance`, or a box |
+| choosing stations | `stations`, `name`, `region`, `wmo_id`, `wigos_id`, `icao_id`, a point with `rank` or `distance`, or a box |
 | choosing rows of `values` | [`filter`, `sort`, `first` and `by`](choose-the-rows.md) |
 | anything else | filter the answer yourself: `json`, `csv` or `ndjson` of `values`, `json` or `csv` of `interpolate` and `summarize` |
 
@@ -28,7 +28,8 @@ MCP tools do the same.
 ## Where SQL is still there
 
 The command line (`--sql`, `--sql-values`) and the library (`filter_by_sql`, `filtered_by_sql`) keep their SQL filters:
-there the caller is the host's own user, who could run the SQL in their own DuckDB. See [Python API](../python-api.md#sql).
+there the caller is the host's own user, who could run the SQL in their own DuckDB. See [Python
+API](../python-api.md#sql).
 
 > [!WARNING]
 > The condition runs on a DuckDB connection that cannot reach files or the network, with a memory limit. That is defence

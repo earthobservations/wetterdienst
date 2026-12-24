@@ -12,7 +12,8 @@ Every error of `/api/v1` and `/api` is a JSON problem ([RFC 9457](https://www.rf
   "status": 400,
   "detail": "coverage describes one network, so both provider and network are required. To list the providers and their networks, use /api/providers.",
   "instance": "urn:wetterdienst:request:4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
-  "request_id": "4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11"
+  "request_id": "4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
+  "code": "network-required"
 }
 ```
 
@@ -31,9 +32,9 @@ Every error of `/api/v1` and `/api` is a JSON problem ([RFC 9457](https://www.rf
 
 | Status | When | Retry? |
 | --- | --- | --- |
-| 400 | understood, but cannot be served as phrased (a window that ends before it starts, an unknown parameter, a point out of range, a `Host` the server does not answer to) | no, change the request |
+| 400 | understood, but cannot be served as phrased (a window that ends before it starts, a weather parameter, dataset or resolution the network does not have, a point out of range, a `Host` the server does not answer to) | no, change the request |
 | 403 | a [chart](charts.md) on a server that draws none | no |
-| 404 | a provider, network, dataset, station, forecast run or path that does not exist | no |
+| 404 | a provider, network, station, forecast run or path that does not exist, or a resolution or dataset asked of `coverage` | no |
 | 405 | method not allowed for the path | no |
 | 422 | malformed: an unknown or invalid parameter, not exactly one selection, a map of stations without positions | no, change the request |
 | 500 | the server's own defect; the body names the exception's type only | report it |
@@ -92,7 +93,7 @@ A 422 also has `errors`, one entry for each invalid parameter; `loc` names it.
 | `urn:wetterdienst:problem:charts-disabled` | 403 | [charts](charts.md) are off on this server |
 | `urn:wetterdienst:problem:host-not-allowed` | 400 | the `Host` is not one the server answers to |
 | `urn:wetterdienst:problem:origin-not-allowed` | 400 | the `Origin` of an MCP request is not allowed |
-| `urn:wetterdienst:problem:not-found` | 404 | a station, forecast run, resolution, dataset or path |
+| `urn:wetterdienst:problem:not-found` | 404 | a station, forecast run or path, or a resolution or dataset of `coverage` |
 | `urn:wetterdienst:problem:unknown-network` | 404 | the provider and network are not served |
 | `urn:wetterdienst:problem:method-not-allowed` | 405 | method not allowed |
 | `urn:wetterdienst:problem:not-implemented` | 501 | the server does not do it, such as a network's station history |
@@ -111,7 +112,8 @@ A 422 also has `errors`, one entry for each invalid parameter; `loc` names it.
 
 ## The `code` of a problem
 
-`type` is coarse on purpose: an unknown parameter and a reversed window are both `request-refused`. `code` is finer.
+`type` is coarse on purpose: an unknown weather parameter and a reversed window are both `request-refused`. `code` is
+finer.
 
 ```json
 {

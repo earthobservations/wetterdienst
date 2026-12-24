@@ -37,7 +37,8 @@ The [threat model](https://github.com/earthobservations/wetterdienst/blob/main/.
 | `WD_RESTAPI_ALLOWED_HOSTS` | none | [host names](#allowed-hosts) |
 | `WD_RESTAPI_PLOTTING` | false | [charts](#charts) |
 
-`0` switches a limit off. [Settings](../settings.md) has each, [Sizing the backend](../../web-app/run-your-own.md#sizing-the-backend)
+`0` switches a limit off. [Settings](../settings.md) has each, [Sizing the
+backend](../../web-app/run-your-own.md#sizing-the-backend)
 what they cost in memory, and [Getting more than the limit](../large-requests.md#run-your-own-server) how to raise them.
 `GET /api/version` reports what the server holds requests to.
 
@@ -70,7 +71,8 @@ WD_RESTAPI_ALLOWED_HOSTS=weather.example.org,*.internal.example.org wetterdienst
 - A request to the MCP endpoint (`/mcp/v1`, `/mcp`) with an `Origin` that names an unlisted host is a 400
   `origin-not-allowed`. One without `Origin`, as an agent's client makes it, is not checked. The `Origin` is compared by
   host like `Host`.
-- The check is made after the router took the request for the endpoint, so it holds for every way of writing the path that
+- The check is made after the router took the request for the endpoint, so it holds for every way of writing the path
+  that
   reaches it (a path under a `--root-path`, percent-encoded letters and slashes, `/mcp%0A` on an older Starlette) and no
   other.
 - Names are compared without regard to case, without a scheme or path. `/health` and `/ready` are not checked.
@@ -96,7 +98,8 @@ A chart is drawn by vl-convert in the server's process, one at a time, and takes
       100,000 points;
     - it waited at most 0.1 s with one chart of 100,000 points rendering, 0.5 s with four and 1.2 s with sixteen.
 - Charts render one after another in that one worker, so a chart waits for those before it: about 0.3 s for a month of
-  values, 1.5 s for the station map, 11 s and 1.3 GB for a chart of 100,000 points (a normal image takes 0.1 to 1 second).
+  values, 1.5 s for the station map, 11 s and 1.3 GB for a chart of 100,000 points (a normal image takes 0.1 to 1
+  second).
   Sixteen of the last took more than the 60 seconds, which answered 11 of them 504.
 - A station map made some requests wait up to 0.6 s (four at once) and 3 s (sixteen), not traced to a cause.
 
@@ -110,15 +113,19 @@ with `Retry-After`.
 <details>
 <summary>What holds a place</summary>
 
-- A request keeps its place until the work is done and the answer is sent (a body up to 256 KiB at once, a larger one and
-  a stream at the pace of the client). One that timed out or whose client left, or an MCP call that was cancelled, is told
-  to stop and ends at its next check, then gives back its place and rows. So the cap bounds the threads, which the timeout
+- A request keeps its place until the work is done and the answer is sent (a body up to 256 KiB at once, a larger one
+  and
+  a stream at the pace of the client). One that timed out or whose client left, or an MCP call that was cancelled, is
+  told
+  to stop and ends at its next check, then gives back its place and rows. So the cap bounds the threads, which the
+  timeout
   alone does not.
 - What a check does not reach is finished first: a download begun, the parse of a file, the readings of a station, the
   pause before a retry (about a second), and the building of the answer once the last station is read.
 - The default leaves the rest of the 40 threads of the pool to uncounted routes. Put a rate limit in front: a cap is no
   protection against a client that sends requests faster than they are answered.
-- A request that waits for the row budget is not counted while it waits, but no more wait than the cap lets work, and the
+- A request that waits for the row budget is not counted while it waits, but no more wait than the cap lets work, and
+  the
   pool keeps 8 threads for the others (12 wait at the default cap, none from 32 up): one more is a 503 at once. When the
   rows come free those that waited work beside the others, so for a moment 32 at the default.
 
@@ -150,7 +157,8 @@ together, as an answer is built in memory at about 1 KB a row (a quarter for `cs
   alone; its limit is `rows`. The wait ends when the client goes away or the request times out.
 - The rows are the request's until its work is over and a large answer has been taken. Work that goes on after a 504, a
   client that left or a cancelled call holds its rows until it has ended.
-- A request that waits holds a thread, so as many wait as are worked on, and no more than leave 8 of the 40 threads free:
+- A request that waits holds a thread, so as many wait as are worked on, and no more than leave 8 of the 40 threads
+  free:
   12 at the default, none from a cap of 32 up. `/health`, `/ready` and every route outside `/api` never wait.
 
 </details>
@@ -162,22 +170,26 @@ together, as an answer is built in memory at about 1 KB a row (a quarter for `cs
   years the window needs are kept, but the text of the whole file is held while it is parsed, so the file counts whole.
 - Measured 2026-12-23: about 25 MB for a week of daily data of 1990 and 100 MB for one of hourly data, against 55 and
   309 MB when every row was kept.
-- The request reserves the larger of the rows it returns and what its files hold: a cell (a reading of a parameter of the
+- The request reserves the larger of the rows it returns and what its files hold: a cell (a reading of a parameter of
+  the
   dataset, flags included) counts 0.12 of a row (77 to 100 bytes, measured for `daily/kl`, `10_minutes/temperature_air`
   and `hourly/temperature_air`; of the 1 and 5 minute precipitation the quality level is no cell). The 10,000 threshold
   is on that larger number.
 - The files are those of the station from where the periods read begin:
     - `recent`: the last two years (six for annual data, from 2023 for the 1 and 5 minute data);
     - the whole record for `historical`, solar and hourly urban data;
-    - for data cut by month (1 and 5 minute) or decade (10 minute), the `historical` archives that overlap the window,
+    - for data cut by month (1 and 5 minute) or decade (10 minute, but for the urban data, which is one archive), the
+      `historical` archives that overlap the window,
       and the `recent` one where both are read.
 - Monthly `historical` archives of the 1 or 5 minute data count 175,000 rows more, for the index of all of them (100 to
   145 MB, measured).
 - A current week of one parameter of the 5 minute data is about 200,000 rows (two at once under the default budget), the
-  whole dataset about 320,000, the 1 minute data 1,000,000 or more (served alone). A week of 10 minute data of 2005 counts
+  whole dataset about 320,000, the 1 minute data 1,000,000 or more (served alone). A week of 10 minute data of 2005
+  counts
   as its decade (about 0.26 GB): twenty at once took 5.2 GB over idle before the budget and 0.3 GB with it, 13 served.
 - `rows` stays on the rows returned: no request is refused for what it reads. A `rank` request is counted from its first
-  `rank` stations though it may read farther ones ([#5002](https://github.com/earthobservations/wetterdienst/issues/5002)).
+  `rank` stations though it may read farther ones
+  ([#5002](https://github.com/earthobservations/wetterdienst/issues/5002)).
   Other providers are counted only by what they return
   ([#4997](https://github.com/earthobservations/wetterdienst/issues/4997)).
 
@@ -189,7 +201,8 @@ together, as an answer is built in memory at about 1 KB a row (a quarter for `cs
 - A request is reserved after the refusals of its limits, but not after those of a `filter` or `sort` name it does not
   have, which come as the values are read.
 - `interpolate` and `summarize` reserve the rows of their window, not the readings of the stations around the point
-  ([#4998](https://github.com/earthobservations/wetterdienst/issues/4998)). A `shape=wide` row counts 0.4 rows for each of
+  ([#4998](https://github.com/earthobservations/wetterdienst/issues/4998)). A `shape=wide` row counts 0.4 rows for
+  each of
   its parameters, from one measurement.
 - A stream whose largest station has as many rows as the budget holds all of it until the client has read it, so a slow
   client turns every request over 10,000 rows into a 503 after its wait; so does a slow reader of one body of as many

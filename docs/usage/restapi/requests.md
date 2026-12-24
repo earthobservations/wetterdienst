@@ -19,7 +19,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/stations" \
 | Rule | What it means |
 | --- | --- |
 | Same names | query parameters and MCP arguments use `_` (`name_threshold`), command options `-` (`--name-threshold`) |
-| Lists are plural | `parameters`, `periods`, `stations`, `sections`, and `resolutions` and `datasets` of `coverage` |
+| Lists are plural (`wmo_id`, `wigos_id`, `icao_id` and `region` aside) | `parameters`, `periods`, `stations`, `sections`, and `resolutions` and `datasets` of `coverage` |
 | Lists are comma-separated | `stations=01048,04411` and `--stations=01048,04411` |
 | Booleans | `true`, `1`, `yes`, `on`, `t`, `y` or an opposite, in any case; nothing else |
 | One value is singular | `station` of `interpolate`, `summarize` and `issues`; `parameter` of `glossary` |
@@ -28,7 +28,8 @@ curl -G "https://wetterdienst.eobs.org/api/v1/stations" \
 <details>
 <summary>The finer points of the spelling</summary>
 
-- The mapping of names is only `_` to `-`. A test holds every parameter of every request to it: a parameter has an option
+- The mapping of names is only `_` to `-`. A test holds every parameter of every request to it: a parameter has an
+  option
   and an argument of its name and type, or is written down with the reason it has none (`--target` writes to a file,
   which REST does not).
 - The underscored spellings of the command line, `--convert_units` and the like, are refused with an error that names
@@ -165,4 +166,5 @@ list to the stations whose record overlaps it.
 - An empty result (a window without readings, a name nothing is called) is a 200 with an empty `values` or `stations`;
   on the command line exit 0 and the sentence on stderr. A 4xx or a non-zero exit means the request failed.
 - Every timestamp in a JSON or GeoJSON body is ISO 8601 in UTC, to the microsecond, with its offset, for instance
-  `2026-09-01T00:00:00.000000+00:00`. The command line and the MCP tools write it alike.
+  `2026-09-01T00:00:00.000000+00:00`. The command line writes it alike, and so do the MCP
+  tools in JSON (their compact text shortens it).

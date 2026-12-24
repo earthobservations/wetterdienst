@@ -10,7 +10,7 @@ An answer can be partial and still be no failure. `metadata.warnings` says what 
 ```
 
 - **Branch on `code`**; it stays. The `message` may be improved. New codes are added, so read the ones you know.
-- Some warnings also have `parameter` and `stations` (the first ten).
+- Some warnings also have `parameter` and `stations` (the first few; for most codes ten).
 - [Warning codes](../warnings.md) says what each code means and what to do, and how a warning reaches each surface.
 - A CSV or a chart has no block: the codes are in the header `X-Wetterdienst-Warnings`.
 - An error has no `warnings`: it is a [problem](errors.md).
@@ -78,7 +78,8 @@ An answer can be partial and still be no failure. `metadata.warnings` says what 
 
 - The cases are: a refused download, a file withdrawn since the listing, an error page answered with HTTP 200 (a
   maintenance page, an exception report), an empty body, a file that would not parse, a directory found empty.
-- It carries `stations`, and its message names the datasets read at them: a provider says which station, not which of its
+- It carries `stations`, and its message names the datasets read at them: a provider says which station, not which of
+  its
   files. A file that serves every station of the request is every station's.
 - A station is named whether its frame came back empty or `skip_empty` dropped it: it is missing for the failure, so it
   may carry `station-skipped` as well. The one exception is a rank walk that passed a station over and went on to fill
@@ -122,7 +123,8 @@ and 412 for no data, an AEMET `estado` of 404, Pegelonline's 404 "Timeseries doe
 
 ## A directory that is missing
 
-`dwd/observation`, `dwd/derived` and `hungaromet/observation` look stations up in directories of the provider's server. A
+`dwd/observation`, `dwd/derived` and `hungaromet/observation` look stations up in directories of the provider's
+server. A
 missing or empty one is skipped, and the answer is a 200 with `file-skipped`.
 
 <details>
@@ -131,8 +133,10 @@ missing or empty one is skipped, and the answer is a 200 with `file-skipped`.
 - A directory is missing on a 404 and empty where its index page lists no link; a `dwd/observation` directory that lists
   files and no description of its stations (for the extreme wind, none of its FX3 or FX6) is treated alike, and its
   listing is not cached, as DWD uploads the description after the files.
-- The warning has no `stations`. It names the directory, the dataset and the periods skipped (`the historical stations of
-  daily/climate_summary were not looked up`): a station that only that release lists is not in the answer, and its values
+- The warning has no `stations`. It names the directory, the dataset and the periods skipped (`the historical stations
+  of
+  daily/climate_summary were not looked up`): a station that only that release lists is not in the answer, and its
+  values
   or history are not read. A dataset whose one directory is empty (the solar datasets list one for every period) answers
   no station.
 - A station found in another period whose `historical` file list is empty is named by `file-skipped` (`values`), or by a
@@ -178,7 +182,8 @@ expected to find empty stations and is not told.
   has rows, `parameter-without-rows` names them; where none was read, `no-station-read` does.
 - It is not told for an unknown id (`unknown-station`), a station of `file-skipped`, one `skip_empty` dropped, one whose
   dates were left out for another series (`other-window-left-out`), or for `interpolate` and `summarize`.
-- It is raised once the walk has read every station, so a stream the client stops, a walk that fails and a rank that ends
+- It is raised once the walk has read every station, so a stream the client stops, a walk that fails and a rank that
+  ends
   early name none. A streamed answer carries it in the `end` line, a streamed CSV not at all.
 - [Which stations are read](limits.md#which-stations-are-read) explains the window.
 
@@ -193,7 +198,8 @@ again in a loop.
 <summary>What counts, and why a monthly value can be empty</summary>
 
 - It carries `parameter` (`resolution/dataset/parameter`, or `resolution/dataset`) and the stations it was asked at. A
-  parameter asked for by name is told when no station has a row of it; a dataset asked for whole only when no station has
+  parameter asked for by name is told when no station has a row of it; a dataset asked for whole only when no station
+  has
   a row of any of its parameters. A parameter that some stations have is not told for the others.
 - A station that begins after the window is not read; one skipped by `skip_empty` had rows; readings all null and left
   out by `drop_nulls` are no rows. A dataset that needs a window is refused without one.
@@ -219,7 +225,8 @@ again in a loop.
 <summary>The causes it names</summary>
 
 - The stations around a point are candidates, nearest first, so the walk's own warnings (`file-skipped`,
-  `other-window-left-out`, `window-not-closed`) are not told for each. The message says `at N of the M stations it read`,
+  `other-window-left-out`, `window-not-closed`) are not told for each. The message says `at N of the M stations it
+  read`,
   then each cause with its stations (`stations` has the first ten):
     - a file the provider could not use (the cases of `file-skipped`, with its advice);
     - dates of another series or of half a window (`other-window-left-out`, counted in dates for each parameter);
@@ -246,7 +253,8 @@ message gives the total, the first five stations with their counts, and how many
   Names are cleaned of control characters and cut at 60 characters.
 - The text is the same in every answer with a `warnings` block and on the command line's stderr. A CSV of REST or MCP
   carries the code only.
-- A count is of what was read, so a station it names may have no row in the answer. In a stream the `metadata` line holds
+- A count is of what was read, so a station it names may have no row in the answer. In a stream the `metadata` line
+  holds
   the count so far, which the `end` line replaces.
 
 </details>

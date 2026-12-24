@@ -2,7 +2,8 @@
 
 What a JSON answer says about itself: where the data is from, what was asked, and what is missing.
 
-The JSON and GeoJSON of `stations`, `values`, `interpolate`, `summarize` and `history` carry a `metadata` block next to
+The JSON of `stations`, `values`, `interpolate`, `summarize` and `history`, and the GeoJSON of the first four, carry a
+`metadata` block next to
 the data, always. So do `issues`, `alerts`, `providers`, `station-ids` and the other data answers, with smaller blocks
 where noted below.
 
@@ -128,13 +129,15 @@ The answer, shortened:
 <details>
 <summary>The processing note</summary>
 
-- It is the same for every provider and licence: "Processed by wetterdienst: the provider's data was reshaped into a
+- It is the same for every provider and licence (`statistics`, `storm-cells`, `kostra`, the radar and `station-ids` add
+  sentences of their own): "Processed by wetterdienst: the provider's data was reshaped into a
   uniform table, and its units converted where they differ." Licences such as CC BY ask that changes be indicated.
 - `interpolate` and `summarize` add "The values were selected or calculated from the provider's readings.".
 - It is on every answer that holds provider data (`issues` and `alerts` too, not `providers` or `coverage`), whatever
   `with_metadata` says. It states what was done: it does not replace the credit line, and it is not legal advice about
   what your licence asks of you.
-- Where it does not go is on [licences and credit lines](../../data/provider/licenses.md#what-wetterdienst-does-to-the-data).
+- Where it does not go is on [licences and credit
+  lines](../../data/provider/licenses.md#what-wetterdienst-does-to-the-data).
 
 </details>
 
@@ -144,7 +147,8 @@ The answer, shortened:
 - `request`: `daily/kl` is the list of parameters it means, `periods` the periods read, `start` and `end` the window
   applied in UTC (`null` without one).
 - `request.stations`: `filter`, `count` and `ids`.
-    - `filter` is `all`, `by_station_id`, `by_name`, `by_rank`, `by_distance`, `by_bbox` or `by_sql`.
+    - `filter` is `all`, `by_station_id`, `by_name`, `by_rank`, `by_distance`, `by_bbox`, `by_region`, `by_wmo_id`,
+      `by_wigos_id` or `by_icao_id`.
     - `ids` is given for up to 100 stations, else `null`; read the `station_id` column of the body instead.
 - `interpolate` and `summarize` add two members:
     - `request.elevation`: the elevation in metres of the point the values were made for. It is the one given, or that
@@ -158,8 +162,9 @@ The answer, shortened:
   the request. `stations` is fewer where a `rank` kept the nearest (or best), or a tool's 40,000 characters cut the list
   (`answer-truncated`). It is in the `end` line of `format=ndjson` too.
 - `crs`: WGS 84, longitude before latitude in a GeoJSON position, elevation in metres above mean sea level.
-- Where the answer is not about stations (`alerts`, `issues`), `request.stations` is `null`, `counts.stations` is `0`
-  and `counts.rows` counts what is listed.
+- Where the answer is not about stations (`alerts`, `storm-cells`, `kostra`, `radar/frames`), `request.stations` is
+  `null`, `counts.stations` is `0` and `counts.rows` counts what is listed.
+- `issues` names its one station, and `counts.rows` counts the runs.
 - `providers` has a smaller block: `api_version`, `schema_version`, `retrieved_at`, `producer`, `warnings` and the
   counts of providers, networks and different parameters. The terms are those of each provider it lists.
 - `station-ids` has a `providers` list in place of the one `provider`, as its answer holds several.
@@ -178,8 +183,10 @@ fetched (`retrieved_at`), and never `retrieved_at` in its place.
 | a forecast (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`) | the model run, not the file; `retrieved_at` less it is the age of the run |
 | `dwd/pollen`, `dwd/uvi` | when DWD last wrote the one file it serves |
 | `dwd/alerts` | the newest `sent` of all warnings of the snapshot |
+| `storm-cells`, `kostra`, the radar | the date of DWD's file |
 
-It is `null` where the source states no date, for a list of stations, and for a streamed `ndjson` or `csv` of `values`.
+It is `null` where the source states no date, for a list of stations, and for a `ndjson` or `csv` of `values` that is
+read station by station (no `sort` or `first`).
 
 <details>
 <summary>Which networks state none, caches and copies</summary>
@@ -188,7 +195,8 @@ It is `null` where the source states no date, for a list of stations, and for a 
   that the readings are new. A `Last-Modified` that is not earlier than its own `Date` (a server that sends the time of
   the request) or is not a date gives none, and the request's date is never taken for it.
 - A file counts only where rows of it are in the answer, see the next fold.
-- Networks whose source states none and whose responses carry no `Last-Modified` of a file give `null` (FMI and SMHI send
+- Networks whose source states none and whose responses carry no `Last-Modified` of a file give `null` (FMI and SMHI
+  send
   the time of the request), as do those that need credentials and are not examined (AEMET, KNMI, MET Norway,
   Met Office). A snapshot without a warning has none either.
 - A streamed answer writes its head before the stations are read, so it says `null` and leaves the header out; a JSON
@@ -258,7 +266,8 @@ It is `null` where the source states no date, for a list of stations, and for a 
     - `meaning` and, for a closed set, `codes`: DMI's `validity:true`/`false`, IMGW's `8`, `9`, `Z`, `11`, CHMI's `0`
       to `5`, the MADIS flags of the NWS, Hub'Eau's and Frost's codes, DWD's QN levels (`codes` `null` where DWD
       describes none).
-- Where the source tells the codes itself (GHCN) the `meaning` names whose they are and `codes` is `null`. A network with
+- Where the source tells the codes itself (GHCN) the `meaning` names whose they are and `codes` is `null`. A network
+  with
   no flag of the source has `source_flag_note`, which says that this library carries none (`null` where it does).
 - The `settings` block is named as the query parameters are. [Ask about the server](server.md#settings) shows the
   settings without a request.
@@ -274,10 +283,12 @@ It is `null` where the source states no date, for a list of stations, and for a 
 <details>
 <summary>Which stations are listed</summary>
 
-- In `values` the `stations` block lists the stations that have rows, one entry for each resolution and dataset with rows
+- In `values` the `stations` block lists the stations that have rows, one entry for each resolution and dataset with
+  rows
   (a row of nulls is a row, so a station read with `drop_nulls=false` is listed). Those are the stations of
   `metadata.request.stations.ids`, `counts.stations` and the GeoJSON.
-- Where the wide shape merged several datasets of a resolution into one row, the block has an entry for each dataset, and
+- Where the wide shape merged several datasets of a resolution into one row, the block has an entry for each dataset,
+  and
   the GeoJSON one feature for the station.
 - A station of the request with no rows is not in the block, and the block is empty where there are no rows. A warning
   says why, see [Partial answers](partial-answers.md#stations-without-rows).
@@ -308,7 +319,8 @@ It is `null` where the source states no date, for a list of stations, and for a 
 
 ## The same in headers
 
-A format with no body for the block carries it in headers, and so does every JSON answer.
+A format with no body for the block carries it in headers, and so does every JSON answer of a data route (`providers`,
+`coverage` and `glossary` send fewer).
 
 | Header | Value |
 | --- | --- |
@@ -321,7 +333,8 @@ A format with no body for the block carries it in headers, and so does every JSO
 | `X-Wetterdienst-Attribution` | the credit line; left out without one |
 | `X-Wetterdienst-Processing` | `processing_note` |
 | `X-Wetterdienst-Stations`, `X-Wetterdienst-Rows` | the `counts` |
-| `X-Wetterdienst-Stations-Matched` | `counts.stations_matched`, on a list of stations only |
+| `X-Wetterdienst-Stations-Matched` | `counts.stations_matched`, on `stations` and `station-ids` |
+| `X-Wetterdienst-Groups-Matched` | `counts.groups_matched`, on `statistics` |
 | `X-Wetterdienst-Warnings` | the `code` of each warning, comma-separated; left out without |
 | `X-Wetterdienst-Truncated` | the `answer-truncated` message of an MCP tool's answer |
 | `X-Wetterdienst-Forecast-From-Now` | the `forecast-from-now` message of an MCP tool's answer |
@@ -347,8 +360,8 @@ A format with no body for the block carries it in headers, and so does every JSO
 `format=compact` is a header and tables instead of JSON, a fraction of its size. [Compact text](../compact.md) has the
 grammar and lists the routes that answer it.
 
-- It is one body, not streamed, sent with the same headers, and `providers` and `coverage` revalidate it with an `ETag`
-  of its own (the minute of `# retrieved:` is not part of the tag).
+- It is one body, not streamed, sent with the same headers, and `providers`, `coverage`, `glossary` and `history`
+  revalidate it with an `ETag` of its own (the minute of `# retrieved:` is not part of the tag).
 - Routes it does not list refuse it as an unknown `format`.
 
 <details>

@@ -48,8 +48,8 @@ A request whose estimate is over a limit is a 400 `limit-exceeded`, before anyth
 }
 ```
 
-An answer over `rows` that fits `stream_rows` is told to use `format=ndjson` or `format=csv`; one that chooses its rows
-(`filter`, `first`) is told a narrower request.
+An answer over `rows` that fits `stream_rows` is told to use `format=ndjson` or `format=csv`; one with a `first` is
+told a narrower request, one with a `filter` alone that or a stream.
 
 <details>
 <summary>What the limits cover</summary>
@@ -59,8 +59,8 @@ An answer over `rows` that fits `stream_rows` is told to use `format=ndjson` or 
   bounded too, see [Interpolation](../interpolation.md#rest-api)).
 - `rows` holds for `json`, `geojson`, a chart, `interpolate`, `summarize`, the listing of `stations`, and what a
   `filter` or `first` of `values` holds.
-- `stream_rows` holds for `ndjson` and `csv` of `stations` and `values`, and for what a `filter` or `first` reads where
-  it is larger than `rows`.
+- `stream_rows` holds for `ndjson` and `csv` of `stations` and `values`, for what `statistics` reads, and for what a
+  `filter` or `first` reads where it is larger than `rows`.
 - `image_points` counts the points of a chart, an image or the page, once the data is read. It is fixed.
 - The default of 100 stations is the number `request.stations.ids` of the `metadata` block lists.
 
@@ -74,7 +74,8 @@ many were left out in a `stations-outside-window` warning.
 <details>
 <summary>The rule, and what it does not cut</summary>
 
-- A station counts if its list start is on or before the end of the window, and its list end is empty or at most 366 days
+- A station counts if its list start is on or before the end of the window, and its list end is empty or at most 366
+  days
   before the start (732 for annual data). The lag is fixed, so a list that ends a station days late still counts it, and
   it is never the request's `station_window_end_buffer`.
 - So the stations of a box on the North Sea that DWD's daily list holds, 114, are 50 for 2022-02-18 (`wind_gust_max`),
@@ -107,7 +108,8 @@ The estimate is an upper bound: the readings the resolution can hold in the wind
 <details>
 <summary>What the estimate assumes</summary>
 
-- It runs between the start and end of the station's record, within the `timestamp`; in the wide `shape` it is one row per
+- It runs between the start and end of the station's record, within the `timestamp`; in the wide `shape` it is one row
+  per
   timestamp. For `interpolate` and `summarize` it is the readings of the window for each parameter.
 - Where the provider reads per period (DWD), `periods=recent` is counted as the last two years, not the whole record,
   and `now` alone as the last four days (10 minute data) or five (1 and 5 minute).
@@ -118,7 +120,8 @@ The estimate is an upper bound: the readings the resolution can hold in the wind
   data (before the oldest such archive the library reads; IMGW's begins in 1951), two years before the end for recent
   data, two days for current data.
 - A forecast without a `timestamp` is counted from the steps of one run, from now to its horizon (MOSMIX-L 247 hours,
-  MOSMIX-S 240, MOSMIX-SNOW 48, DMO 78, or 90 for the long run of `icon`, SWSMOS 167, UV index and pollen three days), so
+  MOSMIX-S 240, MOSMIX-SNOW 48, DMO 78, or 90 for the long run of `icon`, SWSMOS 167, UV index and pollen three days),
+  so
   100 stations of MOSMIX-L with all parameters are over 2 million rows and a 400; a network that states none is counted
   over 16 days.
 - `drop_nulls`, or a station with less data than its record, makes the answer smaller. So the time span of a request is
@@ -144,7 +147,7 @@ A request has to be answered within `WD_RESTAPI_TIMEOUT` seconds (60). One that 
   files fetched ahead). The station in hand is finished, a download that was begun arrives and is cached whole, and
   nothing more is read.
 - A single download (up to the time and size the library holds a file to), the parse of a file and the readings of a
-  station are not cut. A chart that does not get drawn has its own [time](charts.md#image-size).
+  station are not cut. The drawing of a chart is not cut either.
 - A client that leaves stops the work the same way. With `WD_RESTAPI_TIMEOUT=0` a stream is held to no time.
 - A reverse proxy in front usually has a timeout of 60 seconds too; set this one below it to get this problem.
 
@@ -172,18 +175,21 @@ than a 504: it depends on the timing.
 
 - One body means `json`, `geojson`, `compact`, the charts, a tool's `csv` or `ndjson`, and a `csv` or `ndjson` whose
   `sort` or `first` reads every station first.
-- The walk stops a margin before the timeout, the larger of 5 seconds and a tenth of it (6 of 60), at most half of it, at
+- The walk stops a margin before the timeout, the larger of 5 seconds and a tenth of it (6 of 60), at most half of it,
+  at
   the next station. A station that begins just before the margin and overruns, or an answer slow to build (many rows, a
   chart), is still a 504.
 - The warning gives how many stations of how many were read, and the stations that were not as the `stations=` to ask
   next, in the order of the walk, at most as many as one request may name (`restapi_max_stations`, at most 200), and how
   many follow.
 - In compact text it is the header line `# warning timeout-partial: ...`. A `csv` and a chart have it in
-  `X-Wetterdienst-Timeout-Partial` (about 1,000 characters: the first stations and how many more, and to ask for `json`).
+  `X-Wetterdienst-Timeout-Partial` (about 1,000 characters: the first stations and how many more, and to ask for
+  `json`).
   A tool's `csv` or `ndjson` has it whole in the sentence before.
 - `stations` replaces a `rank` with `latitude` and `longitude`, a `name`, a box, a `distance`, `region`, `all` or a WMO,
   WIGOS or ICAO id: the warning names the one to drop.
-- A `rank` asks for the N nearest stations with values, so the warning gives no total: it says how many places were filled
+- A `rank` asks for the N nearest stations with values, so the warning gives no total: it says how many places were
+  filled
   and names the next candidates, nearest first. They may fill fewer; ask again from that answer's warning.
 - `sort`, `first` and `by` across stations (`by` without `station_id`, or a `sort` with `max_rows`) give the best of the
   stations read, and the warning says so. A `first` of each station needs no such word. The groups of `statistics` are
@@ -202,6 +208,8 @@ than a 504: it depends on the timing.
 A server cuts the connection of a client that takes nothing for `WD_RESTAPI_STALL_TIMEOUT` seconds (600). The answer is
 then incomplete and shows it: a stream lacks its last chunk and `end` line, a body is shorter than its
 `Content-Length`.
+
+Where the web app is in front, keep that above the app's own 300 seconds.
 
 <details>
 <summary>Which answers, and how slow is too slow</summary>

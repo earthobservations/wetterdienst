@@ -50,7 +50,7 @@ Log the `Deprecation` header of your answers, and you hear of a removal before i
 | --- | --- |
 | `info` | title, MIT licence, issue tracker, `version` of the package, `info.x-api-version` (`1`) |
 | `servers` | the hosted instance, and the address `wetterdienst restapi` listens on |
-| tags | `Catalogue`, `Stations`, `Values`, `Alerts`, `Storm cells`, `Server` |
+| tags | `Catalogue`, `Stations`, `Values`, `Alerts`, `Storm cells`, `Heavy rainfall`, `Precipitation radar`, `Server` |
 | `operationId` | handler, path without the version, method (`values_api_values_get`); a change is a break |
 | errors | declared by status, as references to the `responses` of `components` |
 
@@ -60,16 +60,19 @@ There are no terms of service: the data is published under each provider's terms
 <details>
 <summary>Tags, answers and which status a route declares</summary>
 
-- `Catalogue` (`coverage`, `providers`, `glossary`, `auth`), `Stations` (`stations`, `issues`, `history`), `Values`
-  (`values`, `interpolate`, `summarize`), `Alerts`, `Storm cells` and `Server` (`version`, `settings`, `health`, `ready`,
+- `Catalogue` (`coverage`, `providers`, `glossary`, `auth`), `Stations` (`stations`,
+  `issues`, `history`, `station-ids`), `Values` (`values`, `statistics`, `interpolate`, `summarize`), `Alerts`, `Storm
+  cells`, `Heavy rainfall` (`kostra`), `Precipitation radar` (`radar/*`) and `Server` (`version`, `settings`,
+  `health`, `ready`,
   the index and `robots.txt`).
 - Every answer has a schema: `Health`, `Ready`, `VersionAnswer` and the response models of the data routes; the index
   (`text/html`) and `robots.txt` (`text/plain`) have a media type of their own.
 - Every route under `/api/v1` can answer a 400 for a `Host` it does not answer to, a 500, a 503 when busy and a 504; a
   route with a query also the 422.
-- The routes that read from a provider (`stations`, `issues`, `history`, `values`, `interpolate`, `summarize`,
-  `alerts`, `storm-cells`, `kostra`, `station-ids`, `radar/frames`, `radar/frame`) also the 400 of a refused request,
-  404, 501 and 502. `stations`, `values`, `interpolate` and `summarize` add the 403 of a chart.
+- The routes that read from a provider (`stations`, `issues`, `history`, `values`, `statistics`, `interpolate`,
+  `summarize`, `alerts`, `storm-cells`, `kostra`, `station-ids`, `radar/frames`, `radar/frame`) also the
+  400 of a refused request, 404, 501 and 502. `stations`, `values`, `interpolate` and `summarize` add the 403 of a
+  chart.
 - `coverage` adds a 400, 404 and 501, `auth` a 404 and 501, `providers` a 404, `settings` a 400.
 - A test makes each route fail with each exception of [the table of errors](errors.md) and holds its status to what the
   document declares.
@@ -89,6 +92,7 @@ three ways:
       `["icao_id"]`, `["name"]`, `["region"]`, `["latitude", "longitude"]`, `["left", "bottom", "right", "top"]`;
     - `then`: with a point, exactly one of `rank` and `distance`;
     - `requires`: a `distance` needs a point, a `rank` a point or a `name`;
+    - `statistics` has it too: `all`, `stations`, `name`, `region` or a point;
 - the `description` of each parameter it names ends with the sentences of the refusal about it, such as `Exactly one of
   rank or distance is required with latitude and longitude.`;
 - its `examples` hold one value the parameter takes, such as `stations=01048,04411`, `name=Hamburg Fuhlsbüttel`, or

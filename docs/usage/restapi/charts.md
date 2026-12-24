@@ -16,11 +16,11 @@ A server without it refuses a chart format with a 403 `charts-disabled`, before 
   "type": "urn:wetterdienst:problem:charts-disabled",
   "title": "Forbidden",
   "status": 403,
-  "detail": "This server draws no charts, so format=png is refused. It answers json, geojson, csv or ndjson. Ask for one of these, or ask whoever runs this instance to switch charts on (WD_RESTAPI_PLOTTING=true).",
+  "detail": "This server draws no charts, so format=png is refused. It answers json, geojson, csv, ndjson or compact. Ask for one of these, or ask whoever runs this instance to switch charts on (WD_RESTAPI_PLOTTING=true).",
   "instance": "urn:wetterdienst:request:4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
   "request_id": "4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
   "errors": [
-    {"type": "charts_disabled", "loc": ["query", "format"], "input": "png", "ctx": {"formats": ["json", "geojson", "csv", "ndjson"]}, "msg": "..."}
+    {"type": "charts_disabled", "loc": ["query", "format"], "input": "png", "ctx": {"formats": ["json", "geojson", "csv", "ndjson", "compact"]}, "msg": "..."}
   ]
 }
 ```
@@ -31,7 +31,8 @@ web app draw their own, and the MCP tools offer none.
 <details>
 <summary>What is refused, and what is not</summary>
 
-- `detail` names the formats the route answers, and the `errors` entry for `format` has them in `ctx.formats`. The answer
+- `detail` names the formats the route answers, and the `errors` entry for `format` has them in `ctx.formats`. The
+  answer
   carries `Cache-Control: no-store`, as the operator may switch charts on without a restart: the variable (or `.env`) is
   read for every request.
 - Only the chart formats are refused. A request that is also malformed is the 422 first (an unknown parameter, a `width`
@@ -45,11 +46,12 @@ web app draw their own, and the MCP tools offer none.
 
 ## Image size
 
-A chart is refused with a 400 when a side is longer than 8192 px (`scale` applied), or when it has more than 100,000
-points (`limit-exceeded`, `limit` `image_points`).
+An image (`png`, `jpg`, `svg`, `pdf`) is refused with a 400 `image-too-large` when a side is longer than 8192 px
+(`scale` applied). Any chart, the `html` page too, is refused with more than 100,000 points (`limit-exceeded`, `limit`
+`image_points`).
 
 - A chart of several parameters is 300 px tall for each, and is measured as drawn.
-- The image is exactly `width` × `height`, `scale` times as large.
+- The image is `width` × `height`, `scale` times as large; a chart too small for its labels is drawn larger.
 - For more points, ask for fewer stations or parameters, or a shorter `timestamp`.
 
 The limits hold for the REST API; the library and the command line draw what they are given.
