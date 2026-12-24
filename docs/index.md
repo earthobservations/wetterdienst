@@ -27,7 +27,9 @@ from wetterdienst.provider.dwd.observation import (
 )
 
 request = DwdObservationRequest(
-    parameters="daily/climate_summary/precipitation_amount",
+    parameters=[
+        "daily/climate_summary/precipitation_amount",
+    ],
     start="2002-08-11",
     end="2002-08-13",
 )

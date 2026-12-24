@@ -31,7 +31,7 @@ The library needs no server.
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters="daily/kl",
+    parameters=["daily/kl"],
     start="2002-08",
     end="2002-08",
 )

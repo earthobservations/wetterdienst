@@ -79,7 +79,16 @@ In the app they are tabs, and the reader's choice holds for every block of every
 with Python and an endpoint's page with REST. A variant holds sentences and code blocks (a `{code-cell}` too), at least
 one of them; a heading, a note or HTML fails the build of the pages, as does a block that is not closed.
 `tests/test_docs_tabs.py` holds the variants of a block to the same provider, network, parameters, stations and time
-window, so write each of them out.
+window, so write each of them out. In the Python of a block `parameters` is a list of strings, also for one entry, on one
+line where it fits the narrow column and otherwise one entry a line, which the same test holds:
+
+```python
+request = DwdObservationRequest(
+    parameters=[
+        "daily/climate_summary/precipitation_amount",
+    ],
+)
+```
 
 A few other parts of a page have a layout of their own in the app and are plain Markdown elsewhere: `<!-- example -->`
 (the call and answer of an endpoint), and on the home `<!-- intro -->`, `<!-- demo -->`, `<!-- cards -->` and

@@ -62,7 +62,9 @@ mystnb:
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
+    parameters=[
+        "daily/climate_summary/temperature_air_mean_2m",
+    ],
     periods="recent",
 )
 stations = request.filter_by_station_id(station_id="1048")

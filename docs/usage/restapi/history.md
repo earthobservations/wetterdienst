@@ -33,7 +33,9 @@ The library needs no server.
 ```python
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
-request = DwdObservationRequest(parameters="daily/kl")
+request = DwdObservationRequest(
+    parameters=["daily/kl"],
+)
 history = next(request.filter_by_station_id("05779").history().query())
 for operator in history.history.name.operator:
     print(operator)

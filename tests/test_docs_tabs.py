@@ -96,9 +96,11 @@ def _python_requests(text: str) -> list[dict[str, str]]:
             elif name == "filter_by_name":
                 values["name"] = arguments[0] if arguments else words["name"]
             else:
-                parameters = words.get("parameters")
-                if isinstance(parameters, list):
-                    words["parameters"] = [p if isinstance(p, str) else "/".join(p) for p in parameters]
+                # a list also of one entry, each written as REST takes it (`docs/contribution/documentation.md`)
+                if "parameters" in words:
+                    parameters = words["parameters"]
+                    assert isinstance(parameters, list), f"parameters is no list: {parameters!r}"
+                    assert all(isinstance(p, str) for p in parameters), f"an entry is no string: {parameters!r}"
                 values |= words
     return [_asked(values)]
 
@@ -189,6 +191,16 @@ def test_a_variant_that_asks_for_something_else_is_found() -> None:
     ]
     with pytest.raises(AssertionError, match="differ in stations"):
         test_the_variants_of_a_block_ask_for_the_same({"Command line": command, "Python": python})
+
+
+@pytest.mark.parametrize(
+    ("parameters", "message"),
+    [('"daily/kl"', "parameters is no list"), ('[("daily", "kl")]', "an entry is no string")],
+)
+def test_a_python_variant_writes_its_parameters_as_a_list_of_strings(parameters: str, message: str) -> None:
+    """Test that a bare string, or a tuple, is refused in the Python of a block."""
+    with pytest.raises(AssertionError, match=message):
+        _python_requests(f"```python\nDwdObservationRequest(parameters={parameters})\n```")
 
 
 def test_the_start_page_counts_the_providers_there_are() -> None:
