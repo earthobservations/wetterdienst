@@ -123,7 +123,9 @@ All are optional. Without any, the answer lists every parameter. Quality flags a
   that one.
 - `aggregation` is that of the name. The one each provider declares, and `timestamp_position`, are in
   [`coverage`](coverage.md).
-- A name that was renamed is found by its old name too, with a `deprecated-parameter` warning in `metadata`.
+- A name renamed before 1.0 is not found by its old name: look it up in
+  [Parameters renamed](../migrating.md#parameters-renamed). One renamed later is found by both for a while, with a
+  `deprecated-parameter` warning in `metadata`; none is at the moment.
 
 <details>
 <summary>Compact text and the MCP tool</summary>
