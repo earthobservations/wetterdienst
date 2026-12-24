@@ -14,10 +14,12 @@ middleware driven by hand where a message of the server has to be told exactly.
 from __future__ import annotations
 
 import asyncio
+import gc
 import logging
 import socket
 import threading
 import time
+import weakref
 from typing import TYPE_CHECKING, Any, Self
 from urllib.parse import urlencode
 
@@ -26,8 +28,8 @@ import uvicorn
 
 from tests.ui.test_operations import _HANG, _until
 from tests.ui.test_row_budget import _middleware
-from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider, _params, slow  # noqa: F401
-from wetterdienst.ui import restapi
+from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider, _params, slow, time_out_at, time_out_when  # noqa: F401
+from wetterdienst.ui import restapi, streaming
 from wetterdienst.ui.middleware import RequestContextMiddleware, _Exchange
 from wetterdienst.ui.row_budget import RowTicket
 
@@ -457,14 +459,12 @@ def test_a_tool_that_the_assistant_gave_up_on_holds_its_place_and_rows_until_its
 
     async def call() -> tuple[int, int, int, int]:
         async with Client(build_mcp_server(restapi.app)) as client:
-            with pytest.raises(Exception, match=r"(?i)timed out|timeout"):
-                await client.call_tool(
-                    "values",
-                    _params(STATIONS[:6], timestamp="2000-01-01/2000-12-31"),
-                    # long enough for the walk to be at the second station on a slow runner, where it is held
-                    timeout=4,
-                    raise_on_error=False,
-                )
+            # given up once the walk is at the second station, where it is held, however long it took to get there
+            params = _params(STATIONS[:6], timestamp="2000-01-01/2000-12-31")
+            given_up = asyncio.ensure_future(client.call_tool("values", params, raise_on_error=False))
+            await _until(slow.arrived("00001").is_set, "the walk at the second station")
+            given_up.cancel()
+            await asyncio.gather(given_up, return_exceptions=True)
             walk = slow.cancellations.get("00001")
             assert walk is not None
             await _until(walk.is_set, "the work told to stop", 10)
@@ -784,3 +784,80 @@ def test_the_body_of_a_get_is_kept_for_the_app_up_to_a_bound_and_the_rest_is_let
     assert len(asked_for) <= 65
     assert sum(len(body) for body in asked_for) <= kept
     assert asked_for[-1] == b"" or sum(sizes) <= kept
+
+
+# --- a chunk that arrives after its stream timed out (GH-5046) ----------------------------------------------------
+
+
+@pytest.mark.parametrize("fmt", ["ndjson", "csv"])
+def test_the_walk_of_a_stream_whose_late_chunk_has_rows_is_freed_without_a_collection(
+    live_port: int,
+    slow: SlowProvider,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    fmt: str,
+) -> None:
+    """The station in hand has rows, so the walk is left suspended at them; nothing but the response may hold it.
+
+    Over a real server: the loop goes on after the response, so the thread's chunk arrives. `TestClient` closes its
+    loop with the response, and leaves the walk to the collector whatever the server does.
+    """
+    time_out_at(slow, monkeypatch, "00001", module=streaming)
+    gc.collect()
+    gc.disable()
+    try:
+        with _Connection(live_port) as connection:
+            connection.get(_target(STATIONS[:6], format=fmt, timestamp="2000-01-01/2000-12-31"))
+            # to the last chunk (`ndjson` says why it ends) or the cut connection (`csv` cannot)
+            while not connection.buffer.endswith(b"0\r\n\r\n"):
+                chunk = connection.socket.recv(65536)
+                if not chunk:
+                    break
+                connection.buffer += chunk
+        assert slow.ended == 0
+        slow.release()
+        _wait(lambda: _middleware().in_flight == 0, "the place given back")
+        _wait(slow.walk_is_freed, "the walk freed")
+        _wait(lambda: slow.ended == 1, "the walk closed")
+    finally:
+        gc.enable()
+    assert slow.snapshot() == STATIONS[:2]
+
+
+@pytest.mark.usefixtures("slow")
+def test_the_late_chunk_of_a_csv_stream_that_timed_out_is_freed_without_a_collection(
+    live_port: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The bytes the thread made for nobody go with its end, as the walk does."""
+
+    class Chunk(bytearray):
+        pass
+
+    held: list[weakref.ref] = []
+    reading, release = threading.Event(), threading.Event()
+
+    def chunks(*_args: object, **_kwargs: object) -> Iterator[bytes]:
+        yield b"a\n"
+        reading.set()
+        assert release.wait(_HANG)
+        chunk = Chunk(b"late\n")
+        held.append(weakref.ref(chunk))
+        yield chunk
+
+    monkeypatch.setattr(restapi, "csv_stream", chunks)
+    time_out_when(monkeypatch, streaming, reading.is_set)
+    gc.collect()
+    gc.disable()
+    try:
+        with _Connection(live_port) as connection:
+            connection.get(_target(STATIONS[:2], format="csv", timestamp="2000-01-01/2000-12-31"))
+            # until the connection is cut
+            while chunk := connection.socket.recv(65536):
+                connection.buffer += chunk
+        release.set()
+        _wait(lambda: _middleware().in_flight == 0, "the place given back")
+        _wait(lambda: bool(held) and held[0]() is None, "the late chunk freed")
+    finally:
+        release.set()
+        gc.enable()

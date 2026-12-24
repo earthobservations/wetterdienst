@@ -16,8 +16,18 @@ Types of changes:
 
 ## [Unreleased]
 
+### Security
+
+- REST API: an answer sent as one body of more than 256 KiB (`json`, `geojson`, `compact` and so on)
+  is handed to the connection as the client takes it, so it keeps its request's place and rows until
+  then, and a client that takes nothing for `WD_RESTAPI_STALL_TIMEOUT` is cut off. Before, the server
+  buffered it whole and gave both back at once (GH-5018)
+
 ### Fixed
 
+- REST API: a `csv` stream that ran into the request timeout while its station had rows kept what its
+  walk over the stations had read in memory until Python's next full garbage collection; the walk is
+  now freed as soon as that station is read (GH-5046)
 - `dwd/observation`: a station read from several periods now has the earliest start and latest end
   that their station lists give, not those of the newest period alone. A window before the `recent`
   start no longer drops a station that has `historical` data in it. With all periods read,
