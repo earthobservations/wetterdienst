@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import os
 import queue
 import threading
 from concurrent.futures import Future, wait
@@ -49,6 +50,20 @@ log = logging.getLogger(__name__)
 HOST_CONNECTIONS = FETCH_AHEAD_MAX
 _host_slots: dict[str, threading.BoundedSemaphore] = {}
 _host_slots_lock = threading.Lock()
+
+
+def _after_fork_in_child() -> None:
+    """Give a forked process all the slots, and a lock that no thread of the parent holds (GH-5075).
+
+    A slot that a thread of the parent held at the fork is never given back in the child.
+    """
+    global _host_slots_lock  # noqa: PLW0603
+    _host_slots_lock = threading.Lock()
+    _host_slots.clear()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
 
 
 @dataclass(frozen=True)

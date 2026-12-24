@@ -389,6 +389,16 @@ def default_cache_dir(appname: str = "wetterdienst") -> Path:
 _temporary_cache_dir_lock = threading.Lock()
 
 
+def _after_fork_in_child() -> None:
+    """Give a forked process a lock that no thread of the parent holds (GH-5075)."""
+    global _temporary_cache_dir_lock  # noqa: PLW0603
+    _temporary_cache_dir_lock = threading.Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
+
+
 @functools.cache
 def _temporary_cache_dir(appname: str) -> Path:
     """Create one private temporary cache directory per process, removed when the process exits.
