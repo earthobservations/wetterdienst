@@ -43,6 +43,15 @@ Types of changes:
 - In the search, results that arrive no longer move the highlight off "Search all networks" once it
   was chosen, so that a second Enter searches again (GH-4836)
 
+### Security
+
+- `[Dependencies]` `seroval` is at 1.9.5 (GHSA-973r-whhp-p5hg, high: slow deserialization of
+  crafted input). It is build tooling that only serializes, nothing of it is in the built app.
+  The medium GHSA-2fpr-qhh5-vhx3 (deserialization too) is fixed in 1.9.6, which is still too new
+  (GH-5084)
+- `[Dependencies]` `srvx` is at 1.0.11 (GHSA-9wvx-gmp5-6r74 and GHSA-w2h4-3wg9-55gj, path guards
+  bypassed). It is dev server and lint tooling, nothing of it is in the built app (GH-5084)
+
 ## [0.69.0] - 2026-12-24
 
 Paired with backend 0.208.0. It needs no route or field that 0.207.0 or 0.206.0 lacks and runs with

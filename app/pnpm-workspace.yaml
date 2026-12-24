@@ -119,11 +119,19 @@ overrides:
   # serialize-javascript (build tooling, nuxt > nitropack > @rollup/plugin-terser): fixed in
   # 7.1.3; the parent asks for ^7.0.3, which admits the vulnerable 7.1.2 as well.
   serialize-javascript@<7.1.3: ^7.1.3
-  # seroval (build time: @nuxt/vite-builder), advisories of December (deserializers that call a
-  # registered function, an unbounded RegExp budget and others, two of them high): fixed in 1.8.9
-  # on the 1.8 line and in 1.9.4 on the 1.9 line. @nuxt/vite-builder asks for ^1.8.2.
-  seroval@<1.8.9: ^1.8.9
-  seroval@>=1.9.0 <1.9.4: ^1.9.4
+  # seroval (build time: @nuxt/vite-builder, which only serializes with it), advisories of
+  # December (deserializers that call a registered function, an unbounded RegExp budget and others,
+  # several of them high), the last GHSA-973r-whhp-p5hg (high, slow crafted reference ids), fixed
+  # in 1.9.5. GHSA-2fpr-qhh5-vhx3 (medium) is fixed in 1.9.6 (published 2026-12-24, so the cooldown
+  # above admits it from 2026-12-27): raise the floor then. @nuxt/vite-builder asks for ^1.8.2,
+  # which one floor covers: of two selectors that both match that range, pnpm applies one only.
+  seroval@<1.9.5: ^1.9.5
+  # srvx (dev server and lint tooling: @nuxt/cli, @nuxt/nitro-v3-server, @nuxt/vite-server,
+  # crossws, h3 2), GHSA-9wvx-gmp5-6r74 and GHSA-w2h4-3wg9-55gj (medium, path guards in front of
+  # srvx or of its static middleware bypassed): fixed in 1.0.9. @nuxt/vite-server 4.7.x pins 1.0.8
+  # exactly, the others ask for ranges that admit the fix. Drop this once @nuxt/vite-server does
+  # and the lock file holds 1.0.9 or later without it.
+  srvx@<1.0.9: ^1.0.9
   # tar (build tooling only: @mapbox/node-pre-gyp, which nitropack's @vercel/nft uses to find
   # the native modules a server bundle needs; the app unpacks no archive), 23 advisories
   # (path traversal and link handling in extraction, up to GHSA-7c32-79xj-j3jp), all fixed in

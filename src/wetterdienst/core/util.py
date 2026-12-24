@@ -21,7 +21,7 @@ from wetterdienst.util.response_warnings import warn_response
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Collection, Iterable
+    from collections.abc import Collection, Iterable, Sequence
 
     from wetterdienst.metadata.resolution import Resolution
     from wetterdienst.model.request import TimeseriesRequest
@@ -278,17 +278,46 @@ def widest_station_distance(request: TimeseriesRequest, covered: Collection[str]
     return min(max(radii), _LONGEST_DISTANCE_IN_KM)
 
 
-def hold_stations_in_reach(request: TimeseriesRequest, stations_ranked: StationsResult) -> StationsResult:
+def _rows_of_estimated_datasets(
+    request: TimeseriesRequest, df: pl.DataFrame, estimated: Sequence[ParameterModel]
+) -> pl.DataFrame:
+    """Keep the rows of a ranking that are of a dataset with a parameter the estimate reads (GH-4827).
+
+    A station of another dataset can give the answer nothing, so it is not counted and no file of it is read. The
+    elevation is the station's, whichever of its lists gives it: a row kept takes it from a row left out, as
+    `one_row_per_station` takes it from any row of the station.
+    """
+    # looked up in the metadata as the walk looks up what it reads of a station (`_get_available_datasets`)
+    datasets = [parameter.dataset for parameter in estimated]
+    pairs = df.select("resolution", "dataset").unique().rows(named=True)
+    of_estimate = pl.struct("resolution", "dataset").is_in(
+        [pair for pair in pairs if request.metadata[pair["resolution"]][pair["dataset"]] in datasets],
+    )
+    if df.filter(~of_estimate).is_empty():
+        return df
+    elevation = pl.col("elevation")
+    if zero_elevation_is_unknown(request):
+        elevation = pl.when(elevation.eq(0.0)).then(None).otherwise(elevation)
+    known = elevation.drop_nulls().first().over("station_id")
+    return df.with_columns(
+        pl.when(elevation.is_null() & known.is_not_null()).then(known).otherwise(pl.col("elevation")).alias("elevation")
+    ).filter(of_estimate)
+
+
+def hold_stations_in_reach(
+    request: TimeseriesRequest, stations_ranked: StationsResult, estimated: Sequence[ParameterModel]
+) -> StationsResult:
     """Give the stations of a ranking the walk reads, and hand their number to the check of the request, if it has one.
 
     The stations a point is ranked against are what the walk may read, one by one, until it has what it needs. They are
-    the stations whose list record reaches the window (`limit_to_window`: its end is not before the window by more than
-    the request's `station_window_end_buffer`, its start not after it), on every surface: the ranking selects from the
-    whole station list, with the stations whose record ended before the window, which are unlikely to have readings in
-    it, and which would otherwise be ranked, counted against the distance, and told as the station "within reach" that
-    none was (GH-4557). The warnings that read the ranking (`reach_warnings`) and the count of what each parameter has
-    in its radius read this list too, so they agree wherever the request is made. A network whose list bounds are no
-    statement of its data (`_station_list_bounds_hold = False`, ECCC) is not cut.
+    those of the datasets of the parameters the estimate reads (`estimated`, `reach_warnings.estimated_parameters`), and
+    of them the stations whose list record reaches the window (`limit_to_window`: its end is not before the window by
+    more than the request's `station_window_end_buffer`, its start not after it), on every surface: the ranking selects
+    from the whole station list, with the stations whose record ended before the window, which are unlikely to have
+    readings in it, and which would otherwise be ranked, counted against the distance, and told as the station "within
+    reach" that none was (GH-4557). The warnings that read the ranking (`reach_warnings`) and the count of what each
+    parameter has in its radius read this list too, so they agree wherever the request is made. A network whose list
+    bounds are no statement of its data (`_station_list_bounds_hold = False`, ECCC) is not cut.
 
     Where the request has a check of the number (`_check_reach`: the REST API and MCP set one, to hold a request to the
     limit of the server, `ui.limits`), it is handed the number of these stations before the first is read. The library
@@ -296,7 +325,7 @@ def hold_stations_in_reach(request: TimeseriesRequest, stations_ranked: Stations
     """
     from wetterdienst.model.request import limit_to_window  # noqa: PLC0415
 
-    df = stations_ranked.df
+    df = _rows_of_estimated_datasets(request, stations_ranked.df, estimated)
     # a network whose list start is not its first value (`_station_list_bounds_hold = False`: ECCC) is not cut by it,
     # as no other rule of the window cuts it: its list cannot say who has data in the window
     if request._station_list_bounds_hold and {"start_timestamp", "end_timestamp"} <= set(df.columns):  # noqa: SLF001

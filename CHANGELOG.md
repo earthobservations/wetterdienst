@@ -29,6 +29,14 @@ Types of changes:
   of three months or of a year, and no page is larger than 100,000 rows. One query of the whole
   window, with a page of 500,000 rows, was answered with a 502 or cut short by the server for a few
   years of 10-minute data. Its pages are held to the ordinary download ceiling of 256 MiB (GH-4958)
+- `interpolate` and `summarize`: a request that also names a parameter they do not cover, of another
+  dataset, no longer counts the stations of that dataset against `WD_RESTAPI_MAX_STATIONS` or reads
+  their files (GH-4827)
+- `eccc/observation`: `filter_by_name`, `values` by `name` and the `stations` listing with a
+  `timestamp` no longer leave out a station because the window lies before the first date of its
+  collection, which is after the first value of most stations; only its `FIRST_DATE` after the
+  window does; a name or a listing can so give a station whose collection starts after the window,
+  which may hold no reading in it (GH-4884)
 - `[Docs]` the examples of `statistics` for Potsdam's frost and summer days from 1893 to 2024 named
   133 years; the answer has 132 (GH-5030)
 - REST API: a `csv` stream that ran into the request timeout while its station had rows kept what its
