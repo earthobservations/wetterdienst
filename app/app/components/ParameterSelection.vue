@@ -19,6 +19,8 @@ const props = withDefaults(defineProps<{
   restrictNetwork?: string
   /** DWD DMO's run, where one is chosen: only the parameters it carries are offered */
   leadTime?: 'short' | 'long'
+  /** Whether a select that offers one option is given it (GH-4868) */
+  autoSelectSingle?: boolean
 }>(), {
   showParameters: true,
 })
@@ -475,6 +477,25 @@ watch(() => props.leadTime, (_, previous) => {
   else
     parameters.value = parameters.value.filter(p => params.value.includes(p))
 })
+
+function only<T>(items: T[]): T | undefined {
+  return items.length === 1 ? items[0] : undefined
+}
+// A select with one option has it chosen (GH-4868). After the resets above have run (`post`), and not from the resolutions of the network before, which are
+// there until the new network's have come. Nor while a restore from the link waits for its Retry: the coverage is in before the restore goes on, and a choice
+// made then is told the parent as a new selection, which empties the place and the dates of the link
+watch([providerItems, networkItems, resolutions, datasets, provider, network, resolution, dataset, isInitializing, networkCoveragePending], () => {
+  if (!props.autoSelectSingle || isInitializing.value || restoreAfterRetry)
+    return
+  if (!provider.value)
+    provider.value = only(providerItems.value)
+  else if (!network.value)
+    network.value = only(networkItems.value)
+  else if (!networkCoveragePending.value && !resolution.value)
+    resolution.value = only(resolutions.value)
+  else if (!networkCoveragePending.value && !dataset.value)
+    dataset.value = only(datasets.value)
+}, { flush: 'post' })
 
 // what could not be loaded, in the words of the notice above the fields (for the tour, GH-5035)
 defineExpose({

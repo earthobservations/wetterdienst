@@ -177,12 +177,18 @@ const readout = computed(() => {
   const rows = readoutRows(shown.value, time)
   if (!rows.length)
     return null
-  const format = valueFormat(locale.value)
   return {
     time: momentLabel(time, locale.value, withTime.value),
-    rows: rows.map(row => ({ id: row.id, name: row.name, value: format.format(row.value), colour: seriesColour(row.colorIndex, theme.value.dark) })),
+    rows: rows.map(row => ({ id: row.id, name: row.name, value: valueText(row), colour: seriesColour(row.colorIndex, theme.value.dark) })),
   }
 })
+
+// a readout's value, with the unit of its series where the answer names one
+function valueText(row: { id: string, value: number }): string {
+  const unit = props.series.find(series => series.id === row.id)?.unit
+  const text = valueFormat(locale.value).format(row.value)
+  return unit ? `${text} ${unit}` : text
+}
 
 /** One step of the zoom buttons and keys: a third more or less of the time across */
 const ZOOM_STEP = 1.5
@@ -236,8 +242,7 @@ function readoutSentence(time: number): string {
   const rows = readoutRows(shown.value, time)
   if (!rows.length)
     return ''
-  const format = valueFormat(locale.value)
-  return `${momentLabel(time, locale.value, withTime.value)}${t('common.colon')} ${rows.map(row => `${row.name}${t('common.colon')} ${format.format(row.value)}`).join('; ')}`
+  return `${momentLabel(time, locale.value, withTime.value)}${t('common.colon')} ${rows.map(row => `${row.name}${t('common.colon')} ${valueText(row)}`).join('; ')}`
 }
 
 // Escape closes the readout wherever the pointer or the focus is, and is left to whatever else it closes (a dialog)

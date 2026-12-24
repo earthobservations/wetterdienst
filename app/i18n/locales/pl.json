@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Szacowana liczba wartości ({count}) przekracza limit {max}. Zawęź zakres dat.",
     "defaultNote": "Zakres domyślny: najnowsze dane ({span}, około {rows} wierszy), aby serwer mógł je wysłać naraz.",
     "defaultNoteClear": "Wyczyść zakres dat, aby zapytać o wszystko.",
+    "filledNote": "Te daty wpisała strona. Zmień je, aby zapytać o inny okres.",
     "clear": "Wyczyść zakres dat"
   },
   "map": {
@@ -1575,6 +1576,12 @@
     "facetByParameter": "Podziel według parametru",
     "trendline": "Linia trendu",
     "emptyHint": "Wybierz parametry i stacje, a następnie kliknij Pokaż, aby wczytać dane",
+    "selectionChanged": "Wybór się zmienił, naciśnij „{button}”, aby zaktualizować",
+    "noRows": "Zapytanie zostało wysłane i nie zwróciło żadnych wierszy.",
+    "warningsTitle": "{count} ostrzeżenie z serwera | {count} ostrzeżenia z serwera | {count} ostrzeżeń z serwera",
+    "warningsShowAll": "Pokaż wszystkie ({count})",
+    "warningsShowFewer": "Pokaż mniej",
+    "csvUnits": "Jednostki: {units}",
     "fetchError": "Nie udało się wczytać danych",
     "fetchErrorToastTitle": "Żądanie danych nie powiodło się",
     "dataTitle": "Dane",

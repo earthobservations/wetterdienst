@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Geschatte {count} waarden overschrijden de limiet van {max}. Beperk het datumbereik.",
     "defaultNote": "Standaardbereik: de nieuwste gegevens ({span}, ongeveer {rows} rijen), zodat de server ze in één keer kan versturen.",
     "defaultNoteClear": "Wis het datumbereik om alles op te vragen.",
+    "filledNote": "De pagina heeft deze datums ingevuld. Wijzig ze om een andere periode op te vragen.",
     "clear": "Datumbereik wissen"
   },
   "map": {
@@ -1575,6 +1576,12 @@
     "facetByParameter": "Opsplitsen per parameter",
     "trendline": "Trendlijn",
     "emptyHint": "Selecteer parameters en stations en klik op Tonen om gegevens te laden",
+    "selectionChanged": "Selectie gewijzigd, druk op “{button}” om bij te werken",
+    "noRows": "De aanvraag is gedaan en leverde geen rijen op.",
+    "warningsTitle": "{count} waarschuwing van de server | {count} waarschuwingen van de server",
+    "warningsShowAll": "Alle {count} tonen",
+    "warningsShowFewer": "Minder tonen",
+    "csvUnits": "Eenheden: {units}",
     "fetchError": "Laden van gegevens mislukt",
     "fetchErrorToastTitle": "Gegevensaanvraag mislukt",
     "dataTitle": "Gegevens",

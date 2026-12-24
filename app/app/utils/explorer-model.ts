@@ -18,6 +18,8 @@ export interface ExplorerSeries {
    * broken by where rows are missing (`gapRuleOf`). Absent for a trendline and where the rows' resolutions differ.
    */
   resolution?: string | null
+  /** the symbol of the values' unit (`°C`), where the answer names one */
+  unit?: string
   /** the moments in ms since the epoch, in order */
   x: number[]
   /** the value at each, `null` where there is none: a gap, which the line does not join */

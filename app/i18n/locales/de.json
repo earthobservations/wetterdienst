@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Geschätzte {count} Werte überschreiten das Limit von {max}. Bitte den Zeitraum eingrenzen.",
     "defaultNote": "Voreingestellter Zeitraum: die neuesten Daten ({span}, etwa {rows} Zeilen), damit der Server sie auf einmal senden kann.",
     "defaultNoteClear": "Lösche den Zeitraum, um alles abzufragen.",
+    "filledNote": "Diese Datumsangaben hat die Seite eingetragen. Ändere sie, um einen anderen Zeitraum abzufragen.",
     "clear": "Zeitraum löschen"
   },
   "map": {
@@ -1575,6 +1576,12 @@
     "facetByParameter": "Nach Parameter aufteilen",
     "trendline": "Trendlinie",
     "emptyHint": "Wähle Parameter und Stationen und klicke auf „Anzeigen“, um Daten zu laden",
+    "selectionChanged": "Auswahl geändert, drücke zum Aktualisieren auf „{button}“",
+    "noRows": "Die Anfrage wurde gestellt und hat keine Zeilen geliefert.",
+    "warningsTitle": "{count} Warnung vom Server | {count} Warnungen vom Server",
+    "warningsShowAll": "Alle {count} anzeigen",
+    "warningsShowFewer": "Weniger anzeigen",
+    "csvUnits": "Einheiten: {units}",
     "fetchError": "Daten konnten nicht geladen werden",
     "fetchErrorToastTitle": "Datenabfrage fehlgeschlagen",
     "dataTitle": "Daten",

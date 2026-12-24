@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Geschat {count} Wäerter iwwerschreiden d'Limit vun {max}. Schränk w.e.g. den Datumberäich an.",
     "defaultNote": "Standardberäich: déi neist Daten ({span}, ongeféier {rows} Reien), sou datt de Server se op eemol ka schécken.",
     "defaultNoteClear": "Läsch den Datumberäich, fir alles unzefroen.",
+    "filledNote": "D'Säit huet dës Datumen agedroen. Änner se, fir eng aner Period unzefroen.",
     "clear": "Datumberäich läschen"
   },
   "map": {
@@ -1575,6 +1576,12 @@
     "facetByParameter": "No Parameter opdeelen",
     "trendline": "Trendlinn",
     "emptyHint": "Wiel Parameteren a Statiounen aus a klick dann op Weisen, fir d'Daten ze lueden",
+    "selectionChanged": "Auswiel geännert, dréck op „{button}“ fir ze aktualiséieren",
+    "noRows": "D'Ufro gouf gestallt an huet keng Zeile geliwwert.",
+    "warningsTitle": "{count} Warnung vum Server | {count} Warnunge vum Server",
+    "warningsShowAll": "All {count} weisen",
+    "warningsShowFewer": "Manner weisen",
+    "csvUnits": "Eenheeten: {units}",
     "fetchError": "D'Donnéeë konnten net geluede ginn",
     "fetchErrorToastTitle": "Datenufro huet net geklappt",
     "dataTitle": "Daten",

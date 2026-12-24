@@ -2,7 +2,8 @@ import type { H3Event } from 'h3'
 import type { ProviderNetworkCoverageResponse, ServerSettings } from '#shared/types/api'
 import type { ChromeWithoutLuxembourgish } from '../../helpers/chrome-without-luxembourgish'
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
-import { createError, getQuery, setResponseHeader } from 'h3'
+import { flushPromises } from '@vue/test-utils'
+import { createError, getQuery, setResponseHeader, setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { UApp, UInputNumber } from '#components'
@@ -1676,14 +1677,14 @@ describe('explorer Page point given by a station in a link (GH-2392)', () => {
     })
     await vi.waitFor(() => expect(stationsAsked).toBe(1))
 
-    // the parameter selection takes back a resolution the provider does not have, which is a change too
+    // the parameter selection takes back a resolution the provider does not have, which is a change too, and chooses the only one it has (GH-4868)
     vm.parameterSelectionState.selection.resolution = 'hourly'
     // the link is written twice, once with the resolution as it was set, and once more when the
     // parameter selection has read the provider's coverage and taken it back: wait for the second,
     // on both fields, as the first already names the point as unset
     await vi.waitFor(() => {
       expect(query().interpolationSource).toBe('manual')
-      expect(query().resolution).toBeUndefined()
+      expect(query().resolution).toBe('daily')
     })
     vm.stationSelectionState.interpolation = { source: 'station' }
     await vi.waitFor(() => expect(query().interpolationSource).toBe('station'))
@@ -1919,5 +1920,113 @@ describe('explorer Page URL state of the mode and the link\'s stations (GH-4773,
       expect(chosen(vm)).toEqual(['00002'])
       expect(query().stations).toBe('00002')
     })
+  })
+})
+
+describe('explorer Page before any input (GH-4868)', () => {
+  afterEach(() => {
+    mounted.splice(0).forEach(wrapper => wrapper.unmount())
+    endpoints.splice(0).forEach(remove => remove())
+  })
+
+  // a network that requires dates, with one network, one resolution and one dataset, and a station without a record of when it began: `wsv`
+  function register() {
+    endpoints.push(registerEndpoint('/api/coverage', () => dailyClimateSummaryCoverage()))
+    endpoints.push(registerEndpoint('/api/providers', () => networksAnswer({ wsv: { pegel: { date_required: true } } })))
+    endpoints.push(registerEndpoint('/api/stations', () => ({ stations: [{ station_id: '1', name: 'Celle' }] })))
+    endpoints.push(registerEndpoint('/api/values', () => ({ values: [VALUE_ROW] })))
+  }
+
+  const dates = (wrapper: any) => wrapper.findAll('input[type="date"]').map((field: any) => field.element.value)
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
+
+  it('chooses the options that are the only ones, starts with the last days and hands Show\'s result the focus', async () => {
+    register()
+    const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: '/explorer?provider=wsv' })
+    mounted.push(wrapper)
+    const vm = wrapper.findComponent(ExplorerPage).vm as any
+    await vi.waitFor(() => expect(vm.parameterSelectionState.selection).toMatchObject({ network: 'pegel', resolution: 'daily', dataset: 'climate_summary' }), { timeout: 5000 })
+
+    vm.stationSelectionState.selection.stations = [{ station_id: '1', name: 'Celle' }]
+    await vi.waitFor(() => expect(dates(wrapper)).toEqual([day(30), day(0)]))
+    expect(wrapper.text()).not.toContain('Start date is required')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('The page filled in these dates.'))
+
+    const show = wrapper.findAll('button').find(b => b.text() === 'Show')!
+    await vi.waitFor(() => expect(show.attributes('disabled')).toBeUndefined())
+    ;(show.element as HTMLElement).focus()
+    await show.trigger('click')
+    await vi.waitFor(() => expect((document.activeElement as HTMLElement).getAttribute('data-tour')).toBe('result'))
+  })
+
+  it('says a required date is missing only once Show is pressed, and puts the focus on the date range', async () => {
+    register()
+    const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: '/explorer?provider=wsv' })
+    mounted.push(wrapper)
+    const vm = wrapper.findComponent(ExplorerPage).vm as any
+    await vi.waitFor(() => expect(vm.parameterSelectionState.selection.dataset).toBe('climate_summary'), { timeout: 5000 })
+    vm.stationSelectionState.selection.stations = [{ station_id: '1', name: 'Celle' }]
+    await vi.waitFor(() => expect(dates(wrapper)[1]).toBe(day(0)))
+
+    const [, end] = wrapper.findAll('input[type="date"]')
+    await end!.setValue('')
+    expect(wrapper.text()).not.toContain('End date is required')
+    const show = wrapper.findAll('button').find(b => b.text() === 'Show')!
+    expect(show.attributes('disabled')).toBeUndefined()
+    await show.trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('End date is required'))
+    // the two fields as a group, not one of them: focusing a date input may open its picker (GH-3722)
+    expect(document.activeElement).toBe(end!.element.closest('[role="group"]'))
+  })
+
+  it('starts with the last days of the record where the stations have all ended, until the reader changes them', async () => {
+    register()
+    const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: '/explorer?provider=wsv' })
+    mounted.push(wrapper)
+    const vm = wrapper.findComponent(ExplorerPage).vm as any
+    await vi.waitFor(() => expect(vm.parameterSelectionState.selection.dataset).toBe('climate_summary'), { timeout: 5000 })
+
+    vm.stationSelectionState.selection.stations = [{ station_id: '1', name: 'Soesterberg', end_timestamp: '2008-11-17T00:00:00Z' }]
+    await vi.waitFor(() => expect(dates(wrapper)).toEqual(['2008-10-18', '2008-11-17']))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('The page filled in these dates.'))
+
+    await wrapper.findAll('input[type="date"]')[0]!.setValue('')
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain('The page filled in these dates.'))
+    // both emptied, which is no range of the reader's: still no note under empty fields
+    await wrapper.findAll('input[type="date"]')[1]!.setValue('')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('The page filled in these dates.')
+
+    // a point has no record that ended: the station still selected says nothing of its last days
+    vm.stationSelectionState.mode = 'interpolation'
+    vm.stationSelectionState.interpolation = { source: 'manual', latitude: 50, longitude: 8.9 }
+    await vi.waitFor(() => expect(dates(wrapper)).toEqual([day(30), day(0)]))
+
+    // back to no station at all: the point's dates go with it, and are not left in the address
+    vm.stationSelectionState.selection.stations = []
+    vm.stationSelectionState.mode = 'station'
+    await vi.waitFor(() => expect(vm.stationSelectionState.dateRange).toEqual({ startDate: undefined, endDate: undefined }))
+  })
+
+  it('keeps the point and the dates of a link whose coverage takes a Retry, with one resolution to choose from', async () => {
+    let down = true
+    register()
+    endpoints.push(registerEndpoint('/api/coverage', (event) => {
+      if (!down)
+        return dailyClimateSummaryCoverage()
+      setResponseStatus(event, 503)
+      return { status: 503 }
+    }))
+    const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: '/explorer?provider=wsv&network=pegel&resolution=daily&dataset=climate_summary&parameters=temperature_air_max_2m&mode=interpolation&lat=50&lon=8.9&startDate=2020-01-01&endDate=2020-01-05' })
+    mounted.push(wrapper)
+    const vm = wrapper.findComponent(ExplorerPage).vm as any
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="network-coverage-retry"]').exists()).toBe(true), { timeout: 5000 })
+
+    down = false
+    await wrapper.find('[data-testid="network-coverage-retry"]').trigger('click')
+    await vi.waitFor(() => expect(vm.parameterSelectionState.selection.parameters).toEqual(['temperature_air_max_2m']), { timeout: 5000 })
+    await flushPromises()
+    expect(vm.stationSelectionState.interpolation).toMatchObject({ latitude: 50, longitude: 8.9 })
+    expect(vm.stationSelectionState.dateRange).toEqual({ startDate: '2020-01-01', endDate: '2020-01-05' })
   })
 })

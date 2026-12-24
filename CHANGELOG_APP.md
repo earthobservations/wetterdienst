@@ -22,6 +22,12 @@ Types of changes:
   the Quickstart and the start page). The chosen one holds on every page and is kept in the browser
   (localStorage `wd-docs-tab`, named on the privacy page). Without scripts and in print all are
   shown (GH-5029)
+- `[Explorer]` The warnings of the backend are listed above the result, and an answer with no rows
+  says so (GH-4908)
+- `[Explorer]` The unit of the values in the table, on the chart's axis, as a `# Units:` line of the
+  CSV and in the JSON and GeoJSON (GH-4868)
+- `[Explorer]` "Show" brings the result into view, and a result that is of an earlier selection says
+  so (GH-4868)
 
 ### Changed
 
@@ -29,6 +35,9 @@ Types of changes:
   tasks. It has no side menu (GH-5029)
 - `[Docs]` On a wide screen (from 1280 px) the call and answer of an API page stand beside its
   parameters. "On this page" is then folded above the text (GH-5029)
+- `[Explorer]` A select with one option is chosen, a required date range that no station bounds
+  starts with the last days (said under the fields), and a missing date is said only after "Show"
+  is pressed (GH-4868)
 
 ### Fixed
 

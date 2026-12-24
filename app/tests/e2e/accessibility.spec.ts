@@ -1972,7 +1972,7 @@ test.describe('chart controls by keyboard', () => {
     await expect(readout).toHaveCount(0)
     await page.keyboard.press('ArrowRight')
     await expect(readout).toBeVisible()
-    await expect(announced).toHaveText(/^Sep 1, 2026: .+: [\d.]+; .+: [\d.]+$/)
+    await expect(announced).toHaveText(/^Sep 1, 2026: .+: [\d.]+ °C; .+: [\d.]+ °C$/)
     await expect(readout.locator('dd')).toHaveCount(2)
     await page.keyboard.press('ArrowRight')
     await expect(announced).toHaveText(/^Sep 2, 2026: /)

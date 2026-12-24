@@ -14,7 +14,7 @@ import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
 import { COMPARE_NETWORK, comparePath, MAX_SIDES } from '~/utils/compare-link'
 import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
 import { placeOfQuery } from '~/utils/place-link'
-import { defaultRange, HIGH_RESOLUTION_MAX_VALUES } from '~/utils/row-window'
+import { defaultRange, HIGH_RESOLUTION_MAX_VALUES, lastDaysRange } from '~/utils/row-window'
 import { MAX_ADDITIONAL_STATIONS, MAX_STATION_DISTANCE, serverDataSettings } from '~/utils/server-settings'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { requestUnitTargets } from '~/utils/unit-targets'
@@ -199,6 +199,10 @@ const stationSelectionState = ref<StationSelectionState>({
 // A different dataset (provider, network, resolution, dataset) starts over, as it empties the stations.
 const rangeEdited = ref(Boolean(initialQuery.startDate || initialQuery.endDate))
 const rangeCleared = ref(initialQuery.range === 'all' && !rangeEdited.value)
+// whether a required date that is missing is said (GH-4868)
+const showRequired = ref(false)
+// the dates are the last days the page filled in, where no station says when its record begins: said under the fields, as they are no choice of the reader's
+const datesFilled = ref(false)
 // the window the page chose and the user has not touched: what the note under the date fields says
 const defaultWindow = ref<FittingWindow | null>(null)
 const serverLimits = useServerLimits()
@@ -474,6 +478,7 @@ watch(
     defaultWindow.value = null
     // a run chosen for one product is not carried over to the next one that offers the choice
     leadTime.value = 'short'
+    showRequired.value = false
   },
 )
 
@@ -568,16 +573,43 @@ const dateRangeRequired = computed(() =>
   || parameterSelectionState.value.selection.dateRequired === true,
 )
 
+// Check if station/interpolation/summary selection is complete
+const hasLocationSelection = computed(() => {
+  if (stationSelectionState.value.mode === 'station') {
+    return stationSelectionState.value.selection.stations.length > 0
+  }
+  else {
+    // Both interpolation and summary use the same interpolation selection
+    const interp = stationSelectionState.value.interpolation
+    if (interp.source === 'manual') {
+      return interp.latitude !== undefined && interp.longitude !== undefined
+    }
+    else {
+      return interp.station !== undefined
+    }
+  }
+})
+
 // The date range the page starts for the stations (see `rangeEdited` for who it belongs to). A point
 // (interpolation, summary) has no rows to count, so it is the whole span of the stations' records, as a
 // required range always was; a station selection is the window that fits what the server sends, or the
 // whole span where that fits and a range is required, or no range where it is not.
 function startDateRange() {
+  const wasFilled = datesFilled.value
+  datesFilled.value = false
   const state = stationSelectionState.value
   const stations = state.selection.stations
   if (!stations.length) {
     // a window was for stations that are no longer selected
     defaultWindow.value = null
+    // and dates the page filled in go with what they were for: left in the address, a reload would read them as the reader's own
+    if (wasFilled && !rangeEdited.value) {
+      state.dateRange.startDate = undefined
+      state.dateRange.endDate = undefined
+    }
+    // a point needs a range and has no station to say when: the last days (GH-4868)
+    if (state.mode !== 'station' && !rangeEdited.value && hasLocationSelection.value)
+      startLastDays()
     return
   }
   if (rangeEdited.value)
@@ -598,8 +630,12 @@ function startDateRange() {
   if (state.mode !== 'station' || !resolution || !parameters.length) {
     // the window a station selection started is not the range any more
     defaultWindow.value = null
-    if (dateRangeRequired.value)
-      wholeSpan()
+    if (dateRangeRequired.value) {
+      if (stations.some(s => s.start_timestamp))
+        wholeSpan()
+      else
+        startLastDays()
+    }
     return
   }
   if (rangeCleared.value && !dateRangeRequired.value) {
@@ -627,12 +663,30 @@ function startDateRange() {
     range.endDate = chosen.endDate
     defaultWindow.value = null
   }
+  else if (dateRangeRequired.value) {
+    // a range is asked for, and no station says where its record begins: `wsv` (GH-4868)
+    startLastDays()
+    defaultWindow.value = null
+  }
   else {
     // what the page started before no longer holds, and nothing is the user's
     range.startDate = undefined
     range.endDate = undefined
     defaultWindow.value = null
   }
+}
+
+function startLastDays() {
+  const { resolution, parameters, kind } = parameterSelectionState.value.selection
+  const { mode, selection, dateRange } = stationSelectionState.value
+  // stations that have all ended (`knmi`) have their last days where the record ends, not today. A point is none of them: stations may still be selected from before
+  const stations = mode === 'station' ? selection.stations : []
+  const ends = stations.map(station => station.end_timestamp ? Date.parse(station.end_timestamp.slice(0, 10)) : Number.NaN)
+  const ended = ends.length && ends.every(Number.isFinite) ? Math.min(Math.max(...ends), Date.now()) : undefined
+  const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? stations.length : 1, parameterCount: parameters.length, tidy: mode !== 'station' || dataSettings.value.shape !== 'wide', future: kind === 'forecast', maxRows: serverLimits.value.max_rows, now: ended })
+  dateRange.startDate = chosen.startDate
+  dateRange.endDate = chosen.endDate
+  datesFilled.value = true
 }
 
 watch(
@@ -644,6 +698,8 @@ watch(
     () => parameterSelectionState.value.selection.parameters,
     () => dataSettings.value.shape,
     serverLimits,
+    hasLocationSelection,
+    () => parameterSelectionState.value.selection.kind,
   ],
   startDateRange,
   { deep: true, immediate: true },
@@ -653,6 +709,8 @@ watch(
 function onRangeEdited() {
   const { startDate, endDate } = stationSelectionState.value.dateRange
   defaultWindow.value = null
+  // the dates are the reader's now, also where both were emptied: no note under empty fields
+  datesFilled.value = false
   if (!startDate && !endDate) {
     // a range that is not required, emptied: asking for everything, which is kept. One that is required
     // cannot be empty, and is the page's to fill again at the next change, as it always was; whether
@@ -684,23 +742,6 @@ async function applyRange(range: { startDate: string, endDate: string }) {
   await nextTick()
   dataViewerRef.value?.fetchData()
 }
-
-// Check if station/interpolation/summary selection is complete
-const hasLocationSelection = computed(() => {
-  if (stationSelectionState.value.mode === 'station') {
-    return stationSelectionState.value.selection.stations.length > 0
-  }
-  else {
-    // Both interpolation and summary use the same interpolation selection
-    const interp = stationSelectionState.value.interpolation
-    if (interp.source === 'manual') {
-      return interp.latitude !== undefined && interp.longitude !== undefined
-    }
-    else {
-      return interp.station !== undefined
-    }
-  }
-})
 
 watch(hasLocationSelection, chosen => emit('selection', chosen), { immediate: true })
 
@@ -800,6 +841,30 @@ function fetchData() {
   dataViewerRef.value.fetchData()
 }
 
+// A required date that is missing is said once Show is pressed, not before (GH-4868): the button takes the press for that
+const missingDates = computed(() => {
+  const { startDate, endDate } = stationSelectionState.value.dateRange
+  return !!dataViewerRef.value?.canFetchData && hasLocationSelection.value && dateRangeRequired.value && (!startDate || !endDate)
+})
+
+async function onShow(event: MouseEvent) {
+  const pressed = event.currentTarget instanceof Element ? event.currentTarget : null
+  if (missingDates.value) {
+    showRequired.value = true
+    await nextTick()
+    dateRangeSelectorRef.value?.focusFields()
+    return
+  }
+  const viewer = dataViewerRef.value
+  if (!canFetch.value || !viewer)
+    return
+  // the result is brought into sight once it is there
+  if (await viewer.fetchData()) {
+    await nextTick()
+    viewer.reveal(pressed)
+  }
+}
+
 function clear() {
   dataViewerRef.value?.clearData()
 }
@@ -881,7 +946,7 @@ function removeParameterDistance(id: string, paramName: string) {
   <div class="page-body">
     <ToolWorkbench>
       <template #setup>
-        <ParameterSelection ref="parameterSelectionRef" v-model="parameterSelectionState.selection" :lead-time="selectedLeadTime" data-tour="data" />
+        <ParameterSelection ref="parameterSelectionRef" v-model="parameterSelectionState.selection" :lead-time="selectedLeadTime" auto-select-single data-tour="data" />
 
         <UCard v-if="offersLeadTime" data-testid="lead-time">
           <template #header>
@@ -1290,6 +1355,8 @@ function removeParameterDistance(id: string, paramName: string) {
               :station-count="stationSelectionState.mode === 'station' ? stationSelectionState.selection.stations.length : 1"
               :parameter-count="parameterSelectionState.selection.parameters.length"
               :default-window="defaultWindow"
+              :show-required="showRequired"
+              :filled="datesFilled && !rangeEdited"
               @edited="onRangeEdited"
               @cleared="onRangeCleared"
             />
@@ -1297,7 +1364,7 @@ function removeParameterDistance(id: string, paramName: string) {
             <USeparator v-if="showDateRangeSelector" />
 
             <div v-if="showDateRangeSelector" class="flex flex-col sm:flex-row gap-2">
-              <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch" class="w-full" data-tour="show" @click="fetchData" />
+              <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch && !missingDates" class="w-full" data-tour="show" @click="onShow" />
               <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" @click="clear" />
             </div>
 
