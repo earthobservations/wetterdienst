@@ -1250,3 +1250,24 @@ def test_a_blank_cell_of_one_archive_is_no_reading_beside_the_number_of_another(
     # the run begins in 2026, which these years do not hold: it has to be asked for
     assert api._judged_differently(rows, dataset, (june, run[-1]), (1, 0)) == ["t"]  # noqa: SLF001
     assert api._judged_differently(rows, dataset, (june, run[-1]), (2026, 2026)) == []  # noqa: SLF001
+
+
+def test_an_unreadable_archive_is_dropped_though_the_next_download_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each archive is parsed before the next is asked for, so that an error page is not kept for a week (GH-5027)."""
+    _serving_over(monkeypatch, {"hourly/historical/HABP_1H_13711_20031107_20251231_hist.zip": b"<html>later</html>"})
+    served = api.download_file
+
+    def download(**kwargs: object) -> object:
+        url = str(kwargs["url"])
+        if "/recent/" in url:
+            return File(url=url, content=OSError("503"), status=503)
+        return served(**kwargs)
+
+    dropped: list[str] = []
+    monkeypatch.setattr(api, "download_file", download)
+    monkeypatch.setattr(api, "drop_cached_file", lambda url, *_, **__: dropped.append(url))
+
+    with pytest.raises(DownloadError):
+        _values([("hourly", "data", "temperature_air")], "2025-12-01", "2026-12-20", "13711")
+
+    assert [url.rsplit("/", 1)[-1] for url in dropped] == ["HABP_1H_13711_20031107_20251231_hist.zip"]

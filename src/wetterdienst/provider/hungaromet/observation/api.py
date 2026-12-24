@@ -425,29 +425,36 @@ class HungaroMetObservationValues(TimeseriesValues):
             dataset = parameter_or_dataset.dataset
             columns = [parameter_or_dataset.name_original]
         settings = cast("Settings", self._sr.request.settings)
-        # the oldest period first: the core keeps the first of the rows of one stamp that has a value, which is the
-        # historical archive's, the one with the final checks
-        archives = [
-            (period, archive, content)
-            for period, archive in self._archives_of(station_id, dataset)
-            if (content := self._download(archive, period, settings)) is not None
-        ]
         start, end = self._sr.start, self._sr.end
         window = (start or dt.datetime.min.replace(tzinfo=dt.UTC), end or dt.datetime.max.replace(tzinfo=dt.UTC))
-        rows = pl.DataFrame()
-        for cut in _cuts(dataset, start, end):
-            frames, archives = self._parse(archives, dataset, columns, cut)
-            if frames:
-                rows = pl.concat([rows, *frames])
-            if rows.is_empty():
-                return rows
-            if cut.years is None:
+        first, *wider = _cuts(dataset, start, end)
+        # the oldest period first: the core keeps the first of the rows of one stamp that has a value, which is the
+        # historical archive's, the one with the final checks. Each is parsed before the next is downloaded, so that one
+        # that cannot be read is dropped from the cache though a later download fails
+        archives = []
+        frames = []
+        for period, archive in self._archives_of(station_id, dataset):
+            content = self._download(archive, period, settings)
+            if content is None:
+                continue
+            read, readable = self._parse([(period, archive, content)], dataset, columns, first)
+            frames.extend(read)
+            archives.extend(readable)
+        rows = pl.concat(frames) if frames else pl.DataFrame()
+        years = first.years
+        for cut in wider:
+            if rows.is_empty() or years is None:
                 break
-            columns = _judged_differently(rows, dataset, window, cut.years)
+            columns = _judged_differently(rows, dataset, window, years)
             if not columns:
                 break
             # read again for these alone, the others are settled; what was read of them is let go of first
             rows = rows.filter(~pl.col("parameter").is_in(columns))
+            frames, archives = self._parse(archives, dataset, columns, cut)
+            rows = pl.concat([rows, *frames])
+            years = cut.years
+        if rows.is_empty():
+            return rows
         # the station, resolution and dataset are the core's to write (`shape_provider_frame`)
         return self._note_files_with_rows(rows, dataset)
 
