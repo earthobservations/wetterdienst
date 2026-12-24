@@ -121,7 +121,7 @@ All are optional. Without any, the answer lists every provider. Nothing is downl
 | `extent` | [where its stations are](#extent) |
 | `url`, `copyright` | where the provider publishes the data, and the rights holder's notice |
 | `auth`, `configured` | whether it needs credentials, and whether the server has them |
-| `date_required` | whether a dataset of it needs a `start` and `end` |
+| `date_required` | whether a dataset of it needs a `timestamp` |
 | `parameters` | how many parameters it has in all its datasets |
 
 A provider's country is not where its data is: DWD is German, and its forecasts cover every continent.
@@ -152,7 +152,9 @@ for one network.
 
 - `continents` is declared by hand: a few outlying territories may be named or left out. The `bbox` and the station
   list are the exact answer.
-- A territory is named where the network has stations there, such as the Canary Islands (`africa`) for AEMET.
+- A territory is named where the network has stations there: the Canary Islands and Madeira are `africa` (AEMET, IPMA),
+  Greenland and the Caribbean `north_america`, Guam and Hawaii `oceania`, Turkey `europe` and, east of 34° E, `asia`.
+- An overseas territory counts for its sovereign: Réunion is `FR`.
 - A national network has no `country_codes`: its country is the provider's `country_code`.
 - The `bbox` does not cross the antimeridian: a network with stations on both sides of it has the wide box.
 - Tests hold the extent to the station list where it can be read without a credential: every station is in the `bbox`,
@@ -181,8 +183,9 @@ The answer may be reused for five minutes and has an [`ETag`](../restapi.md#cach
 | 503 | `server-busy` | too many requests at once: retry after `Retry-After` |
 | 504 | `request-timeout` | the server ran out of time: retry |
 
-A network the server cannot import (a broken package) is left out, and `metadata.warnings` says why. Asked for by
-name, it answers a 500, or a 501 where an optional package is missing.
+A network the server cannot import (a broken package) is left out, as is a provider with no other network, and
+`metadata.warnings` says why. `coverage` or `auth` of that network answers a 500, or a 501 where an optional package is
+missing.
 
 ## More examples
 

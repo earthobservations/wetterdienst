@@ -172,7 +172,7 @@ up after a few seconds, at most once a minute per network (after 5 seconds where
 
 | Check | Fails when |
 | --- | --- |
-| `settings` | a `WD_*` or `WD_TS_*` setting is invalid. The server log names the variable |
+| `settings` | a `WD_*` or `WD_TS_*` setting is invalid. The server log names the variable, never its value |
 | `cache` | neither `WD_CACHE_DIR` nor the temporary directory can be written to, and the cache is not disabled |
 
 - Neither probe asks a provider or looks at the load, so one provider that is down does not take the server out of the

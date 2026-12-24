@@ -32,7 +32,16 @@ _OPTIONS = re.compile(r"\A(?:---\n.*?\n---\n|(?::\w+:.*\n)+)", re.DOTALL)
 #: what two variants must agree on, where both say it
 _STATIONS = ("stations", "name", "wmo_id", "station", "latitude", "longitude")
 #: what a question that reads no station asks for, where two variants say it
-_OF_THE_OTHER_ROUTES = ("parameter", "limit", "resolutions", "datasets", "distance", "duration", "return_period")
+_OF_THE_OTHER_ROUTES = (
+    "parameter",
+    "limit",
+    "resolutions",
+    "datasets",
+    "distance",
+    "duration",
+    "return_period",
+    "track",
+)
 #: what picks, groups or reduces the values
 _OPTIONS_OF_VALUES = ("aggregate", "by", "filter", "sort", "first")
 
@@ -69,6 +78,9 @@ def _asked(values: dict) -> dict[str, str]:
         if values.get(key) is not None:
             value = values[key]
             asked[key] = ",".join(value) if isinstance(value, list) else str(value)
+            # `False` in Python and MCP is `false` in REST and on the command line
+            if asked[key] in ("True", "False"):
+                asked[key] = asked[key].lower()
     parameters = values.get("parameters")
     if parameters:
         asked["parameters"] = ",".join(parameters) if isinstance(parameters, list) else parameters
