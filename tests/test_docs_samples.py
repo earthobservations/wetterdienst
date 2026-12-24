@@ -464,7 +464,7 @@ def test_rest_samples_are_requests_the_api_takes(request_: Request, openapi: dic
 
 def test_the_pages_show_requests_of_every_kind() -> None:
     """The extraction finds the requests (a parser that finds none passes every test above)."""
-    shown = {request_.path.removeprefix("/api/") for request_ in REQUESTS}
+    shown = {request_.path.removeprefix("/api/").removeprefix("v1/") for request_ in REQUESTS}
     assert {"stations", "values", "coverage", "interpolate", "summarize"} <= shown
 
 
