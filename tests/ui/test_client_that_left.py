@@ -19,6 +19,7 @@ import logging
 import socket
 import threading
 import time
+import weakref
 from typing import TYPE_CHECKING, Any, Self
 from urllib.parse import urlencode
 
@@ -27,7 +28,7 @@ import uvicorn
 
 from tests.ui.test_operations import _HANG, _until
 from tests.ui.test_row_budget import _middleware
-from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider, _params, slow, time_out_at  # noqa: F401
+from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider, _params, slow, time_out_at, time_out_when  # noqa: F401
 from wetterdienst.ui import restapi, streaming
 from wetterdienst.ui.middleware import RequestContextMiddleware, _Exchange
 from wetterdienst.ui.row_budget import RowTicket
@@ -821,3 +822,42 @@ def test_the_walk_of_a_stream_whose_late_chunk_has_rows_is_freed_without_a_colle
     finally:
         gc.enable()
     assert slow.snapshot() == STATIONS[:2]
+
+
+@pytest.mark.usefixtures("slow")
+def test_the_late_chunk_of_a_csv_stream_that_timed_out_is_freed_without_a_collection(
+    live_port: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The bytes the thread made for nobody go with its end, as the walk does."""
+
+    class Chunk(bytearray):
+        pass
+
+    held: list[weakref.ref] = []
+    reading, release = threading.Event(), threading.Event()
+
+    def chunks(*_args: object, **_kwargs: object) -> Iterator[bytes]:
+        yield b"a\n"
+        reading.set()
+        assert release.wait(_HANG)
+        chunk = Chunk(b"late\n")
+        held.append(weakref.ref(chunk))
+        yield chunk
+
+    monkeypatch.setattr(restapi, "csv_stream", chunks)
+    time_out_when(monkeypatch, streaming, reading.is_set)
+    gc.collect()
+    gc.disable()
+    try:
+        with _Connection(live_port) as connection:
+            connection.get(_target(STATIONS[:2], format="csv", timestamp="2000-01-01/2000-12-31"))
+            # until the connection is cut
+            while chunk := connection.socket.recv(65536):
+                connection.buffer += chunk
+        release.set()
+        _wait(lambda: _middleware().in_flight == 0, "the place given back")
+        _wait(lambda: bool(held) and held[0]() is None, "the late chunk freed")
+    finally:
+        release.set()
+        gc.enable()

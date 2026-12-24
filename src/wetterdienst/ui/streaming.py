@@ -197,9 +197,11 @@ async def _drive(
         step = asyncio.ensure_future(run_in_threadpool(_next_chunk, cancellation, context, chunks))
         if running is not None:
             running.add(step)
+            # gone as soon as its thread is: a response that ended before it keeps no result of it, the chunk
+            step.add_done_callback(running.discard)
         step.add_done_callback(_retrieve)
         try:
-            done, _ = await asyncio.wait({step}, timeout=seconds or None)
+            done, pending = await asyncio.wait({step}, timeout=seconds or None)
         except asyncio.CancelledError as gone:
             # its traceback holds this frame, and through it the chunks and what they have read, in a cycle
             _drop_tracebacks(gone)
@@ -211,10 +213,8 @@ async def _drive(
                 yield tail
                 return
             # as above: the traceback of the error holds this frame, and a cycle would keep what the walk has read
-            del chunks, step, running
+            del chunks, step, running, pending
             raise TimeoutError
-        if running is not None:
-            running.discard(step)
         chunk: bytes | object = step.result()
         if chunk is _DONE:
             return
@@ -322,6 +322,8 @@ class _EndsItsWork(StreamingResponse):
                 cancellation.set("response-ended")
             if working := {step for step in self._running if not step.done()}:
                 scope.setdefault("state", {})[RUNNING_WORK] = working
+                # the traceback of a stream that raised holds this frame, and the set with the steps in it
+                del working
 
     def _cut(self, scope: Scope) -> None:
         """Drop the connection of a client that takes nothing, so that the server does not wait to send what it has."""
