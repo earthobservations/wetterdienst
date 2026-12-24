@@ -235,6 +235,10 @@ const placeItems = computed(() => !placesWanted.value || placesOff.value || !isP
       disabled: !placesCurrent.value,
     })))
 
+// The first place is the one Enter takes (GH-4775): the rows of the text before are disabled while the answer of the text is awaited, so the menu's highlight (which it moves to the
+// first row that is not disabled at every key) is on the first station then, and nothing moves it up to the places that arrive. Where places come that can be chosen, the first is
+// highlighted, however fast the text was typed, unless the reader has put the highlight somewhere: the arrow keys and the pointer are told (`useReaderHighlight`, as in `PlaceField`,
+// GH-4821). While the greyed places of the text before are listed, Enter takes nothing the reader has not moved to.
 const menu = useTemplateRef<HighlightMenu>('menu')
 const { highlightFirst, startOver } = useReaderHighlight(menu, { text: searchTerm, open, awaiting: () => placeItems.value.some(item => item.disabled) })
 
@@ -271,10 +275,6 @@ const items = computed(() => headed.value
     ]
   : [...placeItems.value, ...shownStations.value, ...downRows.value])
 
-// The first place is the one Enter takes (GH-4775): the rows of the text before are disabled while the answer of the text is awaited, so the menu's highlight (which it moves to the
-// first row that is not disabled at every key) is on the first station then, and nothing moves it up to the places that arrive. Where places come that can be chosen, the first is
-// highlighted, however fast the text was typed, unless the reader has put the highlight somewhere: the arrow keys and the pointer are told (`useReaderHighlight`, as in `PlaceField`,
-// GH-4821). While the greyed places of the text before are listed, Enter takes nothing the reader has not moved to.
 // a Retry that works takes its notice, and the focus in it, away: the focus goes on to the search the list fills (the map, which has no control to take it, leaves it where it falls)
 useFocusAfterRetry(() => !!props.retryable && failureShown.value, failedNotice, () => (menu.value as { triggerRef?: HTMLElement } | null)?.triggerRef)
 const choosablePlaces = computed(() => placeItems.value.filter(item => !item.disabled).map(item => item.value).join('\n'))

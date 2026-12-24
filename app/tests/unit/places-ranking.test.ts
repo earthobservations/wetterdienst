@@ -79,3 +79,17 @@ describe('a first place that a namesake abroad does not pass', () => {
     expect(placesOfPhoton({ features: [first, namesake] }, MAX_PLACES, query)!.map(place => place.name)).toEqual([first.properties.name, namesake.properties.name])
   })
 })
+
+// a city found under another name passes only a namesake abroad of exactly the text
+describe('a German city found under another name', () => {
+  const hit = (name: string, key: string, value: string, countrycode: string, type?: string) => ({ geometry: { coordinates: [8, 50] }, properties: { name, type, osm_key: key, osm_value: value, countrycode, country: countrycode } })
+  it.each([
+    ['Fribourg', hit('Freiburg', 'place', 'town', 'CH'), hit('Freiburg im Breisgau', 'place', 'city', 'DE')],
+    ['Giesen', hit('Giesen', 'place', 'village', 'DE'), hit('Gießen', 'place', 'city', 'DE')],
+    ['Hille', hit('Hille', 'place', 'village', 'DE'), hit('Halle (Saale)', 'place', 'city', 'DE')],
+    ['Nordrhein-Westfalen', hit('North Rhine-Westphalia', 'place', 'state', 'DE', 'state'), hit('Cologne', 'place', 'city', 'DE')],
+    ['Rhine', hit('Rhein', 'waterway', 'river', 'DE'), hit('Rheine', 'place', 'city', 'DE')],
+  ])('%s', (query, first, city) => {
+    expect(placesOfPhoton({ features: [first, city] }, MAX_PLACES, query)!.map(place => place.name)).toEqual([first.properties.name, city.properties.name])
+  })
+})

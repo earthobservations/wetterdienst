@@ -205,7 +205,7 @@ function isNamed(name: string, query: string): boolean {
  * The places that are moved to the front of the search's order (GH-4867), which ranks by how well a text matches more than by how large a place
  * is: Germany's cities of the typed name. Failing one, and only where the search's own first place is no city, country or region of that name, which
  * is what was asked for (`Wien` for `Vienna`, the state `Brandenburg`): the first city or country of that name, else the first town of that name, else
- * a city of Germany that the search found under another name than the one it answers with (`Köln` for `Cologne`). Everything else keeps the search's
+ * (where the first place is a namesake abroad) a city of Germany that the search found under another name than the one it answers with (`Köln` for `Cologne`). Everything else keeps the search's
  * own order, so that the namesakes abroad stay where they were.
  */
 function leaders(hits: readonly Hit[], query: string): Hit[] {
@@ -228,6 +228,10 @@ function leaders(hits: readonly Hit[], query: string): Hit[] {
   const town = named.find(hit => hit.place.kind === 'town')
   if (town)
     return [town]
+  // only where the search has a namesake abroad of exactly the text first (the village `Cologne` in Italy): a German place of the name, or a first place that is found
+  // under another name (`Freiburg` in Switzerland for `Fribourg`, a state, a river), is what was asked for
+  if (!best || best.german || !isNamed(best.place.name, query))
+    return []
   // not a city whose name has the text in it (`Mainz` for `Main`, `Wiesbaden` for `Wies`): that one was found under the name it has, and a river or a village of exactly the text stays first
   const other = hits.find(hit => hit.german && hit.city && !fold(hit.place.name).includes(fold(normalisePlaceQuery(query))))
   return other ? [other] : []
