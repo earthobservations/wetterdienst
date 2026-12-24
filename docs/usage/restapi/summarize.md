@@ -31,7 +31,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/summarize" \
 
 **Python**
 
-The library needs no server, but the `interpolation` extra (`pip install "wetterdienst[interpolation]"`).
+The library needs no server.
 
 ```python
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
@@ -106,12 +106,14 @@ The answer to the REST call, shortened to the value and to a part of `metadata`.
 
 ## How it picks
 
-At each timestamp the reading is that of the nearest station that has one, up to the distance the quantity allows:
+At each timestamp the reading is that of the nearest station that has one, among the stations read. These are read
+nearest first until more add little, so a value can be null although a station farther out has one; a higher
+`num_additional_stations` reads more. How far a station may be depends on the quantity:
 
 | Quantity | Stations up to |
 | --- | --- |
 | air temperature, humidity, pressure, wind speed, sunshine and others that vary slowly | 40 km |
-| precipitation, new snow and visibility | 20 km (hourly), 15 km (minutes), 30 km (6-hourly, subdaily), 40 km (daily and coarser) |
+| precipitation, new snow and visibility, and their weather codes and day counts | 20 km (hourly), 15 km (minutes), 30 km (6-hourly, subdaily), 40 km (daily and coarser) |
 
 It takes more quantities than [interpolation](interpolate.md): also codes such as `precipitation_form`, counts of days,
 phenology dates and the highest UV index of the day. Wind directions and a river's readings are not summarized. What
@@ -284,7 +286,7 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 - **`summary_station_distance_heterogeneous`** · number, 0 to 200 · optional
 
-  The same for precipitation, new snow and visibility, at hourly resolution: 20 if left out, and scaled for other
+  The same for precipitation, new snow, visibility and their codes, at hourly resolution: 20 if left out, and scaled for other
   resolutions. Example: `summary_station_distance_heterogeneous=30`
 
 - **`min_gain_of_value_pairs`** · number, above 0 · default `0.1`
@@ -306,23 +308,23 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 | --- | --- | --- |
 | `values` | always | one entry per parameter and timestamp: `value`, `distance` (km) and `taken_station_id`, the station it was read from |
 | `metadata` | always | [source, licence, credit line, your request, counts and warnings](../restapi.md#response-metadata) |
-| `stations` | `with_stations=true` | the stations used, once per dataset, with `distance` (km) and `elevation_difference` (m) from the point |
+| `stations` | `with_stations=true` | the stations used, once per dataset, with `distance` (km) and `elevation_difference` (m, null where the point has no elevation) from the point |
 | `settings` | `with_metadata=true` | the settings the answer was got with |
 
 - `station_id` of a value is made up from the point, so it names no station. Entries have no `quality_flags`: a reading
   that a [quality check](../../data/plausibility.md) rejects or flags is not used.
 - `metadata.request` has the `elevation` used (null for none) and `elevation_corrected`, the parameters brought to it.
-- A parameter that no station in reach has leaves no rows, or null values.
+- A parameter that none of the stations read has leaves no rows, or null values.
 - A parameter that is not summarized has no rows, and the warning
   `parameter-not-estimated` names it. An empty `values` is a 200, not an error.
 - `format=geojson` is a [FeatureCollection](../restapi.md#what-every-endpoint-shares) with one feature for the point.
-  A `csv` holds the rows only, the ids joined by commas.
+  A `csv` holds the rows only.
 
 ## Limits
 
 The request is refused with a 400 when the stations within its distance are too many: the hosted server reads up to 100
-stations and answers up to 500,000 rows, and has 60 seconds for a request. A distance is at most 200 km. Narrow the
-distance or the window. [All limits](../restapi.md#limits).
+stations and answers up to 500,000 rows, and has 60 seconds for a request. The distance you give is at most 200 km (scaled by the
+resolution for precipitation). Narrow the distance or the window. [All limits](../restapi.md#limits).
 
 ## What can go wrong
 
@@ -365,12 +367,13 @@ curl -G "https://wetterdienst.eobs.org/api/v1/summarize" \
   -d "timestamp=2022-01-01/2022-01-20" \
   -d "with_stations=true"
 
-# Rain, from stations up to 15 km away at hourly resolution.
+# Hourly rain at a point, from stations up to 15 km away.
 curl -G "https://wetterdienst.eobs.org/api/v1/summarize" \
   -d "provider=dwd" \
   -d "network=observation" \
-  -d "parameters=daily/climate_summary/precipitation_amount" \
-  -d "station=02480" \
+  -d "parameters=hourly/precipitation/precipitation_amount" \
+  -d "latitude=52.8" \
+  -d "longitude=12.9" \
   -d "timestamp=2022-01-01/2022-01-20" \
   -d "summary_station_distance_heterogeneous=15"
 ```

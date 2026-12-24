@@ -115,8 +115,8 @@ alone. How far a station may be depends on the quantity:
 | air temperature, humidity, pressure, wind speed, sunshine and others that vary slowly | 40 km |
 | precipitation, new snow and visibility | 20 km (hourly), 15 km (minutes), 30 km (6-hourly, subdaily), 40 km (daily and coarser) |
 
-Wind directions, weather codes, counts of days, dates and a river's readings are not interpolated; most of the codes,
-counts and dates are [summarized](summarize.md). What else is left out, how elevation is handled and why an answer can
+Wind directions, weather codes, counts of days, dates and a river's readings are not interpolated; the forecast
+weather codes, most counts and the dates are [summarized](summarize.md). What else is left out, how elevation is handled and why an answer can
 be empty or null are under [Interpolation](../interpolation.md).
 
 ## Parameters
@@ -177,7 +177,7 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 - **`latitude`** · number, -90 to 90 · optional
 
-  The point, with `longitude`. Example: `latitude=50.0`
+  The point, with `longitude`. Interpolation takes 80° south to 84° north only. Example: `latitude=50.0`
 
 - **`longitude`** · number, -180 to 180 · optional
 
@@ -185,8 +185,8 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 - **`station`** · text · optional
 
-  A station to use as the point. The answer is then made for its position and elevation. An id no station has is a
-  404. Example: `station=02480`
+  A station to use as the point, at its position and elevation. It answers alone wherever it has a reading; the
+  others fill its gaps. An id no station has is a 404. Example: `station=02480`
 
 - **`elevation`** · number · optional
 
@@ -290,7 +290,7 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 - **`use_nearby_station_distance`** · number, 0 or more · default `1.0`
 
-  A station nearer than this many km answers alone, with its own reading. Example: `use_nearby_station_distance=0`
+  A station nearer than this many km answers alone, with its reading (brought to the `elevation`, if one is given). Example: `use_nearby_station_distance=0`
 
 - **`min_gain_of_value_pairs`** · number, above 0 · default `0.1`
 
@@ -299,7 +299,7 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 - **`num_additional_stations`** · whole number, 0 to 20 · default `3`
 
-  How many stations that add less than that are read all the same. Example: `num_additional_stations=5`
+  How many stations that add less than that are read all the same; more while none surround the point. Example: `num_additional_stations=5`
 
 <!-- /parameters -->
 
@@ -311,24 +311,24 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 | --- | --- | --- |
 | `values` | always | one entry per parameter and timestamp: `value`, `distance_mean` (km) and `taken_station_ids`, the stations it was made from |
 | `metadata` | always | [source, licence, credit line, your request, counts and warnings](../restapi.md#response-metadata) |
-| `stations` | `with_stations=true` | the stations used, once per dataset, with `distance` (km) and `elevation_difference` (m) from the point |
+| `stations` | `with_stations=true` | the stations used, once per dataset, with `distance` (km) and `elevation_difference` (m, null where the point has no elevation) from the point |
 | `settings` | `with_metadata=true` | the settings the answer was got with |
 
 - `station_id` of a value is made up from the point, so it names no station. Entries have no `quality_flags`: a reading
   that a [quality check](../../data/plausibility.md) rejects or flags is not used.
 - `metadata.request` has the `elevation` used (null for none) and `elevation_corrected`, the parameters brought to it.
-- A `value` can be null: no four stations with a reading surround the point. A warning says so where no timestamp
-  has a value.
+- A `value` can be null: no four stations with a reading surround the point. A warning says so where the stations
+  found do not surround it at all.
 - A parameter that is not interpolated has no rows, and the warning
   `parameter-not-estimated` names it. An empty `values` is a 200, not an error.
 - `format=geojson` is a [FeatureCollection](../restapi.md#what-every-endpoint-shares) with one feature for the point.
-  A `csv` holds the rows only, the ids joined by commas.
+  A `csv` holds the rows only, the ids of a row joined by commas.
 
 ## Limits
 
 The request is refused with a 400 when the stations within its distance are too many: the hosted server reads up to 100
-stations and answers up to 500,000 rows, and has 60 seconds for a request. A distance is at most 200 km. Narrow the
-distance or the window. [All limits](../restapi.md#limits).
+stations and answers up to 500,000 rows, and has 60 seconds for a request. The distance you give is at most 200 km (scaled by the
+resolution for precipitation). Narrow the distance or the window. [All limits](../restapi.md#limits).
 
 ## What can go wrong
 
@@ -352,7 +352,7 @@ An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and
 ## More examples
 
 ```bash
-# At a height on a mountain: each station's temperature is brought to 1500 m first.
+# At a height on a mountain: the temperatures of the stations around are brought to 1500 m first.
 curl -G "https://wetterdienst.eobs.org/api/v1/interpolate" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -360,14 +360,16 @@ curl -G "https://wetterdienst.eobs.org/api/v1/interpolate" \
   -d "latitude=47.48" \
   -d "longitude=11.06" \
   -d "elevation=1500" \
+  -d "use_nearby_station_distance=0" \
   -d "timestamp=2022-01-02"
 
-# A station as the point, with the stations used.
+# A station as the point, blended from the stations around it instead of read from it.
 curl -G "https://wetterdienst.eobs.org/api/v1/interpolate" \
   -d "provider=dwd" \
   -d "network=observation" \
   -d "parameters=daily/kl/temperature_air_mean_2m" \
   -d "station=02480" \
+  -d "use_nearby_station_distance=0" \
   -d "timestamp=2022-01-02" \
   -d "with_stations=true"
 
