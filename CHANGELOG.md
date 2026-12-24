@@ -61,6 +61,12 @@ Types of changes:
   longer ask once more for such a file that does not parse (GH-4971)
 - A process forked while another thread was using the cache no longer hangs at its own first use of
   it, and `GET /ready` in it probes the disk again (GH-4975)
+- A database of directory listings that another process holds locked for more than a minute no
+  longer moves the whole cache to a temporary directory: listings are asked of the source and the
+  database is tried again every minute, and this is logged once. Where the cache directory's file
+  system cannot lock, it is used without listings for good (GH-4986)
+- A process forked while another thread built a `Settings` with a limit, or fetched ahead, no
+  longer hangs at its own first such use (GH-5075)
 
 ## [0.208.0] - 2026-12-23
 

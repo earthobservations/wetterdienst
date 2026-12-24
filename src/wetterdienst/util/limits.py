@@ -15,6 +15,7 @@ This module imports nothing heavy (no aiohttp, no fsspec, no pydantic), so `Sett
 
 from __future__ import annotations
 
+import os
 import re
 import threading
 from pathlib import Path
@@ -106,6 +107,16 @@ _cache_max: dict[Path, int] = {}
 #: the (setting, directory) pairs whose registered value was given as an argument (or assigned), which the environment
 #: does not replace (GH-4974)
 _argument: set[tuple[str, Path]] = set()
+
+
+def _after_fork_in_child() -> None:
+    """Give a forked process a lock that no thread of the parent holds (GH-5075)."""
+    global _lock  # noqa: PLW0603
+    _lock = threading.Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
 
 
 def register(
