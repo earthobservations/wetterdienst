@@ -23,14 +23,16 @@
 // (components/UseMyLocation.vue; the position is rounded to about 1 km, and asked for on the press alone). `locate` is
 // the query of the `stations` request that is ranked by the position (`rank=1`: provider, network and parameters of
 // the stations this picker lists), or `'list'` where the picker holds the whole list already (the stripes' stations
-// have no ranking by position, and the list is at hand: nothing is sent). A station found is picked as a pick from the
+// have no ranking by position, and the list is at hand: nothing is sent): there a station that stopped reporting is passed over and none farther than
+// `PLACE_REACH_KM` is picked, as for a saved place (GH-4848). A station found is picked as a pick from the
 // search would be (added for several, in place of the one before for one), and its distance is told.
 //
 // Saved places (GH-4618): a dropdown of the reader's saved towns and stations (components/SavedPlaces.vue), in the picker
 // of every tool, to choose from and to manage; what is shown is kept with the page's own Save control (GH-4793), not here.
 // With the picker's `network` an entry that is a station of it is picked as it is. Any other entry (a town, a station of
 // another network) has its position used: the page's own nearest station is picked, and the answer says which it took and
-// how far it is; where none is within `PLACE_REACH_KM` it says so and picks none, never a far one. A page that finds the
+// how far it is; where none is within `PLACE_REACH_KM` it says so and picks none, never a far one (a list the picker holds: only a
+// station that still reports). A page that finds the
 // stations near a place itself (`places`, the forecast) is handed the entry as a place instead (`update:place`).
 import type { PlaceMatch } from '#shared/utils/places'
 import type { HighlightMenu } from '~/composables/useReaderHighlight'
@@ -43,7 +45,7 @@ import SavedPlaces from '~/components/SavedPlaces.vue'
 import SegmentedControl from '~/components/SegmentedControl.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
-import { PLACE_REACH_KM } from '~/utils/place-stations'
+import { nearestReporting, PLACE_REACH_KM, withinReach } from '~/utils/place-stations'
 import { isStationOf } from '~/utils/saved-places'
 import { readStationPickerMode, writeStationPickerMode } from '~/utils/station-picker-mode'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
@@ -336,17 +338,9 @@ const savedProblem = ref('')
 let savedLookup = 0
 
 async function nearestTo(point: Point): Promise<S | null> {
-  if (props.locate === 'list') {
-    let best: { station: S, distance: number } | null = null
-    for (const station of props.stations) {
-      if (station.latitude == null || station.longitude == null)
-        continue
-      const distance = distanceKm(point, { latitude: station.latitude, longitude: station.longitude })
-      if (!best || distance < best.distance)
-        best = { station, distance }
-    }
-    return best?.station ?? null
-  }
+  // the list in hand has the closed stations too: a closed one has no weather now, and is passed over, as for a saved place (GH-4848)
+  if (props.locate === 'list')
+    return nearestReporting(point, props.stations)?.station ?? null
   const answer = await $fetch<{ stations: S[] }>('/api/stations', {
     query: { ...props.locate, latitude: point.latitude, longitude: point.longitude, rank: 1 },
     ...API_FETCH,
@@ -404,8 +398,15 @@ async function onPosition(point: Point) {
       lookupProblem.value = t('location.noneNear')
       return
     }
+    const km = distanceKm(point, station as Point)
+    const away = formatDistance(km, locale.value)
+    // never a far station of the list as the reader's: it is told, and not picked (GH-4848). The ranked request is the page's own, whose reach is its own.
+    if (props.locate === 'list' && !withinReach(km)) {
+      lookupProblem.value = t('location.tooFar', { reach: PLACE_REACH_KM, station: stationShortLabel(station), distance: away })
+      return
+    }
     addPick(station)
-    found.value = t('location.nearest', { name: stationShortLabel(station), distance: formatDistance(distanceKm(point, station as Point), locale.value) })
+    found.value = t('location.nearest', { name: stationShortLabel(station), distance: away })
   }
   catch {
     if (mine === lookup)
@@ -492,7 +493,7 @@ async function onChoose(entry: SavedPlace) {
     }
     const away = formatDistance(distanceKm(point, station as Point), locale.value)
     // never a far station as the place's: it is told, and not picked
-    if (distanceKm(point, station as Point) > PLACE_REACH_KM) {
+    if (!withinReach(distanceKm(point, station as Point))) {
       savedProblem.value = t('savedPlaces.tooFar', { place: entry.name, reach: PLACE_REACH_KM, station: stationShortLabel(station), distance: away })
       return
     }

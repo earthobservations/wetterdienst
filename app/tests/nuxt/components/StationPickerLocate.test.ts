@@ -272,6 +272,32 @@ describe('a press, with the list in hand', () => {
     expect(status(wrapper).text()).toMatch(/^Nearest station: Hamburg-Fuhlsbüttel \(01975\), \d/)
   })
 
+  // the rules of a saved place (GH-4848): a station that still reports, and one within reach, or none
+  it('passes over a station that stopped reporting for one that still does', async () => {
+    mockBrowser({ fix: { latitude: 53.6, longitude: 10.05 } })
+    const closed = { station_id: '09999', name: 'Closed', region: 'Hamburg', latitude: 53.6, longitude: 10.05, end_timestamp: '2001-01-01T00:00:00+00:00' }
+    const { wrapper, picked } = await mountPage({ locate: 'list', stations: [closed, hamburg] })
+    await button(wrapper).trigger('click')
+    await vi.waitFor(() => expect(picked.value).toEqual([hamburg]))
+  })
+
+  it('picks none where the nearest one that reports is beyond the reach, and says so with the nearest', async () => {
+    mockBrowser({ fix: { latitude: 48.14, longitude: 11.58 } })
+    const { wrapper, picked } = await mountPage({ locate: 'list', stations: [berlin, potsdam] })
+    await button(wrapper).trigger('click')
+    await vi.waitFor(() => expect(problem(wrapper).text()).toMatch(/^No station is within 50 km of your position\. The nearest, Potsdam \(03987\), is [\d,]+ km away, so it is not picked\.$/))
+    expect(picked.value).toEqual([])
+    expect(status(wrapper).text()).toBe('')
+  })
+
+  it('tells that no station is near where all of them have stopped', async () => {
+    mockBrowser({ fix: { latitude: 53.6, longitude: 10.05 } })
+    const { wrapper, picked } = await mountPage({ locate: 'list', stations: [{ ...hamburg, end_timestamp: '2001-01-01T00:00:00+00:00' }] })
+    await button(wrapper).trigger('click')
+    await vi.waitFor(() => expect(problem(wrapper).text()).toBe('No station was found near your position.'))
+    expect(picked.value).toEqual([])
+  })
+
   it('tells where the list has no station with a position', async () => {
     mockBrowser({})
     const { wrapper } = await mountPage({ locate: 'list', stations: [{ station_id: '1', name: 'No place', region: null, latitude: null, longitude: null }] })

@@ -48,6 +48,9 @@ Types of changes:
 - The place search lists large places first: German cities of the typed name (`Freiburg`, `Halle`)
   or, where no place has the name, a German city found under another one (`Köln` for `Cologne`),
   above the villages and places abroad that it listed before them (GH-4867)
+- `[Stripes, Compare]` "Use my location" and a saved place no longer pick a station that stopped
+  reporting, and "Use my location" no station farther than 50 km: it says so and names the
+  nearest (GH-4848)
 
 ## [0.68.0] - 2026-12-24
 
