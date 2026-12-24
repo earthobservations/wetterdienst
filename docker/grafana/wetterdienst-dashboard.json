@@ -139,7 +139,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "round(sum(increase(wetterdienst_requests_total{status=~\"5..\"}[$__range])) or vector(0)) + round(sum(increase(wetterdienst_tool_calls_total{status=~\"5..\"}[$__range])) or vector(0))",
+          "expr": "round(sum(increase(wetterdienst_requests_total{route!~\"/health|/ready\",status=~\"5..\"}[$__range])) or vector(0)) + round(sum(increase(wetterdienst_tool_calls_total{status=~\"5..\"}[$__range])) or vector(0))",
           "legendFormat": "errors",
           "refId": "A",
           "instant": true,
@@ -441,7 +441,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sort_desc(round(sum by (problem) (increase(wetterdienst_requests_total{problem!=\"none\"}[$__range]) or increase(wetterdienst_tool_calls_total{problem!=\"none\"}[$__range]))) > 0)",
+          "expr": "sort_desc(round(sum by (problem) (increase(wetterdienst_requests_total{route!~\"/health|/ready\",problem!=\"none\"}[$__range]) or increase(wetterdienst_tool_calls_total{problem!=\"none\"}[$__range]))) > 0)",
           "legendFormat": "{{problem}}",
           "refId": "A",
           "instant": true,
@@ -496,7 +496,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (status) (rate(wetterdienst_requests_total{status=~\"[45]..\"}[$__rate_interval])) > 0",
+          "expr": "sum by (status) (rate(wetterdienst_requests_total{route!~\"/health|/ready\",status=~\"[45]..\"}[$__rate_interval])) > 0",
           "legendFormat": "HTTP {{status}}",
           "refId": "A"
         },

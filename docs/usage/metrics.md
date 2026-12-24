@@ -26,7 +26,9 @@ make up a label value either: anything that is not a known route, method, tool, 
 - A tool call is one `tool_calls_total`. The request the tool makes inside the server is not counted again; the
   client's own `POST /mcp` is an HTTP request like any other.
 - `problem` is the last part of the error's `type` (see [Errors](restapi.md#errors)), `none` for a success. A tool
-  call that fails before it reaches the API is `tool-refused`.
+  call that fails before it reaches the API is `tool-refused`; one that fails after it is `tool-failed`.
+- A client that left before the answer is `client-left`, with the `status` `none`; a tool call that its client gave
+  up is `cancelled`.
 - `server-busy` refusals are the requests and tool calls with that `problem`.
 - A stream that fails after it began counts as the `200` it started with.
 - The health probes count too (`/health`, `/ready`); the dashboard leaves them out.

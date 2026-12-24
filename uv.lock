@@ -6104,7 +6104,7 @@ requires-dist = [
     { name = "platformdirs", specifier = ">=4,<5" },
     { name = "polars", extras = ["calamine"], specifier = ">=1.43.2,<3" },
     { name = "portion", specifier = ">=2.4.2,<3" },
-    { name = "prometheus-client", marker = "extra == 'metrics'", specifier = ">=0.21,<1" },
+    { name = "prometheus-client", marker = "extra == 'metrics'", specifier = ">=0.18,<1" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'postgresql'", specifier = ">=3.0.2,<4" },
     { name = "pyarrow", specifier = ">=22.0.0" },
     { name = "pydantic", specifier = ">=2.7.3,<3" },

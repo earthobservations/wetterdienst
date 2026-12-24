@@ -115,7 +115,6 @@ def test_without_the_setting_nothing_is_counted_or_served(fresh_mcp: None) -> No
 
 def test_the_server_without_the_setting_imports_no_prometheus_client() -> None:
     """Started and asked without the setting, the server does not import the client, installed or not."""
-    """A host that does not set the address has no counting and no MCP middleware."""
     code = (
         "import sys\n"
         "from starlette.testclient import TestClient\n"
@@ -437,6 +436,90 @@ def test_a_port_that_is_taken_refuses_the_start(
 
     assert failed["type"] == "lifespan.startup.failed"
     assert "run one worker" in failed["message"]
+
+
+@pytest.mark.parametrize("listen", ["a..b:7891", "no-such-host.invalid:7891"])
+def test_an_address_that_cannot_be_served_refuses_the_start(
+    monkeypatch: pytest.MonkeyPatch,
+    fresh_mcp: None,  # noqa: ARG001
+    listen: str,
+) -> None:
+    """Whatever fails: an exception raised out of the lifespan would leave uvicorn serving without one."""
+    pytest.importorskip("prometheus_client")
+    monkeypatch.setenv("WD_RESTAPI_METRICS_LISTEN", listen)
+
+    (failed,) = _start_lifespan()
+
+    assert failed["type"] == "lifespan.startup.failed"
+    assert "WD_RESTAPI_METRICS_LISTEN" in failed["message"]
+
+
+def test_what_the_mcp_transport_refuses_itself_has_a_problem(
+    served: tuple[TestClient, Callable[[], str], int],
+) -> None:
+    """Its errors are no problems of the API, and would else be counted as successes."""
+    client, scrape, _ = served
+    assert (
+        client.post(
+            "/mcp/v1", content=b"nonsense", headers=MCP_HEADERS | {"Content-Type": "application/json"}
+        ).status_code
+        == 400
+    )
+
+    assert _series(scrape(), "wetterdienst_requests_total") == {
+        _labels(method="POST", problem="request-refused", route="/mcp/v1", status="400"): 1
+    }
+
+
+def test_a_client_that_leaves_before_the_answer_is_counted_as_one(
+    served: tuple[TestClient, Callable[[], str], int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The answer is dropped, so there is no status, and it is no success."""
+    import time  # noqa: PLC0415
+
+    _, scrape, _ = served
+
+    def get_glossary(*_: object, **__: object) -> list[object]:
+        time.sleep(0.5)
+        return []
+
+    monkeypatch.setattr(restapi, "get_glossary", get_glossary)
+    messages = [{"type": "http.request", "body": b"", "more_body": False}, {"type": "http.disconnect"}]
+
+    async def receive() -> dict[str, Any]:
+        return messages.pop(0)
+
+    async def send(_: dict[str, Any]) -> None:
+        pytest.fail("nothing is sent to a client that has left")
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": "/api/glossary",
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"host", b"localhost")],
+    }
+    asyncio.run(restapi.app(scope, receive, send))
+
+    assert _series(scrape(), "wetterdienst_requests_total") == {
+        _labels(method="GET", problem="client-left", route="/api/v1/glossary", status="none"): 1
+    }
+
+
+def test_the_dashboard_leaves_the_probes_out() -> None:
+    """A `/ready` that is polled and fails would else be most of the errors it shows."""
+    dashboard = json.loads((ROOT / "docker" / "grafana" / "wetterdienst-dashboard.json").read_text())
+    for panel in dashboard["panels"]:
+        for target in panel.get("targets", []):
+            expression = target["expr"]
+            selectors = expression.count("wetterdienst_requests_total") + expression.count("_duration_seconds_bucket{")
+            if 'problem="server-busy"' not in expression:
+                # a probe is never refused as busy; every other count of requests names them
+                assert expression.count('route!~"/health|/ready"') >= selectors, expression
 
 
 def test_the_port_is_free_again_after_a_shutdown(

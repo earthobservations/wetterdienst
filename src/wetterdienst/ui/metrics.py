@@ -38,6 +38,7 @@ from urllib.parse import parse_qsl
 from wetterdienst.exceptions import MissingDependencyError
 from wetterdienst.settings import Settings
 from wetterdienst.ui.middleware import RequestContextMiddleware, route_path
+from wetterdienst.ui.problems import default_kind
 from wetterdienst.util.extras import import_optional
 from wetterdienst.util.hosts import split_listen_address
 
@@ -103,7 +104,7 @@ class Metrics:
         self.registry = registry = client.CollectorRegistry()
         self._requests = client.Counter(
             "wetterdienst_requests",
-            "HTTP requests answered, the MCP tools' in-process requests not among them.",
+            "HTTP requests, the MCP tools' in-process requests not among them.",
             ("route", "method", "status", "problem"),
             registry=registry,
         )
@@ -276,8 +277,10 @@ class MetricsMiddleware:
             return
         try:
             self._start(listen)
-        except (MissingDependencyError, OSError) as error:
-            reason = str(error)
+        except Exception as error:  # noqa: BLE001
+            # whatever it is: an exception raised out of here is taken by uvicorn's default `--lifespan auto` for a
+            # lifespan the app does not support, and it would serve with the lifespan of the MCP endpoint never run
+            reason = str(error) if isinstance(error, MissingDependencyError) else f"{type(error).__name__}: {error}"
             if isinstance(error, OSError):
                 reason = (
                     f"the metrics cannot be served at {listen}: {error.strerror or error}. They are those of one "
@@ -308,13 +311,14 @@ class MetricsMiddleware:
             networks=Wetterdienst.registry,
             load=self._load,
         )
-        metrics.serve(listen)
-        self.metrics = metrics
         server = self.mcp_server()
         if server is not None and server is not self._counted_mcp_server:
             # first, so that a call the server's other middleware refuses is counted as well
             server.middleware.insert(0, _count_tool_calls(self))
             self._counted_mcp_server = server
+        # last, so that nothing can fail with the port already taken
+        metrics.serve(listen)
+        self.metrics = metrics
 
     def _load(self) -> tuple[int, int, int]:
         """Give the requests in progress, those waiting for rows and the rows held."""
@@ -356,7 +360,7 @@ class MetricsMiddleware:
                     problem = "cancelled"
             raise
         finally:
-            problem = problem or (scope.get("state") or {}).get("problem", "none")
+            problem = problem or _problem_of(scope, status)
             tool = is_tool_request(scope)
             if route in PROVIDER_ROUTES:
                 metrics.provider_request(scope.get("query_string", b""), surface="mcp" if tool else "rest")
@@ -370,6 +374,17 @@ class MetricsMiddleware:
                 )
             elif (call := _TOOL_CALL.get()) is not None:
                 call.update(status=status, problem=problem)
+
+
+def _problem_of(scope: Scope, status: str) -> str:
+    """Name what went wrong with a request that raised nothing: its problem's kind, `none` for a success."""
+    if problem := (scope.get("state") or {}).get("problem"):
+        return problem
+    if status == "none":
+        # the answer was dropped: there was no client left to send it to
+        return "client-left"
+    # the MCP transport answers its own errors, which are no problems of the API
+    return default_kind(int(status)).value if int(status) >= 400 else "none"
 
 
 def _count_tool_calls(owner: MetricsMiddleware) -> Any:  # noqa: ANN401
