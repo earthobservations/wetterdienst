@@ -33,6 +33,8 @@ const LEGEND_GAP = 6
 const LEGEND_BETWEEN = 18
 export const LEGEND_FONT_SIZE = 13
 const AXIS_FONT_SIZE = 12
+/** The room above the plot for the unit of the y axis */
+const AXIS_NAME_ROW = 18
 
 /** The size of the marker of a point, in px, where a series has few enough to be marked */
 const MARKER_SIZE = 6
@@ -272,9 +274,17 @@ export interface ExplorerFrame {
   scale: Scale
   /** what is drawn of each shown series */
   drawn: Map<string, DrawnPoints>
+  /** what the y axis is in, written above it; `''` where the answer names no unit for every series */
+  unit: string
   /** the labels of the y axis, as written */
   yLabels: string[]
   hasZero: boolean
+}
+
+/** The units of the series' values, each once; nothing where one has none, as the axis would claim a unit for it. Of every series, so that a legend toggle moves nothing */
+function axisUnit(series: readonly ExplorerSeries[]): string {
+  const units = series.filter(item => item.kind === 'values').map(item => item.unit)
+  return units.every(Boolean) ? [...new Set(units)].join(', ') : ''
 }
 
 /** Where everything is, in px from the chart's top left, and what is drawn: the data is cut to the window and to the plot's width */
@@ -316,7 +326,8 @@ export function explorerFrame(input: ExplorerOptionInput): ExplorerFrame {
   const font = `${AXIS_FONT_SIZE}px ${EXPLORER_FONT_FAMILY}`
   const widest = Math.max(...yLabels.map(label => measure(label, font) ?? label.length * AXIS_FONT_SIZE * 0.6))
   const left = Math.min(120, Math.max(40, Math.ceil(widest) + 18))
-  const top = legend.height + LEGEND_PAD
+  const unit = axisUnit(series)
+  const top = legend.height + LEGEND_PAD + (unit ? AXIS_NAME_ROW : 0)
   const plotHeight = Math.max(MIN_PLOT_HEIGHT, input.height - top - MARGIN_BOTTOM)
   return {
     width,
@@ -325,6 +336,7 @@ export function explorerFrame(input: ExplorerOptionInput): ExplorerFrame {
     legend,
     scale,
     drawn,
+    unit,
     yLabels,
     hasZero: scale.min <= 0 && scale.max >= 0,
   }
@@ -541,6 +553,15 @@ export function buildExplorerOption(input: ExplorerOptionInput, frame: ExplorerF
       min: frame.scale.min,
       max: frame.scale.max,
       interval: frame.scale.interval,
+      // the unit, above the axis' labels and from the chart's left edge, so that a long one is not cut there (GH-4868)
+      ...(frame.unit
+        ? {
+            name: frame.unit,
+            nameLocation: 'end',
+            nameGap: 10,
+            nameTextStyle: { color: ink.muted, fontSize: AXIS_FONT_SIZE, fontFamily, align: 'left', padding: [0, 0, 0, 4 - frame.plot.left] },
+          }
+        : {}),
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { show: true, lineStyle: { color: ink.grid, width: 1 } },

@@ -80,6 +80,8 @@ The settings of a request that the explorer offers are the [options](../usage/se
 
 Its `humanize`, `convert_units` and `unit_targets` are the app's Settings page's (plain-language labels, whether values are converted, and the unit of each type), which the Explorer names in one line with a link to the page; every request names all three, so the unit of a type does not depend on the server's `WD_TS_UNIT_TARGETS`.
 
+The address of an Explorer view, and with it a shared link, holds `shape`, `skipEmpty` and `dropNulls`, and, where they are not the server's own, `skipThreshold`, `skipCriteria`, `useNearbyStationDistance`, `stationDistanceHomogeneous`, `stationDistanceHeterogeneous`, `stationDistancePerParameter` (`precipitation_amount:10,temperature_air_mean_2m:50`), `minGainOfValuePairs` and `numAdditionalStations`. A link without one of the latter takes the server's, and a value the backend would refuse, or a radius of a parameter that is not selected, is ignored.
+
 An Explorer link of an earlier version may carry `humanize` and `convertUnits`: where they differ from the Settings page they apply to that view over it, and "Use my app settings" in the Explorer's Settings drops them; a link copied now carries neither, so its recipient's settings apply.
 
 A visitor with no saved settings starts from the server's (`GET /api/settings`: `humanize`, `convert_units`, and the `unit_targets` of the types the page lists); the page is not held for the answer, and where it is slow or fails the defaults of the app apply. The next load tries again, field by field and only for a setting still at the app's default, until the server has answered (its settings, or a 404); from then on the settings are the visitor's own, whatever the server says.

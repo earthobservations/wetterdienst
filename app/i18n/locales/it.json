@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "I {count} valori stimati superano il limite di {max}. Restringi l'intervallo di date.",
     "defaultNote": "Intervallo predefinito: i dati più recenti ({span}, circa {rows} righe), così che il server possa inviarli in una volta sola.",
     "defaultNoteClear": "Cancella l'intervallo di date per chiedere tutto.",
+    "filledNote": "La pagina ha inserito queste date. Modificale per richiedere un altro periodo.",
     "clear": "Cancella intervallo di date"
   },
   "map": {
@@ -1575,6 +1576,12 @@
     "facetByParameter": "Suddividi per parametro",
     "trendline": "Linea di tendenza",
     "emptyHint": "Seleziona parametri e stazioni, quindi fai clic su Mostra per caricare i dati",
+    "selectionChanged": "La selezione è cambiata: premi «{button}» per aggiornare",
+    "noRows": "La richiesta è stata inviata e non ha restituito righe.",
+    "warningsTitle": "{count} avviso dal server | {count} avvisi dal server",
+    "warningsShowAll": "Mostra tutti ({count})",
+    "warningsShowFewer": "Mostra meno",
+    "csvUnits": "Unità: {units}",
     "fetchError": "Caricamento dei dati non riuscito",
     "fetchErrorToastTitle": "Richiesta dei dati non riuscita",
     "dataTitle": "Dati",

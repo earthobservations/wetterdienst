@@ -12,8 +12,9 @@ import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
 import { COMPARE_NETWORK, comparePath, MAX_SIDES } from '~/utils/compare-link'
+import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
 import { placeOfQuery } from '~/utils/place-link'
-import { defaultRange, HIGH_RESOLUTION_MAX_VALUES } from '~/utils/row-window'
+import { defaultRange, HIGH_RESOLUTION_MAX_VALUES, lastDaysRange } from '~/utils/row-window'
 import { MAX_ADDITIONAL_STATIONS, MAX_STATION_DISTANCE, serverDataSettings } from '~/utils/server-settings'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { requestUnitTargets } from '~/utils/unit-targets'
@@ -142,8 +143,9 @@ function toQuery(
   return q
 }
 
-// Every one of the values settings written, whatever it is: one left out is read back as the server's default, which
-// may not be the value the link was copied with (GH-2359)
+// The shape and the two switches written, whatever they are: one left out is read back as the server's default, which
+// may not be the value the link was copied with (GH-2359). The other settings are written where they are not the
+// server's own (`settingsAddress`, GH-4842)
 function dataSettingsToQuery(settings: DataSettings): Record<string, string> {
   return {
     // the names and units are the app settings', and are not in the address, except where a link that carried
@@ -197,6 +199,10 @@ const stationSelectionState = ref<StationSelectionState>({
 // A different dataset (provider, network, resolution, dataset) starts over, as it empties the stations.
 const rangeEdited = ref(Boolean(initialQuery.startDate || initialQuery.endDate))
 const rangeCleared = ref(initialQuery.range === 'all' && !rangeEdited.value)
+// whether a required date that is missing is said (GH-4868)
+const showRequired = ref(false)
+// the dates are the last days the page filled in, where no station says when its record begins: said under the fields, as they are no choice of the reader's
+const datesFilled = ref(false)
 // the window the page chose and the user has not touched: what the note under the date fields says
 const defaultWindow = ref<FittingWindow | null>(null)
 const serverLimits = useServerLimits()
@@ -246,7 +252,7 @@ const startingSettings = ref<DataSettings>({
   minGainOfValuePairs: 0.10,
   numAdditionalStations: 3,
 })
-const settingsFromLink: Partial<DataSettings> = {}
+const settingsFromLink: Partial<DataSettings> = addressSettings(initialQuery)
 // What the link carries of the names and the conversion, read now: the address is rewritten as the page's state settles
 const linkChoices = {
   humanize: initialQuery.humanize == null ? undefined : initialQuery.humanize.toString() === 'true',
@@ -351,6 +357,11 @@ function seedSettings(reported: Partial<DataSettings>, overLink?: ReadonlySet<ke
   seeding = false
 }
 
+// whether `startingSettings` are the server's: until then what the link names, and what the user set, is kept in the
+// address whatever wetterdienst's own is
+let serverAnswered = false
+const isPinned = (key: keyof DataSettings) => !serverAnswered && (key in settingsFromLink || changedSettings.has(key))
+
 // The server's defaults (GH-2359), once it reports them: each takes the place of a setting the link
 // does not name and the user has not changed while the answer was on its way. A server without
 // the endpoint, or one that fails, leaves wetterdienst's. The request still names every setting, so
@@ -361,6 +372,7 @@ const seededFromServer = useServerSettings().then((server) => {
   const reported = serverDataSettings(server)
   seedSettings(reported)
   Object.assign(startingSettings.value, reported)
+  serverAnswered = true
   return true
 })
 
@@ -382,6 +394,22 @@ async function reseedForShape(shape: DataSettings['shape']) {
   const server = await serverSettingsFor({ shape })
   if (asked === shapeAsked && server)
     seedSettings(serverDataSettings(server), SHAPE_SETTINGS)
+}
+
+const parameterSelectionRef = ref<InstanceType<typeof ParameterSelection> | null>(null)
+
+// A link's radius for a parameter that is not selected once the selection has been checked against the network is none of its settings: sent, one for a name the
+// backend does not know would fail the request (GH-4842)
+// until then the address keeps them as the link named them. `post`: the selection has reached the page by then, which a `pre` watcher of the page's runs before
+let radiiUnchecked = !!settingsFromLink.useStationDistancePerParameter
+if (radiiUnchecked) {
+  const stop = watch(() => parameterSelectionRef.value?.settled, (settled) => {
+    if (!settled)
+      return
+    radiiUnchecked = false
+    dataSettings.value.useStationDistancePerParameter = selectedRadii(dataSettings.value.useStationDistancePerParameter, parameterSelectionState.value.selection.parameters)
+    void nextTick(() => stop())
+  }, { flush: 'post' })
 }
 
 // Track parameter distance entries with stable IDs
@@ -450,6 +478,7 @@ watch(
     defaultWindow.value = null
     // a run chosen for one product is not carried over to the next one that offers the choice
     leadTime.value = 'short'
+    showRequired.value = false
   },
 )
 
@@ -469,6 +498,14 @@ watch(
     () => dataSettings.value.shape,
     () => dataSettings.value.skipEmpty,
     () => dataSettings.value.dropNulls,
+    () => dataSettings.value.skipThreshold,
+    () => dataSettings.value.skipCriteria,
+    () => dataSettings.value.useNearbyStationDistance,
+    () => dataSettings.value.stationDistanceHomogeneous,
+    () => dataSettings.value.stationDistanceHeterogeneous,
+    () => dataSettings.value.useStationDistancePerParameter,
+    () => dataSettings.value.minGainOfValuePairs,
+    () => dataSettings.value.numAdditionalStations,
     selectedLeadTime,
   ],
   // A rejected navigation (e.g. superseded by a subsequent replace() before
@@ -479,6 +516,7 @@ watch(
         query: {
           ...toQuery(parameterSelectionState.value, stationSelectionState.value, initialInterpolationStationId.value, initialStationIds.value),
           ...dataSettingsToQuery(dataSettings.value),
+          ...settingsAddress(dataSettings.value, startingSettings.value, radiiUnchecked ? Object.keys(dataSettings.value.useStationDistancePerParameter) : parameterSelectionState.value.selection.parameters, isPinned),
           // a range cleared stays so in a link: with none, the page would start one (GH-3457)
           ...(rangeCleared.value && !stationSelectionState.value.dateRange.startDate && !stationSelectionState.value.dateRange.endDate ? { range: 'all' } : {}),
           // the default run is left out: unlike the data settings, it is no server setting, so a link
@@ -535,16 +573,43 @@ const dateRangeRequired = computed(() =>
   || parameterSelectionState.value.selection.dateRequired === true,
 )
 
+// Check if station/interpolation/summary selection is complete
+const hasLocationSelection = computed(() => {
+  if (stationSelectionState.value.mode === 'station') {
+    return stationSelectionState.value.selection.stations.length > 0
+  }
+  else {
+    // Both interpolation and summary use the same interpolation selection
+    const interp = stationSelectionState.value.interpolation
+    if (interp.source === 'manual') {
+      return interp.latitude !== undefined && interp.longitude !== undefined
+    }
+    else {
+      return interp.station !== undefined
+    }
+  }
+})
+
 // The date range the page starts for the stations (see `rangeEdited` for who it belongs to). A point
 // (interpolation, summary) has no rows to count, so it is the whole span of the stations' records, as a
 // required range always was; a station selection is the window that fits what the server sends, or the
 // whole span where that fits and a range is required, or no range where it is not.
 function startDateRange() {
+  const wasFilled = datesFilled.value
+  datesFilled.value = false
   const state = stationSelectionState.value
   const stations = state.selection.stations
   if (!stations.length) {
     // a window was for stations that are no longer selected
     defaultWindow.value = null
+    // and dates the page filled in go with what they were for: left in the address, a reload would read them as the reader's own
+    if (wasFilled && !rangeEdited.value) {
+      state.dateRange.startDate = undefined
+      state.dateRange.endDate = undefined
+    }
+    // a point needs a range and has no station to say when: the last days (GH-4868)
+    if (state.mode !== 'station' && !rangeEdited.value && hasLocationSelection.value)
+      startLastDays()
     return
   }
   if (rangeEdited.value)
@@ -565,8 +630,12 @@ function startDateRange() {
   if (state.mode !== 'station' || !resolution || !parameters.length) {
     // the window a station selection started is not the range any more
     defaultWindow.value = null
-    if (dateRangeRequired.value)
-      wholeSpan()
+    if (dateRangeRequired.value) {
+      if (stations.some(s => s.start_timestamp))
+        wholeSpan()
+      else
+        startLastDays()
+    }
     return
   }
   if (rangeCleared.value && !dateRangeRequired.value) {
@@ -594,12 +663,30 @@ function startDateRange() {
     range.endDate = chosen.endDate
     defaultWindow.value = null
   }
+  else if (dateRangeRequired.value) {
+    // a range is asked for, and no station says where its record begins: `wsv` (GH-4868)
+    startLastDays()
+    defaultWindow.value = null
+  }
   else {
     // what the page started before no longer holds, and nothing is the user's
     range.startDate = undefined
     range.endDate = undefined
     defaultWindow.value = null
   }
+}
+
+function startLastDays() {
+  const { resolution, parameters, kind } = parameterSelectionState.value.selection
+  const { mode, selection, dateRange } = stationSelectionState.value
+  // stations that have all ended (`knmi`) have their last days where the record ends, not today. A point is none of them: stations may still be selected from before
+  const stations = mode === 'station' ? selection.stations : []
+  const ends = stations.map(station => station.end_timestamp ? Date.parse(station.end_timestamp.slice(0, 10)) : Number.NaN)
+  const ended = ends.length && ends.every(Number.isFinite) ? Math.min(Math.max(...ends), Date.now()) : undefined
+  const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? stations.length : 1, parameterCount: parameters.length, tidy: mode !== 'station' || dataSettings.value.shape !== 'wide', future: kind === 'forecast', maxRows: serverLimits.value.max_rows, now: ended })
+  dateRange.startDate = chosen.startDate
+  dateRange.endDate = chosen.endDate
+  datesFilled.value = true
 }
 
 watch(
@@ -611,6 +698,8 @@ watch(
     () => parameterSelectionState.value.selection.parameters,
     () => dataSettings.value.shape,
     serverLimits,
+    hasLocationSelection,
+    () => parameterSelectionState.value.selection.kind,
   ],
   startDateRange,
   { deep: true, immediate: true },
@@ -620,6 +709,8 @@ watch(
 function onRangeEdited() {
   const { startDate, endDate } = stationSelectionState.value.dateRange
   defaultWindow.value = null
+  // the dates are the reader's now, also where both were emptied: no note under empty fields
+  datesFilled.value = false
   if (!startDate && !endDate) {
     // a range that is not required, emptied: asking for everything, which is kept. One that is required
     // cannot be empty, and is the page's to fill again at the next change, as it always was; whether
@@ -652,26 +743,8 @@ async function applyRange(range: { startDate: string, endDate: string }) {
   dataViewerRef.value?.fetchData()
 }
 
-// Check if station/interpolation/summary selection is complete
-const hasLocationSelection = computed(() => {
-  if (stationSelectionState.value.mode === 'station') {
-    return stationSelectionState.value.selection.stations.length > 0
-  }
-  else {
-    // Both interpolation and summary use the same interpolation selection
-    const interp = stationSelectionState.value.interpolation
-    if (interp.source === 'manual') {
-      return interp.latitude !== undefined && interp.longitude !== undefined
-    }
-    else {
-      return interp.station !== undefined
-    }
-  }
-})
-
 watch(hasLocationSelection, chosen => emit('selection', chosen), { immediate: true })
 
-const parameterSelectionRef = ref<InstanceType<typeof ParameterSelection> | null>(null)
 const stationSelectionRef = ref<InstanceType<typeof StationSelection> | null>(null)
 
 // What the tour waits for, step by step, and what it sets (GH-5035)
@@ -768,6 +841,30 @@ function fetchData() {
   dataViewerRef.value.fetchData()
 }
 
+// A required date that is missing is said once Show is pressed, not before (GH-4868): the button takes the press for that
+const missingDates = computed(() => {
+  const { startDate, endDate } = stationSelectionState.value.dateRange
+  return !!dataViewerRef.value?.canFetchData && hasLocationSelection.value && dateRangeRequired.value && (!startDate || !endDate)
+})
+
+async function onShow(event: MouseEvent) {
+  const pressed = event.currentTarget instanceof Element ? event.currentTarget : null
+  if (missingDates.value) {
+    showRequired.value = true
+    await nextTick()
+    dateRangeSelectorRef.value?.focusFields()
+    return
+  }
+  const viewer = dataViewerRef.value
+  if (!canFetch.value || !viewer)
+    return
+  // the result is brought into sight once it is there
+  if (await viewer.fetchData()) {
+    await nextTick()
+    viewer.reveal(pressed)
+  }
+}
+
 function clear() {
   dataViewerRef.value?.clearData()
 }
@@ -849,7 +946,7 @@ function removeParameterDistance(id: string, paramName: string) {
   <div class="page-body">
     <ToolWorkbench>
       <template #setup>
-        <ParameterSelection ref="parameterSelectionRef" v-model="parameterSelectionState.selection" :lead-time="selectedLeadTime" data-tour="data" />
+        <ParameterSelection ref="parameterSelectionRef" v-model="parameterSelectionState.selection" :lead-time="selectedLeadTime" auto-select-single data-tour="data" />
 
         <UCard v-if="offersLeadTime" data-testid="lead-time">
           <template #header>
@@ -1258,6 +1355,8 @@ function removeParameterDistance(id: string, paramName: string) {
               :station-count="stationSelectionState.mode === 'station' ? stationSelectionState.selection.stations.length : 1"
               :parameter-count="parameterSelectionState.selection.parameters.length"
               :default-window="defaultWindow"
+              :show-required="showRequired"
+              :filled="datesFilled && !rangeEdited"
               @edited="onRangeEdited"
               @cleared="onRangeCleared"
             />
@@ -1265,7 +1364,7 @@ function removeParameterDistance(id: string, paramName: string) {
             <USeparator v-if="showDateRangeSelector" />
 
             <div v-if="showDateRangeSelector" class="flex flex-col sm:flex-row gap-2">
-              <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch" class="w-full" data-tour="show" @click="fetchData" />
+              <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch && !missingDates" class="w-full" data-tour="show" @click="onShow" />
               <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" @click="clear" />
             </div>
 

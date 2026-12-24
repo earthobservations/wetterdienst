@@ -433,6 +433,40 @@ function wholeSpanWindow(span: Span, resolution: Resolution, rows: number): Fitt
   return { ...label, startDate: isoDay(span.start), endDate: isoDay(span.end), rows: aboutRows(rows) }
 }
 
+/**
+ * The dates a required range starts with where no station says when its record begins (GH-4868: `wsv`, or a point): the last days up to today, as long as the
+ * resolution reads well, and no longer than the date range form takes of a high resolution. A forecast's readings lie ahead, so it starts at today.
+ */
+export function lastDaysRange(input: { resolution: Resolution | undefined, stationCount: number, parameterCount: number, future: boolean, tidy?: boolean, maxRows?: number, now?: number }): { startDate: string, endDate: string } {
+  const { resolution, future } = input
+  const today = dayOf(new Date(input.now ?? Date.now()))
+  const step = resolution ? STEP_MINUTES[resolution] : undefined
+  let days = 30
+  if (future)
+    days = 10
+  else if (step !== undefined && step < 60)
+    days = 3
+  else if (resolution === 'monthly')
+    days = 365
+  else if (resolution === 'annual')
+    days = 3652
+  const perDay = step ? 1440 / step : 1
+  const stations = Math.max(1, input.stationCount)
+  const parameters = Math.max(1, input.parameterCount)
+  // the date range form counts every parameter's values, whatever the shape
+  if (resolution && HIGH_RESOLUTIONS.includes(resolution))
+    days = Math.min(days, Math.floor(HIGH_RESOLUTION_MAX_VALUES / (perDay * stations * parameters)))
+  // and no more rows than the server sends at once (0 for no limit), so that Show is not refused over dates the page chose
+  // (the wide shape has one row per station and time; the server reads the end date as its whole day, so the range holds one day more than `days`)
+  if (input.maxRows && step) {
+    const rowsPerDay = perDay * stations * (input.tidy === false ? 1 : parameters)
+    days = Math.min(days, Math.max(0, Math.floor(input.maxRows / rowsPerDay) - 1))
+  }
+  return future
+    ? { startDate: isoDay(today), endDate: isoDay(today + days * DAY) }
+    : { startDate: isoDay(today - days * DAY), endDate: isoDay(today) }
+}
+
 /** What the explorer starts the date range with, once a selection is made. */
 export type DefaultRange
   = | { kind: 'none' }

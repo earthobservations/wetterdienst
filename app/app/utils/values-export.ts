@@ -93,6 +93,8 @@ export function valuesToCsv(values: Row[], columns: string[], comments: readonly
 export interface ValuesFileMetadata {
   provider?: { attribution: string | null, license: { name: string, url: string } | null }
   processing_note: string
+  /** The unit of each parameter in the rows that has one (GH-4868) */
+  units?: Record<string, string>
 }
 
 /**
