@@ -33,8 +33,9 @@ export function codePieces(code: string): CodePiece[] {
       pieces.push({ text })
   }
   for (const word of code.split(/(\s+)/)) {
-    // letters, digits, `_` and `.` give a browser no place to break
-    const [first = '', ...rest] = word.split(/(?<=[^\p{L}\p{N}_.\s])/u)
+    // letters, digits, `_` and `.` give a browser no place to break. A long word is split after those two as well, for the
+    // lines too narrow for it (`codeWordCss`)
+    const [first = '', ...rest] = word.split(word.length > LONGEST_SHORT_WORD ? /(?<=[^\p{L}\p{N}\s])/u : /(?<=[^\p{L}\p{N}_.\s])/u)
     if (!rest.length || word.length > LONGEST_WORD) {
       plain(word)
     }
@@ -57,7 +58,7 @@ export function codePieces(code: string): CodePiece[] {
 
 // A joined word that is wider than its line would be cut wherever the line ends, inside a part of it. So on a line too
 // narrow for the word a zero-width space stands in each joiner's place, and the word breaks at its signs (GH-5054):
-// without one the browser has no place to break after a `_`, a `=` or, in some, a `/`. CSS cannot compare a word with its line,
+// without one the browser has no place to break after a `_`, a `.`, a `=` or, in some, a `/`. CSS cannot compare a word with its line,
 // but the code's font is monospaced: a word of n characters is n advances wide, and a container query of the page's
 // text (`.docs-prose`, `main.css`) says how wide that is, in the text size of the reader. One rule for each length and
 // place, which the docs module writes into a stylesheet at build time.
@@ -78,6 +79,8 @@ export const CODE_PLACES: ReadonlyArray<{ within: string, taken: number, size: n
   // a callout has its own padding and smaller text
   { within: '.docs-callout', taken: 2.75, size: 0.875 },
   { within: '.docs-callout li', taken: 4.375, size: 0.875 },
+  // the headings of the API reference are names of code, in larger text
+  { within: 'h2', taken: 0.625, size: 1.6 },
   { within: 'h3', taken: 0.625, size: 1.125 },
 ]
 

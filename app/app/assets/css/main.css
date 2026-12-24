@@ -2076,6 +2076,8 @@ html[data-dialog-viewport] .app-vv-dialog {
 }
 .docs-tabpanel > p {
   margin-block: 0.75rem;
+  /* narrower than the page's text, for where its long words of code break (`codeWordCss`) */
+  container: docs-prose / inline-size;
 }
 .docs-tabpanel pre {
   margin-block: 0;

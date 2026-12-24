@@ -15,8 +15,13 @@ describe('the words of inline code (GH-5029)', () => {
     expect(text(code)).toBe(code)
   })
 
-  it('leaves a word a browser would not break as it is', () => {
-    expect(codePieces('wetterdienst.metadata.parameter_table')).toEqual([{ text: 'wetterdienst.metadata.parameter_table' }])
+  it('leaves a short word a browser would not break as it is', () => {
+    expect(codePieces('parameter_table.py')).toEqual([{ text: 'parameter_table.py' }])
+  })
+
+  it('splits a long word after `_` and `.` too, where it may break on a narrow line (GH-5054)', () => {
+    const code = 'metadata.parameter_table'
+    expect(codePieces(code).map(piece => [piece.text, piece.length])).toEqual([['metadata.', undefined], ['parameter_', code.length], ['table', code.length]])
   })
 
   it('joins the parts of a longer word after each sign, outside tables', () => {
@@ -37,7 +42,7 @@ describe('the words of inline code (GH-5029)', () => {
 
   it('says the length of a joined word on the pieces whose joiners a narrow line replaces (GH-5054)', () => {
     const code = 'daily/climate_summary/temperature_air_mean_2m'
-    expect(codePieces(code).map(piece => piece.length)).toEqual([undefined, code.length, code.length])
+    expect(codePieces(code).map(piece => piece.length)).toEqual([undefined, ...Array.from({ length: 6 }).fill(code.length)])
     expect(codePieces('--plausibility-relations').map(piece => piece.length)).toEqual([undefined, undefined, undefined, 24])
   })
 })

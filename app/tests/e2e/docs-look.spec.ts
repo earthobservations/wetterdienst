@@ -264,7 +264,7 @@ function cutParts(page: Page) {
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         for (let i = 0; i < node.textContent!.length; i++) at.push([node, i])
       }
-      for (const match of code.textContent!.matchAll(/[\w.]+[^\w\s.]?|[^\w\s.]/g)) {
+      for (const match of code.textContent!.matchAll(/[\p{L}\p{N}]+[^\p{L}\p{N}\s]?|[^\p{L}\p{N}\s]/gu)) {
         const [first, last] = [at[match.index]!, at[match.index + match[0].length - 1]!]
         range.setStart(first[0], first[1])
         range.setEnd(last[0], last[1] + 1)
@@ -282,12 +282,21 @@ function cutParts(page: Page) {
 for (const width of [320, 360, 390, 430]) {
   test(`cuts a long word of inline code at its signs, not inside a part, at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
-    for (const path of ['/docs/usage/concepts', '/docs/usage/interpolation', '/docs/usage/station_history']) {
+    // the MOSMIX elements and DMI's pages have names of `_` alone that are wider than a phone's line
+    for (const path of ['/docs/usage/concepts', '/docs/usage/interpolation', '/docs/usage/station_history', '/docs/data/provider/dwd/mosmix/elements', '/docs/data/provider/dmi/observation', '/docs/library/core']) {
       await page.goto(path)
       expect(await cutParts(page), path).toEqual([])
     }
   })
 }
+
+// the block of a tab is narrower than the page's text
+test('cuts a long word of inline code at its signs in a tab of the home', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 800 })
+  await page.goto('/docs')
+  await page.getByRole('tab', { name: 'MCP' }).click()
+  expect(await cutParts(page)).toEqual([])
+})
 
 // 20 px is a browser set to larger text
 for (const [width, size] of [[1440, 16], [430, 16], [390, 16], [360, 16], [320, 16], [390, 20]] as const) {
