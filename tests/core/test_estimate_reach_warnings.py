@@ -25,6 +25,7 @@ from starlette.testclient import TestClient
 from tests.ui.test_estimate_left_out import _surfaces
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from wetterdienst import Options, Settings
+from wetterdienst.core.reach_warnings import estimated_parameters
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
 from wetterdienst.ui import restapi
@@ -38,6 +39,8 @@ from wetterdienst.util.response_warnings import (
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from wetterdienst.model.metadata import ParameterModel
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
@@ -141,6 +144,10 @@ def _request(*parameters: str, options: Options | None = None, end: dt.datetime 
         options=options,
         settings=Settings(cache_disable=True),
     )
+
+
+def _estimated(request: DwdObservationRequest) -> list[ParameterModel]:
+    return estimated_parameters(request, "interpolation")
 
 
 def _told(code: str) -> list[dict[str, Any]]:
@@ -440,10 +447,10 @@ def test_the_ranking_is_cut_to_the_window_with_or_without_a_check_of_the_number(
     ranked = request.filter_by_distance(latlon=POINT, distance=120)
     assert "09999" in ranked.df.get_column("station_id").to_list()
 
-    without_check = hold_stations_in_reach(request, ranked)
+    without_check = hold_stations_in_reach(request, ranked, _estimated(request))
     counted: list[int] = []
     request._check_reach = counted.append  # noqa: SLF001
-    with_check = hold_stations_in_reach(request, ranked)
+    with_check = hold_stations_in_reach(request, ranked, _estimated(request))
 
     assert without_check.df.get_column("station_id").to_list() == with_check.df.get_column("station_id").to_list()
     assert sorted(without_check.df.get_column("station_id").to_list()) == sorted(SOUTH_EAST)
@@ -968,10 +975,10 @@ def test_a_network_whose_list_bounds_state_nothing_is_not_cut_to_the_window(monk
     ranked = request.filter_by_distance(latlon=(49.0, -123.0), distance=40)
     assert request._station_list_bounds_hold is False  # noqa: SLF001
 
-    library = hold_stations_in_reach(request, ranked)
+    library = hold_stations_in_reach(request, ranked, _estimated(request))
     counted: list[int] = []
     request._check_reach = counted.append  # noqa: SLF001
-    checked = hold_stations_in_reach(request, ranked)
+    checked = hold_stations_in_reach(request, ranked, _estimated(request))
 
     assert library.df.get_column("station_id").to_list() == ["27174", "11111"]
     assert checked.df.get_column("station_id").to_list() == ["27174", "11111"]
@@ -1581,3 +1588,96 @@ def test_a_nan_radius_after_another_does_not_cut_the_ranking_to_the_other(monkey
     result = _estimate("summarize", POINT, TEMPERATURE, PRECIPITATION, options=options)
 
     assert result.df.get_column("parameter").unique().to_list() == ["precipitation_amount"]
+
+
+# --- a dataset without a covered parameter (GH-4827) -------------------------------------------------------------
+
+
+def _serve_two_datasets(monkeypatch: pytest.MonkeyPatch, lists: Mapping[tuple[str, str], list[dict]]) -> list[tuple]:
+    """Serve a station list of several datasets, and give the (station, dataset) pairs read from it.
+
+    `lists` gives the stations of each (resolution, dataset) as `station_id`, position and elevation. Every station
+    read has a temperature of 15 on `DAY`.
+    """
+    rows = [
+        {
+            "resolution": resolution,
+            "dataset": dataset,
+            "start_timestamp": dt.datetime(1850, 1, 1, tzinfo=UTC),
+            **station,
+        }
+        for (resolution, dataset), stations in lists.items()
+        for station in stations
+    ]
+    frame = pl.DataFrame(rows).with_columns(
+        pl.lit(None, pl.Datetime(time_zone="UTC")).alias("end_timestamp"),
+        pl.col("station_id").alias("name"),
+        pl.lit("X").alias("state"),
+    )
+    monkeypatch.setattr(DwdObservationRequest, "_all", lambda _self: frame.lazy())
+    read: list[tuple] = []
+
+    def collect(self: object, station_id: str, parameter_or_dataset: Any) -> pl.DataFrame:  # noqa: ANN401, ARG001
+        found = getattr(parameter_or_dataset, "dataset", parameter_or_dataset)
+        read.append((station_id, f"{found.resolution.name}/{found.name}"))
+        return pl.DataFrame(
+            {
+                "timestamp": [DAY],
+                "parameter": [
+                    next((p for p in found if p.name == "temperature_air_mean_2m"), next(iter(found))).name_original
+                ],
+                "value": [15.0],
+                "quality_flags": ["1"],
+                "resolution": [found.resolution.name],
+                "dataset": [found.name],
+            }
+        )
+
+    monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", collect)
+    return read
+
+
+def _listed(station_id: str, latitude: float, longitude: float, elevation: float | None = 10.0) -> dict:
+    return {"station_id": station_id, "latitude": latitude, "longitude": longitude, "elevation": elevation}
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_station_of_an_uncovered_dataset_is_not_ranked_counted_or_read(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """Five solar stations nearer than the one temperature station: the answer can hold nothing of theirs."""
+    read = _serve_two_datasets(
+        monkeypatch,
+        {
+            ("hourly", "solar"): [_listed(f"2000{i}", 52.0, 8.0 + i / 100) for i in range(1, 6)],
+            ("daily", "climate_summary"): [_listed("10001", 52.1, 8.0)],
+        },
+    )
+    reached: list[int] = []
+    begin_response()
+    request = _request(ZENITH, TEMPERATURE)
+    request._check_reach = reached.append  # noqa: SLF001
+
+    getattr(request, estimate)(INSIDE)
+
+    assert reached == [1]
+    assert read == [("10001", "daily/climate_summary")]
+
+
+def test_the_elevation_only_the_list_of_an_uncovered_dataset_knows_still_serves(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A station's elevation is its own, whichever of its lists gives it."""
+    _serve_two_datasets(
+        monkeypatch,
+        {
+            ("hourly", "solar"): [_listed("10001", 52.1, 8.0, 80.0)],
+            ("daily", "climate_summary"): [_listed("10001", 52.1, 8.0, None)],
+        },
+    )
+    begin_response()
+    request = _request(ZENITH, TEMPERATURE)
+
+    result = request.summarize(INSIDE, elevation=80.0)
+
+    assert result.df.get_column("value").to_list() == [15.0]

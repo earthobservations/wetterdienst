@@ -25,6 +25,14 @@ Types of changes:
 
 ### Fixed
 
+- `interpolate` and `summarize`: a request that also names a parameter they do not cover, of another
+  dataset, no longer counts the stations of that dataset against `WD_RESTAPI_MAX_STATIONS` or reads
+  their files (GH-4827)
+- `eccc/observation`: `filter_by_name`, `values` by `name` and the `stations` listing with a
+  `timestamp` no longer leave out a station because the window lies before the first date of its
+  collection, which is after the first value of most stations; only its `FIRST_DATE` after the
+  window does; a name or a listing can so give a station whose collection starts after the window,
+  which may hold no reading in it (GH-4884)
 - `[Docs]` the examples of `statistics` for Potsdam's frost and summer days from 1893 to 2024 named
   133 years; the answer has 132 (GH-5030)
 - REST API: a `csv` stream that ran into the request timeout while its station had rows kept what its

@@ -395,6 +395,7 @@ def _stub_precipitation(
         .alias("elevation")
     )
     resolution, dataset, name = parameter
+    stations = stations.with_columns(pl.lit(resolution).alias("resolution"), pl.lit(dataset).alias("dataset"))
 
     def _all(self: object) -> StationsResult:
         return StationsResult(request=self, df=stations, _df_all=stations, _stations_filter=StationsFilter.ALL)
