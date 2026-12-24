@@ -6,6 +6,12 @@ import { isPlaceQuery, photonLang } from '#shared/utils/places'
 export const PLACES_DEBOUNCE_MS = 400
 
 /**
+ * How long the browser waits for the app's server (GH-4829): longer than the server may take to answer at all (up to `PLACES_MAX_WAIT_MS` for its turn and
+ * `PLACES_TIMEOUT_MS` for Photon, 5.5 s together), so that only a connection that stalls runs into it
+ */
+export const PLACES_BROWSER_TIMEOUT_MS = 8000
+
+/**
  * The places OpenStreetMap has for a text (GH-3790, GH-3791), as the app's own server finds them (`GET /_search/places?q=&lang=`,
  * `server/utils/placesSearch.ts`, which asks Photon): the one way every field that finds places asks (the header's search, the Forecast's
  * station search, the place of "Ask the weather", the Explorer's point), so that they all follow the same rules. The text is asked for from
@@ -13,8 +19,9 @@ export const PLACES_DEBOUNCE_MS = 400
  * has switched the search of places off (the server says so once, `NUXT_PLACES_SEARCH=off`, and the visit asks no more). The reader's
  * browser never reaches the service: the server does, without the reader's address.
  *
- * A key that changes the text gives up what is in flight for the text before it. A failure leaves `places` empty and `failed` set, until
- * the next text asks again; `skip` is a text the caller knows is no place (a position it handles itself).
+ * A key that changes the text gives up what is in flight for the text before it. A failure, a request that runs out of time (`PLACES_BROWSER_TIMEOUT_MS`)
+ * among them, leaves `places` empty and `failed` set, until the next text asks again or `retry` asks for this one again (the Retry of a field's notice,
+ * which also runs when the connection returns); `skip` is a text the caller knows is no place (a position it handles itself).
  *
  * `current` says whether `places` are the answer for the text that is typed now (GH-4775): the answer of the text before stays in the list through the
  * pause and the request (a list that goes and comes back with every key flickers for a reader who types slowly), but it is not the answer of this text,
@@ -54,7 +61,7 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
   watch(asked, () => request?.abort())
   const current = computed(() => answeredFor.value === asked())
 
-  watchDebounced(asked, async (value) => {
+  async function search(value: string) {
     const mine = ++ticket
     request?.abort()
     const text = value.trim()
@@ -67,9 +74,20 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
       return
     }
     const controller = request = new AbortController()
+    // the deadline is ours: `$fetch` ignores its `timeout` where a `signal` is given. It gives the request up and ends the wait for it, whatever the request does
+    let timedOut = false
+    let deadline: ReturnType<typeof setTimeout> | undefined
+    const expired = new Promise<never>((_, reject) => {
+      deadline = setTimeout(() => {
+        timedOut = true
+        controller.abort()
+        reject(new Error('timeout'))
+      }, PLACES_BROWSER_TIMEOUT_MS)
+    })
     pending.value = true
     try {
-      const answer = await $fetch<PlacesAnswer>('/_search/places', { query: { q: text, lang: photonLang(locale.value) }, signal: controller.signal, retry: 0, ...API_ANSWER })
+      const asking = $fetch<PlacesAnswer>('/_search/places', { query: { q: text, lang: photonLang(locale.value) }, signal: controller.signal, retry: 0, ...API_ANSWER })
+      const answer = await Promise.race([asking, expired])
       if (mine !== ticket || controller.signal.aborted)
         return
       if (answer.state === 'off')
@@ -81,18 +99,27 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
       failed.value = false
     }
     catch {
-      // a failure leaves the rest of the search as it is, and is said in the live region; the next text asks again
-      if (mine === ticket && !controller.signal.aborted) {
+      // a failure leaves the rest of the search as it is, and is said; the next text, or the Retry, asks again. A request given up for the next text is none
+      if (mine === ticket && (!controller.signal.aborted || timedOut)) {
         answeredFor.value = text
         places.value = []
         failed.value = true
       }
     }
     finally {
+      clearTimeout(deadline)
       if (mine === ticket)
         pending.value = false
     }
-  }, { debounce: PLACES_DEBOUNCE_MS })
+  }
+  watchDebounced(asked, search, { debounce: PLACES_DEBOUNCE_MS })
 
-  return { places, current, failed, pending, off, reset }
+  /** Asks for the text that failed again, at once; `failed` stays until the answer is there, so that the notice keeps its place meanwhile */
+  function retry() {
+    if (!pending.value && failed.value)
+      return search(asked())
+  }
+  useRetryWhenOnline(() => failed.value && current.value, retry)
+
+  return { places, current, failed, pending, off, reset, retry }
 }

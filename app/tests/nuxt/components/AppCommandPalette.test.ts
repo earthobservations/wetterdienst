@@ -1,7 +1,8 @@
 import type { DOMWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { setResponseStatus } from 'h3'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtData, clearNuxtState } from '#app'
 import AppCommandPalette from '~/components/AppCommandPalette.vue'
 import { DEFAULT_PLACE } from '~/composables/usePlace'
@@ -162,6 +163,8 @@ const PLACES: Record<string, ReturnType<typeof osmPlace>[]> = {
   'bad t': [osmPlace('N240109189', 'Bad Tölz', 'town', 'Bayern, Deutschland', 47.7614, 11.5583), osmPlace('R2145290', 'Landkreis Bad Tölz-Wolfratshausen', 'county', 'Bayern, Deutschland', 47.78, 11.5)],
   // what the live Photon answers to a word of the documentation (the app's server leaves the streets and the shops out): a district and a river, a mountain
   'docker': [osmPlace('N2', 'Docker River', 'water', 'Australia', -24, 129), osmPlace('R1', 'Docker', 'district', 'Hessen, Deutschland', 50, 9)],
+  // the server's order: the city the text is another name of, then the village of the name
+  'cologne': [Object.assign(osmPlace('R62578', 'Köln', 'city', 'Nordrhein-Westfalen, Deutschland', 50.94, 6.96), { lead: true }), osmPlace('N4', 'Cologne', 'village', 'Gers, France', 43.72, 0.98)],
   'compact': [osmPlace('N3', 'Compact', 'mountain', 'Deutschland', 50, 9)],
   'paris': [osmPlace('N17807753', 'Paris', 'city', 'Île-de-France, France', 48.8566, 2.3522), osmPlace('N118', 'Paris', 'city', 'Texas, United States', 33.6609, -95.5555)],
 }
@@ -612,6 +615,12 @@ describe('the command palette finding the words of the app', () => {
     expect(headings(wrapper).indexOf('Places')).toBeGreaterThan(headings(wrapper).indexOf('Documentation'))
   })
 
+  it('keeps a city first that answers under another name than the text, before a village that has it (GH-4867)', async () => {
+    const wrapper = await mountPalette()
+    await typed(wrapper, 'cologne', 'Köln')
+    expect(optionsOf(groupOf(wrapper, 'Places')).map(option => option.text())).toEqual([expect.stringContaining('Köln'), expect.stringContaining('Cologne')])
+  })
+
   it('asks for the index once for the visit, and does not hold the rest of the search for it', async () => {
     const wrapper = await mountPalette()
     await vi.waitFor(() => expect(docsIndexRequests).toBeGreaterThan(0))
@@ -865,6 +874,92 @@ describe('the command palette finding a station by its WMO, WIGOS or ICAO id', (
     wrapper.findAll('[role="group"]').map(group => wrapper.find(`[id="${group.attributes('aria-labelledby')}"]`).text())
   const searchOption = (wrapper: Awaited<ReturnType<typeof mountPalette>>) =>
     wrapper.findAll('[role="option"]').find(option => option.text().includes('Search all networks for'))
+
+  describe('the highlight on the offer of the search of every network (GH-4836)', () => {
+    const selected = (wrapper: Awaited<ReturnType<typeof mountPalette>>) => wrapper.find('[role="option"][aria-selected="true"]').text()
+
+    /** Types `eddh`, whose places are held back, and moves the highlight down to the offer, which is below the page of the documentation */
+    async function onTheOffer() {
+      chooseLists({ forecast: false })
+      searchMode = 'none'
+      placesMode = 'held'
+      let release!: () => void
+      placesGate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      PLACES.eddh = [osmPlace('N9', 'Eddhausen', 'village', 'Deutschland', 50, 9), osmPlace('N10', 'Eddheim', 'village', 'Deutschland', 51, 9)]
+      onTestFinished(() => {
+        delete PLACES.eddh
+      })
+      const wrapper = await mountPalette()
+      const input = wrapper.find('input[role="combobox"]')
+      await input.setValue('eddh')
+      await vi.waitFor(() => expect(searchOption(wrapper)).toBeDefined(), { timeout: 5000 })
+      await vi.waitFor(() => expect(placeQueries.at(-1)).toMatchObject({ q: 'eddh' }))
+      for (let step = 0; step < 10 && !selected(wrapper).includes('Search all networks'); step++)
+        await input.trigger('keydown', { key: 'ArrowDown' })
+      expect(selected(wrapper)).toContain('Search all networks for EDDH')
+      return { wrapper, input, release }
+    }
+
+    it('stays on it after Enter where it was the only result, never arrowed to', async () => {
+      chooseLists({ forecast: false })
+      searchMode = 'none'
+      placesMode = 'held'
+      idAnswer = 'fail'
+      let release!: () => void
+      placesGate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      PLACES.zzqq = [osmPlace('N9', 'Zzqqhausen', 'village', 'Deutschland', 50, 9)]
+      onTestFinished(() => {
+        delete PLACES.zzqq
+      })
+      const wrapper = await mountPalette()
+      const input = wrapper.find('input[role="combobox"]')
+      await input.setValue('zzqq')
+      await vi.waitFor(() => expect(selected(wrapper)).toContain('Search all networks for ZZQQ'), { timeout: 5000 })
+      await vi.waitFor(() => expect(placeQueries.at(-1)).toMatchObject({ q: 'zzqq' }))
+      await input.trigger('keydown', { key: 'Enter' })
+      release()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Zzqqhausen'))
+      expect(selected(wrapper)).not.toContain('Zzqqhausen')
+    })
+
+    it('stays on it after Enter, where places arrive above it, so that a second Enter searches again', async () => {
+      idAnswer = 'fail'
+      const { wrapper, input, release } = await onTheOffer()
+      await input.trigger('keydown', { key: 'Enter' })
+      await vi.waitFor(() => expect(idQueries).toHaveLength(1))
+      releaseIds!()
+      await vi.waitFor(() => expect(searchOption(wrapper)!.text()).toContain('failed'))
+      release()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Eddhausen'))
+      expect(selected(wrapper)).toContain('Search all networks for EDDH')
+      await input.trigger('keydown', { key: 'Enter' })
+      await vi.waitFor(() => expect(idQueries).toHaveLength(2))
+      releaseIds!()
+    })
+
+    it('goes to the first result where results that were not there arrive above an offer the reader has not chosen', async () => {
+      const { wrapper, release } = await onTheOffer()
+      release()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Eddhausen'))
+      // the best of them: the first option of the list
+      expect(selected(wrapper)).toBe(wrapper.findAll('[role="option"]')[0]!.text())
+      expect(selected(wrapper)).toContain('Eddh')
+    })
+
+    it('stays on it where the list is computed again with nothing new', async () => {
+      const { wrapper, release } = await onTheOffer()
+      // the places answer with none: the list is computed again, and the page of the documentation above the offer is nothing new
+      delete PLACES.eddh
+      release()
+      await new Promise(resolve => setTimeout(resolve, 200))
+      await flushPromises()
+      expect(selected(wrapper)).toContain('Search all networks for EDDH')
+    })
+  })
 
   it('offers the search of all networks for a WMO number, a WIGOS identifier and an ICAO code, and asks nothing before it is chosen', async () => {
     // no station answers the code (the stand-in's answer, Berlin, is for every text): the offer follows once the stations have answered, which it did before only by showing early (GH-4821)

@@ -1222,6 +1222,7 @@
     "timeout": "Dat Fastleggen vun dien Standort hett to lang duert. Drück den Knop noch mal oder bruuk dat Söken.",
     "nearest": "Neegste Station: {name}, {distance} vun dien Standort af.",
     "noneNear": "In de Neg vun dien Standort is keen Station funnen worrn.",
+    "tooFar": "Binnen {reach} km vun dien Standort liggt keen Station. De neegste, {station}, is {distance} weg un warrt dorüm nich utsöcht.",
     "lookupFailed": "De neegste Station leet sik nich afropen. Versöök dat noch mal oder bruuk dat Söken.",
     "here": "Fraagt warrt na {name}, de Station {distance} vun dien Standort af.",
     "noteKostra": "Op ungefähr 1 km rundt un bruukt, üm de Regentabell vun siene Rasterzell optoropen un de Kaart dorop to zentreren. He steiht nich in de Adress vun de Siet un blifft blots in disse Browser bewahrt, wenn du dat Höken sett'st."

@@ -16,6 +16,8 @@ export interface PlaceMatch {
   region: string | null
   latitude: number
   longitude: number
+  /** Whether it was moved to the front of the search's order as a large place of the text (GH-4867), which a list that sorts by name keeps */
+  lead?: true
 }
 
 /** What `GET /_search/places?q=&lang=` answers: the places, or that the search is switched off (`state: 'off'`, no places) */
@@ -98,6 +100,7 @@ interface PhotonProperties {
   county?: unknown
   city?: unknown
   district?: unknown
+  countrycode?: unknown
 }
 
 const SETTLEMENT_KINDS: Record<string, PlaceKind> = {
@@ -154,9 +157,14 @@ function levelOf(kind: PlaceKind): string {
   return kind === 'city' || kind === 'town' || kind === 'village' || kind === 'hamlet' || kind === 'district' ? 'settlement' : kind === 'county' || kind === 'region' ? 'administration' : kind
 }
 
+/** A text as it is compared: without accents and case */
+function fold(value: string): string {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
 /** A name as it is compared: without accents and case, and without the word an administrative unit is named with (`Landkreis Bad Tölz-Wolfratshausen`, `Stadt Hamm`) */
 function bareName(name: string): string {
-  return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/^(?:landkreis|kreis|stadtkreis|stadt|gemeinde|markt|ville de|city of|county of|comune di)\s+/, '').trim()
+  return fold(name).replace(/^(?:landkreis|kreis|stadtkreis|stadt|gemeinde|markt|ville de|city of|county of|comune di)\s+/, '').trim()
 }
 
 /** Whether two hits are one place: a level of the same sort, one region, lying within 0.05 degrees (about 5 km), and the same name or one that holds the other */
@@ -179,16 +187,72 @@ function regionOf(kind: PlaceKind, properties: PhotonProperties, name: string): 
   return kept.length ? kept.join(', ') : null
 }
 
+/** A place of the answer and whether it lies in Germany, the country whose measurements the tools have, for the order of the answer */
+interface Hit {
+  place: PlaceMatch
+  german: boolean
+  /** Whether it is what OpenStreetMap calls a city (`place=city`): an administrative boundary of a village is of the kind `city` too, and is none */
+  city: boolean
+}
+
+/** Whether a name is the text typed, alone or with what tells it from its namesakes after it: `Freiburg im Breisgau`, `Halle (Saale)`, `Neustadt/Vogtland` */
+function isNamed(name: string, query: string): boolean {
+  const [whole, typed] = [fold(name), fold(normalisePlaceQuery(query))]
+  return whole === typed || [' ', '(', '/', ','].some(after => whole.startsWith(`${typed}${after}`))
+}
+
+/** The kinds of place no one settles in, which stay first where the search has one of exactly the text first */
+const LANDSCAPE_KINDS: ReadonlySet<PlaceKind> = new Set(['island', 'water', 'mountain'])
+
+/**
+ * The places that are moved to the front of the search's order (GH-4867), which ranks by how well a text matches more than by how large a place
+ * is: Germany's cities of the typed name. Failing one, and only where the search's own first place is not what was asked for (a city, a country, a state, or an island, water or mountain of the name): the first
+ * city or country of that name, else the first town of that name, else (behind a namesake abroad) a city of Germany that the search found under
+ * another name than the one it answers with (`Köln` for `Cologne`). Everything else keeps the search's own order, so that the namesakes abroad stay
+ * where they were.
+ */
+function leaders(hits: readonly Hit[], query: string): Hit[] {
+  if (!query)
+    return []
+  const named = hits.filter(hit => isNamed(hit.place.name, query))
+  const large = (hit: Hit) => hit.city || hit.place.kind === 'country'
+  const germanCities = named.filter(hit => hit.german && hit.city)
+  if (germanCities.length)
+    return germanCities
+  // what the search has first stays first where it is a city, a country or a state, which may be found under its name in another language (`Wien` for
+  // `Vienna`, `Kalifornien` for `California`), or an island, a water or a mountain of exactly the text (the island `Elba`, the river `Rhine`)
+  const [best] = hits
+  if (best && (large(best) || best.place.kind === 'region' || (LANDSCAPE_KINDS.has(best.place.kind) && isNamed(best.place.name, query))))
+    return []
+  const city = named.find(large)
+  if (city)
+    return [city]
+  // (the first in the search's order, not Germany's: a Norwegian `Bergen` that OpenStreetMap calls a municipality would fall behind a German one of 13,000)
+  const town = named.find(hit => hit.place.kind === 'town')
+  if (town)
+    return [town]
+  // only where the search has a namesake abroad of exactly the text first (the village `Cologne` in Italy): a German place of the name, or a first place that is found
+  // under another name (`Freiburg` in Switzerland for `Fribourg`), is what was asked for
+  if (!best || best.german || !isNamed(best.place.name, query))
+    return []
+  // not a city whose name has the text in it (`Mainz` for `Main`, `Wiesbaden` for `Wies`): that one was found under the name it has, and a river or a village of exactly the text stays first
+  const other = hits.find(hit => hit.german && hit.city && !fold(hit.place.name).includes(fold(normalisePlaceQuery(query))))
+  return other ? [other] : []
+}
+
 /**
  * The places of Photon's answer (GeoJSON: a feature for each hit, its position as `[longitude, latitude]` and its properties from OpenStreetMap): the ones the
  * search shows, which are settlements, regions, countries, mountains, waters and airports and not streets or shops; the same place twice (the node and the
- * relation of one town, a county and its administrative boundary) once, as what `place=` says it is; at most `limit`. Null where the answer is not Photon's.
+ * relation of one town, a county and its administrative boundary) once, as what `place=` says it is; the large places of the text first (`leaders`); at most
+ * `limit`. Null where the answer is not Photon's.
  */
-export function placesOfPhoton(body: unknown, limit = MAX_PLACES): PlaceMatch[] | null {
+export function placesOfPhoton(body: unknown, limit = MAX_PLACES, query = ''): PlaceMatch[] | null {
   const features = (body as { features?: unknown } | null)?.features
   if (!Array.isArray(features))
     return null
   const places: PlaceMatch[] = []
+  /** The places that lie in Germany */
+  const german = new Set<PlaceMatch>()
   /** The OpenStreetMap key each place was found as: where one place is found twice, the hit of `place=` names its kind (a boundary relation has none of its own) */
   const keys: unknown[] = []
   for (const feature of features) {
@@ -210,6 +274,8 @@ export function placesOfPhoton(body: unknown, limit = MAX_PLACES): PlaceMatch[] 
       latitude,
       longitude,
     }
+    if (properties.countrycode === 'DE')
+      german.add(place)
     const twin = places.findIndex(other => sameAs(other, place))
     if (twin === -1) {
       places.push(place)
@@ -220,5 +286,7 @@ export function placesOfPhoton(body: unknown, limit = MAX_PLACES): PlaceMatch[] 
       keys[twin] = 'place'
     }
   }
-  return places.slice(0, limit)
+  const hits = places.map((place, index) => ({ place, german: german.has(place), city: place.kind === 'city' && keys[index] === 'place' }))
+  const first = leaders(hits, query)
+  return [...first.map(hit => ({ ...hit.place, lead: true as const })), ...hits.filter(hit => !first.includes(hit)).map(hit => hit.place)].slice(0, limit)
 }
