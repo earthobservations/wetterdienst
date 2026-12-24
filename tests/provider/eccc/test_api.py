@@ -1631,3 +1631,36 @@ def test_eccc_station_position_is_the_geometry_of_the_feature(monkeypatch: pytes
         ("2", 48.916666666666664, -123.7),
         ("2219", 48.999725, -113.37611111111111),
     ]
+
+
+@pytest.mark.parametrize(
+    ("window", "found"),
+    [
+        # before HLY_FIRST_DATE 1994 and after FIRST_DATE 1929: rows can be there, as 27174 has from 2007
+        (("1990-01-01", "1990-01-02"), ["925"]),
+        # before FIRST_DATE: the walk of the values skips the station, so it is not matched or listed
+        (("1920-01-01", "1920-01-02"), []),
+    ],
+)
+def test_eccc_the_list_start_of_a_collection_cuts_no_station_by_name_or_in_the_listing(
+    monkeypatch: pytest.MonkeyPatch,
+    options_convert_units_false: Options,
+    window: tuple[str, str],
+    found: list[str],
+) -> None:
+    """Test that the start of a collection, which bounds no rows, leaves no station out (GH-4884).
+
+    `FIRST_DATE`, which the walk of the values skips by, does.
+    """
+    from wetterdienst.ui.core import limit_stations_to_window  # noqa: PLC0415
+
+    _serve_eccc(monkeypatch, [], _WHITE_ROCK_STATION)
+    request = EcccObservationRequest(
+        parameters=[("hourly", "data")], start=window[0], end=window[1], options=options_convert_units_false
+    )
+
+    by_name = request.filter_by_name("White Rock Campbell Scientific").df.get_column("station_id").to_list()
+    listed = limit_stations_to_window(request.all()).df.get_column("station_id").to_list()
+
+    assert by_name == found
+    assert listed == found

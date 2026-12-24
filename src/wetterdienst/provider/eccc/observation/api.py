@@ -508,6 +508,20 @@ class EcccObservationRequest(TimeseriesRequest):
     # (GH-2747).
     _collection_bounds: pl.DataFrame | None = field(default=None, init=False, repr=False, compare=False)
 
+    def _limit_to_window(self, df: pl.DataFrame) -> pl.DataFrame:
+        """Cut the stations to the window, the start by the station's FIRST_DATE and not by the list's start.
+
+        The start of a row, the first date of its collection, is after the station's first value for most stations
+        (`_station_list_bounds_hold`). FIRST_DATE is the bound the walk of the values skips by
+        (`EcccObservationValues._begins_after_window`), so a station left out here is one that returns no value.
+        """
+        df = super()._limit_to_window(df)
+        bounds = self._collection_bounds
+        if self.start is None or self.end is None or bounds is None or df.is_empty():
+            return df
+        began_after = bounds.filter(pl.col("first_date") > self.end)
+        return df.join(began_after, on=["station_id", "resolution", "dataset"], how="anti", maintain_order="left")
+
     def _all(self) -> pl.LazyFrame:
 
         settings = cast("Settings", self.settings)

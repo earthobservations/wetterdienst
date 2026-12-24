@@ -122,6 +122,8 @@ def limit_to_window(
     start: dt.datetime | None,
     end: dt.datetime | None,
     end_buffer_days: int | None = None,
+    *,
+    compare_start: bool = True,
 ) -> pl.DataFrame:
     """Keep the rows of a station list whose record overlaps the window.
 
@@ -133,12 +135,15 @@ def limit_to_window(
     monthly resolution. A bound the provider does not publish states nothing either way, so the row is kept.
     Without a window (no `start` or no `end`) the list is returned as it is.
 
+    `compare_start` is False for a network whose list start is not the first value of its stations
+    (`_station_list_bounds_hold = False`): a `start_timestamp` after the window leaves no row out then.
+
     The buffer is `end_buffer_days` for every resolution, `0` comparing the end exactly. Where it is None,
     the default of the resolution applies: two days, 62 for monthly and 732 for annual (`_END_LAG`).
 
     This is the one rule of "has a record in the window": `filter_by_name` applies it with the
     `station_window_end_buffer` option of the request, and so does the stations listing of the command line,
-    the REST API and MCP (`ui.core.limit_stations_to_window`).
+    the REST API and MCP (`ui.core.limit_stations_to_window`), all through `TimeseriesRequest._limit_to_window`.
     """
     if start is None or end is None or df.is_empty():
         return df
@@ -148,7 +153,7 @@ def limit_to_window(
         buffer = pl.lit(dt.timedelta(days=end_buffer_days), dtype=pl.Duration("us"))
     ends_in_time = pl.col("end_timestamp").is_null() | (pl.col("end_timestamp") + buffer >= start)
     begins_in_time = pl.col("start_timestamp").is_null() | (pl.col("start_timestamp") <= end)
-    return df.filter(ends_in_time & begins_in_time)
+    return df.filter(ends_in_time & begins_in_time if compare_start else ends_in_time)
 
 
 # types
@@ -1150,11 +1155,19 @@ class TimeseriesRequest:
         """
         if not ANSWER_WINDOW.get():
             return df
+        return self._limit_to_window(df)
+
+    def _limit_to_window(self, df: pl.DataFrame) -> pl.DataFrame:
+        """Cut the stations to the window of the request, by `limit_to_window` with what the network's list states.
+
+        A provider whose list start bounds no values, but which knows a date that does, overrides this to cut by it.
+        """
         return limit_to_window(
             df,
             cast("dt.datetime | None", self.start),
             cast("dt.datetime | None", self.end),
             cast("Options", self.options).station_window_end_buffer,
+            compare_start=self._station_list_bounds_hold,
         )
 
     @records_warnings()
@@ -1519,7 +1532,9 @@ class TimeseriesRequest:
         the best match is a station that can have a reading in it and not one that closed long ago (GH-3026). The end
         a catalogue publishes lags a station that is still reporting, so a station is kept until the end is that far
         before the window: two days, 62 for monthly and 732 for annual, or the `station_window_end_buffer` option
-        (days, 0 for the exact end) for every resolution. The start is compared exactly. The other filters
+        (days, 0 for the exact end) for every resolution. The start is compared exactly, except where the list start
+        is not the first value of a station (`eccc/observation`, which compares the station's `FIRST_DATE`). The
+        other filters
         (`filter_by_station_id`, `filter_by_rank`, `filter_by_distance`, `filter_by_bbox`, `filter_by_sql`) select
         among the whole list, whatever the window.
 
@@ -1575,12 +1590,7 @@ class TimeseriesRequest:
         # readings. Applied to a passed `df_all` as well, so that the result does not depend on how the
         # frame was obtained (a frame the window has been applied to already is left as it is)
         # (`start` and `end` are datetimes once the request is built: `_convert_timestamps`)
-        df_all = limit_to_window(
-            self._stations_to_select_among() if df_all is None else df_all,
-            cast("dt.datetime | None", self.start),
-            cast("dt.datetime | None", self.end),
-            cast("Options", self.options).station_window_end_buffer,
-        )
+        df_all = self._limit_to_window(self._stations_to_select_among() if df_all is None else df_all)
 
         # WRatio (rapidfuzz's weighted composite of ratio/partial/token-sort/token-set with
         # length-ratio guards) so a short place query matches longer station names: "Kiel" ->

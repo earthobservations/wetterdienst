@@ -9,7 +9,7 @@ from typing import Any
 import polars as pl
 import pytest
 
-from wetterdienst.model.request import DEFAULT_NAME_RANK, DEFAULT_NAME_RANK_LISTING
+from wetterdienst.model.request import DEFAULT_NAME_RANK, DEFAULT_NAME_RANK_LISTING, limit_to_window
 from wetterdienst.model.result import StationsFilter, StationsResult
 from wetterdienst.options import Options
 from wetterdienst.ui import core
@@ -43,7 +43,13 @@ def _listing(
         },
     )
     start, end = (None, None) if window is None else (_utc(date) for date in window)
-    request: Any = SimpleNamespace(start=start, end=end, options=options or Options())
+    days = (options or Options()).station_window_end_buffer
+    request: Any = SimpleNamespace(
+        start=start,
+        end=end,
+        options=options or Options(),
+        _limit_to_window=lambda frame: limit_to_window(frame, start, end, days),
+    )
     return StationsResult(request=request, df=df, _df_all=df, _stations_filter=StationsFilter.ALL)
 
 
