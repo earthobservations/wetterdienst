@@ -119,6 +119,8 @@ All are optional. Without any, the answer lists every parameter. Quality flags a
 | `aggregation` | the statistic the name states (`mean`, `max`, `sum`, ...), null for a plain name |
 
 - The unit follows the server's `WD_TS_UNIT_TARGETS`.
+- A server with `WD_TS_CONVERT_UNITS=false` answers values in the source's unit instead: [`coverage`](coverage.md) gives
+  that one.
 - `aggregation` is that of the name. The one each provider declares, and `timestamp_position`, are in
   [`coverage`](coverage.md).
 - A name that was renamed is found by its old name too, with a `deprecated-parameter` warning in `metadata`.
