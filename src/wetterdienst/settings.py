@@ -790,9 +790,13 @@ class Settings(BaseSettings):
         """
         from_argument: dict[str, int] = {}
         from_environment: dict[str, int] = {}
-        for name in ("max_download_bytes", "cache_max_bytes"):
+        for name, least in (("max_download_bytes", 1), ("cache_max_bytes", 0)):
             if name in self.model_fields_set:
-                (from_argument if name in self._arguments else from_environment)[name] = getattr(self, name)
+                # `model_copy(update=...)` validates nothing, so the value may be as it was written there (GH-4994):
+                # `"1GiB"` is read as the field reads it, and what the field would refuse is not registered
+                value = parse_bytes(getattr(self, name))
+                if isinstance(value, int) and value >= least:
+                    (from_argument if name in self._arguments else from_environment)[name] = value
         register(self.cache_dir, **from_environment, argument=False)
         register(self.cache_dir, **from_argument, argument=True)
         return self
@@ -826,11 +830,12 @@ class Settings(BaseSettings):
     def model_copy(self, *, update: Mapping[str, Any] | None = None, deep: bool = False) -> Self:
         """Copy the settings as pydantic does, counting what `update` sets as given, as an argument is (GH-4994).
 
-        The copy registers nothing until a setting of it is assigned, and `update` is not validated.
+        The copy registers nothing until a setting of it is assigned. `update` is not validated, as in pydantic.
         """
         copied = super().model_copy(update=update, deep=deep)
         if update:
-            copied._arguments = copied._arguments | (update.keys() & type(self).model_fields.keys())
+            names = update.keys() & type(self).model_fields.keys()
+            copied._arguments = copied._arguments | names  # noqa: SLF001
         return copied
 
     def model_post_init(self, _context: object, /) -> None:

@@ -225,3 +225,27 @@ def test_a_model_copy_without_an_update_keeps_what_was_given(image_environment: 
     Settings()
 
     assert _held_to(image_environment) == (0, 100 * 1024**2)
+
+
+def test_a_size_written_with_its_unit_in_model_copy_is_registered_as_the_bytes_it_is(image_environment: Path) -> None:
+    """`update` is not validated, and `"1GiB"` registered as it stands broke every download of the directory."""
+    copied = Settings().model_copy(update={"cache_max_bytes": "1GiB", "max_download_bytes": "2GiB"})
+
+    copied.fetch_ahead = 1
+
+    assert _held_to(image_environment) == (GIB, 2 * GIB)
+
+
+@pytest.mark.parametrize(
+    "update",
+    [{"cache_max_bytes": -5, "max_download_bytes": 0}, {"cache_max_bytes": "much", "max_download_bytes": None}],
+)
+def test_what_the_field_would_refuse_in_model_copy_is_not_registered(
+    image_environment: Path, update: dict[str, object]
+) -> None:
+    """The directory keeps what it was held to."""
+    copied = Settings().model_copy(update=update)
+
+    copied.fetch_ahead = 1
+
+    assert _held_to(image_environment) == (5 * GIB, 100 * 1024**2)
