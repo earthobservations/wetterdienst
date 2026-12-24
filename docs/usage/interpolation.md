@@ -213,7 +213,7 @@ not closed, that day included, comes back once it has (ask again then, or end th
 first three causes with `file-skipped` (which names the cause of each file and advises by it as this warning does),
 `other-window-left-out` and
 `window-not-closed`, and the fourth with `rejected-by-plausibility`; the
-[response metadata](restapi.md#response-metadata) says what each code carries. In
+[response metadata](restapi/answers.md) says what each code carries. In
 Python, read it with `begin_response()` and `recorded_warnings()` from `wetterdienst.util.response_warnings`, or as a
 log line.
 
@@ -752,7 +752,7 @@ http localhost:7890/api/summarize \
 The values of both are selected or calculated by wetterdienst from the readings of one or more stations, and the
 `metadata` of the answer says so: its `processing_note` adds "The values were selected or calculated from the
 provider's readings." to the note every answer has (see
-[response metadata](restapi.md#response-metadata)), so a licence that asks for changes to be indicated has them said.
+[response metadata](restapi/answers.md)), so a licence that asks for changes to be indicated has them said.
 
 `with_stations=true` adds the `stations` to the JSON, each with its `distance` from the point and its
 `elevation_difference` (see [Which stations an answer was made from](#which-stations-an-answer-was-made-from)); the
@@ -779,7 +779,7 @@ The work of one request is bounded: a distance given is at most 200 km (five tim
 parameter that varies slowly; the heterogeneous one is scaled by the resolution on top, up to twice),
 `num_additional_stations` at most 20 (the default is 3) and `min_gain_of_value_pairs` more than 0, else a 422, and
 the stations with a record in the window within the widest radius of the request are held to the limit of stations
-of the server (100 by default, see [Limits](restapi.md#limits)), a 400 that names the distance to narrow. The Python
+of the server (100 by default, see [Limits](restapi/limits.md)), a 400 that names the distance to narrow. The Python
 API and the command line take any of these. Everywhere, the search for a group of stations that surrounds the point
 looks at the nearest 30 of the stations a parameter has at most (`wetterdienst.core.interpolate.MAX_STATION_GROUPS`), and where
 none of their groups surrounds it takes the one group of the triangle the point lies in.

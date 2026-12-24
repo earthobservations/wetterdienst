@@ -107,7 +107,7 @@ test.describe('the focus in the documentation', () => {
     await link.focus()
     await page.keyboard.press('Enter')
 
-    await expect(page).toHaveURL(/\/docs\/usage\/restapi#allowed-hosts$/)
+    await expect(page).toHaveURL(/\/docs\/usage\/restapi\/running#allowed-hosts$/)
     await expect(page.locator('#allowed-hosts')).toBeFocused()
     await expect(heading(page)).not.toBeFocused()
   })

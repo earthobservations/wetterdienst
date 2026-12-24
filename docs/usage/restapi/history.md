@@ -3,7 +3,7 @@
 Read how a station changed over its life: its names and operators, moves, instruments and gaps. This is not weather
 data: for measurements, [get values](values.md).
 
-`GET /api/v1/history`, and `/api/history` is [the same route](../restapi.md#versioning).
+`GET /api/v1/history`, and `/api/history` is [the same route](versioning.md).
 
 Only `dwd/observation` publishes a history. [What it is and when to look](../station_history.md).
 
@@ -176,7 +176,7 @@ with commas.
 
 ## The answer
 
-`metadata` says [where the data is from and what was done](../restapi.md#response-metadata). `histories` has up to one entry
+`metadata` says [where the data is from and what was done](answers.md). `histories` has up to one entry
 per station and dataset, with its `station_id`, `resolution`, `dataset` and these sections:
 
 | Section | What it holds |
@@ -200,14 +200,14 @@ per station and dataset, with its `station_id`, `resolution`, `dataset` and thes
 ## Limits
 
 The hosted server reads up to 100 stations for one request, so `all=true` is refused for a dataset that lists more, such
-as `daily/kl`. It has 60 seconds for a request. [All limits](../restapi.md#limits).
+as `daily/kl`. It has 60 seconds for a request. [All limits](limits.md).
 
 A history may be kept for an hour (`Cache-Control: public, max-age=3600`), and has an
-[`ETag`](../restapi.md#caching). An empty answer, and one with a warning, has neither.
+[`ETag`](caching.md). An empty answer, and one with a warning, has neither.
 
 ## What can go wrong
 
-An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+An error is a JSON [problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |

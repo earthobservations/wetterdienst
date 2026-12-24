@@ -3,7 +3,7 @@
 Count, average, add up or take the extremes of each station's values per year, month, day or hour: frost days a year,
 the coldest winter, the wettest months.
 
-`GET /api/v1/statistics`, and `/api/statistics` is [the same route](../restapi.md#versioning).
+`GET /api/v1/statistics`, and `/api/statistics` is [the same route](versioning.md).
 
 It has no runs (the longest dry spell), moving windows (the wettest three days), percentiles or medians. For single
 readings and records, ask [Get values](values.md) and [choose the rows](choose-the-rows.md).
@@ -340,7 +340,7 @@ One object per series (a station and a parameter) in `series`, and `metadata`:
 | `series[]` | the station and parameter, its unit, and what was searched: `first_timestamp`, `last_timestamp`, `searched`, `expected`, `gaps` |
 | `series[].over_groups` | per aggregate, the number of groups and of complete ones with a value, and the `min`, `max` and `mean` over those |
 | `series[].groups` | one entry per group: the columns of `by`, each aggregate (with its date for `min`, `max`, `earliest`, `latest`), `searched`, `expected`, `complete` |
-| `metadata` | [source, licence, your request, warnings](../restapi.md#response-metadata), and `search` with the options as read, the window and the totals |
+| `metadata` | [source, licence, your request, warnings](answers.md), and `search` with the options as read, the window and the totals |
 
 <details>
 <summary>A longer example, and every member</summary>
@@ -552,7 +552,7 @@ rounded to 6 decimals where they are made, so that two sums that differ in the l
 ## Limits
 
 The hosted server reads up to 100 stations and 10,000,000 estimated readings, holds up to 50,000 groups, reports up to
-100 series and has 60 seconds for a request. [All limits](../restapi.md#limits).
+100 series and has 60 seconds for a request. [All limits](limits.md).
 
 <details>
 <summary>What counts against them</summary>
@@ -562,7 +562,7 @@ under `stream_rows` alone (`values` takes the larger of it and `rows`), whatever
 series (stations times parameters) is refused before a
 station is read (`series`): "This request has 240 series, more than the 100 an answer reports: name fewer stations or
 parameters, or ask in several requests." The groups held, as the stations are read, and the groups of an answer are held
-to `max_groups` of the [limits](../restapi.md#limits), 50,000 by default (`WD_RESTAPI_MAX_GROUPS`; a group is about 150 bytes of
+to `max_groups` of the [limits](limits.md), 50,000 by default (`WD_RESTAPI_MAX_GROUPS`; a group is about 150 bytes of
 JSON): "683,736 groups so far, more than the 50,000 that may be held. Drop a column of `by`, or add `having` or
 `first`." A window of more than 1.5 million steps of a resolution (170 years of hours) is refused. The timeout ends the
 walk between two stations. A text that cannot be read is a 422 located at the option, a request that is well written
@@ -572,7 +572,7 @@ and cannot be applied to a series (a sum of a pressure, `by=hour` of daily value
 
 ## What can go wrong
 
-An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+An error is a JSON [problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |
@@ -587,7 +587,7 @@ An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and
 | 503 | `server-busy` | too many requests at once: retry after `Retry-After` |
 | 504 | `request-timeout` | the server ran out of time: ask for less, or retry |
 
-A request that runs out of time after some stations can be answered with [part of the answer](../restapi.md#an-answer-in-part).
+A request that runs out of time after some stations can be answered with [part of the answer](limits.md#an-answer-in-part).
 
 ## More examples
 

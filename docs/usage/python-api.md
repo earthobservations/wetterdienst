@@ -38,7 +38,7 @@ Each network says what it is: `name_short`, `country`, `url`, `kind` and `scope`
 (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`) are standalone, with request classes and results of their own. Nothing is
 downloaded, so whether a provider accepts the credentials you have is not part of it:
 `Wetterdienst.is_valid(Wetterdienst.resolve("aemet", "observation"))` asks for one network. `discover()` is the
-Python counterpart of the REST route [`/api/providers`](restapi.md#providers), which lists the same networks
+Python counterpart of the REST route [`/api/providers`](restapi/providers.md), which lists the same networks
 in another shape: `name_short` and `country` once for each provider (not for each network), `scope` as
 `extent.scope` beside the `continents` and the `bbox`, and the terms of the provider besides. The resolutions,
 datasets and parameters of one network are `/api/coverage`, which is the `discover()` of the request class of a network.
@@ -976,7 +976,7 @@ tables](compact.md#providers)). `Request.discover()`, which is `coverage`, retur
 `InterpolatedValuesDict`, `SummarizedValuesDict` and `HistoryDict`, and the `...OgcFeatureCollection` of each, which
 are importable from `wetterdienst.model.result` to annotate a function that takes or returns one. The block that
 `with_metadata` adds is a `ResultMetadata`: the `metadata` block of the REST API for the same request
-([Response metadata](restapi.md#response-metadata)), with the `provider`, the `producer`, the `processing_note`, `data_updated_at`
+([Response metadata](restapi/answers.md)), with the `provider`, the `producer`, the `processing_note`, `data_updated_at`
 (the date the source states for the data, UTC, `null` where it states none, for a list of stations and for a history; a result
 cut down by `filtered_by_date` or `filtered_by_sql` keeps it, and has none where no row is left), the `request`, the
 `counts`, the `crs`, the `warnings`, the `parameters` and the `quality` legend; only the `retrieved_at` of each call differs
@@ -1331,7 +1331,7 @@ and the command line decide by the class what to answer: a `RequestError` is a 4
 (exit 2), a `NotFoundError` a 404, a `ConfigurationError` a 501, a `NoInternetError` a 503, a
 `ProviderRateLimitError` (a 429 of any provider or the quota of the key used up, a `DownloadError`) a 503, any other
 `UpstreamError` a 502 (a 504 where a timeout was its cause), and anything else, an unclassified
-`WetterdienstError` included, the server's error, a 500. See [REST API](restapi.md#errors) for the body.
+`WetterdienstError` included, the server's error, a 500. See [REST API](restapi/errors.md) for the body.
 
 ### Offline
 

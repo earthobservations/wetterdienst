@@ -25,7 +25,7 @@ parameters are all carried by the default `lead_time="short"`, and `lead_time="l
 ## Update date
 
 A forecast is dated by its model run: the `data_updated_at` of the
-[`metadata`](../../../../usage/restapi.md#response-metadata) of an answer is the run the forecast is of (the `IssueTime` that the file states), not the time DWD published the file, so it
+[`metadata`](../../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is the run the forecast is of (the `IssueTime` that the file states), not the time DWD published the file, so it
 is the same however often the run is read, and `retrieved_at` less `data_updated_at` is how old the forecast is.
 
 The `rr1`, `rr3`, `rad1h` and `rads3` of ICON, which the model writes a little below 0 now and then, are held to the

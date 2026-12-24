@@ -58,7 +58,7 @@ container for port 3000 asks for 7890. The [MCP server](mcp.md) is served next t
 
 The REST API answers no chart (`format=png`, `html`, `svg` and the like) until it is told to: a chart takes the server's time and
 memory (about 11 s and 1.3 GB for one of 100,000 points), so `WD_RESTAPI_PLOTTING` is off by default and such a request is a 403 `charts-disabled`. Start the
-container with `--env WD_RESTAPI_PLOTTING=true` where you want them, see [Charts](restapi.md#charts). The command line
+container with `--env WD_RESTAPI_PLOTTING=true` where you want them, see [Charts](restapi/charts.md). The command line
 inside the image draws them either way.
 
 The image has a `HEALTHCHECK` that asks `/health` every 30 seconds (every second during the first 60
@@ -86,7 +86,7 @@ python -P -m wetterdienst.ui.healthcheck http://localhost:3000/health
 
 The image's check stays on `/health` on purpose: it asks whether the process answers, and an unhealthy container is
 one a platform restarts or stops routing to. `/ready` is the other question, whether the server can serve data (its
-settings are valid and the library can cache and download at all, see [Health and readiness](restapi.md#health-and-readiness)),
+settings are valid and the library can cache and download at all, see [Health and readiness](restapi/server.md#health-and-readiness)),
 for a platform that keeps the two apart, such as the readiness probe of Kubernetes. A platform that has only one
 check and routes by it (Traefik with the image's check) would take the whole instance out for a fault that a restart
 does not mend, such as a `.env` edited into an invalid setting, so point it at `/ready` only when that is what you
