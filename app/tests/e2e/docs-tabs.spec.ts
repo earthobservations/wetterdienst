@@ -127,3 +127,48 @@ test('an old link to a heading the home or the Quickstart no longer has leads to
   await page.goto('/docs/usage/quickstart#the-same-request-on-the-command-line')
   await expect(page.locator('#your-first-request')).toBeInViewport()
 })
+
+// a phone, and the two widths of a window at which the example has a column of its own
+for (const width of [390, 1280, 1440]) {
+  test(`no line of the examples is cut off at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    for (const path of ['/docs', '/docs/usage/quickstart', VALUES]) {
+      await page.goto(path)
+      const block = page.locator('.docs-tabs-block').first()
+      for (let at = 0; at < await block.getByRole('tab').count(); at++) {
+        await block.getByRole('tab').nth(at).click()
+        // every code block shown, those outside the tabs in the example's column among them: all of its width is in sight
+        const cut = await page.locator('.docs-prose pre:visible').evaluateAll(blocks => blocks
+          .filter(pre => pre.scrollWidth > pre.clientWidth + 1)
+          .map(pre => pre.textContent!.slice(0, 60)))
+        expect(cut, path).toEqual([])
+      }
+    }
+  })
+}
+
+test('the copy button gives the lines as they were written, however they are wrapped', async ({ page, context }) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { (window as unknown as { copied: string }).copied = text } } })
+    Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({ state: 'granted', addEventListener() {} }) } })
+  })
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.goto(VALUES)
+  await page.locator('.docs-tabs-block').first().getByRole('button', { name: 'Copy code to clipboard' }).first().click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { copied?: string }).copied)).toContain('\n  -d "parameters=daily/climate_summary/precipitation_amount" \\\n')
+})
+
+test('"On this page" is above the text where the example has taken its place', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(VALUES)
+  const list = page.getByTestId('docs-toc-inline')
+  await expect(list.getByRole('link', { name: 'Limits' })).toBeHidden()
+  await list.getByText('On this page').click()
+  await list.getByRole('link', { name: 'Limits' }).click()
+  await expect(page).toHaveURL(/#limits$/)
+  await expect(page.locator('#limits')).toBeInViewport()
+
+  // below that width the list beside the text is back
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await expect(list).toBeHidden()
+})

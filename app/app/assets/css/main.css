@@ -2074,11 +2074,6 @@ html[data-dialog-viewport] .app-vv-dialog {
 .docs-tabpanel > .docs-code ~ .docs-code pre {
   border-top-width: 1px;
 }
-/* beside the text a line of code is broken at its spaces alone, and a longer word scrolls */
-.docs-prose :is(.docs-example, .docs-demo) pre {
-  overflow-wrap: normal;
-  word-break: normal;
-}
 .docs-tabpanel:focus-visible {
   outline-offset: -2px;
 }
@@ -2220,6 +2215,45 @@ html[data-docs-tab="mcp"] .docs-tabs-block:has(> [data-tab="mcp"]) > .docs-tabba
   }
 }
 
+/* "On this page" of a page with such a part, on a wide screen: the list's place beside the text is the example's, so it stands folded
+   above the text (below that width `UContentToc` has it, folded or beside) */
+.docs-toc-inline {
+  display: none;
+}
+@media screen and (width >= 80rem) {
+  .docs-toc-inline {
+    display: block;
+    max-width: min(var(--measure), 100% - 28.5rem);
+    margin-block-start: 1rem;
+    font-size: 0.9375rem;
+  }
+  .docs-toc-inline summary {
+    width: fit-content;
+    min-height: 2.25rem;
+    align-content: center;
+    color: var(--ui-text-muted);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .docs-toc-inline ul {
+    columns: 14rem 2;
+    padding-block: 0.25rem;
+    border-block: 1px solid var(--ui-border);
+  }
+  .docs-toc-inline li a {
+    display: block;
+    padding-block: 0.25rem;
+    color: var(--ui-text-muted);
+  }
+  .docs-toc-inline li li a {
+    padding-inline-start: 1rem;
+  }
+  .docs-toc-inline a:hover {
+    color: var(--ui-text-highlighted);
+    text-decoration: underline;
+  }
+}
+
 /* the home of the documentation (`docs/index.md`, GH-5029): the headline and the two ways on beside one request with its result, the
    warming stripes across the window, the four ways in as cards and the common tasks in columns. The page's title is a small line over
    the headline, which keeps it the page's first heading */
@@ -2293,7 +2327,8 @@ html[data-docs] body:has(.docs-home) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     column-gap: 3.5rem;
-    align-items: center;
+    /* the headline level with the question over the tabs, however tall the code of the chosen one is */
+    align-items: start;
   }
   .docs-home .docs-prose > * {
     grid-column: 1 / -1;

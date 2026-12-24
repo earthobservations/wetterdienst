@@ -244,6 +244,25 @@ const pageActions = computed(() => [
         </template>
       </UPageHeader>
 
+      <!-- the list of the headings where the example has its place beside the text (`main.css`) -->
+      <details v-if="example && links.length" class="docs-toc-inline" data-testid="docs-toc-inline" data-print="hide">
+        <summary>{{ WORDS.toc }}</summary>
+        <ul>
+          <li v-for="link in links" :key="link.id">
+            <NuxtLink :to="`#${link.id}`">
+              {{ link.text }}
+            </NuxtLink>
+            <ul v-if="link.children?.length">
+              <li v-for="child in link.children" :key="child.id">
+                <NuxtLink :to="`#${child.id}`">
+                  {{ child.text }}
+                </NuxtLink>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </details>
+
       <UPageBody class="docs-body mt-5">
         <ContentRenderer :value="rendered!" :components="contentComponents" class="docs-prose" :class="{ 'docs-has-lead': lead }" />
         <!-- the home has them below its text: above it they would stand between the page's name and its headline -->
