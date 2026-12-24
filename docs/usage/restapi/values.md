@@ -136,12 +136,13 @@ Separate the entries of a list with commas. A server may set its own default for
 ### Choose the stations
 
 Use exactly one of these ways: ids, a name, a point, a box, international ids, a region, or all.
+[Find stations](stations.md) shows what each of them finds.
 
 <!-- parameters -->
 
 - **`stations`** · list · optional
 
-  Station ids. An id the network does not have is left out and named in a warning. Example: `stations=01048,04411`
+  Station ids. An id the requested datasets do not have is left out and named in a warning. Example: `stations=01048,04411`
 
 - **`name`** · text · optional
 
@@ -202,7 +203,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 - **`all`** · true or false · default `false`
 
-  Every station of the network. Mind the [station limit](#limits). Example: `all=true`
+  Every station of the requested datasets. Mind the [station limit](#limits). Example: `all=true`
 
 <!-- /parameters -->
 
@@ -540,7 +541,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "stations=01048,04411" \
   -d "timestamp=2020-08"
 
-# The lowest temperature of a station from 1950 to 2024, and the day or days it was measured.
+# A station's lowest temperature of 1950 to 2024, and when it was.
 curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -550,14 +551,15 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "sort=value" \
   -d "first=1"
 
-# The latest ICON forecast run for a station. A forecast has no past: an old `timestamp` finds nothing.
+# The latest ICON forecast run for a station. A forecast has no past,
+# so an old `timestamp` finds nothing.
 curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "provider=dwd" \
   -d "network=dmo" \
   -d "parameters=hourly/icon/temperature_air_2m" \
   -d "stations=01001"
 
-# Keep what the range check rejects, flagged, and remove what a stuck sensor wrote.
+# Flag what the range check rejects; remove what a stuck sensor wrote.
 curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -584,5 +586,5 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "parameters=daily/kl" \
   -d "stations=01048" \
   -d "timestamp=2024-01" \
-  --data-urlencode 'limits={"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}'
+  --data-urlencode 'limits={"precipitation_amount": [null, 200]}'
 ```

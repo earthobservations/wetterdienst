@@ -6,7 +6,8 @@ the **WMO number** (`10147`), the **WIGOS station identifier** (`0-20000-0-10147
 columns of every stations frame (`wmo_id`, `wigos_id` and `icao_id`), where a provider publishes them. This page is
 about the question across providers: *the station with WMO 10381, or ICAO EDDH, at every provider that has it*.
 
-It is one function in Python, one command, one REST route and one MCP tool, which all answer the same list.
+It is one function in Python, one command, one [REST route](restapi/station-ids.md) and one MCP tool, which all answer the
+same list.
 
 ```bash
 wetterdienst station-ids --wmo-id=10381

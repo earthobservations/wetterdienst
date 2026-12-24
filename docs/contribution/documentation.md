@@ -44,8 +44,9 @@ The parameters stand between `<!-- parameters -->` and `<!-- /parameters -->`, o
 ```
 
 `tests/test_docs_endpoint_pages.py` holds name, type, allowed values, bounds and default to the OpenAPI document
-(`tests/ui/openapi.snapshot.json`) and each example to the request model: add the page to its `PAGES`. A test cannot
-judge a sentence, so read each against the code.
+(`tests/ui/openapi.snapshot.json`) and each example to the request model: add the page to its `PAGES`. A parameter
+that `values` has as well has the same words there, unless `OWN_WORDS` of the test says the endpoint treats it
+differently. A test cannot judge a sentence, so read each against the code.
 
 ## Samples
 

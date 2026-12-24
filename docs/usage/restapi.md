@@ -1091,40 +1091,13 @@ http localhost:7890/api/settings unit_targets=='{"temperature": "degree_fahrenhe
 
 ### Stations
 
-```bash
-# Acquire list of DWD OBS stations.
-http localhost:7890/api/stations provider==dwd network==observation parameters==daily/kl periods==recent all==true
-
-# Filter stations by name (fuzzy, case-insensitive).
-http localhost:7890/api/stations provider==dwd network==observation parameters==daily/kl periods==recent name==Darmstadt
-
-# Filter by name with custom threshold (0–1, default 0.8).
-http localhost:7890/api/stations provider==dwd network==observation parameters==daily/kl periods==recent name==Darmstatt name_threshold==0.85
-
-# Acquire list of DWD DMO stations.
-http localhost:7890/api/stations provider==dwd network==dmo parameters==hourly/icon/temperature_air_2m all==true
-```
+[Find stations](restapi/stations.md) has its own page: every parameter, the answer and examples. It takes one of `stations`,
+`name`, a point, a box, an international id, `region` or `all`.
 
 ### Station ids (a WMO, WIGOS or ICAO id at every provider)
 
-```bash
-# The station with WMO number 10381 at every provider that lists it (about 9 s the first time).
-http localhost:7890/api/station-ids wmo_id==10381
-
-# An aerodrome by its ICAO code: also the stations that list its WMO number only.
-http localhost:7890/api/station-ids icao_id==EDDH
-
-# The identifier of WMO's issuer is the WMO number as well; CSV is the table alone.
-http localhost:7890/api/station-ids wigos_id==0-20000-0-10381 format==csv
-```
-
-At least one of `wmo_id`, `wigos_id` and `icao_id` is required (each one id or several, comma-separated). The answer is
-`{"metadata": ..., "stations": [...]}`, one entry for each station of each network that lists it, with `matched_by` (the
-id of the station that matched) and `match` (`direct` or `equivalent`). Its `metadata` block names the `searched`
-networks and the lists they were read from, and has the licence and credit line of each provider in `providers` instead of
-the one `provider` of the other answers; see [Find a station by id](station_ids.md). `format=csv` is the table alone with the
-block in the headers, and `format=compact` [a text](compact.md#station-ids) of the stations, the providers with their licences and
-the networks that were asked, with the warnings in its header.
+[Look up station ids](restapi/station-ids.md) has its own page. It takes at least one of `wmo_id`, `wigos_id` and
+`icao_id` and lists the stations of every provider that carry one.
 
 ### Issues (available model-run datetimes)
 
@@ -1148,17 +1121,7 @@ http localhost:7890/api/issues provider==dwd network==swsmos station==A006
 
 ### History
 
-The changes of a station (DWD observation only, see [Station history](station_history.md)):
-
-```bash
-http localhost:7890/api/history provider==dwd network==observation parameters==daily/kl stations==1048 sections==name,geography
-```
-
-`format=compact` answers [a text](compact.md#history) in a quarter to two thirds of the characters of the JSON, as one body of
-`text/vnd.wetterdienst.compact`, with the cache headers of the JSON and an `ETag` of its own (the minute of `# retrieved:`
-is not part of the tag): the header, `histories` (which station and dataset each history is of) and a table
-`history <section>` for each section, a row for each record, an empty cell a null (an empty `valid_to` is a record that
-still holds). The MCP tool answers it when a call gives no `format`, and cuts it to the budget a section at a time.
+[Read a station's history](restapi/history.md) has its own page. Only `dwd/observation` publishes one.
 
 ### Alerts
 
@@ -2662,5 +2625,8 @@ hosted endpoint, how to run your own, the tools and the versioning are on the [M
 ```{toctree}
 :hidden:
 
+restapi/stations.md
 restapi/values.md
+restapi/history.md
+restapi/station-ids.md
 ```
