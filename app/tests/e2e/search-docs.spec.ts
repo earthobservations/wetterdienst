@@ -56,12 +56,12 @@ test.describe('the search of the documentation', () => {
     const field = await openSearch(page)
     await field.fill('interpolate')
     const options = group(page).getByRole('option')
-    await expect(options.first()).toContainText('Interpolation & Summary')
+    await expect(options.first()).toContainText('Interpolate to a point')
     await expect(group(page).locator('[lang="en"]').first()).toBeVisible()
     await options.first().click()
 
-    await expect(page).toHaveURL(/\/docs\/usage\/interpolation$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Interpolation & Summary' })).toBeVisible()
+    await expect(page).toHaveURL(/\/docs\/usage\/restapi\/interpolate$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Interpolate to a point' })).toBeVisible()
   })
 
   test('opens a section at its heading', async ({ page }) => {
@@ -107,7 +107,7 @@ test.describe('the search of the documentation', () => {
     const field = await openSearch(page)
     await field.fill('interpolate')
     await expect(group(page).getByRole('option').first()).toBeVisible()
-    await expect(page.getByRole('option').first()).toContainText('Interpolation & Summary')
+    await expect(page.getByRole('option').first()).toContainText('Interpolate to a point')
   })
 
   // Photon answers almost any word with something (`tests/e2e/mock-photon.mjs` has the shapes of the live answers): a district called Docker, a county McPherson,
@@ -115,7 +115,7 @@ test.describe('the search of the documentation', () => {
   test('has the places that Photon answers to a word of the documentation after the page, or leave the documentation first where none is left', async ({ page }) => {
     const field = await openSearch(page)
     const headings = () => page.locator('[role="group"] > [role="presentation"]').allInnerTexts()
-    for (const [query, first] of [['interpolate', 'Interpolation & Summary'], ['statistics', 'Statistics'], ['compact', 'Compact format'], ['mcp', 'MCP server'], ['station ids', 'Find a station by WMO, WIGOS or ICAO id']] as const) {
+    for (const [query, first] of [['interpolate', 'Interpolate to a point'], ['statistics', 'Get statistics'], ['compact', 'Compact format'], ['mcp', 'MCP server'], ['station ids', 'Find a station by WMO, WIGOS or ICAO id']] as const) {
       await field.fill(query)
       await expect(group(page).getByRole('option').first()).toContainText(first)
       // the live answer is waited for: the places group is there or not by now
@@ -137,7 +137,7 @@ test.describe('the search of the documentation', () => {
 
   test('answers the queries of the documentation with the page that is meant', async ({ page }) => {
     const field = await openSearch(page)
-    for (const [query, first] of [['compact', 'Compact format'], ['station ids', 'Find a station by WMO, WIGOS or ICAO id'], ['mcp', 'MCP server'], ['statistics', 'Statistics']] as const) {
+    for (const [query, first] of [['compact', 'Compact format'], ['station ids', 'Find a station by WMO, WIGOS or ICAO id'], ['mcp', 'MCP server'], ['statistics', 'Get statistics']] as const) {
       await field.fill(query)
       await expect(group(page).getByRole('option').first()).toContainText(first)
     }

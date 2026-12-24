@@ -18,6 +18,7 @@ from wetterdienst.util.warning_codes import BY_CODE, WARNING_CODES, WARNING_GROU
 
 SRC = pathlib.Path(__file__).parent.parent / "src" / "wetterdienst"
 DOCS = pathlib.Path(__file__).parent.parent / "docs" / "usage" / "restapi.md"
+STATISTICS = DOCS.parent / "restapi" / "statistics.md"
 WARNINGS_PAGE = pathlib.Path(__file__).parent.parent / "docs" / "usage" / "warnings.md"
 #: where the code is in the call of each function that raises a warning, by position (it may be given as `code=` too)
 _CODE_ARGUMENT = {"warn_response": 1, "count_response_warning": 0}
@@ -170,7 +171,8 @@ def test_every_warning_code_is_in_the_docs() -> None:
     assert {"unknown-station", "parameter-without-rows", "missing-value-marker"} <= codes, "the scan finds the codes"
     # the ones that are made by hand or recorded, which a scan of `warn_response` alone does not find
     assert {"answer-truncated", "no-alerts-for-place", "station-file-unchecked", "no-area-matched"} <= codes
-    text = DOCS.read_text(encoding="utf-8")
+    # the warnings of `statistics` are on the page of that endpoint
+    text = DOCS.read_text(encoding="utf-8") + STATISTICS.read_text(encoding="utf-8")
     told = set(re.findall(r"`([a-z]+(?:-[a-z]+)+)`", text))
     missing = [
         code

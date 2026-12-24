@@ -4,7 +4,7 @@
 
 The text of `filter` is read by the same function as the `filter` of `values` (`model/option_grammar.py`): a fuzz of
 random texts holds the two to the same conditions or the same error. The rest of the options are held to what the
-rules in `docs/usage/restapi.md` ("Statistics") say.
+rules in `docs/usage/restapi/statistics.md` say.
 """
 
 from __future__ import annotations

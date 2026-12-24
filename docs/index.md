@@ -127,7 +127,7 @@ No code? The [web app](web-app/index.md) has the same data on a map, with foreca
 
   For a day, a year or the whole record.
 
-- **[Count frost days per year](usage/restapi.md#statistics)**
+- **[Count frost days per year](usage/restapi/statistics.md)**
 
   Sums, means and extremes by period.
 

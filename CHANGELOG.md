@@ -29,6 +29,8 @@ Types of changes:
   of three months or of a year, and no page is larger than 100,000 rows. One query of the whole
   window, with a page of 500,000 rows, was answered with a 502 or cut short by the server for a few
   years of 10-minute data. Its pages are held to the ordinary download ceiling of 256 MiB (GH-4958)
+- `[Docs]` the examples of `statistics` for Potsdam's frost and summer days from 1893 to 2024 named
+  133 years; the answer has 132 (GH-5030)
 - REST API: a `csv` stream that ran into the request timeout while its station had rows kept what its
   walk over the stations had read in memory until Python's next full garbage collection; the walk is
   now freed as soon as that station is read (GH-5046)
@@ -59,6 +61,12 @@ Types of changes:
   longer ask once more for such a file that does not parse (GH-4971)
 - A process forked while another thread was using the cache no longer hangs at its own first use of
   it, and `GET /ready` in it probes the disk again (GH-4975)
+- A database of directory listings that another process holds locked for more than a minute no
+  longer moves the whole cache to a temporary directory: listings are asked of the source and the
+  database is tried again every minute, and this is logged once. Where the cache directory's file
+  system cannot lock, it is used without listings for good (GH-4986)
+- A process forked while another thread built a `Settings` with a limit, or fetched ahead, no
+  longer hangs at its own first such use (GH-5075)
 
 ## [0.208.0] - 2026-12-23
 

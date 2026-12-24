@@ -155,9 +155,9 @@ that publishes a flag the library does not read yet would be named in `SOURCE_FL
 A record is the one place where a faulty reading does the most harm, so an answer that puts a flagged reading first
 says so: `extreme-flagged`, a warning of the `metadata` block (REST and the MCP tools; the command line also logs it,
 and Python logs it) that names the station, the date, the value and the `quality_flags` of the reading, and why it counts.
-Told for the rows `sort` and `first` of [`values`](../usage/restapi.md#choose-the-rows) put first (every row `first`
+Told for the rows `sort` and `first` of [`values`](../usage/restapi/choose-the-rows.md) put first (every row `first`
 keeps, ties included; with a `sort` alone the first row of each series; only where `sort` orders by `value` or by a
-parameter's name) and for the `min` and `max` of the groups of [`statistics`](../usage/restapi.md#statistics).
+parameter's name) and for the `min` and `max` of the groups of [`statistics`](../usage/restapi/statistics.md).
 
 A reading counts where its `quality_flags` hold one of:
 
