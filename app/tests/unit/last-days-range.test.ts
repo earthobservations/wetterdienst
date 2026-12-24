@@ -22,9 +22,15 @@ describe('the last days a required range starts with (GH-4868)', () => {
     expect(of({ resolution: '1_minute', parameterCount: 100 })).toEqual({ startDate: '2026-03-10', endDate: '2026-03-10' })
   })
 
+  it('counts every parameter of a high resolution for the date form, in the wide shape too', () => {
+    expect(of({ resolution: '1_minute', stationCount: 2, parameterCount: 20, tidy: false, maxRows: 500_000 })).toEqual({ startDate: '2026-03-09', endDate: '2026-03-10' })
+  })
+
   it('keeps to the rows the server sends at once', () => {
-    // hourly, 100 stations of 20 parameters: 48,000 rows a day, so 10 days of a limit of 500,000
-    expect(of({ resolution: 'hourly', stationCount: 100, parameterCount: 20, maxRows: 500_000 })).toEqual({ startDate: '2026-02-28', endDate: '2026-03-10' })
+    // hourly, 100 stations of 20 parameters: 48,000 rows a day, so 10 days of a limit of 500,000, both ends counted
+    expect(of({ resolution: 'hourly', stationCount: 100, parameterCount: 20, maxRows: 500_000 })).toEqual({ startDate: '2026-03-01', endDate: '2026-03-10' })
+    // the wide shape has one row for all the parameters
+    expect(of({ resolution: 'hourly', stationCount: 100, parameterCount: 20, maxRows: 500_000, tidy: false })).toEqual({ startDate: '2026-02-08', endDate: '2026-03-10' })
     expect(of({ resolution: 'hourly', stationCount: 100, parameterCount: 20, maxRows: 0 })).toEqual({ startDate: '2026-02-08', endDate: '2026-03-10' })
   })
 

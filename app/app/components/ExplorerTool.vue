@@ -562,12 +562,18 @@ const hasLocationSelection = computed(() => {
 // required range always was; a station selection is the window that fits what the server sends, or the
 // whole span where that fits and a range is required, or no range where it is not.
 function startDateRange() {
+  const wasFilled = datesFilled.value
   datesFilled.value = false
   const state = stationSelectionState.value
   const stations = state.selection.stations
   if (!stations.length) {
     // a window was for stations that are no longer selected
     defaultWindow.value = null
+    // and dates the page filled in go with what they were for: left in the address, a reload would read them as the reader's own
+    if (wasFilled && !rangeEdited.value) {
+      state.dateRange.startDate = undefined
+      state.dateRange.endDate = undefined
+    }
     // a point needs a range and has no station to say when: the last days (GH-4868)
     if (state.mode !== 'station' && !rangeEdited.value && hasLocationSelection.value)
       startLastDays()
@@ -644,7 +650,7 @@ function startLastDays() {
   const stations = mode === 'station' ? selection.stations : []
   const ends = stations.map(station => station.end_timestamp ? Date.parse(station.end_timestamp.slice(0, 10)) : Number.NaN)
   const ended = ends.length && ends.every(Number.isFinite) ? Math.min(Math.max(...ends), Date.now()) : undefined
-  const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? stations.length : 1, parameterCount: dataSettings.value.shape === 'wide' ? 1 : parameters.length, future: kind === 'forecast', maxRows: serverLimits.value.max_rows, now: ended })
+  const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? stations.length : 1, parameterCount: parameters.length, tidy: dataSettings.value.shape !== 'wide', future: kind === 'forecast', maxRows: serverLimits.value.max_rows, now: ended })
   dateRange.startDate = chosen.startDate
   dateRange.endDate = chosen.endDate
   datesFilled.value = true

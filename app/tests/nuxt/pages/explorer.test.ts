@@ -1919,6 +1919,11 @@ describe('explorer Page before any input (GH-4868)', () => {
     vm.stationSelectionState.mode = 'interpolation'
     vm.stationSelectionState.interpolation = { source: 'manual', latitude: 50, longitude: 8.9 }
     await vi.waitFor(() => expect(dates(wrapper)).toEqual([day(30), day(0)]))
+
+    // back to no station at all: the point's dates go with it, and are not left in the address
+    vm.stationSelectionState.selection.stations = []
+    vm.stationSelectionState.mode = 'station'
+    await vi.waitFor(() => expect(vm.stationSelectionState.dateRange).toEqual({ startDate: undefined, endDate: undefined }))
   })
 
   it('keeps the point and the dates of a link whose coverage takes a Retry, with one resolution to choose from', async () => {
