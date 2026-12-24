@@ -3,7 +3,7 @@
 """What `statistics` must answer, worked out in plain Python over the readings of a stub (GH-4412).
 
 The oracle shares no line with `model/group_statistics.py` and no library with it: dates, dictionaries and loops. It
-writes the rules of the completeness (`docs/usage/restapi.md`, "Statistics") as a person would work them by hand: the
+writes the rules of the completeness (`docs/usage/restapi/statistics.md`) as a person would work them by hand: the
 cells of a group are the days of its period that pass the time conditions, `searched` the days with a value among them,
 the aggregates are of the days that also meet the value conditions.
 """

@@ -30,8 +30,8 @@ has nothing (null) and is incomplete, whatever `max_missing` is. Series are neve
 
 `parse_statistics` reads and checks the options before a station is read; `StatisticsRun` is what the walk of
 `TimeseriesValues` feeds one station at a time (the frames of a station are let go as its groups are made), and
-`StatisticsResult` is what comes out. The rules of completeness are written in `docs/usage/restapi.md` ("Statistics");
-this module is the one place that implements them.
+`StatisticsResult` is what comes out. The rules of completeness are written in `docs/usage/restapi/statistics.md`
+("Statistics"); this module is the one place that implements them.
 
 The module imports no polars until a frame is reduced, so that the command line can parse a text for `--help` and a
 usage error without its cost.

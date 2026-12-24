@@ -643,7 +643,7 @@ front, `rank` (`per=none`) and the columns of `by` (`year`, `month`, `day`, `hou
 for (a `min`, `max`, `earliest` or `latest` followed by its date, `min_at`), then `searched`, `expected` and `complete`
 (`true` or `false`). **The unit of an aggregate is in its column line**: `mean(°C)`, `max(m/s)`, a sum of temperatures in
 degree days (`sum(°Cd)`, the JSON's `unit_symbols`), and a `count` has none. **A null is an empty cell**: the `mean` and the `sum`
-of a group that is not `complete` are empty (the completeness rules are those of [Statistics](restapi.md#statistics): a
+of a group that is not `complete` are empty (the completeness rules are those of [Statistics](restapi/statistics.md): a
 gap, a year the window cuts or that is not over, `max_missing`), whereas its `min`, `max` and `count` are there. `station_id`, the
 columns of `by`, `expected` and `complete` that are the same in every row of a table of two or more are said once as an
 attribute `# column: value` under the heading, which is that column's value in every row, never a filter; an aggregate

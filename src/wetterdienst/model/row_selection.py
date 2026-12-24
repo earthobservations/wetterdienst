@@ -31,9 +31,10 @@ With a name, a row of `filter`, `sort`, `first` and `by` is a timestamp of a sta
 of one parameter; `ParameterNames` says which names the request has and `RowSelection._timestamp_rows` makes the
 frame of timestamps of a station that the conditions are judged on.
 
-Where the options act, what a group is and what an empty answer means are written in `docs/usage/restapi.md` ("Choose
-the rows"); this module is the one place that implements them: the reader of the values (`TimeseriesValues.all` and
-`query`), the result (`ValuesResult.selected_rows`) and every surface call `RowSelection`.
+Where the options act, what a group is and what an empty answer means are written in
+`docs/usage/restapi/choose-the-rows.md` ("Choose the rows"); this module is the one place that implements them: the
+reader of the values (`TimeseriesValues.all` and `query`), the result (`ValuesResult.selected_rows`) and every
+surface call `RowSelection`.
 
 The module imports no polars until a frame is selected from, so that the command line can parse a text for `--help`
 and a usage error without its cost.

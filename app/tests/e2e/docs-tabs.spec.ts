@@ -10,7 +10,7 @@ test.use({ viewport: { width: 1280, height: 900 } })
 
 const VALUES = '/docs/usage/restapi/values'
 /** The pages of one endpoint each */
-const ENDPOINTS = [VALUES, '/docs/usage/restapi/stations', '/docs/usage/restapi/history', '/docs/usage/restapi/station-ids']
+const ENDPOINTS = [VALUES, ...['stations', 'history', 'station-ids', 'interpolate', 'summarize', 'statistics', 'choose-the-rows'].map(page => `/docs/usage/restapi/${page}`)]
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).first()
 /** The variants of the first block of the page that are shown, by name */
 const shown = (page: Page) => page.locator('.docs-tabs-block').first().locator('.docs-tabpanel:visible').evaluateAll(panels => panels.map(panel => panel.getAttribute('data-tab')))

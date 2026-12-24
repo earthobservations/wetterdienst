@@ -16,6 +16,11 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Docs]` pages of their own for `/api/v1/interpolate`, `summarize` and `statistics`, and "Choose
+  the rows"; the old sections of the REST API page are short summaries that link to them. A search
+  for "interpolate" or "statistics" now leads to these pages (GH-5030)
 ### Fixed
 
 - `[Query]` A read of the catalogue that never answers (the providers, a network's datasets or
