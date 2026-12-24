@@ -18,9 +18,9 @@ Types of changes:
 
 ### Fixed
 
-- REST API: a `csv` stream that ran into the request timeout while its station had rows kept what it
-  had read in memory until Python's next full garbage collection; it is now freed as soon as that
-  station is read (GH-5046)
+- REST API: a `csv` stream that ran into the request timeout while its station had rows kept what its
+  walk over the stations had read in memory until Python's next full garbage collection; the walk is
+  now freed as soon as that station is read (GH-5046)
 - `dwd/observation`: a station read from several periods now has the earliest start and latest end
   that their station lists give, not those of the newest period alone. A window before the `recent`
   start no longer drops a station that has `historical` data in it. With all periods read,
