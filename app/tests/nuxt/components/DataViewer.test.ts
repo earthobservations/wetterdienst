@@ -2726,3 +2726,83 @@ describe('dataViewer charts at the end of the viewer, and where they go while it
     expect(facets[1]!.dispose).toHaveBeenCalled()
   })
 })
+
+describe('dataViewer says what its numbers are (GH-4868, GH-4908)', () => {
+  afterEach(() => {
+    mounted.splice(0).forEach(wrapper => wrapper.unmount())
+    useToast().clear()
+  })
+
+  const row = (parameter: string, value: number) => ({ station_id: '01048', resolution: 'daily', dataset: 'climate_summary', parameter, timestamp: '2026-01-01T00:00:00Z', value, quality_flags: null })
+  const fact = (name: string, unit_symbol: string) => ({ resolution: 'daily', dataset: 'climate_summary', name, name_original: name, unit_symbol })
+  const answer = (values: unknown[], warnings: unknown[] = []) => ({ values, metadata: { warnings, parameters: [fact('temperature_air_mean_2m', '°F'), fact('precipitation_amount', 'in')] } })
+  const warning = (index: number) => ({ code: 'point-not-surrounded', message: `Message ${index}` })
+
+  it('writes the one unit in the header of value and in the files', async () => {
+    registerEndpoint('/api/values', () => answer([row('temperature_air_mean_2m', 84.56)]))
+    const { wrapper, viewer } = await mountDataViewer()
+    await fetchData(viewer)
+    await vi.waitFor(() => expect(headers(wrapper)).toContain('value (°F)'))
+    expect(headers(wrapper)).not.toContain('unit')
+
+    const saved = catchDownload()
+    for (const format of ['CSV', 'JSON']) {
+      const items = await openDownloads(wrapper)
+      items.find(item => item.textContent?.trim() === format)!.click()
+      await vi.waitFor(() => expect(saved).toHaveLength(format === 'CSV' ? 1 : 2))
+    }
+    const csv = (await saved[0]!.text()).split('\n')
+    const header = csv.findIndex(line => !line.startsWith('#'))
+    expect(csv[header - 1]).toBe('# Units: temperature_air_mean_2m = °F')
+    expect(csv[header]).not.toContain('unit')
+    expect(JSON.parse(await saved[1]!.text()).metadata.units).toEqual({ temperature_air_mean_2m: '°F' })
+  })
+
+  it('gives the units a column of their own where they differ', async () => {
+    registerEndpoint('/api/values', () => answer([row('temperature_air_mean_2m', 84.56), row('precipitation_amount', 0.1)]))
+    const { wrapper, viewer } = await mountDataViewer()
+    await fetchData(viewer)
+    await vi.waitFor(() => expect(headers(wrapper).slice(headers(wrapper).indexOf('value'))).toEqual(expect.arrayContaining(['value', 'unit'])))
+    expect(headers(wrapper)[headers(wrapper).indexOf('value') + 1]).toBe('unit')
+    expect(wrapper.find('tbody').text()).toContain('°F')
+  })
+
+  it('lists the first two warnings, and the rest once unfolded, in all of an answer\'s modes', async () => {
+    registerEndpoint('/api/interpolate', () => answer([row('temperature_air_mean_2m', 1)], [1, 2, 3].map(warning)))
+    const { wrapper, viewer } = await mountDataViewer(ref(atPoint('interpolation')))
+    await fetchData(viewer)
+    const box = () => wrapper.find('[data-testid="response-warnings"]')
+    await vi.waitFor(() => expect(box().exists()).toBe(true))
+    expect(box().text()).toContain('3 warnings from the server')
+    expect(box().findAll('li span[lang="en"]').map(item => item.text())).toEqual(['Message 1', 'Message 2'])
+    const more = box().find('button')
+    expect(more.attributes('aria-expanded')).toBe('false')
+    await more.trigger('click')
+    expect(box().findAll('li')).toHaveLength(3)
+    expect(more.attributes('aria-expanded')).toBe('true')
+  })
+
+  it('says of an answer with no rows that the request was made, with its warnings', async () => {
+    registerEndpoint('/api/values', () => answer([], [warning(1)]))
+    const { wrapper, viewer } = await mountDataViewer()
+    expect(wrapper.text()).toContain('then click Show')
+    await fetchData(viewer)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('The request was made and returned no rows.'))
+    expect(wrapper.text()).not.toContain('then click Show')
+    expect(wrapper.text()).toContain('1 warning from the server')
+  })
+
+  it('says that the rows are of an earlier selection, until Show is pressed again', async () => {
+    registerEndpoint('/api/values', () => answer([row('temperature_air_mean_2m', 1)]))
+    const { wrapper, viewer, stationSelection } = await mountDataViewer()
+    const said = () => wrapper.find('[data-testid="selection-changed"]').text()
+    await fetchData(viewer)
+    await vi.waitFor(() => expect(headers(wrapper)).toContain('value (°F)'))
+    expect(said()).toBe('')
+
+    stationSelection.value = byStation('00044')
+    await vi.waitFor(() => expect(said()).toBe('Selection changed, press Show to update'))
+    await fetchData(viewer)
+    await vi.waitFor(() => expect(said()).toBe(''))
+  })
+})

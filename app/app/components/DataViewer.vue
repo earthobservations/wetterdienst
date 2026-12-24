@@ -13,12 +13,14 @@ import { h } from 'vue'
 import ExplorerChart from '~/components/ExplorerChart.vue'
 import LimitNotice from '~/components/LimitNotice.vue'
 import QueryPanel from '~/components/QueryPanel.vue'
+import ResponseWarnings from '~/components/ResponseWarnings.vue'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob, svgToBlob } from '~/utils/chart-image'
 import { readDocumentChartTheme } from '~/utils/chart-theme'
 import { stackSvgs } from '~/utils/explorer-image'
 import { LARGE_THRESHOLD, pointCount, trendOf } from '~/utils/explorer-model'
 import { EXPLORER_ENDPOINTS, explorerEndpoint, explorerQuery } from '~/utils/explorer-request'
+import { tableUnits, unitLookup } from '~/utils/explorer-units'
 import { formatDate } from '~/utils/format'
 import { limitRefusal } from '~/utils/limit-refusal'
 import { processingNote } from '~/utils/processing-note'
@@ -327,6 +329,7 @@ const card = ref<{ $el: HTMLElement } | null>(null)
 // the table area takes the focus (see below), so it has a name of its own to be announced by: the page's
 // own heading for it, which is otherwise only a heading to move by (GH-3722)
 const dataTitleId = useId()
+const warningsId = useId()
 const contentBox = computed(() => card.value?.$el ?? null)
 useFocusAfterRetry(() => limitNotice.value !== null, noticeBox, contentBox)
 
@@ -535,8 +538,24 @@ watch(rowsMode, () => {
   hiddenColumns.value = [...HIDDEN_BY_DEFAULT]
 })
 
-const columns = computed(() =>
-  selectedColumns.value.map((key) => {
+// The units of the rows shown (GH-4868), from the answer's own facts of its parameters. A query's rows may be rescaled, and get none, as their value details get none
+const parameterFacts = computed(() => isDataTransformed.value ? [] : (valuesData.value?.metadata?.parameters ?? []))
+const units = computed(() => tableUnits(displayData.value, parameterFacts.value))
+
+// What a column's header says: its name, with the unit of its values where they all have the same
+function headerText(key: string) {
+  const unit = key === 'value' ? units.value.value : units.value.columns.get(key)
+  return unit ? `${key} (${unit})` : key
+}
+
+// Values of several units (long shape) have theirs in a column of the table's own, after `value`: no column of the rows, so neither copied nor downloaded as one
+function unitColumn(): TableColumn<Value> {
+  const unitOf = unitLookup(parameterFacts.value)
+  return { id: 'unit', header: 'unit', accessorFn: (row: Value) => unitOf(row.dataset, row.parameter) ?? '' }
+}
+
+const columns = computed(() => {
+  const shown: TableColumn<Value>[] = selectedColumns.value.map((key) => {
     // every column is read by its name as it is -- an accessorKey reads `a.b` as a path -- and shown
     // as a copy writes it: a query's struct or list as its text, under one of the table's own names as
     // under a name of its own, where the table's cell wrote `[object Object]`
@@ -549,12 +568,16 @@ const columns = computed(() =>
         class: 'cursor-pointer select-none flex items-center gap-1',
         onClick: () => toggleSort(key),
       }, [
-        key,
+        headerText(key),
         h('span', { class: sortColumn.value === key ? 'opacity-100' : 'opacity-30' }, getSortIcon(key)),
       ]),
     } as TableColumn<Value>
-  }),
-)
+  })
+  const value = selectedColumns.value.indexOf('value')
+  if (value >= 0 && units.value.perRow && !columnOptions.value.includes('unit'))
+    shown.splice(value + 1, 0, unitColumn())
+  return shown
+})
 
 // Pagination
 const pageSizeOptions = [50, 100, 200]
@@ -642,13 +665,20 @@ async function downloadValues(format: 'csv' | 'json' | 'geojson') {
   // the credit and the note are in the file, as the stripes' table has them: comment lines before a CSV's header, a `metadata` member
   // before the `values` of the JSON, where a reader of `values` finds the rows as before
   const content = format === 'csv'
-    ? valuesToCsv(sortedValues.value, columns, creditLines(terms ? { ...terms, attribution: creditLine(terms.attribution) } : null, (name, url) => t('credit.licence', { name, url }), note))
+    ? valuesToCsv(sortedValues.value, columns, [...creditLines(terms ? { ...terms, attribution: creditLine(terms.attribution) } : null, (name, url) => t('credit.licence', { name, url }), note), ...unitLines()])
     : valuesToJson(sortedValues.value, columns, {
         // the terms are written only where they are known: `license: null` says the provider states none, which an unknown is not
         ...(terms ? { provider: { attribution: terms.attribution || null, license: terms.license ? { name: terms.license.name, url: terms.license.url } : null } } : {}),
         processing_note: note,
+        ...(units.value.parameters.length ? { units: Object.fromEntries(units.value.parameters) } : {}),
       })
   saveFile(content, fetchedRequest.value?.filename ?? EXPLORER_ENDPOINTS.values.filename, format)
+}
+
+// The units of a CSV's values, one comment line before its header (GH-4868): a file in Fahrenheit is else no other than one in Celsius
+function unitLines(): string[] {
+  const named = units.value.parameters.map(([name, unit]) => `${name} = ${unit}`)
+  return named.length ? [t('dataViewer.csvUnits', { units: named.join(', ') })] : []
 }
 
 function saveFile(content: string, filename: string, format: 'csv' | 'json' | 'geojson') {
@@ -683,7 +713,8 @@ async function downloadGeojson(request: NonNullable<typeof fetchedRequest.value>
     // as the table's own request was sent, so the query reads the same; once, as a failed answer is
     // told at once rather than asked for again
     const geojson = await $fetch<string>(request.endpoint, {
-      query: { ...request.query, format: 'geojson' },
+      // with the unit of each parameter in its `metadata` (GH-4868)
+      query: { ...request.query, format: 'geojson', with_metadata: true },
       responseType: 'text',
       retry: 0,
       signal: download.signal,
@@ -740,10 +771,11 @@ const downloadMenuItems = computed(() => {
 })
 
 // Manual fetch function
-async function fetchData() {
+/** Fetches the selection; `true` once the request it sent is answered (rows, none, or a failure), `false` where a newer one or Clear took its place */
+async function fetchData(): Promise<boolean> {
   if (!canFetchData.value) {
     clearData()
-    return
+    return false
   }
   // a request of its own, so a Fetch of the same selection again is told apart by the checks below, with
   // a query of its own, so nothing done to the one sent reaches the selection it is compared with
@@ -755,8 +787,10 @@ async function fetchData() {
   await refreshValues()
   // a newer Fetch or a Clear since has its own; this one answers for the table only if it is still the
   // last one sent
-  if (sentRequest.value === request)
-    fetchedRequest.value = valuesStatus.value === 'success' ? request : null
+  if (sentRequest.value !== request)
+    return false
+  fetchedRequest.value = valuesStatus.value === 'success' ? request : null
+  return true
 }
 
 // A request as it compares with another: the query is built in one fixed order, and a field left unset
@@ -775,6 +809,31 @@ const holdsSelection = computed(() => {
   const request = valuesStatus.value === 'pending' || valuesStatus.value === 'success' ? sentRequest.value : null
   return request !== null && requestKey(request) === requestKey(selectedRequest.value)
 })
+
+// What the answer on screen is missing, as the backend says it (GH-4908), and whether it came with no rows at all
+const answerWarnings = computed(() => valuesStatus.value === 'success' ? (valuesData.value?.metadata?.warnings ?? []) : [])
+const answeredEmpty = computed(() => valuesStatus.value === 'success' && allValues.value.length === 0)
+// Whether what is selected differs from what the rows on screen were asked with (GH-4868): the rows stay (GH-2065), and are said to be of before
+const outdated = computed(() => !valuesPending.value && !!fetchedRequest.value && requestKey(fetchedRequest.value) !== requestKey(selectedRequest.value))
+
+const root = ref<HTMLElement | null>(null)
+
+/**
+ * Brings the result into sight and hands it the focus, once the answer to a press on Show is in (GH-4868): the table starts below the fold, and nothing seemed to
+ * happen. Not where the reader has since moved on to something else (`pressed` is what they pressed), and not scrolled where its top is already in the window's upper half.
+ */
+function reveal(pressed: Element | null) {
+  const box = contentBox.value
+  const active = document.activeElement
+  if (!root.value || !box || (active && active !== document.body && active !== pressed && !box.contains(active)))
+    return
+  box.focus({ preventScroll: true })
+  const { top } = root.value.getBoundingClientRect()
+  if (top < 0 || top > window.innerHeight / 2) {
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    root.value.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' })
+  }
+}
 
 // Clear function to reset data
 function clearData() {
@@ -823,7 +882,7 @@ function trendlineName(series: string) {
 
 // `resolution` is the one every row of the series has (undefined before its first row, null where they differ): the line is
 // broken by it where rows are missing (GH-4100)
-interface SeriesData { name: string, x: number[], y: (number | null)[], resolution?: string | null }
+interface SeriesData { name: string, x: number[], y: (number | null)[], resolution?: string | null, unit?: string }
 
 function noteResolution(series: SeriesData, resolution: string) {
   series.resolution = series.resolution === undefined || series.resolution === resolution ? resolution : null
@@ -844,6 +903,7 @@ function drawnSeries(gathered: Iterable<[string, SeriesData]>, colorOf: (key: st
       colorIndex: colorOf(id, values.length),
       kind: 'values',
       resolution: data.resolution,
+      unit: data.unit,
       x: order.map(i => data.x[i]!),
       y: order.map(i => data.y[i]!),
     }
@@ -868,6 +928,7 @@ const chartSeries = computed((): ExplorerSeries[] => {
   // selected since would merge two stations' rows into one series
   const seriesMap = new Map<string, SeriesData>()
   const mode = rowsMode.value
+  const unitOf = unitLookup(parameterFacts.value)
 
   for (const { row: value, moment, y } of chartRows.value) {
     const parameter = chartParameter(value)
@@ -877,12 +938,20 @@ const chartSeries = computed((): ExplorerSeries[] => {
 
     let series = seriesMap.get(seriesKey)
     if (!series) {
-      series = { name: mode === 'station' ? `${value.station_id} - ${parameter.label}` : parameter.label, x: [], y: [] }
+      series = { name: mode === 'station' ? `${value.station_id} - ${parameter.label}` : parameter.label, x: [], y: [], unit: unitOf(value.dataset, value.parameter) }
       seriesMap.set(seriesKey, series)
     }
     series.x.push(moment)
     series.y.push(y)
     noteResolution(series, value.resolution)
+  }
+
+  // one axis for several units: each series says its own, as the axis can only list them
+  if (new Set([...seriesMap.values()].map(series => series.unit)).size > 1) {
+    for (const series of seriesMap.values()) {
+      if (series.unit)
+        series.name = `${series.name} (${series.unit})`
+    }
   }
 
   return drawnSeries(seriesMap, (_, index) => index)
@@ -910,6 +979,7 @@ const facetedChartData = computed((): FacetedChart[] => {
   // across all plotted rows. Numbered per facet, a station took another colour in a facet that lacked
   // a station coming before it
   const stationColors = new Map<string, number>()
+  const unitOf = unitLookup(parameterFacts.value)
 
   for (const { row: value, moment, y } of chartRows.value) {
     const { key: param, parts, label } = chartParameter(value)
@@ -923,7 +993,7 @@ const facetedChartData = computed((): FacetedChart[] => {
     const stationMap = parameterGroups.get(param)!.stations
 
     if (!stationMap.has(stationKey)) {
-      stationMap.set(stationKey, { name: stationKey, x: [], y: [] })
+      stationMap.set(stationKey, { name: stationKey, x: [], y: [], unit: unitOf(value.dataset, value.parameter) })
     }
 
     const series = stationMap.get(stationKey)!
@@ -1003,7 +1073,7 @@ async function saveStacked(charts: ExplorerChartHandle[], format: ImageFormat) {
 const detailsOfRows = computed(() => valueDetails(displayData.value, {
   split: rowsMode.value === 'station',
   stations: rowsRequest.value?.stations ?? [],
-  parameters: isDataTransformed.value ? [] : (valuesData.value?.metadata?.parameters ?? []),
+  parameters: parameterFacts.value,
 }))
 
 // Expose stats and fetch function for parent component
@@ -1011,6 +1081,7 @@ defineExpose({
   valueDetails: detailsOfRows,
   fetchData,
   clearData,
+  reveal,
   canFetchData,
   holdsSelection,
   valuesPending,
@@ -1034,7 +1105,7 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div ref="root" class="space-y-4 scroll-mt-20">
     <div>
       <h2 :id="dataTitleId" class="sr-only">
         {{ t('dataViewer.dataTitle') }}
@@ -1132,8 +1203,16 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
         </template>
       </UCollapsible>
 
+      <!-- the rows are of an earlier selection (GH-4868). The status is there before it has anything to say, so that what comes into it is announced -->
+      <p role="status" class="my-2 text-sm font-medium text-amber-800 empty:sr-only dark:text-amber-300" data-testid="selection-changed">
+        <template v-if="outdated">
+          {{ t('dataViewer.selectionChanged', { button: t('common.fetch') }) }}
+        </template>
+      </p>
+      <ResponseWarnings v-if="!valuesPending && answerWarnings.length" :id="warningsId" :warnings="answerWarnings" class="my-2" />
+
       <!-- Content -->
-      <UCard ref="card" data-tour="result" tabindex="-1" role="group" :aria-labelledby="dataTitleId" class="outline-none" :ui="{ body: valuesPending ? 'flex items-center justify-center min-h-40' : '' }">
+      <UCard ref="card" data-tour="result" tabindex="-1" role="group" :aria-labelledby="dataTitleId" :aria-describedby="!valuesPending && answerWarnings.length ? warningsId : undefined" class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-focus-ring)" :ui="{ body: valuesPending ? 'flex items-center justify-center min-h-40' : '' }">
         <div v-if="valuesPending" class="flex items-center justify-center py-12">
           <UIcon name="i-ph-circle-notch" class="w-8 h-8 animate-spin text-primary-600 dark:text-primary-500" />
         </div>
@@ -1146,8 +1225,8 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
             <span class="font-medium">{{ t('dataViewer.fetchError') }}</span>
             <span class="text-sm">{{ fetchErrorMessage }}</span>
           </div>
-          <div v-else-if="allValues.length === 0" class="flex items-center justify-center py-12 text-gray-500 dark:text-gray-400">
-            {{ t('dataViewer.emptyHint') }}
+          <div v-else-if="allValues.length === 0" class="flex items-center justify-center py-12 text-center text-gray-500 dark:text-gray-400">
+            {{ answeredEmpty ? t('dataViewer.noRows') : t('dataViewer.emptyHint') }}
           </div>
           <!-- the table's box scrolls, so it takes the focus, named by the section's heading: a scrolling area no key reaches fails 2.1.1 (GH-4312) -->
           <UTable
@@ -1157,20 +1236,7 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
           />
           <div v-else class="py-4">
             <div
-              v-if="allValues.length === 0 && fetchErrorMessage"
-              class="flex flex-col items-center justify-center gap-1 py-12 text-center text-red-600 dark:text-red-400"
-            >
-              <span class="font-medium">{{ t('dataViewer.fetchError') }}</span>
-              <span class="text-sm">{{ fetchErrorMessage }}</span>
-            </div>
-            <div
-              v-else-if="allValues.length === 0"
-              class="flex items-center justify-center py-12 text-gray-500 dark:text-gray-400"
-            >
-              {{ t('dataViewer.emptyHint') }}
-            </div>
-            <div
-              v-else-if="(facetByParameter && facetedChartData.length === 0) || (!facetByParameter && !hasChartData)"
+              v-if="(facetByParameter && facetedChartData.length === 0) || (!facetByParameter && !hasChartData)"
               class="flex items-center justify-center py-12 text-gray-500 dark:text-gray-400"
             >
               {{ t('dataViewer.noChartData') }}

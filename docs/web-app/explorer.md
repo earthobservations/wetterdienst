@@ -9,7 +9,15 @@ Pick a provider and network, a resolution, dataset and parameters, then stations
 
 Where the backend does not answer the coverage of the network picked (it is busy or unreachable), the selection says "The data of this network could not be loaded." with a **Retry** that asks for it again and, once it is in, restores the resolution, dataset and parameters of the link or of the choice made; a network that has no such data (an answer of "not found") stays silent as before. A station list that no answer came to says "The stations could not be loaded.", under the picker and in the open search, with a **Retry**.
 
-A data viewer shows the table and a chart and downloads the result as CSV, JSON or GeoJSON.
+A select with a single option (the network and dataset of `wsv`) has it chosen. Where a range of dates is required and no station says where its record begins (`wsv`, or a point), it starts with the last days: 3 for minute data, 30 for hourly and daily, a year for monthly, ten for annual. A required date that is missing is said when **Show** is pressed.
+
+## The result
+
+A data viewer shows the table and a chart and downloads the result as CSV, JSON or GeoJSON. Pressing **Show** brings it into view once the answer is in. While the selection differs from the one the rows were asked with, it says "Selection changed, press Show to update"; the rows, and their downloads, stay as they were.
+
+The unit of the values is in the header of `value` (or, where the parameters differ in unit, in a column `unit`; in the wide shape in each parameter's header) and on the chart's axis. A CSV has a `# Units:` line in its head, a JSON file `metadata.units`, a GeoJSON file the units of its `metadata.parameters`. Rows the query panel has rewritten get no unit.
+
+What the backend says an answer is missing (its `metadata.warnings`, in English) is listed above the result: how many, the first two, and the rest to unfold. An answer with no rows says that the request was made and returned none.
 
 ### Values details
 

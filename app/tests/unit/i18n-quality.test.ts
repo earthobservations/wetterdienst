@@ -136,6 +136,7 @@ describe('plural forms', () => {
       'dataViewer.limitUnit.years',
       'dataViewer.valuesCount',
       'dataViewer.valuesTransformed',
+      'dataViewer.warningsTitle',
       'glossary.count',
       'kostra.returnPeriodYears',
       'shell.resultsCount',
