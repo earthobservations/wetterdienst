@@ -24,11 +24,10 @@ them too.
 ### Added
 
 - `[Query]` `[Map]` `[History]` `[Heavy rainfall]` `[Stripes]` `[Forecast]` `[Radar]` The guided
-  tour, "Show me how", on seven more pages, each with an example: four as in their "About", the
-  climate stripes of Hohenpeißenberg, the forecast of Hamburg-Fuhlsbüttel and the radar of now; on
-  the map and the radar it is a chip over the map. What you had chosen is there again when a tour
-  ends; on the radar, your own picture stops updating while its tour runs. All languages but `en`
-  are machine-made (GH-5035)
+  tour, "Show me how", on seven more pages, each with the example of its "About"; on the map and
+  the radar it is a chip over the map. What you had chosen is there again when a tour ends; on the
+  radar, your own picture stops updating while its tour runs. All languages but `en` are
+  machine-made (GH-5035)
 - `[Docs]` Four endpoints of the REST API have pages of their own, listed under "REST API" in the
   side menu: "Find stations", "Get values", "Read a station's history" and "Look up station ids".
   Each has a real call with its answer, the parameters, what can go wrong and more examples. The
@@ -38,12 +37,12 @@ them too.
 
 - `[Docs]` The documentation has a header of its own (Guides, Data, API reference, Web app, search,
   "Open the app"), a side menu of the part you are in, at most two levels deep, and the path above
-  each title, which the structured data of the Data pages now includes too. On a phone or tablet the
-  side menu opens from the header. A provider's pages are reached through its own menu. The app's
-  tools and the support heart are no longer in the header of these pages. Addresses are unchanged
-  (GH-5029)
-- `[History]` A section you opened stays open when you clear the result and show the same station
-  again (GH-5035)
+  the title of deeper pages, which the structured data of the Data pages now includes too. "Previous"
+  and "Next" follow the order of the header. On a phone or tablet the side menu opens from the
+  header. A provider's pages are reached through its own menu. The app's tools and the support heart
+  are no longer in the header of these pages. Addresses are unchanged (GH-5029)
+- `[History]` "Device history", "Geography history" and "Missing data history" stay open, if you
+  had opened them, when you clear the result and show the same station again (GH-5035)
 
 ### Fixed
 
