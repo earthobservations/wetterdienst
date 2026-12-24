@@ -128,10 +128,10 @@ A provider's country is not where its data is: DWD is German, and its forecasts 
 
 ### What `kind` says
 
-| `kind` | What it is | Which routes take it |
-| --- | --- | --- |
-| `observation`, `forecast`, `derived` | a network with stations and values | `stations`, `values`, `statistics`, `interpolate`, `summarize`, `coverage`; `history` for `dwd/observation` only |
-| `radar`, `alerts`, `storm_cells` | a network without stations (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`) | [radar](radar.md), [warnings](alerts.md), [storm cells](storm-cells.md); those above answer a 404 |
+- `observation`, `forecast`, `derived`: a network with stations and values. `stations`, `values`, `statistics`,
+  `interpolate`, `summarize` and `coverage` take it; `history` takes `dwd/observation` only.
+- `radar`, `alerts`, `storm_cells`: a network without stations (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`). It has its
+  own routes ([radar](radar.md), [warnings](alerts.md), [storm cells](storm-cells.md)), and those above answer a 404.
 
 `configured` does not say that the provider accepts the credentials: ask [`/api/v1/auth`](server.md#check-credentials)
 for one network.

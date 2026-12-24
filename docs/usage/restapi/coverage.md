@@ -159,7 +159,7 @@ each dataset has its [`extent`](providers.md#extent).
 `answer-truncated` warning there.
 
 <details>
-<summary>Every value of `aggregation`</summary>
+<summary>Every value of aggregation</summary>
 
 `instant`, `mean`, `max`, `min`, `sum`, `count`, `mean_of_max`, `mean_of_min`, `probability`, `occurrence`, `date`,
 `change`, `uncertainty`, `code`, `at_max`, `quantile`, `median`, `std`. A name that states a statistic has that one, else
