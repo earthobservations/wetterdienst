@@ -1170,3 +1170,83 @@ def test_a_jump_beside_a_stuck_run_before_the_window_is_judged_as_in_the_whole_a
     flags = _assert_judged_as_in_the_whole_archive("temperature_air", ("2026-06-10", "2026-06-10T05:00"))
 
     assert not any("suspect:step" in (flag or "") for flag in flags)
+
+
+def _spy_on_parses(monkeypatch: pytest.MonkeyPatch) -> list[tuple[bytes, list[str]]]:
+    """Note the archive and the columns of each parse."""
+    parsed: list[tuple[bytes, list[str]]] = []
+    parse = api.parse_values
+
+    def spy(content: bytes, columns: list[str], **kwargs: object) -> pl.DataFrame:
+        parsed.append((content, list(columns)))
+        return parse(content, columns, **kwargs)
+
+    monkeypatch.setattr(api, "parse_values", spy)
+    return parsed
+
+
+def test_only_the_parameter_that_is_not_told_is_read_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pressure that never changes is read whole, the temperature beside it once (GH-5027)."""
+    first = dt.datetime(2026, 5, 1, tzinfo=UTC)
+    rows = [
+        f"   13711;{stamp:%Y%m%d%H}00;1012.0;;{5 + hour % 13 * 0.1:.1f};;"
+        for hour in range(1500)
+        for stamp in [first + dt.timedelta(hours=hour)]
+    ]
+    archive = _csv_zip(rows, "StationNumber;Time;p;Q_p;t;Q_t")
+    _serving_over(monkeypatch, {"hourly/recent/HABP_1H_13711_akt.zip": archive})
+    parsed = _spy_on_parses(monkeypatch)
+
+    df = _values(
+        [("hourly", "data", "pressure_air_site"), ("hourly", "data", "temperature_air")],
+        "2026-06-10",
+        "2026-06-10T05:00",
+        "13711",
+    )
+
+    assert df.height == 12
+    columns = [columns for _, columns in parsed]
+    archives = len({content for content, _ in parsed})
+    # both once, then the pressure alone: the whole years and every row
+    assert columns == [["t", "p"]] * archives + [["p"]] * 2 * archives
+
+
+def test_a_long_window_that_holds_the_year_of_a_run_is_read_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The rows beside a window of several years hold the years between whole (GH-5027)."""
+    june = dt.datetime(2026, 6, 10, tzinfo=UTC)
+    values = {june - dt.timedelta(hours=100 - hour): round(5 + hour % 13 * 0.1, 1) for hour in range(100)}
+    values |= {june + dt.timedelta(hours=hour): 10.0 for hour in range(30)}
+    header = "StationNumber;Time;t;Q_t"
+    _serving_over(
+        monkeypatch,
+        {
+            "hourly/historical/HABP_1H_13711_20031107_20251231_hist.zip": _csv_zip(
+                ["   13711;202501010000;4.0;"], header
+            ),
+            "hourly/recent/HABP_1H_13711_akt.zip": _csv_zip(_hourly_rows(values), header),
+        },
+    )
+    parsed = _spy_on_parses(monkeypatch)
+
+    df = _values([("hourly", "data", "temperature_air")], "2024-01-01", "2026-12-20", "13711")
+
+    assert df.filter(pl.col("quality_flags").str.contains("suspect:stuck")).height == 30
+    assert len(parsed) == len({content for content, _ in parsed})
+
+
+def test_a_blank_cell_of_one_archive_is_no_reading_beside_the_number_of_another() -> None:
+    """Of a stamp in two archives the check is asked about the value the core keeps (GH-5027)."""
+    june = dt.datetime(2026, 6, 10, tzinfo=UTC)
+    january = dt.datetime(2026, 1, 1, tzinfo=UTC)
+    changing = [(january + dt.timedelta(hours=hour), str(round(5 + hour % 13 * 0.1, 1))) for hour in range(200)]
+    run = [june + dt.timedelta(hours=hour) for hour in range(30)]
+    rows = pl.DataFrame(
+        changing + [(stamp, "") for stamp in run] + [(stamp, "10.0") for stamp in run],
+        schema={"timestamp": pl.Datetime("us", "UTC"), "value": pl.String},
+        orient="row",
+    ).with_columns(parameter=pl.lit("t"))
+    dataset = api.HungaroMetObservationMetadata["hourly"]["data"]
+
+    # the run begins in 2026, which these years do not hold: it has to be asked for
+    assert api._judged_differently(rows, dataset, (june, run[-1]), (1, 0)) == ["t"]  # noqa: SLF001
+    assert api._judged_differently(rows, dataset, (june, run[-1]), (2026, 2026)) == []  # noqa: SLF001

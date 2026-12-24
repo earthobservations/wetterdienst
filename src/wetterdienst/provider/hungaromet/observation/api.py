@@ -37,7 +37,7 @@ from wetterdienst.model.judge import longest_run, plan_for, runs_read_alike
 from wetterdienst.model.listing_gap import ListingGap
 from wetterdienst.model.metadata import DatasetModel, ParameterModel, group_parameters_by_dataset
 from wetterdienst.model.request import TimeseriesRequest
-from wetterdienst.model.values import UPDATED, TimeseriesValues, grouped_read
+from wetterdienst.model.values import UPDATED, TimeseriesValues, grouped_read, merge_duplicate_readings
 from wetterdienst.provider.hungaromet.observation.metadata import HungaroMetObservationMetadata
 from wetterdienst.provider.hungaromet.observation.parser import UnreadableArchiveError, parse_stations, parse_values
 from wetterdienst.util.network import download_file, drop_cached_file, forget_remote_listing, list_remote_files_fsspec
@@ -265,8 +265,10 @@ def _cuts(dataset: DatasetModel, start: dt.datetime | None, end: dt.datetime | N
         return [everything]
     margin = longest_run(dataset) + _NEIGHBOURS.get(dataset.resolution.name, _NEIGHBOURS_DEFAULT)
     lower, upper = _widen(start, -margin), _widen(end, margin)
-    # no years are held whole: any run that counts and reaches the window asks for more
-    beside = _Cut(lower, upper, (1, 0))
+    # the years that the rows beside hold whole, none for a short window (the first is after the last then)
+    held_first = 1 if lower is None else (_widen(lower, _EDGE) or lower).astimezone(dt.UTC).year + 1
+    held_last = 9999 if upper is None else (_widen(upper, -_EDGE) or upper).astimezone(dt.UTC).year - 1
+    beside = _Cut(lower, upper, (held_first, held_last))
     first_year = lower.astimezone(dt.UTC).year if lower else 1
     last_year = upper.astimezone(dt.UTC).year if upper else 9999
     years = _Cut(
@@ -277,16 +279,15 @@ def _cuts(dataset: DatasetModel, start: dt.datetime | None, end: dt.datetime | N
     return [beside, years, everything]
 
 
-def _runs_read_alike(
+def _judged_differently(
     rows: pl.DataFrame, dataset: DatasetModel, window: tuple[dt.datetime, dt.datetime], years: tuple[int, int]
-) -> bool:
-    """Tell whether `stuck` judges the rows of a window in these as in the whole archives (`runs_read_alike`)."""
-    if rows.is_empty():
-        return True
+) -> list[str]:
+    """Name the parameters whose rows of a window `stuck` may judge otherwise than in the whole archives.
+
+    The parameters are named as the source names them (`runs_read_alike`).
+    """
     # of a stamp in two archives the core keeps the first row that has a value
-    series = rows.filter(pl.col("value").is_not_null()).unique(
-        ["parameter", "timestamp"], keep="first", maintain_order=True
-    )
+    series = merge_duplicate_readings(rows, ["parameter", "timestamp"])
     # a stuck reading is no neighbour of a jump, so the runs a step beside the window count too; an end of the calendar
     # is as open a side as none
     start, end = window
@@ -294,7 +295,12 @@ def _runs_read_alike(
         max(start, dt.datetime.min.replace(tzinfo=dt.UTC) + _NEIGHBOURS_DEFAULT) - _NEIGHBOURS_DEFAULT,
         min(end, dt.datetime.max.replace(tzinfo=dt.UTC) - _NEIGHBOURS_DEFAULT) + _NEIGHBOURS_DEFAULT,
     )
-    return runs_read_alike(series, plan_for("hungaromet/observation", dataset), years=years, near=near)
+    plan = plan_for("hungaromet/observation", dataset)
+    return [
+        name
+        for (name,), readings in series.group_by("parameter", maintain_order=True)
+        if not runs_read_alike(readings, plan, years=years, near=near)
+    ]
 
 
 class HungaroMetObservationValues(TimeseriesValues):
@@ -427,17 +433,21 @@ class HungaroMetObservationValues(TimeseriesValues):
             if (content := self._download(archive, period, settings)) is not None
         ]
         start, end = self._sr.start, self._sr.end
+        window = (start or dt.datetime.min.replace(tzinfo=dt.UTC), end or dt.datetime.max.replace(tzinfo=dt.UTC))
         rows = pl.DataFrame()
         for cut in _cuts(dataset, start, end):
             frames, archives = self._parse(archives, dataset, columns, cut)
-            if not frames:
-                return pl.DataFrame()
-            rows = pl.concat(frames)
+            if frames:
+                rows = pl.concat([rows, *frames])
+            if rows.is_empty():
+                return rows
             if cut.years is None:
                 break
-            window = (start or dt.datetime.min.replace(tzinfo=dt.UTC), end or dt.datetime.max.replace(tzinfo=dt.UTC))
-            if _runs_read_alike(rows, dataset, window, cut.years):
+            columns = _judged_differently(rows, dataset, window, cut.years)
+            if not columns:
                 break
+            # read again for these alone, the others are settled; what was read of them is let go of first
+            rows = rows.filter(~pl.col("parameter").is_in(columns))
         # the station, resolution and dataset are the core's to write (`shape_provider_frame`)
         return self._note_files_with_rows(rows, dataset)
 
