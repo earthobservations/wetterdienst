@@ -50,6 +50,7 @@
     "restapi_max_rows_in_flight",
     "restapi_max_stations",
     "restapi_max_stream_rows",
+    "restapi_metrics_listen",
     "restapi_plotting",
     "restapi_stall_timeout",
     "restapi_timeout",

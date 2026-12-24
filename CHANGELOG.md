@@ -16,6 +16,14 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- REST API: usage metrics for Prometheus, an add-on that is off by default. Install the new
+  `metrics` extra, which no other extra and not the Docker image brings, and set
+  `WD_RESTAPI_METRICS_LISTEN` (`host:port`): requests, MCP tool calls, providers, durations and load
+  are then served at `/metrics` of that port, never under `/api` or `/mcp`. A Grafana dashboard is
+  in `docker/grafana/` (GH-5103)
+
 ### Security
 
 - REST API: an answer sent as one body of more than 256 KiB (`json`, `geojson`, `compact` and so on)
