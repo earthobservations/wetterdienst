@@ -335,7 +335,7 @@ A format with no body for the block carries it in headers, and so does every JSO
 | `X-Wetterdienst-Processing` | `processing_note` |
 | `X-Wetterdienst-Stations`, `X-Wetterdienst-Rows` | the `counts` |
 | `X-Wetterdienst-Stations-Matched` | `counts.stations_matched`, on `stations` and `station-ids` |
-| `X-Wetterdienst-Groups-Matched` | `counts.groups_matched`, on `statistics` |
+| `X-Wetterdienst-Groups-Matched` | `search.totals.groups_matched`, on `statistics` |
 | `X-Wetterdienst-Warnings` | the `code` of each warning, comma-separated; left out without |
 | `X-Wetterdienst-Truncated` | the `answer-truncated` message of an MCP tool's answer |
 | `X-Wetterdienst-Forecast-From-Now` | the `forecast-from-now` message of an MCP tool's answer |
