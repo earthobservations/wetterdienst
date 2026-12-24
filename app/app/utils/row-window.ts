@@ -440,11 +440,11 @@ function wholeSpanWindow(span: Span, resolution: Resolution, rows: number): Fitt
 export function lastDaysRange(input: { resolution: Resolution | undefined, stationCount: number, parameterCount: number, future: boolean, tidy?: boolean, maxRows?: number, now?: number }): { startDate: string, endDate: string } {
   const { resolution, future } = input
   const today = dayOf(new Date(input.now ?? Date.now()))
-  if (future)
-    return { startDate: isoDay(today), endDate: isoDay(today + 10 * DAY) }
   const step = resolution ? STEP_MINUTES[resolution] : undefined
   let days = 30
-  if (step !== undefined && step < 60)
+  if (future)
+    days = 10
+  else if (step !== undefined && step < 60)
     days = 3
   else if (resolution === 'monthly')
     days = 365
@@ -462,7 +462,9 @@ export function lastDaysRange(input: { resolution: Resolution | undefined, stati
     const rowsPerDay = perDay * stations * (input.tidy === false ? 1 : parameters)
     days = Math.min(days, Math.max(0, Math.floor(input.maxRows / rowsPerDay) - 1))
   }
-  return { startDate: isoDay(today - days * DAY), endDate: isoDay(today) }
+  return future
+    ? { startDate: isoDay(today), endDate: isoDay(today + days * DAY) }
+    : { startDate: isoDay(today - days * DAY), endDate: isoDay(today) }
 }
 
 /** What the explorer starts the date range with, once a selection is made. */

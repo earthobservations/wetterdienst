@@ -36,5 +36,7 @@ describe('the last days a required range starts with (GH-4868)', () => {
 
   it('starts a forecast today', () => {
     expect(of({ future: true })).toEqual({ startDate: '2026-03-10', endDate: '2026-03-20' })
+    // and keeps to the rows the server sends at once, as the last days do: 960 a day, so 10 days of 10,000, both ends counted
+    expect(of({ future: true, resolution: 'hourly', parameterCount: 40, maxRows: 10_000 })).toEqual({ startDate: '2026-03-10', endDate: '2026-03-19' })
   })
 })

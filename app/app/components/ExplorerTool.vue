@@ -650,7 +650,7 @@ function startLastDays() {
   const stations = mode === 'station' ? selection.stations : []
   const ends = stations.map(station => station.end_timestamp ? Date.parse(station.end_timestamp.slice(0, 10)) : Number.NaN)
   const ended = ends.length && ends.every(Number.isFinite) ? Math.min(Math.max(...ends), Date.now()) : undefined
-  const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? stations.length : 1, parameterCount: parameters.length, tidy: dataSettings.value.shape !== 'wide', future: kind === 'forecast', maxRows: serverLimits.value.max_rows, now: ended })
+  const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? stations.length : 1, parameterCount: parameters.length, tidy: mode !== 'station' || dataSettings.value.shape !== 'wide', future: kind === 'forecast', maxRows: serverLimits.value.max_rows, now: ended })
   dateRange.startDate = chosen.startDate
   dateRange.endDate = chosen.endDate
   datesFilled.value = true
