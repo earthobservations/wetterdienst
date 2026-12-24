@@ -37,8 +37,8 @@ make up a label value either: anything that is not a known route, method, tool, 
 <details>
 <summary>How many series this is</summary>
 
-About 250 right after a start, and typically well under 1,000 in use. The most a hostile caller can produce is bounded
-by the fixed label values: a few thousand, under 10,000 in the loosest count.
+About 110 right after a start and a few hundred in use. After every route, method, provider, network and tool was sent
+bad input once, a server had about 900. The fixed label values bound it below 10,000, in the loosest count.
 
 </details>
 
