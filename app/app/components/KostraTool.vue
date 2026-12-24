@@ -290,8 +290,14 @@ defineExpose({
   })),
   showLongestReturn: () => {
     const box = tableArea.value?.querySelector('.kostra-table-scroll')
-    if (box)
-      box.scrollLeft = box.scrollWidth
+    if (!box)
+      return
+    box.scrollLeft = box.scrollWidth
+    // and the row of 60 minutes is brought under the heads, where the box has been scrolled away from it or is too low for it (GH-4870)
+    const row = box.querySelector('tr[data-minutes="60"]')
+    const head = box.querySelector('thead')
+    if (row && head)
+      box.scrollTop += row.getBoundingClientRect().top - head.getBoundingClientRect().bottom
   },
   tourRetry: () => {
     if (status.value !== 'pending' && status.value !== 'error')

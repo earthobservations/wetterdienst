@@ -195,6 +195,22 @@ test.describe('the heavy rainfall on a phone', () => {
     expect(Math.abs(first!.x - edge!.x)).toBeLessThan(3)
   })
 
+  // GH-4870: the box of the table scrolls up and down, so the tour brings the row it marks into it
+  test('shows the marked cell of the tour after the table was scrolled down', async ({ page, baseURL }) => {
+    await open(page, baseURL!)
+    await expect(page.getByTestId('kostra-table')).toBeVisible()
+    await page.getByTestId('tour-start').click()
+    const hint = page.getByTestId('tour-hint')
+    for (const at of [1, 2, 3]) {
+      await expect(hint).toContainText(`Step ${at} of 4`)
+      if (at === 3)
+        await page.getByTestId('kostra-table-scroll').last().evaluate(el => el.scrollTo({ top: el.scrollHeight }))
+      await page.getByTestId('tour-next').click()
+    }
+    await expect(hint).toContainText('Step 4 of 4')
+    await expect(page.locator('tr[data-minutes="60"] td[data-years="100"]').last()).toBeInViewport()
+  })
+
   // GH-4870
   test('keeps the heads of the columns at the top of the table while it is scrolled down', async ({ page, baseURL }) => {
     await open(page, baseURL!)

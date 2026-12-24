@@ -138,7 +138,8 @@ export function rainTomorrow(
   let total = over.amount ?? 0
   let totalMillimeters = inMillimeters(total)
 
-  total = Math.round(total * 10) / 10
+  // drizzle keeps its second decimal, which the answer writes (GH-4870)
+  total = total > 0 && total < 0.1 ? Math.round(total * 100) / 100 : Math.round(total * 10) / 10
   totalMillimeters = Math.round(totalMillimeters * 10) / 10
   const chance = maxChance ?? 0
   const verdict: RainVerdict = totalMillimeters >= RAIN_YES_MM || chance >= RAIN_YES_CHANCE

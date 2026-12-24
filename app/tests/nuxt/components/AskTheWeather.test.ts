@@ -1200,7 +1200,7 @@ describe('a shared answer link (GH-4870)', () => {
     scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
   })
   afterEach(() => scrolled.mockRestore())
-  const scrolledToStart = () => scrolled.mock.calls.filter(([options]) => (options as ScrollIntoViewOptions)?.block === 'start')
+  const scrolledToStart = () => scrolled.mock.calls.filter((call: unknown[]) => (call[0] as ScrollIntoViewOptions | undefined)?.block === 'start')
 
   it('goes to the answer once it is drawn, with the focus on its heading', async () => {
     let release!: () => void
@@ -1225,6 +1225,15 @@ describe('a shared answer link (GH-4870)', () => {
     const wrapper = await mountAsk('/?ask=rain')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
     release()
+    await vi.waitFor(() => expect(verdict(wrapper).exists()).toBe(true))
+    await flushPromises()
+    expect(headingFocused()).toBe(false)
+    expect(scrolledToStart()).toEqual([])
+  })
+
+  it('stays at the top where the station of the link is not there, which is said there', async () => {
+    const wrapper = await mountAsk('/?ask=rain&place=99999')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('The place in the link was not found.'))
     await vi.waitFor(() => expect(verdict(wrapper).exists()).toBe(true))
     await flushPromises()
     expect(headingFocused()).toBe(false)

@@ -24,8 +24,8 @@ Types of changes:
 ### Fixed
 
 - `[Home]` The rain charts of the answers give drizzle short bars (the axis reaches at least 1 mm
-  for an hour, 5 mm for a day), and amounts under 0.1 have two decimals instead of "0.0"
-  (GH-4870)
+  for an hour, 5 mm for a day); totals under 0.1, and the values of a chart whose highest is
+  under 0.1, have two decimals instead of "0.0" (GH-4870)
 - `[Home]` A shared answer link goes to its answer and puts the focus on its heading, and the
   question about one day names its year (GH-4870)
 - `[Kostra]` The table of the heavy rainfall scrolls in a box of its own and keeps the heads of its
