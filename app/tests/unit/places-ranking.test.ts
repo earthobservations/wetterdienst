@@ -66,3 +66,16 @@ describe('a text that a German city only holds in its name', () => {
     expect(placesOfPhoton({ features: [exact, city] }, MAX_PLACES, query)!.map(place => place.name)).toEqual([query, city.properties.name])
   })
 })
+
+// what the search puts first stays first where it is the place asked for: a city under its name in another language, a state by its name
+describe('a first place that a namesake abroad does not pass', () => {
+  const hit = (name: string, key: string, value: string, countrycode: string, type?: string) => ({ geometry: { coordinates: [8, 50] }, properties: { name, type, osm_key: key, osm_value: value, countrycode, country: countrycode } })
+  it.each([
+    ['Vienna', hit('Wien', 'place', 'city', 'AT'), hit('Vienna', 'place', 'town', 'US')],
+    ['Prague', hit('Prag', 'place', 'city', 'CZ'), hit('Prague', 'place', 'town', 'US')],
+    ['Brandenburg', hit('Brandenburg', 'place', 'state', 'DE', 'state'), hit('Brandenburg', 'place', 'city', 'US')],
+    ['Kansas', hit('Kansas', 'place', 'state', 'US', 'state'), hit('Kansas City', 'place', 'city', 'US')],
+  ])('%s', (query, first, namesake) => {
+    expect(placesOfPhoton({ features: [first, namesake] }, MAX_PLACES, query)!.map(place => place.name)).toEqual([first.properties.name, namesake.properties.name])
+  })
+})

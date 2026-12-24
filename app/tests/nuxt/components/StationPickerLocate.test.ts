@@ -307,6 +307,24 @@ describe('a press, with the list in hand', () => {
     expect(wrapper.text()).not.toContain('is not picked')
   })
 
+  it('keeps the word of a station too far where the page hands the same network in anew', async () => {
+    mockBrowser({ fix: { latitude: 48.14, longitude: 11.58 } })
+    const rendered = shallowRef(0)
+    const stations = [potsdam]
+    const { wrapper } = await mountPage({
+      locate: 'list',
+      stations,
+      get network() {
+        return { provider: 'dwd', network: 'observation', rendered: rendered.value }
+      },
+    })
+    await button(wrapper).trigger('click')
+    await vi.waitFor(() => expect(problem(wrapper).text()).toContain('is not picked'))
+    rendered.value++
+    await flushPromises()
+    expect(problem(wrapper).text()).toContain('is not picked')
+  })
+
   it('tells that no station is near where all of them have stopped', async () => {
     mockBrowser({ fix: { latitude: 53.6, longitude: 10.05 } })
     const { wrapper, picked } = await mountPage({ locate: 'list', stations: [{ ...hamburg, end_timestamp: '2001-01-01T00:00:00+00:00' }] })

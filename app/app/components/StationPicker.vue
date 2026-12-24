@@ -380,7 +380,7 @@ watch(() => JSON.stringify(props.locate), () => {
 })
 
 // another network, or another list of stations: what was told of the position was about the one before (`locate` stays `'list'` where the source changes)
-watch([() => props.network, () => props.stations], () => {
+watch([() => props.network?.provider, () => props.network?.network, () => props.stations], () => {
   lookupProblem.value = ''
 })
 

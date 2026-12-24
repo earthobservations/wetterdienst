@@ -203,19 +203,27 @@ function isNamed(name: string, query: string): boolean {
 
 /**
  * The places that are moved to the front of the search's order (GH-4867), which ranks by how well a text matches more than by how large a place
- * is: Germany's cities of the typed name; failing one, the first city or country of that name; else the first town of that name; else a city of Germany that the search found under another name than the one it answers with (`Köln` for `Cologne`). Everything
- * else keeps the search's own order, so that the namesakes abroad stay where they were.
+ * is: Germany's cities of the typed name. Failing one, and only where the search's own first place is no city, country or region of that name, which
+ * is what was asked for (`Wien` for `Vienna`, the state `Brandenburg`): the first city or country of that name, else the first town of that name, else
+ * a city of Germany that the search found under another name than the one it answers with (`Köln` for `Cologne`). Everything else keeps the search's
+ * own order, so that the namesakes abroad stay where they were.
  */
 function leaders(hits: readonly Hit[], query: string): Hit[] {
   if (!query)
     return []
   const named = hits.filter(hit => isNamed(hit.place.name, query))
-  const cities = named.filter(hit => hit.city || hit.place.kind === 'country')
-  const germanCities = cities.filter(hit => hit.german && hit.city)
+  const large = (hit: Hit) => hit.city || hit.place.kind === 'country'
+  const germanCities = named.filter(hit => hit.german && hit.city)
   if (germanCities.length)
     return germanCities
-  if (cities.length)
-    return [cities[0]!]
+  // (a city or a country the search puts first may be found under its name in another language; a region only counts by the name typed, as `Freiburg`
+  // is answered in English with the canton of `Fribourg` first)
+  const [best] = hits
+  if (best && (large(best) || (best.place.kind === 'region' && isNamed(best.place.name, query))))
+    return []
+  const city = named.find(large)
+  if (city)
+    return [city]
   // (the first in the search's order, not Germany's: a Norwegian `Bergen` that OpenStreetMap calls a municipality would fall behind a German one of 13,000)
   const town = named.find(hit => hit.place.kind === 'town')
   if (town)
