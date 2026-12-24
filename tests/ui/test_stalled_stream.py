@@ -2,6 +2,9 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """A stream gives its place and rows back where its client takes nothing (GH-4947) and when its thread ended (GH-4962).
 
+A large body of one answer is held to the same: its place and rows are the request's until the client has taken it
+(GH-5018).
+
 Offline: a real `uvicorn` on the loopback interface, whose client is a socket that reads or does not, the slow provider
 of `test_work_stops_at_timeout`, and `send` driven by hand where the wait of a single piece has to be told exactly.
 """
@@ -23,10 +26,11 @@ from anyio import to_thread
 from tests.ui.test_client_that_left import _Connection, _status_of, _target, _wait, live_port  # noqa: F401
 from tests.ui.test_operations import _HANG
 from tests.ui.test_row_budget import _middleware, _until_async
-from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider, slow  # noqa: F401
+from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider, slow, time_out_at  # noqa: F401
 from wetterdienst.settings import Settings
 from wetterdienst.ui import restapi, streaming
-from wetterdienst.ui.middleware import RequestContextMiddleware
+from wetterdienst.ui.mcp import _mark_tool_requests
+from wetterdienst.ui.middleware import _PACED_BODY_BYTES, RequestContextMiddleware
 from wetterdienst.ui.row_budget import UNCOUNTED_ROWS, RowTicket
 from wetterdienst.ui.streaming import PIECE_BYTES, stream_response
 from wetterdienst.util.cancellation import Cancellation, cancellable, current
@@ -127,7 +131,11 @@ def test_a_client_that_stops_reading_is_cut_off_and_gives_its_place_and_rows_bac
     assert not tail.endswith(_LAST_CHUNK)
     assert _END not in tail
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
-    assert any("took nothing of the stream for 1 seconds" in message for message in warnings)
+    # once, by the stream: the middleware holds its messages to the same time, which began later
+    assert [message for message in warnings if "took nothing" in message] == [
+        message for message in warnings if "took nothing of the stream for 1 seconds" in message
+    ]
+    assert len([message for message in warnings if "took nothing" in message]) == 1
     # the cut is no failure of the server, neither its own nor one that uvicorn finds
     assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
 
@@ -361,8 +369,8 @@ def test_the_clock_starts_again_with_each_piece() -> None:
 
     async def run() -> None:
         body = b"x" * (PIECE_BYTES * 6 + 1)
-        await streaming._held_to(send, 1.0)({"type": "http.response.body", "body": body, "more_body": True})  # noqa: SLF001
-        await streaming._held_to(send, 1.0)({"type": "http.response.body", "body": b"", "more_body": False})  # noqa: SLF001
+        await streaming.held_to(send, 1.0)({"type": "http.response.body", "body": body, "more_body": True})
+        await streaming.held_to(send, 1.0)({"type": "http.response.body", "body": b"", "more_body": False})
 
     asyncio.run(run())
 
@@ -439,8 +447,7 @@ def test_a_stream_cut_by_the_timeout_of_a_chunk_holds_its_place_and_rows_until_t
     """The answer ends with the `error` line at once, but the station in hand is still being read."""
     monkeypatch.setenv("WD_RESTAPI_MAX_CONCURRENT", "1")
     monkeypatch.setenv("WD_RESTAPI_MAX_ROWS_IN_FLIGHT", "1000")
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "1")
-    slow.hold("00001")
+    time_out_at(slow, monkeypatch, "00001", module=streaming)
 
     with _Connection(live_port) as connection:
         connection.get(_target(STATIONS[:4], format="ndjson", timestamp="2000-01-01/2000-12-31"))
@@ -491,3 +498,196 @@ def test_a_stream_whose_client_left_holds_its_place_and_rows_until_the_thread_ha
     slow.release()
     _wait(lambda: _middleware().in_flight == 0, "the place given back")
     assert _middleware().budget.held == 0
+
+
+# --- a large body of one answer (GH-5018) ---------------------------------------------------------------------------
+
+#: a JSON answer far larger than a connection holds
+_BODY = b'{"values": "' + b"x" * (32 * 1024 * 1024) + b'"}'
+
+
+@pytest.fixture
+def large_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the answer of `values` as one body far larger than a connection holds, whatever the stations give."""
+    monkeypatch.setattr(restapi, "render", lambda *_args, **_kwargs: _BODY)
+
+
+def _open_body(port: int) -> tuple[_Connection, int]:
+    """Ask for the one-body answer and read its head only: the connection and the length the head says."""
+    connection = _Connection(port)
+    connection.get(_target(STATIONS[:2], timestamp="2000-01-01/2000-12-31"))
+    while b"\r\n\r\n" not in connection.buffer:
+        connection._more()  # noqa: SLF001
+    head = connection.buffer.partition(b"\r\n\r\n")[0].lower()
+    assert head.startswith(b"http/1.1 200")
+    assert b"transfer-encoding" not in head
+    return connection, int(head.split(b"content-length: ")[1].split(b"\r\n")[0])
+
+
+@pytest.mark.parametrize("stall_timeout", ["600", "0"])
+@pytest.mark.usefixtures("slow", "large_body")
+def test_a_large_body_holds_its_place_and_rows_until_the_client_has_taken_it(
+    live_port: int,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    stall_timeout: str,
+) -> None:
+    """The answer is the same, its length included, and the connection is kept for the next request."""
+    monkeypatch.setenv("WD_RESTAPI_MAX_CONCURRENT", "1")
+    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS_IN_FLIGHT", "1000")
+    monkeypatch.setenv("WD_RESTAPI_STALL_TIMEOUT", stall_timeout)
+
+    connection, length = _open_body(live_port)
+    with connection:
+        assert length == len(_BODY)
+        assert _status_of(live_port, "/api/version") == 503
+        assert _middleware().in_flight == 1
+        assert _middleware().budget.held > 0
+        body = bytearray(connection.buffer.partition(b"\r\n\r\n")[2])
+        while len(body) < length:
+            chunk = connection.socket.recv(1024 * 1024)
+            assert chunk, f"cut after {len(body)} bytes"
+            body += chunk
+        assert body == _BODY
+        _wait(lambda: _middleware().in_flight == 0, "the place given back")
+        assert _middleware().budget.held == 0
+        connection.buffer = b""
+        connection.get("/api/version")
+        assert connection.response()[0] == 200
+
+
+@pytest.mark.usefixtures("large_body")
+def test_a_client_that_takes_nothing_of_a_large_body_is_cut_off(
+    slow: SlowProvider,  # noqa: F811
+    live_port: int,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """As a stream's client: the place and rows come back, and what it reads is not the whole answer."""
+    monkeypatch.setenv("WD_RESTAPI_MAX_CONCURRENT", "1")
+    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS_IN_FLIGHT", "1000")
+    monkeypatch.setenv("WD_RESTAPI_STALL_TIMEOUT", "1")
+    caplog.set_level(logging.INFO)
+
+    stalled, length = _open_body(live_port)
+    with stalled:
+        _wait(lambda: _middleware().in_flight == 0, "the place given back")
+        assert _middleware().budget.held == 0
+        assert _status_of(live_port, "/api/version") == 200
+        received, _ = _read_to_the_end(stalled)
+
+    assert received < length
+    walk = slow.cancellations[STATIONS[0]]
+    assert walk is not None
+    assert walk.reason == "client-stalled"
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any("took nothing of the answer for 1 seconds" in message for message in warnings)
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+
+@pytest.mark.usefixtures("slow", "large_body")
+def test_a_client_that_leaves_mid_body_gives_its_place_back_at_once(
+    live_port: int,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """With a stall timeout longer than the test, only the client's leaving can end the answer."""
+    monkeypatch.setenv("WD_RESTAPI_STALL_TIMEOUT", "600")
+    leaving, _ = _open_body(live_port)
+    _wait(lambda: _middleware().in_flight == 1, "the request under way")
+    leaving.close()
+    _wait(lambda: _middleware().in_flight == 0, "the place given back")
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+
+def _drive_one_body(body: bytes, *, tool: bool = False, stuck: str | None = None) -> tuple[list[Message], int]:
+    """Serve one body of `body` under `/api` by hand: the messages that reached the server, and `in_flight`.
+
+    The server never takes a message of the type `stuck`.
+    """
+    from starlette.applications import Starlette  # noqa: PLC0415
+    from starlette.responses import Response  # noqa: PLC0415
+    from starlette.routing import Route  # noqa: PLC0415
+
+    sent: list[Message] = []
+
+    async def run() -> int:
+        middleware = RequestContextMiddleware(Starlette(routes=[Route("/api/body", lambda _: Response(body))]))
+        app = _mark_tool_requests(middleware) if tool else middleware
+        never: asyncio.Future[Message] = asyncio.get_running_loop().create_future()
+        asked = iter([{"type": "http.request", "body": b"", "more_body": False}])
+
+        async def receive() -> Message:
+            return next(asked, None) or await never
+
+        async def send(message: Message) -> None:
+            sent.append(message)
+            if message["type"] == stuck:
+                await never
+
+        scope = {
+            "type": "http",
+            "method": "GET",
+            "path": "/api/body",
+            "raw_path": b"/api/body",
+            "query_string": b"",
+            "headers": [],
+        }
+        await asyncio.wait_for(app(scope, receive, send), _HANG)
+        await _until_async(lambda: middleware.in_flight == 0, "the place given back")
+        return middleware.in_flight
+
+    return sent, asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("size", "tool", "pieces"),
+    [(_PACED_BODY_BYTES, False, 1), (_PACED_BODY_BYTES + 1, False, 5), (_PACED_BODY_BYTES * 2, True, 1)],
+    ids=["small", "large", "tool"],
+)
+def test_only_a_large_body_for_a_client_is_sent_in_pieces(size: int, *, tool: bool, pieces: int) -> None:
+    """A small body is one message as before, and so is a tool's, which is read in process."""
+    body = bytes(range(256)) * (size // 256) + b"x" * (size % 256)
+
+    sent, _ = _drive_one_body(body, tool=tool)
+    sent = [m for m in sent if m["type"] == "http.response.body"]
+
+    assert len(sent) == pieces
+    assert b"".join(m["body"] for m in sent) == body
+    assert not sent[-1].get("more_body")
+    if pieces > 1:
+        assert max(len(m["body"]) for m in sent) <= PIECE_BYTES
+
+
+def test_a_server_that_gives_no_hold_on_the_connection_gets_a_large_body_unfinished(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without `abort`, the rest is not handed over, and the place comes back."""
+    monkeypatch.setenv("WD_RESTAPI_STALL_TIMEOUT", "0.1")
+
+    sent, in_flight = _drive_one_body(b"x" * (_PACED_BODY_BYTES * 2), stuck="http.response.body")
+
+    assert in_flight == 0
+    assert [(len(m["body"]), m["more_body"]) for m in sent[1:]] == [(PIECE_BYTES, True)]
+
+
+@pytest.mark.parametrize("size", [1, _PACED_BODY_BYTES * 2], ids=["small", "large"])
+def test_an_answer_whose_start_the_server_does_not_take_gives_its_place_back(
+    monkeypatch: pytest.MonkeyPatch, size: int
+) -> None:
+    """The server takes no message while the connection holds an earlier answer: the start waits, whatever the size."""
+    monkeypatch.setenv("WD_RESTAPI_STALL_TIMEOUT", "0.1")
+
+    sent, in_flight = _drive_one_body(b"x" * size, stuck="http.response.start")
+
+    assert in_flight == 0
+    assert [m["type"] for m in sent] == ["http.response.start"]
+
+
+def test_without_a_stall_timeout_a_timeout_of_the_servers_own_send_is_left_to_be_one() -> None:
+    """A server may report a connection that timed out by a `TimeoutError` of `send`: it is not the stall timeout."""
+
+    async def send(_message: Message) -> None:
+        raise TimeoutError
+
+    with pytest.raises(TimeoutError):
+        asyncio.run(streaming.within(send, {"type": "http.response.start"}, None))

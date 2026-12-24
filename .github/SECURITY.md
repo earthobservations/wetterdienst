@@ -114,10 +114,10 @@ What the server enforces itself (`docs/usage/restapi.md`, `ui/middleware.py`; `t
   `summarize` the stations are those with a record in the window within the radius, which is bounded (`ui/core.py`, `tests/ui/test_geo_bounds.py`).
 - **Timeout and concurrency:** 60 s (`WD_RESTAPI_TIMEOUT`, a 504), 20 requests at once (`WD_RESTAPI_MAX_CONCURRENT`, a
   503) and 500,000 rows of answers being built at once (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`: a request that does not fit waits,
-  then a 503). A timed-out request's thread runs on but keeps its slot, so the cap bounds the threads. A stream
-  whose client takes nothing of it is cut after 600 s (`WD_RESTAPI_STALL_TIMEOUT`); an answer sent as one body is
-  not held to that. There is **no
-  per-client rate limit**; that is the proxy's job (the app has one, `docs/web-app/run-your-own.md`).
+  then a 503). A timed-out request's thread runs on but keeps its slot, so the cap bounds the threads. A client that
+  takes nothing of a stream, or of another answer of more than 256 KiB, is cut after 600 s
+  (`WD_RESTAPI_STALL_TIMEOUT`). There is **no per-client rate limit**; that is the proxy's job (the app has one,
+  `docs/web-app/run-your-own.md`).
 - **No charts unless switched on.** A chart is drawn by vl-convert in the server's process, one at a time, and costs it time and memory
   (about 11 s and 1.3 GB for 100,000 points), so the REST API refuses the
   chart formats (`html`, `png`, `jpg`, `svg`, `pdf`) of `stations`, `values`, `interpolate` and `summarize` with

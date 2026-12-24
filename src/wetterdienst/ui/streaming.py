@@ -71,9 +71,9 @@ STREAM_FORMATS = frozenset({"ndjson", "csv"})
 NDJSON_MEDIA_TYPE = "application/x-ndjson"
 #: how many rows of a listing of stations are written at once
 STATIONS_BATCH = 2_000
-#: the pieces the body of a stream is handed to the server in, each held to the stall timeout: the chunk of one
-#: station can be many megabytes, which the server would take whole and a slow client could not be told from a
-#: stalled one by
+#: the pieces the body of a stream, and a large body of one answer (`ui.middleware`), is handed to the server in,
+#: each held to the stall timeout: the chunk of one station, or one body, can be many megabytes, which the server
+#: would take whole and a slow client could not be told from a stalled one by
 PIECE_BYTES = 64 * 1024
 #: the keys of `scope["state"]` through which a stream and the middleware speak: the threads that still produce a chunk
 #: when the response ends, and how the middleware's server drops the connection
@@ -197,12 +197,14 @@ async def _drive(
         step = asyncio.ensure_future(run_in_threadpool(_next_chunk, cancellation, context, chunks))
         if running is not None:
             running.add(step)
+            # gone as soon as its thread is: a response that ended before it keeps no result of it, the chunk
+            step.add_done_callback(running.discard)
         step.add_done_callback(_retrieve)
         try:
-            done, _ = await asyncio.wait({step}, timeout=seconds or None)
+            done, pending = await asyncio.wait({step}, timeout=seconds or None)
         except asyncio.CancelledError as gone:
             # its traceback holds this frame, and through it the chunks and what they have read, in a cycle
-            _drop_tracebacks(gone)
+            drop_tracebacks(gone)
             del chunks, step, running
             raise
         if not done:
@@ -210,9 +212,9 @@ async def _drive(
             if tail is not None:
                 yield tail
                 return
+            # as above: the traceback of the error holds this frame, and a cycle would keep what the walk has read
+            del chunks, step, running, pending
             raise TimeoutError
-        if running is not None:
-            running.discard(step)
         chunk: bytes | object = step.result()
         if chunk is _DONE:
             return
@@ -309,40 +311,42 @@ class _EndsItsWork(StreamingResponse):
 
         try:
             seconds = self._stall_timeout
-            await super().__call__(scope, hear, _held_to(send, seconds) if seconds else send)
-        except _Stalled as stalled:
+            await super().__call__(scope, hear, held_to(send, seconds) if seconds else send)
+        except Stalled as stalled:
             # its tracebacks hold the frames of the response, and through them the chunk in hand and what the walk
             # has read: a cycle that only a full collection frees, though the rows are given back now
-            _drop_tracebacks(stalled)
-            self._cut(scope)
+            drop_tracebacks(stalled)
+            cut_stalled(scope, self._cancellation, self._stall_timeout, "stream")
         finally:
             if cancellation is not None:
                 cancellation.set("response-ended")
             if working := {step for step in self._running if not step.done()}:
                 scope.setdefault("state", {})[RUNNING_WORK] = working
-
-    def _cut(self, scope: Scope) -> None:
-        """Drop the connection of a client that takes nothing, so that the server does not wait to send what it has."""
-        if self._cancellation is not None:
-            self._cancellation.set("client-stalled")
-        abort = scope.get("state", {}).get(ABORT_CONNECTION)
-        outcome = "the connection is cut" if abort else "the response is given up unfinished"
-        log.warning(
-            f"Request {current_request_id()}: the client took nothing of the stream for {self._stall_timeout:g} "
-            f"seconds, {outcome}."
-        )
-        if abort is None:
-            # a server, or a layer around the app, that gives no handle on the connection: the response ends
-            # unfinished and the request gives its place and rows back, but the server may keep the socket and what
-            # it has buffered until the client goes. Nothing is raised to it: a new traceback would hold the chunks
-            return
-        # over plain HTTP the server notes the connection as lost before the task of the request is done
-        # (`ui.middleware`) and says nothing. Behind its own TLS, or with a request pipelined on the connection, it
-        # may still log that the response was not completed
-        abort()
+                # the traceback of a stream that raised holds this frame, and the set with the steps in it
+                del working
 
 
-def _drop_tracebacks(error: BaseException) -> None:
+def cut_stalled(scope: Scope, cancellation: Cancellation | None, seconds: float | None, what: str) -> None:
+    """Drop the connection of a client that takes nothing, so that the server does not wait to send what it has."""
+    if cancellation is not None:
+        cancellation.set("client-stalled")
+    abort = scope.get("state", {}).get(ABORT_CONNECTION)
+    outcome = "the connection is cut" if abort else "the response is given up unfinished"
+    log.warning(
+        f"Request {current_request_id()}: the client took nothing of the {what} for {seconds:g} seconds, {outcome}."
+    )
+    if abort is None:
+        # a server, or a layer around the app, that gives no handle on the connection: the response ends
+        # unfinished and the request gives its place and rows back, but the server may keep the socket and what
+        # it has buffered until the client goes. Nothing is raised to it: a new traceback would hold the chunks
+        return
+    # over plain HTTP the server notes the connection as lost before the task of the request is done
+    # (`ui.middleware`) and says nothing. Behind its own TLS, or with a request pipelined on the connection, it
+    # may still log that the response was not completed or, for a response not yet started, a failed attempt at a 500
+    abort()
+
+
+def drop_tracebacks(error: BaseException) -> None:
     """Take the traceback from an exception and from every one it was raised from or during."""
     pending: list[BaseException | None] = [error]
     seen: set[int] = set()
@@ -355,12 +359,12 @@ def _drop_tracebacks(error: BaseException) -> None:
         current_.__traceback__ = current_.__context__ = current_.__cause__ = None
 
 
-class _Stalled(Exception):  # noqa: N818
-    """The client took nothing of a stream for its stall timeout."""
+class Stalled(Exception):  # noqa: N818
+    """The client took nothing of an answer for its stall timeout."""
 
 
-def _held_to(send: Send, seconds: float) -> Send:
-    """Wrap `send` so that the body goes in pieces, each of which the client has `seconds` to make room for.
+def held_to(send: Send, seconds: float | None) -> Send:
+    """Wrap `send` so that the body goes in pieces, each of which the client has `seconds` (None: ever) to take.
 
     A `send` of the server returns at once while its buffer has room and waits for the client where it has none, so
     the wait of a piece is the time the client took nothing: each piece that is taken starts the clock again.
@@ -368,21 +372,26 @@ def _held_to(send: Send, seconds: float) -> Send:
 
     async def held(message: Message) -> None:
         if message["type"] != "http.response.body":
-            await _within(send, message, seconds)
+            await within(send, message, seconds)
             return
         body = message.get("body", b"")
         more_body = message.get("more_body", False)
         for start in range(0, len(body) or 1, PIECE_BYTES):
             piece = body[start : start + PIECE_BYTES]
             last = start + PIECE_BYTES >= len(body)
-            await _within(send, {**message, "body": piece, "more_body": more_body or not last}, seconds)
+            await within(send, {**message, "body": piece, "more_body": more_body or not last}, seconds)
 
     return held
 
 
-async def _within(send: Send, message: Message, seconds: float) -> None:
+async def within(send: Send, message: Message, seconds: float | None) -> None:
+    """Send one message, and raise `Stalled` where the client has not made room for it in `seconds` (None: ever)."""
+    if seconds is None:
+        # no time of ours: a `TimeoutError` of the server's `send` is its own, and is left to be one
+        await send(message)
+        return
     try:
         async with asyncio.timeout(seconds):
             await send(message)
     except TimeoutError:
-        raise _Stalled from None
+        raise Stalled from None

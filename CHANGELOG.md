@@ -16,8 +16,18 @@ Types of changes:
 
 ## [Unreleased]
 
+### Security
+
+- REST API: an answer sent as one body of more than 256 KiB (`json`, `geojson`, `compact` and so on)
+  is handed to the connection as the client takes it, so it keeps its request's place and rows until
+  then, and a client that takes nothing for `WD_RESTAPI_STALL_TIMEOUT` is cut off. Before, the server
+  buffered it whole and gave both back at once (GH-5018)
+
 ### Fixed
 
+- REST API: a `csv` stream that ran into the request timeout while its station had rows kept what its
+  walk over the stations had read in memory until Python's next full garbage collection; the walk is
+  now freed as soon as that station is read (GH-5046)
 - `dwd/observation`: a station read from several periods now has the earliest start and latest end
   that their station lists give, not those of the newest period alone. A window before the `recent`
   start no longer drops a station that has `historical` data in it. With all periods read,
@@ -34,6 +44,14 @@ Types of changes:
 - Docs: the plausibility and run-your-own pages said that `dwd/observation` parses a station's whole
   files. Since 0.208.0 it keeps of them the calendar years that a window needs; the files are still
   downloaded whole and counted whole against the server's row budget (GH-5021)
+- A cache that cannot keep a file (a full disk, a directory that cannot be made) no longer has
+  values of several stations download the files of each twice: fetching ahead stops at the first
+  file not kept (10 one-file DWD stations: 19 requests before, now 14 with the default of 4) (GH-4972)
+- `File.from_cache` is False, and the log says `Downloaded file`, where a copy was found and was
+  gone or expired by the time it was read, so it was fetched; `dwd/kostra` and `dwd/storm_cells` no
+  longer ask once more for such a file that does not parse (GH-4971)
+- A process forked while another thread was using the cache no longer hangs at its own first use of
+  it, and `GET /ready` in it probes the disk again (GH-4975)
 
 ## [0.208.0] - 2026-12-23
 

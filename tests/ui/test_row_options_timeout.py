@@ -26,10 +26,12 @@ import pytest
 
 from tests.ui.test_operations import _HANG, _async_client, _no_ambient_settings, _until  # noqa: F401
 from tests.ui.test_row_budget import _middleware
+from tests.ui.test_work_stops_at_timeout import time_out_when
 from wetterdienst.model.row_selection import RowSelection
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
+from wetterdienst.ui import middleware
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -149,6 +151,12 @@ class Walk:
         """Have the collection of `station` wait until `release`."""
         self._holds[station] = threading.Event()
 
+    def time_out_at(self, monkeypatch: pytest.MonkeyPatch, station: str) -> None:
+        """Hold `station` and have the timeout of the request be over once its collection has begun."""
+        self.hold(station)
+        monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "60")
+        time_out_when(monkeypatch, middleware, lambda: station in self.snapshot())
+
     def release(self) -> None:
         """Let every held station go."""
         for event in self._holds.values():
@@ -219,8 +227,7 @@ async def _time_out(
     three are taken before the follow-up request, whose own station is no read of the request under test.
     """
     monkeypatch.setenv("WD_RESTAPI_MAX_CONCURRENT", "1")
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
-    walk.hold(hold)
+    walk.time_out_at(monkeypatch, hold)
     async with _async_client() as client:
         timed_out = await client.get("/api/v1/values", params=_params(STATIONS[:8], **choice))
         assert timed_out.status_code == 504, timed_out.text
@@ -252,8 +259,7 @@ def test_the_choice_of_the_whole_is_not_made_after_the_last_station_when_the_ans
     walk: Walk, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One long station times out in it: the rows chosen are not ordered and cut for nobody (`finish` is not called)."""
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
-    walk.hold("00000")
+    walk.time_out_at(monkeypatch, "00000")
 
     async def run() -> int:
         async with _async_client() as client:
@@ -273,10 +279,9 @@ def test_the_choice_again_of_a_walk_that_timed_out_is_not_made_for_the_stations_
 ) -> None:
     """Spanning groups are chosen again at each station: at most the station in hand makes one after the timeout."""
     monkeypatch.setenv("WD_RESTAPI_MAX_CONCURRENT", "1")
-    # long enough for three stations to be read and chosen over on a machine that runs the whole suite on every core:
-    # at 0.3 s two were, and the test failed there (GH-4440); the walk is held at the fourth station
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "4")
-    walk.hold("00003")
+    # the walk is held at the fourth station, and the timeout is over once it is there: the three before it have been
+    # chosen over then, however long they took (GH-4440)
+    walk.time_out_at(monkeypatch, "00003")
     choice = {"sort": "-value", "first": "2", "by": "year"}
 
     async def run() -> int:

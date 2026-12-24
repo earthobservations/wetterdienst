@@ -81,7 +81,7 @@ rows, were 16 GB of rows asked for at once, and a dozen of them took about 3.4 G
 | `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 500,000 | the rows the answers being built hold together; the others wait their turn, see [Rows in flight](../usage/restapi.md#rows-in-flight) | about 0.5 GB at the peak for the answers; with the station files of DWD observation up to 1.2 GB over idle was measured, for one request of the 1 minute data |
 | `WD_RESTAPI_MAX_CONCURRENT` | 20 | the requests worked on at once (and up to 12 more wait for rows), so the threads | the files of providers the budget does not count by what they read (everything but `values` and `statistics` of DWD observation): about 35 MB each for a station of 446,824 rows |
 | `WD_RESTAPI_TIMEOUT` | 60 | the seconds a request may take, and, a half of it, the wait for the budget | |
-| `WD_RESTAPI_STALL_TIMEOUT` | 600 | how long a stream holds its place and rows for a client that takes nothing of it, see [A client that stops reading](../usage/restapi.md#a-client-that-stops-reading); the app's proxy lets its own clients go after 300 | |
+| `WD_RESTAPI_STALL_TIMEOUT` | 600 | how long a stream, or an answer of more than 256 KiB, holds its place and rows for a client that takes nothing of it, see [A client that stops reading](../usage/restapi.md#a-client-that-stops-reading); the app's proxy lets its own clients go after 300 | |
 
 **What the defaults need: a backend of about 2.5 GB.** The budget serves an answer larger than itself alone and the
 others in turn, so large answers do not add up, but the process keeps part of what each of them gave back. Measured

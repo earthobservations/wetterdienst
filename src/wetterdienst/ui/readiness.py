@@ -152,6 +152,17 @@ _probed: tuple[Path, float, bool] | None = None
 _probing = False
 
 
+def _after_fork_in_child() -> None:
+    """Give a forked process a lock that no thread of the parent holds, and no probe under way (GH-4975)."""
+    global _probe_lock, _probing  # noqa: PLW0603
+    _probe_lock = threading.Lock()
+    _probing = False
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
+
+
 def _probe_directory(directory: Path) -> Path | None:
     """Give the nearest directory at or above the cache directory that exists and can be written to, or none."""
     for candidate in (directory, *directory.parents):
