@@ -121,9 +121,14 @@ def _serve_periods(
     """Serve a description and a file index for each period of `daily/climate_summary`, as the reader asks."""
 
     def meta_index(_dataset: object, period: Period, _settings: object, **_: object) -> pl.LazyFrame:
-        return pl.LazyFrame(
+        # every list has the dates, whatever they say
+        frame = pl.LazyFrame(
             {"station_id": described[period], "resolution": "daily", "dataset": "climate_summary"},
             schema={"station_id": pl.String, "resolution": pl.String, "dataset": pl.String},
+        )
+        return frame.with_columns(
+            pl.lit(None, pl.Datetime("us", "UTC")).alias("start_timestamp"),
+            pl.lit(None, pl.Datetime("us", "UTC")).alias("end_timestamp"),
         )
 
     def file_index(_dataset: object, period: Period, _settings: object) -> pl.LazyFrame:

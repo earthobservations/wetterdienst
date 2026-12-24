@@ -20,6 +20,7 @@ from freezegun import freeze_time
 from tests.provider.value_stubs import stations_result
 from wetterdienst import Settings
 from wetterdienst.metadata.period import Period
+from wetterdienst.model import station_window
 from wetterdienst.provider.dwd.observation import DwdObservationMetadata, DwdObservationRequest
 from wetterdienst.provider.dwd.observation import api as observation_api
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
@@ -157,8 +158,17 @@ def _serve_stations(
                 "station_id": served[(dataset.name, period)],
                 "resolution": dataset.resolution.name,
                 "dataset": dataset.name,
+                # every list has the dates, whatever they say
+                "start_timestamp": None,
+                "end_timestamp": None,
             },
-            schema={"station_id": pl.String, "resolution": pl.String, "dataset": pl.String},
+            schema={
+                "station_id": pl.String,
+                "resolution": pl.String,
+                "dataset": pl.String,
+                "start_timestamp": pl.Datetime("us", "UTC"),
+                "end_timestamp": pl.Datetime("us", "UTC"),
+            },
         )
 
     def file_index(dataset: DatasetModel, period: Period, _settings: object) -> pl.LazyFrame:
@@ -234,3 +244,18 @@ def test_the_response_metadata_names_the_periods_read(monkeypatch: pytest.Monkey
     stations = _request([TEN_MINUTES, DAILY], start, end).all()
     block = result_metadata(stations, provider="dwd", network="observation", heavy=False)
     assert block.request.periods == ["recent", "now"]
+
+
+@freeze_time(CLOCK)
+def test_an_empty_list_is_told_with_the_periods_read() -> None:
+    """The daily dataset reads `recent`, which `periods` does not hold, so the warning names both (GH-4990)."""
+    request = _request(
+        [TEN_MINUTES, DAILY],
+        dt.datetime(2026, 6, 15, 0, 10, tzinfo=BERLIN),
+        dt.datetime(2026, 6, 15, 0, 30, tzinfo=BERLIN),
+    )
+    assert request.periods == {Period.NOW}
+
+    assert station_window._lists_no_station(request) == (  # noqa: SLF001
+        "dwd/observation lists no station for the requested parameters in the periods recent, now"
+    )
