@@ -396,13 +396,16 @@ const parameterSelectionRef = ref<InstanceType<typeof ParameterSelection> | null
 
 // A link's radius for a parameter that is not selected once the selection has been checked against the network is none of its settings: sent, one for a name the
 // backend does not know would fail the request (GH-4842)
-if (settingsFromLink.useStationDistancePerParameter) {
+// until then the address keeps them as the link named them. `post`: the selection has reached the page by then, which a `pre` watcher of the page's runs before
+let radiiUnchecked = !!settingsFromLink.useStationDistancePerParameter
+if (radiiUnchecked) {
   const stop = watch(() => parameterSelectionRef.value?.settled, (settled) => {
     if (!settled)
       return
+    radiiUnchecked = false
     dataSettings.value.useStationDistancePerParameter = selectedRadii(dataSettings.value.useStationDistancePerParameter, parameterSelectionState.value.selection.parameters)
     void nextTick(() => stop())
-  })
+  }, { flush: 'post' })
 }
 
 // Track parameter distance entries with stable IDs
@@ -508,7 +511,7 @@ watch(
         query: {
           ...toQuery(parameterSelectionState.value, stationSelectionState.value, initialInterpolationStationId.value, initialStationIds.value),
           ...dataSettingsToQuery(dataSettings.value),
-          ...settingsAddress(dataSettings.value, startingSettings.value, parameterSelectionState.value.selection.parameters, isPinned),
+          ...settingsAddress(dataSettings.value, startingSettings.value, radiiUnchecked ? Object.keys(dataSettings.value.useStationDistancePerParameter) : parameterSelectionState.value.selection.parameters, isPinned),
           // a range cleared stays so in a link: with none, the page would start one (GH-3457)
           ...(rangeCleared.value && !stationSelectionState.value.dateRange.startDate && !stationSelectionState.value.dateRange.endDate ? { range: 'all' } : {}),
           // the default run is left out: unlike the data settings, it is no server setting, so a link

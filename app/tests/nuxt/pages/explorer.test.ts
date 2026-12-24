@@ -991,6 +991,26 @@ describe('explorer Page settings from the server (GH-2359)', () => {
     await vi.waitFor(() => expect(useRouter().currentRoute.value.query.stationDistancePerParameter).toBe('temperature_air_max_2m:10'))
   })
 
+  it('keeps a link\'s radius where the reader completes the selection by hand', async () => {
+    endpoints.push(registerEndpoint('/api/coverage', () => dailyClimateSummaryCoverage()))
+    endpoints.push(registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} } })))
+    const wrapper = await mountSuspended(ExplorerPage, { route: '/explorer?provider=dwd&network=observation&mode=interpolation&stationDistancePerParameter=temperature_air_max_2m:10' })
+    mounted.push(wrapper)
+    const vm = wrapper.vm as any
+    const selection = wrapper.findComponent(ParameterSelection).vm as any
+    await vi.waitFor(() => expect(selection.isInitializing).toBe(false), { timeout: 5000 })
+    // nothing is selected yet, and the address holds what the link named
+    vm.dataSettings.dropNulls = false
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query).toMatchObject({ dropNulls: 'false', stationDistancePerParameter: 'temperature_air_max_2m:10' }))
+
+    selection.resolution = 'daily'
+    await wrapper.vm.$nextTick()
+    selection.dataset = 'climate_summary'
+    await vi.waitFor(() => expect(vm.parameterSelectionState.selection.parameters).toContain('temperature_air_max_2m'))
+    await wrapper.vm.$nextTick()
+    expect(vm.dataSettings.useStationDistancePerParameter).toEqual({ temperature_air_max_2m: 10 })
+  })
+
   it('keeps a setting the user changed and changed back while the answer was on its way', async () => {
     let release!: () => void
     const held = new Promise<void>((resolve) => {
