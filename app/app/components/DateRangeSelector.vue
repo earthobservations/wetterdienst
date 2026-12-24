@@ -11,6 +11,8 @@ const props = defineProps<{
   parameterCount?: number
   /** the range the page chose for the selection and the user has not touched, which the note says */
   defaultWindow?: FittingWindow | null
+  /** whether a required date that is missing is said: after a press on Show, not before the reader has had a turn (GH-4868) */
+  showRequired?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -107,6 +109,10 @@ const validationError = computed(() => {
   return null
 })
 
+const missing = computed(() => requiresDateRange.value && (!modelValue.value.startDate || !modelValue.value.endDate))
+// a missing date is not said before it was asked for; an end before the start or too long a range is the reader's own input, and said at once
+const shownError = computed(() => missing.value && !props.showRequired ? null : validationError.value)
+
 const isValid = computed(() => {
   if (!requiresDateRange.value && !modelValue.value.startDate && !modelValue.value.endDate) {
     return true
@@ -176,7 +182,7 @@ defineExpose({ isValid, validationError })
     </div>
 
     <div ref="fieldsBox" role="group" tabindex="-1" :aria-labelledby="labelId" class="flex flex-wrap gap-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-focus-ring)">
-      <UFormField :label="t('dateRange.startDate')" class="flex-1" :error="!modelValue.startDate && requiresDateRange ? t('dateRange.required') : undefined">
+      <UFormField :label="t('dateRange.startDate')" class="flex-1" :error="showRequired && !modelValue.startDate && requiresDateRange ? t('dateRange.required') : undefined">
         <UInput
           :model-value="modelValue.startDate"
           type="date"
@@ -185,7 +191,7 @@ defineExpose({ isValid, validationError })
           @update:model-value="setDate('startDate', $event)"
         />
       </UFormField>
-      <UFormField :label="t('dateRange.endDate')" class="flex-1" :error="!modelValue.endDate && requiresDateRange ? t('dateRange.required') : undefined">
+      <UFormField :label="t('dateRange.endDate')" class="flex-1" :error="showRequired && !modelValue.endDate && requiresDateRange ? t('dateRange.required') : undefined">
         <UInput
           :model-value="modelValue.endDate"
           type="date"
@@ -225,10 +231,10 @@ defineExpose({ isValid, validationError })
     </div>
 
     <UAlert
-      v-if="validationError"
+      v-if="shownError"
       color="error"
       variant="subtle"
-      :title="validationError"
+      :title="shownError"
       icon="i-ph-warning-circle"
     />
   </div>

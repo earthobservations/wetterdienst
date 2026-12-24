@@ -1594,14 +1594,14 @@ describe('explorer Page point given by a station in a link (GH-2392)', () => {
     })
     await vi.waitFor(() => expect(stationsAsked).toBe(1))
 
-    // the parameter selection takes back a resolution the provider does not have, which is a change too
+    // the parameter selection takes back a resolution the provider does not have, which is a change too, and chooses the only one it has (GH-4868)
     vm.parameterSelectionState.selection.resolution = 'hourly'
     // the link is written twice, once with the resolution as it was set, and once more when the
     // parameter selection has read the provider's coverage and taken it back: wait for the second,
     // on both fields, as the first already names the point as unset
     await vi.waitFor(() => {
       expect(query().interpolationSource).toBe('manual')
-      expect(query().resolution).toBeUndefined()
+      expect(query().resolution).toBe('daily')
     })
     vm.stationSelectionState.interpolation = { source: 'station' }
     await vi.waitFor(() => expect(query().interpolationSource).toBe('station'))
@@ -1837,5 +1837,60 @@ describe('explorer Page URL state of the mode and the link\'s stations (GH-4773,
       expect(chosen(vm)).toEqual(['00002'])
       expect(query().stations).toBe('00002')
     })
+  })
+})
+
+describe('explorer Page before any input (GH-4868)', () => {
+  afterEach(() => {
+    mounted.splice(0).forEach(wrapper => wrapper.unmount())
+    endpoints.splice(0).forEach(remove => remove())
+  })
+
+  // a network that requires dates, with one network, one resolution and one dataset, and a station without a record of when it began: `wsv`
+  function register() {
+    endpoints.push(registerEndpoint('/api/coverage', () => dailyClimateSummaryCoverage()))
+    endpoints.push(registerEndpoint('/api/providers', () => networksAnswer({ wsv: { pegel: { date_required: true } } })))
+    endpoints.push(registerEndpoint('/api/stations', () => ({ stations: [{ station_id: '1', name: 'Celle' }] })))
+    endpoints.push(registerEndpoint('/api/values', () => ({ values: [VALUE_ROW] })))
+  }
+
+  const dates = (wrapper: any) => wrapper.findAll('input[type="date"]').map((field: any) => field.element.value)
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
+
+  it('chooses the options that are the only ones, starts with the last days and hands Show\'s result the focus', async () => {
+    register()
+    const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: '/explorer?provider=wsv' })
+    mounted.push(wrapper)
+    const vm = wrapper.findComponent(ExplorerPage).vm as any
+    await vi.waitFor(() => expect(vm.parameterSelectionState.selection).toMatchObject({ network: 'pegel', resolution: 'daily', dataset: 'climate_summary' }), { timeout: 5000 })
+
+    vm.stationSelectionState.selection.stations = [{ station_id: '1', name: 'Celle' }]
+    await vi.waitFor(() => expect(dates(wrapper)).toEqual([day(30), day(0)]))
+    expect(wrapper.text()).not.toContain('Start date is required')
+
+    const show = wrapper.findAll('button').find(b => b.text() === 'Show')!
+    await vi.waitFor(() => expect(show.attributes('disabled')).toBeUndefined())
+    ;(show.element as HTMLElement).focus()
+    await show.trigger('click')
+    await vi.waitFor(() => expect((document.activeElement as HTMLElement).getAttribute('data-tour')).toBe('result'))
+  })
+
+  it('says a required date is missing only once Show is pressed, and puts the focus on it', async () => {
+    register()
+    const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: '/explorer?provider=wsv' })
+    mounted.push(wrapper)
+    const vm = wrapper.findComponent(ExplorerPage).vm as any
+    await vi.waitFor(() => expect(vm.parameterSelectionState.selection.dataset).toBe('climate_summary'), { timeout: 5000 })
+    vm.stationSelectionState.selection.stations = [{ station_id: '1', name: 'Celle' }]
+    await vi.waitFor(() => expect(dates(wrapper)[1]).toBe(day(0)))
+
+    const [, end] = wrapper.findAll('input[type="date"]')
+    await end!.setValue('')
+    expect(wrapper.text()).not.toContain('End date is required')
+    const show = wrapper.findAll('button').find(b => b.text() === 'Show')!
+    expect(show.attributes('disabled')).toBeUndefined()
+    await show.trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('End date is required'))
+    expect(document.activeElement).toBe(end!.element)
   })
 })

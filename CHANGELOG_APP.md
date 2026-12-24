@@ -16,6 +16,20 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Explorer]` The warnings of the backend are listed above the result, and an answer with no rows
+  says so (GH-4908)
+- `[Explorer]` The unit of the values in the table, on the chart's axis, as a `# Units:` line of the
+  CSV and in the JSON and GeoJSON (GH-4868)
+- `[Explorer]` "Show" brings the result into view, and a result that is of an earlier selection says
+  so (GH-4868)
+
+### Changed
+
+- `[Explorer]` A select with one option is chosen, a required date range that no station bounds
+  starts with the last days, and a missing date is said only after "Show" is pressed (GH-4868)
+
 ## [0.68.0] - 2026-12-24
 
 Paired with backend 0.208.0. It needs no route or field that 0.207.0 or 0.206.0 lacks and runs with

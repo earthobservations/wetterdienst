@@ -13,7 +13,7 @@ import StationSelection from '~/components/StationSelection.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
 import { COMPARE_NETWORK, comparePath, MAX_SIDES } from '~/utils/compare-link'
 import { placeOfQuery } from '~/utils/place-link'
-import { defaultRange, HIGH_RESOLUTION_MAX_VALUES } from '~/utils/row-window'
+import { defaultRange, HIGH_RESOLUTION_MAX_VALUES, lastDaysRange } from '~/utils/row-window'
 import { MAX_ADDITIONAL_STATIONS, MAX_STATION_DISTANCE, serverDataSettings } from '~/utils/server-settings'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { requestUnitTargets } from '~/utils/unit-targets'
@@ -197,6 +197,8 @@ const stationSelectionState = ref<StationSelectionState>({
 // A different dataset (provider, network, resolution, dataset) starts over, as it empties the stations.
 const rangeEdited = ref(Boolean(initialQuery.startDate || initialQuery.endDate))
 const rangeCleared = ref(initialQuery.range === 'all' && !rangeEdited.value)
+// whether a required date that is missing is said (GH-4868)
+const showRequired = ref(false)
 // the window the page chose and the user has not touched: what the note under the date fields says
 const defaultWindow = ref<FittingWindow | null>(null)
 const serverLimits = useServerLimits()
@@ -450,6 +452,7 @@ watch(
     defaultWindow.value = null
     // a run chosen for one product is not carried over to the next one that offers the choice
     leadTime.value = 'short'
+    showRequired.value = false
   },
 )
 
@@ -535,6 +538,23 @@ const dateRangeRequired = computed(() =>
   || parameterSelectionState.value.selection.dateRequired === true,
 )
 
+// Check if station/interpolation/summary selection is complete
+const hasLocationSelection = computed(() => {
+  if (stationSelectionState.value.mode === 'station') {
+    return stationSelectionState.value.selection.stations.length > 0
+  }
+  else {
+    // Both interpolation and summary use the same interpolation selection
+    const interp = stationSelectionState.value.interpolation
+    if (interp.source === 'manual') {
+      return interp.latitude !== undefined && interp.longitude !== undefined
+    }
+    else {
+      return interp.station !== undefined
+    }
+  }
+})
+
 // The date range the page starts for the stations (see `rangeEdited` for who it belongs to). A point
 // (interpolation, summary) has no rows to count, so it is the whole span of the stations' records, as a
 // required range always was; a station selection is the window that fits what the server sends, or the
@@ -545,6 +565,9 @@ function startDateRange() {
   if (!stations.length) {
     // a window was for stations that are no longer selected
     defaultWindow.value = null
+    // a point needs a range and has no station to say when: the last days (GH-4868)
+    if (state.mode !== 'station' && !rangeEdited.value && hasLocationSelection.value)
+      startLastDays()
     return
   }
   if (rangeEdited.value)
@@ -565,8 +588,12 @@ function startDateRange() {
   if (state.mode !== 'station' || !resolution || !parameters.length) {
     // the window a station selection started is not the range any more
     defaultWindow.value = null
-    if (dateRangeRequired.value)
-      wholeSpan()
+    if (dateRangeRequired.value) {
+      if (stations.some(s => s.start_timestamp))
+        wholeSpan()
+      else
+        startLastDays()
+    }
     return
   }
   if (rangeCleared.value && !dateRangeRequired.value) {
@@ -594,12 +621,25 @@ function startDateRange() {
     range.endDate = chosen.endDate
     defaultWindow.value = null
   }
+  else if (dateRangeRequired.value) {
+    // a range is asked for, and no station says where its record begins: `wsv` (GH-4868)
+    startLastDays()
+    defaultWindow.value = null
+  }
   else {
     // what the page started before no longer holds, and nothing is the user's
     range.startDate = undefined
     range.endDate = undefined
     defaultWindow.value = null
   }
+}
+
+function startLastDays() {
+  const { resolution, parameters, kind } = parameterSelectionState.value.selection
+  const { mode, selection, dateRange } = stationSelectionState.value
+  const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? selection.stations.length : 1, parameterCount: parameters.length, future: kind === 'forecast' })
+  dateRange.startDate = chosen.startDate
+  dateRange.endDate = chosen.endDate
 }
 
 watch(
@@ -611,6 +651,8 @@ watch(
     () => parameterSelectionState.value.selection.parameters,
     () => dataSettings.value.shape,
     serverLimits,
+    hasLocationSelection,
+    () => parameterSelectionState.value.selection.kind,
   ],
   startDateRange,
   { deep: true, immediate: true },
@@ -651,23 +693,6 @@ async function applyRange(range: { startDate: string, endDate: string }) {
   await nextTick()
   dataViewerRef.value?.fetchData()
 }
-
-// Check if station/interpolation/summary selection is complete
-const hasLocationSelection = computed(() => {
-  if (stationSelectionState.value.mode === 'station') {
-    return stationSelectionState.value.selection.stations.length > 0
-  }
-  else {
-    // Both interpolation and summary use the same interpolation selection
-    const interp = stationSelectionState.value.interpolation
-    if (interp.source === 'manual') {
-      return interp.latitude !== undefined && interp.longitude !== undefined
-    }
-    else {
-      return interp.station !== undefined
-    }
-  }
-})
 
 watch(hasLocationSelection, chosen => emit('selection', chosen), { immediate: true })
 
@@ -768,6 +793,31 @@ function fetchData() {
   dataViewerRef.value.fetchData()
 }
 
+// A required date that is missing is said once Show is pressed, not before (GH-4868): the button takes the press for that
+const missingDates = computed(() => {
+  const { startDate, endDate } = stationSelectionState.value.dateRange
+  return !!dataViewerRef.value?.canFetchData && hasLocationSelection.value && dateRangeRequired.value && (!startDate || !endDate)
+})
+
+async function onShow(event: MouseEvent) {
+  const pressed = event.currentTarget instanceof Element ? event.currentTarget : null
+  if (missingDates.value) {
+    showRequired.value = true
+    await nextTick()
+    const fields = (dateRangeSelectorRef.value?.$el as HTMLElement | undefined)?.querySelectorAll<HTMLInputElement>('input[type="date"]')
+    Array.from(fields ?? []).find(field => !field.value)?.focus()
+    return
+  }
+  const viewer = dataViewerRef.value
+  if (!canFetch.value || !viewer)
+    return
+  // the result is brought into sight once it is there
+  if (await viewer.fetchData()) {
+    await nextTick()
+    viewer.reveal(pressed)
+  }
+}
+
 function clear() {
   dataViewerRef.value?.clearData()
 }
@@ -849,7 +899,7 @@ function removeParameterDistance(id: string, paramName: string) {
   <div class="page-body">
     <ToolWorkbench>
       <template #setup>
-        <ParameterSelection ref="parameterSelectionRef" v-model="parameterSelectionState.selection" :lead-time="selectedLeadTime" data-tour="data" />
+        <ParameterSelection ref="parameterSelectionRef" v-model="parameterSelectionState.selection" :lead-time="selectedLeadTime" auto-select-single data-tour="data" />
 
         <UCard v-if="offersLeadTime" data-testid="lead-time">
           <template #header>
@@ -1258,6 +1308,7 @@ function removeParameterDistance(id: string, paramName: string) {
               :station-count="stationSelectionState.mode === 'station' ? stationSelectionState.selection.stations.length : 1"
               :parameter-count="parameterSelectionState.selection.parameters.length"
               :default-window="defaultWindow"
+              :show-required="showRequired"
               @edited="onRangeEdited"
               @cleared="onRangeCleared"
             />
@@ -1265,7 +1316,7 @@ function removeParameterDistance(id: string, paramName: string) {
             <USeparator v-if="showDateRangeSelector" />
 
             <div v-if="showDateRangeSelector" class="flex flex-col sm:flex-row gap-2">
-              <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch" class="w-full" data-tour="show" @click="fetchData" />
+              <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch && !missingDates" class="w-full" data-tour="show" @click="onShow" />
               <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" @click="clear" />
             </div>
 

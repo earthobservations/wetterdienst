@@ -433,6 +433,30 @@ function wholeSpanWindow(span: Span, resolution: Resolution, rows: number): Fitt
   return { ...label, startDate: isoDay(span.start), endDate: isoDay(span.end), rows: aboutRows(rows) }
 }
 
+/**
+ * The dates a required range starts with where no station says when its record begins (GH-4868: `wsv`, or a point): the last days up to today, as long as the
+ * resolution reads well, and no longer than the date range form takes of a high resolution. A forecast's readings lie ahead, so it starts at today.
+ */
+export function lastDaysRange(input: { resolution: Resolution | undefined, stationCount: number, parameterCount: number, future: boolean, now?: number }): { startDate: string, endDate: string } {
+  const { resolution, future } = input
+  const today = dayOf(new Date(input.now ?? Date.now()))
+  if (future)
+    return { startDate: isoDay(today), endDate: isoDay(today + 10 * DAY) }
+  const step = resolution ? STEP_MINUTES[resolution] : undefined
+  let days = 30
+  if (step !== undefined && step < 60)
+    days = 3
+  else if (resolution === 'monthly')
+    days = 365
+  else if (resolution === 'annual')
+    days = 3652
+  if (resolution && HIGH_RESOLUTIONS.includes(resolution)) {
+    const perDay = 1440 / step!
+    days = Math.min(days, Math.floor(HIGH_RESOLUTION_MAX_VALUES / (perDay * Math.max(1, input.stationCount) * Math.max(1, input.parameterCount))))
+  }
+  return { startDate: isoDay(today - days * DAY), endDate: isoDay(today) }
+}
+
 /** What the explorer starts the date range with, once a selection is made. */
 export type DefaultRange
   = | { kind: 'none' }
