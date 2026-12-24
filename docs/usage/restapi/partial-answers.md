@@ -212,8 +212,9 @@ again in a loop.
   from one that never reports the parameter.
 - `parameter-ended` already names a parameter, so it is not told again; nor is it told for `interpolate` and
   `summarize`.
-- In Python it is a log line at level `WARNING`, and `wetterdienst.util.response_warnings.recorded_warnings()` gives it
-  after `begin_response()`, as the REST API and the command line do.
+- In Python it is a log line at level `WARNING` and is in the `warnings` of the result.
+  `wetterdienst.util.response_warnings.recorded_warnings()` gives it after `begin_response()`, as the REST API and the
+  command line do.
 
 </details>
 
@@ -237,7 +238,8 @@ again in a loop.
 - A station read and not used, because enough nearer ones were found, is not counted. A cause is told only where the
   provider tells it, so an estimate without the warning is no proof that every file was read.
 - The lookup's `file-skipped` for an empty directory is told beside it, without a station.
-- In Python it is a log line at level `WARNING`; the result of `interpolate()` and `summarize()` holds no warnings.
+- In Python it is a log line at level `WARNING`; it is in the `warnings` of the result of
+  `interpolate()` and `summarize()` too.
 
 </details>
 

@@ -165,6 +165,6 @@ list to the stations whose record overlaps it.
 
 - An empty result (a window without readings, a name nothing is called) is a 200 with an empty `values` or `stations`;
   on the command line exit 0 and the sentence on stderr. A 4xx or a non-zero exit means the request failed.
-- Every timestamp in a JSON or GeoJSON body is ISO 8601 in UTC, to the microsecond, with its offset, for instance
+- Every timestamp in a JSON or GeoJSON body of `values`, `stations`, `history` and `alerts` is ISO 8601 in UTC, to the microsecond, with its offset, for instance
   `2026-09-01T00:00:00.000000+00:00`. The command line writes it alike, and so do the MCP
-  tools in JSON (their compact text shortens it).
+  tools in JSON (their compact text shortens it). The [radar](radar.md) routes write seconds and a `Z`.

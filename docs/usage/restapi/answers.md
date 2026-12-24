@@ -183,10 +183,10 @@ fetched (`retrieved_at`), and never `retrieved_at` in its place.
 | a forecast (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`) | the model run, not the file; `retrieved_at` less it is the age of the run |
 | `dwd/pollen`, `dwd/uvi` | when DWD last wrote the one file it serves |
 | `dwd/alerts` | the newest `sent` of all warnings of the snapshot |
-| `storm-cells`, `kostra`, the radar | the date of DWD's file |
+| `storm-cells`, `kostra` | the date of DWD's file |
 
-It is `null` where the source states no date, for a list of stations, and for a `ndjson` or `csv` of `values` that is
-read station by station (no `sort` or `first`).
+It is `null` where the source states no date, for the radar, for a list of stations, and for a `ndjson` or
+`csv` of `values` that is read station by station (no `sort` or `first`).
 
 <details>
 <summary>Which networks state none, caches and copies</summary>
