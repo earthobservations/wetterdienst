@@ -13,6 +13,7 @@ stubs: nothing here reaches the network.
 from __future__ import annotations
 
 import datetime as dt
+import time
 from io import BytesIO
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
@@ -330,7 +331,8 @@ def _walk_of_the_values(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, depth: 
         return []
 
     def fetch(url: str, **_: object) -> File:
-        return File(url=url, content=BytesIO(b""), status=200)
+        # kept by the cache, or the fetching ahead stops at the first (GH-4972)
+        return File(url=url, content=BytesIO(b""), status=200, cached_at=time.time())
 
     monkeypatch.setattr(DwdObservationRequest, "_all", lambda self: _stations(IDS).lazy())  # noqa: ARG005
     monkeypatch.setattr(api, "download_climate_observations_data", download)
@@ -454,7 +456,8 @@ def _walk_of_the_minutes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, listin
         return []
 
     def fetch(url: str, **_: object) -> File:
-        return File(url=url, content=BytesIO(b""), status=200)
+        # kept by the cache, or the fetching ahead stops at the first (GH-4972)
+        return File(url=url, content=BytesIO(b""), status=200, cached_at=time.time())
 
     monkeypatch.setattr(
         DwdObservationRequest,

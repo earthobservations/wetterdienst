@@ -155,10 +155,10 @@ class KMLReader:
         #
         # What it costs instead: a distinct URL per run, so the cache gains a blob an hour where it
         # reused one -- 36 MB an hour, 871 MB a day for MOSMIX-S, against 10.4 GB a day over the
-        # wire before. Nothing evicts a blob once its expiry has passed, which is GH-1955 and is
-        # true of every provider here: the observation zips, the radar files and the rest all
-        # accumulate per URL already. Reusing one blob was mosmix's anomaly, and it came from
-        # resolving to a name whose content changed under it.
+        # wire before. An expired blob stays until a sweep of its directory or a pass of the cache
+        # limit (`cache_max_bytes`) takes it, which is true of every provider here: the observation
+        # zips, the radar files and the rest all accumulate per URL. Reusing one blob was mosmix's
+        # anomaly, and it came from resolving to a name whose content changed under it.
         #
         # `dwd/dmo` reads through this class too, so its downloads move with mosmix's. Its names
         # carry the same kind of immutable run stamp (`ptp_gdmog_01001_078_1_230000.kmz`) and none

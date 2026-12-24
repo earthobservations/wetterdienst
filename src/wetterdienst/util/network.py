@@ -1265,15 +1265,28 @@ class FileDirCache(MutableMapping):
         return value or default
 
     def clear(self) -> None:
-        """Clear cache."""
-        store = self._store
-        if store is not None:
+        """Clear cache. Best effort, as `get` is: a store that cannot be cleared is left alone for a minute."""
+        if self._store is None and self._retry_open_at is not None:
+            # as in `__delitem__`: listings that are to be forgotten are not to wait out the minute
+            self._retry_open_at = 0.0
+        store = self._the_store()
+        if store is None:
+            return
+        try:
             store.clear()
+        except _CACHE_DIR_ERRORS as error:
+            self._drop_the_store(store, error)
 
     def __len__(self) -> int:
-        """Return number of items in cache."""
+        """Return number of items in cache, 0 where the store cannot be read."""
         store = self._store
-        return 0 if store is None else store.count()
+        if store is None:
+            return 0
+        try:
+            return store.count()
+        except _CACHE_DIR_ERRORS as error:
+            self._drop_the_store(store, error)
+            return 0
 
     def __contains__(self, item: object) -> bool:
         """Check if item is in cache and not expired."""
@@ -1320,9 +1333,15 @@ class FileDirCache(MutableMapping):
             raise KeyError(key)
 
     def __iter__(self) -> Iterator[str]:
-        """Iterate over keys in cache."""
+        """Iterate over keys in cache, over none where the store cannot be read."""
         store = self._store
-        return iter([] if store is None else store.keys())
+        if store is None:
+            return iter([])
+        try:
+            return iter(store.keys())
+        except _CACHE_DIR_ERRORS as error:
+            self._drop_the_store(store, error)
+            return iter([])
 
     def close(self) -> None:
         """Close the database connections of every thread. The cache opens a new one when it is used again."""
@@ -2658,6 +2677,7 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
                 _remember_last_modified(registry, path, _read_sidecar(Path(blob)))
             _note_use(Path(blob))
         else:
+            _fetched.from_server = True
             # inline rather than a helper method: this class's `__getattribute__` hands any method
             # name fsspec does not list to the wrapped filesystem, which has no such method.
             # `_mkcache` again, as fsspec does before its fetch: a sweep elsewhere may have removed
@@ -2750,6 +2770,10 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
             log.debug(f"{blob} was removed after it was found, fetching {path} again")
             return self._open(path, mode, **asked_with, evicted=True)
 
+
+#: Whether the read this thread has just made fetched the file, which `download_file` cannot tell from what it asked
+#: before the read (`from_server`)
+_fetched = threading.local()
 
 #: The urls this thread has read without the cache and `download_file` has not taken yet (`_took_bypass`)
 _bypassed = threading.local()
@@ -3922,6 +3946,7 @@ def download_file(
                         url if fetch_url is None or isinstance(filesystem, WholeFileCacheFileSystem) else fetch_url
                     )
                     _took_bypass(filesystem, url)
+                    _fetched.from_server = False
                     payload = filesystem.cat_file(read_url, **fetch_kwargs)
                     _refuse_unannounced_compression_held(filesystem, named, payload)
                 except Exception as e:  # noqa: BLE001 -- re-raised, never swallowed
@@ -3929,6 +3954,9 @@ def download_file(
                     # ``repr(caused_by)`` on the first failure -- and that repr renders the request
                     # info, header and all, before any of the handlers below are reached
                     raise _without_credentials(e, sent_credentials=sent_credentials) from None
+                # a copy that was there when asked about can be gone, or expired, by the time it is opened (a pass of
+                # the cache limit), and the read then fetched it (GH-4971)
+                served_from_cache = served_from_cache and not getattr(_fetched, "from_server", False)
                 log.info(f"Read file {shown} from cache" if served_from_cache else f"Downloaded file {shown}")
                 copy = False if _took_bypass(filesystem, url) else _held_in_view(filesystem, url)
                 return File(
@@ -4272,6 +4300,24 @@ _NOT_THE_FILES = (
     MemoryError,
     RecursionError,
 )
+
+
+def _after_fork_in_child() -> None:
+    """Give a forked process locks that no thread of the parent holds (GH-4975).
+
+    A lock that another thread held at the fork is held for good in the child, and the child would wait for it at its
+    first use of the cache.
+    """
+    global _cache_dir_fallback_lock, _legacy_cleanup_lock, _cache_dir_lock, _listing_told_lock, _unreadable_lock  # noqa: PLW0603
+    _cache_dir_fallback_lock = threading.Lock()
+    _legacy_cleanup_lock = threading.Lock()
+    _cache_dir_lock = threading.RLock()
+    _listing_told_lock = threading.Lock()
+    _unreadable_lock = threading.Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
 
 
 def _is_failure_of_the_files(error: Exception) -> bool:
