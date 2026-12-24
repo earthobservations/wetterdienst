@@ -9,6 +9,8 @@ gotoWaitsForHydration(test)
 test.use({ viewport: { width: 1280, height: 900 } })
 
 const VALUES = '/docs/usage/restapi/values'
+/** The pages of one endpoint each */
+const ENDPOINTS = [VALUES, '/docs/usage/restapi/stations', '/docs/usage/restapi/history', '/docs/usage/restapi/station-ids']
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).first()
 /** The variants of the first block of the page that are shown, by name */
 const shown = (page: Page) => page.locator('.docs-tabs-block').first().locator('.docs-tabpanel:visible').evaluateAll(panels => panels.map(panel => panel.getAttribute('data-tab')))
@@ -132,7 +134,7 @@ test('an old link to a heading the home or the Quickstart no longer has leads to
 for (const width of [390, 1280, 1440]) {
   test(`no line of the examples is cut off at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
-    for (const path of ['/docs', '/docs/usage/quickstart', VALUES]) {
+    for (const path of ['/docs', '/docs/usage/quickstart', ...ENDPOINTS]) {
       await page.goto(path)
       const block = page.locator('.docs-tabs-block').first()
       for (let at = 0; at < await block.getByRole('tab').count(); at++) {

@@ -7,9 +7,15 @@ data: for measurements, [get values](values.md).
 
 Only `dwd/observation` publishes a history. [What it is and when to look](../station_history.md).
 
+<!-- example -->
+
 ## Example
 
 Who has run the station at Zinnwald-Georgenfeld (`05779`)?
+
+<!-- tabs -->
+
+**REST**
 
 ```bash
 curl -G "https://wetterdienst.eobs.org/api/v1/history" \
@@ -20,7 +26,49 @@ curl -G "https://wetterdienst.eobs.org/api/v1/history" \
   -d "sections=name"
 ```
 
-The answer, without its `metadata`:
+**Python**
+
+The library needs no server.
+
+```python
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+
+request = DwdObservationRequest(parameters="daily/kl")
+history = next(request.filter_by_station_id("05779").history().query())
+for operator in history.history.name.operator:
+    print(operator)
+```
+
+**Command line**
+
+```bash
+wetterdienst history \
+  --provider=dwd \
+  --network=observation \
+  --parameters=daily/kl \
+  --stations=05779 \
+  --sections=name
+```
+
+See [command line](../cli.md).
+
+**MCP**
+
+The [MCP](../mcp.md) tool `history`, which answers [compact text](../compact.md#history) unless told otherwise:
+
+```json
+{
+  "provider": "dwd",
+  "network": "observation",
+  "parameters": "daily/kl",
+  "stations": "05779",
+  "sections": ["name"]
+}
+```
+
+<!-- /tabs -->
+
+The answer to the REST call, without its `metadata`:
 
 ```json
 {
@@ -58,40 +106,7 @@ The answer, without its `metadata`:
 }
 ```
 
-The same question in Python. The library needs no server:
-
-```python
-from wetterdienst.provider.dwd.observation import DwdObservationRequest
-
-request = DwdObservationRequest(parameters="daily/kl")
-history = next(request.filter_by_station_id("05779").history().query())
-for operator in history.history.name.operator:
-    print(operator)
-```
-
-On the [command line](../cli.md):
-
-```bash
-wetterdienst history \
-  --provider=dwd \
-  --network=observation \
-  --parameters=daily/kl \
-  --stations=05779 \
-  --sections=name
-```
-
-As a call of the [MCP](../mcp.md) tool `history`, which answers [compact text](../compact.md#history) unless told
-otherwise:
-
-```json
-{
-  "provider": "dwd",
-  "network": "observation",
-  "parameters": "daily/kl",
-  "stations": "05779",
-  "sections": ["name"]
-}
-```
+<!-- /example -->
 
 ## Parameters
 
