@@ -2,11 +2,12 @@
 
 See the warnings of the German Weather Service (DWD) that are in force for a place.
 
-`GET /api/v1/alerts`, and `/api/alerts` is [the same route](../restapi.md#versioning).
+`GET /api/v1/alerts`, and `/api/alerts` is [the same route](versioning.md).
 
 > [!IMPORTANT]
-> Germany only, and live: the answer changes with every new warning. DWD keeps about 48 hours, and there is no
-> archive.
+> Germany only, and live: the answer changes with every new warning. DWD keeps about 48 hours, and
+> there is no archive. For decisions about safety, use DWD's own warnings: this copy can be late or
+> incomplete.
 
 <!-- example -->
 
@@ -162,11 +163,11 @@ All are optional. The point is given as both of `latitude` and `longitude`.
 | `geometry` | a GeoJSON `MultiPolygon`, null where the warning names warn cells only |
 
 Every field is in [the alerts page of the data](../../data/provider/dwd/alerts/index.md). `metadata` names
-[source and licence](../restapi.md#response-metadata); its `data_updated_at` is the newest `sent` of all warnings.
+[source and licence](answers.md); its `data_updated_at` is the newest `sent` of all warnings.
 
 ## Errors
 
-The answer carries no cache header. An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and
+The answer carries no cache header. An error is a JSON [problem](errors.md): read `type` for the kind and
 `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
