@@ -150,14 +150,15 @@ for (const mode of ['light', 'dark'] as const) {
       for (const path of ['/docs/usage/python-api', '/docs/data/provider/dwd/phenology', '/docs/data/provider/nws/observation']) {
         await page.goto(path)
         await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${mode}\\b`))
+        // the callout and its icon fade from one colour to the other, which a reading in between is not to see
+        await page.addStyleTag({ content: '* { transition: none !important }' })
         for (const media of ['screen', 'print'] as const) {
           await page.emulateMedia({ media, colorScheme: mode })
           for (const color of ['info', 'success', 'warning', 'error'] as const) {
             await paintCalloutAs(page, color)
-            // the callout fades from one colour to the other
-            await expect.poll(async () => (await calloutContrast(page)).text, { message: `${path} ${media} ${color}` }).toBeGreaterThanOrEqual(4.5)
-            const { icon, count } = await calloutContrast(page)
+            const { text, icon, count } = await calloutContrast(page)
             expect(count, path).toBeGreaterThan(0)
+            expect(text, `${path} ${media} ${color}`).toBeGreaterThanOrEqual(4.5)
             expect(icon, `${path} ${media} ${color}`).toBeGreaterThanOrEqual(3)
           }
         }
