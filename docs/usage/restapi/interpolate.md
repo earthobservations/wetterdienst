@@ -363,14 +363,13 @@ curl -G "https://wetterdienst.eobs.org/api/v1/interpolate" \
   -d "use_nearby_station_distance=0" \
   -d "timestamp=2022-01-02"
 
-# A station as the point, blended from the stations around it instead of read from it.
+# A station as the point: its own readings, with the gaps filled from the stations around it.
 curl -G "https://wetterdienst.eobs.org/api/v1/interpolate" \
   -d "provider=dwd" \
   -d "network=observation" \
   -d "parameters=daily/kl/temperature_air_mean_2m" \
   -d "station=02480" \
-  -d "use_nearby_station_distance=0" \
-  -d "timestamp=2022-01-02" \
+  -d "timestamp=2022-01-01/2022-01-20" \
   -d "with_stations=true"
 
 # Rain over three weeks, from stations up to 30 km away.

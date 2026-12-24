@@ -392,11 +392,11 @@ What `expected` says, by case, with a window of the request:
 
 | Case | `expected` |
 | --- | --- |
-| the window begins before the data (`1880/2026`, a station that starts in 1936) | counted from the window's start: the years before the station are missing from what was asked for, and `first` says where the data begins |
+| the window begins before the data (`1880/2026`, a station that starts in 1936) | counted from the window's start: the years before the station are missing from what was asked for, and `first_timestamp` says where the data begins |
 | the window is a year that is not over (`2026`) | up to yesterday, not to 31 December: the future is not missing |
-| the station ended before the window does (`2000/2010`, a station that stops in 2005) | counted to the window's end: the years after the station's last value are missing, and `last` says when it stopped |
+| the station ended before the window does (`2000/2010`, a station that stops in 2005) | counted to the window's end: the years after the station's last value are missing, and `last_timestamp` says when it stopped |
 | a window of the future (a forecast's) | no past to miss: the span of the values |
-| no window | from `first` to `last`: only `gaps` can be missing |
+| no window | from `first_timestamp` to `last_timestamp`: only `gaps` can be missing |
 
 So a window that is wider than the data reads as incomplete on purpose: ask for the window you mean. A provider that
 requires a window (GHCN, EA) refuses a request without one; to search the whole record give one that spans it, such as

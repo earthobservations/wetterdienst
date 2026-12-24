@@ -555,7 +555,7 @@ A request that runs out of time after some stations can be answered with [part o
 
 ## More examples
 
-Ten questions on Potsdam (03987) and DWD's `daily/climate_summary`, each held to the truth worked out a second way
+Ten questions on DWD's `daily/climate_summary`, nine of them on Potsdam (03987), each held to the truth worked out a second way
 (plain Python over the rows, or DWD's own annual datasets):
 
 ```bash
