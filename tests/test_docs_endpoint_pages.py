@@ -258,10 +258,9 @@ def _check_content(route: str, name: str, value: str) -> None:
         assert parse_row_selection(**options | {name: value}, parameters=names)
 
 
-@pytest.mark.parametrize("route", PAGES)
-def test_the_errors_of_the_page_are_kinds_with_that_status(route: str) -> None:
+@pytest.mark.parametrize("page", [page for page, _ in PAGES.values()] + [_DOCS / name for name in TOPIC_PAGES])
+def test_the_errors_of_the_page_are_kinds_with_that_status(page: Path) -> None:
     """Test that each row of the error table names kinds of problem the API answers with that status."""
-    page, _ = PAGES[route]
     rows = re.findall(r"^\| ([\d, ]+) \| (.+?) \| [^|]+ \|$", page.read_text(encoding="utf8"), re.MULTILINE)
     assert rows, "the page has no error table"
     for statuses, kinds in rows:
@@ -318,6 +317,17 @@ def test_the_limits_of_the_page_are_the_defaults(route: str) -> None:
     }[route]
     # a sentence reworded so that its number is no longer read would leave the number held by nothing
     assert {setting for setting, numbers in stated.items() if numbers} == expected
+
+
+@pytest.mark.parametrize("name", TOPIC_PAGES)
+def test_the_limits_of_a_topic_page_are_the_defaults(name: str) -> None:
+    """Test the limits a page about a topic states for the hosted server, as those of the endpoint pages."""
+    settings = Settings()
+    stated = _stated_limits(" ".join((_DOCS / name).read_text(encoding="utf8").split()))
+    assert any(stated.values()), "no limit is read"
+    for setting, numbers in stated.items():
+        for number in numbers:
+            assert float(number.replace(",", "")) == getattr(settings, setting), f"{setting}: the page says {number}"
 
 
 def _sentences(page: Path) -> dict[str, str]:

@@ -235,7 +235,7 @@ before the options choose the rows.
   columns of `sort` are equal; add `timestamp` to `sort` to have one.
 
 <details>
-<summary>`max_rows`, the order of the answer, units, the wide shape and formats</summary>
+<summary><code>max_rows</code>, the order of the answer, units, the wide shape and formats</summary>
 
 - **`max_rows`** is the last step, after `filter`, `sort` and `first`: the answer is cut to its first rows, in the order
   it has, over all stations and parameters together. No ties are kept, there is no offset and no page. It cuts what is
@@ -348,7 +348,7 @@ for the first row of each series where there is a `sort` alone; only where `sort
 name. The flags that count, with the provider's words, are on [A flagged extreme](../../data/quality-flags.md#a-flagged-extreme).
 
 <details>
-<summary>The `search` block, member by member</summary>
+<summary>The <code>search</code> block, member by member</summary>
 
 This is Hamburg-Kirchwerder (`stations=01979`, `timestamp=1951/2006`, `sort=value`, `first=1`, read on 2026-11-24): the
 lowest value is -26.0 on 1956-02-16, found among 16,285 daily values, and 4,169 days of the 20,454 the window covers are
@@ -386,7 +386,7 @@ missing, which the answer says:
 </details>
 
 <details>
-<summary>What `expected` says</summary>
+<summary>What <code>expected</code> says</summary>
 
 What `expected` says, by case, with a window of the request:
 
@@ -526,7 +526,7 @@ An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |
-| 400 | `request-refused` | a condition or order on `value` over parameters of two units, or `value` with `shape=wide` or beside a parameter's name |
+| 400 | `request-refused` | a condition on `value` over parameters of two units, or `value` (in `filter` or `sort`) with `shape=wide` or beside a parameter's name |
 | 400 | `limit-exceeded` | more rows are chosen, or read, than the server holds |
 | 422 | `invalid-parameters` | an option whose text is not read, a name that is no parameter of the request, `first` without `sort`, `by` without `first` |
 

@@ -18,6 +18,9 @@ Types of changes:
 
 ### Added
 
+- `[Docs]` pages of their own for `/api/v1/interpolate`, `summarize` and `statistics`, and "Choose
+  the rows"; the old sections of the REST API page are short summaries that link to them. A search
+  for "interpolate" or "statistics" now leads to these pages (GH-5030)
 - `[Docs]` Python, command line, REST and MCP of one example are tabs (the pages of one endpoint,
   the Quickstart and the start page). The chosen one holds on every page and is kept in the browser
   (localStorage `wd-docs-tab`, named on the privacy page). Without scripts and in print all are

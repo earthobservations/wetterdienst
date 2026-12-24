@@ -18,6 +18,8 @@ Types of changes:
 
 ### Fixed
 
+- `[Docs]` the examples of `statistics` for Potsdam's frost and summer days from 1893 to 2024 named
+  133 years; the answer has 132 (GH-5030)
 - `dwd/observation`: a station read from several periods now has the earliest start and latest end
   that their station lists give, not those of the newest period alone. A window before the `recent`
   start no longer drops a station that has `historical` data in it. With all periods read,
