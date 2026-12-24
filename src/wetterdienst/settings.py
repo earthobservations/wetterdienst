@@ -27,6 +27,7 @@ from pydantic import (
     Field,
     PrivateAttr,
     SecretStr,
+    TypeAdapter,
     ValidationError,
     field_validator,
     model_validator,
@@ -159,6 +160,13 @@ _OPEN_DATA_KEY_GIVEN: ContextVar[bool] = ContextVar("_open_data_key_given", defa
 #: gave (`Settings.settings_customise_sources`, read by `model_post_init`, cleared when a construction ends); None where
 #: nothing is being built
 _ARGUMENTS_GIVEN: ContextVar[frozenset[str] | None] = ContextVar("_arguments_given", default=None)
+
+
+#: the limits registered per cache directory, each with what its field takes
+_REGISTERED_LIMITS = (
+    ("max_download_bytes", TypeAdapter(Annotated[int, Field(gt=0)])),
+    ("cache_max_bytes", TypeAdapter(Annotated[int, Field(ge=0)])),
+)
 
 
 def _warn_about_the_open_data_key() -> None:
@@ -790,13 +798,15 @@ class Settings(BaseSettings):
         """
         from_argument: dict[str, int] = {}
         from_environment: dict[str, int] = {}
-        for name, least in (("max_download_bytes", 1), ("cache_max_bytes", 0)):
+        for name, size in _REGISTERED_LIMITS:
             if name in self.model_fields_set:
                 # `model_copy(update=...)` validates nothing, so the value may be as it was written there (GH-4994):
-                # `"1GiB"` is read as the field reads it, and what the field would refuse is not registered
-                value = parse_bytes(getattr(self, name))
-                if isinstance(value, int) and value >= least:
-                    (from_argument if name in self._arguments else from_environment)[name] = value
+                # it is read as the field reads it, and what the field would refuse is not registered
+                try:
+                    value = size.validate_python(parse_bytes(getattr(self, name)))
+                except ValidationError:
+                    continue
+                (from_argument if name in self._arguments else from_environment)[name] = value
         register(self.cache_dir, **from_environment, argument=False)
         register(self.cache_dir, **from_argument, argument=True)
         return self

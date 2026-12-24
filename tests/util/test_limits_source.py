@@ -236,6 +236,16 @@ def test_a_size_written_with_its_unit_in_model_copy_is_registered_as_the_bytes_i
     assert _held_to(image_environment) == (GIB, 2 * GIB)
 
 
+@pytest.mark.parametrize("size", [1e9, "1_000_000_000", "+1000000000"])
+def test_a_size_the_field_takes_is_registered_whatever_it_is_written_as(image_environment: Path, size: object) -> None:
+    """A float or a string of digits is a size to the field, and so to what is registered."""
+    copied = Settings().model_copy(update={"cache_max_bytes": size, "max_download_bytes": size})
+
+    copied.fetch_ahead = 1
+
+    assert _held_to(image_environment) == (10**9, 10**9)
+
+
 @pytest.mark.parametrize(
     "update",
     [{"cache_max_bytes": -5, "max_download_bytes": 0}, {"cache_max_bytes": "much", "max_download_bytes": None}],
