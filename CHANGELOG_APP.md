@@ -21,6 +21,27 @@ Types of changes:
 - `[Docs]` pages of their own for `/api/v1/interpolate`, `summarize` and `statistics`, and "Choose
   the rows"; the old sections of the REST API page are short summaries that link to them. A search
   for "interpolate" or "statistics" now leads to these pages (GH-5030)
+### Fixed
+
+- `[Query]` A read of the catalogue that never answers (the providers, a network's datasets or
+  station list) is given up after 90 seconds, and the next Run or Retry asks again, where it held
+  the page until a reload. The other pages give up the list of providers, which they share, the same
+  way (GH-5050)
+- The place search lists large places first: German cities of the typed name (`Freiburg`, `Halle`),
+  above the villages and places abroad that it listed before them. Where none has the name and the
+  first find is no city, country or state, nor an island, water or mountain of that name, a city or
+  town of that name leads; behind a namesake abroad, a German city found under another one does
+  (`Köln` for `Cologne`) (GH-4867)
+- `[Stripes, Compare]` "Use my location" no longer picks a station that stopped reporting or one
+  farther than 50 km: it says so and names the nearest. On Stripes a saved place passes over stopped
+  stations too (GH-4848)
+- `[Compare]` The station search heads the stations "DWD stations", not "Forecast stations"
+  (GH-4850)
+- A place search that gets no answer gives up after 8 seconds instead of keeping greyed places
+  listed and Enter blocked. Where places cannot be searched, the search and the place fields now have
+  a "Retry" (and ask again when the connection returns) (GH-4829)
+- In the search, results that arrive no longer move the highlight off "Search all networks" once it
+  was chosen, so that a second Enter searches again (GH-4836)
 
 ## [0.69.0] - 2026-12-24
 

@@ -1222,6 +1222,7 @@
     "timeout": "Trovare la tua posizione ha richiesto troppo tempo. Premi di nuovo il pulsante o usa la ricerca.",
     "nearest": "Stazione più vicina: {name}, a {distance} dalla tua posizione.",
     "noneNear": "Nessuna stazione trovata vicino alla tua posizione.",
+    "tooFar": "Nessuna stazione si trova entro {reach} km dalla tua posizione. La più vicina, {station}, è a {distance} e perciò non viene scelta.",
     "lookupFailed": "Non è stato possibile cercare la stazione più vicina. Riprova o usa la ricerca.",
     "here": "La domanda riguarda {name}, la stazione a {distance} dalla tua posizione.",
     "noteKostra": "Arrotondata a circa 1 km e usata per cercare la tabella di pioggia della sua cella e centrare la mappa su di essa. Non viene scritta nell'indirizzo della pagina e resta in questo browser solo se selezioni la casella."

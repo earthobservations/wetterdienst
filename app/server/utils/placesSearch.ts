@@ -43,8 +43,11 @@ export const PLACES_TIMEOUT_MS = 4000
 /** How long Photon is left alone after a refusal (429 or 403), and after any other failure */
 export const PLACES_REFUSED_COOLDOWN_MS = 60_000
 export const PLACES_FAILED_COOLDOWN_MS = 10_000
-/** How many hits are asked for: the search shows `MAX_PLACES` places, and streets and shops among the hits are left out */
-export const PLACES_PHOTON_LIMIT = 12
+/**
+ * How many hits are asked for: the search shows `MAX_PLACES` places, streets and shops among the hits are left out, and a large city may be far down
+ * (Freiburg im Breisgau is the tenth hit for `Freiburg` in German, Köln the twenty-fourth for `Cologne`), where it has to be for `placesOfPhoton` to move it up
+ */
+export const PLACES_PHOTON_LIMIT = 30
 /** The longest answer that is read, in bytes */
 export const PLACES_MAX_BODY_BYTES = 1_000_000
 /** The longest a `Retry-After` of Photon's is followed */
@@ -267,7 +270,7 @@ export function createPlacesSearch(options: PlacesSearchOptions = {}) {
       pause(PLACES_FAILED_COOLDOWN_MS)
       throw new PlacesError(502, 'urn:wetterdienst:problem:places-unexpected-answer', 'Bad Gateway', 'The place search did not answer with places.')
     }
-    const places = placesOfPhoton(body, MAX_PLACES)
+    const places = placesOfPhoton(body, MAX_PLACES, query)
     if (places === null)
       throw new PlacesError(502, 'urn:wetterdienst:problem:places-unexpected-answer', 'Bad Gateway', 'The place search did not answer with places.')
     return places

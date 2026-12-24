@@ -106,7 +106,7 @@ let idSearchRequest: AbortController | null = null
  * The places of the text, as the app's server found them (`GET /_search/places`): the same search as every field that finds places (`usePlacesSearch`).
  * In the place mode too, where a place found is the town the questions are about.
  */
-const { places, current: placesCurrent, failed: placesFailed, off: placesOff } = usePlacesSearch(query, { skip: text => !!parseCoordinates(text, hemispheresOf(locale.value)) })
+const { places, current: placesCurrent, failed: placesFailed, off: placesOff, pending: placesPending, retry: retryPlaces } = usePlacesSearch(query, { skip: text => !!parseCoordinates(text, hemispheresOf(locale.value)) })
 onBeforeUnmount(() => {
   closed = true
   nameSearch?.abort()
@@ -350,9 +350,10 @@ const placeGroup = computed<PaletteGroup[]>(() => point.value
 const osmPlacesGroup = computed<PaletteGroup[]>(() => {
   if (placesOff.value || !places.value.length || !isPlaceQuery(text.value))
     return []
-  // the search lists them by how well they answer, so that the place that earned the group its rank is the first, which Enter takes (a stable sort: Photon's order is the tie's);
-  // the place mode of the questions keeps Photon's order
-  const listed = placeMode.value ? places.value : places.value.map((place, index) => ({ place, index, rank: rankOfPlace(place, text.value) })).sort((a, b) => b.rank - a.rank || a.index - b.index).map(entry => entry.place)
+  // the search lists them by how well they answer, so that the place that earned the group its rank is the first, which Enter takes (a stable sort: the server's order is the
+  // tie's). The large places the server moved to the front (`lead`) stay there (GH-4867): `Köln` is not below a village called `Cologne`.
+  // The place mode of the questions keeps the server's order.
+  const listed = placeMode.value ? places.value : places.value.map((place, index) => ({ place, index, rank: place.lead ? 1 : rankOfPlace(place, text.value) })).sort((a, b) => b.rank - a.rank || a.index - b.index).map(entry => entry.place)
   return [{
     id: 'places-osm',
     rank: rankOfPlaces(places.value, text.value),
@@ -674,7 +675,8 @@ watch(query, () => {
 // The highlight follows the first option, the best match, until the reader moves it (an arrow key, a page key, the pointer over an option): results that arrive after the
 // first (the places after a pause, the stations of a list that was being read, the documentation's index when the search is first opened) may rank above it, and the
 // best match is what Enter takes while the reader waits. Once the reader has chosen, the highlight stays on that option, by its id, whatever arrives in front of it.
-// A new text starts at the first result again and is not moved (the watch of the query above); the offer of the search of every network for four letters never holds it.
+// A new text starts at the first result again and is not moved (the watch of the query above); the offer of the search of every network for four letters holds it only until something
+// new comes above, unless the reader has chosen it.
 let highlightedFor = ''
 watch(flat, (list, old) => {
   const sameText = highlightedFor === text.value
@@ -690,10 +692,20 @@ watch(flat, (list, old) => {
     return
   }
   const previous = old[Math.min(activeIndex.value, old.length - 1)]
-  // not the offer of the search of every network for four letters, which was the only result when it was shown and is below every group that answers once there is one:
-  // Enter is never taken for it (the highlight then is the first result)
-  if (!previous || (previous.id === 'station-ids-search' && typedId.value?.kind === 'icao'))
+  if (!previous)
     return
+  // the offer of the search of every network for four letters is below every group that answers, and Enter is never taken for it unasked: where a result that was not
+  // there before comes above an offer the reader has not chosen (pressed Enter on), the highlight goes to the best match (GH-4836). Chosen, it stays where it is.
+  if (previous.id === 'station-ids-search' && typedId.value?.kind === 'icao' && idSearch.value?.id !== typedId.value.id) {
+    const before = new Set(old.filter(item => !item.stale).map(item => item.id))
+    const offer = list.findIndex(item => item.id === previous.id)
+    // gone, as it is once something else answers the four letters, it has nothing to hold either
+    if (offer === -1 || list.slice(0, offer).some(item => !item.stale && !before.has(item.id))) {
+      activeIndex.value = 0
+      moved = false
+      return
+    }
+  }
   const at = list.findIndex(item => item.id === previous.id)
   if (at !== -1)
     activeIndex.value = at
@@ -752,6 +764,13 @@ const status = computed(() => {
   return `${stationsFailed.value || answer?.failed.length ? `${said}. ${t('shell.stationListFailed')}` : said}${placesSaid}`
 })
 
+// places that could not be searched (a failure, or a request that ran out of time, GH-4829) are told under the list with a Retry; the field takes the focus
+// back from a Retry that worked
+const placesDown = computed(() => !placesOff.value && placesFailed.value && placesCurrent.value && isPlaceQuery(text.value))
+const placesNotice = useTemplateRef<HTMLElement>('placesNotice')
+const field = useTemplateRef<HTMLInputElement>('field')
+useFocusAfterRetry(placesDown, placesNotice, () => field.value)
+
 /** Whether the places are shown, which is when their credit is: OpenStreetMap's licence asks for it with the data, and Photon is named as the way to it */
 const showsPlaces = computed(() => shown.value.some(group => group.id === 'places-osm'))
 
@@ -767,6 +786,9 @@ function choose(item: PaletteItem | undefined) {
   // an action that works on, as the search of every network does, leaves the search open to show what it finds
   if (!item.keepOpen)
     emit('done')
+  // and it is the reader's choice, which the highlight stays with whatever arrives (GH-4836), also where it was the first row, never arrowed to
+  else
+    moved = true
   if (item.run)
     item.run()
   else if (item.external && item.to)
@@ -825,6 +847,7 @@ function click(item: PaletteItem) {
     <div class="flex items-center gap-3 border-b border-default px-4 py-1">
       <UIcon name="i-ph-magnifying-glass" class="size-5 shrink-0 text-muted" />
       <input
+        ref="field"
         v-model="query"
         type="text"
         role="combobox"
@@ -893,6 +916,14 @@ function click(item: PaletteItem) {
     <p v-else class="flex-1 px-6 py-10 text-center text-muted">
       {{ emptyText }}
     </p>
+
+    <!-- the live region below says it as well -->
+    <div v-if="placesDown" ref="placesNotice" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-default px-4 py-2" data-testid="palette-places-failed">
+      <p class="min-w-0 text-sm text-error">
+        {{ t('ask.placeFailed') }}
+      </p>
+      <RetryButton :busy="placesPending" data-testid="palette-places-retry" @retry="retryPlaces" />
+    </div>
 
     <!-- the credit of the places (OpenStreetMap's licence, ODbL) and the service that found them, with the group (GH-3791) -->
     <PlacesCredit v-if="showsPlaces" class="border-t border-default px-4 py-2" />

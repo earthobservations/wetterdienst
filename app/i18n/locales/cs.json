@@ -1222,6 +1222,7 @@
     "timeout": "Zjišťování tvé polohy trvalo příliš dlouho. Stiskni tlačítko znovu nebo použij vyhledávání.",
     "nearest": "Nejbližší stanice: {name}, {distance} od tvé polohy.",
     "noneNear": "V blízkosti tvé polohy nebyla nalezena žádná stanice.",
+    "tooFar": "V okruhu {reach} km od tvé polohy není žádná stanice. Nejbližší, {station}, je vzdálená {distance}, proto se nevybírá.",
     "lookupFailed": "Nejbližší stanici se nepodařilo vyhledat. Zkus to znovu nebo použij vyhledávání.",
     "here": "Dotaz se týká místa {name}, stanice {distance} od tvé polohy.",
     "noteKostra": "Zaokrouhlená na zhruba 1 km a použitá k vyhledání tabulky srážek její buňky a k vystředění mapy na ni. Nezapisuje se do adresy stránky a v tomto prohlížeči zůstane, jen když zaškrtneš políčko."

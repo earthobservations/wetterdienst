@@ -425,7 +425,8 @@ describe('the station search that also finds places', () => {
     vm(wrapper).searchTerm = 'tegernsee'
     await vi.waitFor(() => expect(placeQueries).toHaveLength(1))
     await new Promise(resolve => setTimeout(resolve, 100))
-    expect(labels(vm(wrapper).items)).toEqual(['TEGERNSEE (ID: M0818)'])
+    // the stations first, so that Enter takes one; the failure and its Retry after them (GH-4829)
+    expect(groups(vm(wrapper).items)).toEqual([['[Forecast stations]', 'TEGERNSEE (ID: M0818)'], ['[Places]', 'Places are unavailable just now.', 'Retry']])
     expect(vm(wrapper).placesFailed).toBe(true)
   })
 

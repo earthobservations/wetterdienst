@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { NetworkKind, Provider } from '#shared/types/api'
+import { gaveUpWaiting } from '~/utils/within-deadline'
 
 const { t } = useI18n()
 const localePath = useAppLocalePath()
@@ -99,7 +100,7 @@ function parameterCount(provider: Provider): number {
         variant="subtle"
         icon="i-ph-warning-circle"
         :title="t('common.requestFailed')"
-        :description="failure"
+        :description="gaveUpWaiting(error) ? undefined : failure"
         :actions="[{ label: t('common.retry'), onClick: () => refresh() }]"
       />
       <UEmpty v-else-if="pending && !data" loading :title="t('common.loading')" />
