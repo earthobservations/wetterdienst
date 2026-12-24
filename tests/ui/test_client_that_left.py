@@ -14,6 +14,7 @@ middleware driven by hand where a message of the server has to be told exactly.
 from __future__ import annotations
 
 import asyncio
+import gc
 import logging
 import socket
 import threading
@@ -26,8 +27,8 @@ import uvicorn
 
 from tests.ui.test_operations import _HANG, _until
 from tests.ui.test_row_budget import _middleware
-from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider, _params, slow  # noqa: F401
-from wetterdienst.ui import restapi
+from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider, _params, slow, time_out_at  # noqa: F401
+from wetterdienst.ui import restapi, streaming
 from wetterdienst.ui.middleware import RequestContextMiddleware, _Exchange
 from wetterdienst.ui.row_budget import RowTicket
 
@@ -784,3 +785,41 @@ def test_the_body_of_a_get_is_kept_for_the_app_up_to_a_bound_and_the_rest_is_let
     assert len(asked_for) <= 65
     assert sum(len(body) for body in asked_for) <= kept
     assert asked_for[-1] == b"" or sum(sizes) <= kept
+
+
+# --- a chunk that arrives after its stream timed out (GH-5046) ----------------------------------------------------
+
+
+@pytest.mark.parametrize("fmt", ["ndjson", "csv"])
+def test_the_walk_of_a_stream_whose_late_chunk_has_rows_is_freed_without_a_collection(
+    live_port: int,
+    slow: SlowProvider,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    fmt: str,
+) -> None:
+    """The station in hand has rows, so the walk is left suspended at them; nothing but the response may hold it.
+
+    Over a real server: the loop goes on after the response, so the thread's chunk arrives. `TestClient` closes its
+    loop with the response, and leaves the walk to the collector whatever the server does.
+    """
+    time_out_at(slow, monkeypatch, "00001", module=streaming)
+    gc.collect()
+    gc.disable()
+    try:
+        with _Connection(live_port) as connection:
+            connection.get(_target(STATIONS[:6], format=fmt, timestamp="2000-01-01/2000-12-31"))
+            # to the last chunk (`ndjson` says why it ends) or the cut connection (`csv` cannot)
+            while not connection.buffer.endswith(b"0\r\n\r\n"):
+                chunk = connection.socket.recv(65536)
+                if not chunk:
+                    break
+                connection.buffer += chunk
+        assert slow.ended == 0
+        slow.release()
+        _wait(lambda: _middleware().in_flight == 0, "the place given back")
+        _wait(slow.walk_is_freed, "the walk freed")
+        _wait(lambda: slow.ended == 1, "the walk closed")
+    finally:
+        gc.enable()
+    assert slow.snapshot() == STATIONS[:2]

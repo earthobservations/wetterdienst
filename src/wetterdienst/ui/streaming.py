@@ -210,6 +210,8 @@ async def _drive(
             if tail is not None:
                 yield tail
                 return
+            # as above: the traceback of the error holds this frame, and a cycle would keep what the walk has read
+            del chunks, step, running
             raise TimeoutError
         if running is not None:
             running.discard(step)
