@@ -13,8 +13,8 @@ parameter, column or parameter says `... was renamed to ...`. What cannot be ref
 [Values, units and timestamps](#values-units-and-timestamps) and [Failures](#failures). If you come from a release
 before 0.139.0, read the **Breaking** entries up to it first.
 
-The web app is released as a pair with the backend: `app-v0.68.0` and `app-v0.67.0` are the apps of 0.208.0 and work
-with 0.207.0 and 0.206.0 too; `app-v0.66.0` is the app of 0.207.0 and works with 0.208.0 and 0.206.0.
+The web app is released as a pair with the backend: `app-v0.69.0`, `app-v0.68.0` and `app-v0.67.0` are the apps of 0.208.0
+and work with 0.207.0 and 0.206.0 too; `app-v0.66.0` is the app of 0.207.0 and works with 0.208.0 and 0.206.0.
 `app-v0.65.0` is the app of 0.206.0 and needs it: it reads the
 envelope of `coverage` and `glossary` (GH-4890) and the `unit_symbol` of `metadata.parameters` (GH-4893), which no backend
 before 0.206.0 answers (it works with 0.207.0 and 0.208.0 as well), and every app up to `app-v0.64.0` needs a backend before 0.206.0 for the same reason (the app of
