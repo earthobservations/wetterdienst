@@ -111,8 +111,9 @@ What the endpoints share about which stations a request names:
   only the stations whose record overlaps it. A station is left out when it started after the window,
   or ended before it by more than a buffer, because the end a source publishes lags a station that is
   still reporting: two days by default up to daily, 62 days for monthly and 732 for annual. The start is
-  compared exactly, as an index states the first day with a reading. A station whose start or end is not
-  published is kept. `station_window_end_buffer` sets the buffer in days, the same for every resolution
+  compared exactly, as an index states the first day with a reading; for `eccc/observation`, whose list
+  start is after the first value of most stations, the station's `FIRST_DATE` is compared instead. A station
+  whose start or end is not published is kept. `station_window_end_buffer` sets the buffer in days, the same for every resolution
   (0 to 3660): `0` compares the end exactly, and left out it is the buffer by resolution, or the
   server's `WD_TS_STATION_WINDOW_END_BUFFER`. It applies to `stations` and to `values` with a `name`, as
   the library's `filter_by_name` applies the option of the same name, and `values` reports it in the
@@ -917,177 +918,27 @@ The following examples use [httpie](https://github.com/httpie/cli) to demonstrat
 
 ### Providers
 
-The overview: which provider has which network, and what each provider is, for a page that lists them or a client
-that has to credit the data. The names it goes by (`name_short` for a chip beside a flag, `name_english`,
-`name_local`), the country of the agency that runs it (`country_code` is the ISO 3166-1 alpha-2 code, null for a
-provider of several countries; it is the operator's country, not the extent of its data: the `extent` of each network
-says where its stations are), the terms it publishes its data under (`license`, as in the `metadata` of a data answer),
-the credit line (`attribution`, the credit line to cite; the `copyright` of a network is the rights holder's notice,
-shown for information), and its networks. The list downloads nothing and reads no credential, so it answers at once.
-Each network has
-
-| Field | |
-| --- | --- |
-| `network` | its name, `observation` |
-| `kind` | what the network is, see below |
-| `extent` | where its stations are, see [Extent](#extent) |
-| `url` | where the provider publishes the data |
-| `copyright` | the rights holder's notice |
-| `auth` | whether the network needs credentials |
-| `configured` | whether the server has them (true for a network that needs none); whether the provider accepts them is not checked here |
-| `date_required` | whether a dataset of the network needs the request to name `start` and `end` |
-| `parameters` | how many parameters the network has in all of its datasets |
-
-```bash
-# Every provider, sorted by name.
-http localhost:7890/api/providers
-
-# One provider.
-http localhost:7890/api/providers provider==dwd
-```
-
-`format=compact` answers [a text of tables](compact.md#providers) in about 58 % of the characters. The command line is
-`wetterdienst providers [--provider dwd] [--format compact]` and the MCP tool is `providers`, which answers `compact`
-where a call gives no `format`. They are the one
-overview: `coverage` without a provider and network, which listed every provider and network until 1.0.0, is refused
-with an error that names `providers` (a 400 problem, a usage error, a tool error), and `datasets` of `providers`, which
-listed the resolutions and datasets of each network, is gone: those are `coverage` of one network, below.
-
-`kind` says which endpoints take the network. A **timeseries network** has stations and values, is
-`observation`, `forecast` or `derived`, and is what `stations`, `values`, `history`, `interpolate`,
-and `summarize` take, and what `coverage` lists the resolutions, datasets and parameters of. Every network is one
-but three. The **standalone networks** are `dwd/radar` (`radar`), `dwd/alerts` (`alerts`) and `dwd/storm_cells`
-(`storm_cells`): they have their own request
-classes and results in Python, no stations or parameters, and every endpoint above answers a request for them with a
-404. A new standalone network gets a `kind` of its own.
-
-A network that cannot be imported on the server, such as one whose package is broken, is not in the
-list, nor is a provider none of whose networks can be; the answer says why in its `warnings`. Asking for that network
-by name, `coverage` or `auth` with its provider and network, answers a 500, or a 501 where an
-optional package is missing, never a 404 as for a network that does not exist.
-
-The list leaves out whether the provider accepts the credentials of a network that has them, because
-that is a request to the provider. Ask for one network at a time, which gives up after a few seconds
-and answers `valid` as `true` or `false`, or `null` when it could not tell (treat `null` as unknown,
-not as rejected):
-
-```bash
-http localhost:7890/api/auth provider==aemet network==observation
-```
-
-The MCP tool `auth` and the command `wetterdienst auth --provider=aemet --network=observation`
-ask the same question and give the same answer.
+[List the providers](restapi/providers.md) has its own page: every provider and network, its licence and credit line,
+and what `kind` says. It takes an optional `provider`.
 
 ### Coverage
 
-The detail of one network: its resolutions, their datasets and the parameters of each. `provider` and `network` are
-required (a request without them is a 400 that names [`providers`](#providers)); narrow the answer with `resolutions`
-and `datasets`. Nothing is downloaded, so it answers at once. The answer is `{"metadata": {...}, "resolutions": {...}}`:
-the block says which network it is of, what was asked, what it counts (`resolutions`, `datasets`, `parameters`) and
-its warnings (a tool's answer that was cut to the budget has `answer-truncated` there); `resolutions` is keyed by
-resolution, then `datasets`, then each dataset's `parameters`, and every one of those three levels carries a
-`description` saying what the source means by it. A standalone network (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`) has none: a 404.
-
-```bash
-http localhost:7890/api/coverage provider==dwd network==observation
-http localhost:7890/api/coverage provider==dwd network==observation resolutions==daily datasets==climate_summary
-```
-
-Each dataset has its [extent](#extent), and each parameter of a dataset a `unit` and, where it differs, a
-`unit_source`, and always an `aggregation` and a `timestamp_position`:
-
-| Field | |
-| --- | --- |
-| `unit` | the unit the `values` of the parameter come back in when the request gives no `unit_targets` or `convert_units`, which is the unit `glossary` gives for its `unit_type`: `degree_celsius` for a temperature, `percent` for a percentage, `hour` for a duration |
-| `unit_source` | the unit the provider publishes the parameter in (`degree_kelvin`, `one_eighth`, `minute`), which the values come in with `convert_units=false`. It is there only where it differs from `unit` (189 of 2132 parameters); absent means the same as `unit` |
-| `aggregation` | what the value is relative to its interval: `instant`, `mean`, `max`, `min`, `sum`, `count`, `mean_of_max`, `mean_of_min`, `probability`, `occurrence`, `date`, `change`, `uncertainty`, `code`, `at_max`, `quantile`, `median` or `std`; the name's where it states a statistic, else the provider's declaration. Always there; `null` means the source does not state it |
-| `timestamp_position` | where the timestamp sits in the row's interval: `instant` (when the value was observed), `start`, `end` or `middle`; the parameter's own, else its dataset's (see [Time reference](../data/time_reference.md)). Always there; `null` means the source does not state it |
-
-`coverage` takes no options, so a `unit_targets` or `convert_units` a request to `values` gives changes what
-`values` return, not `unit`. The settings of the server (`WD_TS_UNIT_TARGETS`, `WD_TS_CONVERT_UNITS`) are what a
-request that gives none gets, and `unit` follows them, as `values` does. Only the Python function
-`get_glossary(options=...)` takes `unit_targets`: the `glossary` endpoint, tool and command do not. Up to 0.178.0
-`unit` was the unit the provider publishes, which is now `unit_source`.
-
-The OpenAPI document describes `resolutions` as one object keyed by resolution, so a client generated from it has
-one type for it. Up to 0.205.0 the answer was that object alone, with no `metadata` block (GH-4890).
+[List a network's parameters](restapi/coverage.md) has its own page: the resolutions, datasets and parameters of one
+network, with their units. `provider` and `network` are required.
 
 ### Extent
 
-The `country` of a provider is the country of the agency that runs it, which says nothing of where its networks have
-stations: DWD is German, and the forecast lists of `dwd/mosmix` and `dwd/dmo` have stations on every continent. The
-`extent` of each network says where its stations are, in the answer of `providers`, and `coverage` of one network gives the extent of each of its datasets:
-
-| Member | |
-| --- | --- |
-| `scope` | `global` (stations on at least five continents), `national` (one country, with its territories) or `regional` (everything between: one or several countries or continents) |
-| `continents` | the continents the network is meant to serve, in alphabetical order: `africa`, `antarctica`, `asia`, `europe`, `north_america`, `oceania`, `south_america`. **Descriptive**: declared by hand, a few outlying territories may be named or left out, and the `bbox` and the station lists are the exact answer. A territory is named where the network has stations there: the Canary Islands (`africa`) for AEMET and Madeira (`africa`) for IPMA, Greenland and the Caribbean `north_america`, Guam and Hawaii `oceania`, Turkey `europe` and, east of 34 degrees east, `asia` |
-| `country_codes` | only for `regional`, where the list is short and exact: the ISO 3166-1 alpha-2 codes of the countries the network is bound to. **Left out** where there are none, and for `national`: the country of a national network is the `country_code` of its provider (an overseas territory counts for its sovereign: Réunion is `FR`) |
-| `bbox` | `[west, south, east, north]` in degrees, a whole degree written without its `.0`, around every station of the network, the Earth for `global`. It does not cross the antimeridian: a network with stations on both sides of it (Alaska and Guam) has the wide box |
-
-The extent is declared once, in the metadata of the network, and the tests hold it to the station list where the list can
-be read: every station is in the `bbox`, the `bbox` is no more than 5 degrees wider than the stations on any side, each
-continent it names has a station near its box, and a global network has stations on five. That is done for every network
-whose list is read without a credential (and for `eaufrance/hubeau` by its referential). **Declared from the provider's
-documentation, not read:** `aemet/observation`, `knmi/observation`, `metno/frost` and `metoffice/observation` (a
-credential is needed) and `dwd/radar`, `dwd/alerts` and `dwd/storm_cells` (no stations), so their boxes are wider than they need be.
-
-A dataset whose stations are fewer than its network's has an `extent` of its own, which lies within the network's: `dwd/dmo`
-is global by its `icon` dataset, whose list has stations on every continent, and its `icon_eu` dataset is regional, the
-stations of Europe and the edges of Africa and Asia. `coverage` of a network gives every dataset its extent, its own
-or, **for a dataset without one of its own, its network's**. A dataset of a national network
-is national. The extent does not change what a request answers: `stations` still
-lists what the network has.
+Where the stations of a network are, as `providers` and `coverage` report it, is told under
+[Extent](restapi/providers.md#extent).
 
 ### Glossary
 
-Coverage says which parameters a provider offers; the glossary says what any of them means and
-which unit it comes back in. Each entry has the `aggregation` its name states (`mean`, `max`, `sum`, ...), `null` for a
-plain name; it is the canonical value, and `coverage` has the one of each provider and the `timestamp_position`, which
-the glossary does not know. The JSON is `{"metadata": {...}, "parameters": [...]}`: the block says what was asked
-(`parameter`, `unit_type`, `limit`), how many entries there are and the warnings of the request, among them the
-`deprecated-parameter` of a name that was renamed and searched by its old name (up to 0.205.0 the answer was the bare
-list, which had no place for either, GH-4890). `format=compact` answers [a text](compact.md#glossary) of a header (the warnings) and one table of
-the parameters, a row for each, a quarter to three fifths smaller than the JSON,
-with the cache headers of the JSON and an `ETag` of its own; the MCP tool answers it where a call gives no `format` and
-cuts its answer to the budget after whole entries in both formats, a route is never cut.
-
-```bash
-# Look up every canonical parameter.
-http localhost:7890/api/glossary
-
-# Match names containing some text.
-http localhost:7890/api/glossary parameter==radiation
-
-# List every parameter of one quantity.
-http localhost:7890/api/glossary unit_type==temperature
-```
+[Look up a parameter](restapi/glossary.md) has its own page: what a parameter measures and which unit it comes back in.
 
 ### Settings
 
-A setting a request to `values`, `interpolate` or `summarize` leaves out takes the server's
-`WD_TS_*` variable, where it sets one, else wetterdienst's default. The settings endpoint reports
-what each of them takes, keyed by endpoint, with `unit_targets` naming the unit of every quantity.
-
-It takes the settings query parameters of the three endpoints, and answers what they resolve to
-over the server's, for each endpoint that takes the parameter: `humanize`, `convert_units` and
-`unit_targets` apply to all three, `station_window_end_buffer`, `limits` and the `plausibility_<check>` to `values` alone, and
-`min_gain_of_value_pairs` and `num_additional_stations` to `interpolate` and `summarize`. A value an endpoint refuses is refused here the same way, and an
-unknown parameter too, so a set of settings can be checked before fetching. Nothing is stored on
-the server: the parameters apply to that one answer.
-
-```bash
-http localhost:7890/api/settings
-
-# What a values request with a soft range check would get.
-http localhost:7890/api/settings plausibility_range==soft
-
-# What a values request with shape=wide would get: the wide shape turns drop_nulls off.
-http localhost:7890/api/settings shape==wide
-
-# Check unit targets before fetching; an unknown unit is a 400 naming it.
-http localhost:7890/api/settings unit_targets=='{"temperature": "degree_fahrenheit"}'
-```
+`/api/v1/settings` reports the settings a request to `values`, `interpolate` or `summarize` gets, see
+[Ask about the server](restapi/server.md#settings).
 
 ### Stations
 
@@ -1101,23 +952,8 @@ http localhost:7890/api/settings unit_targets=='{"temperature": "degree_fahrenhe
 
 ### Issues (available model-run datetimes)
 
-```bash
-# List available MOSMIX-L run datetimes for a station.
-http localhost:7890/api/issues provider==dwd network==mosmix station==10147
-
-# The same as a text: a header and a table of the runs, about half the characters of the JSON.
-http localhost:7890/api/issues provider==dwd network==mosmix station==10147 format==compact
-
-# List available MOSMIX-S or MOSMIX-SNOW run datetimes; one run holds every station, so any station lists them.
-http localhost:7890/api/issues provider==dwd network==mosmix station==10147 dataset==small
-http localhost:7890/api/issues provider==dwd network==mosmix station==Z914 dataset==snow
-
-# List available DMO ICON run datetimes for a station.
-http localhost:7890/api/issues provider==dwd network==dmo station==10147
-
-# List available SWSMOS run datetimes; one run holds every road station, so any station lists them.
-http localhost:7890/api/issues provider==dwd network==swsmos station==A006
-```
+[List forecast runs](restapi/issues.md) has its own page. `/api/v1/issues` lists the runs of DWD's `mosmix`, `dmo` and
+`swsmos` for a `station`.
 
 ### History
 
@@ -1125,80 +961,20 @@ http localhost:7890/api/issues provider==dwd network==swsmos station==A006
 
 ### Alerts
 
-The weather warnings of DWD that are active now, or at a time of the last 48 hours (see
-[Alerts](../data/provider/dwd/alerts/index.md)):
-
-```bash
-http localhost:7890/api/alerts granularity==district language==de format==geojson
-```
-
-Without a place that is every warning of Germany, 100 to 370 KB. `latitude` and `longitude` keep the warnings whose
-polygons contain the point, and `name` those with an area of that name or warn cell id; a place without a warning is a
-200 with no alerts and a `no-alerts-for-place` warning in `metadata`:
-
-```bash
-http localhost:7890/api/alerts latitude==54.32 longitude==10.14
-http localhost:7890/api/alerts granularity==district name==Kiel
-```
+[Get weather warnings](restapi/alerts.md) has its own page: DWD's warnings in force for a place in Germany.
 
 ### Storm cells
 
-The thunderstorm cells of DWD (KONRAD3D) of the newest radar scan, or of one of the last 48 hours (see
-[Storm cells](../data/provider/dwd/storm_cells/index.md)):
-
-```bash
-http localhost:7890/api/storm-cells latitude==52.52 longitude==13.40 distance==25 track==false
-```
-
-Without a place that is every cell of Germany, which is none in 8 scans of 10 and hundreds on a day of storms. A point
-with a `distance` in km, or a box (`left`, `bottom`, `right`, `top`), keeps the cells whose outline is there, and
-`min_severity` the severe ones. An empty answer says which scan it is of (`reference_time`), and a scan that is older than
-20 minutes a `scan-stale` warning in `metadata`:
-
-```bash
-http localhost:7890/api/storm-cells left==8 bottom==47.5 right==13.8 top==50.6 min_severity==2 geometry==centroid
-```
+[Get storm cells](restapi/storm-cells.md) has its own page: the thunderstorm cells of DWD's radar (KONRAD3D).
 
 ### Precipitation radar
 
-DWD's precipitation radar over Germany as map images, a loop of the last hours and DWD's forecast of the next two (the
-RV composite, see [Radar](../data/provider/dwd/radar/index.md#radar-frames-on-the-rest-api)). The list says which
-frames there are, where the images lie (`bounds` in WGS84, for a Leaflet `ImageOverlay`; the images are Web Mercator)
-and what the colours mean in mm/h; each frame is a PNG, transparent where it is dry:
-
-```bash
-http localhost:7890/api/radar/frames
-# time and run are those of a frame of /radar/frames (DWD keeps about two days)
-http localhost:7890/api/radar/frame time==2026-11-19T21:10:00Z run==2026-11-19T21:10:00Z > frame.png
-```
-
-The list is `public, max-age=60` with an `ETag` (no `Cache-Control` where it carries a `radar-stale` warning, DWD's
-newest run being more than 20 minutes old). A frame asked for with its `run` is the same for as long as DWD keeps the
-run, and is `public, max-age=3600` with an `ETag`; without it, a time after the newest run is a forecast frame of the
-newest run, `public, max-age=60`. The forecast of a run is served for the newest three runs DWD lists, and a page should load its frames 5 at a time (the server works on 20 requests at once by default). Neither route is an MCP tool.
+[Get radar images](restapi/radar.md) has its own page: DWD's radar over Germany as map images, with a forecast of two
+hours.
 
 ### Kostra
 
-The heavy-rainfall statistics of the DWD (KOSTRA-DWD) of the grid cell that holds a point: the depth in mm, the
-intensity in l/(s ha) and the uncertainty in percent of a rain by duration and return period (see
-[KOSTRA heavy rainfall](../data/provider/dwd/kostra/index.md)):
-
-```bash
-http localhost:7890/api/kostra latitude==52.52 longitude==13.40 duration==60 return_period==100
-http localhost:7890/api/kostra latitude==52.52 longitude==13.40 duration==60 version==2010R
-```
-
-`latitude` and `longitude` are required. `version` is `2020` (the current one and the default) or `2010R` (the
-previous one: a grid of 8.15 km by 8.20 km, durations up to 72 hours and DWD's depth alone, from which the intensity
-is derived, the uncertainty null); another is refused with a 422 that names these. `duration` (minutes: 5 to 10080 for 2020, 22 of
-them, 5 to 4320 for 2010R, 18) reads one table of DWD; without it all of the version's are read, 2 s the first time
-for 2020. The answer has the `version` and the `edition` (`KOSTRA-DWD-2020`), the `cell` (`index_rc`, its `row` and
-`column`, the `latitude` and `longitude` of its centre and its four `corners`) and the `values`, one for each duration
-and return period; the `metadata` block names the version too (`request.version`, `request.edition`, and the
-`provider.copyright` and the `processing_note` of the version).
-`format=csv` is the table alone, and `format=compact` [a text](compact.md#kostra) of a header (the terms, the version, the cell with its corners, the
-warnings) and one table with a row for each duration and return period, the unit in the column name, a fifth to three quarters of the characters of the JSON; the MCP tool answers it where a call gives no `format`. A point outside Germany and its border of about 10 km, or in a cell DWD gives no
-values for, is a 400 and no empty table; a table that does not download or read is a 502.
+[Get design rainfall](restapi/kostra.md) has its own page: DWD's heavy-rainfall statistics (KOSTRA-DWD) at a point.
 
 ### Values
 
@@ -1475,7 +1251,7 @@ to `rows` as `json` is, not streamed; `# end rows=` counts the readings (the row
 parameters and the legend as tables. The headers of the other formats (`X-Wetterdienst-License`, `Link`, ...) are
 sent as well. `providers` answers `format=compact` too (`GET /api/providers?format=compact`): the same media type, a
 header with the time, the counts and the warnings, and the tables `providers`, `licenses` (each licence once),
-`networks` and `credentials`, 58 % of the characters of the JSON, with the cache headers of the JSON and an `ETag` of its own, revalidated as the
+`networks` and `credentials`, about 60 % of the characters of the JSON, with the cache headers of the JSON and an `ETag` of its own, revalidated as the
 JSON is (the minute of `# retrieved:` is not part of the tag). `interpolate` and `summarize` answer `format=compact` too, as one body
 of the same media type (not streamed, held to `rows`): the header of `values` with the point (`# point:`), the table
 `stations` with the distance of each station from the point, a table of the point's readings for each dataset
@@ -1885,40 +1661,8 @@ and what follows is for an instance that others can reach (the
 
 ### Health and readiness
 
-`GET /health` is the liveness probe: `{"status": "OK"}` for as long as the process answers. It reads nothing and
-cannot fail other than by the process being gone, which is what a restart is for. `GET /ready` is the readiness
-probe: it says whether the server can serve a data request, which can stop being true while the process is fine. It
-answers `{"status": "ready"}`, or a 503 problem of the kind `not-ready` with `Retry-After` and the `checks` that
-failed:
-
-| Check | Fails when |
-| --- | --- |
-| `settings` | A `WD_*` or `WD_TS_*` setting does not build. They are checked as the server starts, and every request reads them again, so a `.env` edited into something invalid afterwards makes every data request a 500. The server log names the variable, never its value. |
-| `cache` | Neither `WD_CACHE_DIR` (a directory the server can write to, or make below one it can write to) nor the temporary directory can be written to, and `WD_CACHE_DISABLE` is not set. A cache directory alone that cannot be used is **not** a failure: the library then caches in a temporary directory, warns once, and serves every request ([Docker](docker.md#upgrading-from-an-image-that-ran-as-root)); what stops a download is that fallback failing too. |
-
-A **full disk under the cache** is not a failure either: the library then answers from the source without keeping the
-file, so the server still serves, only more slowly, and a single server that went not ready for it would take the site
-down. `/ready` stays a 200 and says so: `{"status": "ready", "degraded": ["cache-full"]}` (`degraded` is absent where
-nothing is wrong), and the log has one line for as long as the disk is full. The probe writes one byte into a file of the
-cache directory and flushes it, at most once in 30 seconds however often `/ready` is asked, and counts only the errors of a
-volume that is full or over its quota (`ENOSPC`, `EDQUOT`, `EFBIG`); a download of the library that failed so in the last
-minute counts too, which a volume with a few megabytes left needs (it takes the byte and not a file): a directory that is read-only or not permitted, or a
-disabled cache, says nothing. `WD_CACHE_MAX_BYTES` keeps the cache from filling the disk to begin with, see
-[Cache size](settings.md#cache-size).
-
-Neither probe is held to the host check, the cap on requests served at once or the timeout, so a probe that reaches the
-server by an address of its own is answered; neither needs a credential, and neither is an MCP tool. `/ready` asks
-no provider: one that is down does not take the server out of the pool, its requests fail with the 5xx that says so
-(`upstream-failed`, `upstream-unreachable`, `upstream-timeout`) and the rest are served. It does not look at the
-load either: a server working on as many requests as it allows answers those that count with a `server-busy` 503
-and stays ready. The answer is `Cache-Control: no-store`.
-
-`HEAD /health` and `HEAD /ready` answer as their `GET` does, with its status and headers (`Content-Length`, and for
-`/ready` the `no-store` and the 503 with `Retry-After`) and no body, for a monitor or `wget --spider` that probes with
-`HEAD` and reads a 405 as the server being down. They take the same path as the `GET`s: outside the host check, the cap
-and the timeout. The routes of the API, the index and `robots.txt` answer `HEAD` with a 405 as before (the pages
-FastAPI adds, `/openapi.json`, `/docs` and `/redoc`, answer it already). The document lists a `head` operation on the
-two probes alone, and a `POST` to one is a 405 with `Allow: GET, HEAD`.
+`GET /health` says the process answers, `GET /ready` that it can serve a data request (a 503 `not-ready` names the
+failed `checks`). See [Health and readiness](restapi/server.md#health-and-readiness).
 
 ## Errors
 
@@ -2137,4 +1881,13 @@ restapi/summarize.md
 restapi/statistics.md
 restapi/history.md
 restapi/station-ids.md
+restapi/providers.md
+restapi/coverage.md
+restapi/glossary.md
+restapi/issues.md
+restapi/alerts.md
+restapi/storm-cells.md
+restapi/kostra.md
+restapi/radar.md
+restapi/server.md
 ```

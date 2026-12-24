@@ -23,6 +23,10 @@ values, so every station is listed for monthly. The monthly `end_timestamp` is n
 stops at 2018-02 for every station of the list while the rows run to 2026-09 (read 2026-10-19), so a
 window of recent months would leave out every station that has monthly values.
 
+The first date of a collection is after the first value of most stations, so it leaves no station out of
+a window: `filter_by_name`, `values` by `name` and the `stations` listing with a `timestamp` compare the
+station's `FIRST_DATE`, which the walk of the values skips by.
+
 ## Weather text is not served
 
 The hourly climate record of ECCC's API still carries two fields with the weather of the hour as text,

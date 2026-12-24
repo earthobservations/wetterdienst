@@ -21,6 +21,10 @@ Types of changes:
 - `[Docs]` pages of their own for `/api/v1/interpolate`, `summarize` and `statistics`, and "Choose
   the rows"; the old sections of the REST API page are short summaries that link to them. A search
   for "interpolate" or "statistics" now leads to these pages (GH-5030)
+- `[Docs]` pages of their own for `/api/v1/providers`, `coverage`, `glossary`, `issues`, `alerts`,
+  `storm-cells`, `kostra`, the two radar routes and the server's routes (`version`, `settings`,
+  `auth`, `/health`, `/ready`); the old sections of the REST API page are short summaries that link
+  to them (GH-5030)
 ### Fixed
 
 - `[Query]` A read of the catalogue that never answers (the providers, a network's datasets or
@@ -42,6 +46,15 @@ Types of changes:
   a "Retry" (and ask again when the connection returns) (GH-4829)
 - In the search, results that arrive no longer move the highlight off "Search all networks" once it
   was chosen, so that a second Enter searches again (GH-4836)
+
+### Security
+
+- `[Dependencies]` `seroval` is at 1.9.5 (GHSA-973r-whhp-p5hg, high: slow deserialization of
+  crafted input). It is build tooling that only serializes, nothing of it is in the built app.
+  The medium GHSA-2fpr-qhh5-vhx3 (deserialization too) is fixed in 1.9.6, which is still too new
+  (GH-5084)
+- `[Dependencies]` `srvx` is at 1.0.11 (GHSA-9wvx-gmp5-6r74 and GHSA-w2h4-3wg9-55gj, path guards
+  bypassed). It is dev server and lint tooling, nothing of it is in the built app (GH-5084)
 
 ## [0.69.0] - 2026-12-24
 

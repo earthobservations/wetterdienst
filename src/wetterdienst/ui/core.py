@@ -56,7 +56,6 @@ from wetterdienst.model.request import (
     DEFAULT_NAME_RANK_LISTING,
     TimeseriesRequest,
     answer_cut_to_window,
-    limit_to_window,
     require_window,
 )
 from wetterdienst.model.row_selection import (
@@ -3463,7 +3462,8 @@ def limit_stations_to_window(stations: StationsResult) -> StationsResult:
     leaves out the stations that cannot have a reading in it -- a nearest-three listing for a day this
     year included stations that closed a century ago. The rule is the core's (`limit_to_window` of
     `wetterdienst.model.request`, which `filter_by_name` applies as well): a row is left out when its
-    `start_timestamp` is after the window, or its `end_timestamp` is before the window by more than
+    `start_timestamp` is after the window (for `eccc/observation`, whose list start bounds no
+    values, the station's `FIRST_DATE`), or its `end_timestamp` is before the window by more than
     the buffer: the `station_window_end_buffer` option of the request in days, else the default of its
     resolution (two days, 62 for monthly, 732 for annual). Without a window the listing is returned as it is.
 
@@ -3473,10 +3473,7 @@ def limit_stations_to_window(stations: StationsResult) -> StationsResult:
     stations by id, or by distance, does not use it: it walks the stations and reads what each holds
     inside the window, which is the better judge than an index.
     """
-    return replace(
-        stations,
-        df=limit_to_window(stations.df, stations.start, stations.end, stations.options.station_window_end_buffer),
-    )
+    return replace(stations, df=stations.request._limit_to_window(stations.df))  # noqa: SLF001
 
 
 def limit_stations_to_rank(stations: StationsResult) -> StationsResult:

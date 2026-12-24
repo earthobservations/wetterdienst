@@ -29,6 +29,18 @@ Types of changes:
   whose readings have gaps could be missed, and the step a series is reported at was read from the
   rows beside the window instead of the calendar year. A short window now parses more rows beside it
   (GH-5027)
+- `rmi/observation`: a long window of 10-minute or hourly values completes: it is read in queries
+  of three months or of a year, and no page is larger than 100,000 rows. One query of the whole
+  window, with a page of 500,000 rows, was answered with a 502 or cut short by the server for a few
+  years of 10-minute data. Its pages are held to the ordinary download ceiling of 256 MiB (GH-4958)
+- `interpolate` and `summarize`: a request that also names a parameter they do not cover, of another
+  dataset, no longer counts the stations of that dataset against `WD_RESTAPI_MAX_STATIONS` or reads
+  their files (GH-4827)
+- `eccc/observation`: `filter_by_name`, `values` by `name` and the `stations` listing with a
+  `timestamp` no longer leave out a station because the window lies before the first date of its
+  collection, which is after the first value of most stations; only its `FIRST_DATE` after the
+  window does; a name or a listing can so give a station whose collection starts after the window,
+  which may hold no reading in it (GH-4884)
 - `[Docs]` the examples of `statistics` for Potsdam's frost and summer days from 1893 to 2024 named
   133 years; the answer has 132 (GH-5030)
 - REST API: a `csv` stream that ran into the request timeout while its station had rows kept what its
@@ -44,6 +56,10 @@ Types of changes:
 - `dwd/observation` 10 minute urban extreme wind: the `now` station list was a leftover file of
   July 2026, so its `end_timestamp` was five months old (GH-5026)
 - The warning for a station list without a station names the periods that were read (GH-4990)
+- Docs: the REST API page said that `history` takes every network with stations (only
+  `dwd/observation` has one), that only `get_glossary` takes `unit_targets` (`get_glossary_compact`
+  does too), and gave old sizes for the warnings without a place and for compact `providers`
+  (GH-5030)
 - Docs: `/api/values` has a page of its own, and it corrects the REST page: the plausibility check
   `floor` sets a value to 0.0 in `hard` mode, it does not remove it, and `stuck` is `soft` by default
   (GH-5030)

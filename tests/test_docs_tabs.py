@@ -31,6 +31,17 @@ _OPTIONS = re.compile(r"\A(?:---\n.*?\n---\n|(?::\w+:.*\n)+)", re.DOTALL)
 
 #: what two variants must agree on, where both say it
 _STATIONS = ("stations", "name", "wmo_id", "station", "latitude", "longitude")
+#: what a question that reads no station asks for, where two variants say it
+_OF_THE_OTHER_ROUTES = (
+    "parameter",
+    "limit",
+    "resolutions",
+    "datasets",
+    "distance",
+    "duration",
+    "return_period",
+    "track",
+)
 #: what picks, groups or reduces the values
 _OPTIONS_OF_VALUES = ("aggregate", "by", "filter", "sort", "first")
 
@@ -63,10 +74,13 @@ def _code(text: str, *languages: str) -> list[str]:
 def _asked(values: dict) -> dict[str, str]:
     """Keep of a request what the variants are compared by, each in one form."""
     asked = {}
-    for key in ("provider", "network", "periods", *_STATIONS, *_OPTIONS_OF_VALUES):
+    for key in ("provider", "network", "periods", *_STATIONS, *_OPTIONS_OF_VALUES, *_OF_THE_OTHER_ROUTES):
         if values.get(key) is not None:
             value = values[key]
             asked[key] = ",".join(value) if isinstance(value, list) else str(value)
+            # `False` in Python and MCP is `false` in REST and on the command line
+            if asked[key] in ("True", "False"):
+                asked[key] = asked[key].lower()
     parameters = values.get("parameters")
     if parameters:
         asked["parameters"] = ",".join(parameters) if isinstance(parameters, list) else parameters
@@ -88,17 +102,41 @@ def _words_of_a_reading(name: str, node: ast.Call) -> dict:
     return {key: word for key, word in words.items() if key in ("latitude", "longitude", *_OPTIONS_OF_VALUES)}
 
 
+def _words_of_a_catalogue(name: str, node: ast.Call) -> dict:
+    """Give what a call that reads no station's values asks for: a catalogue, the runs of a station or a network."""
+    if name == "available_issues":
+        return {"station": ast.literal_eval(node.args[0])}
+    if name == "resolve":
+        return dict(zip(("provider", "network"), (ast.literal_eval(a) for a in node.args), strict=True))
+    return {word.arg: ast.literal_eval(word.value) for word in node.keywords}
+
+
+#: the calls of a block that make no request object, with what reads their words
+_NO_REQUEST_CALLS = {
+    **dict.fromkeys(("available_issues", "discover", "get_glossary", "resolve"), _words_of_a_catalogue),
+    **dict.fromkeys(("interpolate", "summarize", "statistics", "all"), _words_of_a_reading),
+}
+
+
+def _words_of_a_subscript(node: ast.AST) -> dict:
+    """Give the provider of `Wetterdienst.discover()["dwd"]`, which is how the Python of a block names one."""
+    if isinstance(node, ast.Subscript) and getattr(getattr(node.value, "func", None), "attr", "") == "discover":
+        return {"provider": ast.literal_eval(node.slice)}
+    return {}
+
+
 def _python_requests(text: str) -> list[dict[str, str]]:
     values: dict = {}
     for code in _code(text, "python", ""):
         for node in ast.walk(ast.parse(code)):
+            values |= _words_of_a_subscript(node)
             if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("wetterdienst.provider."):
                 values["provider"], values["network"] = node.module.split(".")[2:4]
             if not isinstance(node, ast.Call):
                 continue
             name = getattr(node.func, "attr", getattr(node.func, "id", ""))
-            if name in ("interpolate", "summarize", "statistics", "all"):
-                values |= _words_of_a_reading(name, node)
+            if name in _NO_REQUEST_CALLS:
+                values |= _NO_REQUEST_CALLS[name](name, node)
                 continue
             if not (
                 name.endswith("Request") or name in ("filter_by_station_id", "filter_by_name", "find_stations_by_id")

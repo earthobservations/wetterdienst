@@ -1713,6 +1713,8 @@
   "tests/provider/eccc/test_api.py::test_eccc_station_list_dates_are_stamped_like_the_values[hourly-start2-end2]": [["EcccObservationRequest", "f45da934", 1, "7736cb327ca71f05"]],
   "tests/provider/eccc/test_api.py::test_eccc_station_list_dates_are_stamped_like_the_values[monthly-start1-None]": [["EcccObservationRequest", "f45da934", 1, "6424d94ba2c0bab8"]],
   "tests/provider/eccc/test_api.py::test_eccc_station_position_is_the_geometry_of_the_feature": [["EcccObservationRequest", "f45da934", 3, "6916d682694a0c17"]],
+  "tests/provider/eccc/test_api.py::test_eccc_the_list_start_of_a_collection_cuts_no_station_by_name_or_in_the_listing[window0-found0]": [["EcccObservationRequest", "f45da934", 1, "2969878a7d4a6957"], ["EcccObservationRequest", "f45da934", 1, "2969878a7d4a6957"]],
+  "tests/provider/eccc/test_api.py::test_eccc_the_list_start_of_a_collection_cuts_no_station_by_name_or_in_the_listing[window1-found1]": [["EcccObservationRequest", "f45da934", 1, "2969878a7d4a6957"], ["EcccObservationRequest", "f45da934", 1, "2969878a7d4a6957"]],
   "tests/provider/eccc/test_api.py::test_eccc_the_years_of_the_last_hours_of_the_utc_year_follow_the_last_hourly_row": [["EcccObservationRequest", "f45da934", 2, "a8ff4946900ce2bb"]],
   "tests/provider/eccc/test_api.py::test_eccc_years_of_a_request_without_dates_are_those_of_the_rows_of_each_collection": [["EcccObservationRequest", "f45da934", 3, "494b3483f325f2e0"]],
   "tests/provider/eccc/test_api.py::test_eccc_years_of_a_request_without_dates_reach_the_rows_before_the_first_date_of_the_station": [["EcccObservationRequest", "f45da934", 3, "4967bf606ea1329c"]],

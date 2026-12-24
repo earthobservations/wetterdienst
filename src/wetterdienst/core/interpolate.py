@@ -21,6 +21,7 @@ from utm.error import OutOfRangeError
 
 from wetterdienst.core.reach_warnings import (
     SurroundedParameter,
+    estimated_parameters,
     warn_no_station_within_distance,
     warn_parameters_not_estimated,
     warn_point_not_surrounded,
@@ -254,7 +255,7 @@ def request_stations(  # noqa: C901
     stations_ranked = request._filter_by_distance(  # noqa: SLF001
         (latitude, longitude), max_interp_distance, df_all=df_all
     )
-    stations_ranked = hold_stations_in_reach(request, stations_ranked)
+    stations_ranked = hold_stations_in_reach(request, stations_ranked, estimated_parameters(request, "interpolation"))
     df_stations_ranked = stations_ranked.df
     # looked up by station id rather than zipped against the ranked frame positionally: `query()`
     # yields only the stations that returned data inside the requested window, so any station it
