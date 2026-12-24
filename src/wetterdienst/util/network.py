@@ -33,7 +33,7 @@ from email.utils import parsedate_to_datetime
 from http import HTTPStatus
 from io import BytesIO
 from pathlib import Path
-from typing import IO, TYPE_CHECKING, Any, ClassVar, Literal, TypeVar
+from typing import IO, TYPE_CHECKING, Any, ClassVar, Literal, TypeVar, cast
 from urllib.parse import urljoin, urlparse, urlsplit, urlunsplit
 
 import stamina
@@ -1176,19 +1176,22 @@ class FileDirCache(MutableMapping):
     def _open_store_in(self, root: Path) -> None:
         """Open the database in the directory of this expiry below `root`.
 
-        One that was found locked (GH-4986) is waited for `_LOCKED_RETRY_TIMEOUT` only, so that a lock that stays does
-        not hold a request for the busy timeout each minute.
+        One that was found locked (GH-4986) is waited for `_LOCKED_RETRY_TIMEOUT` only, and so is one of another
+        expiry below the same `root`, whose file system may be the one that cannot lock: a lock that stays holds a
+        request for the busy timeout once in the process, and not each minute or for each expiry.
         """
         location = root / self._subdir
         _remove_legacy_listings_cache_dirs(location.parent, keep=location.name)
-        log.info(f"Creating dircache folder at {location}")
+        locked_here = any(other.parent == root for other in list(_listing_stores_locked))
+        # a store that stays locked is opened again every minute, which is not news each time
+        log.log(logging.DEBUG if locked_here else logging.INFO, f"Creating dircache folder at {location}")
         make_private_dir(location)
-        short = {"open_timeout": _LOCKED_RETRY_TIMEOUT} if location in _listing_stores_locked else {}
+        short = {"open_timeout": _LOCKED_RETRY_TIMEOUT} if locked_here else {}
         try:
             self._store = ListingStore(location / STORE_FILENAME, **short)
         except sqlite3.OperationalError as error:
             if is_busy(error):
-                _listing_stores_locked[location] = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
+                _note_listings_locked(location)
             raise
         _listing_stores_locked.pop(location, None)
         self.cache_location = location
@@ -1260,6 +1263,9 @@ class FileDirCache(MutableMapping):
         the listing of each directory, on the thread of the event loop of fsspec, where every download waits.
         """
         _note_listing_not_stored(self._cache_root, error)
+        if is_busy(error) and self.cache_location is not None:
+            # met while the store was open: the same lock, and the same short wait when it is opened again
+            _note_listings_locked(self.cache_location)
         if self._store is store:
             self._store = None
             self._retry_open_at = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
@@ -1289,12 +1295,25 @@ class FileDirCache(MutableMapping):
         # an empty listing is no answer to keep (see `__setitem__`): one that an older version stored is a miss too
         return value or default
 
+    def _the_store_to_forget_from(self) -> ListingStore | None:
+        """Give the database, opened before the minute is over where it was dropped: what is forgotten is not to wait.
+
+        A store that is locked (GH-4986) is tried early once a minute, not once for each listing that is forgotten.
+        """
+        if self._store is None and self._retry_open_at is not None and self._cache_root is not None:
+            location = _effective_cache_dir(self._cache_root) / self._subdir
+            now = time.monotonic()
+            if now >= _listing_stores_tried_early.get(location, 0.0):
+                self._retry_open_at = 0.0
+                store = self._the_store()
+                if store is None and location in _listing_stores_locked:
+                    _listing_stores_tried_early[location] = now + _CACHE_UNWRITABLE_SECONDS
+                return store
+        return self._the_store()
+
     def clear(self) -> None:
         """Clear cache. Best effort, as `get` is: a store that cannot be cleared is left alone for a minute."""
-        if self._store is None and self._retry_open_at is not None:
-            # as in `__delitem__`: listings that are to be forgotten are not to wait out the minute
-            self._retry_open_at = 0.0
-        store = self._the_store()
+        store = self._the_store_to_forget_from()
         if store is None:
             return
         try:
@@ -1345,15 +1364,15 @@ class FileDirCache(MutableMapping):
 
     def __delitem__(self, key: str) -> None:
         """Remove item from cache."""
-        store = self._the_store()
+        # a listing that is forgotten was found stale or gone, which a store dropped for a minute must not keep: where
+        # it does not open, the error is the caller's to tell
+        store = self._the_store_to_forget_from()
         if store is None and self._retry_open_at is not None:
-            # a listing that is forgotten was found stale or gone, which a store dropped for a minute must not keep:
-            # one open before the minute is over, and where that fails the error is the caller's to tell
-            self._retry_open_at = 0.0
-            store = self._the_store()
-            if store is None:
-                message = "the listings store is not open (no room, or locked): the listing could not be forgotten"
-                raise sqlite3.OperationalError(message)
+            message = "the listings store is not open (no room, or locked): the listing could not be forgotten"
+            error = sqlite3.OperationalError(message)
+            if _effective_cache_dir(cast("Path", self._cache_root)) / self._subdir in _listing_stores_locked:
+                error.sqlite_errorcode = sqlite3.SQLITE_BUSY
+            raise error
         if store is None or not store.delete(key):
             raise KeyError(key)
 
@@ -2374,6 +2393,8 @@ _listing_not_stored_told: dict[str, float] = {}
 #: The listings databases found locked or busy, each with the time (`time.monotonic()`) until which no `FileDirCache` of
 #: the process opens it
 _listing_stores_locked: dict[Path, float] = {}
+#: Those of them that were tried before their minute was over, to forget a listing, with when the next such try is due
+_listing_stores_tried_early: dict[Path, float] = {}
 #: How long a retry of one of them waits for the lock (seconds)
 _LOCKED_RETRY_TIMEOUT = 1.0
 #: The cache directories whose listings store has been said to be locked
@@ -2385,6 +2406,11 @@ _listing_told_lock = threading.Lock()
 #: When the directory of a cache was last emptied by a pass for want of room, so that a thread after another does not
 #: scan the whole cache again (`register`)
 _full_pass_asked_until: dict[Path, float] = {}
+
+
+def _note_listings_locked(location: Path) -> None:
+    """Leave the listings database in `location` alone for `_CACHE_UNWRITABLE_SECONDS` (GH-4986)."""
+    _listing_stores_locked[location] = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
 
 
 def _note_listing_not_stored(location: Path | None, error: Exception) -> None:
@@ -3662,7 +3688,9 @@ def _drop_cached_listing(fs: HTTPFileSystem, url: str) -> None:
     except KeyError:
         pass
     except (sqlite3.Error, OSError) as error:
-        log.warning(f"Could not drop the cached listing of {_without_url_secrets(url)}: {error!r}")
+        # a locked store has been told of, once (`_note_listing_not_stored`)
+        level = logging.DEBUG if is_busy(error) else logging.WARNING
+        log.log(level, f"Could not drop the cached listing of {_without_url_secrets(url)}: {error!r}")
 
 
 def _ls_and_read_page(fs: HTTPFileSystem, url: str) -> tuple[list[dict], bytes | None]:
