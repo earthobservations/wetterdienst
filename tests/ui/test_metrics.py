@@ -438,15 +438,24 @@ def test_a_port_that_is_taken_refuses_the_start(
     assert "run one worker" in failed["message"]
 
 
-@pytest.mark.parametrize("listen", ["a..b:7891", "no-such-host.invalid:7891"])
+@pytest.mark.parametrize(
+    "error",
+    [UnicodeError("label empty or too long"), socket.gaierror("Name or service not known"), RuntimeError("boom")],
+    ids=lambda error: type(error).__name__,
+)
 def test_an_address_that_cannot_be_served_refuses_the_start(
     monkeypatch: pytest.MonkeyPatch,
     fresh_mcp: None,  # noqa: ARG001
-    listen: str,
+    error: Exception,
 ) -> None:
     """Whatever fails: an exception raised out of the lifespan would leave uvicorn serving without one."""
     pytest.importorskip("prometheus_client")
-    monkeypatch.setenv("WD_RESTAPI_METRICS_LISTEN", listen)
+
+    def look_up(*_: object, **__: object) -> None:
+        raise error
+
+    monkeypatch.setenv("WD_RESTAPI_METRICS_LISTEN", "somewhere:7891")
+    monkeypatch.setattr(socket, "getaddrinfo", look_up)
 
     (failed,) = _start_lifespan()
 
