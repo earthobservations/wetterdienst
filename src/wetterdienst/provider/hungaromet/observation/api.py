@@ -33,6 +33,7 @@ from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.period import Period
 from wetterdienst.model.fetch_ahead import FilesAhead
+from wetterdienst.model.judge import longest_run, plan_for, runs_read_alike
 from wetterdienst.model.listing_gap import ListingGap
 from wetterdienst.model.metadata import DatasetModel, ParameterModel, group_parameters_by_dataset
 from wetterdienst.model.request import TimeseriesRequest
@@ -89,17 +90,13 @@ _ARCHIVE_EXPIRY = {
     Period.RECENT: CacheExpiry.ONE_HOUR,
     Period.NOW: CacheExpiry.FIVE_MINUTES,
 }
-#: how far a window is widened on both sides where an archive is read: the core judges the series (a run of one value,
-#: a jump) before it cuts the window, so the rows it needs beside the window are read too, as many as the longest run
-#: it judges at the resolution, in its coarsest reporting step (240 readings of 10 minutes, 120 hourly, 90 daily days of
-#: a snow depth); the monthly values are not judged. The rule is one: the rows are those of the archives the window
-#: reaches, so a run that crosses from one archive into another is judged on the side of the window
-_WINDOW_MARGIN = {
-    "10_minutes": dt.timedelta(days=2),
-    "hourly": dt.timedelta(days=7),
-    "daily": dt.timedelta(days=400),
-    "monthly": dt.timedelta(days=31),
-}
+#: what is read beside a window whatever the runs need: the neighbours of a jump (one step), which is a month for the
+#: monthly values and two days at most for the others
+_NEIGHBOURS = {"monthly": dt.timedelta(days=31)}
+_NEIGHBOURS_DEFAULT = dt.timedelta(days=2)
+#: the days read beside the whole calendar years of a cut, so that a run that reaches into them from before is seen to
+#: begin outside them: longer than the gap that ends a run (four days at most)
+_EDGE = dt.timedelta(days=7)
 #: the first day any archive of the repository holds (none begins before 2002): a station that opened earlier starts
 #: here
 _FIRST_ARCHIVE_DAY = dt.datetime(2002, 1, 1, tzinfo=dt.UTC)
@@ -247,6 +244,59 @@ def _widen(moment: dt.datetime | None, by: dt.timedelta) -> dt.datetime | None:
         return None
 
 
+class _Cut(NamedTuple):
+    """The rows that are read of the archives, and the calendar years that hold them whole."""
+
+    start: dt.datetime | None
+    end: dt.datetime | None
+    #: the first and last year, None where every row is read and there is nothing to ask
+    years: tuple[int, int] | None
+
+
+def _cuts(dataset: DatasetModel, start: dt.datetime | None, end: dt.datetime | None) -> list[_Cut]:
+    """Give what to read for a window, from the least to the whole archives (GH-5027).
+
+    The rows beside the window as far as the longest run of the dataset reaches, which say whether a run is long enough
+    anywhere near the window: where one is, the reporting step it is judged at is needed, that of the calendar year of
+    its first reading, so the whole years are read; and where they cannot tell it either, every row.
+    """
+    everything = _Cut(None, None, None)
+    if start is None and end is None:
+        return [everything]
+    margin = longest_run(dataset) + _NEIGHBOURS.get(dataset.resolution.name, _NEIGHBOURS_DEFAULT)
+    lower, upper = _widen(start, -margin), _widen(end, margin)
+    # no years are held whole: any run that counts and reaches the window asks for more
+    beside = _Cut(lower, upper, (1, 0))
+    first_year = lower.astimezone(dt.UTC).year if lower else 1
+    last_year = upper.astimezone(dt.UTC).year if upper else 9999
+    years = _Cut(
+        _widen(dt.datetime(first_year, 1, 1, tzinfo=dt.UTC), -_EDGE) if lower else None,
+        _widen(dt.datetime(last_year, 12, 31, 23, 59, 59, tzinfo=dt.UTC), _EDGE) if upper else None,
+        (first_year, last_year),
+    )
+    return [beside, years, everything]
+
+
+def _runs_read_alike(
+    rows: pl.DataFrame, dataset: DatasetModel, window: tuple[dt.datetime, dt.datetime], years: tuple[int, int]
+) -> bool:
+    """Tell whether `stuck` judges the rows of a window in these as in the whole archives (`runs_read_alike`)."""
+    if rows.is_empty():
+        return True
+    # of a stamp in two archives the core keeps the first row that has a value
+    series = rows.filter(pl.col("value").is_not_null()).unique(
+        ["parameter", "timestamp"], keep="first", maintain_order=True
+    )
+    # a stuck reading is no neighbour of a jump, so the runs a step beside the window count too; an end of the calendar
+    # is as open a side as none
+    start, end = window
+    near = (
+        max(start, dt.datetime.min.replace(tzinfo=dt.UTC) + _NEIGHBOURS_DEFAULT) - _NEIGHBOURS_DEFAULT,
+        min(end, dt.datetime.max.replace(tzinfo=dt.UTC) - _NEIGHBOURS_DEFAULT) + _NEIGHBOURS_DEFAULT,
+    )
+    return runs_read_alike(series, plan_for("hungaromet/observation", dataset), years=years, near=near)
+
+
 class HungaroMetObservationValues(TimeseriesValues):
     """Values class for the HungaroMet observation network."""
 
@@ -369,20 +419,51 @@ class HungaroMetObservationValues(TimeseriesValues):
             dataset = parameter_or_dataset.dataset
             columns = [parameter_or_dataset.name_original]
         settings = cast("Settings", self._sr.request.settings)
-        resolution = dataset.resolution.name
-        margin = _WINDOW_MARGIN[resolution]
-        start, end = _widen(self._sr.start, -margin), _widen(self._sr.end, margin)
+        # the oldest period first: the core keeps the first of the rows of one stamp that has a value, which is the
+        # historical archive's, the one with the final checks
+        archives = [
+            (period, archive, content)
+            for period, archive in self._archives_of(station_id, dataset)
+            if (content := self._download(archive, period, settings)) is not None
+        ]
+        start, end = self._sr.start, self._sr.end
+        rows = pl.DataFrame()
+        for cut in _cuts(dataset, start, end):
+            frames, archives = self._parse(archives, dataset, columns, cut)
+            if not frames:
+                return pl.DataFrame()
+            rows = pl.concat(frames)
+            if cut.years is None:
+                break
+            window = (start or dt.datetime.min.replace(tzinfo=dt.UTC), end or dt.datetime.max.replace(tzinfo=dt.UTC))
+            if _runs_read_alike(rows, dataset, window, cut.years):
+                break
+        # the station, resolution and dataset are the core's to write (`shape_provider_frame`)
+        return self._note_files_with_rows(rows, dataset)
+
+    def _parse(
+        self,
+        archives: list[tuple[Period, _Archive, bytes]],
+        dataset: DatasetModel,
+        columns: list[str],
+        cut: _Cut,
+    ) -> tuple[list[pl.DataFrame], list[tuple[Period, _Archive, bytes]]]:
+        """Parse the rows of a cut out of the archives, and give them with the archives that could be read."""
+        settings = cast("Settings", self._sr.request.settings)
         # the snow depth of the rain stations has codes for "no depth" beside the depth
         codes = [parameter.name_original for parameter in dataset.parameters if parameter.name == "snow_depth"]
         frames = []
-        # the oldest period first: the core keeps the first of the rows of one stamp that has a value, which is the
-        # historical archive's, the one with the final checks
-        for period, archive in self._archives_of(station_id, dataset):
-            content = self._download(archive, period, settings)
-            if content is None:
-                continue
+        readable = []
+        for period, archive, content in archives:
             try:
-                df = parse_values(content, columns, resolution=resolution, start=start, end=end, snow_depth_codes=codes)
+                df = parse_values(
+                    content,
+                    columns,
+                    resolution=dataset.resolution.name,
+                    start=cut.start,
+                    end=cut.end,
+                    snow_depth_codes=codes,
+                )
             except UnreadableArchiveError as error:
                 # an error page that was answered with a 200 or a file that has changed is no station without values
                 empty_or_page = not content.strip() or content.lstrip()[:1] == b"<"
@@ -398,16 +479,14 @@ class HungaroMetObservationValues(TimeseriesValues):
                 )
                 log.warning(f"The archive {archive.url} is left out: {error}")
                 continue
+            readable.append((period, archive, content))
             if not df.is_empty():
                 frames.append(
                     df.with_columns(
                         pl.lit(self._written.get(archive.url), dtype=pl.Datetime("us", "UTC")).alias(UPDATED)
                     )
                 )
-        if not frames:
-            return pl.DataFrame()
-        # the station, resolution and dataset are the core's to write (`shape_provider_frame`)
-        return self._note_files_with_rows(pl.concat(frames), dataset)
+        return frames, readable
 
 
 @dataclass(kw_only=True)

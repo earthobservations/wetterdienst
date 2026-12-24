@@ -102,8 +102,11 @@ see above), the oldest first (so that a stamp in two releases is the one of the 
 checks), with a cache that keeps `historical` for a week, `recent` for an hour and `now`, which the server rewrites every
 10 minutes (the 10-minute products) or every hour (the hourly one), for five minutes.
 
-The rows beside the window are read too (2 days of 10 minutes, 7 of hourly, 400 of daily values), as the plausibility
-checks that look for a run of one value or a jump judge the series before the window is cut; they are not returned. They
+The rows beside the window are read too, as the plausibility checks that look for a run of one value or a jump judge
+the series before the window is cut; they are not returned. They reach as far as the longest run that can be `stuck`
+and two days more (about 15 days of 10 minutes, 22 of hourly, 362 of daily values; 31 days of monthly ones). Where a run
+near the window is long enough to count, the whole calendar years around those days are read, as the step the series is
+reported at is that of the year, and where the year cannot tell it, every row of the archives. All of them
 are the rows of the archives the window reaches: an archive that holds no day of the window is not read for them, so a
 run that crosses from one archive into the next (the turn of the year, or the two archives of a station that left and
 came back) is judged on the side the window is on. The listing of the `historical` directory is kept for 12 hours, so

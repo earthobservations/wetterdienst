@@ -25,6 +25,10 @@ Types of changes:
 
 ### Fixed
 
+- `hungaromet/observation`: a window is judged by `stuck` as the whole archives it reaches are. A run
+  whose readings have gaps could be missed, and the step a series is reported at was read from the
+  rows beside the window instead of the calendar year. A short window now parses more rows beside it
+  (GH-5027)
 - REST API: a `csv` stream that ran into the request timeout while its station had rows kept what its
   walk over the stations had read in memory until Python's next full garbage collection; the walk is
   now freed as soon as that station is read (GH-5046)

@@ -1091,3 +1091,82 @@ def test_the_core_names_the_requests_with_the_source_of_the_data() -> None:
     assert metadata.license.spdx_id is None
     assert metadata.license.url == "https://odp.met.hu/ODP_General_Term_of_Use.pdf"
     assert metadata.timezone == "Europe/Budapest"
+
+
+def _hourly_rows(values: dict[dt.datetime, float]) -> list[str]:
+    return [f"   13711;{stamp:%Y%m%d%H}00;{value};" for stamp, value in values.items()]
+
+
+def _serve_hourly(monkeypatch: pytest.MonkeyPatch, values: dict[dt.datetime, float], column: str) -> None:
+    archive = _csv_zip(_hourly_rows(values), f"StationNumber;Time;{column};Q_{column}")
+    _serving_over(monkeypatch, {"hourly/recent/HABP_1H_13711_akt.zip": archive})
+
+
+def _assert_judged_as_in_the_whole_archive(parameter: str, window: tuple[str, str]) -> list[str]:
+    """Compare the flags of a window with those of the same stamps in a window that holds the whole archive."""
+    parameters = [("hourly", "data", parameter)]
+    whole = _values(parameters, "2026-01-01", "2026-12-20", "13711")
+    inside = _values(parameters, *window, "13711").sort("timestamp")
+    assert inside.height > 0
+    stamps = set(inside.get_column("timestamp").to_list())
+    expected = whole.filter(pl.col("timestamp").is_in(stamps)).sort("timestamp")
+    flags = inside.get_column("quality_flags").to_list()
+    assert flags == expected.get_column("quality_flags").to_list()
+    return flags
+
+
+def test_a_run_with_gaps_longer_than_a_week_is_judged_as_in_the_whole_archive(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """120 hourly pressures in whole hPa, four hours apart, are 20 days of one value and `stuck` (GH-5027)."""
+    first = dt.datetime(2026, 5, 1, tzinfo=UTC)
+    # changes of value before the run, which the step of the year is told by
+    values = {first - dt.timedelta(hours=40 - hour): 990.0 + hour % 7 for hour in range(36)}
+    values |= {first + dt.timedelta(hours=4 * n): 1012.0 for n in range(120)}
+    _serve_hourly(monkeypatch, values, "p")
+
+    flags = _assert_judged_as_in_the_whole_archive("pressure_air_site", ("2026-05-20", "2026-05-20T20:00"))
+
+    assert all("suspect:stuck" in (flag or "") for flag in flags)
+
+
+@pytest.mark.parametrize(
+    ("step", "stuck"),
+    [
+        # tenths elsewhere in the year: 24 readings of 10.0 are stuck, though the rows beside the window hold whole ones
+        (0.1, True),
+        # whole degrees: 30 readings are no run of 40
+        (1.0, False),
+    ],
+)
+def test_the_step_of_a_run_is_that_of_its_year_and_not_of_the_rows_beside_the_window(
+    monkeypatch: pytest.MonkeyPatch, *, step: float, stuck: bool
+) -> None:
+    """A window reads the step the series is reported at as the whole archive does (GH-5027)."""
+    january = dt.datetime(2026, 1, 1, tzinfo=UTC)
+    values = {january + dt.timedelta(hours=hour): round(5 + hour % 13 * step, 1) for hour in range(200)}
+    june = dt.datetime(2026, 6, 10, tzinfo=UTC)
+    values |= {june + dt.timedelta(hours=hour): 10.0 for hour in range(30)}
+    _serve_hourly(monkeypatch, values, "t")
+
+    flags = _assert_judged_as_in_the_whole_archive("temperature_air", ("2026-06-10", "2026-06-10T12:00"))
+
+    assert all(("suspect:stuck" in (flag or "")) is stuck for flag in flags)
+
+
+def test_a_jump_beside_a_stuck_run_before_the_window_is_judged_as_in_the_whole_archive(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A stuck reading is no neighbour, so the verdict of a run just before the window decides that of its rows."""
+    january = dt.datetime(2026, 1, 1, tzinfo=UTC)
+    values = {january + dt.timedelta(hours=hour): round(5 + hour % 13 * 0.1, 1) for hour in range(200)}
+    june = dt.datetime(2026, 6, 10, tzinfo=UTC)
+    # whole degrees before the run, which the rows beside the window would read the step from
+    values |= {june - dt.timedelta(hours=70 - hour): float(5 + hour % 7) for hour in range(40)}
+    values |= {june - dt.timedelta(hours=hour): 10.0 for hour in range(1, 31)}
+    values |= {june + dt.timedelta(hours=hour): 45.0 + hour for hour in range(6)}
+    _serve_hourly(monkeypatch, values, "t")
+
+    flags = _assert_judged_as_in_the_whole_archive("temperature_air", ("2026-06-10", "2026-06-10T05:00"))
+
+    assert not any("suspect:step" in (flag or "") for flag in flags)
