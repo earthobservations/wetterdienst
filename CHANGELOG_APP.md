@@ -47,8 +47,9 @@ Types of changes:
   screen it was copied from. A setting at the server's default is not in the link (GH-4842)
 - The place search lists large places first: German cities of the typed name (`Freiburg`, `Halle`),
   above the villages and places abroad that it listed before them. Where none has the name and the
-  first find is no city, country or state asked for, a city or town of that name leads; behind a
-  namesake abroad, a German city found under another one does (`Köln` for `Cologne`) (GH-4867)
+  first find is no city, country or state, nor an island, water or mountain of that name, a city or
+  town of that name leads; behind a namesake abroad, a German city found under another one does
+  (`Köln` for `Cologne`) (GH-4867)
 - `[Stripes, Compare]` "Use my location" no longer picks a station that stopped reporting or one
   farther than 50 km: it says so and names the nearest. On Stripes a saved place passes over stopped
   stations too (GH-4848)

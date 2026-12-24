@@ -201,12 +201,15 @@ function isNamed(name: string, query: string): boolean {
   return whole === typed || [' ', '(', '/', ','].some(after => whole.startsWith(`${typed}${after}`))
 }
 
+/** The kinds of place that a larger one of the same name may be listed above */
+const SMALL_SETTLEMENTS: ReadonlySet<PlaceKind> = new Set(['town', 'village', 'hamlet', 'district'])
+
 /**
  * The places that are moved to the front of the search's order (GH-4867), which ranks by how well a text matches more than by how large a place
- * is: Germany's cities of the typed name. Failing one, and only where the search's own first place is no city, country or region of that name, which
- * is what was asked for (`Wien` for `Vienna`, the state `Brandenburg`): the first city or country of that name, else the first town of that name, else
- * (where the first place is a namesake abroad) a city of Germany that the search found under another name than the one it answers with (`Köln` for `Cologne`). Everything else keeps the search's
- * own order, so that the namesakes abroad stay where they were.
+ * is: Germany's cities of the typed name. Failing one, and only where the search's own first place is not what was asked for (`protects`): the first
+ * city or country of that name, else the first town of that name, else (behind a namesake abroad) a city of Germany that the search found under
+ * another name than the one it answers with (`Köln` for `Cologne`). Everything else keeps the search's own order, so that the namesakes abroad stay
+ * where they were.
  */
 function leaders(hits: readonly Hit[], query: string): Hit[] {
   if (!query)
@@ -216,10 +219,10 @@ function leaders(hits: readonly Hit[], query: string): Hit[] {
   const germanCities = named.filter(hit => hit.german && hit.city)
   if (germanCities.length)
     return germanCities
-  // (a city or a country the search puts first may be found under its name in another language; a region only counts by the name typed, as `Freiburg`
-  // is answered in English with the canton of `Fribourg` first)
+  // what the search has first stays first where it is a city, a country or a state, which may be found under its name in another language (`Wien` for
+  // `Vienna`, `Kalifornien` for `California`), or anything else of exactly the text that no one settles in (the island `Elba`, the river `Rhine`)
   const [best] = hits
-  if (best && (large(best) || (best.place.kind === 'region' && isNamed(best.place.name, query))))
+  if (best && (large(best) || best.place.kind === 'region' || (!SMALL_SETTLEMENTS.has(best.place.kind) && isNamed(best.place.name, query))))
     return []
   const city = named.find(large)
   if (city)
@@ -229,7 +232,7 @@ function leaders(hits: readonly Hit[], query: string): Hit[] {
   if (town)
     return [town]
   // only where the search has a namesake abroad of exactly the text first (the village `Cologne` in Italy): a German place of the name, or a first place that is found
-  // under another name (`Freiburg` in Switzerland for `Fribourg`, a state, a river), is what was asked for
+  // under another name (`Freiburg` in Switzerland for `Fribourg`), is what was asked for
   if (!best || best.german || !isNamed(best.place.name, query))
     return []
   // not a city whose name has the text in it (`Mainz` for `Main`, `Wiesbaden` for `Wies`): that one was found under the name it has, and a river or a village of exactly the text stays first

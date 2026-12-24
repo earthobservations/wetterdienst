@@ -75,6 +75,10 @@ describe('a first place that a namesake abroad does not pass', () => {
     ['Prague', hit('Prag', 'place', 'city', 'CZ'), hit('Prague', 'place', 'town', 'US')],
     ['Brandenburg', hit('Brandenburg', 'place', 'state', 'DE', 'state'), hit('Brandenburg', 'place', 'city', 'US')],
     ['Kansas', hit('Kansas', 'place', 'state', 'US', 'state'), hit('Kansas City', 'place', 'city', 'US')],
+    ['California', hit('Kalifornien', 'place', 'state', 'US', 'state'), hit('California', 'place', 'town', 'US')],
+    ['Elba', hit('Elba', 'place', 'island', 'IT'), hit('Elba', 'place', 'town', 'US')],
+    ['Rhine', hit('Rhine', 'waterway', 'river', 'DE'), hit('Rhine', 'place', 'town', 'US')],
+    ['Jersey', hit('Jersey', 'place', 'island', 'JE'), hit('Jersey City', 'place', 'city', 'US')],
   ])('%s', (query, first, namesake) => {
     expect(placesOfPhoton({ features: [first, namesake] }, MAX_PLACES, query)!.map(place => place.name)).toEqual([first.properties.name, namesake.properties.name])
   })
