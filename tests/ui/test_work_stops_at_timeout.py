@@ -8,9 +8,10 @@ walk over the stations ends at the next one when it is set (`util.cancellation`)
 
 A slow provider stands in: a real `DwdObservationValues` whose collection of a station is a stub, so that the
 route, the middleware, the walk (`TimeseriesValues.query`) and the stream are the real ones. A station "is slow"
-by waiting for the event of the test, never for a time: where the walk is at the timeout is then known, and a slow
-runner changes nothing but how long the test takes. What is asserted is how many stations were read after the
-answer, which is the station in hand at most.
+by waiting for the event of the test, never for a time, and the timeout of the server is over when the walk is at the
+held station (`time_out_at`), not after a time: where the walk is at the timeout is then known, and a slow runner
+changes nothing but how long the test takes. What is asserted is how many stations were read after the answer, which
+is the station in hand at most. That a timeout ends after its seconds is `test_operations.py`'s.
 """
 
 from __future__ import annotations
@@ -21,6 +22,8 @@ import gc
 import logging
 import sys
 import threading
+import time
+import types
 import weakref
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
@@ -33,12 +36,12 @@ from tests.ui.test_operations import _HANG, _async_client, _first_served, _no_am
 from tests.ui.test_row_budget import _middleware
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
-from wetterdienst.ui import restapi
+from wetterdienst.ui import middleware, restapi, streaming
 from wetterdienst.util import cancellation
 from wetterdienst.util.cancellation import Cancellation, WorkAbandoned
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Callable, Iterator, Sequence
     from pathlib import Path
 
     from wetterdienst.model.result import ValuesResult
@@ -179,6 +182,44 @@ def slow(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[SlowProvid
         provider.release()
 
 
+def time_out_when(monkeypatch: pytest.MonkeyPatch, module: types.ModuleType, condition: Callable[[], bool]) -> None:
+    """Have one timeout that `module` waits under be over when `condition` holds, whatever its seconds say.
+
+    The middleware waits for a request and the stream for a chunk with `asyncio.wait`. Given the module's own
+    `asyncio` with another `wait`, the first wait with a timeout that is not done while `condition` holds is answered
+    as one that timed out. Every later wait is the real one.
+    """
+    real = asyncio.wait
+    over = False
+
+    async def wait(
+        tasks: set[asyncio.Future], *, timeout: float | None = None, return_when: str = asyncio.ALL_COMPLETED
+    ) -> tuple[set[asyncio.Future], set[asyncio.Future]]:
+        nonlocal over
+        if timeout is None or over:
+            return await real(tasks, timeout=timeout, return_when=return_when)
+        deadline = time.monotonic() + _HANG
+        while time.monotonic() < deadline:
+            done, pending = await real(tasks, timeout=0.005, return_when=return_when)
+            if done and (return_when == asyncio.FIRST_COMPLETED or not pending):
+                return done, pending
+            if condition() and not over:
+                over = True
+                return done, pending
+        return await real(tasks, timeout=0, return_when=return_when)
+
+    monkeypatch.setattr(module, "asyncio", types.SimpleNamespace(**{**asyncio.__dict__, "wait": wait}))
+
+
+def time_out_at(
+    slow: SlowProvider, monkeypatch: pytest.MonkeyPatch, station: str, *, module: types.ModuleType = middleware
+) -> None:
+    """Hold `station` and have the timeout be over once its collection has begun: the request's, or a chunk's."""
+    slow.hold(station)
+    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "60")
+    time_out_when(monkeypatch, module, slow.arrived(station).is_set)
+
+
 def _params(stations: Sequence[str], **more: str) -> dict[str, str]:
     return {
         "provider": "dwd",
@@ -210,8 +251,7 @@ def test_the_work_of_a_request_that_timed_out_ends_at_the_station_in_hand(
 ) -> None:
     """The 504 is the answer as before; the walk reads no station after the one in hand and gives its place back."""
     monkeypatch.setenv("WD_RESTAPI_MAX_CONCURRENT", "1")
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
-    slow.hold("00001")
+    time_out_at(slow, monkeypatch, "00001")
 
     async def run() -> tuple[Any, list[str], list[str], int]:
         async with _async_client() as client:
@@ -232,7 +272,7 @@ def test_the_work_of_a_request_that_timed_out_ends_at_the_station_in_hand(
     assert timed_out.status_code == 504
     body = timed_out.json()
     assert body["type"] == "urn:wetterdienst:problem:request-timeout"
-    assert "0.3 seconds" in body["detail"]
+    assert "60 seconds" in body["detail"]
     assert served == 200
     # not the six stations: those after the one in hand were not read
     assert _beyond_the_station_in_hand(final, at_timeout) == []
@@ -290,8 +330,8 @@ def test_requests_in_flight_together_never_see_each_others_cancellation(
             # the long one, in its walk and held at its first station
             other = asyncio.ensure_future(client.get("/api/v1/values", params=_params(STATIONS[6:9])))
             await _until(slow.arrived("00006").is_set, "the first request in its walk")
-            # the one that times out: its timeout is read as it begins
-            monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
+            # the one that times out: the other's wait has begun, and is not the one that is over
+            time_out_when(monkeypatch, middleware, slow.arrived("00001").is_set)
             timed_out = await client.get("/api/v1/values", params=_params(STATIONS[:6]))
             assert timed_out.status_code == 504
             slow.release()
@@ -311,8 +351,7 @@ def test_a_request_after_one_that_timed_out_is_not_cut_by_it(
     slow: SlowProvider, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The cancellation is left with the request that had it: the thread that served it takes no part of it on."""
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
-    slow.hold("00001")
+    time_out_at(slow, monkeypatch, "00001")
 
     async def run() -> Any:  # noqa: ANN401
         async with _async_client() as client:
@@ -338,9 +377,8 @@ def test_the_work_of_an_estimate_that_timed_out_ends_at_the_station_in_hand(
     No station has readings in the window, so the estimate reads on from one station to the next, as it does when
     the nearest stations have none.
     """
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
     slow.outside_window(*STATIONS)
-    slow.hold("00001")
+    time_out_at(slow, monkeypatch, "00001")
     params = {
         "provider": "dwd",
         "network": "observation",
@@ -387,8 +425,7 @@ def test_the_walk_of_a_request_that_timed_out_is_freed_without_a_collection(
     in a cycle that only a full collection frees (34, 66, 98 MB for three requests that timed out).
     """
     monkeypatch.setenv("WD_RESTAPI_MAX_CONCURRENT", "1")
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
-    slow.hold("00001")
+    time_out_at(slow, monkeypatch, "00001")
 
     async def run() -> None:
         async with _async_client() as client:
@@ -409,8 +446,7 @@ def test_the_work_ends_after_the_last_station_too(slow: SlowProvider, monkeypatc
 
     What follows the last station (the rows, the picture, the export of what was read) is made for nobody otherwise.
     """
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
-    slow.hold("00000")
+    time_out_at(slow, monkeypatch, "00000")
 
     async def run() -> int:
         async with _async_client() as client:
@@ -455,7 +491,11 @@ def test_a_request_that_is_cancelled_ends_its_work(
 def test_a_tool_that_the_assistant_gave_up_on_ends_its_work(
     slow: SlowProvider, monkeypatch: pytest.MonkeyPatch, timeout: str
 ) -> None:
-    """The assistant's own timeout of a tool call cancels it, and the walk of its request stops at its station."""
+    """The assistant cancels a tool call it gives up on, and the walk of its request stops at its station.
+
+    Its own timeout sends the same `notifications/cancelled`; a time would have to be long enough for a slow machine
+    to reach the station, so the call is cancelled once the walk is there.
+    """
     pytest.importorskip("fastmcp")
     from fastmcp import Client  # noqa: PLC0415
 
@@ -466,8 +506,10 @@ def test_a_tool_that_the_assistant_gave_up_on_ends_its_work(
 
     async def call() -> None:
         async with Client(build_mcp_server(restapi.app)) as client:
-            with pytest.raises(Exception, match=r"(?i)timed out|timeout"):
-                await client.call_tool("values", _params(STATIONS[:6]), timeout=0.5, raise_on_error=False)
+            given_up = asyncio.ensure_future(client.call_tool("values", _params(STATIONS[:6]), raise_on_error=False))
+            await _until(slow.arrived("00001").is_set, "the walk at the second station")
+            given_up.cancel()
+            await asyncio.gather(given_up, return_exceptions=True)
             walk = slow.cancellations.get("00001")
             assert walk is not None
             await _until(walk.is_set, "the work told to stop", 10)
@@ -520,11 +562,9 @@ def test_the_work_of_a_stream_that_timed_out_ends_at_the_station_in_hand(
 ) -> None:
     """A chunk that takes longer than the timeout ends the stream, and the walk behind it reads no more stations.
 
-    The timeout is two seconds, as in the stream tests of `test_operations.py`: the station that is held is the
-    chunk that is too late, and the ones before it are read at once.
+    The station that is held is the chunk that is too late, however long the ones before it take.
     """
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "2")
-    slow.hold("00002")
+    time_out_at(slow, monkeypatch, "00002", module=streaming)
     # the held station and those after it have no rows in the window: the chunk that is too late is one `next` of the
     # walk, which passes over them one after the other, and the check between them is the only thing that can stop it
     # (nothing asks for another chunk once the stream has ended)
@@ -552,8 +592,7 @@ def test_the_walk_of_a_stream_that_timed_out_is_freed_without_a_collection(
     slow: SlowProvider, monkeypatch: pytest.MonkeyPatch, fmt: str
 ) -> None:
     """As for a request: the stream's walk keeps nothing alive once its work has ended."""
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "2")
-    slow.hold("00002")
+    time_out_at(slow, monkeypatch, "00002", module=streaming)
     slow.outside_window(*STATIONS[2:6])
     client = TestClient(restapi.app, raise_server_exceptions=False)
 
@@ -636,8 +675,7 @@ def test_the_work_of_a_tool_that_timed_out_ends_at_the_station_in_hand(
 
     from wetterdienst.ui.mcp import build_mcp_server  # noqa: PLC0415
 
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
-    slow.hold("00001")
+    time_out_at(slow, monkeypatch, "00001")
 
     async def call() -> tuple[Any, list[str]]:
         async with Client(build_mcp_server(restapi.app)) as client:
@@ -652,7 +690,7 @@ def test_the_work_of_a_tool_that_timed_out_ends_at_the_station_in_hand(
 
     assert result.is_error
     assert "HTTP error 504" in result.content[0].text
-    assert "request timeout of 0.3 seconds" in result.content[0].text
+    assert "request timeout of 60 seconds" in result.content[0].text
     assert _beyond_the_station_in_hand(slow.snapshot(), at_timeout) == []
     assert len(slow.snapshot()) < 6
 
@@ -664,8 +702,7 @@ def test_python_has_no_deadline_and_the_server_leaves_none_behind(
     slow: SlowProvider, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A walk in Python reads every station, before a request and after one that timed out in the same thread."""
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
-    slow.hold("00001")
+    time_out_at(slow, monkeypatch, "00001")
 
     def walk() -> int:
         request = DwdObservationRequest(parameters=[PARAMETERS], start="2000-01-01", end="2000-01-10")

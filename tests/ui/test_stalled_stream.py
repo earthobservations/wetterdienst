@@ -23,7 +23,7 @@ from anyio import to_thread
 from tests.ui.test_client_that_left import _Connection, _status_of, _target, _wait, live_port  # noqa: F401
 from tests.ui.test_operations import _HANG
 from tests.ui.test_row_budget import _middleware, _until_async
-from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider, slow  # noqa: F401
+from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider, slow, time_out_at  # noqa: F401
 from wetterdienst.settings import Settings
 from wetterdienst.ui import restapi, streaming
 from wetterdienst.ui.middleware import RequestContextMiddleware
@@ -439,8 +439,7 @@ def test_a_stream_cut_by_the_timeout_of_a_chunk_holds_its_place_and_rows_until_t
     """The answer ends with the `error` line at once, but the station in hand is still being read."""
     monkeypatch.setenv("WD_RESTAPI_MAX_CONCURRENT", "1")
     monkeypatch.setenv("WD_RESTAPI_MAX_ROWS_IN_FLIGHT", "1000")
-    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "1")
-    slow.hold("00001")
+    time_out_at(slow, monkeypatch, "00001", module=streaming)
 
     with _Connection(live_port) as connection:
         connection.get(_target(STATIONS[:4], format="ndjson", timestamp="2000-01-01/2000-12-31"))
