@@ -158,7 +158,7 @@ describe('the page with no side', () => {
 describe('the pickers', () => {
   it('head their stations as DWD\'s, not as forecast stations (GH-4850)', async () => {
     const wrapper = await mountCompare()
-    expect(wrapper.findAllComponents(StationPicker).map(picker => picker.props('stationsLabel'))).toEqual(['DWD stations', 'DWD stations'])
+    expect(wrapper.findAllComponents(StationPicker).map(picker => (picker.props() as Record<string, unknown>).stationsLabel)).toEqual(['DWD stations', 'DWD stations'])
   })
 })
 
