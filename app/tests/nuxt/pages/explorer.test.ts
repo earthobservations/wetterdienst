@@ -1908,8 +1908,17 @@ describe('explorer Page before any input (GH-4868)', () => {
     await vi.waitFor(() => expect(dates(wrapper)).toEqual(['2008-10-18', '2008-11-17']))
     await vi.waitFor(() => expect(wrapper.text()).toContain('The page filled in these dates.'))
 
-    await wrapper.findAll('input[type="date"]')[0]!.setValue('2008-01-01')
+    await wrapper.findAll('input[type="date"]')[0]!.setValue('')
     await vi.waitFor(() => expect(wrapper.text()).not.toContain('The page filled in these dates.'))
+    // both emptied, which is no range of the reader's: still no note under empty fields
+    await wrapper.findAll('input[type="date"]')[1]!.setValue('')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('The page filled in these dates.')
+
+    // a point has no record that ended: the station still selected says nothing of its last days
+    vm.stationSelectionState.mode = 'interpolation'
+    vm.stationSelectionState.interpolation = { source: 'manual', latitude: 50, longitude: 8.9 }
+    await vi.waitFor(() => expect(dates(wrapper)).toEqual([day(30), day(0)]))
   })
 
   it('keeps the point and the dates of a link whose coverage takes a Retry, with one resolution to choose from', async () => {

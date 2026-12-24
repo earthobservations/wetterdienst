@@ -437,7 +437,7 @@ function wholeSpanWindow(span: Span, resolution: Resolution, rows: number): Fitt
  * The dates a required range starts with where no station says when its record begins (GH-4868: `wsv`, or a point): the last days up to today, as long as the
  * resolution reads well, and no longer than the date range form takes of a high resolution. A forecast's readings lie ahead, so it starts at today.
  */
-export function lastDaysRange(input: { resolution: Resolution | undefined, stationCount: number, parameterCount: number, future: boolean, now?: number }): { startDate: string, endDate: string } {
+export function lastDaysRange(input: { resolution: Resolution | undefined, stationCount: number, parameterCount: number, future: boolean, maxRows?: number, now?: number }): { startDate: string, endDate: string } {
   const { resolution, future } = input
   const today = dayOf(new Date(input.now ?? Date.now()))
   if (future)
@@ -450,10 +450,13 @@ export function lastDaysRange(input: { resolution: Resolution | undefined, stati
     days = 365
   else if (resolution === 'annual')
     days = 3652
-  if (resolution && HIGH_RESOLUTIONS.includes(resolution)) {
-    const perDay = 1440 / step!
-    days = Math.min(days, Math.floor(HIGH_RESOLUTION_MAX_VALUES / (perDay * Math.max(1, input.stationCount) * Math.max(1, input.parameterCount))))
-  }
+  const perDay = step ? 1440 / step : 1
+  const rowsPerStep = Math.max(1, input.stationCount) * Math.max(1, input.parameterCount)
+  if (resolution && HIGH_RESOLUTIONS.includes(resolution))
+    days = Math.min(days, Math.floor(HIGH_RESOLUTION_MAX_VALUES / (perDay * rowsPerStep)))
+  // and no more rows than the server sends at once (0 for no limit), so that Show is not refused over dates the page chose
+  if (input.maxRows && step)
+    days = Math.min(days, Math.floor(input.maxRows / (perDay * rowsPerStep)))
   return { startDate: isoDay(today - days * DAY), endDate: isoDay(today) }
 }
 

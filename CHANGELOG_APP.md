@@ -28,7 +28,8 @@ Types of changes:
 ### Changed
 
 - `[Explorer]` A select with one option is chosen, a required date range that no station bounds
-  starts with the last days (said under the fields), and a missing date is said only after "Show" is pressed (GH-4868)
+  starts with the last days (said under the fields), and a missing date is said only after "Show"
+  is pressed (GH-4868)
 
 ## [0.68.0] - 2026-12-24
 

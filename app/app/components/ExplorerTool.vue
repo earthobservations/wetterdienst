@@ -640,10 +640,11 @@ function startDateRange() {
 function startLastDays() {
   const { resolution, parameters, kind } = parameterSelectionState.value.selection
   const { mode, selection, dateRange } = stationSelectionState.value
-  // stations that have all ended (`knmi`) have their last days where the record ends, not today
-  const ends = selection.stations.map(station => station.end_timestamp ? Date.parse(station.end_timestamp.slice(0, 10)) : Number.NaN)
+  // stations that have all ended (`knmi`) have their last days where the record ends, not today. A point is none of them: stations may still be selected from before
+  const stations = mode === 'station' ? selection.stations : []
+  const ends = stations.map(station => station.end_timestamp ? Date.parse(station.end_timestamp.slice(0, 10)) : Number.NaN)
   const ended = ends.length && ends.every(Number.isFinite) ? Math.min(Math.max(...ends), Date.now()) : undefined
-  const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? selection.stations.length : 1, parameterCount: parameters.length, future: kind === 'forecast', now: ended })
+  const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? stations.length : 1, parameterCount: dataSettings.value.shape === 'wide' ? 1 : parameters.length, future: kind === 'forecast', maxRows: serverLimits.value.max_rows, now: ended })
   dateRange.startDate = chosen.startDate
   dateRange.endDate = chosen.endDate
   datesFilled.value = true
@@ -669,6 +670,8 @@ watch(
 function onRangeEdited() {
   const { startDate, endDate } = stationSelectionState.value.dateRange
   defaultWindow.value = null
+  // the dates are the reader's now, also where both were emptied: no note under empty fields
+  datesFilled.value = false
   if (!startDate && !endDate) {
     // a range that is not required, emptied: asking for everything, which is kept. One that is required
     // cannot be empty, and is the page's to fill again at the next change, as it always was; whether
