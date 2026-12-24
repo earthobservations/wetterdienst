@@ -63,7 +63,7 @@ The [MCP](../mcp.md) tool `coverage`, which answers [compact text](../compact.md
 
 <!-- /tabs -->
 
-The answer to the REST call, shortened to two of its 14 parameters:
+The answer to the REST call, shortened to two of its 14 parameters and to some of the fields:
 
 ```json
 {

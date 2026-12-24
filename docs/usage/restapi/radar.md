@@ -98,12 +98,14 @@ sites.
 | `legend` | the colours of the rain classes in mm/h |
 | `run`, `product`, `metadata` | the newest run, the product and [source and licence](../restapi.md#response-metadata) |
 
-An image is a PNG of 1200 x 1169 pixels, about 35 KB. Where it does not rain, or there is no data, it is transparent.
+An image is a PNG of 1200 x 1169 pixels, about 35 KB. Where it rains less than
+0.1 mm/h, or there is no data, it is transparent: the two look alike.
 
 - The images are in Web Mercator: put them on the `bounds` (a Leaflet `ImageOverlay` takes them as they are), and warp
   them again for another projection.
 - A pixel is a class of the rate, not a reading. A forecast is DWD's extrapolation of the rain's movement, not a model.
-- The headers `X-Wetterdienst-Radar-Time`, `-Run`, `-License` and `-Attribution` say what an image is.
+- The headers `X-Wetterdienst-Radar-Time`, `X-Wetterdienst-Radar-Run`, `X-Wetterdienst-License` and
+  `X-Wetterdienst-Attribution` say what an image is.
 
 A newest run older than 20 minutes is a `radar-stale` warning in `metadata`. [How the images are
 made](../../data/provider/dwd/radar/index.md#radar-frames-on-the-rest-api).
@@ -111,9 +113,9 @@ made](../../data/provider/dwd/radar/index.md#radar-frames-on-the-rest-api).
 ## Limits and caching
 
 - The forecast is served for the newest three runs only.
-- Load frames about 5 at a time: a server works on 20 requests at once.
-- A frame with a `run` may be reused for an hour (`max-age=3600`), one without for a minute, and the list for a minute
-  unless it is stale. All have an [`ETag`](../restapi.md#caching).
+- Load frames about 5 at a time: by default a server works on 20 requests at once.
+- A frame with a `run` may be reused for an hour (`max-age=3600`), one without for a minute, and the list for a minute.
+  All have an [`ETag`](../restapi.md#caching), except a stale list, which carries no cache header.
 
 ## Errors
 
@@ -121,7 +123,7 @@ An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |
-| 400 | `request-refused` | a `time` that is no multiple of 5 minutes, or not 0 to 120 minutes after the `run` |
+| 400 | `request-refused` | a `time` or `run` that cannot be read or is no multiple of 5 minutes, or a `time` not 0 to 120 minutes after the `run` |
 | 404 | `not-found` | a run DWD does not list, or a forecast of an older run |
 | 422 | `invalid-parameters` | a query parameter that is unknown or malformed, such as `past` above 360 |
 | 429 | `rate-limited` | the hosted server: too many requests from one client, retry after `Retry-After` |

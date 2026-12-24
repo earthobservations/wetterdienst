@@ -128,9 +128,8 @@ All are optional. Without any, the answer lists every parameter. Quality flags a
 
 `compact` is a quarter to three fifths smaller than the JSON, with the same cache headers and an `ETag` of its own. The
 MCP tool cuts an answer that is too long after whole entries; the route never cuts.
-The library's `get_glossary(options=...)` is the one call that takes `unit_targets`; the route, the tool and the command
-do not. Up to 0.205.0 the answer was the
-bare list, with no `metadata`.
+Only the Python functions `get_glossary` and `get_glossary_compact` take `unit_targets` (as `options=`); the route, the
+tool and the command do not. Up to 0.205.0 the answer was the bare list, with no `metadata`.
 
 </details>
 

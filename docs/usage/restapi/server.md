@@ -61,6 +61,8 @@ part of `values`:
 - It takes the settings parameters of [`values`](values.md), [`interpolate`](interpolate.md) and
   [`summarize`](summarize.md) and answers what they resolve to, so you can check them before fetching. Nothing is stored.
 - A value an endpoint refuses is refused here too, and so is an unknown parameter.
+- `interpolate` and `summarize` also report settings of the server that they have no parameter for.
+- `shape=wide` turns `drop_nulls` off.
 
 <details>
 <summary>Which parameter applies to which endpoint</summary>
@@ -158,8 +160,8 @@ A server without the key answers:
 | `configured` | whether the server has them (true where none are needed) |
 | `valid` | whether the provider accepts them; `null` means unknown, not rejected |
 
-This is the only route that asks the provider. It makes one attempt, which gives up after a few seconds, at most once a
-minute per network.
+Of these routes only this one asks the provider, and only where a key is configured. It makes one attempt, which gives
+up after a few seconds, at most once a minute per network (after 5 seconds where `valid` was `null`).
 
 ## Health and readiness
 
@@ -193,7 +195,8 @@ minute per network.
   server busy with its cap answers other requests with `server-busy` and stays ready. `/ready` is
   `Cache-Control: no-store`.
 - `HEAD /health` and `HEAD /ready` answer as their `GET` does, without a body, for monitors that probe with `HEAD`
-  (`wget --spider`). Other routes answer `HEAD` with a 405, and a `POST` to a probe is a 405 with `Allow: GET, HEAD`.
+  (`wget --spider`). The API routes, the index and `robots.txt` answer `HEAD` with a
+  405 (`/openapi.json`, `/docs` and `/redoc` answer it), and a `POST` to a probe is a 405 with `Allow: GET, HEAD`.
 
 </details>
 

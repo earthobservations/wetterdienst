@@ -1250,7 +1250,7 @@ to `rows` as `json` is, not streamed; `# end rows=` counts the readings (the row
 parameters and the legend as tables. The headers of the other formats (`X-Wetterdienst-License`, `Link`, ...) are
 sent as well. `providers` answers `format=compact` too (`GET /api/providers?format=compact`): the same media type, a
 header with the time, the counts and the warnings, and the tables `providers`, `licenses` (each licence once),
-`networks` and `credentials`, 58 % of the characters of the JSON, with the cache headers of the JSON and an `ETag` of its own, revalidated as the
+`networks` and `credentials`, about 60 % of the characters of the JSON, with the cache headers of the JSON and an `ETag` of its own, revalidated as the
 JSON is (the minute of `# retrieved:` is not part of the tag). `interpolate` and `summarize` answer `format=compact` too, as one body
 of the same media type (not streamed, held to `rows`): the header of `values` with the point (`# point:`), the table
 `stations` with the distance of each station from the point, a table of the point's readings for each dataset

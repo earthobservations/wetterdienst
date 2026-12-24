@@ -119,6 +119,8 @@ Only DWD's `mosmix`, `dmo` and `swsmos` list their runs.
 `icon_eu` has no `long` run. `metadata.warnings` names a station that the product does not cover (`unknown-station`),
 and the answer lists no run for it.
 
+MOSMIX-SNOW lists no run from May to October, or without snow, and no warning says so.
+
 ## Errors
 
 An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.

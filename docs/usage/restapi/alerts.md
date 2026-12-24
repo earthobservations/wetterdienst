@@ -133,7 +133,7 @@ All are optional. The point is given as both of `latitude` and `longitude`.
 
 - **`language`** · one of `de`, `en`, `es`, `fr`, `mul` · default `en`
 
-  The language of the texts. `mul` holds eight, the others in `translations`. Example: `language=de`
+  The language of the texts. `mul` holds eight: German in the fields, the other seven in `translations`. Example: `language=de`
 
 - **`timestamp`** · text · optional
 

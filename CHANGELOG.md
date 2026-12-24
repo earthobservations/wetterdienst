@@ -40,6 +40,10 @@ Types of changes:
 - `dwd/observation` 10 minute urban extreme wind: the `now` station list was a leftover file of
   July 2026, so its `end_timestamp` was five months old (GH-5026)
 - The warning for a station list without a station names the periods that were read (GH-4990)
+- Docs: the REST API page said that `history` takes every network with stations (only
+  `dwd/observation` has one), that only `get_glossary` takes `unit_targets` (`get_glossary_compact`
+  does too), and gave old sizes for the warnings without a place and for compact `providers`
+  (GH-5030)
 - Docs: `/api/values` has a page of its own, and it corrects the REST page: the plausibility check
   `floor` sets a value to 0.0 in `hard` mode, it does not remove it, and `stuck` is `soft` by default
   (GH-5030)

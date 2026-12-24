@@ -49,7 +49,8 @@ The [MCP](../mcp.md) tool `providers`, which answers [compact text](../compact.m
 
 <!-- /tabs -->
 
-The answer to the REST call, shortened to one of DWD's networks and to a part of `metadata`:
+The answer to the REST call, shortened to one of DWD's networks and to some of
+the fields:
 
 ```json
 {
@@ -95,7 +96,7 @@ All are optional. Without any, the answer lists every provider. Nothing is downl
 
 - **`format`** · one of `json`, `compact` · default `json`
 
-  JSON, or [compact text](../compact.md#providers), about 58 % of the size. Example: `format=compact`
+  JSON, or [compact text](../compact.md#providers), about 60 % of the size. Example: `format=compact`
 
 - **`pretty`** · true or false · default `false`
 
@@ -112,7 +113,7 @@ All are optional. Without any, the answer lists every provider. Nothing is downl
 | `provider`, `name_short`, `name_english`, `name_local` | the name to send as `provider`, and the names it goes by |
 | `country`, `country_code` | the country of the agency that runs it (ISO 3166-1 alpha-2, null for several countries) |
 | `license` | the terms it publishes its data under, as in [`metadata`](../restapi.md#response-metadata) |
-| `attribution` | the credit line to cite |
+| `attribution` | the credit line to cite, null where the provider states none |
 
 | Network | What it holds |
 | --- | --- |
@@ -129,7 +130,7 @@ A provider's country is not where its data is: DWD is German, and its forecasts 
 
 | `kind` | What it is | Which routes take it |
 | --- | --- | --- |
-| `observation`, `forecast`, `derived` | a network with stations and values | `stations`, `values`, `history`, `interpolate`, `summarize`, `coverage` |
+| `observation`, `forecast`, `derived` | a network with stations and values | `stations`, `values`, `statistics`, `interpolate`, `summarize`, `coverage`; `history` for `dwd/observation` only |
 | `radar`, `alerts`, `storm_cells` | a network without stations (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`) | [radar](radar.md), [warnings](alerts.md), [storm cells](storm-cells.md); those above answer a 404 |
 
 `configured` does not say that the provider accepts the credentials: ask [`/api/v1/auth`](server.md#check-credentials)
@@ -141,7 +142,7 @@ for one network.
 
 | Member | What it says |
 | --- | --- |
-| `scope` | `global` (stations on at least five continents), `national` (one country) or `regional` (between the two) |
+| `scope` | `global` (stations on at least five continents), `national` (one country, with its territories) or `regional` (between the two) |
 | `continents` | the continents the network is meant to serve, in alphabetical order |
 | `country_codes` | only for `regional`, where the list is short and exact |
 | `bbox` | `[west, south, east, north]` in degrees, around every station |
@@ -180,7 +181,8 @@ The answer may be reused for five minutes and has an [`ETag`](../restapi.md#cach
 | 503 | `server-busy` | too many requests at once: retry after `Retry-After` |
 | 504 | `request-timeout` | the server ran out of time: retry |
 
-A network the server cannot import (a broken package) is left out, and `metadata.warnings` says why.
+A network the server cannot import (a broken package) is left out, and `metadata.warnings` says why. Asked for by
+name, it answers a 500, or a 501 where an optional package is missing.
 
 ## More examples
 
