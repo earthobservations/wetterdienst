@@ -37,3 +37,10 @@ export function hasLead(body: unknown): boolean {
   const text = words(first.slice(2) as Node[])?.replace(/\s+/g, ' ').trim()
   return !!text && text.length <= LEAD_MAX && !text.endsWith(':')
 }
+
+/** Whether a page's body has a part of this class (`::div{.docs-example}`, `modules/docs/convert.ts`) */
+export function hasPart(body: unknown, part: string): boolean {
+  const nodes = (body as { value?: Node[] } | null | undefined)?.value ?? []
+  // the parser names the classes `className`, a list
+  return nodes.some(node => Array.isArray(node) && node[0] === 'div' && [node[1]?.class, node[1]?.className].flat().includes(part))
+}

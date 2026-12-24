@@ -227,14 +227,16 @@ _BY_PLACE = frozenset({StationsFilter.BY_RANK, StationsFilter.BY_DISTANCE, Stati
 
 
 def _lists_no_station(request: object) -> str:
-    """Say that the network lists no station for the parameters, and the periods where the request names some.
+    """Say that the network lists no station for the parameters, and the periods read where it has some.
 
     The network as `provider/network` (`_warn_no_positions` names it so), the class name where the registry lacks it.
     """
     from wetterdienst.api import Wetterdienst  # noqa: PLC0415
 
     network = Wetterdienst._network_of(type(request)) or type(request).__name__  # noqa: SLF001
-    periods = ", ".join(period.value for period in sorted(getattr(request, "periods", None) or ()))
+    # the periods read, which for a dataset may be one that `periods` does not hold (GH-4990)
+    read = getattr(request, "_periods_read", None)
+    periods = ", ".join(period.value for period in sorted(read() if read else ()))
     return f"{network} lists no station for the requested parameters" + (
         f" in the periods {periods}" if periods else ""
     )

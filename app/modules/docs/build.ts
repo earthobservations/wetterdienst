@@ -35,6 +35,27 @@ export const NAVIGATION_FILE = 'docs-navigation.json'
 
 const REPOSITORY = 'https://github.com/earthobservations/wetterdienst'
 
+/**
+ * The headings a page no longer has (GH-5029), to the id of the heading that says it now: an old link to one is followed there (the page's
+ * `aliases`, as for the ids of Sphinx)
+ */
+export const REMOVED_ANCHORS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'index.md': {
+    'two-ways-in': 'pick-how-you-want-to-work',
+    'install-and-make-a-first-request': 'pick-how-you-want-to-work',
+    'start-here': 'common-tasks',
+    'do-something': 'common-tasks',
+    'look-something-up': 'common-tasks',
+    'run-it-yourself': 'common-tasks',
+    'stay-current': 'common-tasks',
+    'the-project': 'common-tasks',
+  },
+  'usage/quickstart.md': {
+    'the-same-request-on-the-command-line': 'your-first-request',
+    'the-same-request-from-the-rest-api': 'your-first-request',
+  },
+}
+
 export interface BuiltPage {
   file: string
   route: string
@@ -96,7 +117,8 @@ function countHeadings(markdown: string, level: number): number {
   let open: ReturnType<typeof fenceOf> = null
   for (const line of markdown.split('\n')) {
     const mark = fenceOf(line)
-    if (open === null && mark) {
+    // (colons are components of the app in the converted text, not code)
+    if (open === null && mark && mark.char !== ':') {
       open = mark
       continue
     }
@@ -246,6 +268,12 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
     const title = mdc.title || entry.file.replace(/\.md$/, '').split('/').pop()!
     // (the title is a section for Sphinx as well: `usage/migrating.html#migrating-from-0-139-0`)
     const aliases = aliasesOf([{ id: titleIds.get(entry.file)!, text: title, depth: 1 }, ...headings.get(entry.file)!], entry.file === 'data/parameters.md' ? terms : undefined)
+    for (const [old, id] of Object.entries(REMOVED_ANCHORS[entry.file] ?? {})) {
+      if (anchors.get(entry.file)!.includes(id))
+        aliases[old] = id
+      else
+        problems.push(`${entry.file}: the removed anchor #${old} leads to #${id}, which is no heading of the page`)
+    }
     const seoTitle = entry.route === '/docs' ? 'Documentation' : (qualified.get(entry.route) ?? title)
     const lastmod = dates && !read.generated ? latestDay([join(paths.source, entry.file), ...read.files].map(file => dates.of(file))) : undefined
     const seoDescription = seoDescriptionOf(entry.route, seoTitle, mdc.description, readSections.get(entry.file)!)

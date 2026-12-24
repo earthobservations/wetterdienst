@@ -61,6 +61,9 @@ def _station_list(dataset: DatasetModel) -> pl.LazyFrame:
             "dataset": dataset.name,
             "latitude": [50.0 + _step(number, len(_STATION_IDS)) / 1000 for number, _ in enumerate(_STATION_IDS)],
             "longitude": 10.0,
+            # every list of `dwd/observation` has the dates, whatever they say
+            "start_timestamp": None,
+            "end_timestamp": None,
         },
         schema={
             "station_id": pl.String,
@@ -68,6 +71,8 @@ def _station_list(dataset: DatasetModel) -> pl.LazyFrame:
             "dataset": pl.String,
             "latitude": pl.Float64,
             "longitude": pl.Float64,
+            "start_timestamp": pl.Datetime("us", "UTC"),
+            "end_timestamp": pl.Datetime("us", "UTC"),
         },
     )
 

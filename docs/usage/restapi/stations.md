@@ -4,9 +4,15 @@ Find the weather stations of a network, with the station ids that [Get values](v
 
 `GET /api/v1/stations`, and `/api/stations` is [the same route](../restapi.md#versioning).
 
+<!-- example -->
+
 ## Example
 
 Which stations called Dresden had a record in August 2002?
+
+<!-- tabs -->
+
+**REST**
 
 ```bash
 curl -G "https://wetterdienst.eobs.org/api/v1/stations" \
@@ -17,8 +23,53 @@ curl -G "https://wetterdienst.eobs.org/api/v1/stations" \
   -d "timestamp=2002-08"
 ```
 
-The answer, shortened to the first of its three stations (the others are `01048` Dresden-Klotzsche and `01050`
-Dresden-Hosterwitz) and to some of its fields:
+**Python**
+
+The library needs no server.
+
+```python
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+
+request = DwdObservationRequest(
+    parameters=["daily/kl"],
+    start="2002-08",
+    end="2002-08",
+)
+stations = request.filter_by_name("Dresden", rank=5)
+print(stations.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst stations \
+  --provider=dwd \
+  --network=observation \
+  --parameters=daily/kl \
+  --name=Dresden \
+  --timestamp=2002-08
+```
+
+See [command line](../cli.md).
+
+**MCP**
+
+The [MCP](../mcp.md) tool `stations`, which answers [compact text](../compact.md) unless told otherwise:
+
+```json
+{
+  "provider": "dwd",
+  "network": "observation",
+  "parameters": "daily/kl",
+  "name": "Dresden",
+  "timestamp": "2002-08"
+}
+```
+
+<!-- /tabs -->
+
+The answer to the REST call, shortened to the first of its three stations (the others are `01048` Dresden-Klotzsche and
+`01050` Dresden-Hosterwitz) and to some of its fields:
 
 ```json
 {
@@ -42,42 +93,7 @@ Dresden-Hosterwitz) and to some of its fields:
 }
 ```
 
-The same question in Python. The library needs no server:
-
-```python
-from wetterdienst.provider.dwd.observation import DwdObservationRequest
-
-request = DwdObservationRequest(
-    parameters="daily/kl",
-    start="2002-08",
-    end="2002-08",
-)
-stations = request.filter_by_name("Dresden", rank=5)
-print(stations.df)
-```
-
-On the [command line](../cli.md):
-
-```bash
-wetterdienst stations \
-  --provider=dwd \
-  --network=observation \
-  --parameters=daily/kl \
-  --name=Dresden \
-  --timestamp=2002-08
-```
-
-As a call of the [MCP](../mcp.md) tool `stations`, which answers [compact text](../compact.md) unless told otherwise:
-
-```json
-{
-  "provider": "dwd",
-  "network": "observation",
-  "parameters": "daily/kl",
-  "name": "Dresden",
-  "timestamp": "2002-08"
-}
-```
+<!-- /example -->
 
 ## Parameters
 

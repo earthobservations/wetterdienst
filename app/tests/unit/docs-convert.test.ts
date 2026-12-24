@@ -303,6 +303,75 @@ describe('convertMyst', () => {
   })
 })
 
+describe('the variants of an example (`<!-- tabs -->`, GH-5029)', () => {
+  const PYTHON = '**Python**\n\nNo server.\n\n```python\nrequest\n```'
+  const REST = '**REST**\n\n```bash\ncurl x\n```'
+  const block = (...variants: string[]) => `# T\n\n<!-- tabs -->\n\n${variants.join('\n\n')}\n\n<!-- /tabs -->\n`
+
+  it('are tabs of the app, each with its label, and one after the other in the `.md`', () => {
+    const made = convertMyst(block(PYTHON, REST), base)
+    expect(made.problems).toEqual([])
+    expect(made.body).toBe(`::docs-tabs{tabs="python rest" block="1"}\n:::docs-tab{name="python"}\n${PYTHON}\n:::\n:::docs-tab{name="rest"}\n${REST}\n:::\n::\n`)
+    expect(convertMyst(block(PYTHON, REST), { ...base, target: 'gfm' }).body).toBe(`${PYTHON}\n\n${REST}\n`)
+  })
+
+  it('nest one level deeper inside a part of a page', () => {
+    const made = convertMyst(`# T\n\n<!-- example -->\n\n<!-- tabs -->\n\n${PYTHON}\n\n${REST}\n\n<!-- /tabs -->\n\n<!-- /example -->\n`, base)
+    expect(made.problems).toEqual([])
+    expect(made.body).toContain('::div{.docs-example}\n')
+    expect(made.body).toContain(':::docs-tabs{tabs="python rest" block="1"}\n::::docs-tab{name="python"}\n')
+  })
+
+  it('hide no heading after them from a label, inside a part of a page too', () => {
+    const made = convertMyst(`# T\n\n<!-- example -->\n\n## Example\n\n<!-- tabs -->\n\n${PYTHON}\n\n${REST}\n\n<!-- /tabs -->\n\n<!-- /example -->\n\n## Second\n\n(here)=\n## Third\n`, base)
+    expect(made.labels).toEqual([{ name: 'here', before: 2 }])
+  })
+
+  it('take a `{code-cell}`, with its recorded output', () => {
+    const cell = '**Python**\n\n```{code-cell}\n1\n```'
+    const made = convertMyst(block(cell, REST), { ...base, cellOutput: () => 'one' })
+    expect(made.problems).toEqual([])
+    expect(made.body).toContain('```python\n1\n```\n\n```text [Output]\none\n```')
+  })
+
+  it.each([
+    ['is not closed', `# T\n\n<!-- tabs -->\n\n${PYTHON}\n`],
+    ['is closed and not open', `# T\n\n${PYTHON}\n\n<!-- /tabs -->\n`],
+    ['has one variant', block(PYTHON)],
+    ['has a label there is not', block(PYTHON, '**Ruby**\n\n```ruby\nx\n```')],
+    ['has a label twice', block(PYTHON, PYTHON)],
+    ['has text before its first label', block('Text', PYTHON, REST)],
+    ['has a variant without code', block(PYTHON, '**REST**\n\nAsk the server.')],
+    ['has a heading', block(PYTHON, `${REST}\n\n## Inside`)],
+    ['has a note', block(PYTHON, `${REST}\n\n\`\`\`{note}\nx\n\`\`\``)],
+    ['has a GitHub alert', block(PYTHON, `${REST}\n\n> [!NOTE]\n> x`)],
+    ['has HTML', block(PYTHON, `${REST}\n\n<details>`)],
+    ['holds tabs', block(PYTHON, `${REST}\n\n<!-- tabs -->`)],
+    ['has indented marks', `# T\n\n  <!-- tabs -->\n\n${PYTHON}\n\n${REST}\n\n  <!-- /tabs -->\n`],
+    ['has marks without spaces', `# T\n\n<!--tabs-->\n\n${PYTHON}\n\n${REST}\n\n<!--/tabs-->\n`],
+    ['has an indented label', block(PYTHON, REST, ' **MCP**\n\n```json\n{}\n```')],
+    ['has an indented heading', block(PYTHON, `${REST}\n\n ## Inside`)],
+    ['has an underlined heading', block(PYTHON, `${REST}\n\nInside\n------`)],
+  ])('are a problem where the block %s', (_what, source) => {
+    expect(convertMyst(source, base).problems).not.toEqual([])
+  })
+
+  it('leave a mark inside a code block alone', () => {
+    const shown = '**MCP**\n\n````markdown\n<!-- /tabs -->\n**Ruby**\n````'
+    expect(convertMyst(block(PYTHON, shown), base).problems).toEqual([])
+    expect(convertMyst('# T\n\n```markdown\n<!-- tabs -->\n```\n', base).problems).toEqual([])
+  })
+
+  it('are no paragraph that describes the page, as the introduction of the home is', () => {
+    expect(convertMyst(`${block(PYTHON, REST)}\nThe page.\n`, base).description).toBe('The page.')
+    expect(convertMyst('# T\n\n<!-- intro -->\n\nThe home.\n\n<!-- /intro -->\n', base).description).toBe('The home.')
+  })
+
+  it('say so where a note stands in a part of a page', () => {
+    expect(convertMyst('# T\n\n<!-- example -->\n\n```{note}\nx\n```\n\n<!-- /example -->\n', base).problems).toHaveLength(1)
+  })
+})
+
 describe('resolvePath', () => {
   it('resolves against the page and keeps the `..` that leaves docs/', () => {
     expect(resolvePath('usage/restapi.md', '../data/parameters.md')).toBe('data/parameters.md')

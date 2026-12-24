@@ -532,3 +532,68 @@ def test_the_cached_copy_of_a_list_that_names_no_station_is_dropped(tmp_path: Pa
 
         df = metaindex._read_station_list(f"{server.base}{path}", settings).collect()  # noqa: SLF001
     assert df.get_column("station_id").to_list() == ["00001"]
+
+
+_NOW = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/5_minutes/precipitation/now/"
+
+
+def _serve_now(monkeypatch: pytest.MonkeyPatch, files: dict[str, bytes | None]) -> None:
+    """Stand in for the `now` directory: the names it lists, None for one the server answers with a 404."""
+
+    def _file_index(url: str, **_: object) -> pl.LazyFrame:
+        return pl.LazyFrame({"filename": list(files), "url": [f"{url}{name}" for name in files]})
+
+    def _download_file(url: str, **_: object) -> File:
+        content = files[url.removeprefix(_NOW)]
+        if content is None:
+            return File(url=url, content=FileNotFoundError("gone"), status=404)
+        return File(url=url, content=BytesIO(content), status=200)
+
+    monkeypatch.setattr(metaindex, "_create_file_index_for_dwd_server", _file_index)
+    monkeypatch.setattr(metaindex, "download_file", _download_file)
+    monkeypatch.setattr(metaindex, "forget_listing_of_missing_file", lambda *_: None)
+
+
+def _read_now() -> list[tuple[str, str]]:
+    return (
+        create_meta_index_for_climate_observations(
+            dataset=DwdObservationMetadata.minute_5.precipitation, period=Period.NOW, settings=Settings()
+        )
+        .collect()
+        .select("station_id", "name")
+        .rows()
+    )
+
+
+_MAIN = "5min_now_rr_Beschreibung_Stationen.txt"
+_PARTNER = "5min_now_rr_Beschreibung_Stationen_partner.txt"
+
+
+@pytest.mark.parametrize("names", [[_MAIN, _PARTNER], [_PARTNER, _MAIN]], ids=["main-first", "partner-first"])
+def test_the_partner_list_is_read_with_the_main_one_which_wins(
+    monkeypatch: pytest.MonkeyPatch, names: list[str]
+) -> None:
+    """A station of either is found, one of both has the main list's row, whichever is listed first (GH-5026)."""
+    contents = {_MAIN: _list("00001 Main", "00002 Main"), _PARTNER: _list("00002 Partner", "00003 Partner")}
+    _serve_now(monkeypatch, {name: contents[name] for name in names})
+
+    assert _read_now() == [("00001", "Main"), ("00002", "Main"), ("00003", "Partner")]
+
+
+@pytest.mark.parametrize("content", [None, b""], ids=["gone", "no bytes"])
+def test_a_partner_list_that_cannot_be_read_is_done_without(
+    monkeypatch: pytest.MonkeyPatch, content: bytes | None
+) -> None:
+    """The stations of the main list are not lost with it."""
+    _serve_now(monkeypatch, {_MAIN: _list("00001 Main"), _PARTNER: content})
+
+    assert _read_now() == [("00001", "Main")]
+
+
+def test_a_leftover_list_is_read_only_where_there_is_no_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A `_` name, which sorts first, is DWD's leftover: the `now` extreme wind of the towns had one of July."""
+    _serve_now(monkeypatch, {"_Beschreibung_Stationen.txt": _list("00001 Leftover"), _MAIN: _list("00001 Main")})
+    assert _read_now() == [("00001", "Main")]
+
+    _serve_now(monkeypatch, {"_Beschreibung_Stationen.txt": _list("00001 Leftover")})
+    assert _read_now() == [("00001", "Leftover")]

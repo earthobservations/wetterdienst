@@ -102,7 +102,17 @@ def _create_meta_index_for_climate_observations(
     *,
     urban: bool = False,
 ) -> pl.LazyFrame:
-    """Create metadata DataFrame for climate observations."""
+    """Create metadata DataFrame for climate observations.
+
+    The directory has one description of its stations, but for two kinds of files beside it:
+
+    - `..._Stationen_partner.txt` (the `now` directories of the 1 and 5 minute precipitation) lists the stations of
+      partners, some of which the main list does not have. It is read with the main one, which is the one kept for a
+      station that both list (GH-5026).
+    - a name beginning with `_` is a leftover of DWD's that it does not overwrite (the `now` directory of the urban
+      extreme wind held a `_Beschreibung_Stationen.txt` of 2026-07-21 on 2026-12-24), as for the data files. It is
+      read only where there is no other.
+    """
     url = _build_url_from_dataset_and_period(dataset, period)
     df_files = _create_file_index_for_dwd_server(url, settings=settings, ttl=CacheExpiry.METAINDEX)
     # Find the one meta file from the files listed on the server
@@ -115,7 +125,18 @@ def _create_meta_index_for_climate_observations(
     if df_files.is_empty():
         forget_description_missing(url, settings, CacheExpiry.METAINDEX)
         raise DescriptionFileMissingError(url, station_ids=station_ids_of_files(names))
-    return _read_station_list(df_files.get_column("url").to_list()[0], settings, urban=urban)
+    urls = dict(zip(df_files.get_column("filename"), df_files.get_column("url"), strict=True))
+    current = {name: file_url for name, file_url in urls.items() if not name.startswith("_")} or urls
+    partners = [file_url for name, file_url in current.items() if name.lower().endswith("_partner.txt")]
+    mains = [file_url for file_url in current.values() if file_url not in partners]
+    if not mains:
+        mains, partners = partners, []
+    meta_index = _read_station_list(mains[0], settings, urban=urban)
+    others = [df for partner in partners if (df := _read_list_if_any(partner, settings, urban=urban)) is not None]
+    if not others:
+        return meta_index
+    frames = [meta_index, *(df.lazy() for df in others)]
+    return pl.concat(frames).unique(subset=["station_id"], keep="first", maintain_order=True)
 
 
 def _read_station_list(url: str, settings: Settings, *, urban: bool = False) -> pl.LazyFrame:
@@ -142,10 +163,10 @@ def _read_station_list(url: str, settings: Settings, *, urban: bool = False) -> 
     return _read_meta_df(file, urban=urban)
 
 
-def _read_list_if_any(url: str, settings: Settings) -> pl.DataFrame | None:
-    """Read one of the lists of the year directories, None where it names no station or is gone."""
+def _read_list_if_any(url: str, settings: Settings, *, urban: bool = False) -> pl.DataFrame | None:
+    """Read a list that can be done without (of a year directory, of partners), None where it names none or is gone."""
     try:
-        return _read_station_list(url, settings).collect(background=False)
+        return _read_station_list(url, settings, urban=urban).collect(background=False)
     except DescriptionFileMissingError:
         log.info("The list of stations %s names none, so it is passed over.", url)
     except DownloadError as e:
