@@ -25,6 +25,10 @@ Types of changes:
 
 ### Fixed
 
+- `[Docs]` the REST API pages: only images have a side limit (not the `html` chart); an unknown
+  dataset in `parameters` is a 400, not a 404; a warning does not always list ten stations; the
+  tags, the replacements for `sql` and the formats in the chart refusal were incomplete; a chart
+  has no time limit of its own (GH-5030)
 - `rmi/observation`: a long window of 10-minute or hourly values completes: it is read in queries
   of three months or of a year, and no page is larger than 100,000 rows. One query of the whole
   window, with a page of 500,000 rows, was answered with a 502 or cut short by the server for a few
