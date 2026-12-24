@@ -31,8 +31,8 @@ Types of changes:
 - `eccc/observation`: `filter_by_name`, `values` by `name` and the `stations` listing with a
   `timestamp` no longer leave out a station because the window lies before the first date of its
   collection, which is after the first value of most stations; only its `FIRST_DATE` after the
-  window does; a name can so match a station whose collection starts after the window, which may hold
-  no reading in it (GH-4884)
+  window does; a name or a listing can so give a station whose collection starts after the window,
+  which may hold no reading in it (GH-4884)
 - REST API: a `csv` stream that ran into the request timeout while its station had rows kept what its
   walk over the stations had read in memory until Python's next full garbage collection; the walk is
   now freed as soon as that station is read (GH-5046)
