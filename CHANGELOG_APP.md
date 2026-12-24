@@ -18,12 +18,6 @@ Types of changes:
 
 ### Added
 
-- `[Query]` `[Map]` `[History]` `[Heavy rainfall]` `[Stripes]` `[Forecast]` `[Radar]` The guided
-  tour, "Show me how", on seven more pages, each with an example: four as in their "About", the
-  climate stripes of Hohenpeißenberg, the forecast of Hamburg-Fuhlsbüttel and the radar of now; on
-  the map and the radar it is a chip over the map. What you had chosen is there again when a tour
-  ends; on the radar, your own picture stops updating while its tour runs. All languages but `en`
-  are machine-made (GH-5035)
 - `[Docs]` Python, command line, REST and MCP of one example are tabs (the pages of one endpoint,
   the Quickstart and the start page). The chosen one holds on every page and is kept in the browser
   (localStorage `wd-docs-tab`, named on the privacy page). Without scripts and in print all are
@@ -35,11 +29,34 @@ Types of changes:
   tasks. It has no side menu (GH-5029)
 - `[Docs]` On a wide screen (from 1280 px) the call and answer of an API page stand beside its
   parameters. "On this page" is then folded above the text (GH-5029)
+
+## [0.68.0] - 2026-12-24
+
+Paired with backend 0.208.0. It needs no route or field that 0.207.0 or 0.206.0 lacks and runs with
+them too.
+
+### Added
+
+- `[Query]` `[Map]` `[History]` `[Heavy rainfall]` `[Stripes]` `[Forecast]` `[Radar]` The guided
+  tour, "Show me how", on seven more pages, each with the example of its "About"; on the map and
+  the radar it is a chip over the map. What you had chosen is there again when a tour ends; on the
+  radar, your own picture stops updating while its tour runs. All languages but `en` are
+  machine-made (GH-5035)
+- `[Docs]` Four endpoints of the REST API have pages of their own, listed under "REST API" in the
+  side menu: "Find stations", "Get values", "Read a station's history" and "Look up station ids".
+  Each has a real call with its answer, the parameters, what can go wrong and more examples. The
+  REST API page keeps a short summary of each under the same heading (GH-5030)
+
+### Changed
+
 - `[Docs]` The documentation has a header of its own (Guides, Data, API reference, Web app, search,
   "Open the app"), a side menu of the part you are in, at most two levels deep, and the path above
-  each title, which the structured data of the Data pages now includes too. On a phone or tablet the
-  side menu opens from the header. A provider's pages are reached through its own menu. Addresses are
-  unchanged (GH-5029)
+  the title of deeper pages, which the structured data of the Data pages now includes too. "Previous"
+  and "Next" follow the order of the header. On a phone or tablet the side menu opens from the
+  header. A provider's pages are reached through its own menu. The app's tools and the support heart
+  are no longer in the header of these pages. Addresses are unchanged (GH-5029)
+- `[History]` "Device history", "Geography history" and "Missing data history" stay open, if you
+  had opened them, when you clear the result and show the same station again (GH-5035)
 
 ### Fixed
 
@@ -48,6 +65,7 @@ Types of changes:
   screen narrower than 360 px a name in code of more than 30 characters may break at its signs,
   rather than inside a part of it (GH-5029)
 - `[Docs]` A link in a note or warning is readable in light mode (GH-5038)
+- `[Query]` Escape closes the chart's tooltip also while the pointer is in it (GH-5035)
 
 ## [0.67.0] - 2026-12-23
 
@@ -3448,7 +3466,8 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 - Add Andreas Motl to authors list
 -
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.67.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.68.0...HEAD
+[0.68.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.67.0...app-v0.68.0
 [0.67.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.66.0...app-v0.67.0
 [0.66.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.65.0...app-v0.66.0
 [0.65.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.64.0...app-v0.65.0
