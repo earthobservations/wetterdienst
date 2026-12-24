@@ -15,7 +15,8 @@ The request id, the host check, the cap on requests served at once, the request 
   names for a server it starts on the loopback interface.
 - **The cap** (`WD_RESTAPI_MAX_CONCURRENT`, 20 by default, 0 for none) counts the requests under `/api` being
   served. One past the cap is a 503 problem of the kind `server-busy`, with `Retry-After`, before anything starts.
-  A request keeps its slot until its handler is done, not until its answer is sent: see the timeout. So does a
+  A request keeps its slot until its handler is done and its answer is handed to the server, which for a large body
+  and a stream is at the pace of the client (below); it is not freed by the timeout alone (below). So does a
   request whose client has left or that is cancelled (an MCP client that gave up): its work is told to stop and ends
   with the station in hand, and the slot is back then and not before (GH-4936). A request that waits for the rows
   budget (below) is not counted while it waits, so that the small requests are
@@ -144,7 +145,7 @@ def request_timeout() -> float | None:
 
 
 def stall_timeout() -> float | None:
-    """Read how long a stream may be taken nothing of, in seconds, None for no limit (`ui.streaming`)."""
+    """Read how long an answer may be taken nothing of, in seconds, None for no limit (`ui.streaming`)."""
     try:
         seconds = Settings().restapi_stall_timeout
     except Exception:  # noqa: BLE001
@@ -361,7 +362,9 @@ class _Exchange:
 
     async def _deliver(self, message: Message) -> None:
         """Hand a message to the server, unless nobody is left to read it."""
-        # what is sent to a client that has left is dropped here, as a server that tells it by an error would have it
+        # what is sent to a client that has left is dropped here, as a server that tells it by an error would have it.
+        # A client that pipelined a second request is told to that one alone, so the pieces go on to the closed
+        # connection, which the server logs: it says of no earlier request that its client has gone
         if not (self.dropped or self._stalled or (self._watcher is not None and self._gone.is_set())):
             await self.client_send(message)
 
@@ -495,7 +498,8 @@ class RequestContextMiddleware:
                 response = problem_response(scope, 504, detail, ProblemKind.REQUEST_TIMEOUT)
                 await response(scope, exchange.client_receive, exchange.client_send)
                 return
-            # the response has begun: what is left is a stream's, which times its own chunks
+            # the response has begun: what is left is to send it, held to the stall timeout, and a stream's chunks,
+            # which it times itself
             await task
         except asyncio.CancelledError:
             # not `task.cancel()`: a handler in its thread does not hear it, and a task that is cancelled is done for

@@ -382,6 +382,10 @@ def held_to(send: Send, seconds: float | None) -> Send:
 
 async def within(send: Send, message: Message, seconds: float | None) -> None:
     """Send one message, and raise `Stalled` where the client has not made room for it in `seconds` (None: ever)."""
+    if seconds is None:
+        # no time of ours: a `TimeoutError` of the server's `send` is its own, and is left to be one
+        await send(message)
+        return
     try:
         async with asyncio.timeout(seconds):
             await send(message)

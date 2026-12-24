@@ -682,3 +682,13 @@ def test_an_answer_whose_start_the_server_does_not_take_gives_its_place_back(
 
     assert in_flight == 0
     assert [m["type"] for m in sent] == ["http.response.start"]
+
+
+def test_without_a_stall_timeout_a_timeout_of_the_servers_own_send_is_left_to_be_one() -> None:
+    """A server may report a connection that timed out by a `TimeoutError` of `send`: it is not the stall timeout."""
+
+    async def send(_message: Message) -> None:
+        raise TimeoutError
+
+    with pytest.raises(TimeoutError):
+        asyncio.run(streaming.within(send, {"type": "http.response.start"}, None))
