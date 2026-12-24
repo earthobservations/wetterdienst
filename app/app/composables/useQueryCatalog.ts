@@ -7,7 +7,7 @@ import { describeFetchError } from '~/utils/api-error'
 import { createLimiter } from '~/utils/limiter'
 import { catalogOf, datasetsOf, networkKey } from '~/utils/query-catalog'
 import { mergeStations } from '~/utils/query-tables'
-import { withinDeadline } from '~/utils/within-deadline'
+import { gaveUpWaiting, withinDeadline } from '~/utils/within-deadline'
 
 // What the Query page can name, read from the requests the app makes anyway (GH-4554): the networks of `GET /api/providers`
 // (shared with every other page by its key), the datasets and parameters of a network from `GET /api/coverage`, with the units and
@@ -105,8 +105,7 @@ export function useQueryCatalog() {
       await refresh()
     // no reason where nothing said one: the page words it, as it does where the wait was given up, whose error is the browser's own words (GH-5050)
     if (status.value === 'error' || !providers.value) {
-      const gaveUp = (error.value?.cause as { name?: string } | undefined)?.name === 'TimeoutError'
-      throw new ProvidersUnavailableError(error.value && !gaveUp ? describeFetchError(error.value) : '')
+      throw new ProvidersUnavailableError(error.value && !gaveUpWaiting(error.value) ? describeFetchError(error.value) : '')
     }
     // the watcher has its turn after this one: the catalogue is made here, so that the run reads it
     applyProviders(providers.value)

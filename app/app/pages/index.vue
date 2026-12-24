@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TOOLS } from '~/utils/sections'
+import { gaveUpWaiting } from '~/utils/within-deadline'
 
 const { t } = useI18n()
 const localePath = useAppLocalePath()
@@ -197,7 +198,7 @@ const dataKinds = computed(() => [
           variant="subtle"
           icon="i-ph-warning-circle"
           :title="t('common.requestFailed')"
-          :description="providersFailure"
+          :description="gaveUpWaiting(providersError) ? undefined : providersFailure"
           :actions="[{ label: t('common.retry'), onClick: () => refreshProviders() }]"
         />
         <div v-else-if="providersLoading" class="flex flex-wrap gap-2" role="status" :aria-label="t('common.loading')" aria-busy="true">

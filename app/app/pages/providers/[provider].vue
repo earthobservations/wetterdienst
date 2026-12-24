@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ProviderNetwork } from '#shared/types/api'
 import { alternateLinks, canonicalUrl, countryName, providerKindsText, providerPath, providerSeoText } from '#shared/utils/seo'
+import { gaveUpWaiting } from '~/utils/within-deadline'
 
 const { t, locale } = useI18n()
 const localePath = useAppLocalePath()
@@ -118,7 +119,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         variant="subtle"
         icon="i-ph-warning-circle"
         :title="t('common.requestFailed')"
-        :description="failure"
+        :description="gaveUpWaiting(error) ? undefined : failure"
         :actions="[{ label: t('common.retry'), onClick: () => refresh() }]"
       />
       <UEmpty v-else-if="pending && !data" loading :title="t('common.loading')" />
