@@ -2235,7 +2235,7 @@ html[data-docs-tab="mcp"] .docs-tabs-block:has(> [data-tab="mcp"]) > .docs-tabba
     font-weight: 600;
     cursor: pointer;
   }
-  .docs-toc-inline ul {
+  .docs-toc-inline > ul {
     columns: 14rem 2;
     padding-block: 0.25rem;
     border-block: 1px solid var(--ui-border);
@@ -2244,6 +2244,10 @@ html[data-docs-tab="mcp"] .docs-tabs-block:has(> [data-tab="mcp"]) > .docs-tabba
     display: block;
     padding-block: 0.25rem;
     color: var(--ui-text-muted);
+  }
+  /* a heading and those under it stay in one column */
+  .docs-toc-inline > ul > li {
+    break-inside: avoid;
   }
   .docs-toc-inline li li a {
     padding-inline-start: 1rem;
@@ -2338,6 +2342,9 @@ html[data-docs] body:has(.docs-home) {
   }
   .docs-home .docs-prose > .docs-demo {
     grid-column: 2;
+    margin-block-start: 0;
+  }
+  .docs-home .docs-demo > :first-child {
     margin-block-start: 0;
   }
 }

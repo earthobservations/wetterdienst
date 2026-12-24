@@ -178,3 +178,9 @@ test('"On this page" is above the text where the example has taken its place', a
   await page.setViewportSize({ width: 1024, height: 900 })
   await expect(list).toBeHidden()
 })
+
+test('on the home the question over the tabs starts level with the headline\'s column, not centred against the code', async ({ page }) => {
+  await page.goto('/docs')
+  const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y
+  expect(Math.abs(await top('.docs-intro') - await top('.docs-demo > p'))).toBeLessThanOrEqual(1)
+})
