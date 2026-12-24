@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Estimerede {count} værdier overskrider grænsen på {max}. Indsnævr venligst datointervallet.",
     "defaultNote": "Standardinterval: de nyeste data ({span}, omkring {rows} rækker), så serveren kan sende dem på én gang.",
     "defaultNoteClear": "Ryd datointervallet for at bede om alt.",
+    "filledNote": "Siden har udfyldt disse datoer. Ret dem for at spørge om en anden periode.",
     "clear": "Ryd datointerval"
   },
   "map": {

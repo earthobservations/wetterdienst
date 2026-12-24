@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Geschätzte {count} Werte überschreiten das Limit von {max}. Bitte den Zeitraum eingrenzen.",
     "defaultNote": "Voreingestellter Zeitraum: die neuesten Daten ({span}, etwa {rows} Zeilen), damit der Server sie auf einmal senden kann.",
     "defaultNoteClear": "Lösche den Zeitraum, um alles abzufragen.",
+    "filledNote": "Diese Daten hat die Seite eingetragen. Ändere sie, um einen anderen Zeitraum abzufragen.",
     "clear": "Zeitraum löschen"
   },
   "map": {

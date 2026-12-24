@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Schätte {count} Weerten överschrieden dat Limit vun {max}. Grenz den Tietruum bitte in.",
     "defaultNote": "Standard-Tietruum: de niegsten Daten ({span}, rund {rows} Reegen), dormit de Server se up eenmal schicken kann.",
     "defaultNoteClear": "Wisch den Tietruum, wenn du allens afragen wullt.",
+    "filledNote": "Disse Datumsangaven hett de Siet indragen. Änner se, wenn du na en annern Tietruum fragen wullt.",
     "clear": "Tietruum wischen"
   },
   "map": {
@@ -1576,7 +1577,7 @@
     "trendline": "Trendlinie",
     "emptyHint": "Söök Parameter un Stationen ut un klick op „Wiesen“ – denn man tau, denn warrt de Daten laadt.",
     "selectionChanged": "Utwahl ännert, drück to'n Opfrischen op „{button}“",
-    "noRows": "De Anfraag is stellt worrn un hett keen Regen trüchgeven.",
+    "noRows": "De Anfraag is stellt worrn un hett keen Reegen trüchgeven.",
     "warningsTitle": "{count} Wohrschau vun'n Server | {count} Wohrschauen vun'n Server",
     "warningsShowAll": "All {count} wiesen",
     "warningsShowFewer": "Weniger wiesen",

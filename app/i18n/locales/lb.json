@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Geschat {count} Wäerter iwwerschreiden d'Limit vun {max}. Schränk w.e.g. den Datumberäich an.",
     "defaultNote": "Standardberäich: déi neist Daten ({span}, ongeféier {rows} Reien), sou datt de Server se op eemol ka schécken.",
     "defaultNoteClear": "Läsch den Datumberäich, fir alles unzefroen.",
+    "filledNote": "D'Säit huet dës Datumen agedroen. Änner se, fir eng aner Period unzefroen.",
     "clear": "Datumberäich läschen"
   },
   "map": {

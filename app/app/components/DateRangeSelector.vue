@@ -13,6 +13,8 @@ const props = defineProps<{
   defaultWindow?: FittingWindow | null
   /** whether a required date that is missing is said: after a press on Show, not before the reader has had a turn (GH-4868) */
   showRequired?: boolean
+  /** the page filled in the last days, where it had nothing to bound a window by, which the note says */
+  filled?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -145,7 +147,7 @@ const canClear = computed(() => !requiresDateRange.value && !!(modelValue.value.
 const note = computed(() => {
   const window = props.defaultWindow
   if (!window)
-    return null
+    return props.filled ? t('dateRange.filledNote') : null
   const text = t('dateRange.defaultNote', {
     span: t(`dataViewer.limitUnit.${window.unit}`, { count: window.count }),
     rows: formatNumber(window.rows, formatLanguage.value, 0),
@@ -166,7 +168,12 @@ onMounted(() => {
 })
 onBeforeUnmount(() => clearTimeout(announceTimer))
 
-defineExpose({ isValid, validationError })
+// the fields as a group, as after `clearRange`, and for the same reason
+function focusFields() {
+  fieldsBox.value?.focus()
+}
+
+defineExpose({ isValid, validationError, focusFields })
 </script>
 
 <template>

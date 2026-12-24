@@ -2,7 +2,8 @@ import type { H3Event } from 'h3'
 import type { ProviderNetworkCoverageResponse, ServerSettings } from '#shared/types/api'
 import type { ChromeWithoutLuxembourgish } from '../../helpers/chrome-without-luxembourgish'
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
-import { createError, getQuery, setResponseHeader } from 'h3'
+import { flushPromises } from '@vue/test-utils'
+import { createError, getQuery, setResponseHeader, setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { UApp, UInputNumber } from '#components'
@@ -1867,6 +1868,7 @@ describe('explorer Page before any input (GH-4868)', () => {
     vm.stationSelectionState.selection.stations = [{ station_id: '1', name: 'Celle' }]
     await vi.waitFor(() => expect(dates(wrapper)).toEqual([day(30), day(0)]))
     expect(wrapper.text()).not.toContain('Start date is required')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('The page filled in these dates.'))
 
     const show = wrapper.findAll('button').find(b => b.text() === 'Show')!
     await vi.waitFor(() => expect(show.attributes('disabled')).toBeUndefined())
@@ -1875,7 +1877,7 @@ describe('explorer Page before any input (GH-4868)', () => {
     await vi.waitFor(() => expect((document.activeElement as HTMLElement).getAttribute('data-tour')).toBe('result'))
   })
 
-  it('says a required date is missing only once Show is pressed, and puts the focus on it', async () => {
+  it('says a required date is missing only once Show is pressed, and puts the focus on the date range', async () => {
     register()
     const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: '/explorer?provider=wsv' })
     mounted.push(wrapper)
@@ -1891,6 +1893,44 @@ describe('explorer Page before any input (GH-4868)', () => {
     expect(show.attributes('disabled')).toBeUndefined()
     await show.trigger('click')
     await vi.waitFor(() => expect(wrapper.text()).toContain('End date is required'))
-    expect(document.activeElement).toBe(end!.element)
+    // the two fields as a group, not one of them: focusing a date input may open its picker (GH-3722)
+    expect(document.activeElement).toBe(end!.element.closest('[role="group"]'))
+  })
+
+  it('starts with the last days of the record where the stations have all ended, until the reader changes them', async () => {
+    register()
+    const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: '/explorer?provider=wsv' })
+    mounted.push(wrapper)
+    const vm = wrapper.findComponent(ExplorerPage).vm as any
+    await vi.waitFor(() => expect(vm.parameterSelectionState.selection.dataset).toBe('climate_summary'), { timeout: 5000 })
+
+    vm.stationSelectionState.selection.stations = [{ station_id: '1', name: 'Soesterberg', end_timestamp: '2008-11-17T00:00:00Z' }]
+    await vi.waitFor(() => expect(dates(wrapper)).toEqual(['2008-10-18', '2008-11-17']))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('The page filled in these dates.'))
+
+    await wrapper.findAll('input[type="date"]')[0]!.setValue('2008-01-01')
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain('The page filled in these dates.'))
+  })
+
+  it('keeps the point and the dates of a link whose coverage takes a Retry, with one resolution to choose from', async () => {
+    let down = true
+    register()
+    endpoints.push(registerEndpoint('/api/coverage', (event) => {
+      if (!down)
+        return dailyClimateSummaryCoverage()
+      setResponseStatus(event, 503)
+      return { status: 503 }
+    }))
+    const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: '/explorer?provider=wsv&network=pegel&resolution=daily&dataset=climate_summary&parameters=temperature_air_max_2m&mode=interpolation&lat=50&lon=8.9&startDate=2020-01-01&endDate=2020-01-05' })
+    mounted.push(wrapper)
+    const vm = wrapper.findComponent(ExplorerPage).vm as any
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="network-coverage-retry"]').exists()).toBe(true), { timeout: 5000 })
+
+    down = false
+    await wrapper.find('[data-testid="network-coverage-retry"]').trigger('click')
+    await vi.waitFor(() => expect(vm.parameterSelectionState.selection.parameters).toEqual(['temperature_air_max_2m']), { timeout: 5000 })
+    await flushPromises()
+    expect(vm.stationSelectionState.interpolation).toMatchObject({ latitude: 50, longitude: 8.9 })
+    expect(vm.stationSelectionState.dateRange).toEqual({ startDate: '2020-01-01', endDate: '2020-01-05' })
   })
 })

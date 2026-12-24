@@ -482,9 +482,10 @@ function only<T>(items: T[]): T | undefined {
   return items.length === 1 ? items[0] : undefined
 }
 // A select with one option has it chosen (GH-4868). After the resets above have run (`post`), and not from the resolutions of the network before, which are
-// there until the new network's have come
+// there until the new network's have come. Nor while a restore from the link waits for its Retry: the coverage is in before the restore goes on, and a choice
+// made then is told the parent as a new selection, which empties the place and the dates of the link
 watch([providerItems, networkItems, resolutions, datasets, provider, network, resolution, dataset, isInitializing, networkCoveragePending], () => {
-  if (!props.autoSelectSingle || isInitializing.value)
+  if (!props.autoSelectSingle || isInitializing.value || restoreAfterRetry)
     return
   if (!provider.value)
     provider.value = only(providerItems.value)

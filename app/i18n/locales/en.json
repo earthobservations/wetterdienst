@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Estimated {count} values exceeds limit of {max}. Please narrow the date range.",
     "defaultNote": "Default range: the newest data ({span}, about {rows} rows), so that the server can send it at once.",
     "defaultNoteClear": "Clear the date range to ask for everything.",
+    "filledNote": "The page filled in these dates. Change them to ask for another period.",
     "clear": "Clear date range"
   },
   "map": {

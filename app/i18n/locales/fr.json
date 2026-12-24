@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Les {count} valeurs estimées dépassent la limite de {max}. Restreins la plage de dates.",
     "defaultNote": "Plage par défaut : les données les plus récentes ({span}, environ {rows} lignes), pour que le serveur puisse les envoyer d'un coup.",
     "defaultNoteClear": "Supprime la plage de dates pour tout demander.",
+    "filledNote": "La page a rempli ces dates. Modifie-les pour demander une autre période.",
     "clear": "Supprimer la plage de dates"
   },
   "map": {

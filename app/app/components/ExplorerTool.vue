@@ -199,6 +199,8 @@ const rangeEdited = ref(Boolean(initialQuery.startDate || initialQuery.endDate))
 const rangeCleared = ref(initialQuery.range === 'all' && !rangeEdited.value)
 // whether a required date that is missing is said (GH-4868)
 const showRequired = ref(false)
+// the dates are the last days the page filled in, where no station says when its record begins: said under the fields, as they are no choice of the reader's
+const datesFilled = ref(false)
 // the window the page chose and the user has not touched: what the note under the date fields says
 const defaultWindow = ref<FittingWindow | null>(null)
 const serverLimits = useServerLimits()
@@ -560,6 +562,7 @@ const hasLocationSelection = computed(() => {
 // required range always was; a station selection is the window that fits what the server sends, or the
 // whole span where that fits and a range is required, or no range where it is not.
 function startDateRange() {
+  datesFilled.value = false
   const state = stationSelectionState.value
   const stations = state.selection.stations
   if (!stations.length) {
@@ -637,9 +640,13 @@ function startDateRange() {
 function startLastDays() {
   const { resolution, parameters, kind } = parameterSelectionState.value.selection
   const { mode, selection, dateRange } = stationSelectionState.value
-  const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? selection.stations.length : 1, parameterCount: parameters.length, future: kind === 'forecast' })
+  // stations that have all ended (`knmi`) have their last days where the record ends, not today
+  const ends = selection.stations.map(station => station.end_timestamp ? Date.parse(station.end_timestamp.slice(0, 10)) : Number.NaN)
+  const ended = ends.length && ends.every(Number.isFinite) ? Math.min(Math.max(...ends), Date.now()) : undefined
+  const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? selection.stations.length : 1, parameterCount: parameters.length, future: kind === 'forecast', now: ended })
   dateRange.startDate = chosen.startDate
   dateRange.endDate = chosen.endDate
+  datesFilled.value = true
 }
 
 watch(
@@ -804,8 +811,7 @@ async function onShow(event: MouseEvent) {
   if (missingDates.value) {
     showRequired.value = true
     await nextTick()
-    const fields = (dateRangeSelectorRef.value?.$el as HTMLElement | undefined)?.querySelectorAll<HTMLInputElement>('input[type="date"]')
-    Array.from(fields ?? []).find(field => !field.value)?.focus()
+    dateRangeSelectorRef.value?.focusFields()
     return
   }
   const viewer = dataViewerRef.value
@@ -1309,6 +1315,7 @@ function removeParameterDistance(id: string, paramName: string) {
               :parameter-count="parameterSelectionState.selection.parameters.length"
               :default-window="defaultWindow"
               :show-required="showRequired"
+              :filled="datesFilled && !rangeEdited"
               @edited="onRangeEdited"
               @cleared="onRangeCleared"
             />

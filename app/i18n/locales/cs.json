@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Odhadovaných {count} hodnot překračuje limit {max}. Zuž prosím rozsah dat.",
     "defaultNote": "Výchozí rozsah: nejnovější data ({span}, asi {rows} řádků), aby je server mohl poslat najednou.",
     "defaultNoteClear": "Smaž rozsah dat, pokud chceš požádat o všechno.",
+    "filledNote": "Tato data doplnila stránka. Změň je, chceš-li jiné období.",
     "clear": "Smazat rozsah dat"
   },
   "map": {

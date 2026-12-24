@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Szacowana liczba wartości ({count}) przekracza limit {max}. Zawęź zakres dat.",
     "defaultNote": "Zakres domyślny: najnowsze dane ({span}, około {rows} wierszy), aby serwer mógł je wysłać naraz.",
     "defaultNoteClear": "Wyczyść zakres dat, aby zapytać o wszystko.",
+    "filledNote": "Te daty wpisała strona. Zmień je, aby zapytać o inny okres.",
     "clear": "Wyczyść zakres dat"
   },
   "map": {

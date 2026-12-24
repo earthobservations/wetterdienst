@@ -1335,6 +1335,7 @@
     "errExceedsLimit": "Los {count} valores estimados superan el límite de {max}. Reduce el rango de fechas.",
     "defaultNote": "Rango predeterminado: los datos más recientes ({span}, unas {rows} filas), para que el servidor pueda enviarlos de una vez.",
     "defaultNoteClear": "Borra el rango de fechas para pedirlo todo.",
+    "filledNote": "La página ha rellenado estas fechas. Cámbialas para pedir otro periodo.",
     "clear": "Borrar rango de fechas"
   },
   "map": {
