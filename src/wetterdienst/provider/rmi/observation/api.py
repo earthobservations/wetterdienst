@@ -6,8 +6,9 @@ RMI publishes automatic weather station (AWS) observations through an open, key-
 WFS service (GeoJSON). Each resolution is exposed as its own feature type -- ``aws:aws_10min``,
 ``aws:aws_1hour`` and ``aws:aws_1day`` -- plus a station layer ``aws:aws_station``. A single
 ``GetFeature`` request filtered with a CQL predicate (``code = <station> AND timestamp >= <start>
-AND timestamp <= <end>``) returns every parameter for that station in the requested window as one wide
-feature per timestamp -- see https://www.geo.be/catalog/details/RMI_AWS_WFS.
+AND timestamp <= <end>``) returns every parameter for that station in the window as one wide feature per
+timestamp; a long 10-minute or hourly window is several such requests -- see
+https://www.geo.be/catalog/details/RMI_AWS_WFS.
 """
 
 from __future__ import annotations
