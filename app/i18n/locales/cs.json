@@ -430,7 +430,7 @@
       "airport": "Letiště"
     },
     "placesCredit": "{osm} ({licence}) · místa přes {photon}",
-    "placesFailed": "Místa se teď nepodařilo vyhledat. Piš dál a zkus to znovu.",
+    "placesFailed": "Místa se teď nepodařilo vyhledat.",
     "more": "Více"
   },
   "header": {

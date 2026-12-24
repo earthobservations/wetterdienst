@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test'
 import { TOUR_HISTORY, TOUR_QUERY_VALUES, TOUR_STATIONS } from '../helpers/tool-tour-answers'
 import { ApiFailure, defaultHandlers, mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
+import { tourCodeAsked } from './tour-code'
 
 // The guided tours of the Query page, the Map, the History and the Heavy rainfall (GH-5035), on a desktop's window and a
 // phone's, with the API answered by the mock backend. What the tours share is `explorer-tour.spec.ts`'s.
@@ -80,14 +81,16 @@ for (const [device, viewport] of Object.entries(sizes)) {
 
       test('leads through its steps and gives the page back', async ({ page, baseURL }) => {
         test.slow(tool === 'query')
+        const tourCode = tourCodeAsked(page)
         await open(page, baseURL!, path)
         const start = page.getByTestId('tour-start')
         await expect(start).toHaveCount(1)
         const address = page.url()
         const remembered = () => page.evaluate(() => JSON.stringify(Object.entries(window.localStorage).filter(([key]) => key !== 'nuxt-color-mode').sort()))
         const before = await remembered()
-        await expect(page.locator(`link[href*="${tool[0]!.toUpperCase()}${tool.slice(1)}Tour"]`)).toHaveCount(0)
+        expect(tourCode).toEqual([])
         await start.click()
+        await expect.poll(() => tourCode.length).toBeGreaterThan(0)
         for (const [at, key] of steps.entries()) {
           await step(page, at + 1, steps.length, en.tour[tool][key].title)
           await expect(hint(page)).toBeFocused()

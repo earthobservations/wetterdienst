@@ -430,7 +430,7 @@
       "airport": "Lotnisko"
     },
     "placesCredit": "{osm} ({licence}) · miejsca przez {photon}",
-    "placesFailed": "Nie udało się teraz wyszukać miejsc. Pisz dalej, aby spróbować ponownie.",
+    "placesFailed": "Nie udało się teraz wyszukać miejsc.",
     "more": "Więcej"
   },
   "header": {

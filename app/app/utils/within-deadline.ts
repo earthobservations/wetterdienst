@@ -7,7 +7,7 @@
  */
 export const CATALOGUE_TIMEOUT_MS = 90_000
 
-/** Whether `useFetch`'s error is that its `timeout` ran out: its message is the browser's own, in English, and is not one to show */
+/** Whether a read's error is that it was given up, by `useFetch`'s `timeout` or by `withinDeadline`: its message is in English, and is not one to show */
 export function gaveUpWaiting(error: unknown): boolean {
   return (error as { cause?: { name?: string } } | null | undefined)?.cause?.name === 'TimeoutError'
 }
@@ -15,6 +15,8 @@ export function gaveUpWaiting(error: unknown): boolean {
 /** A read that was given up: a request nothing answered, as ofetch's own failure for one is named, so that it is told and retried as such */
 class UnansweredError extends Error {
   override name = 'FetchError'
+  // as `useFetch`'s own `timeout` leaves it, so that `gaveUpWaiting` knows both
+  override cause = { name: 'TimeoutError' }
   constructor() {
     super('No answer came in time')
   }

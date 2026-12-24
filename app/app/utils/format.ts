@@ -48,6 +48,16 @@ export function formatNumber(value: number, locale: string, digits: number): str
 }
 
 /**
+ * The decimals an amount is written with: one, and two where it is over nothing and under 0.1, which one decimal would write as 0.0 (GH-4870)
+ * @example
+ * amountDigits(0.03) // 2
+ * amountDigits(0.4) // 1
+ */
+export function amountDigits(amount: number): number {
+  return amount > 0 && amount < 0.1 ? 2 : 1
+}
+
+/**
  * A number with its sign written out for a rise, as an anomaly is (`+0.8`): the minus of a fall is the language's own.
  * A value that rounds to zero is written without a sign, whichever way it rounds from (`0.0`, not `-0.0`).
  * @example

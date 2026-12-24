@@ -13,6 +13,7 @@ import {
   isMeasure,
   MEASURES,
   measuresWithData,
+  RAIN_AXIS_MIN_DAY_MM,
   RAIN_DRY_BELOW_MM,
   RAIN_VERY_WET_FROM_MM,
   RAIN_WET_FROM_MM,
@@ -26,6 +27,7 @@ import {
   temperatureOnDay,
   TROPICAL_NIGHT_MIN_FROM,
 } from '../../day'
+import { amountDigits } from '../../format'
 import { fromCanonical } from '../../units'
 import { defineChip, stationOf } from '../chip'
 
@@ -179,7 +181,8 @@ export const day = defineChip({
       notes.push(t('ask.day.noteGreyed', { day: dayName, measures: MEASURES.filter(each => !have.includes(each)).map(each => t(`ask.day.measure.${each}`)).join(', ') }))
     return { choices: { ...choices, measure }, note: notes.join(' ') }
   },
-  question: (env, choices) => env.t(`ask.q.day.${measureOf(choices)}`, { day: env.dayText(choices.day!) }),
+  // with the year: the day asked about is often last year's, which the question and the verdict would not tell (GH-4870)
+  question: (env, choices) => env.t(`ask.q.day.${measureOf(choices)}`, { day: env.dayText(choices.day!, true) }),
   from: 'ask.from.day',
   scale: SCALE,
   credit: { provider: 'dwd', fallback: 'Deutscher Wetterdienst' },
@@ -291,7 +294,7 @@ export const day = defineChip({
       case 'rain': {
         const answer = result.answer
         const unit = unitText(answer.unit)
-        return { ...view, verdict: t(SCALE[answer.verdict]), details: [t('ask.day.rain.detail', { amount: number(answer.amount), unit })], chart: chart(answer.bars, t('ask.day.rain.chart', { unit }), unit) }
+        return { ...view, verdict: t(SCALE[answer.verdict]), details: [t('ask.day.rain.detail', { amount: number(answer.amount, amountDigits(answer.amount)), unit })], chart: { ...chart(answer.bars, t('ask.day.rain.chart', { unit }), unit), floor: fromCanonical('precipitation', answer.unit, RAIN_AXIS_MIN_DAY_MM) } }
       }
       case 'temperature': {
         const answer = result.answer

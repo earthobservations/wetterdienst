@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ProviderNetworkCoverageAnswer } from '#shared/types/api'
+import { CATALOGUE_TIMEOUT_MS, gaveUpWaiting } from '~/utils/within-deadline'
 
 // The resolutions and datasets of one network, with the parameters of each: the coverage of that network (`GET /api/coverage`), which the list of
 // providers does not carry. It is part of the provider's page, so it is read and drawn on the server (GH-4668): a crawler reads which resolutions, datasets
@@ -44,6 +45,8 @@ const { data, status, pending, error, refresh } = useFetch('/api/coverage', {
   watch: false,
   transform: namesOf,
   ...API_FETCH_FOR_PAGE,
+  // the browser gives the answer up too, as for the list of providers (`useProviders`, GH-5079)
+  ...(import.meta.client ? { timeout: CATALOGUE_TIMEOUT_MS } : {}),
 })
 
 // what the server could not get is asked for again by the browser
@@ -81,7 +84,7 @@ useRetryWhenOnline(() => !!failure.value && !pending.value, () => refresh())
       variant="subtle"
       icon="i-ph-warning-circle"
       :title="t('common.requestFailed')"
-      :description="failure"
+      :description="gaveUpWaiting(error) ? undefined : failure"
       :actions="[{ label: t('common.retry'), onClick: () => refresh() }]"
     />
     <UEmpty v-else-if="status !== 'success'" loading :title="t('common.loading')" />
