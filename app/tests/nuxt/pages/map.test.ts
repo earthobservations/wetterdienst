@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { nextTick } from 'vue'
 import { clearNuxtData, clearNuxtState, useMyLocation, useRouter } from '#imports'
 import MapPage from '~/components/MapTool.vue'
+import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 import { compactGhcnStations } from '../../../server/utils/ghcnStations'
 import { ghcnAnnualAnswer, valuesAnswer } from '../../helpers/stripes-backend'
 import { alertsAnswer } from '../../helpers/warnings-answer'
@@ -232,7 +233,9 @@ registerEndpoint('/api/stations', stationsOf)
 registerEndpoint('/api/values', stripesValuesOf(false))
 registerEndpoint('/_ghcn/annual', stripesValuesOf(true))
 registerEndpoint('/_ghcn/map-stations', ghcnListOf)
-registerEndpoint('/api/coverage', () => COVERAGE)
+/** The coverage never comes (GH-5079) */
+let coverageHangs = false
+registerEndpoint('/api/coverage', () => coverageHangs ? new Promise(() => {}) : COVERAGE)
 // DWD's weather warnings (GH-4295): the snapshot of the fixture, and how often it was asked for
 const alertsAsked = { count: 0 }
 registerEndpoint('/api/alerts', () => {
@@ -359,6 +362,23 @@ describe('the map tool', () => {
     expect(wrapper.find('[data-testid="map-resolution"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="map-dataset"]').exists()).toBe(true)
     expect(stage.props.label).toBe('Station map: DWD measurements')
+  })
+
+  it('asks for the measuring stations also where the coverage never comes (GH-5079)', async () => {
+    coverageHangs = true
+    onTestFinished(() => {
+      coverageHangs = false
+    })
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    await chooseLayer(wrapper, 'measured')
+    const measured = () => asked.stations.filter(query => query.network === 'observation' && query.parameters === 'daily/climate_summary')
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS - 5000)
+    expect(measured()).toEqual([])
+    await vi.advanceTimersByTimeAsync(6000)
+    await vi.waitFor(() => expect(measured()).toHaveLength(1))
   })
 
   it('asks for the stations of another resolution, keeping the dataset it has and taking the daily climate summary or the first where it has none', async () => {

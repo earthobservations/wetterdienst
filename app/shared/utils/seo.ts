@@ -238,6 +238,35 @@ export function countryName(provider: SeoProvider, language: string): string {
   }
 }
 
+// the languages, of the ones the app speaks, that each provider's own name (`name_local`) is written in; a provider not named here has none, or its own name is the English one
+const LOCAL_NAME_LANGUAGES: Record<string, string[]> = {
+  aemet: ['es'],
+  chmi: ['cs'],
+  dmi: ['da'],
+  dwd: ['de'],
+  eccc: ['fr'],
+  geosphere: ['de'],
+  imgw: ['pl'],
+  knmi: ['nl'],
+  meteofrance: ['fr'],
+  meteoswiss: ['fr'],
+  rmi: ['nl', 'fr'],
+  wsv: ['de'],
+}
+
+/**
+ * The name a provider's page is headed with: the English one, or the provider's own where the page is in its language (GH-4870)
+ *
+ * @param provider Its id (`provider`) and names (`name_english`, `name_local`)
+ * @param provider.provider The id
+ * @param provider.name_english The English name
+ * @param provider.name_local The provider's own name
+ * @param language The code of the locale, `de` or `de-hh`
+ */
+export function providerHeading(provider: { provider: string, name_english: string, name_local: string }, language: string): string {
+  return LOCAL_NAME_LANGUAGES[provider.provider]?.includes(language.split('-')[0]!) ? provider.name_local : provider.name_english
+}
+
 /**
  * The title and the description of a provider's page, the one text for the server's shell and the script's head. The
  * provider keeps its name; the sentence around it, the country and the kinds of data are in the language.

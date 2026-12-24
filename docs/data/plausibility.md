@@ -1228,11 +1228,11 @@ What no check covers, and why:
   merged over the periods it read, **before** the window of the request is cut, and it never reads more than the reader
   did (a check never downloads): the earlier values of a run that crosses the start of the window are in the verdict
   where the reader read them anyway, and are not where it did not. So:
-  - *A reader that downloads whole files* (DWD observation: the historical, recent and now files of a station) judges
-    the merged series of the files. Of each file it keeps only the calendar years that the window needs, with a margin
-    for the longest run, and reads the files whole again where those would not be judged alike: the same file answers
-    the same for any window inside it, and a run that crosses the start of the window is found. A request for the recent
-    period alone sees the runs of the recent file alone.
+  - *A reader that downloads whole files* (DWD observation and HungaroMet: the files of a station) judges the merged
+    series of the files. Of each file it keeps only the rows that the window needs, with a margin for the longest run,
+    and reads more, up to the whole files, where those would not be judged alike: the same file answers the same for any
+    window inside it, and a run that crosses the start of the window is found. A request for the recent period of DWD
+    alone sees the runs of the recent file alone, and HungaroMet reads the files whose days the window reaches.
   - *A reader that asks its source for the window only* (DWD road, FMI, DMI) has nothing before the start of the window,
     so a run that crosses it is found only when the window covers enough of it, and a request for an hour has fewer
     readings than any limit: the same day can answer differently for a different window. For this reason the road

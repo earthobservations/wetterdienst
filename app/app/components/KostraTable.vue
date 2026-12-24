@@ -90,7 +90,10 @@ const rows = computed(() => props.table.durations.map((minutes, durationIndex) =
   /* the box the table's visually hidden texts (`sr-only`, which are absolute) are placed in and clipped by: without it they lie beyond the
      window's edge in a table that scrolls, and the page scrolls sideways for them */
   position: relative;
-  overflow-x: auto;
+  /* the box scrolls both ways and has a height of its own: the column heads stay at its top, which the page's scroll cannot do for a box that
+     scrolls sideways (GH-4870) */
+  overflow: auto;
+  max-height: 75dvh;
   border: 1px solid var(--ui-border);
   border-radius: calc(var(--ui-radius) * 2);
   background: var(--ui-bg);
@@ -106,6 +109,12 @@ const rows = computed(() => props.table.durations.map((minutes, durationIndex) =
   border-spacing: 0;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+}
+.kostra-table thead {
+  position: sticky;
+  top: 0;
+  /* over the durations, which are sticky at the left */
+  z-index: 4;
 }
 .kostra-table th,
 .kostra-table td {
@@ -173,5 +182,10 @@ const rows = computed(() => props.table.durations.map((minutes, durationIndex) =
 }
 .kostra-none {
   color: var(--ui-text-muted);
+}
+@media print {
+  .kostra-table-scroll {
+    max-height: none;
+  }
 }
 </style>

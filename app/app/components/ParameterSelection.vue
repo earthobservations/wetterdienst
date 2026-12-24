@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
+import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 
 // Accept initial values from parent via v-model
 const props = withDefaults(defineProps<{
@@ -194,6 +195,8 @@ const { data: providerNetworkCoverage, pending: networkCoveragePending, status: 
     // the resolutions, beside the `metadata` block the answer has
     transform: (answer: ProviderNetworkCoverageAnswer): ProviderNetworkCoverageResponse => answer.resolutions,
     ...API_FETCH,
+    // given up where no answer comes (GH-5079), and then told as any outage, with the Retry
+    timeout: CATALOGUE_TIMEOUT_MS,
   },
 )
 

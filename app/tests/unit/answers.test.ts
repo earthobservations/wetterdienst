@@ -33,6 +33,11 @@ describe('will it rain tomorrow', () => {
   // tomorrow in Berlin is 30 October, 23:00 UTC on the 29th to 23:00 UTC on the 30th; its first hour's reading is at 00:00 UTC
   const dry = () => hourly(RAIN_AMOUNT, '2026-10-29T12:00:00Z', Array.from<number>({ length: 48 }).fill(0))
 
+  it('keeps the second decimal of a total under 0.1 (GH-4870)', () => {
+    const drizzle = dry().map(reading => reading.timestamp.startsWith('2026-10-30T14:00') || reading.timestamp.startsWith('2026-10-30T15:00') ? { ...reading, value: 0.02 } : reading)
+    expect(rainTomorrow(drizzle, BERLIN, NOW)!.total).toBe(0.04)
+  })
+
   it('says no for a dry day, and the hours of the day in the place\'s time', () => {
     const answer = rainTomorrow(dry(), BERLIN, NOW)!
     expect(answer.verdict).toBe('no')

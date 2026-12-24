@@ -56,6 +56,7 @@ from wetterdienst.model.persistence import (
     rule_for,
     shortest_run,
 )
+from wetterdienst.model.persistence import RULES as RUN_RULES
 from wetterdienst.model.plausibility import CHECKS, REJECTED, SUSPECT, Plausibility
 from wetterdienst.model.plausibility_ranges import bounds_for
 from wetterdienst.model.quality_flags import RAW_TOKEN
@@ -807,6 +808,27 @@ def _verdicts(rows: pl.DataFrame, checks: list[str], modes: Plausibility) -> pl.
         .alias("quality_flags"),
         source.alias(_SOURCE),
     )
+
+
+def longest_run(dataset: DatasetModel) -> dt.timedelta:
+    """Give how far a run of one value reaches at most where it is just long enough to be `stuck`, in a dataset.
+
+    A run is stuck at as many readings as its limit says, of readings at most `RUN_GAP_FACTOR` steps apart, so the
+    longest limit of the resolution times that gap: 480 readings of a dew point at 10 minutes (13.3 days), 120 of a
+    pressure hourly (20 days), 90 snow depths daily (360 days); zero where no run is judged. For a provider that reads
+    only the rows beside a window: a run that leaves rows reaching this far is as long there as its limit, or longer
+    (GH-5021, GH-5027).
+    """
+    counts = [
+        count
+        for rules in RUN_RULES.values()
+        if (rule := rules.get(dataset.resolution.name)) is not None
+        for band in rule.bands
+        for count in band.counts
+        if count is not None
+    ]
+    step = reading_step(dataset.resolution.value)
+    return max(counts) * RUN_GAP_FACTOR * step if counts and step is not None else dt.timedelta(0)
 
 
 def _persistent_runs(df: pl.DataFrame, plan: Plan) -> pl.Series:

@@ -189,7 +189,7 @@ test.describe('the places of the search', () => {
     await page.keyboard.press('Control+k')
     await expect(page.getByRole('combobox')).toBeFocused()
     await page.keyboard.type('paris')
-    await expect(page.getByRole('dialog').getByRole('status')).toContainText('Places could not be searched just now. Keep typing to try again.')
+    await expect(page.getByRole('dialog').getByRole('status')).toContainText('Places could not be searched just now.')
     await expect(page.getByRole('group', { name: 'Places', exact: true })).toHaveCount(0)
     // the search itself goes on
     await expect(page.getByRole('combobox')).toBeFocused()
