@@ -31,6 +31,9 @@ Types of changes:
   station list) is given up after 90 seconds, and the next Run or Retry asks again, where it held
   the page until a reload. The other pages give up the list of providers, which they share, the same
   way (GH-5050)
+- A read that never answers is given up after 90 seconds in more places: the glossary (its page
+  and the header search), the coverage on the map, on a provider's page and in the dataset choices,
+  and the reads of the home page's answers (GH-5079)
 - The place search lists large places first: German cities of the typed name (`Freiburg`, `Halle`),
   above the villages and places abroad that it listed before them. Where none has the name and the
   first find is no city, country or state, nor an island, water or mountain of that name, a city or

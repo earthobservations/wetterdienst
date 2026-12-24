@@ -7,6 +7,7 @@ import { clearNuxtData, clearNuxtState } from '#app'
 import { useSettings } from '#imports'
 import AskTheWeather from '~/components/AskTheWeather.vue'
 import { DEFAULT_PLACE } from '~/composables/usePlace'
+import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 import { dayValues, KIEL_MOSMIX, rainValues, summerValues } from '../../e2e/accessibility/ask-backend'
 import { alertsAnswer, emptyAlerts } from '../../helpers/warnings-answer'
 import { providersAnswer } from '../fixtures/providers'
@@ -1189,5 +1190,20 @@ describe('the answers in the unit of the settings', () => {
     settings().units.speed = 'knots'
     await new Promise(resolve => setTimeout(resolve, 30))
     expect(asked('values')).toHaveLength(1)
+  })
+})
+
+describe('an answer whose reading never comes (GH-5079)', () => {
+  it('is given up, told with a Retry and without the browser\'s words for it', async () => {
+    holdValues = new Promise(() => {})
+    const wrapper = await mountAsk()
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date(TODAY))
+    await chip(wrapper, 'rain').trigger('click')
+    await vi.waitFor(() => expect(asked('values')).toHaveLength(1))
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    const panel = () => wrapper.find('[data-testid="answer"]').text()
+    await vi.waitFor(() => expect(panel()).toContain('Retry'))
+    expect(panel()).not.toContain('No answer came')
   })
 })

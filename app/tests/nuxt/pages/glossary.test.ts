@@ -1,5 +1,5 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtData, useRouter } from '#imports'
 import GlossaryPage from '~/pages/glossary.vue'
 import { glossaryAnswer } from '../fixtures/coverage'
@@ -25,7 +25,8 @@ const entries = [
 
 // registered once: re-registering the same path in a later test does not replace the handler
 let served: typeof entries = entries
-registerEndpoint('/api/glossary', () => glossaryAnswer(served))
+let hangs = false
+registerEndpoint('/api/glossary', () => hangs ? new Promise(() => {}) : glossaryAnswer(served))
 
 // The page no longer awaits `/api/glossary` in setup -- awaiting suspended the whole route and
 // made its own loading state unreachable -- so mountSuspended() returns while the request is still
@@ -51,6 +52,22 @@ describe('glossary Page', () => {
     expect(link.attributes('href')).toBe('/docs/data/parameters')
     expect(link.attributes('target')).toBeUndefined()
     expect(link.text()).toBe('Glossary in the documentation')
+  })
+
+  it('says that the request failed, without the browser\'s words for it, where the glossary never comes (GH-5079)', async () => {
+    clearNuxtData()
+    hangs = true
+    const deadline = new AbortController()
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    onTestFinished(() => spy.mockRestore())
+    onTestFinished(() => {
+      hangs = false
+      clearNuxtData()
+    })
+    const wrapper = await mountSuspended(GlossaryPage)
+    deadline.abort(new DOMException('signal timed out', 'TimeoutError'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Retry'), { timeout: 5000 })
+    expect(wrapper.text()).not.toContain('timed out')
   })
 
   it('displays the glossary heading', async () => {
