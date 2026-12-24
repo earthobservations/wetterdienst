@@ -31,6 +31,7 @@ import pytest
 
 from wetterdienst import Settings
 from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.ui import readiness
 from wetterdienst.util import cache_eviction, limits, network
 from wetterdienst.util.listing_cache import ListingStore
 from wetterdienst.util.network import (
@@ -376,6 +377,36 @@ def test_a_copy_taken_between_the_check_and_the_open_is_fetched_again_once(
 
     assert (file.status, file.content.getvalue()) == (200, _body(SIZE, "a"))
     assert source.hits["/100000/a"] == 2  # ty: ignore[unresolved-attribute]
+    # the answer is the second ask's, which fetched it: a caller that asks once more for a bad cached copy does not
+    assert file.from_cache is False
+
+
+def test_a_copy_taken_before_the_reader_looks_again_is_not_said_to_be_from_the_cache(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """`download_file` found the copy, and it was gone when the read looked: the answer was fetched (GH-4971)."""
+    _fetch(source, tmp_path, "a")
+    blob = _blob_of(_storage(tmp_path), _url(source, "a"))
+    took = network._took_bypass  # noqa: SLF001
+    taken: list[bool] = []
+
+    def take_the_copy_first(filesystem: object, url: str) -> bool:
+        # asked before the read and after it: the copy goes before the first only
+        if not taken:
+            taken.append(True)
+            blob.unlink()
+        return took(filesystem, url)
+
+    monkeypatch.setattr(network, "_took_bypass", take_the_copy_first)
+
+    with caplog.at_level(logging.INFO, logger="wetterdienst.util.network"):
+        file = download_file(_url(source, "a"), tmp_path, TTL, attempts=1)
+
+    assert source.hits["/100000/a"] == 2  # ty: ignore[unresolved-attribute]
+    assert file.from_cache is False
+    assert caplog.records[-1].getMessage().startswith("Downloaded file")
+    # and the next read, which finds the copy, says so
+    assert download_file(_url(source, "a"), tmp_path, TTL, attempts=1).from_cache is True
 
 
 @pytest.mark.parametrize(("removed", "fetched"), [(True, 2), (False, 1)], ids=["taken each time", "found each time"])
@@ -1644,3 +1675,89 @@ def test_a_listing_that_cannot_be_forgotten_for_a_store_that_does_not_open_is_to
         network._drop_cached_listing(SimpleNamespace(dircache=cache), "http://example.invalid/a/")  # ty: ignore[invalid-argument-type]  # noqa: SLF001  # noqa: SLF001
 
     assert any("Could not drop the cached listing" in record.getMessage() for record in caplog.records)
+
+
+@pytest.mark.parametrize(
+    ("method", "call", "answer"),
+    [
+        ("clear", lambda cache: cache.clear(), None),
+        ("count", len, 0),
+        ("keys", list, []),
+    ],
+    ids=["clear", "len", "iter"],
+)
+def test_a_store_that_cannot_be_used_is_empty_and_no_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str, call: Callable, answer: object
+) -> None:
+    """`get`, `__setitem__` and `__delitem__` were best effort, and these raised (GH-4975)."""
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "cache")
+    cache["http://example.invalid/a/"] = [{"name": "x", "type": "file", "size": 1}]
+
+    def fail(_self: object) -> None:
+        msg = "attempt to write a readonly database"
+        raise sqlite3.OperationalError(msg)
+
+    monkeypatch.setattr(ListingStore, method, fail)
+
+    assert call(cache) == answer
+    assert cache._store is None  # noqa: SLF001
+
+
+def test_clearing_a_store_that_is_dropped_opens_it_again_and_clears_it(tmp_path: Path) -> None:
+    """What is to be forgotten does not wait out the minute a failed store is left alone for."""
+    cache = FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=tmp_path / "cache")
+    cache["http://example.invalid/a/"] = [{"name": "x", "type": "file", "size": 1}]
+    store = cache._store  # noqa: SLF001
+    assert store is not None
+    cache._drop_the_store(store, sqlite3.OperationalError("database is locked"))  # noqa: SLF001
+
+    cache.clear()
+
+    assert cache.get("http://example.invalid/a/") is None
+    assert len(cache) == 0
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork")
+@pytest.mark.filterwarnings("ignore:This process .* is multi-threaded:DeprecationWarning")
+def test_a_child_forked_while_another_thread_holds_a_lock_of_the_cache_can_take_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A lock held at the fork is held for good in the child, which has not the thread that holds it (GH-4975)."""
+    locks = [
+        (network, "_cache_dir_fallback_lock"),
+        (network, "_legacy_cleanup_lock"),
+        (network, "_cache_dir_lock"),
+        (network, "_listing_told_lock"),
+        (network, "_unreadable_lock"),
+        (readiness, "_probe_lock"),
+    ]
+    monkeypatch.setattr(readiness, "_probing", True)
+    held, release = threading.Event(), threading.Event()
+
+    def hold() -> None:
+        taken = [getattr(module, name) for module, name in locks]
+        for lock in taken:
+            lock.acquire()
+        held.set()
+        release.wait(60)
+        for lock in taken:
+            lock.release()
+
+    thread = threading.Thread(target=hold, daemon=True)
+    thread.start()
+    assert held.wait(10)
+    try:
+        pid = os.fork()
+        if pid == 0:  # pragma: no cover - the child
+            status = 1
+            try:
+                stuck = [name for module, name in locks if not getattr(module, name).acquire(timeout=2)]
+                status = 2 if stuck or readiness._probing else 0  # noqa: SLF001
+            finally:
+                os._exit(status)
+        _, status = os.waitpid(pid, 0)
+    finally:
+        release.set()
+        thread.join(10)
+
+    assert os.waitstatus_to_exitcode(status) == 0

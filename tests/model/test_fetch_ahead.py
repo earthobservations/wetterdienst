@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import datetime as dt
 import gc
+import math
 import random
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
@@ -33,12 +35,12 @@ from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
 from wetterdienst.settings import Settings
-from wetterdienst.util.network import download_file, download_files
+from wetterdienst.util import network
+from wetterdienst.util.network import NetworkFilesystemManager, download_file, download_files
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
-    from pathlib import Path
 
     from wetterdienst.model.metadata import DatasetModel
     from wetterdienst.model.result import ValuesResult
@@ -825,6 +827,28 @@ def test_a_missing_file_is_no_reason_to_stop_fetching_ahead(
 
     assert upstream.stations_asked() == {0, 1, 2, 3}
     results.close()
+
+
+def test_nothing_more_is_fetched_ahead_once_the_cache_does_not_keep_a_file(
+    upstream: _Upstream, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A cache that keeps nothing (a full disk) made every station's files be downloaded twice (GH-4972)."""
+    reader = _reader(monkeypatch, tmp_path, stations=10, urls_of=_files(upstream, 1), depth=1)
+    settings = reader._sr.settings  # noqa: SLF001
+    filesystem = NetworkFilesystemManager.get(
+        cache_dir=settings.cache_dir,
+        cache_expiry=CacheExpiry.FIVE_MINUTES,
+        client_kwargs=settings.fsspec_client_kwargs,
+        cache_disable=False,
+        use_certifi=settings.use_certifi,
+    )
+    # a directory a write has just failed in is read without, as one on a full disk is
+    monkeypatch.setitem(network._cache_dirs_unwritable_until, Path(filesystem.storage[-1]), math.inf)  # noqa: SLF001
+
+    assert len(list(reader.query())) == 10
+
+    # the one file fetched ahead before this was known is asked again at its station's turn, and no other
+    assert sorted(upstream.requests) == sorted(["/1/0", *(f"/{station}/0" for station in range(10))])
 
 
 def test_a_file_that_several_stations_read_is_fetched_once(

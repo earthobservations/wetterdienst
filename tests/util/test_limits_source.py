@@ -194,3 +194,68 @@ def test_the_source_of_a_setting_is_no_part_of_the_settings_value(tmp_path: Path
     assert settings == Settings()
     assert Settings(cache_dir=tmp_path, cache_max_bytes=0) != Settings()
     assert Settings() != object()
+
+
+@pytest.mark.parametrize("deep", [False, True])
+def test_what_model_copy_updates_is_given_as_an_argument_is(image_environment: Path, *, deep: bool) -> None:
+    """A copy's `update` was taken for the environment's once any field of the copy was assigned (GH-4994)."""
+    original = Settings()
+    copied = original.model_copy(update={"cache_max_bytes": 0, "max_download_bytes": 1000}, deep=deep)
+    # the copy registers nothing by itself
+    assert _held_to(image_environment) == (5 * GIB, 100 * 1024**2)
+
+    copied.fetch_ahead = 1
+    assert _held_to(image_environment) == (0, 1000)
+    Settings()
+    assert _held_to(image_environment) == (0, 1000)
+
+    # and the settings copied from are still the environment's
+    limits.forget()
+    original.fetch_ahead = 1
+    Settings(cache_dir=image_environment)
+    assert _held_to(image_environment) == (5 * GIB, 100 * 1024**2)
+
+
+def test_a_model_copy_without_an_update_keeps_what_was_given(image_environment: Path) -> None:
+    """An argument of the original stays one in the copy, and the environment's stays the environment's."""
+    copied = Settings(cache_max_bytes=0).model_copy()
+    limits.forget()
+
+    copied.fetch_ahead = 1
+    Settings()
+
+    assert _held_to(image_environment) == (0, 100 * 1024**2)
+
+
+def test_a_size_written_with_its_unit_in_model_copy_is_registered_as_the_bytes_it_is(image_environment: Path) -> None:
+    """`update` is not validated, and `"1GiB"` registered as it stands broke every download of the directory."""
+    copied = Settings().model_copy(update={"cache_max_bytes": "1GiB", "max_download_bytes": "2GiB"})
+
+    copied.fetch_ahead = 1
+
+    assert _held_to(image_environment) == (GIB, 2 * GIB)
+
+
+@pytest.mark.parametrize("size", [1e9, "1_000_000_000", "+1000000000"])
+def test_a_size_the_field_takes_is_registered_whatever_it_is_written_as(image_environment: Path, size: object) -> None:
+    """A float or a string of digits is a size to the field, and so to what is registered."""
+    copied = Settings().model_copy(update={"cache_max_bytes": size, "max_download_bytes": size})
+
+    copied.fetch_ahead = 1
+
+    assert _held_to(image_environment) == (10**9, 10**9)
+
+
+@pytest.mark.parametrize(
+    "update",
+    [{"cache_max_bytes": -5, "max_download_bytes": 0}, {"cache_max_bytes": "much", "max_download_bytes": None}],
+)
+def test_what_the_field_would_refuse_in_model_copy_is_not_registered(
+    image_environment: Path, update: dict[str, object]
+) -> None:
+    """The directory keeps what it was held to."""
+    copied = Settings().model_copy(update=update)
+
+    copied.fetch_ahead = 1
+
+    assert _held_to(image_environment) == (5 * GIB, 100 * 1024**2)
