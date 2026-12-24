@@ -15,7 +15,8 @@ The request id, the host check, the cap on requests served at once, the request 
   names for a server it starts on the loopback interface.
 - **The cap** (`WD_RESTAPI_MAX_CONCURRENT`, 20 by default, 0 for none) counts the requests under `/api` being
   served. One past the cap is a 503 problem of the kind `server-busy`, with `Retry-After`, before anything starts.
-  A request keeps its slot until its handler is done, not until its answer is sent: see the timeout. So does a
+  A request keeps its slot until its handler is done and its answer is handed to the server, which for a large body
+  and a stream is at the pace of the client (below); it is not freed by the timeout alone (below). So does a
   request whose client has left or that is cancelled (an MCP client that gave up): its work is told to stop and ends
   with the station in hand, and the slot is back then and not before (GH-4936). A request that waits for the rows
   budget (below) is not counted while it waits, so that the small requests are
@@ -50,9 +51,13 @@ The request id, the host check, the cap on requests served at once, the request 
   request that has read no station by then. Once the response has begun, the middleware leaves it alone: a streamed
   answer holds the timeout between its chunks itself, and ends its work when it times out or its client has gone
   (`ui.streaming`).
-- **A stream that nobody takes** (`WD_RESTAPI_STALL_TIMEOUT`, 600 seconds by default, 0 for none) has its connection
-  cut, and its place and rows are given back; so are those of a stream that ended while the thread of its chunk still
-  worked, once it has ended (`ui.streaming`).
+- **An answer that nobody takes** (`WD_RESTAPI_STALL_TIMEOUT`, 600 seconds by default, 0 for none) has its
+  connection cut, and its place and rows are given back. That holds for a stream (`ui.streaming`) and for a body of
+  more than `_PACED_BODY_BYTES`, which is handed to the server in pieces as the client takes it (GH-5018): the
+  request is done, and gives its place and rows back, when the last pieces are handed over. A smaller body is
+  handed over whole. Every message is held to the timeout, a small answer's included: the server takes none while
+  the connection still holds an earlier answer. A stream that ended while the thread of its chunk still
+  worked gives them back once it has ended.
 - **`X-Content-Type-Options: nosniff`** is sent with every response, a problem's included (`ui.problems`), unless the
   response has the header already, so that it is not sent twice (GH-3349). A `Content-Security-Policy` is not sent
   here: the answers that carry one set it themselves (`ui.restapi`).
@@ -81,7 +86,15 @@ from wetterdienst.ui.problems import (
     set_request_id,
 )
 from wetterdienst.ui.row_budget import RowBudget, RowTicket, ticketed
-from wetterdienst.ui.streaming import ABORT_CONNECTION, RUNNING_WORK
+from wetterdienst.ui.streaming import (
+    ABORT_CONNECTION,
+    RUNNING_WORK,
+    Stalled,
+    cut_stalled,
+    drop_tracebacks,
+    held_to,
+    within,
+)
 from wetterdienst.util.cancellation import Cancellation, WorkAbandoned, cancellable
 from wetterdienst.util.hosts import host_of_header, host_of_origin, is_allowed
 from wetterdienst.util.logging import get_one_line_logger
@@ -99,6 +112,10 @@ log = get_one_line_logger(__name__)
 _TIMED_PREFIX = "/api/"
 #: the liveness probe and the readiness probe, which the host check and the cap leave alone
 _PROBE_PATHS = ("/health", "/ready")
+#: a body larger than this is handed to the server in pieces, at the pace the client takes it (GH-5018). One send of
+#: it would return at once, the server holding all of it for a client that does not read, after the request had given
+#: its place and rows back. A smaller one is sent in one piece, and the server holds no more of it than this
+_PACED_BODY_BYTES = 256 * 1024
 #: the reasons for which the answer of a request is given up (`util.cancellation`): a request that fails after one of
 #: them is told in the log, as one that fails after its response ended ("response-ended") is not
 _GIVEN_UP = ("client-left", "timeout", "cancelled")
@@ -128,7 +145,7 @@ def request_timeout() -> float | None:
 
 
 def stall_timeout() -> float | None:
-    """Read how long a stream may be taken nothing of, in seconds, None for no limit (`ui.streaming`)."""
+    """Read how long an answer may be taken nothing of, in seconds, None for no limit (`ui.streaming`)."""
     try:
         seconds = Settings().restapi_stall_timeout
     except Exception:  # noqa: BLE001
@@ -192,18 +209,20 @@ def origin_detail() -> str:
 class _Serving:
     """The settings a request is served under, read once for it."""
 
-    __slots__ = ("allowed_hosts", "max_concurrent", "timeout")
+    __slots__ = ("allowed_hosts", "max_concurrent", "stall_timeout", "timeout")
 
     def __init__(self) -> None:
         try:
             settings = Settings()
             self.timeout: float | None = settings.restapi_timeout or None
             self.max_concurrent: int = settings.restapi_max_concurrent
+            self.stall_timeout: float | None = settings.restapi_stall_timeout or None
             self.allowed_hosts: tuple[str, ...] = settings.restapi_allowed_hosts
         except Exception:  # noqa: BLE001
             # the server refuses to start with malformed settings; the defaults hold should one change while it runs
             self.timeout = RESTAPI_TIMEOUT or None
             self.max_concurrent = RESTAPI_MAX_CONCURRENT
+            self.stall_timeout = RESTAPI_STALL_TIMEOUT or None
             self.allowed_hosts = ()
 
     @classmethod
@@ -211,6 +230,7 @@ class _Serving:
         """Give the settings of a route that is held to none: no host check, no cap, no timeout."""
         serving = cls.__new__(cls)
         serving.timeout, serving.max_concurrent, serving.allowed_hosts = None, 0, ()
+        serving.stall_timeout = None
         return serving
 
 
@@ -239,6 +259,11 @@ class _Exchange:
         self._gone = asyncio.Event()
         #: set when a message was queued for the app or the client is gone, for a read of the app that waits for either
         self._changed = asyncio.Event()
+        #: whether a large body is sent in pieces, at the pace of the client (`pace`), and how long it may take none
+        self._paced = False
+        self._stall_timeout: float | None = None
+        #: whether the client was cut off for taking nothing of the answer
+        self._stalled = False
         #: the task that hears the client leave, once the middleware is the one that reads for it (`watch`)
         self._watcher: asyncio.Task[None] | None = None
         #: whether the middleware is to hear the client leave: for a request of the API that comes from a client
@@ -248,6 +273,11 @@ class _Exchange:
         self._unread_bytes = 0
         #: whether more of the body came than is kept, from which on none of it is
         self._overflowed = False
+
+    def pace(self, stall_timeout: float | None) -> None:
+        """Hold the answer to `stall_timeout`: a client that takes nothing is cut, and a large body goes in pieces."""
+        self._paced = True
+        self._stall_timeout = stall_timeout
 
     def watch(self) -> None:
         """Hear the client leave for the rest of the request, and end its work when it has (GH-4936).
@@ -304,13 +334,38 @@ class _Exchange:
         self._changed.set()
 
     async def send(self, message: Message) -> None:
-        """Send to the client, with the request id and the deprecation headers, unless it was answered or has gone."""
+        """Send to the client, with the request id and the deprecation headers, unless it was answered or has gone.
+
+        In a paced exchange (`pace`) every message is held to the stall timeout: a server waits before any of them
+        while the connection still holds what an earlier answer on it sent. A large body is handed over in pieces
+        besides, so that the request is not done, and keeps its place and rows, until the client has taken it but for
+        the last pieces the server buffers.
+        """
         if message["type"] == "http.response.start":
             self.started.set()
             if not self.dropped:
                 _add_headers(message, self.request_id, deprecation_headers(self.deprecations))
-        # what is sent to a client that has left is dropped here, as a server that tells it by an error would have it
-        if not self.dropped and not (self._watcher is not None and self._gone.is_set()):
+        if not self._paced:
+            await self._deliver(message)
+            return
+        try:
+            if message["type"] == "http.response.body" and len(message.get("body", b"")) > _PACED_BODY_BYTES:
+                await held_to(self._deliver, self._stall_timeout)(message)
+            else:
+                await within(self._deliver, message, self._stall_timeout)
+        except Stalled as stalled:
+            # not raised to the app, whose layers would answer it with an error of a response that has begun; its
+            # tracebacks hold the frames that hold the body
+            drop_tracebacks(stalled)
+            self._stalled = True
+            cut_stalled(self.scope, self.cancellation, self._stall_timeout, "answer")
+
+    async def _deliver(self, message: Message) -> None:
+        """Hand a message to the server, unless nobody is left to read it."""
+        # what is sent to a client that has left is dropped here, as a server that tells it by an error would have it.
+        # A client that pipelined a second request is told to that one alone, so the pieces go on to the closed
+        # connection, which the server logs: it says of no earlier request that its client has gone
+        if not (self.dropped or self._stalled or (self._watcher is not None and self._gone.is_set())):
             await self.client_send(message)
 
     async def receive(self) -> Message:
@@ -396,6 +451,7 @@ class RequestContextMiddleware:
         # call that its client gave up is the cancellation of the call (`_serve_within`)
         if not is_tool_request(scope):
             exchange.watch()
+            exchange.pace(serving.stall_timeout)
             _offer_abort(scope, receive)
         self.in_flight += 1
         await self._serve_within(exchange, serving.timeout)
@@ -442,7 +498,8 @@ class RequestContextMiddleware:
                 response = problem_response(scope, 504, detail, ProblemKind.REQUEST_TIMEOUT)
                 await response(scope, exchange.client_receive, exchange.client_send)
                 return
-            # the response has begun: what is left is a stream's, which times its own chunks
+            # the response has begun: what is left is to send it, held to the stall timeout, and a stream's chunks,
+            # which it times itself
             await task
         except asyncio.CancelledError:
             # not `task.cancel()`: a handler in its thread does not hear it, and a task that is cancelled is done for
@@ -519,7 +576,7 @@ class RequestContextMiddleware:
 
 
 def _offer_abort(scope: Scope, receive: Receive) -> None:
-    """Give a stream the way to drop the connection of a client that takes nothing (`ui.streaming`).
+    """Give a stream or a large answer the way to drop the connection of a client that takes nothing (`cut_stalled`).
 
     ASGI has no message for it. uvicorn's `receive` is a method of its request cycle, which has the transport: closing
     that would wait for what is buffered to be sent, which is what a client that takes nothing never lets happen.
