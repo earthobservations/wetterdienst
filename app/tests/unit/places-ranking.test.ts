@@ -97,3 +97,10 @@ describe('a German city found under another name', () => {
     expect(placesOfPhoton({ features: [first, city] }, MAX_PLACES, query)!.map(place => place.name)).toEqual([first.properties.name, city.properties.name])
   })
 })
+
+// the administrative boundary of a village is of the kind `city` and is none: a city of the name passes it
+it('lists a city above the boundary of a village that the search has first', () => {
+  const hit = (key: string, value: string, countrycode: string, type?: string) => ({ geometry: { coordinates: [countrycode === 'NO' ? 5 : 8, countrycode === 'NO' ? 60 : 50] }, properties: { name: 'Bergen', type, osm_key: key, osm_value: value, countrycode, country: countrycode } })
+  const places = placesOfPhoton({ features: [hit('boundary', 'administrative', 'NL', 'city'), hit('place', 'city', 'NO')] }, MAX_PLACES, 'Bergen')!
+  expect(places.map(place => place.region)).toEqual(['NO', 'NL'])
+})

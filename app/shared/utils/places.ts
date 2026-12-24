@@ -201,12 +201,12 @@ function isNamed(name: string, query: string): boolean {
   return whole === typed || [' ', '(', '/', ','].some(after => whole.startsWith(`${typed}${after}`))
 }
 
-/** The kinds of place that a larger one of the same name may be listed above */
-const SMALL_SETTLEMENTS: ReadonlySet<PlaceKind> = new Set(['town', 'village', 'hamlet', 'district'])
+/** The kinds of place no one settles in, which stay first where the search has one of exactly the text first */
+const LANDSCAPE_KINDS: ReadonlySet<PlaceKind> = new Set(['island', 'water', 'mountain'])
 
 /**
  * The places that are moved to the front of the search's order (GH-4867), which ranks by how well a text matches more than by how large a place
- * is: Germany's cities of the typed name. Failing one, and only where the search's own first place is not what was asked for (`protects`): the first
+ * is: Germany's cities of the typed name. Failing one, and only where the search's own first place is not what was asked for (a city, a country, a state, or an island, water or mountain of the name): the first
  * city or country of that name, else the first town of that name, else (behind a namesake abroad) a city of Germany that the search found under
  * another name than the one it answers with (`Köln` for `Cologne`). Everything else keeps the search's own order, so that the namesakes abroad stay
  * where they were.
@@ -220,9 +220,9 @@ function leaders(hits: readonly Hit[], query: string): Hit[] {
   if (germanCities.length)
     return germanCities
   // what the search has first stays first where it is a city, a country or a state, which may be found under its name in another language (`Wien` for
-  // `Vienna`, `Kalifornien` for `California`), or anything else of exactly the text that no one settles in (the island `Elba`, the river `Rhine`)
+  // `Vienna`, `Kalifornien` for `California`), or an island, a water or a mountain of exactly the text (the island `Elba`, the river `Rhine`)
   const [best] = hits
-  if (best && (large(best) || best.place.kind === 'region' || (!SMALL_SETTLEMENTS.has(best.place.kind) && isNamed(best.place.name, query))))
+  if (best && (large(best) || best.place.kind === 'region' || (LANDSCAPE_KINDS.has(best.place.kind) && isNamed(best.place.name, query))))
     return []
   const city = named.find(large)
   if (city)
