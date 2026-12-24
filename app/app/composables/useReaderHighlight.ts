@@ -193,5 +193,5 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
       void highlightFirst()
   }, { flush: 'post' })
 
-  return { moved, highlightFirst }
+  return { moved, highlightFirst, startOver }
 }

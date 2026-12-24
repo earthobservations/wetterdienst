@@ -123,7 +123,8 @@ describe('the field with the DWD stations group', () => {
     const wrapper = await mountField()
     vm(wrapper).term = 'hamburg'
     await vi.waitFor(() => expect(vm(wrapper).placesNote).toBe('Places are unavailable just now.'))
-    expect(groups(vm(wrapper).items)).toEqual([['Places', 'Places are unavailable just now.'], ['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']])
+    // the Retry is the last row, after the stations (GH-4829)
+    expect(groups(vm(wrapper).items)).toEqual([['Places', 'Places are unavailable just now.'], ['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona'], ['Retry']])
     // a row that says it, and no choice
     expect(vm(wrapper).items[0][1]).toMatchObject({ disabled: true, value: '' })
     // the failure text of the places is not the list's text
@@ -183,7 +184,7 @@ describe('the field with the DWD stations group', () => {
     stationsMode = 'fail'
     const wrapper = await mountField()
     vm(wrapper).term = 'hamburg'
-    await vi.waitFor(() => expect(groups(vm(wrapper).items)).toEqual([['Places', 'Places are unavailable just now.'], ['DWD stations', 'Stations could not be searched just now. Keep typing to try again.']]))
+    await vi.waitFor(() => expect(groups(vm(wrapper).items)).toEqual([['Places', 'Places are unavailable just now.'], ['DWD stations', 'Stations could not be searched just now. Keep typing to try again.'], ['Retry']]))
     placesMode = 'answer'
     stationsMode = 'none'
     vm(wrapper).term = 'hamburg x'
@@ -340,8 +341,8 @@ describe('the field without the group (the Explorer\'s), as before', () => {
     placesMode = 'fail'
     const wrapper = await mountField({})
     vm(wrapper).term = 'hamburg'
-    await vi.waitFor(() => expect(vm(wrapper).emptyText).toBe('Places could not be searched just now. Keep typing to try again.'))
-    expect(vm(wrapper).items).toEqual([])
+    // the failure is a row with its Retry (GH-4829), not the list's empty text
+    await vi.waitFor(() => expect(vm(wrapper).items.map((item: { label: string }) => item.label)).toEqual(['Places are unavailable just now.', 'Retry']))
     expect(vm(wrapper).placesNote).toBe('')
     expect(stationQueries).toEqual([])
   })

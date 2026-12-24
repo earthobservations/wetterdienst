@@ -1222,6 +1222,7 @@
     "timeout": "Die Standortbestimmung hat zu lange gedauert. Drücke die Schaltfläche erneut oder nutze die Suche.",
     "nearest": "Nächste Station: {name}, {distance} von deinem Standort entfernt.",
     "noneNear": "In der Nähe deines Standorts wurde keine Station gefunden.",
+    "tooFar": "Keine Station liegt innerhalb von {reach} km um deinen Standort. Die nächste, {station}, ist {distance} entfernt und wird deshalb nicht gewählt.",
     "lookupFailed": "Die nächste Station konnte nicht abgefragt werden. Versuche es erneut oder nutze die Suche.",
     "here": "Gefragt wird nach {name}, der Station {distance} von deinem Standort entfernt.",
     "noteKostra": "Auf etwa 1 km gerundet und genutzt, um die Niederschlagstabelle seiner Rasterzelle abzurufen und die Karte auf ihn zu zentrieren. Er steht nicht in der Adresse der Seite und bleibt nur in diesem Browser, wenn du das Häkchen setzt."

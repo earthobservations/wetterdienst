@@ -109,6 +109,7 @@ function chooseNear(station: Station) {
       locate="list"
       :network="{ provider: 'dwd', network: 'observation' }"
       places
+      :stations-label="t('place.stationsGroup')"
       @update:selected="onPicked"
       @update:place="emit('pickPlace', $event)"
     />

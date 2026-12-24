@@ -114,7 +114,7 @@ describe('the search of places', () => {
   it('asks Photon for the text, the language and a limit, with a User-Agent that names the project, and nothing of the reader', async () => {
     const { search, asked } = searcher()
     const places = await search.search('bad tölz', 'de')
-    expect(places).toEqual([{ id: 'N240109189', name: 'Bad Tölz', kind: 'town', region: 'Bayern, Deutschland', latitude: 47.7614, longitude: 11.5583 }])
+    expect(places).toEqual([{ id: 'N240109189', name: 'Bad Tölz', kind: 'town', region: 'Bayern, Deutschland', latitude: 47.7614, longitude: 11.5583, lead: true }])
     expect(asked).toHaveLength(1)
     const { url, init } = asked[0]!
     expect(`${url.origin}${url.pathname}`).toBe(PLACES_PHOTON_BASE)

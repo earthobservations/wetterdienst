@@ -1222,6 +1222,7 @@
     "timeout": "Det tog for lang tid at finde din placering. Tryk på knappen igen, eller brug søgningen.",
     "nearest": "Nærmeste station: {name}, {distance} fra din placering.",
     "noneNear": "Der blev ikke fundet nogen station i nærheden af din placering.",
+    "tooFar": "Ingen station ligger inden for {reach} km af din placering. Den nærmeste, {station}, er {distance} væk og vælges derfor ikke.",
     "lookupFailed": "Den nærmeste station kunne ikke slås op. Prøv igen, eller brug søgningen.",
     "here": "Der spørges om {name}, stationen {distance} fra din placering.",
     "noteKostra": "Afrundet til omkring 1 km og brugt til at slå nedbørstabellen op for dens gittercelle og til at centrere kortet på den. Den skrives ikke i sidens adresse og bliver kun i denne browser, hvis du sætter hak."

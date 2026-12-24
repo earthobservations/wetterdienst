@@ -231,3 +231,33 @@ describe('a town as a place', () => {
     expect(townPlace(town, [closed, ANDECHS], now)!.id).toBe('00125')
   })
 })
+
+describe('the place dialog on a town', () => {
+  /** Opens the dialog, types and takes the station of that name */
+  async function pickInDialog(wrapper: Awaited<ReturnType<typeof mountAsk>>, typed: string, name: string) {
+    await wrapper.find('[data-testid="place-button"]').trigger('click')
+    const input = await vi.waitFor(() => {
+      const found = document.body.querySelector<HTMLInputElement>('[role="dialog"] input[role="combobox"]')
+      expect(found).not.toBeNull()
+      return found!
+    })
+    input.value = typed
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    const option = await vi.waitFor(() => {
+      const found = [...document.body.querySelectorAll<HTMLElement>('[role="dialog"] [role="option"]')].find(row => row.textContent!.includes(name) && row.getAttribute('aria-disabled') !== 'true')
+      expect(found).toBeDefined()
+      return found!
+    })
+    option.click()
+  }
+
+  it('makes the station picked the place, also where it is the one the town is read at (GH-5015)', async () => {
+    const wrapper = await mountAsk(`${TOWN}&ask=season`)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-button"]').text()).toContain('Bad Tölz'))
+    await pickInDialog(wrapper, 'Andechs', 'Andechs-Rothenfeld')
+    await vi.waitFor(() => expect(useRoute().fullPath).toContain('place=00125'))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-button"]').text()).toContain('Andechs-Rothenfeld'))
+    expect(usePlace().place.value).toMatchObject({ id: '00125', name: 'Andechs-Rothenfeld' })
+    expect(usePlace().place.value.town).toBeUndefined()
+  })
+})
