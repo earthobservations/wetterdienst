@@ -135,6 +135,8 @@ export interface AnswerChart {
   every?: number
   emphasis: 'all' | 'one'
   rowLabel?: (bar: Bar) => string
+  /** The least value the top of the axis stands for, in the chart's unit (GH-4870) */
+  floor?: number
 }
 
 /** One entry of a list of links an answer holds (the services of the download question) */

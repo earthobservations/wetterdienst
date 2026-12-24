@@ -150,6 +150,8 @@ export function sunOnDay(readings: Reading[], day: string, latitude: number, uni
 export const RAIN_DRY_BELOW_MM = 0.1
 export const RAIN_WET_FROM_MM = 1
 export const RAIN_VERY_WET_FROM_MM = 10
+/** The least top of the axis of the days' rain (GH-4870), as an hour's is `RAIN_AXIS_MIN_HOUR_MM` */
+export const RAIN_AXIS_MIN_DAY_MM = 5
 
 export type RainDayVerdict = 'dry' | 'light' | 'wet' | 'veryWet'
 

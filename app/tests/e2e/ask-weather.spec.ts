@@ -108,7 +108,7 @@ test.describe('the suggestions', () => {
     await expect(chip(page, 'day')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('answer-verdict')).toHaveText(en.ask.wind.stormy)
     await expect(page.getByTestId('answer')).toContainText('Strongest gust 21.6 m/s, Beaufort 9.')
-    await expect(chip(page, 'day')).toContainText('How windy was it on 26 December?')
+    await expect(chip(page, 'day')).toContainText('How windy was it on 26 December 2025?')
     expect(askedValues(asked)[0]!.query.timestamp).toBe('2025-12-19/2026-01-02')
 
     await page.getByLabel(en.ask.day.dayLabel, { exact: true }).fill('2025-12-20')
@@ -133,8 +133,8 @@ test.describe('the suggestions', () => {
     await expect(page).toHaveURL(/ask=day/)
     await expect(page).toHaveURL(/measure=sun/)
     await expect(page.getByTestId('answer-verdict')).toHaveText(en.ask.day.sun.dull)
-    await expect(chip(page, 'day')).toContainText('How sunny was it on 26 December?')
-    await expect(page.getByTestId('answer').getByRole('heading', { level: 3 })).toHaveText('How sunny was it on 26 December?')
+    await expect(chip(page, 'day')).toContainText('How sunny was it on 26 December 2025?')
+    await expect(page.getByTestId('answer').getByRole('heading', { level: 3 })).toHaveText('How sunny was it on 26 December 2025?')
     await expect(page.getByTestId('answer-status')).toHaveText(en.ask.day.sun.dull)
     // the same request answers every measure: a change of the measure asks nothing
     expect(askedValues(asked)).toHaveLength(1)
@@ -171,7 +171,7 @@ test.describe('the suggestions', () => {
     const { asked } = await home(page, baseURL!, '/?ask=day')
     const lastYear = DateTime.now().minus({ years: 1 })
     await expect(page.getByLabel(en.ask.day.dayLabel, { exact: true })).toHaveValue(lastYear.toISODate()!)
-    await expect(chip(page, 'day')).toContainText(`How windy was it on ${lastYear.setLocale('en').toFormat('d MMMM')}?`)
+    await expect(chip(page, 'day')).toContainText(`How windy was it on ${lastYear.setLocale('en').toFormat('d MMMM yyyy')}?`)
     expect(askedValues(asked)[0]!.query.timestamp!.split('/')[0]).toBe(lastYear.minus({ days: 7 }).toISODate())
   })
 
@@ -197,7 +197,7 @@ test.describe('the suggestions', () => {
     await home(page, baseURL!, '/?ask=day&day=2025-12-26', 'de')
     const select = page.getByRole('combobox', { name: de.ask.day.measureLabel })
     await expect(select).toBeVisible()
-    for (const [value, question] of [['wind', 'Wie windig war es am 26. Dezember?'], ['sun', 'Wie sonnig war es am 26. Dezember?'], ['rain', 'Wie nass war es am 26. Dezember?'], ['temperature', 'Wie heiß oder kalt war es am 26. Dezember?'], ['snow', 'Lag am 26. Dezember Schnee?']] as const) {
+    for (const [value, question] of [['wind', 'Wie windig war es am 26. Dezember 2025?'], ['sun', 'Wie sonnig war es am 26. Dezember 2025?'], ['rain', 'Wie nass war es am 26. Dezember 2025?'], ['temperature', 'Wie heiß oder kalt war es am 26. Dezember 2025?'], ['snow', 'Lag am 26. Dezember 2025 Schnee?']] as const) {
       await select.selectOption(value)
       await expect(page.getByTestId('answer').getByRole('heading', { level: 3 })).toHaveText(question)
     }
@@ -697,4 +697,19 @@ test.describe('the labels of the day question\'s charts, for every measure', () 
       }
     })
   }
+})
+
+// GH-4870: a shared answer link opens at the answer and not at the top of the home page
+test.describe('a shared answer link on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('goes to the answer once it is drawn, with the focus on its heading, and Tab goes on into the answer', async ({ page, baseURL }) => {
+    await home(page, baseURL!, '/?ask=wind&day=2025-12-26')
+    await expect(page.getByTestId('answer-verdict')).toBeVisible()
+    const heading = page.getByTestId('answer').getByRole('heading', { level: 3 })
+    await expect(heading).toBeFocused()
+    await expect(heading).toBeInViewport()
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="answer"]'))).toBe(true)
+  })
 })

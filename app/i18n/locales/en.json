@@ -430,7 +430,7 @@
       "airport": "Airport"
     },
     "placesCredit": "{osm} ({licence}) · places via {photon}",
-    "placesFailed": "Places could not be searched just now. Keep typing to try again.",
+    "placesFailed": "Places could not be searched just now.",
     "more": "More"
   },
   "header": {

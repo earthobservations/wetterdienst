@@ -29,6 +29,20 @@ Types of changes:
 
 - `[Docs]` A page's description (in search results, `llms.txt` and the search of the header) keeps
   the underscores of names such as `station_id` and `quality_flags` (GH-5056)
+- `[Home]` The rain charts of the answers give drizzle short bars (the axis reaches at least 1 mm
+  for an hour, 5 mm for a day); totals under 0.1, and the values of a chart whose highest is
+  under 0.1, have two decimals instead of "0.0" (GH-4870)
+- `[Home]` A shared answer link goes to its answer and puts the focus on its heading, and the
+  question about one day names its year (GH-4870)
+- `[Kostra]` The table of the heavy rainfall scrolls in a box of its own and keeps the heads of its
+  columns in view (GH-4870)
+- `[Providers]` A provider's page names its country in the page's language, and is headed by the
+  provider's own name where the page is in that language (GH-4870)
+- `[Stripes, Compare]` "Use my location" pressed while the stations are loading waits for them
+  instead of saying none is near, and its "Nearest station" line goes when the list changes
+  (GH-5078)
+- A screen reader is no longer told to keep typing when places could not be searched: the list
+  has a Retry (GH-5080)
 - `[Query]` A read of the catalogue that never answers (the providers, a network's datasets or
   station list) is given up after 90 seconds, and the next Run or Retry asks again, where it held
   the page until a reload. The other pages give up the list of providers, which they share, the same

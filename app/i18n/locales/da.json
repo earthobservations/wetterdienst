@@ -430,7 +430,7 @@
       "airport": "Lufthavn"
     },
     "placesCredit": "{osm} ({licence}) · steder via {photon}",
-    "placesFailed": "Steder kunne ikke søges lige nu. Skriv videre for at prøve igen.",
+    "placesFailed": "Steder kunne ikke søges lige nu.",
     "more": "Mere"
   },
   "header": {
