@@ -193,7 +193,10 @@ def time_out_when(monkeypatch: pytest.MonkeyPatch, module: types.ModuleType, con
     over = False
 
     async def wait(
-        tasks: set[asyncio.Future], *, timeout: float | None = None, return_when: str = asyncio.ALL_COMPLETED
+        tasks: set[asyncio.Future],
+        *,
+        timeout: float | None = None,  # noqa: ASYNC109 (the signature of `asyncio.wait`)
+        return_when: str = asyncio.ALL_COMPLETED,
     ) -> tuple[set[asyncio.Future], set[asyncio.Future]]:
         nonlocal over
         if timeout is None or over:
