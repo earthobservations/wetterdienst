@@ -12,6 +12,7 @@ distance, a timestamp too few of them are left to interpolate, and one that none
 from __future__ import annotations
 
 import datetime as dt
+import importlib
 import json
 import math
 import sys
@@ -23,6 +24,7 @@ import polars as pl
 import pytest
 from click.testing import CliRunner
 
+import wetterdienst.core
 from wetterdienst.exceptions import MissingDependencyError
 from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.model.result import (
@@ -271,11 +273,14 @@ def test_a_summary_needs_no_interpolation_extra(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A summary answers without scipy, shapely and utm, which interpolation alone needs (GH-5069)."""
+    for name in ("interpolate", "summarize"):
+        # an import anew also sets the module as the package's attribute, which is put back with it
+        module = importlib.import_module(f"wetterdienst.core.{name}")
+        monkeypatch.setattr(wetterdienst.core, name, module)
+        monkeypatch.delitem(sys.modules, f"wetterdienst.core.{name}")
     extra = ("scipy", "shapely", "utm")
     for name in [name for name in sys.modules if name.split(".")[0] in extra] + list(extra):
         monkeypatch.setitem(sys.modules, name, None)
-    for name in ("wetterdienst.core.interpolate", "wetterdienst.core.summarize"):
-        monkeypatch.delitem(sys.modules, name, raising=False)
 
     assert not _request().summarize(latlon=(50.0, 8.9)).df.is_empty()
     with pytest.raises(MissingDependencyError):

@@ -26,8 +26,8 @@ Types of changes:
 ### Fixed
 
 - Docs: the compact text of a station history is not always "a quarter to two thirds" of its JSON
-  (with all sections often under a third, a short answer can be longer), and only a name, operator
-  or position can have an empty `valid_to`, not an instrument in use (GH-5057)
+  (with all sections usually under a third of the JSON of the REST API and the command line), and
+  only a name, operator or position can have an empty `valid_to`, not an instrument in use (GH-5057)
 - Docs: a snapshot of the DWD weather warnings is not "100 to 370 KB": its size follows the weather,
   270 KB to 1.8 MB as JSON over the 48 hours up to 2026-12-24 (GH-5092)
 - Docs: only interpolation needs the `interpolation` extra, not a summary (GH-5069)
