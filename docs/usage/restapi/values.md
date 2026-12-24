@@ -4,9 +4,15 @@ Get the measured or forecast values of one or more weather stations.
 
 `GET /api/v1/values`, and `/api/values` is [the same route](../restapi.md#versioning).
 
+<!-- example -->
+
 ## Example
 
 How much rain fell at Zinnwald-Georgenfeld (station `05779`) in the flood of August 2002?
+
+<!-- tabs -->
+
+**REST**
 
 ```bash
 curl -G "https://wetterdienst.eobs.org/api/v1/values" \
@@ -17,7 +23,54 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "timestamp=2002-08-11/2002-08-13"
 ```
 
-The answer, shortened to a part of `metadata` and the first of its three values (the other two are 312.0 mm on
+**Python**
+
+The library needs no server.
+
+```python
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+
+request = DwdObservationRequest(
+    parameters=[
+        "daily/climate_summary/precipitation_amount",
+    ],
+    start="2002-08-11",
+    end="2002-08-13",
+)
+values = request.filter_by_station_id("05779").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=dwd \
+  --network=observation \
+  --parameters=daily/climate_summary/precipitation_amount \
+  --stations=05779 \
+  --timestamp=2002-08-11/2002-08-13
+```
+
+See [command line](../cli.md).
+
+**MCP**
+
+The [MCP](../mcp.md) tool `values`, which answers [compact text](../compact.md) unless told otherwise:
+
+```json
+{
+  "provider": "dwd",
+  "network": "observation",
+  "parameters": "daily/climate_summary/precipitation_amount",
+  "stations": "05779",
+  "timestamp": "2002-08-11/2002-08-13"
+}
+```
+
+<!-- /tabs -->
+
+The answer to the REST call, shortened to a part of `metadata` and the first of its three values (the other two are 312.0 mm on
 12 August and 26.3 mm on 13 August):
 
 ```json
@@ -44,42 +97,7 @@ The answer, shortened to a part of `metadata` and the first of its three values 
 }
 ```
 
-The same question in Python. The library needs no server:
-
-```python
-from wetterdienst.provider.dwd.observation import DwdObservationRequest
-
-request = DwdObservationRequest(
-    parameters="daily/climate_summary/precipitation_amount",
-    start="2002-08-11",
-    end="2002-08-13",
-)
-values = request.filter_by_station_id("05779").values().all()
-print(values.df)
-```
-
-On the [command line](../cli.md):
-
-```bash
-wetterdienst values \
-  --provider=dwd \
-  --network=observation \
-  --parameters=daily/climate_summary/precipitation_amount \
-  --stations=05779 \
-  --timestamp=2002-08-11/2002-08-13
-```
-
-As a call of the [MCP](../mcp.md) tool `values`, which answers [compact text](../compact.md) unless told otherwise:
-
-```json
-{
-  "provider": "dwd",
-  "network": "observation",
-  "parameters": "daily/climate_summary/precipitation_amount",
-  "stations": "05779",
-  "timestamp": "2002-08-11/2002-08-13"
-}
-```
+<!-- /example -->
 
 ## Parameters
 

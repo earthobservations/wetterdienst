@@ -9,6 +9,10 @@ const path = computed(() => route.path.replace(/\/$/, '') || '/docs')
 // the documentation's ground is white in light mode, not the app's paper (GH-5029, main.css): said on <html>, which the server
 // writes too, so the page is not drawn on the paper first
 useHead({ htmlAttrs: { 'data-docs': '' } })
+// the reader's choice among the variants of an example, before the page is drawn (`useDocsTab`). Said by the server alone: a script the
+// browser adds later has no nonce, which the content security policy refuses
+if (import.meta.server)
+  useHead({ script: [{ key: 'docs-tab', innerHTML: DOCS_TAB_SCRIPT, tagPosition: 'head' }] })
 
 const { data: groups } = await useDocsNavigationFile()
 const menu = computed(() => docsMenu(groups.value, path.value))
@@ -42,8 +46,9 @@ watch(path, async () => {
 
 <template>
   <div class="frame py-8 max-lg:pt-0">
+    <!-- the home has no menu beside it: the four parts it would list are the header's -->
     <UPage>
-      <template #left>
+      <template v-if="path !== '/docs'" #left>
         <UPageAside>
           <DocsSidebar :menu="menu" :path="path" :label="menuLabel" />
         </UPageAside>

@@ -16,6 +16,20 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Docs]` Python, command line, REST and MCP of one example are tabs (the pages of one endpoint,
+  the Quickstart and the start page). The chosen one holds on every page and is kept in the browser
+  (localStorage `wd-docs-tab`, named on the privacy page). Without scripts and in print all are
+  shown (GH-5029)
+
+### Changed
+
+- `[Docs]` A new, shorter start page: one request with its result, the four ways in and common
+  tasks. It has no side menu (GH-5029)
+- `[Docs]` On a wide screen (from 1280 px) the call and answer of an API page stand beside its
+  parameters. "On this page" is then folded above the text (GH-5029)
+
 ## [0.68.0] - 2026-12-24
 
 Paired with backend 0.208.0. It needs no route or field that 0.207.0 or 0.206.0 lacks and runs with

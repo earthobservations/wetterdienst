@@ -42,6 +42,38 @@ describe('the sections of a page', () => {
     expect(sections[2]!.text).toBe('Deeper Belongs to the one above.')
   })
 
+  it('reads the headings in a part of the page, and every variant of an example however long the text before it', async () => {
+    const body = await parseBody([
+      '::div{.docs-example}',
+      '',
+      '## Example',
+      '',
+      'word '.repeat(150),
+      '',
+      ':::docs-tabs{tabs="python rest" block="1"}',
+      '::::docs-tab{name="python"}',
+      '**Python**',
+      '',
+      '```python',
+      'request = 1',
+      '```',
+      '::::',
+      '::::docs-tab{name="rest"}',
+      '**REST**',
+      '',
+      '```bash',
+      'curl address',
+      '```',
+      '::::',
+      ':::',
+      '::',
+    ].join('\n'))
+    const { sections } = sectionsIn(body)
+    expect(sections.map(section => section.id)).toEqual(['example'])
+    expect(sections[0]!.text).toContain('Python request = 1')
+    expect(sections[0]!.text).toContain('REST curl address')
+  })
+
   it('keeps the two paragraphs of a list item apart, which the parser joins with a break', async () => {
     const body = await parseBody('## List\n\n- name · required\n\n  The description.\n')
     expect(sectionsIn(body).sections[0]!.text).toBe('name · required The description.')

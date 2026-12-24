@@ -6,17 +6,54 @@ Find the stations of every provider that carry a WMO number, a WIGOS identifier 
 
 Which networks publish these ids, and how the ids relate: [Find a station by id](../station_ids.md).
 
+<!-- example -->
+
 ## Example
 
 Where is the station with WMO number `10381`, Berlin-Dahlem?
+
+<!-- tabs -->
+
+**REST**
 
 ```bash
 curl -G "https://wetterdienst.eobs.org/api/v1/station-ids" \
   -d "wmo_id=10381"
 ```
 
-The answer, shortened to the first of six stations (at the time of writing) and to a part of `metadata`. The others are
-DWD's stations in MOSMIX, DMO, POI and the observations, and NOAA's `GM000003319`:
+**Python**
+
+The library needs no server.
+
+```python
+from wetterdienst.core.station_search import find_stations_by_id
+
+result = find_stations_by_id(wmo_id="10381")
+print(result.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst station-ids --wmo-id=10381
+```
+
+See [command line](../cli.md).
+
+**MCP**
+
+The [MCP](../mcp.md) tool `station_ids`, which answers [compact text](../compact.md#station-ids) unless told otherwise:
+
+```json
+{
+  "wmo_id": ["10381"]
+}
+```
+
+<!-- /tabs -->
+
+The answer to the REST call, shortened to the first of six stations (at the time of writing) and to a part of
+`metadata`. The others are DWD's stations in MOSMIX, DMO, POI and the observations, and NOAA's `GM000003319`:
 
 ```json
 {
@@ -45,29 +82,7 @@ DWD's stations in MOSMIX, DMO, POI and the observations, and NOAA's `GM000003319
 }
 ```
 
-The same question in Python. The library needs no server:
-
-```python
-from wetterdienst.core.station_search import find_stations_by_id
-
-result = find_stations_by_id(wmo_id="10381")
-print(result.df)
-```
-
-On the [command line](../cli.md):
-
-```bash
-wetterdienst station-ids --wmo-id=10381
-```
-
-As a call of the [MCP](../mcp.md) tool `station_ids`, which answers [compact text](../compact.md#station-ids) unless
-told otherwise:
-
-```json
-{
-  "wmo_id": ["10381"]
-}
-```
+<!-- /example -->
 
 ## Parameters
 
