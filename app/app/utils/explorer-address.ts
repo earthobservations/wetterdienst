@@ -32,14 +32,18 @@ function numberOf(text: string): number {
   return text.trim() === '' ? Number.NaN : Number(text)
 }
 
-/** The parameters of the selection a radius applies to: one named for any other changes no number */
-function selected(parameters: readonly string[]) {
-  const names = new Set(parameters.map(name => name.toLowerCase()))
-  return (name: string) => names.has(name.toLowerCase())
+/**
+ * The radii of the selection's parameters: one named for any other changes no number. Spelled exactly as the parameter is: the backend refuses `Precipitation_Amount`
+ */
+export function selectedRadii(radii: Record<string, number>, parameters: readonly string[]): Record<string, number> {
+  return Object.fromEntries(Object.entries(radii).filter(([name]) => parameters.includes(name)))
 }
 
-/** What a link names of these settings, without whatever is unknown or malformed */
-export function addressSettings(query: Record<string, unknown>, parameters: readonly string[]): Partial<DataSettings> {
+/**
+ * What a link names of these settings, without whatever is unknown or malformed. The radii per parameter are taken as named: which parameters are selected is known
+ * only once the selection has been checked against the network (a link may name none, which selects all), and `selectedRadii` then drops the others
+ */
+export function addressSettings(query: Record<string, unknown>): Partial<DataSettings> {
   const settings: Partial<DataSettings> = {}
   for (const key of NUMBER_KEYS) {
     const value = numberOf(textOf(query[key]))
@@ -50,12 +54,11 @@ export function addressSettings(query: Record<string, unknown>, parameters: read
   if (criteria === 'min' || criteria === 'mean' || criteria === 'max')
     settings.skipCriteria = criteria
 
-  const offered = selected(parameters)
   const radii: [string, number][] = []
   for (const entry of textOf(query[PER_PARAMETER]).split(',')) {
     const [name = '', distance = '', ...rest] = entry.split(':')
     const value = numberOf(distance)
-    if (!rest.length && offered(name) && Number.isFinite(value) && NUMBERS.stationDistanceHomogeneous(value))
+    if (!rest.length && name && Number.isFinite(value) && NUMBERS.stationDistanceHomogeneous(value))
       radii.push([name, value])
   }
   if (radii.length)
@@ -82,9 +85,8 @@ export function settingsAddress(
   if (settings.skipCriteria !== defaults.skipCriteria || pinned('skipCriteria'))
     query.skipCriteria = settings.skipCriteria
 
-  const offered = selected(parameters)
-  const radii = Object.entries(settings.useStationDistancePerParameter)
-    .filter(([name, value]) => offered(name) && Number.isFinite(value))
+  const radii = Object.entries(selectedRadii(settings.useStationDistancePerParameter, parameters))
+    .filter(([, value]) => Number.isFinite(value))
     .map(([name, value]) => `${name}:${value}`)
   if (radii.length)
     query[PER_PARAMETER] = radii.join(',')

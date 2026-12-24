@@ -12,7 +12,7 @@ import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
 import { COMPARE_NETWORK, comparePath, MAX_SIDES } from '~/utils/compare-link'
-import { addressSettings, settingsAddress } from '~/utils/explorer-address'
+import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
 import { placeOfQuery } from '~/utils/place-link'
 import { defaultRange, HIGH_RESOLUTION_MAX_VALUES } from '~/utils/row-window'
 import { MAX_ADDITIONAL_STATIONS, MAX_STATION_DISTANCE, serverDataSettings } from '~/utils/server-settings'
@@ -248,7 +248,7 @@ const startingSettings = ref<DataSettings>({
   minGainOfValuePairs: 0.10,
   numAdditionalStations: 3,
 })
-const settingsFromLink: Partial<DataSettings> = addressSettings(initialQuery, parameterSelectionState.value.selection.parameters)
+const settingsFromLink: Partial<DataSettings> = addressSettings(initialQuery)
 // What the link carries of the names and the conversion, read now: the address is rewritten as the page's state settles
 const linkChoices = {
   humanize: initialQuery.humanize == null ? undefined : initialQuery.humanize.toString() === 'true',
@@ -390,6 +390,19 @@ async function reseedForShape(shape: DataSettings['shape']) {
   const server = await serverSettingsFor({ shape })
   if (asked === shapeAsked && server)
     seedSettings(serverDataSettings(server), SHAPE_SETTINGS)
+}
+
+const parameterSelectionRef = ref<InstanceType<typeof ParameterSelection> | null>(null)
+
+// A link's radius for a parameter that is not selected once the selection has been checked against the network is none of its settings: sent, one for a name the
+// backend does not know would fail the request (GH-4842)
+if (settingsFromLink.useStationDistancePerParameter) {
+  const stop = watch(() => parameterSelectionRef.value?.settled, (settled) => {
+    if (!settled)
+      return
+    dataSettings.value.useStationDistancePerParameter = selectedRadii(dataSettings.value.useStationDistancePerParameter, parameterSelectionState.value.selection.parameters)
+    void nextTick(() => stop())
+  })
 }
 
 // Track parameter distance entries with stable IDs
@@ -688,7 +701,6 @@ const hasLocationSelection = computed(() => {
 
 watch(hasLocationSelection, chosen => emit('selection', chosen), { immediate: true })
 
-const parameterSelectionRef = ref<InstanceType<typeof ParameterSelection> | null>(null)
 const stationSelectionRef = ref<InstanceType<typeof StationSelection> | null>(null)
 
 // What the tour waits for, step by step, and what it sets (GH-5035)

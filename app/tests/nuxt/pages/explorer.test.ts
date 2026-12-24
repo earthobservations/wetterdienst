@@ -980,6 +980,17 @@ describe('explorer Page settings from the server (GH-2359)', () => {
     expect(vm.dataSettings).toMatchObject({ stationDistanceHomogeneous: 40, numAdditionalStations: 5 })
   })
 
+  // a link may name no parameters, which selects the whole dataset: its radius is kept for those, and dropped for a name the backend would refuse (GH-4842)
+  it('keeps a link\'s radius once the selection is known, and drops one of no selected parameter', async () => {
+    endpoints.push(registerEndpoint('/api/coverage', () => dailyClimateSummaryCoverage()))
+    endpoints.push(registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} } })))
+    const wrapper = await mountSuspended(ExplorerPage, { route: '/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&mode=interpolation&stationDistancePerParameter=temperature_air_max_2m:10,Temperature_Air_Max_2m:5,no_such:3' })
+    mounted.push(wrapper)
+    const vm = wrapper.vm as any
+    await vi.waitFor(() => expect(vm.dataSettings.useStationDistancePerParameter).toEqual({ temperature_air_max_2m: 10 }), { timeout: 5000 })
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.stationDistancePerParameter).toBe('temperature_air_max_2m:10'))
+  })
+
   it('keeps a setting the user changed and changed back while the answer was on its way', async () => {
     let release!: () => void
     const held = new Promise<void>((resolve) => {
