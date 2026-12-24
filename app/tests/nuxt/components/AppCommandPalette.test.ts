@@ -1447,7 +1447,7 @@ describe('the command palette finding places by name', () => {
     placesMode = 'fail'
     const wrapper = await mountPalette()
     await wrapper.find('input[role="combobox"]').setValue('berl')
-    await vi.waitFor(() => expect(wrapper.find('[role="status"]').text()).toContain('Places could not be searched just now. Keep typing to try again.'))
+    await vi.waitFor(() => expect(wrapper.find('[role="status"]').text()).toContain('Places could not be searched just now.'))
     expect(headingsOf(wrapper)).not.toContain('Places')
     expect(headingsOf(wrapper)).toContain('Stations: DWD forecast')
     // the next text asks again, and is answered

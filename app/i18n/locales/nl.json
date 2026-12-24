@@ -430,7 +430,7 @@
       "airport": "Luchthaven"
     },
     "placesCredit": "{osm} ({licence}) · plaatsen via {photon}",
-    "placesFailed": "Plaatsen konden nu niet worden gezocht. Blijf typen om het opnieuw te proberen.",
+    "placesFailed": "Plaatsen konden nu niet worden gezocht.",
     "more": "Meer"
   },
   "header": {

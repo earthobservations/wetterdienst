@@ -430,7 +430,7 @@
       "airport": "Flogplatz"
     },
     "placesCredit": "{osm} ({licence}) · Oorten över {photon}",
-    "placesFailed": "Oorten leten sik jüst nich söken. Schriev wieder, dat noch mal to versöken.",
+    "placesFailed": "Oorten leten sik jüst nich söken.",
     "more": "Mehr"
   },
   "header": {

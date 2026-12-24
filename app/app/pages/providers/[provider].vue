@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ProviderNetwork } from '#shared/types/api'
-import { alternateLinks, canonicalUrl, countryName, providerKindsText, providerPath, providerSeoText } from '#shared/utils/seo'
+import { alternateLinks, canonicalUrl, countryName, providerHeading, providerKindsText, providerPath, providerSeoText } from '#shared/utils/seo'
 import { gaveUpWaiting } from '~/utils/within-deadline'
 
 const { t, locale } = useI18n()
@@ -53,6 +53,13 @@ useSeoMeta({
   ogUrl: canonical,
   twitterTitle: () => seoText.value?.title,
   twitterDescription: () => seoText.value?.description,
+})
+
+// the heading is the English name, or the provider's own where the page is in its language, with the other name under it (GH-4870)
+const heading = computed(() => provider.value ? providerHeading(provider.value, locale.value) : '')
+const otherName = computed(() => {
+  const other = heading.value === provider.value?.name_english ? provider.value?.name_local : provider.value?.name_english
+  return other === heading.value ? undefined : other
 })
 
 // the sentence at the head of the page (`providers.summary`): the provider's networks and parameters in numbers, and the kinds of data they are
@@ -131,15 +138,15 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
     </div>
     <template v-else>
       <PageHeader
-        :title="provider.name_english"
-        :lede="provider.name_local !== provider.name_english ? provider.name_local : undefined"
+        :title="heading"
+        :lede="otherName"
         section="/providers"
       >
         <template #leading>
           <span class="mt-1 text-5xl leading-none" aria-hidden="true">{{ flagEmoji(provider.country_code) }}</span>
         </template>
         <template #meta>
-          {{ provider.country_code === null ? t('providers.multinational') : provider.country }}
+          {{ provider.country_code === null ? t('providers.multinational') : countryName(provider, locale) }}
           ·
           <code>{{ provider.provider }}</code>
         </template>

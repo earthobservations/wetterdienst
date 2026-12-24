@@ -430,7 +430,7 @@
       "airport": "Fluchhafen"
     },
     "placesCredit": "{osm} ({licence}) · Uerter iwwer {photon}",
-    "placesFailed": "Uerter konnte just net gesicht ginn. Schreif weider, fir et nach eng Kéier ze probéieren.",
+    "placesFailed": "Uerter konnte just net gesicht ginn.",
     "more": "Méi"
   },
   "header": {

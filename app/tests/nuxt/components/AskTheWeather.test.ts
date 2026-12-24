@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { setHeader, setResponseStatus } from 'h3'
 import { DateTime } from 'luxon'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -660,7 +661,7 @@ describe('the suggestions', () => {
   it('open from a link that names the question, and the day of the wind one', async () => {
     const wrapper = await mountAsk('/?ask=wind&day=2025-12-26')
     expect(chip(wrapper, 'day').attributes('aria-pressed')).toBe('true')
-    expect(chip(wrapper, 'day').text()).toBe('How windy was it on 26 December?')
+    expect(chip(wrapper, 'day').text()).toBe('How windy was it on 26 December 2025?')
     await vi.waitFor(() => expect(verdict(wrapper).text()).toBe('Stormy.'))
     expect(asked('values')[0]!.query.get('timestamp')).toBe('2025-12-19/2026-01-02')
   })
@@ -694,10 +695,10 @@ describe('the suggestions', () => {
     })
 
     it.each([
-      ['sun', 'How sunny was it on 26 December?', 'Dull.', '1.4 h of sunshine, 20%'],
-      ['rain', 'How wet was it on 26 December?', 'Wet.', '6.4 mm of precipitation over the day.'],
-      ['temperature', 'How hot or cold was it on 26 December?', 'A frost day.', 'Highest 3.4 °C, lowest -1.2 °C.'],
-      ['snow', 'Was there snow on 26 December?', 'Snow on the ground.', 'Snow depth 4.0 cm.'],
+      ['sun', 'How sunny was it on 26 December 2025?', 'Dull.', '1.4 h of sunshine, 20%'],
+      ['rain', 'How wet was it on 26 December 2025?', 'Wet.', '6.4 mm of precipitation over the day.'],
+      ['temperature', 'How hot or cold was it on 26 December 2025?', 'A frost day.', 'Highest 3.4 °C, lowest -1.2 °C.'],
+      ['snow', 'Was there snow on 26 December 2025?', 'Snow on the ground.', 'Snow depth 4.0 cm.'],
     ])('says the %s of the day, in the question, the verdict and the lines under it', async (name, question, word, line) => {
       const wrapper = await open(`ask=day&measure=${name}&day=2025-12-26`)
       expect(chip(wrapper, 'day').text()).toBe(question)
@@ -741,7 +742,7 @@ describe('the suggestions', () => {
       await vi.waitFor(() => expect(useRoute().query.ask).toBe('day'))
       expect(useRoute().query.measure).toBe('sun')
       expect(useRoute().query.day).toBe('2025-12-26')
-      expect(chip(wrapper, 'day').text()).toBe('How sunny was it on 26 December?')
+      expect(chip(wrapper, 'day').text()).toBe('How sunny was it on 26 December 2025?')
       await vi.waitFor(() => expect(wrapper.find('[data-testid="answer-status"]').text()).toBe('Dull.'))
       await new Promise(resolve => setTimeout(resolve, 30))
       expect(asked('values')).toHaveLength(1)
@@ -763,7 +764,7 @@ describe('the suggestions', () => {
     it('opens on the wind where the link names no measure, and on the same date last year where it names no day', async () => {
       const wrapper = await open('ask=day')
       const lastYear = DateTime.now().minus({ years: 1 })
-      expect(chip(wrapper, 'day').text()).toBe(`How windy was it on ${lastYear.setLocale('en').toFormat('d MMMM')}?`)
+      expect(chip(wrapper, 'day').text()).toBe(`How windy was it on ${lastYear.setLocale('en').toFormat('d MMMM yyyy')}?`)
       expect((wrapper.find('#answer-day').element as HTMLInputElement).value).toBe(lastYear.toISODate())
       const window = asked('values')[0]!.query.get('timestamp')!.split('/')
       expect(window[0]).toBe(lastYear.minus({ days: 7 }).toISODate())
@@ -788,7 +789,7 @@ describe('the suggestions', () => {
       await vi.waitFor(() => expect(verdict(wrapper).text()).toBe('Stormy.'))
       expect((measure(wrapper).element as HTMLSelectElement).value).toBe('wind')
       expect(wrapper.find('[data-testid="choice-note"]').text()).toMatch(/Snow: no reading here for .+\. Showing instead: wind\./)
-      expect(chip(wrapper, 'day').text()).toBe('How windy was it on 26 December?')
+      expect(chip(wrapper, 'day').text()).toBe('How windy was it on 26 December 2025?')
     })
 
     it('says in the explanation the rules of the measure, with the mark of what is wetterdienst\'s own, and links the sources', async () => {
@@ -812,7 +813,7 @@ describe('the suggestions', () => {
   it.each(['2025-13-45', '2025-02-30'])('keep the section, and the same date last year, for a link whose day (%s) is no day', async (day) => {
     const wrapper = await mountAsk(`/?ask=wind&day=${day}`)
     expect(wrapper.find('[data-testid="ask"]').exists()).toBe(true)
-    expect(chip(wrapper, 'day').text()).toBe(`How windy was it on ${DateTime.now().minus({ years: 1 }).setLocale('en').toFormat('d MMMM')}?`)
+    expect(chip(wrapper, 'day').text()).toBe(`How windy was it on ${DateTime.now().minus({ years: 1 }).setLocale('en').toFormat('d MMMM yyyy')}?`)
   })
 
   it('say that the answer could not be worked out, with a way to ask again', async () => {
@@ -1190,6 +1191,63 @@ describe('the answers in the unit of the settings', () => {
     settings().units.speed = 'knots'
     await new Promise(resolve => setTimeout(resolve, 30))
     expect(asked('values')).toHaveLength(1)
+  })
+})
+
+describe('a shared answer link (GH-4870)', () => {
+  const headingFocused = () => document.activeElement?.id === 'answer-heading'
+  let scrolled: ReturnType<typeof vi.spyOn>
+  beforeEach(() => {
+    scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
+  })
+  afterEach(() => scrolled.mockRestore())
+  const scrolledToStart = () => scrolled.mock.calls.filter((call: unknown[]) => (call[0] as ScrollIntoViewOptions | undefined)?.block === 'start')
+
+  it('goes to the answer once it is drawn, with the focus on its heading', async () => {
+    let release!: () => void
+    holdValues = new Promise((resolve) => {
+      release = resolve
+    })
+    const wrapper = await mountAsk('/?ask=rain')
+    await flushPromises()
+    expect(headingFocused()).toBe(false)
+    expect(scrolledToStart()).toEqual([])
+    release()
+    await vi.waitFor(() => expect(headingFocused()).toBe(true))
+    expect(verdict(wrapper).exists()).toBe(true)
+    expect(scrolledToStart()).toHaveLength(1)
+  })
+
+  it('stays where the reader has pressed a key in the meantime', async () => {
+    let release!: () => void
+    holdValues = new Promise((resolve) => {
+      release = resolve
+    })
+    const wrapper = await mountAsk('/?ask=rain')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
+    release()
+    await vi.waitFor(() => expect(verdict(wrapper).exists()).toBe(true))
+    await flushPromises()
+    expect(headingFocused()).toBe(false)
+    expect(scrolledToStart()).toEqual([])
+  })
+
+  it('stays at the top where the station of the link is not there, which is said there', async () => {
+    const wrapper = await mountAsk('/?ask=rain&place=99999')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('The place in the link was not found.'))
+    await vi.waitFor(() => expect(verdict(wrapper).exists()).toBe(true))
+    await flushPromises()
+    expect(headingFocused()).toBe(false)
+    expect(scrolledToStart()).toEqual([])
+  })
+
+  it('does not go to a question that is pressed on a page opened without one', async () => {
+    const wrapper = await mountAsk()
+    await chip(wrapper, 'rain').trigger('click')
+    await vi.waitFor(() => expect(verdict(wrapper).exists()).toBe(true))
+    await flushPromises()
+    expect(headingFocused()).toBe(false)
+    expect(scrolledToStart()).toEqual([])
   })
 })
 
