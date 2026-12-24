@@ -158,7 +158,9 @@ class FetchAhead:
     thread that breaks are logged at debug level and cost the station its head start, nothing more; the provider's own
     download at the station's turn goes through the same steps and fails as it would have. After a failure other than a
     missing file (a 404 is routine, a timeout or a refused connection is an outage) nothing more is fetched ahead, so
-    that a host that is failing is not asked by `depth` threads on top of the walk.
+    that a host that is failing is not asked by `depth` threads on top of the walk. So too after a file that arrived
+    and that the cache did not keep (a full disk): what is fetched ahead is then downloaded twice (GH-4972). The files
+    under way at that moment, `depth` at the most, still are.
 
     The one failure it hands on is a 429 (GH-4053): the provider says how fast it may be asked, and the station's own
     download would ask it again for the file it just refused. It is kept as the `ProviderRateLimitError` of the file
@@ -359,6 +361,12 @@ class FetchAhead:
                     return
                 if isinstance(file.content, Exception) and file.status != HTTPStatus.NOT_FOUND:
                     log.info(f"Fetch-ahead stops: {_without_url_secrets(url)} failed with {file.status}")
+                    self._failed.set()
+                    return
+                if file.cached_at is None and not isinstance(file.content, Exception):
+                    # arrived but not kept (a full disk, a directory that cannot be made): the station's own download
+                    # would fetch it again, and so would every file fetched ahead after it (GH-4972)
+                    log.info(f"Fetch-ahead stops: the cache did not keep {_without_url_secrets(url)}")
                     self._failed.set()
                     return
         except Exception as error:  # noqa: BLE001 -- the station's own download meets it again, at its turn
