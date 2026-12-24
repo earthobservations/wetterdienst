@@ -54,3 +54,15 @@ describe('the order of the places', () => {
     expect(PLACES_PHOTON_LIMIT).toBeGreaterThanOrEqual(30)
   })
 })
+
+// a German city whose name only holds the text was found under its own name: what is named exactly stays first
+describe('a text that a German city only holds in its name', () => {
+  const hit = (name: string, key: string, value: string, countrycode = 'DE') => ({ geometry: { coordinates: [8, 50] }, properties: { name, osm_key: key, osm_value: value, countrycode, country: countrycode } })
+  it.each([
+    ['Main', hit('Main', 'waterway', 'river'), hit('Mainz', 'place', 'city')],
+    ['Wies', hit('Wies', 'place', 'village', 'AT'), hit('Wiesbaden', 'place', 'city')],
+    ['Saar', hit('Saar', 'waterway', 'river'), hit('Saarbrücken', 'place', 'city')],
+  ])('%s', (query, exact, city) => {
+    expect(placesOfPhoton({ features: [exact, city] }, MAX_PLACES, query)!.map(place => place.name)).toEqual([query, city.properties.name])
+  })
+})

@@ -1,8 +1,9 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, ref, shallowRef } from 'vue'
 import { clearNuxtState } from '#app'
 import StationPicker from '~/components/StationPicker.vue'
 import { LOCATION_STORAGE_KEY } from '~/utils/geolocation'
@@ -288,6 +289,22 @@ describe('a press, with the list in hand', () => {
     await vi.waitFor(() => expect(problem(wrapper).text()).toMatch(/^No station is within 50 km of your position\. The nearest, Potsdam \(03987\), is [\d,]+ km away, so it is not picked\.$/))
     expect(picked.value).toEqual([])
     expect(status(wrapper).text()).toBe('')
+  })
+
+  it('takes the word of a station too far back with another network or another list', async () => {
+    mockBrowser({ fix: { latitude: 48.14, longitude: 11.58 } })
+    const list = shallowRef([potsdam])
+    const { wrapper } = await mountPage({
+      locate: 'list',
+      get stations() {
+        return list.value
+      },
+    })
+    await button(wrapper).trigger('click')
+    await vi.waitFor(() => expect(problem(wrapper).text()).toContain('is not picked'))
+    list.value = [berlin]
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('is not picked')
   })
 
   it('tells that no station is near where all of them have stopped', async () => {

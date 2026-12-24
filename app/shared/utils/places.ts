@@ -16,6 +16,8 @@ export interface PlaceMatch {
   region: string | null
   latitude: number
   longitude: number
+  /** Whether it was moved to the front of the search's order as a large place of the text (GH-4867), which a list that sorts by name keeps */
+  lead?: true
 }
 
 /** What `GET /_search/places?q=&lang=` answers: the places, or that the search is switched off (`state: 'off'`, no places) */
@@ -218,7 +220,8 @@ function leaders(hits: readonly Hit[], query: string): Hit[] {
   const town = named.find(hit => hit.place.kind === 'town')
   if (town)
     return [town]
-  const other = hits.find(hit => hit.german && hit.city)
+  // not a city whose name has the text in it (`Mainz` for `Main`, `Wiesbaden` for `Wies`): that one was found under the name it has, and a river or a village of exactly the text stays first
+  const other = hits.find(hit => hit.german && hit.city && !fold(hit.place.name).includes(fold(normalisePlaceQuery(query))))
   return other ? [other] : []
 }
 
@@ -270,5 +273,5 @@ export function placesOfPhoton(body: unknown, limit = MAX_PLACES, query = ''): P
   }
   const hits = places.map((place, index) => ({ place, german: german.has(place), city: place.kind === 'city' && keys[index] === 'place' }))
   const first = leaders(hits, query)
-  return [...first, ...hits.filter(hit => !first.includes(hit))].slice(0, limit).map(hit => hit.place)
+  return [...first.map(hit => ({ ...hit.place, lead: true as const })), ...hits.filter(hit => !first.includes(hit)).map(hit => hit.place)].slice(0, limit)
 }

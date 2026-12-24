@@ -164,7 +164,7 @@ const PLACES: Record<string, ReturnType<typeof osmPlace>[]> = {
   // what the live Photon answers to a word of the documentation (the app's server leaves the streets and the shops out): a district and a river, a mountain
   'docker': [osmPlace('N2', 'Docker River', 'water', 'Australia', -24, 129), osmPlace('R1', 'Docker', 'district', 'Hessen, Deutschland', 50, 9)],
   // the server's order: the city the text is another name of, then the village of the name
-  'cologne': [osmPlace('R62578', 'Köln', 'city', 'Nordrhein-Westfalen, Deutschland', 50.94, 6.96), osmPlace('N4', 'Cologne', 'village', 'Gers, France', 43.72, 0.98)],
+  'cologne': [Object.assign(osmPlace('R62578', 'Köln', 'city', 'Nordrhein-Westfalen, Deutschland', 50.94, 6.96), { lead: true }), osmPlace('N4', 'Cologne', 'village', 'Gers, France', 43.72, 0.98)],
   'compact': [osmPlace('N3', 'Compact', 'mountain', 'Deutschland', 50, 9)],
   'paris': [osmPlace('N17807753', 'Paris', 'city', 'Île-de-France, France', 48.8566, 2.3522), osmPlace('N118', 'Paris', 'city', 'Texas, United States', 33.6609, -95.5555)],
 }
@@ -901,6 +901,30 @@ describe('the command palette finding a station by its WMO, WIGOS or ICAO id', (
       expect(selected(wrapper)).toContain('Search all networks for EDDH')
       return { wrapper, input, release }
     }
+
+    it('stays on it after Enter where it was the only result, never arrowed to', async () => {
+      chooseLists({ forecast: false })
+      searchMode = 'none'
+      placesMode = 'held'
+      idAnswer = 'fail'
+      let release!: () => void
+      placesGate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      PLACES.zzqq = [osmPlace('N9', 'Zzqqhausen', 'village', 'Deutschland', 50, 9)]
+      onTestFinished(() => {
+        delete PLACES.zzqq
+      })
+      const wrapper = await mountPalette()
+      const input = wrapper.find('input[role="combobox"]')
+      await input.setValue('zzqq')
+      await vi.waitFor(() => expect(selected(wrapper)).toContain('Search all networks for ZZQQ'), { timeout: 5000 })
+      await vi.waitFor(() => expect(placeQueries.at(-1)).toMatchObject({ q: 'zzqq' }))
+      await input.trigger('keydown', { key: 'Enter' })
+      release()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Zzqqhausen'))
+      expect(selected(wrapper)).not.toContain('Zzqqhausen')
+    })
 
     it('stays on it after Enter, where places arrive above it, so that a second Enter searches again', async () => {
       idAnswer = 'fail'

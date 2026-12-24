@@ -104,6 +104,7 @@ const { MapStations, notLoaded: mapNotLoaded } = useMapStations()
 const mode = ref<StationPickerMode>(readStationPickerMode(props.tool))
 watch(mode, value => emit('update:mode', value), { immediate: true })
 
+const lookupProblem = ref('')
 const open = ref(false)
 watch(open, value => emit('update:open', value))
 
@@ -233,6 +234,10 @@ const placeItems = computed(() => !placesWanted.value || placesOff.value || !isP
       icon: 'i-ph-map-pin',
       disabled: !placesCurrent.value,
     })))
+
+const menu = useTemplateRef<HighlightMenu>('menu')
+const { highlightFirst, startOver } = useReaderHighlight(menu, { text: searchTerm, open, awaiting: () => placeItems.value.some(item => item.disabled) })
+
 // places that could not be searched (a failure, or a request that ran out of time, GH-4829) are said in the list, with a Retry, in a group after the stations, so
 // that Enter still takes the first station where one matches
 const placesDown = computed(() => placesWanted.value && !placesOff.value && placesFailed.value && placesCurrent.value && isPlaceQuery(searchTerm.value))
@@ -240,7 +245,7 @@ const downRows = computed(() => !placesDown.value
   ? []
   : [
       { label: t('place.placesUnavailable'), value: '', icon: 'i-ph-warning', disabled: true },
-      retryRow(t('common.retry'), placesPending.value, retryPlaces),
+      retryRow(t('common.retry'), placesPending.value, retryPlaces, () => startOver()),
     ])
 /** A text as the menu compares it: without accents and case */
 const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -270,8 +275,6 @@ const items = computed(() => headed.value
 // first row that is not disabled at every key) is on the first station then, and nothing moves it up to the places that arrive. Where places come that can be chosen, the first is
 // highlighted, however fast the text was typed, unless the reader has put the highlight somewhere: the arrow keys and the pointer are told (`useReaderHighlight`, as in `PlaceField`,
 // GH-4821). While the greyed places of the text before are listed, Enter takes nothing the reader has not moved to.
-const menu = useTemplateRef<HighlightMenu>('menu')
-const { highlightFirst } = useReaderHighlight(menu, { text: searchTerm, open, awaiting: () => placeItems.value.some(item => item.disabled) })
 // a Retry that works takes its notice, and the focus in it, away: the focus goes on to the search the list fills (the map, which has no control to take it, leaves it where it falls)
 useFocusAfterRetry(() => !!props.retryable && failureShown.value, failedNotice, () => (menu.value as { triggerRef?: HTMLElement } | null)?.triggerRef)
 const choosablePlaces = computed(() => placeItems.value.filter(item => !item.disabled).map(item => item.value).join('\n'))
@@ -279,6 +282,8 @@ watch(choosablePlaces, (now) => {
   if (now)
     void highlightFirst()
 }, { flush: 'post' })
+// a search of the places that failed, or a Retry that found none, draws the list anew (with headings, or without): the highlight is put back (GH-4829)
+watch(() => `${headed.value} ${placesDown.value}`, () => void highlightFirst(), { flush: 'post' })
 
 // A virtualised list draws a heading (a label of the menu) as a bare element with `aria-setsize` and `aria-posinset`, which no role allows (axe: aria-allowed-attr, critical),
 // so a list with headings is not virtualised, and is short (`headed`).
@@ -330,6 +335,8 @@ function pick(stations: S[]) {
   const ids = (list: S[]) => list.map(station => station.station_id).join('\n')
   if (ids(stations) === ids(props.selected))
     return
+  // what was told of a position that picked nothing is over with a pick
+  lookupProblem.value = ''
   emit('update:selected', stations)
 }
 
@@ -342,7 +349,6 @@ function onMapSelected(stations: S[]) {
 
 const resolving = ref(false)
 const found = ref('')
-const lookupProblem = ref('')
 let lookup = 0
 // what choosing a saved place came to (GH-4618): its own lookup. The reader's position drops it, as it drops the position's, so that only the
 // latest of the two lands
@@ -371,6 +377,11 @@ watch(() => JSON.stringify(props.locate), () => {
   lookupProblem.value = ''
   savedStatus.value = ''
   savedProblem.value = ''
+})
+
+// another network, or another list of stations: what was told of the position was about the one before (`locate` stays `'list'` where the source changes)
+watch([() => props.network, () => props.stations], () => {
+  lookupProblem.value = ''
 })
 
 // "Forget my position" (GH-4014): a lookup still on its way is dropped, with what was told of it, so that its late answer

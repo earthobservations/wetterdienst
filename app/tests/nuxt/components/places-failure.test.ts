@@ -81,6 +81,24 @@ describe.each([
     expect(asked).toEqual(['bad t', 'bad t'])
   })
 
+  it('keeps a row highlighted when the search fails, and after a Retry that works highlights the first place', async () => {
+    mode = 'fail'
+    await open()
+    typeIn(searchInput(), 'bad t')
+    await vi.waitFor(() => expect(row('Retry')).toBeDefined())
+    const highlighted = () => document.body.querySelector('[role="option"][data-highlighted]')?.textContent
+    // the station where there is one, else the Retry, which is the one thing to choose
+    await vi.waitFor(() => expect(highlighted()).toContain(row('BAD TOELZ') ? 'BAD TOELZ' : 'Retry'))
+    for (let step = 0; step < 5 && !highlighted()?.includes('Retry'); step++)
+      searchInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(highlighted()).toContain('Retry')
+    mode = 'ok'
+    searchInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await vi.waitFor(() => expect(row('Ort bad t')).toBeDefined())
+    await vi.waitFor(() => expect(highlighted()).toContain('Ort bad t'))
+  })
+
   it('has the Retry for a request the server refuses, too', async () => {
     mode = 'fail'
     await open()

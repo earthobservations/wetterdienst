@@ -3,7 +3,7 @@
  * button under the list would be out of reach (the menu closes on Tab). Choosing it repeats what failed and keeps the menu open; while that is under way the
  * row turns, as `RetryButton` does.
  */
-export function retryRow(label: string, busy: boolean, retry: () => unknown) {
+export function retryRow(label: string, busy: boolean, retry: () => unknown, chosen: () => void) {
   return {
     label,
     value: 'retry-search',
@@ -13,6 +13,8 @@ export function retryRow(label: string, busy: boolean, retry: () => unknown) {
     disabled: false,
     onSelect: (event: Event) => {
       event.preventDefault()
+      // the highlight starts over: the rows that a Retry that works brings are another list, and the row's element is reused for one of them
+      chosen()
       void retry()
     },
   }

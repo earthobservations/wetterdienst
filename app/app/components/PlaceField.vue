@@ -86,10 +86,15 @@ const placesRows = computed(() => {
     return [statusRow(t('ask.placeSearching'), 'i-ph-circle-notch')]
   return [failed.value ? statusRow(t('place.placesUnavailable'), 'i-ph-warning') : statusRow(t('shell.searchEmpty'), 'i-ph-magnifying-glass')]
 })
+
+const menu = useTemplateRef<HighlightMenu>('menu')
+const open = ref(false)
+const { highlightFirst, startOver } = useReaderHighlight(menu, { text: term, open, awaiting: () => placeItems.value.some(item => item.disabled) })
+
 // places that could not be searched (a failure, or a request that ran out of time, GH-4829) have a Retry: a row of the list, the one thing to choose where there are
 // no stations, which the arrow keys reach and Enter takes; it keeps the list open. The row comes last, so that Enter goes to a station where there is one.
 const placesDown = computed(() => failed.value && placesCurrent.value && !off.value && isPlaceQuery(term.value))
-const retryRows = computed(() => placesDown.value ? [retryRow(t('common.retry'), pending.value, retry)] : [])
+const retryRows = computed(() => placesDown.value ? [retryRow(t('common.retry'), pending.value, retry, () => startOver())] : [])
 const stationsRows = computed(() => {
   if (stationItems.value.length)
     return stationItems.value
@@ -184,9 +189,6 @@ const announced = refDebounced(computed(() => {
 // answer of the text now is there), so the list is never none. Where a result comes that can be chosen, the first one is highlighted, unless the reader has put the
 // highlight somewhere: the arrow keys and the pointer are told (`useReaderHighlight`, GH-4815, GH-4821: where the stations answered first and the reader arrowed to one
 // of them, the places that arrive do not take the highlight back). While the greyed places of the text before are listed, Enter takes nothing the reader has not moved to.
-const menu = useTemplateRef<HighlightMenu>('menu')
-const open = ref(false)
-const { highlightFirst } = useReaderHighlight(menu, { text: term, open, awaiting: () => placeItems.value.some(item => item.disabled) })
 const choices = computed(() => items.value.flat().map(item => 'value' in item && !item.disabled ? item.value : '').filter(Boolean).join('\n'))
 watch(choices, (now) => {
   if (now)

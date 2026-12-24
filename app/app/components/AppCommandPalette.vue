@@ -343,9 +343,6 @@ const placeGroup = computed<PaletteGroup[]>(() => point.value
     }]
   : [])
 
-/** The kinds of place that the server moves to the front of the list (`placesOfPhoton`), and which the palette does not sort below another */
-const LEAD_KINDS: ReadonlySet<string> = new Set(['city', 'town', 'country'])
-
 /**
  * The places OpenStreetMap has for the text (GH-3791), each leading to the map at its point, which picks the nearest station there; in the place mode
  * (the questions of "Ask the weather") each is the town the questions are about, which the page makes the place of them
@@ -354,9 +351,9 @@ const osmPlacesGroup = computed<PaletteGroup[]>(() => {
   if (placesOff.value || !places.value.length || !isPlaceQuery(text.value))
     return []
   // the search lists them by how well they answer, so that the place that earned the group its rank is the first, which Enter takes (a stable sort: the server's order is the
-  // tie's). Cities, towns and countries keep the server's order, which has the large places of the text first (GH-4867): `Köln` is not below a village called `Cologne`.
+  // tie's). The large places the server moved to the front (`lead`) stay there (GH-4867): `Köln` is not below a village called `Cologne`.
   // The place mode of the questions keeps the server's order.
-  const listed = placeMode.value ? places.value : places.value.map((place, index) => ({ place, index, rank: LEAD_KINDS.has(place.kind) ? 1 : rankOfPlace(place, text.value) })).sort((a, b) => b.rank - a.rank || a.index - b.index).map(entry => entry.place)
+  const listed = placeMode.value ? places.value : places.value.map((place, index) => ({ place, index, rank: place.lead ? 1 : rankOfPlace(place, text.value) })).sort((a, b) => b.rank - a.rank || a.index - b.index).map(entry => entry.place)
   return [{
     id: 'places-osm',
     rank: rankOfPlaces(places.value, text.value),
@@ -789,6 +786,9 @@ function choose(item: PaletteItem | undefined) {
   // an action that works on, as the search of every network does, leaves the search open to show what it finds
   if (!item.keepOpen)
     emit('done')
+  // and it is the reader's choice, which the highlight stays with whatever arrives (GH-4836), also where it was the first row, never arrowed to
+  else
+    moved = true
   if (item.run)
     item.run()
   else if (item.external && item.to)
