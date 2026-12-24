@@ -38,9 +38,17 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 _BASE_URL = "https://opendata.meteo.be/service/aws/wfs"
-# GeoServer serves the whole matched set in one page for realistic station/date windows, but
-# paginate defensively (startIndex/count) so a very long range can never hit a server-side cap.
-_PAGE_LIMIT = 500_000
+# The rows asked for in one page (startIndex/count). A row is about 1.15 kB, so a page is at most about 115 MB; a
+# query of `_MONTHS_PER_QUERY` fits in one.
+_PAGE_LIMIT = 100_000
+# The months one query spans, by layer: a long window is read in several queries. A large query does not complete: the
+# server sorts all the rows a filter matches before it gives the first, its proxy gives up after 20 s, and a body of
+# some ten MB is at times cut. One station's 10-minute rows of five years took 18.7 s for a first page of 1,000 rows and
+# were a 502 from row 200,000 on; a year, 63 MB, was cut in the body after 25 s; three months, 15 MB, took 1.4 s
+# (GH-4958, read 2026-12-24). The daily layer, 365 rows a year, is asked for in one query
+_MONTHS_PER_QUERY = {"aws_10min": 3, "aws_1hour": 12}
+# the year the queries of a station are cut from, where its list states no begin: what lies before it is one query
+_FIRST_QUERY_YEAR = 2000
 # Hard runaway guard on the paging loop. At _PAGE_LIMIT rows/page this bounds a single query to
 # billions of rows -- orders of magnitude beyond any real station/window -- so it never trims a
 # legitimate result, but guarantees termination even against a server that ignores startIndex or
@@ -136,7 +144,8 @@ class RmiObservationValues(TimeseriesValues):
         for _ in range(_MAX_PAGES):
             # `sortBy` is mandatory once `startIndex` paging is used: the feature types have no
             # primary key, so GeoServer otherwise rejects the request ("Cannot do natural order
-            # without a primary key"). Sorting by timestamp also makes the paging deterministic.
+            # without a primary key"). A query is of one station, which has one row for a timestamp, so
+            # sorting by the timestamp orders the rows completely and no page repeats or misses one.
             url = (
                 f"{_BASE_URL}?service=WFS&version=2.0.0&request=GetFeature"
                 f"&typeNames=aws:{layer}&outputFormat=application/json"
@@ -180,6 +189,31 @@ class RmiObservationValues(TimeseriesValues):
         # startIndex or omitting numberMatched). Bail out with a warning rather than loop forever.
         log.warning(f"RMI pagination exceeded {_MAX_PAGES} pages (filter {cql_filter!r}); stopping early")
 
+    def _query_windows(
+        self, station_id: str, layer: str, start: dt.datetime, end: dt.datetime
+    ) -> Iterator[tuple[dt.datetime, dt.datetime]]:
+        """Cut a window into the windows of the queries, both ends included, which together are the whole of it.
+
+        The cuts are `_MONTHS_PER_QUERY` apart from the turn of the year the station begins in; what lies before it is
+        one query, and nothing lies past the present but in the last one.
+        """
+        months = _MONTHS_PER_QUERY.get(layer)
+        if months:
+            begins = None
+            stations = getattr(self._sr, "df", None)
+            if stations is not None:
+                begins = stations.filter(pl.col("station_id") == station_id).get_column("start_timestamp").min()
+            year = cast("dt.datetime", begins).year if begins else _FIRST_QUERY_YEAR
+            last_cut = min(end, dt.datetime.now(dt.UTC))
+            month = 0
+            while (cut := dt.datetime(year + month // 12, month % 12 + 1, 1, tzinfo=dt.UTC)) <= last_cut:
+                if start < cut:
+                    # the source writes whole seconds, so a second before the cut ends the query before it
+                    yield start, cut - dt.timedelta(seconds=1)
+                    start = cut
+                month += months
+        yield start, end
+
     def _plausibility_rules(self, station_id: str, dataset: DatasetModel) -> tuple[Rule, ...]:  # noqa: ARG002
         """Give the periods in which the sunshine sensor of a station did not work (`_NO_SUNSHINE`)."""
         return tuple(StuckPeriod("sunshine_duration", first, last) for first, last in _NO_SUNSHINE.get(station_id, ()))
@@ -202,19 +236,20 @@ class RmiObservationValues(TimeseriesValues):
         if not start_date or not end_date:
             return pl.DataFrame()
 
-        # Every RMI timestamp is a true UTC instant (label == the value CQL filters on), so the
-        # window needs no margin; the request's bounds are UTC, which the "Z" says.
-        # TimeseriesValues.query() trims to the exact range.
-        start = start_date.strftime("%Y-%m-%dT%H:%M:%SZ")
-        end = end_date.strftime("%Y-%m-%dT%H:%M:%SZ")
-        # `timestamp DURING X/X` (a one-day or single-instant request) is answered with HTTP 400
-        # ("the beginning of the period must be earlier than the end"); `DURING` is otherwise
-        # inclusive at both ends on this server, exactly what `>= AND <=` says, and accepts X == X
-        cql_filter = f"code = {station_id} AND timestamp >= {start} AND timestamp <= {end}"
-
         layer = dataset.resolution.name_original
         schema = _values_schema(dataset.parameters)
-        frames = list(self._iter_value_pages(layer, cql_filter, schema, settings))
+        frames = []
+        for first, last in self._query_windows(station_id, layer, start_date, end_date):
+            # Every RMI timestamp is a true UTC instant (label == the value CQL filters on), so the
+            # window needs no margin; the request's bounds are UTC, which the "Z" says.
+            # TimeseriesValues.query() trims to the exact range.
+            # `timestamp DURING X/X` (a one-day or single-instant request) is answered with HTTP 400
+            # ("the beginning of the period must be earlier than the end"); `>= AND <=` accepts X == X
+            cql_filter = (
+                f"code = {station_id} AND timestamp >= {first:%Y-%m-%dT%H:%M:%SZ} "
+                f"AND timestamp <= {last:%Y-%m-%dT%H:%M:%SZ}"
+            )
+            frames.extend(self._iter_value_pages(layer, cql_filter, schema, settings))
         if not frames:
             return pl.DataFrame()
 

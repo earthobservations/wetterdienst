@@ -92,12 +92,6 @@ _CEILINGS = (
     # body: a year is 7.8 MB (Thorverton flow, 2020), the record from 1956 about 0.5 GB (extrapolated from a year, not
     # downloaded); 1 GiB is twice that
     _Ceiling("environment.data.gov.uk", r"^/hydrology/id/measures/[^/]+/readings\.json$", 1024**3),
-    # `rmi/observation` asks a page of 500,000 rows, 1.15 kB each (1,154 kB for 1,000 rows of `aws_10min`): a page is
-    # 580 MB when it is full. The server has never been seen to deliver one past about 280 MB (of eight requests of
-    # 4.6 to 6 years, five were a 502 and three were cut at 277 to 303 MB), so what completes is below that and some
-    # of it is above 256 MiB (268 MB): 320 MiB keeps what works today working, and no more. Lowering the page is
-    # an issue of its own
-    _Ceiling("opendata.meteo.be", r"^/service/aws/wfs$", 320 * 1024**2),
 )
 
 _lock = threading.Lock()

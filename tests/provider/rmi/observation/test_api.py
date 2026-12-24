@@ -5,8 +5,10 @@
 import datetime as dt
 import json
 import logging
+import re
 from io import BytesIO
 from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 import polars as pl
@@ -208,6 +210,126 @@ def test_iter_value_pages_no_internet_is_raised(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(rmi_api, "download_file", fake_download_file)
     with pytest.raises(NoInternetError):
         _iter_pages(object.__new__(rmi_api.RmiObservationValues))
+
+
+#: the rows a filter may match before the server's proxy gives up on sorting them: one station's 10-minute rows of
+#: about five years answered after 18.7 s of its 20 (GH-4958)
+_ROWS_SORTED_IN_TIME = 200_000
+_TEN_MINUTES_A_YEAR = 52_560
+
+
+def _serve_wfs(monkeypatch: pytest.MonkeyPatch, rows: dict[str, list[str]]) -> list[dict[str, str]]:
+    """Serve the values of stations as the WFS filters and pages them, and give the queries asked.
+
+    The rows are ordered by the timestamp alone, stations with the same timestamp in another order on every other
+    request, as a layer without a primary key may. A query whose window may match more rows than the server sorts in
+    time, or a page of more rows than that, is the 502 the server answers.
+    """
+    queries: list[dict[str, str]] = []
+
+    def fake_download_file(*, url: str, **_: object) -> File:
+        query = {key: values[0] for key, values in parse_qs(urlsplit(url).query).items()}
+        queries.append(query)
+        count, start = int(query["count"]), int(query["startIndex"])
+        assert query["sortBy"] == "timestamp"
+        code, first, last = re.fullmatch(
+            r"(?:code = (\d+) AND )?timestamp >= (\S+) AND timestamp <= (\S+)", query["cql_filter"]
+        ).groups()
+        # the years before the first reading match no row and cost the server nothing
+        since = max(first, min(stamp for stamps in rows.values() for stamp in stamps))
+        span = max(dt.datetime.fromisoformat(last) - dt.datetime.fromisoformat(since), dt.timedelta())
+        if max(count, span.days * _TEN_MINUTES_A_YEAR // 365) > _ROWS_SORTED_IN_TIME:
+            return File(url=url, content=DownloadError(url, "502 Proxy Error"), status=502)
+        stations = [code] if code else sorted(rows, reverse=len(queries) % 2 == 0)
+        matched = sorted(
+            ((stamp, station) for station in stations for stamp in rows[station] if first <= stamp <= last),
+            key=lambda row: row[0],
+        )
+        features = [
+            {"properties": {"timestamp": stamp, "temp_dry_shelter_avg": float(station)}}
+            for stamp, station in matched[start : start + count]
+        ]
+        content = {"numberMatched": len(matched), "features": features}
+        return File(url=url, content=BytesIO(json.dumps(content).encode()), status=200)
+
+    monkeypatch.setattr(rmi_api, "download_file", fake_download_file)
+    return queries
+
+
+def _collect_ten_minutes(station: str, start: str, end: str, begins: int | None = None) -> pl.DataFrame:
+    values = object.__new__(rmi_api.RmiObservationValues)
+    stations = pl.DataFrame(
+        {"station_id": [station], "start_timestamp": [dt.datetime(begins, 6, 1, tzinfo=UTC) if begins else None]},
+        schema={"station_id": pl.String, "start_timestamp": pl.Datetime("us", "UTC")},
+    )
+    values._sr = SimpleNamespace(
+        request=SimpleNamespace(settings=Settings(cache_disable=True)),
+        df=stations,
+        start=dt.datetime.fromisoformat(start).astimezone(UTC),
+        end=dt.datetime.fromisoformat(end).astimezone(UTC),
+    )
+    dataset = next(iter(rmi_api.RmiObservationRequest.metadata["10_minutes"]))
+    return values._collect_station_parameter_or_dataset(station, dataset)
+
+
+def _stamps_of(df: pl.DataFrame) -> list[str]:
+    return df.get_column("timestamp").dt.strftime("%Y-%m-%dT%H:%M:%SZ").to_list()
+
+
+#: the first and last 10-minute reading of years, and one in the middle
+_ACROSS_YEARS = [
+    "1999-12-31T23:50:00Z",
+    "2000-01-01T00:00:00Z",
+    "2021-07-01T12:00:00Z",
+    "2021-12-31T23:50:00Z",
+    "2022-01-01T00:00:00Z",
+    "2025-12-31T23:50:00Z",
+    "2026-01-01T00:00:00Z",
+]
+
+
+@pytest.mark.parametrize(
+    # one query a quarter from the year the station begins in, one for all before
+    ("begins", "stamps", "asked"),
+    [(None, _ACROSS_YEARS, 106), (2021, _ACROSS_YEARS[2:], 22)],
+)
+def test_a_long_window_is_read_in_queries_the_server_answers(
+    monkeypatch: pytest.MonkeyPatch, begins: int | None, stamps: list[str], asked: int
+) -> None:
+    """In one query it was a 502; in several, each row comes once, at the turn of a quarter too (GH-4958)."""
+    queries = _serve_wfs(monkeypatch, {"6414": stamps})
+
+    df = _collect_ten_minutes("6414", "1999-12-31T00:00:00+00:00", "2026-01-01T00:00:00+00:00", begins)
+
+    assert _stamps_of(df) == stamps
+    assert len(queries) == asked
+
+
+def test_a_window_within_a_quarter_is_one_query(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A short window is asked for as it is."""
+    queries = _serve_wfs(monkeypatch, {"6414": _ACROSS_YEARS})
+
+    _collect_ten_minutes("6414", "2021-07-01T12:00:00+00:00", "2021-07-02T00:00:00+00:00", 2003)
+
+    assert [query["cql_filter"] for query in queries] == [
+        "code = 6414 AND timestamp >= 2021-07-01T12:00:00Z AND timestamp <= 2021-07-02T00:00:00Z"
+    ]
+
+
+def test_stations_with_the_same_timestamps_lose_and_repeat_no_row_at_a_page_boundary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A query is of one station, so the timestamp orders its pages completely (GH-4958)."""
+    stamps = [f"2023-06-01T00:{minute}0:00Z" for minute in range(5)]
+    queries = _serve_wfs(monkeypatch, {"6414": stamps, "6447": stamps})
+    monkeypatch.setattr(rmi_api, "_PAGE_LIMIT", 3)
+
+    for station in ("6414", "6447"):
+        df = _collect_ten_minutes(station, "2023-06-01T00:00:00+00:00", "2023-06-02T00:00:00+00:00")
+
+        assert _stamps_of(df) == stamps
+        assert set(df.get_column("value")) == {float(station)}
+    assert [query["startIndex"] for query in queries] == ["0", "3", "0", "3"]
 
 
 def test_collect_reshapes_wide_features_to_long_utc_values() -> None:
