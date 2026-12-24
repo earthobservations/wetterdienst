@@ -148,6 +148,12 @@ period may list the station. The remedy is DWD's, which publishes the files and 
 2026-11-07 to add the missing lines and has not answered (2026-11-22); until it does, the stations stay unlisted
 ([GH-3258](https://github.com/earthobservations/wetterdienst/issues/3258)). A late answer is a new issue.
 
+A station that the descriptions of several periods of a request list has the name, position, elevation and region of
+the newest, the earliest `start_timestamp` that any of them gives and the latest `end_timestamp` (null where the newest
+leaves it out, as the climate_urban lists do for some stations): the dates of the whole record that the request reads.
+The `now` directories of the 1 and 5 minute precipitation have a second description, `..._Stationen_partner.txt`, for
+the stations of partners. It is read with the main one, which counts for a station that both list.
+
 Read on 2026-11-07 against the live server, 24 stations in 20 directories under `observations_germany/climate/`
 (`multi_annual` was not read). A station counts only if no station description of the dataset has a line for it, in any
 period or year:

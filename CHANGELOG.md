@@ -18,6 +18,16 @@ Types of changes:
 
 ### Fixed
 
+- `dwd/observation`: a station read from several periods now has the earliest start and latest end
+  that their station lists give, not those of the newest period alone. A window before the `recent`
+  start no longer drops a station that has `historical` data in it. With all periods read,
+  `start_timestamp` is earlier for 156 stations of the 1 minute and 1,124 of the 5 minute
+  precipitation (140 and 368 of them by more than a year; counted 2026-12-24) (GH-5033)
+- `dwd/observation` 1 and 5 minute precipitation: the `now` period reads DWD's partner station list
+  too, and offers 7 more stations (GH-5026)
+- `dwd/observation` 10 minute urban extreme wind: the `now` station list was a leftover file of
+  July 2026, so its `end_timestamp` was five months old (GH-5026)
+- The warning for a station list without a station names the periods that were read (GH-4990)
 - Docs: `/api/values` has a page of its own, and it corrects the REST page: the plausibility check
   `floor` sets a value to 0.0 in `hard` mode, it does not remove it, and `stuck` is `soft` by default
   (GH-5030)
