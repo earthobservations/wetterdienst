@@ -2,9 +2,11 @@ import type { Station, Value } from '#shared/types/api'
 import type { RainAnswer } from '../../answers'
 import type { AnswerAction, NumberLine } from '../chip'
 import tzLookup from 'tz-lookup'
-import { RAIN_AMOUNT, RAIN_AMOUNTS, RAIN_CHANCE, RAIN_MAYBE_CHANCE, RAIN_MAYBE_MM, RAIN_MIN_HOURS, RAIN_WET_HOUR_MM, RAIN_YES_CHANCE, RAIN_YES_MM, rainTomorrow } from '../../answers'
+import { RAIN_AMOUNT, RAIN_AMOUNTS, RAIN_AXIS_MIN_HOUR_MM, RAIN_CHANCE, RAIN_MAYBE_CHANCE, RAIN_MAYBE_MM, RAIN_MIN_HOURS, RAIN_WET_HOUR_MM, RAIN_YES_CHANCE, RAIN_YES_MM, rainTomorrow } from '../../answers'
+import { amountDigits } from '../../format'
 import { distanceKm } from '../../map-tool'
 import { PLACE_REACH_KM } from '../../place-stations'
+import { fromCanonical } from '../../units'
 import { defineChip } from '../chip'
 
 // Will it rain tomorrow? DWD MOSMIX, the forecast point nearest the place (GH-3518).
@@ -84,10 +86,11 @@ export const rain = defineChip({
 
   present(answer, loaded, env) {
     const { t, number, percent, unitText } = env
-    const details = [t('ask.rain.total', { amount: number(answer.total), unit: unitText(answer.unit) })]
+    const amount = (value: number) => number(value, amountDigits(value))
+    const details = [t('ask.rain.total', { amount: amount(answer.total), unit: unitText(answer.unit) })]
     if (answer.wettest) {
       const next = (answer.wettest.hour + 1) % 24
-      details.push(t('ask.rain.wettest', { from: String(answer.wettest.hour).padStart(2, '0'), to: String(next).padStart(2, '0'), amount: number(answer.wettest.amount), unit: unitText(answer.unit) }))
+      details.push(t('ask.rain.wettest', { from: String(answer.wettest.hour).padStart(2, '0'), to: String(next).padStart(2, '0'), amount: amount(answer.wettest.amount), unit: unitText(answer.unit) }))
     }
     if (answer.maxChance !== null)
       details.push(t('ask.rain.chance', { chance: percent(answer.maxChance) }))
@@ -96,7 +99,7 @@ export const rain = defineChip({
     return {
       verdict: t(SCALE[answer.verdict]),
       details,
-      chart: { bars: answer.hours, caption: t('ask.rain.chart', { unit: unitText(answer.unit) }), unit: unitText(answer.unit), every: 3, emphasis: 'all', rowLabel: bar => `${bar.label}:00` },
+      chart: { bars: answer.hours, caption: t('ask.rain.chart', { unit: unitText(answer.unit) }), unit: unitText(answer.unit), every: 3, emphasis: 'all', rowLabel: bar => `${bar.label}:00`, floor: fromCanonical('precipitation', answer.unit, RAIN_AXIS_MIN_HOUR_MM) },
       list: null,
       note: distance === undefined
         ? t('ask.rain.pointNoDistance', { name: point.name ?? point.station_id, place: env.place.name })
@@ -144,7 +147,7 @@ export const rain = defineChip({
         { id: distance === undefined ? 'pointNoDistance' : 'point', params: { name: point.name ?? point.station_id, id: point.station_id, place: place.name, distance: distance === undefined ? '' : number(distance) } },
         { id: 'day', params: { day: dayText(answer.day, true), zone: tzLookup(place.latitude, place.longitude) } },
         { id: 'hours', params: { given: answer.hours.filter(hour => hour.value !== null).length, hours: answer.hours.length } },
-        { id: 'total', params: { amount: number(answer.total), unit: env.unitText(answer.unit), wetHours: answer.wetHours, wet: mm(RAIN_WET_HOUR_MM) } },
+        { id: 'total', params: { amount: number(answer.total, amountDigits(answer.total)), unit: env.unitText(answer.unit), wetHours: answer.wetHours, wet: mm(RAIN_WET_HOUR_MM) } },
       ]
       if (answer.maxChance !== null)
         lines.push({ id: 'chance', params: { chance: percent(answer.maxChance) } })

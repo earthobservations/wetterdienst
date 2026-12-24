@@ -80,6 +80,8 @@ export const RAIN_YES_CHANCE = 0.7
 export const RAIN_MAYBE_MM = 0.2
 export const RAIN_MAYBE_CHANCE = 0.3
 export const RAIN_WET_HOUR_MM = 0.1
+/** The least top of the axis of an hour's rain (GH-4870): 0.1 mm in an hour is not drawn as a downpour */
+export const RAIN_AXIS_MIN_HOUR_MM = 1
 
 /**
  * Whether it rains tomorrow, in the place's time zone, from MOSMIX's hourly values. Yes for a millimetre or more, or

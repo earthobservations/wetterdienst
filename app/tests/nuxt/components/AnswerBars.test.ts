@@ -16,7 +16,7 @@ const summers = [-3.4, -1.2, 0.4, 1.7, -0.6, 0.9].map((value, index) => ({
   highlight: index === 5,
 }))
 
-async function mountBars(props: { bars: Bar[], diverging?: boolean }) {
+async function mountBars(props: { bars: Bar[], diverging?: boolean, floor?: number }) {
   const wrapper = await mountSuspended(AnswerBars, { props: { caption: 'Each summer', unit: '°C', ...props } })
   const part = (id: string) => wrapper.get(`[data-testid="answer-bars-${id}"]`)
   const rem = (element: { attributes: (name: string) => string | undefined }) => Number.parseFloat(/top: ([\d.]+)rem/.exec(element.attributes('style') ?? '')?.[1] ?? 'NaN')
@@ -67,5 +67,28 @@ describe('answerBars value labels', () => {
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(6)
     expect(rows[0]!.text()).toMatch(/^2021\s*-3[.,]4$/)
+  })
+})
+
+describe('answerBars drizzle (GH-4870)', () => {
+  const hours = [0, 0.03, 0.04].map((value, index) => ({ key: String(index), label: `0${index}`, value }))
+
+  it('draws it short under a floor, with the floor as the top of the axis and two decimals in the table', async () => {
+    const { wrapper, part } = await mountBars({ bars: hours, floor: 1 })
+    expect(part('values').get('[data-kind="top"]').text()).toMatch(/^1[.,]0 °C$/)
+    const heights = wrapper.findAll('.answer-bar').map(bar => /height: ([\d.]+)%/.exec(bar.attributes('style') ?? '')?.[1])
+    expect(heights).toEqual(['0', '3', '4'])
+    expect(wrapper.findAll('tbody td').map(cell => cell.text())).toEqual(['0.00', '0.03', '0.04'])
+  })
+
+  it('writes the top of the axis with two decimals where it is itself under 0.1', async () => {
+    const { part } = await mountBars({ bars: hours })
+    expect(part('values').get('[data-kind="top"]').text()).toBe('0.04 °C')
+  })
+
+  it('leaves a shower above the floor as it was', async () => {
+    const { wrapper, part } = await mountBars({ bars: [{ key: 'a', label: '00', value: 2 }, { key: 'b', label: '01', value: 4 }], floor: 1 })
+    expect(part('values').get('[data-kind="top"]').text()).toBe('4.0 °C')
+    expect(wrapper.findAll('tbody td').map(cell => cell.text())).toEqual(['2.0', '4.0'])
   })
 })

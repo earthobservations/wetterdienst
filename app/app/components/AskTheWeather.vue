@@ -60,8 +60,36 @@ function setChoice(param: string, value: string) {
 /** The link's query with `changes` put over it; a value of null leaves its key out */
 const queryWithChanges = (changes: Record<string, string | null>) => queryWith(route.query, changes)
 
-// a question just opened is brought into view: on a phone its answer lies below the suggestions
 const answer = ref<HTMLElement | null>(null)
+
+// A shared answer link (`?ask=`) opens at the top of the page, on a phone far above its answer (GH-4870): once the answer is drawn the page goes there and the
+// focus to its heading. Only for the question the page was opened with, and not where the reader has pressed, typed or scrolled in the meantime, or the
+// browser has put them somewhere on the page already (a reload): a page is not moved under someone's hand.
+let goToAnswer = !!question.value
+const READER_MOVED = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
+function stayPut() {
+  goToAnswer = false
+  READER_MOVED.forEach(type => window.removeEventListener(type, stayPut, true))
+}
+onMounted(() => {
+  if (goToAnswer)
+    READER_MOVED.forEach(type => window.addEventListener(type, stayPut, { capture: true, passive: true }))
+})
+onBeforeUnmount(stayPut)
+function onAnswerDrawn() {
+  if (!goToAnswer)
+    return
+  stayPut()
+  const panel = answer.value
+  // nor where the focus is on something already: a reader, or the page for them, has put it there
+  const focused = document.activeElement
+  if (!panel || window.scrollY > 0 || (focused && focused !== document.body))
+    return
+  panel.scrollIntoView({ block: 'start' })
+  panel.querySelector<HTMLElement>('#answer-heading')?.focus({ preventScroll: true })
+}
+
+// a question just opened is brought into view: on a phone its answer lies below the suggestions
 watch(question, async (id) => {
   if (!id)
     return
@@ -550,7 +578,7 @@ const stationLine = computed(() => {
         <UIcon name="i-ph-circle-notch" class="size-5 shrink-0 animate-spin text-primary" aria-hidden="true" />
         {{ t('ask.working') }}
       </p>
-      <AnswerPanel v-else-if="question && !checking && !townPending && !townProblem && !answersHeld" :question="question" :choices="choices[question]!" :explicit="explicit" @update:choice="setChoice" @effective="settled = $event" />
+      <AnswerPanel v-else-if="question && !checking && !townPending && !townProblem && !answersHeld" :question="question" :choices="choices[question]!" :explicit="explicit" @update:choice="setChoice" @effective="settled = $event" @drawn="onAnswerDrawn" />
       <p v-else-if="!question && !questionsHeld" class="ask-idle" data-testid="ask-idle">
         <UIcon name="i-ph-cursor-click" class="size-5 shrink-0" aria-hidden="true" />
         {{ t('ask.idle') }}

@@ -29,7 +29,7 @@ const props = defineProps<{
   /** Only the choices the link names: where it names none, the data gives the default (the season completed most recently that has enough of it) */
   explicit?: Choices
 }>()
-const emit = defineEmits<{ 'update:choice': [param: string, value: string], 'effective': [choices: Choices] }>()
+const emit = defineEmits<{ 'update:choice': [param: string, value: string], 'effective': [choices: Choices], 'drawn': [] }>()
 
 const { t, locale } = useI18n()
 const localePath = useAppLocalePath()
@@ -83,6 +83,11 @@ const status = computed<Status>(() => {
     return 'loading'
   return !answered.value || 'error' in answered.value ? 'error' : answered.value.result ? 'ready' : 'empty'
 })
+// said once there is something to read in place of the loading state: the page that was opened on a shared link goes there (GH-4870)
+watch(status, (now) => {
+  if (now !== 'loading')
+    emit('drawn')
+}, { immediate: true, flush: 'post' })
 const failureText = computed(() => failure.value || (answered.value && 'error' in answered.value ? answered.value.error : ''))
 // a Retry that works takes its notice, and the focus in it, away: the focus goes on to the question's heading
 const failureNotice = useTemplateRef<HTMLElement>('failureNotice')
@@ -359,6 +364,7 @@ const onSelect = (param: string, event: Event) => onChoice(param, (event.target 
           :diverging="view.chart.diverging"
           :every="view.chart.every"
           :emphasis="view.chart.emphasis"
+          :floor="view.chart.floor"
           :row-label="view.chart.rowLabel"
         />
 
