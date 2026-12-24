@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { MAX_PLACES, placesOfPhoton } from '../../shared/utils/places'
 import { PLACES_PHOTON_LIMIT } from '../../server/utils/placesSearch'
+import { MAX_PLACES, placesOfPhoton } from '../../shared/utils/places'
 
 // The order of the places (GH-4867), held to what Photon answered (limit=30, saved 2026-12-24 and trimmed to the hits that are places; the streets and shops
 // that the app leaves out anyway are not in the file), by the text and the language it was asked in

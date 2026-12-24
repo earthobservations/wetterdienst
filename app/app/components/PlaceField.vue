@@ -6,6 +6,7 @@ import { isPlaceQuery } from '#shared/utils/places'
 import { PLACES_DEBOUNCE_MS } from '~/composables/usePlacesSearch'
 import { STATION_NAME_DEBOUNCE_MS } from '~/composables/useStationNameSearch'
 import { yearOf } from '~/utils/map-tool'
+import { retryRow } from '~/utils/retry-row'
 
 // A field that finds a place by its name (GH-3791), for a tool that takes a point and not a station (the Explorer's interpolation and summary): the places
 // are OpenStreetMap's, asked for through the app's server as everywhere else (`usePlacesSearch`: from three letters, after a pause, never a position), with the
@@ -26,7 +27,7 @@ const emit = defineEmits<{ pick: [place: PlaceMatch], pickStation: [station: Nam
 
 const { t } = useI18n()
 const term = ref('')
-const { places, current: placesCurrent, failed, pending, off } = usePlacesSearch(term)
+const { places, current: placesCurrent, failed, pending, off, retry } = usePlacesSearch(term)
 const { stations: stationsFound, current: stationsCurrent, failed: stationsFailed, pending: stationsPending } = useStationNameSearch(term, { enabled: () => !!props.stations })
 
 const typed = computed(() => term.value.trim())
@@ -85,6 +86,10 @@ const placesRows = computed(() => {
     return [statusRow(t('ask.placeSearching'), 'i-ph-circle-notch')]
   return [failed.value ? statusRow(t('place.placesUnavailable'), 'i-ph-warning') : statusRow(t('shell.searchEmpty'), 'i-ph-magnifying-glass')]
 })
+// places that could not be searched (a failure, or a request that ran out of time, GH-4829) have a Retry: a row of the list, the one thing to choose where there are
+// no stations, which the arrow keys reach and Enter takes; it keeps the list open. The row comes last, so that Enter goes to a station where there is one.
+const placesDown = computed(() => failed.value && placesCurrent.value && !off.value && isPlaceQuery(term.value))
+const retryRows = computed(() => placesDown.value ? [retryRow(t('common.retry'), pending.value, retry)] : [])
 const stationsRows = computed(() => {
   if (stationItems.value.length)
     return stationItems.value
@@ -93,11 +98,12 @@ const stationsRows = computed(() => {
   return [stationsFailed.value ? statusRow(t('place.searchFailed'), 'i-ph-warning') : statusRow(t('shell.searchEmpty'), 'i-ph-magnifying-glass')]
 })
 const items = computed(() => !props.stations
-  ? placeItems.value
+  ? placesDown.value ? [...placesRows.value, ...retryRows.value] : placeItems.value
   : wantsName.value
     ? [
         [{ type: 'label' as const, label: t('shell.placesGroup') }, ...placesRows.value],
         [{ type: 'label' as const, label: t('place.stationsGroup') }, ...stationsRows.value],
+        ...(retryRows.value.length ? [retryRows.value] : []),
       ]
     : [])
 

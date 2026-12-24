@@ -53,6 +53,9 @@ Types of changes:
   nearest (GH-4848)
 - `[Compare]` The station search heads the stations "DWD stations", not "Forecast stations"
   (GH-4850)
+- A place search that gets no answer gives up after 8 seconds instead of keeping greyed places
+  listed and Enter blocked. Where places cannot be searched, the search and the place fields now have
+  a "Retry" (and ask again when the connection returns) (GH-4829)
 
 ## [0.68.0] - 2026-12-24
 

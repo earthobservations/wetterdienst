@@ -46,6 +46,7 @@ import SegmentedControl from '~/components/SegmentedControl.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { nearestReporting, PLACE_REACH_KM, withinReach } from '~/utils/place-stations'
+import { retryRow } from '~/utils/retry-row'
 import { isStationOf } from '~/utils/saved-places'
 import { readStationPickerMode, writeStationPickerMode } from '~/utils/station-picker-mode'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
@@ -218,7 +219,7 @@ const stationItems = computed(() => props.stations.map(station => ({ label: stat
 // the places (GH-3791): asked for by the text of the search, while the list is the search and not the map
 const searchTerm = ref('')
 const placesWanted = computed(() => !!props.places && mode.value === 'list')
-const { places: placesFound, current: placesCurrent, failed: placesFailed, off: placesOff } = usePlacesSearch(searchTerm, { enabled: placesWanted })
+const { places: placesFound, current: placesCurrent, failed: placesFailed, off: placesOff, pending: placesPending, retry: retryPlaces } = usePlacesSearch(searchTerm, { enabled: placesWanted })
 const PLACE_PREFIX = 'place:'
 // the places of the text before this one are gone with the text that is no name any more (backspaced to two letters, cleared): at once, not a pause later. The answer of
 // a text that is typed over stays in the list until the next one is there (a list that goes with every key flickers), and is no choice: its rows are disabled, which
@@ -232,6 +233,15 @@ const placeItems = computed(() => !placesWanted.value || placesOff.value || !isP
       icon: 'i-ph-map-pin',
       disabled: !placesCurrent.value,
     })))
+// places that could not be searched (a failure, or a request that ran out of time, GH-4829) are said in the list, with a Retry, in a group after the stations, so
+// that Enter still takes the first station where one matches
+const placesDown = computed(() => placesWanted.value && !placesOff.value && placesFailed.value && placesCurrent.value && isPlaceQuery(searchTerm.value))
+const downRows = computed(() => !placesDown.value
+  ? []
+  : [
+      { label: t('place.placesUnavailable'), value: '', icon: 'i-ph-warning', disabled: true },
+      retryRow(t('common.retry'), placesPending.value, retryPlaces),
+    ])
 /** A text as the menu compares it: without accents and case */
 const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 /** The stations the typed text keeps: with places the menu's own filter is off (it would drop a place whose name is not in the text), so it is made here */
@@ -245,15 +255,16 @@ const shownStations = computed(() => {
  * with no headings in a virtualised list, the places told from the stations by their pin and what they are.
  */
 const HEADED_LIST_MAX = 300
-const headed = computed(() => placeItems.value.length > 0 && shownStations.value.length <= HEADED_LIST_MAX)
+const headed = computed(() => (placeItems.value.length > 0 || placesDown.value) && shownStations.value.length <= HEADED_LIST_MAX)
 // With headings the items are two groups (an array of arrays, as the menu takes them): each is drawn as a `role="group"` of its own, labelled by its own heading with its own id.
 // One flat array with two labels would be drawn as one group and the two labels would share an id.
 const items = computed(() => headed.value
   ? [
-      [{ type: 'label' as const, label: t('shell.placesGroup') }, ...placeItems.value],
+      ...(placeItems.value.length ? [[{ type: 'label' as const, label: t('shell.placesGroup') }, ...placeItems.value]] : []),
       ...(shownStations.value.length ? [[{ type: 'label' as const, label: props.stationsLabel ?? t('stationSelection.stationsGroup') }, ...shownStations.value]] : []),
+      ...(downRows.value.length ? [[{ type: 'label' as const, label: t('shell.placesGroup') }, ...downRows.value]] : []),
     ]
-  : [...placeItems.value, ...shownStations.value])
+  : [...placeItems.value, ...shownStations.value, ...downRows.value])
 
 // The first place is the one Enter takes (GH-4775): the rows of the text before are disabled while the answer of the text is awaited, so the menu's highlight (which it moves to the
 // first row that is not disabled at every key) is on the first station then, and nothing moves it up to the places that arrive. Where places come that can be chosen, the first is
@@ -279,7 +290,7 @@ const searchAnnounced = refDebounced(computed(() => {
   if (!props.places || !open.value || !searchTerm.value.trim())
     return ''
   // the greyed places of the text before are listed until its own are there: no count until then, which would say "0 results" for a text that is being searched (GH-4775)
-  if (placeItems.value.some(item => item.disabled))
+  if (placeItems.value.some(item => item.disabled) || (placesDown.value && placesPending.value))
     return ''
   return `${t('shell.resultsCount', resultCount.value)}${placesFailed.value ? `. ${t('shell.placesFailed')}` : ''}`
 }), 600)

@@ -106,7 +106,7 @@ let idSearchRequest: AbortController | null = null
  * The places of the text, as the app's server found them (`GET /_search/places`): the same search as every field that finds places (`usePlacesSearch`).
  * In the place mode too, where a place found is the town the questions are about.
  */
-const { places, current: placesCurrent, failed: placesFailed, off: placesOff } = usePlacesSearch(query, { skip: text => !!parseCoordinates(text, hemispheresOf(locale.value)) })
+const { places, current: placesCurrent, failed: placesFailed, off: placesOff, pending: placesPending, retry: retryPlaces } = usePlacesSearch(query, { skip: text => !!parseCoordinates(text, hemispheresOf(locale.value)) })
 onBeforeUnmount(() => {
   closed = true
   nameSearch?.abort()
@@ -756,6 +756,13 @@ const status = computed(() => {
   return `${stationsFailed.value || answer?.failed.length ? `${said}. ${t('shell.stationListFailed')}` : said}${placesSaid}`
 })
 
+// places that could not be searched (a failure, or a request that ran out of time, GH-4829) are told under the list with a Retry; the field takes the focus
+// back from a Retry that worked
+const placesDown = computed(() => !placesOff.value && placesFailed.value && placesCurrent.value && isPlaceQuery(text.value))
+const placesNotice = useTemplateRef<HTMLElement>('placesNotice')
+const field = useTemplateRef<HTMLInputElement>('field')
+useFocusAfterRetry(placesDown, placesNotice, () => field.value)
+
 /** Whether the places are shown, which is when their credit is: OpenStreetMap's licence asks for it with the data, and Photon is named as the way to it */
 const showsPlaces = computed(() => shown.value.some(group => group.id === 'places-osm'))
 
@@ -829,6 +836,7 @@ function click(item: PaletteItem) {
     <div class="flex items-center gap-3 border-b border-default px-4 py-1">
       <UIcon name="i-ph-magnifying-glass" class="size-5 shrink-0 text-muted" />
       <input
+        ref="field"
         v-model="query"
         type="text"
         role="combobox"
@@ -897,6 +905,14 @@ function click(item: PaletteItem) {
     <p v-else class="flex-1 px-6 py-10 text-center text-muted">
       {{ emptyText }}
     </p>
+
+    <!-- the live region below says it as well -->
+    <div v-if="placesDown" ref="placesNotice" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-default px-4 py-2" data-testid="palette-places-failed">
+      <p class="min-w-0 text-sm text-error">
+        {{ t('ask.placeFailed') }}
+      </p>
+      <RetryButton :busy="placesPending" data-testid="palette-places-retry" @retry="retryPlaces" />
+    </div>
 
     <!-- the credit of the places (OpenStreetMap's licence, ODbL) and the service that found them, with the group (GH-3791) -->
     <PlacesCredit v-if="showsPlaces" class="border-t border-default px-4 py-2" />
