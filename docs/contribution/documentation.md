@@ -33,8 +33,9 @@ README and PyPI to the pages by name.
 An endpoint has a page under `usage/restapi/` (`values.md` is the pattern, GH-5030), named in the hidden toctree at
 the end of `usage/restapi.md`. In this order: one sentence, the method and address, one real call with its answer (a
 fixed past window, run against the hosted server) between `<!-- example -->` and `<!-- /example -->`, which a wide
-screen shows beside the text, the [same request in each way](#one-request-in-several-ways) in it, the parameters in groups, the answer, the errors, more calls. Short
-sentences; what few readers need is folded away in `<details>`.
+screen shows beside the text, with the [same request in each way](#one-request-in-several-ways) in it; then the
+parameters in groups, the answer, the errors, more calls. Short sentences; what few readers need is folded away in
+`<details>`.
 
 The parameters stand between `<!-- parameters -->` and `<!-- /parameters -->`, one list entry each:
 

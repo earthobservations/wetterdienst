@@ -151,7 +151,11 @@ for (const width of [390, 1280, 1440]) {
 
 test('the copy button gives the lines as they were written, however they are wrapped', async ({ page, context }) => {
   await context.addInitScript(() => {
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { (window as unknown as { copied: string }).copied = text } } })
+    const write = async ([item]: ClipboardItem[]) => {
+      const written = await item!.getType('text/plain');
+      (window as unknown as { copied: string }).copied = await written.text()
+    }
+    Object.defineProperty(navigator, 'clipboard', { value: { write } })
     Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({ state: 'granted', addEventListener() {} }) } })
   })
   await page.setViewportSize({ width: 390, height: 900 })
