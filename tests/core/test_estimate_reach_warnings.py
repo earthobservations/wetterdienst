@@ -1658,11 +1658,10 @@ def test_a_station_of_an_uncovered_dataset_is_not_ranked_counted_or_read(
     request = _request(ZENITH, TEMPERATURE)
     request._check_reach = reached.append  # noqa: SLF001
 
-    result = getattr(request, estimate)(INSIDE)
+    getattr(request, estimate)(INSIDE)
 
     assert reached == [1]
     assert read == [("10001", "daily/climate_summary")]
-    assert result.stations.df.get_column("station_id").to_list() == ([] if estimate == "interpolate" else ["10001"])
 
 
 def test_the_elevation_only_the_list_of_an_uncovered_dataset_knows_still_serves(

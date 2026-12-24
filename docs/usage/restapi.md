@@ -111,8 +111,9 @@ What the endpoints share about which stations a request names:
   only the stations whose record overlaps it. A station is left out when it started after the window,
   or ended before it by more than a buffer, because the end a source publishes lags a station that is
   still reporting: two days by default up to daily, 62 days for monthly and 732 for annual. The start is
-  compared exactly, as an index states the first day with a reading. A station whose start or end is not
-  published is kept. `station_window_end_buffer` sets the buffer in days, the same for every resolution
+  compared exactly, as an index states the first day with a reading; for `eccc/observation`, whose list
+  start is after the first value of most stations, the station's `FIRST_DATE` is compared instead. A station
+  whose start or end is not published is kept. `station_window_end_buffer` sets the buffer in days, the same for every resolution
   (0 to 3660): `0` compares the end exactly, and left out it is the buffer by resolution, or the
   server's `WD_TS_STATION_WINDOW_END_BUFFER`. It applies to `stations` and to `values` with a `name`, as
   the library's `filter_by_name` applies the option of the same name, and `values` reports it in the

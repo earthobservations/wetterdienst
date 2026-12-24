@@ -485,7 +485,8 @@ their `station_id`.
 request, as the command line, the REST API and MCP do with a `timestamp`: a station that closed before
 the window, or began after it, is not the best match for a name while one of that name has the readings. A
 station is left out when it started after the window, or ended before it by more than the buffer; a
-station whose start or end is not published is kept. A request without a window matches among all of
+station whose start or end is not published is kept. For `eccc/observation`, whose list start is after the
+first value of most stations, the start compared is the station's `FIRST_DATE`. A request without a window matches among all of
 them. The other filters (`filter_by_station_id`, `filter_by_rank`, `filter_by_distance`,
 `filter_by_region`, `filter_by_bbox`, `filter_by_sql`) select among the whole list, whatever the window.
 
@@ -504,7 +505,8 @@ daily index ends yesterday, its annual one the year before last). By default a s
 end is two days before the window, 62 days for monthly and 732 days for annual. The start is compared
 exactly: an index states the first day with a reading (the DWD stations that began last had their first
 reading on the start the index gives, at daily, hourly and monthly resolution), so a station that begins
-after the window has nothing in it and no buffer is taken on that side. The option `station_window_end_buffer`
+after the window has nothing in it and no buffer is taken on that side (ECCC, whose list start is not the
+first reading, compares `FIRST_DATE`). The option `station_window_end_buffer`
 of the [options](settings.md#options) sets the buffer, in days and the same for every resolution: `0`
 compares the end exactly, `7` keeps a station that ended up to a week before the window, and left out
 (`None`, the default) it is the buffer by resolution. The command line (`--station-window-end-buffer`) and the
