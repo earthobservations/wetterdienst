@@ -83,6 +83,8 @@ window, so write each of them out. In the Python of a block `parameters` is a li
 line where it fits the narrow column and otherwise one entry a line, which the same test holds:
 
 ```python
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+
 request = DwdObservationRequest(
     parameters=[
         "daily/climate_summary/precipitation_amount",
