@@ -731,9 +731,12 @@ def test_the_version_samples_have_the_keys_of_the_answer() -> None:
 
     answer = TestClient(restapi.app).get("/api/version").json()
     samples = [
-        _loads(sample) for sample in _json_blocks(DOCS / "usage" / "restapi.md") if '"mcp_enabled"' in sample.code
+        _loads(sample)
+        for page in ("restapi.md", "restapi/server.md")
+        for sample in _json_blocks(DOCS / "usage" / page)
+        if '"mcp_enabled"' in sample.code
     ]
-    assert samples, "the REST page no longer shows the answer of /api/version"
+    assert len(samples) == 2, "the REST pages no longer show the answer of /api/version"
     for sample in samples:
         assert set(sample) == set(answer)
         assert set(sample["limits"]) == set(answer["limits"])

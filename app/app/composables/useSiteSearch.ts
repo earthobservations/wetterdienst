@@ -5,6 +5,7 @@ import { DOCS_SEARCH_URL, docsIndex, searchDocs } from '~/utils/docs-search'
 import { prettifyId } from '~/utils/prettify-id'
 import { glossaryDocs } from '~/utils/search-docs'
 import { bestPerTarget, buildIndex, searchIndex } from '~/utils/search-index'
+import { withinDeadline } from '~/utils/within-deadline'
 
 // What the search of the header finds of the app's own words (GH-3790), loaded the first time the search is opened and
 // not with the page: the index of the language (`modules/search-index`, built with the app, a chunk of its own), the
@@ -13,11 +14,11 @@ import { bestPerTarget, buildIndex, searchIndex } from '~/utils/search-index'
 //
 // The glossary is what the glossary page loads (`GET /api/glossary`, about 500 entries), not what the build knows: its
 // descriptions come from the backend, so the index of it is made here, from the answer, with the labels of the
-// language the reader sees. It is asked for once for the visit and kept.
+// language the reader sees. It is asked for once for the visit and kept, and given up where no answer comes (GH-5079).
 let glossaryAnswer: Promise<GlossaryEntry[]> | null = null
 
 function glossaryEntries(): Promise<GlossaryEntry[]> {
-  glossaryAnswer ??= $fetch<GlossaryResponse>('/api/glossary', API_FETCH).then(answer => answer.parameters).catch((error) => {
+  glossaryAnswer ??= withinDeadline(signal => $fetch<GlossaryResponse>('/api/glossary', { ...API_FETCH, signal })).then(answer => answer.parameters).catch((error) => {
     // forgotten, so that the next opening asks again
     glossaryAnswer = null
     throw error

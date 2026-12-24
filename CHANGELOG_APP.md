@@ -21,6 +21,10 @@ Types of changes:
 - `[Docs]` pages of their own for `/api/v1/interpolate`, `summarize` and `statistics`, and "Choose
   the rows"; the old sections of the REST API page are short summaries that link to them. A search
   for "interpolate" or "statistics" now leads to these pages (GH-5030)
+- `[Docs]` pages of their own for `/api/v1/providers`, `coverage`, `glossary`, `issues`, `alerts`,
+  `storm-cells`, `kostra`, the two radar routes and the server's routes (`version`, `settings`,
+  `auth`, `/health`, `/ready`); the old sections of the REST API page are short summaries that link
+  to them (GH-5030)
 ### Fixed
 
 - `[Home]` The rain charts of the answers give drizzle short bars (the axis reaches at least 1 mm
@@ -41,6 +45,9 @@ Types of changes:
   station list) is given up after 90 seconds, and the next Run or Retry asks again, where it held
   the page until a reload. The other pages give up the list of providers, which they share, the same
   way (GH-5050)
+- A read that never answers is given up after 90 seconds in more places: the glossary (its page
+  and the header search), the coverage on the map, on a provider's page and in the dataset choices,
+  and the reads of the home page's answers (GH-5079)
 - The place search lists large places first: German cities of the typed name (`Freiburg`, `Halle`),
   above the villages and places abroad that it listed before them. Where none has the name and the
   first find is no city, country or state, nor an island, water or mountain of that name, a city or

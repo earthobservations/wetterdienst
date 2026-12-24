@@ -25,6 +25,10 @@ Types of changes:
 
 ### Fixed
 
+- `rmi/observation`: a long window of 10-minute or hourly values completes: it is read in queries
+  of three months or of a year, and no page is larger than 100,000 rows. One query of the whole
+  window, with a page of 500,000 rows, was answered with a 502 or cut short by the server for a few
+  years of 10-minute data. Its pages are held to the ordinary download ceiling of 256 MiB (GH-4958)
 - `interpolate` and `summarize`: a request that also names a parameter they do not cover, of another
   dataset, no longer counts the stations of that dataset against `WD_RESTAPI_MAX_STATIONS` or reads
   their files (GH-4827)
@@ -48,6 +52,10 @@ Types of changes:
 - `dwd/observation` 10 minute urban extreme wind: the `now` station list was a leftover file of
   July 2026, so its `end_timestamp` was five months old (GH-5026)
 - The warning for a station list without a station names the periods that were read (GH-4990)
+- Docs: the REST API page said that `history` takes every network with stations (only
+  `dwd/observation` has one), that only `get_glossary` takes `unit_targets` (`get_glossary_compact`
+  does too), and gave old sizes for the warnings without a place and for compact `providers`
+  (GH-5030)
 - Docs: `/api/values` has a page of its own, and it corrects the REST page: the plausibility check
   `floor` sets a value to 0.0 in `hard` mode, it does not remove it, and `stuck` is `soft` by default
   (GH-5030)

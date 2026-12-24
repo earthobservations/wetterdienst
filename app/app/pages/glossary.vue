@@ -2,6 +2,7 @@
 import type { GlossaryEntry, GlossaryResponse } from '#shared/types/api'
 import { isTopic, measurementPath, parameterPatterns, topicLabelKey, topicOfParameter } from '~/utils/measurement'
 import { matchesQuery } from '~/utils/search-index'
+import { CATALOGUE_TIMEOUT_MS, gaveUpWaiting } from '~/utils/within-deadline'
 
 const { t } = useI18n()
 const localePath = useAppLocalePath()
@@ -23,7 +24,8 @@ const collator = computed(() => new Intl.Collator(formatLanguage.value, { numeri
 // Not awaited: a top-level `await` makes this page's setup async, which suspends a page change
 // in the browser behind the request, so the loading state below could never be seen. The server waits for
 // the answer all the same (the page is drawn from it, GH-4668).
-const asked = useFetch('/api/glossary', { transform: (answer: GlossaryResponse): GlossaryEntry[] => answer.parameters, ...API_FETCH_FOR_PAGE })
+// the browser gives the answer up too, as for the list of providers (`useProviders`, GH-5079)
+const asked = useFetch('/api/glossary', { transform: (answer: GlossaryResponse): GlossaryEntry[] => answer.parameters, ...API_FETCH_FOR_PAGE, ...(import.meta.client ? { timeout: CATALOGUE_TIMEOUT_MS } : {}) })
 const { data: glossary, pending, error, refresh } = asked
 const failure = computed(() => error.value && !glossary.value ? describeFetchError(error.value) : '')
 // asked again when the connection returns (GH-4866), as the Retry would
@@ -164,7 +166,7 @@ onMounted(revealNamed)
           variant="subtle"
           icon="i-ph-warning-circle"
           :title="t('common.requestFailed')"
-          :description="failure"
+          :description="gaveUpWaiting(error) ? undefined : failure"
           :actions="[{ label: t('common.retry'), onClick: () => refresh() }]"
         />
         <UEmpty

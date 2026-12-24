@@ -14,6 +14,7 @@ import { TOOLS } from '~/utils/sections'
 import { requestUnitTargets } from '~/utils/unit-targets'
 import { unitsOfAnswer } from '~/utils/units'
 import { parseWarnings, WARNINGS_TIMEOUT_MS } from '~/utils/warnings'
+import { gaveUpWaiting, withinDeadline } from '~/utils/within-deadline'
 
 // The answer to one of the home page's questions (GH-3518), worked out from what the backend answers, with the chart that
 // backs it and the way into the tool that holds the data, filled in. Nothing is said that the data does not say:
@@ -130,22 +131,23 @@ const unitsAsked = computed(() => {
   return JSON.stringify(settings.value.convertUnits ? [true, ...quantities.map(quantity => targets[quantity])] : [false])
 })
 
-// The requests a definition makes, with the app's settings and error handling
+// The requests a definition makes, with the app's settings and error handling; one that no answer comes to is given up (GH-5079)
 const api: ChipApi = {
   async values(query) {
-    const response = await $fetch<ValuesResponse>('/api/values', {
+    const response = await withinDeadline(signal => $fetch<ValuesResponse>('/api/values', {
       query: { shape: 'long', humanize: 'true', convert_units: String(settings.value.convertUnits), with_metadata: 'true', ...query },
       ...API_FETCH,
-    })
+      signal,
+    }))
     return { readings: response.values ?? [], units: unitsOfAnswer(response) }
   },
   async stations(query) {
-    return (await $fetch<{ stations: Station[] }>('/api/stations', { query, ...API_FETCH })).stations ?? []
+    return (await withinDeadline(signal => $fetch<{ stations: Station[] }>('/api/stations', { query, ...API_FETCH, signal }))).stations ?? []
   },
   async providers() {
-    return providerList.value?.providers ?? (await $fetch<{ providers: Provider[] }>('/api/providers', API_FETCH)).providers
+    return providerList.value?.providers ?? (await withinDeadline(signal => $fetch<{ providers: Provider[] }>('/api/providers', { ...API_FETCH, signal }))).providers
   },
-  coverage: async query => (await $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query, ...API_FETCH })).resolutions,
+  coverage: async query => (await withinDeadline(signal => $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query, ...API_FETCH, signal }))).resolutions,
   // DWD's warnings: the whole snapshot of the community product, which the answer reads the place's warnings from (GH-4295)
   async alerts(product) {
     return parseWarnings(await $fetch('/api/alerts', { query: { granularity: 'community', language: product }, timeout: WARNINGS_TIMEOUT_MS, ...API_FETCH }))
@@ -207,7 +209,7 @@ async function ask() {
   catch (error) {
     if (turn !== asked)
       return
-    failure.value = describeFetchError(error)
+    failure.value = gaveUpWaiting(error) ? '' : describeFetchError(error)
     phase.value = 'error'
   }
 }

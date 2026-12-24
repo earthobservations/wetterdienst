@@ -310,5 +310,5 @@ def test_the_usage_docs_show_the_option() -> None:
     usage = ROOT / "docs" / "usage"
     assert "Options(plausibility=" in (usage / "python-api.md").read_text(encoding="utf-8")
     assert "--plausibility-range" in (usage / "cli.md").read_text(encoding="utf-8")
-    assert re.search(r"plausibility_range==soft", (usage / "restapi.md").read_text(encoding="utf-8"))
+    assert re.search(r"plausibility_range=soft", (usage / "restapi" / "server.md").read_text(encoding="utf-8"))
     assert "WD_TS_PLAUSIBILITY__" in (usage / "settings.md").read_text(encoding="utf-8")

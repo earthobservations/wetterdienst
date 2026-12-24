@@ -1,6 +1,6 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery, setResponseStatus } from 'h3'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { clearNuxtData } from '#app'
 import { ParameterSelection } from '#components'
@@ -747,6 +747,19 @@ describe('parameterSelection Component, the data of a network', () => {
   }
   const notice = (wrapper: { find: Wrapper['find'] }) => wrapper.find('[data-testid="network-coverage-failed"]')
   const text = (wrapper: { find: Wrapper['find'] }) => wrapper.find('[data-testid="network-coverage-failed"] [role="alert"]')
+
+  it('gives up on a coverage that never comes, and tells it as an outage, with a Retry (GH-5079)', async () => {
+    const deadline = new AbortController()
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    onTestFinished(() => spy.mockRestore())
+    coverage.down = false
+    coverage.gate = new Promise(() => {})
+    const wrapper = await mountReady({ modelValue: {} })
+    await pickNetwork(wrapper)
+    deadline.abort(new DOMException('signal timed out', 'TimeoutError'))
+    await vi.waitFor(() => expect(retryButton(wrapper).exists()).toBe(true))
+    expect(text(wrapper).text()).toBe(FAILED)
+  })
 
   it('tells an outage as that, with a Retry, and the selects below it stay empty', async () => {
     const wrapper = await mountReady({ modelValue: {} })
