@@ -83,6 +83,7 @@ from wetterdienst.util.limits import DEFAULT_MAX_DOWNLOAD_BYTES, cache_limit, do
 from wetterdienst.util.listing_cache import (
     STORE_FILENAME,
     ListingStore,
+    is_busy,
     make_private_dir,
     remove_diskcache_leftovers,
 )
@@ -1173,12 +1174,23 @@ class FileDirCache(MutableMapping):
         self._open_the_store()
 
     def _open_store_in(self, root: Path) -> None:
-        """Open the database in the directory of this expiry below `root`."""
+        """Open the database in the directory of this expiry below `root`.
+
+        One that was found locked (GH-4986) is waited for `_LOCKED_RETRY_TIMEOUT` only, so that a lock that stays does
+        not hold a request for the busy timeout each minute.
+        """
         location = root / self._subdir
         _remove_legacy_listings_cache_dirs(location.parent, keep=location.name)
         log.info(f"Creating dircache folder at {location}")
         make_private_dir(location)
-        self._store = ListingStore(location / STORE_FILENAME)
+        short = {"open_timeout": _LOCKED_RETRY_TIMEOUT} if location in _listing_stores_locked else {}
+        try:
+            self._store = ListingStore(location / STORE_FILENAME, **short)
+        except sqlite3.OperationalError as error:
+            if is_busy(error):
+                _listing_stores_locked[location] = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
+            raise
+        _listing_stores_locked.pop(location, None)
         self.cache_location = location
 
     def _open_the_store(self, *, retry: bool = False) -> None:
@@ -1189,6 +1201,11 @@ class FileDirCache(MutableMapping):
         limit lets go are removed first and the open asked again; where it still fails there are no listings, which
         every request does without, and the open is tried again after `_CACHE_UNWRITABLE_SECONDS` (`_the_store`).
 
+        A store that another connection holds locked for longer than the busy timeout is no directory that cannot be
+        used either (GH-4986): there are no listings for `_CACHE_UNWRITABLE_SECONDS`, in which no `FileDirCache` of the
+        process asks for it, and the file cache stays where it is. On a file system where locking never works, that is
+        for good.
+
         A retry is made on the thread of the event loop of fsspec, where every download of the process waits: it makes
         one open and no pass, and what it meets is raised for `_the_store` to ask again a minute later, with no
         stand-in directory (the first open has had the choice of one).
@@ -1197,11 +1214,19 @@ class FileDirCache(MutableMapping):
         if root is None:
             return
         self._retry_open_at = None
+        locked_until = _listing_stores_locked.get(_effective_cache_dir(root) / self._subdir, 0.0)
+        if not retry and time.monotonic() < locked_until:
+            self._retry_open_at = locked_until
+            return
         try:
             self._open_store_in(_effective_cache_dir(root))
         except _CACHE_DIR_ERRORS as error:
             if retry:
                 raise
+            if is_busy(error):
+                self._retry_open_at = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
+                _note_listing_not_stored(root, error)
+                return
             if not _is_no_room(error, _effective_cache_dir(root)):
                 self._open_store_in(_fallback_cache_dir(root, error))
                 return
@@ -2346,8 +2371,16 @@ def _warn_damaged_metadata(fn: str, error: Exception) -> None:
 
 #: The listings stores whose write failed and have been told about, and when (`time.monotonic()`)
 _listing_not_stored_told: dict[str, float] = {}
-#: The lock of that table, and no other: it is taken on the thread of the event loop of fsspec, where `_cache_dir_lock`
-#: (which a thread holds for the seconds it waits on another process) would stop every download of the process
+#: The listings databases found locked or busy, each with the time (`time.monotonic()`) until which no `FileDirCache` of
+#: the process opens it
+_listing_stores_locked: dict[Path, float] = {}
+#: How long a retry of one of them waits for the lock (seconds)
+_LOCKED_RETRY_TIMEOUT = 1.0
+#: The cache directories whose listings store has been said to be locked
+_listing_locked_told: set[str] = set()
+#: The lock of the tables of what has been told, and no other: it is taken on the thread of the event loop of fsspec,
+#: where `_cache_dir_lock` (which a thread holds for the seconds it waits on another process) would stop every download
+#: of the process
 _listing_told_lock = threading.Lock()
 #: When the directory of a cache was last emptied by a pass for want of room, so that a thread after another does not
 #: scan the whole cache again (`register`)
@@ -2362,6 +2395,20 @@ def _note_listing_not_stored(location: Path | None, error: Exception) -> None:
     (`_note_cache_unwritable`). Said again after `_TELL_AGAIN_SECONDS`, at debug in between.
     """
     key = str(location)
+    if is_busy(error):
+        # once for the process: a lock that never works would say it for good (GH-4986)
+        with _listing_told_lock:
+            first = key not in _listing_locked_told
+            _listing_locked_told.add(key)
+        if first:
+            log.warning(
+                f"The listings store in {location} is locked or busy ({type(error).__name__}: {error}): listings are "
+                "asked of the server meanwhile and the store is tried again every minute, which is not said again. "
+                "Where this does not pass, the file system of the cache directory may not support locking"
+            )
+        else:
+            log.debug(f"The listings store in {location} is still locked or busy: {error}")
+        return
     with _listing_told_lock:
         told = _listing_not_stored_told.get(key)
         first = told is None or time.monotonic() - told >= _TELL_AGAIN_SECONDS

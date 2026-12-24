@@ -30,9 +30,11 @@ from typing import TYPE_CHECKING
 import pytest
 
 from wetterdienst import Settings
+from wetterdienst import settings as settings_module
 from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.model import fetch_ahead
 from wetterdienst.ui import readiness
-from wetterdienst.util import cache_eviction, limits, network
+from wetterdienst.util import cache_eviction, limits, listing_cache, network
 from wetterdienst.util.listing_cache import ListingStore
 from wetterdienst.util.network import (
     FileDirCache,
@@ -93,6 +95,8 @@ def _forget_state() -> None:
     _LockedWholeFileCacheFileSystem.clear_instance_cache()
     NetworkFilesystemManager._get_filesystems().clear()  # noqa: SLF001
     network._bypassed.__dict__.clear()  # noqa: SLF001
+    network._listing_stores_locked.clear()  # noqa: SLF001
+    network._listing_locked_told.clear()  # noqa: SLF001
     network._cache_dir_fallbacks.clear()  # noqa: SLF001
     network._cache_dirs_full_until.clear()  # noqa: SLF001
     limits.forget()
@@ -1730,8 +1734,12 @@ def test_a_child_forked_while_another_thread_holds_a_lock_of_the_cache_can_take_
         (network, "_listing_told_lock"),
         (network, "_unreadable_lock"),
         (readiness, "_probe_lock"),
+        (limits, "_lock"),
+        (settings_module, "_temporary_cache_dir_lock"),
+        (fetch_ahead, "_host_slots_lock"),
     ]
     monkeypatch.setattr(readiness, "_probing", True)
+    monkeypatch.setattr(fetch_ahead, "_host_slots", {"host.invalid": threading.BoundedSemaphore(1)})
     held, release = threading.Event(), threading.Event()
 
     def hold() -> None:
@@ -1752,7 +1760,7 @@ def test_a_child_forked_while_another_thread_holds_a_lock_of_the_cache_can_take_
             status = 1
             try:
                 stuck = [name for module, name in locks if not getattr(module, name).acquire(timeout=2)]
-                status = 2 if stuck or readiness._probing else 0  # noqa: SLF001
+                status = 2 if stuck or readiness._probing or fetch_ahead._host_slots else 0  # noqa: SLF001
             finally:
                 os._exit(status)
         _, status = os.waitpid(pid, 0)
@@ -1761,3 +1769,114 @@ def test_a_child_forked_while_another_thread_holds_a_lock_of_the_cache_can_take_
         thread.join(10)
 
     assert os.waitstatus_to_exitcode(status) == 0
+
+
+# -- a listings store that another connection holds locked (GH-4986)
+
+_ENTRY = [{"name": "x", "type": "file", "size": 1}]
+
+
+def _listings(root: Path) -> FileDirCache:
+    return FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=root)
+
+
+def _refused_with(code: int | None, message: str = "refused") -> Callable:
+    """Stand in for `ListingStore`: raise the error SQLite raises with `code` (`None`: an error with no code)."""
+
+    def make(*_args: object, **_kwargs: object) -> object:
+        error = sqlite3.OperationalError(message)
+        if code is not None:
+            error.sqlite_errorcode = code
+        raise error
+
+    return make
+
+
+def test_a_locked_listings_store_leaves_the_file_cache_where_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A lock is no directory that cannot be used: no listings for a minute, and no temporary directory for good."""
+    monkeypatch.setattr(listing_cache, "_BUSY_TIMEOUT", 0.2)
+    root = tmp_path / "cache"
+    _listings(root)["http://example.invalid/a/"] = _ENTRY
+    database = root / "3600.0" / listing_cache.STORE_FILENAME
+    holder = sqlite3.connect(database, isolation_level=None)
+    holder.execute("BEGIN EXCLUSIVE")
+    opened: list[dict] = []
+    real = network.ListingStore
+
+    def counting(path: Path, **kwargs: float) -> ListingStore:
+        opened.append(kwargs)
+        return real(path, **kwargs)
+
+    monkeypatch.setattr(network, "ListingStore", counting)
+    try:
+        with caplog.at_level(logging.DEBUG, logger="wetterdienst.util.network"):
+            first = _listings(root)
+            # within the minute nothing opens it, and so nothing waits for it
+            second = _listings(root)
+            assert second.get("http://example.invalid/a/") is None
+            assert opened == [{}]
+            # a minute later it is asked again, with a short wait, and again the minute after
+            for _ in range(2):
+                network._listing_stores_locked[database.parent] = 0.0  # noqa: SLF001
+                first._retry_open_at = 0.0  # noqa: SLF001
+                assert first.get("http://example.invalid/a/") is None
+            assert opened[1:] == [{"open_timeout": network._LOCKED_RETRY_TIMEOUT}] * 2  # noqa: SLF001
+    finally:
+        holder.execute("ROLLBACK")
+        holder.close()
+
+    assert network._cache_dir_fallbacks == {}  # noqa: SLF001
+    warnings = [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING]
+    assert len(warnings) == 1
+    assert "locked or busy" in warnings[0]
+
+    # the lock is gone: the store is back, and waits the busy timeout again for what it does
+    network._listing_stores_locked[database.parent] = 0.0  # noqa: SLF001
+    again = _listings(root)
+    assert again.get("http://example.invalid/a/") == _ENTRY
+    assert network._listing_stores_locked == {}  # noqa: SLF001
+    with again._store._use() as conn:  # noqa: SLF001
+        assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == 200
+
+
+@pytest.mark.parametrize(
+    "code",
+    [sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_BUSY | (1 << 8), sqlite3.SQLITE_LOCKED | (1 << 8)],
+    ids=["busy", "locked", "busy-recovery", "locked-shared-cache"],
+)
+def test_busy_and_locked_are_told_by_their_codes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int) -> None:
+    """The extended codes too, whatever the message says."""
+    monkeypatch.setattr(network, "ListingStore", _refused_with(code))
+
+    cache = _listings(tmp_path / "cache")
+
+    assert cache._store is None  # noqa: SLF001
+    assert cache._retry_open_at is not None  # noqa: SLF001
+    assert network._cache_dir_fallbacks == {}  # noqa: SLF001
+
+
+@pytest.mark.parametrize(
+    "code",
+    [sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONLY, sqlite3.SQLITE_PROTOCOL, None],
+    ids=["ioerr", "cantopen", "readonly", "protocol", "no-code"],
+)
+def test_every_other_failure_to_open_the_store_still_falls_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int | None
+) -> None:
+    """With room on the volume, the stand-in directory, as before, also where the message says `locked`."""
+    root = tmp_path / "cache"
+    real = network.ListingStore
+    refused = _refused_with(code, "database is locked")
+
+    def refused_in_the_cache_directory(path: Path, **kwargs: float) -> object:
+        return refused() if path.is_relative_to(root) else real(path, **kwargs)
+
+    monkeypatch.setattr(network, "ListingStore", refused_in_the_cache_directory)
+
+    cache = _listings(root)
+
+    assert network._cache_dir_fallbacks.keys() == {root}  # noqa: SLF001
+    assert cache.cache_location is not None
+    assert not cache.cache_location.is_relative_to(root)

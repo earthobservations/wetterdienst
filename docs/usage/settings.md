@@ -206,6 +206,11 @@ file. The directory listings are the same (one line an hour in the log, and the 
 minute), and `GET /ready` says `cache-full` and stays ready, see [Health and
 readiness](restapi.md#health-and-readiness).
 
+The database of directory listings is SQLite, which needs file locks. Where another process holds it locked for more
+than a minute, the listings are asked of the source and the database is tried again every minute; the files stay cached
+where they are. On a file system where locking never works (some network shares) that is for good: the cache then keeps
+files but no listings. This is logged once.
+
 If you're experiencing SSL certificate verification issues, especially in corporate environments or
 when system certificates are outdated, you can enable the certifi certificate bundle:
 
