@@ -60,7 +60,7 @@ told a narrower request, one with a `filter` alone that or a stream.
 - `rows` holds for `json`, `geojson`, a chart, `interpolate`, `summarize`, the listing of `stations`, and what a
   `filter` or `first` of `values` holds.
 - `stream_rows` holds for `ndjson` and `csv` of `stations` and `values`, for what `statistics` reads, and for what a
-  `filter` or `first` reads where it is larger than `rows`.
+  `filter` or `first` reads where it is larger than `rows`. A `values` stream with a `sort` and neither is held to `rows`.
 - `image_points` counts the points of a chart, an image or the page, once the data is read. It is fixed.
 - The default of 100 stations is the number `request.stations.ids` of the `metadata` block lists.
 

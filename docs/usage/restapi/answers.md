@@ -306,7 +306,7 @@ already).
 ## GeoJSON
 
 `format=geojson` is one RFC 7946 `FeatureCollection` on `stations`, `values`, `interpolate`, `summarize`, `alerts` and
-`storm_cells`, so QGIS, geopandas and Leaflet open the body as it is.
+`storm-cells`, so QGIS, geopandas and Leaflet open the body as it is.
 
 ```json
 {"type": "FeatureCollection", "metadata": {...}, "features": [...]}

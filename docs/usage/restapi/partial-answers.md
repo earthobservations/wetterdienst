@@ -71,7 +71,8 @@ An answer can be partial and still be no failure. `metadata.warnings` says what 
 
 ## Files that were let go
 
-`file-skipped` says values may be missing because the provider let a file go. There is one for a request.
+`file-skipped` says values may be missing because the provider let a file go. A request can hold more than one, as a
+skipped directory is told on its own.
 
 <details>
 <summary>Which failures count, and whether a retry helps</summary>
