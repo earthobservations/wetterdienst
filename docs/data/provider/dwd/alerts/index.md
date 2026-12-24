@@ -22,8 +22,9 @@ warnings (for the place, if one was asked for, see [A place](#a-place)). The dat
 
 ## A place
 
-A snapshot is every warning of Germany: 100 to 370 KB, more than 25,000 tokens, which is more than an assistant can
-read (Claude Code saves such a result to a file). Three arguments keep the warnings for one place, on every surface
+A snapshot is every warning of Germany, so its size follows the weather: the JSON answers of the 48 hours up to
+2026-12-24 were 270 KB to 1.8 MB, by the time, the product and the language. That is more than 25,000 tokens, and more
+than an assistant can read (Claude Code saves such a result to a file). Three arguments keep the warnings for one place, on every surface
 (`DwdWeatherAlertRequest`, `wetterdienst alerts`, REST `/api/alerts` and the MCP tool `alerts`); without them the answer
 is the whole snapshot, as it was.
 

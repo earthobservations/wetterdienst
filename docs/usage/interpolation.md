@@ -17,8 +17,8 @@ derive a time series for an arbitrary location from the surrounding station netw
   the most complete real-measurement series near a location, rather than a computed blend.
 
 Both features work with the observation request of any provider, not only DWD's (see
-[Supported parameters](#supported-parameters)), and require the `interpolation`
-extra (`scipy`, `shapely`, `utm`):
+[Supported parameters](#supported-parameters)). Only interpolation needs the `interpolation`
+extra (`scipy`, `shapely`, `utm`); a summary works with the plain install:
 
 ```bash
 pip install "wetterdienst[interpolation]"

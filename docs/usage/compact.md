@@ -880,8 +880,8 @@ first (an instant in UTC: a date where the time is midnight, else the time to th
 `missing_count`, ...). Where the answer holds one history its rows do not repeat who it is (`histories` says); where it
 holds several each row begins with its `station_id`, `resolution` and `dataset`.
 
-- **An empty cell is a null, and an empty `valid_to` is a record that still holds**: the present name, the present
-  position, the instrument that is still in use. A text that is empty is `""` (the `special` and `literature` of a
+- **An empty cell is a null, and an empty `valid_to` is a record that still holds**: the present name, operator or
+  position. Only those can be empty: an instrument or a parameter still in use ends at the date of DWD's file. A text that is empty is `""` (the `special` and `literature` of a
   parameter record are `""`, not null).
 - **A column that is not there is null in every row**; a table with no row says that the section is there and has no
   records (`[]` in the JSON).
