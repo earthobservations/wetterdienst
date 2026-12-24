@@ -678,7 +678,8 @@ watch(query, () => {
 // The highlight follows the first option, the best match, until the reader moves it (an arrow key, a page key, the pointer over an option): results that arrive after the
 // first (the places after a pause, the stations of a list that was being read, the documentation's index when the search is first opened) may rank above it, and the
 // best match is what Enter takes while the reader waits. Once the reader has chosen, the highlight stays on that option, by its id, whatever arrives in front of it.
-// A new text starts at the first result again and is not moved (the watch of the query above); the offer of the search of every network for four letters never holds it.
+// A new text starts at the first result again and is not moved (the watch of the query above); the offer of the search of every network for four letters holds it only until something
+// new comes above, unless the reader has chosen it.
 let highlightedFor = ''
 watch(flat, (list, old) => {
   const sameText = highlightedFor === text.value
@@ -694,10 +695,20 @@ watch(flat, (list, old) => {
     return
   }
   const previous = old[Math.min(activeIndex.value, old.length - 1)]
-  // not the offer of the search of every network for four letters, which was the only result when it was shown and is below every group that answers once there is one:
-  // Enter is never taken for it (the highlight then is the first result)
-  if (!previous || (previous.id === 'station-ids-search' && typedId.value?.kind === 'icao'))
+  if (!previous)
     return
+  // the offer of the search of every network for four letters is below every group that answers, and Enter is never taken for it unasked: where a result that was not
+  // there before comes above an offer the reader has not chosen (pressed Enter on), the highlight goes to the best match (GH-4836). Chosen, it stays where it is.
+  if (previous.id === 'station-ids-search' && typedId.value?.kind === 'icao' && idSearch.value?.id !== typedId.value.id) {
+    const before = new Set(old.filter(item => !item.stale).map(item => item.id))
+    const offer = list.findIndex(item => item.id === previous.id)
+    // gone, as it is once something else answers the four letters, it has nothing to hold either
+    if (offer === -1 || list.slice(0, offer).some(item => !item.stale && !before.has(item.id))) {
+      activeIndex.value = 0
+      moved = false
+      return
+    }
+  }
   const at = list.findIndex(item => item.id === previous.id)
   if (at !== -1)
     activeIndex.value = at

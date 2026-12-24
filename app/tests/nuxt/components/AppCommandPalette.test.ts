@@ -1,7 +1,8 @@
 import type { DOMWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { setResponseStatus } from 'h3'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtData, clearNuxtState } from '#app'
 import AppCommandPalette from '~/components/AppCommandPalette.vue'
 import { DEFAULT_PLACE } from '~/composables/usePlace'
@@ -873,6 +874,68 @@ describe('the command palette finding a station by its WMO, WIGOS or ICAO id', (
     wrapper.findAll('[role="group"]').map(group => wrapper.find(`[id="${group.attributes('aria-labelledby')}"]`).text())
   const searchOption = (wrapper: Awaited<ReturnType<typeof mountPalette>>) =>
     wrapper.findAll('[role="option"]').find(option => option.text().includes('Search all networks for'))
+
+  describe('the highlight on the offer of the search of every network (GH-4836)', () => {
+    const selected = (wrapper: Awaited<ReturnType<typeof mountPalette>>) => wrapper.find('[role="option"][aria-selected="true"]').text()
+
+    /** Types `eddh`, whose places are held back, and moves the highlight down to the offer, which is below the page of the documentation */
+    async function onTheOffer() {
+      chooseLists({ forecast: false })
+      searchMode = 'none'
+      placesMode = 'held'
+      let release!: () => void
+      placesGate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      PLACES.eddh = [osmPlace('N9', 'Eddhausen', 'village', 'Deutschland', 50, 9), osmPlace('N10', 'Eddheim', 'village', 'Deutschland', 51, 9)]
+      onTestFinished(() => {
+        delete PLACES.eddh
+      })
+      const wrapper = await mountPalette()
+      const input = wrapper.find('input[role="combobox"]')
+      await input.setValue('eddh')
+      await vi.waitFor(() => expect(searchOption(wrapper)).toBeDefined(), { timeout: 5000 })
+      await vi.waitFor(() => expect(placeQueries.at(-1)).toMatchObject({ q: 'eddh' }))
+      for (let step = 0; step < 10 && !selected(wrapper).includes('Search all networks'); step++)
+        await input.trigger('keydown', { key: 'ArrowDown' })
+      expect(selected(wrapper)).toContain('Search all networks for EDDH')
+      return { wrapper, input, release }
+    }
+
+    it('stays on it after Enter, where places arrive above it, so that a second Enter searches again', async () => {
+      idAnswer = 'fail'
+      const { wrapper, input, release } = await onTheOffer()
+      await input.trigger('keydown', { key: 'Enter' })
+      await vi.waitFor(() => expect(idQueries).toHaveLength(1))
+      releaseIds!()
+      await vi.waitFor(() => expect(searchOption(wrapper)!.text()).toContain('failed'))
+      release()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Eddhausen'))
+      expect(selected(wrapper)).toContain('Search all networks for EDDH')
+      await input.trigger('keydown', { key: 'Enter' })
+      await vi.waitFor(() => expect(idQueries).toHaveLength(2))
+      releaseIds!()
+    })
+
+    it('goes to the first result where results that were not there arrive above an offer the reader has not chosen', async () => {
+      const { wrapper, release } = await onTheOffer()
+      release()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Eddhausen'))
+      // the best of them: the first option of the list
+      expect(selected(wrapper)).toBe(wrapper.findAll('[role="option"]')[0]!.text())
+      expect(selected(wrapper)).toContain('Eddh')
+    })
+
+    it('stays on it where the list is computed again with nothing new', async () => {
+      const { wrapper, release } = await onTheOffer()
+      // the places answer with none: the list is computed again, and the page of the documentation above the offer is nothing new
+      delete PLACES.eddh
+      release()
+      await new Promise(resolve => setTimeout(resolve, 200))
+      await flushPromises()
+      expect(selected(wrapper)).toContain('Search all networks for EDDH')
+    })
+  })
 
   it('offers the search of all networks for a WMO number, a WIGOS identifier and an ICAO code, and asks nothing before it is chosen', async () => {
     // no station answers the code (the stand-in's answer, Berlin, is for every text): the offer follows once the stations have answered, which it did before only by showing early (GH-4821)
