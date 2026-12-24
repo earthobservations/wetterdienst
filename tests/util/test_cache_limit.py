@@ -98,6 +98,7 @@ def _forget_state() -> None:
     network._listing_stores_locked.clear()  # noqa: SLF001
     network._listing_locked_told.clear()  # noqa: SLF001
     network._listing_stores_tried_early.clear()  # noqa: SLF001
+    network._listing_roots_opened.clear()  # noqa: SLF001
     network._cache_dir_fallbacks.clear()  # noqa: SLF001
     network._cache_dirs_full_until.clear()  # noqa: SLF001
     limits.forget()
@@ -1781,6 +1782,10 @@ def _listings(root: Path) -> FileDirCache:
     return FileDirCache(3600.0, use_listings_cache=True, listings_cache_location=root)
 
 
+def _the_minute_is_over(location: Path) -> None:
+    network._listing_stores_locked[location] = time.monotonic()  # noqa: SLF001
+
+
 def _refused_with(code: int | None, message: str = "refused") -> Callable:
     """Stand in for `ListingStore`: raise the error SQLite raises with `code` (`None`: an error with no code)."""
 
@@ -1820,7 +1825,7 @@ def test_a_locked_listings_store_leaves_the_file_cache_where_it_is(
             assert opened == [{}]
             # a minute later it is asked again, with a short wait, and again the minute after
             for _ in range(2):
-                network._listing_stores_locked[database.parent] = 0.0  # noqa: SLF001
+                _the_minute_is_over(database.parent)
                 first._retry_open_at = 0.0  # noqa: SLF001
                 assert first.get("http://example.invalid/a/") is None
             assert opened[1:] == [{"open_timeout": network._LOCKED_RETRY_TIMEOUT}] * 2  # noqa: SLF001
@@ -1834,7 +1839,7 @@ def test_a_locked_listings_store_leaves_the_file_cache_where_it_is(
     assert "locked or busy" in warnings[0]
 
     # the lock is gone: the store is back, and waits the busy timeout again for what it does
-    network._listing_stores_locked[database.parent] = 0.0  # noqa: SLF001
+    _the_minute_is_over(database.parent)
     again = _listings(root)
     assert again.get("http://example.invalid/a/") == _ENTRY
     assert network._listing_stores_locked == {}  # noqa: SLF001
@@ -1916,6 +1921,7 @@ def test_a_lock_met_by_an_open_store_is_waited_for_briefly_when_it_is_opened_aga
         # within the minute no other `FileDirCache` opens it either
         assert _listings(root).get("http://example.invalid/a/") is None
         assert opened == []
+        _the_minute_is_over(root / "3600.0")
         cache._retry_open_at = 0.0  # noqa: SLF001
         assert cache.get("http://example.invalid/a/") is None
         assert opened == [{"open_timeout": network._LOCKED_RETRY_TIMEOUT}]  # noqa: SLF001
@@ -1969,3 +1975,64 @@ def test_the_listings_forgotten_while_the_store_is_locked_try_it_once_and_warn_o
     network._listing_stores_tried_early.clear()  # noqa: SLF001
     network._drop_cached_listing(SimpleNamespace(dircache=cache), "http://example.invalid/a/")  # ty: ignore[invalid-argument-type]  # noqa: SLF001
     assert cache.get("http://example.invalid/a/") is None
+
+
+def test_a_lock_met_while_a_listing_is_forgotten_is_told_and_not_waited_for_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A store that is open meets a writer's lock at the delete first: reads go on in WAL."""
+    monkeypatch.setattr(listing_cache, "_BUSY_TIMEOUT", 0.2)
+    root = tmp_path / "cache"
+    cache = _listings(root)
+    cache["http://example.invalid/a/"] = _ENTRY
+    holder = sqlite3.connect(root / "3600.0" / listing_cache.STORE_FILENAME, isolation_level=None)
+    holder.execute("BEGIN IMMEDIATE")
+    opened = _noting_opens(monkeypatch)
+    try:
+        with caplog.at_level(logging.DEBUG, logger="wetterdienst.util.network"):
+            for _ in range(4):
+                network._drop_cached_listing(SimpleNamespace(dircache=cache), "http://example.invalid/a/")  # ty: ignore[invalid-argument-type]  # noqa: SLF001
+    finally:
+        holder.execute("ROLLBACK")
+        holder.close()
+
+    # the delete that met it, and one early try to open the store again
+    assert opened == [{"open_timeout": network._LOCKED_RETRY_TIMEOUT}]  # noqa: SLF001
+    warnings = [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING]
+    assert len(warnings) == 1, warnings
+    assert "locked or busy" in warnings[0]
+
+
+def test_every_cache_of_a_locked_store_waits_out_the_minute_another_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One try a minute for the process, not one for each thread's `FileDirCache`."""
+    monkeypatch.setattr(network, "ListingStore", _refused_with(sqlite3.SQLITE_BUSY))
+    caches = [_listings(tmp_path / "cache") for _ in range(3)]
+    asked: list[int] = []
+
+    def noting(*_args: object, **_kwargs: object) -> None:
+        asked.append(1)
+        _refused_with(sqlite3.SQLITE_BUSY)()
+
+    monkeypatch.setattr(network, "ListingStore", noting)
+    _the_minute_is_over(tmp_path / "cache" / "3600.0")
+    for cache in caches:
+        cache._retry_open_at = 0.0  # noqa: SLF001
+        assert cache.get("http://example.invalid/a/") is None
+
+    assert len(asked) == 1
+
+
+def test_an_old_lock_does_not_shorten_the_wait_of_another_expiry_where_a_store_has_opened(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file system that has locked once can lock: the other expiry waits the busy timeout as ever."""
+    root = tmp_path / "cache"
+    _listings(root)
+    network._note_listings_locked(root / "300.0")  # noqa: SLF001
+    opened = _noting_opens(monkeypatch)
+
+    FileDirCache(43200.0, use_listings_cache=True, listings_cache_location=root)
+
+    assert opened == [{}]

@@ -1176,13 +1176,15 @@ class FileDirCache(MutableMapping):
     def _open_store_in(self, root: Path) -> None:
         """Open the database in the directory of this expiry below `root`.
 
-        One that was found locked (GH-4986) is waited for `_LOCKED_RETRY_TIMEOUT` only, and so is one of another
-        expiry below the same `root`, whose file system may be the one that cannot lock: a lock that stays holds a
-        request for the busy timeout once in the process, and not each minute or for each expiry.
+        One that was found locked (GH-4986) is waited for `_LOCKED_RETRY_TIMEOUT` only. So is one of another expiry
+        below a `root` where no store has opened yet, whose file system may be one that cannot lock: a lock that stays
+        holds a request for the busy timeout once in the process, and not each minute or for each expiry.
         """
         location = root / self._subdir
         _remove_legacy_listings_cache_dirs(location.parent, keep=location.name)
-        locked_here = any(other.parent == root for other in list(_listing_stores_locked))
+        locked_here = location in _listing_stores_locked or (
+            root not in _listing_roots_opened and any(other.parent == root for other in list(_listing_stores_locked))
+        )
         # a store that stays locked is opened again every minute, which is not news each time
         log.log(logging.DEBUG if locked_here else logging.INFO, f"Creating dircache folder at {location}")
         make_private_dir(location)
@@ -1194,6 +1196,8 @@ class FileDirCache(MutableMapping):
                 _note_listings_locked(location)
             raise
         _listing_stores_locked.pop(location, None)
+        _listing_stores_tried_early.pop(location, None)
+        _listing_roots_opened.add(root)
         self.cache_location = location
 
     def _open_the_store(self, *, retry: bool = False) -> None:
@@ -1245,9 +1249,18 @@ class FileDirCache(MutableMapping):
                 self._retry_open_at = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
                 _note_listing_not_stored(root, again)
 
-    def _the_store(self) -> ListingStore | None:
-        """Give the database, opened again where it was dropped for want of room and the time to ask again is over."""
+    def _the_store(self, *, early: bool = False) -> ListingStore | None:
+        """Give the database, opened again where it was dropped and the time to ask again is over.
+
+        One that another `FileDirCache` found locked since (GH-4986) is left alone for as long as that one says, but
+        for an `early` try.
+        """
         if self._store is None and self._retry_open_at is not None and time.monotonic() >= self._retry_open_at:
+            if not early and self._cache_root is not None:
+                locked_until = _listing_stores_locked.get(_effective_cache_dir(self._cache_root) / self._subdir, 0.0)
+                if time.monotonic() < locked_until:
+                    self._retry_open_at = locked_until
+                    return None
             try:
                 self._open_the_store(retry=True)
             except _CACHE_DIR_ERRORS as error:
@@ -1305,7 +1318,7 @@ class FileDirCache(MutableMapping):
             now = time.monotonic()
             if now >= _listing_stores_tried_early.get(location, 0.0):
                 self._retry_open_at = 0.0
-                store = self._the_store()
+                store = self._the_store(early=True)
                 if store is None and location in _listing_stores_locked:
                     _listing_stores_tried_early[location] = now + _CACHE_UNWRITABLE_SECONDS
                 return store
@@ -1373,7 +1386,16 @@ class FileDirCache(MutableMapping):
             if _effective_cache_dir(cast("Path", self._cache_root)) / self._subdir in _listing_stores_locked:
                 error.sqlite_errorcode = sqlite3.SQLITE_BUSY
             raise error
-        if store is None or not store.delete(key):
+        if store is None:
+            raise KeyError(key)
+        try:
+            deleted = store.delete(key)
+        except sqlite3.OperationalError as error:
+            if is_busy(error):
+                # as a write that met the lock: said once, and the store is left alone for a minute (GH-4986)
+                self._drop_the_store(store, error)
+            raise
+        if not deleted:
             raise KeyError(key)
 
     def __iter__(self) -> Iterator[str]:
@@ -2395,6 +2417,8 @@ _listing_not_stored_told: dict[str, float] = {}
 _listing_stores_locked: dict[Path, float] = {}
 #: Those of them that were tried before their minute was over, to forget a listing, with when the next such try is due
 _listing_stores_tried_early: dict[Path, float] = {}
+#: The cache roots below which a store has opened in this process, whose file system is one that can lock
+_listing_roots_opened: set[Path] = set()
 #: How long a retry of one of them waits for the lock (seconds)
 _LOCKED_RETRY_TIMEOUT = 1.0
 #: The cache directories whose listings store has been said to be locked
