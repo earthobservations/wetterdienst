@@ -194,3 +194,34 @@ def test_the_source_of_a_setting_is_no_part_of_the_settings_value(tmp_path: Path
     assert settings == Settings()
     assert Settings(cache_dir=tmp_path, cache_max_bytes=0) != Settings()
     assert Settings() != object()
+
+
+@pytest.mark.parametrize("deep", [False, True])
+def test_what_model_copy_updates_is_given_as_an_argument_is(image_environment: Path, *, deep: bool) -> None:
+    """A copy's `update` was taken for the environment's once any field of the copy was assigned (GH-4994)."""
+    original = Settings()
+    copied = original.model_copy(update={"cache_max_bytes": 0, "max_download_bytes": 1000}, deep=deep)
+    # the copy registers nothing by itself
+    assert _held_to(image_environment) == (5 * GIB, 100 * 1024**2)
+
+    copied.fetch_ahead = 1
+    assert _held_to(image_environment) == (0, 1000)
+    Settings()
+    assert _held_to(image_environment) == (0, 1000)
+
+    # and the settings copied from are still the environment's
+    limits.forget()
+    original.fetch_ahead = 1
+    Settings(cache_dir=image_environment)
+    assert _held_to(image_environment) == (5 * GIB, 100 * 1024**2)
+
+
+def test_a_model_copy_without_an_update_keeps_what_was_given(image_environment: Path) -> None:
+    """An argument of the original stays one in the copy, and the environment's stays the environment's."""
+    copied = Settings(cache_max_bytes=0).model_copy()
+    limits.forget()
+
+    copied.fetch_ahead = 1
+    Settings()
+
+    assert _held_to(image_environment) == (0, 100 * 1024**2)

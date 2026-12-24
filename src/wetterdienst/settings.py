@@ -823,6 +823,16 @@ class Settings(BaseSettings):
             self._arguments = before
             raise
 
+    def model_copy(self, *, update: Mapping[str, Any] | None = None, deep: bool = False) -> Self:
+        """Copy the settings as pydantic does, counting what `update` sets as given, as an argument is (GH-4994).
+
+        The copy registers nothing until a setting of it is assigned, and `update` is not validated.
+        """
+        copied = super().model_copy(update=update, deep=deep)
+        if update:
+            copied._arguments = copied._arguments | (update.keys() & type(self).model_fields.keys())
+        return copied
+
     def model_post_init(self, _context: object, /) -> None:
         """Log what the settings were built with, once, as they are built.
 

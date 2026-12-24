@@ -44,6 +44,9 @@ Types of changes:
 - Docs: the plausibility and run-your-own pages said that `dwd/observation` parses a station's whole
   files. Since 0.208.0 it keeps of them the calendar years that a window needs; the files are still
   downloaded whole and counted whole against the server's row budget (GH-5021)
+- `Settings.model_copy(update=...)` counts the settings in `update` as arguments: a later
+  assignment to the copy no longer registers a `cache_max_bytes` or `max_download_bytes` given
+  there as the environment's, which the next plain `Settings()` then replaced (GH-4994)
 
 ## [0.208.0] - 2026-12-23
 
