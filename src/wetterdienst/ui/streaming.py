@@ -338,7 +338,7 @@ def cut_stalled(scope: Scope, cancellation: Cancellation | None, seconds: float 
         return
     # over plain HTTP the server notes the connection as lost before the task of the request is done
     # (`ui.middleware`) and says nothing. Behind its own TLS, or with a request pipelined on the connection, it
-    # may still log that the response was not completed
+    # may still log that the response was not completed or, for a response not yet started, a failed attempt at a 500
     abort()
 
 
