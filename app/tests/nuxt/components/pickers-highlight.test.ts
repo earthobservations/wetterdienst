@@ -439,6 +439,23 @@ describe('the station picker that also finds places', () => {
     return { wrapper }
   }
 
+  it('heads the stations as forecast stations, or as the caller says (GH-4850)', async () => {
+    await openPicker()
+    type('bad t')
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort bad t'))
+    expect(document.body.textContent).toContain('Forecast stations')
+  })
+
+  it('heads the stations with the caller\'s words (GH-4850)', async () => {
+    const wrapper = await mountSuspended(StationPicker as any, { props: { tool: 'compare', stations: STATIONS, selected: [], places: true, stationsLabel: 'DWD stations' }, attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await openMenu(wrapper)
+    type('bad t')
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort bad t'))
+    expect(document.body.textContent).toContain('DWD stations')
+    expect(document.body.textContent).not.toContain('Forecast stations')
+  })
+
   it('highlights the first place once it is there, for a text that had no places before it as for one that was typed over (GH-4821)', async () => {
     await openPicker()
     // no places before: typed on the empty search

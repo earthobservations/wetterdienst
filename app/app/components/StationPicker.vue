@@ -74,6 +74,8 @@ const props = defineProps<{
   locate?: Record<string, string | undefined> | 'list'
   /** The search also finds places by name (GH-3791), which are handed over by `update:place` */
   places?: boolean
+  /** The heading of the stations beside the places: "Forecast stations" where the caller says nothing else (GH-4850) */
+  stationsLabel?: string
   /** The network whose stations these are: a saved station of it is picked as it is (GH-4618) */
   network?: { provider: string, network: string }
 }>()
@@ -249,7 +251,7 @@ const headed = computed(() => placeItems.value.length > 0 && shownStations.value
 const items = computed(() => headed.value
   ? [
       [{ type: 'label' as const, label: t('shell.placesGroup') }, ...placeItems.value],
-      ...(shownStations.value.length ? [[{ type: 'label' as const, label: t('stationSelection.stationsGroup') }, ...shownStations.value]] : []),
+      ...(shownStations.value.length ? [[{ type: 'label' as const, label: props.stationsLabel ?? t('stationSelection.stationsGroup') }, ...shownStations.value]] : []),
     ]
   : [...placeItems.value, ...shownStations.value])
 

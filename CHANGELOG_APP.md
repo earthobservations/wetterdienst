@@ -51,6 +51,8 @@ Types of changes:
 - `[Stripes, Compare]` "Use my location" and a saved place no longer pick a station that stopped
   reporting, and "Use my location" no station farther than 50 km: it says so and names the
   nearest (GH-4848)
+- `[Compare]` The station search heads the stations "DWD stations", not "Forecast stations"
+  (GH-4850)
 
 ## [0.68.0] - 2026-12-24
 
