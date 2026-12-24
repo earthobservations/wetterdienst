@@ -19,9 +19,11 @@ describe('the words of inline code (GH-5029)', () => {
     expect(codePieces('parameter_table.py')).toEqual([{ text: 'parameter_table.py' }])
   })
 
-  it('splits a long word after `_` and `.` too, where it may break on a narrow line (GH-5054)', () => {
-    const code = 'metadata.parameter_table'
-    expect(codePieces(code).map(piece => [piece.text, piece.length])).toEqual([['metadata.', undefined], ['parameter_', code.length], ['table', code.length]])
+  it('splits a long part after `_` and `.` too, where it may break only on a line too narrow for the part (GH-5054)', () => {
+    expect(codePieces('metadata.parameter_table').map(piece => [piece.text, piece.length])).toEqual([['metadata.', undefined], ['parameter_', 24], ['table', 24]])
+    expect(codePieces('daily/temperature_air_mean_2m').map(piece => [piece.text, piece.length])).toEqual([['daily/', undefined], ['temperature_', 29], ['air_', 23], ['mean_', 23], ['2m', 23]])
+    // a part that is as short as a short word stays whole
+    expect(codePieces('daily/climate_summary').map(piece => piece.text)).toEqual(['daily/', 'climate_summary'])
   })
 
   it('joins the parts of a longer word after each sign, outside tables', () => {
@@ -42,7 +44,7 @@ describe('the words of inline code (GH-5029)', () => {
 
   it('says the length of a joined word on the pieces whose joiners a narrow line replaces (GH-5054)', () => {
     const code = 'daily/climate_summary/temperature_air_mean_2m'
-    expect(codePieces(code).map(piece => piece.length)).toEqual([undefined, ...Array.from({ length: 6 }).fill(code.length)])
+    expect(codePieces(code).map(piece => piece.length)).toEqual([undefined, code.length, code.length, 23, 23, 23])
     expect(codePieces('--plausibility-relations').map(piece => piece.length)).toEqual([undefined, undefined, undefined, 24])
   })
 })

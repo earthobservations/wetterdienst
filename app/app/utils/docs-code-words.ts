@@ -19,7 +19,10 @@ export interface CodePiece {
   text: string
   nowrap?: true
   join?: 'always' | 'outside-tables'
-  /** The characters of the word, where it breaks at its signs on a line too narrow for them (`codeWordCss`) */
+  /**
+   * The characters that are held together here: the word's, or, after a `_` or `.`, the part's that has it. On a line too
+   * narrow for them the word may break here (`codeWordCss`)
+   */
   length?: number
 }
 
@@ -33,9 +36,13 @@ export function codePieces(code: string): CodePiece[] {
       pieces.push({ text })
   }
   for (const word of code.split(/(\s+)/)) {
-    // letters, digits, `_` and `.` give a browser no place to break. A long word is split after those two as well, for the
-    // lines too narrow for it (`codeWordCss`)
-    const [first = '', ...rest] = word.split(word.length > LONGEST_SHORT_WORD ? /(?<=[^\p{L}\p{N}\s])/u : /(?<=[^\p{L}\p{N}_.\s])/u)
+    // letters, digits, `_` and `.` give a browser no place to break. A part of them that is too long for a short word is
+    // split after `_` and `.` as well, for the lines too narrow for the part (`codeWordCss`)
+    const parts = word.split(/(?<=[^\p{L}\p{N}_.\s])/u).flatMap((part) => {
+      const [head = '', ...tails] = part.length > LONGEST_SHORT_WORD ? part.split(/(?<=[_.])/u) : [part]
+      return [{ text: head, holds: word.length }, ...tails.map(text => ({ text, holds: part.length }))]
+    })
+    const [first, ...rest] = parts
     if (!rest.length || word.length > LONGEST_WORD) {
       plain(word)
     }
@@ -43,12 +50,12 @@ export function codePieces(code: string): CodePiece[] {
       pieces.push({ text: word, nowrap: true })
     }
     else {
-      plain(first)
-      let before = first
-      for (const text of rest) {
+      plain(first!.text)
+      let before = first!.text
+      for (const { text, holds } of rest) {
         // the signs a word starts with (`--`) stay with it in a table cell as well
         const join = /[\p{L}\p{N}]/u.test(before) ? 'outside-tables' : 'always'
-        pieces.push({ text, join, ...(join === 'outside-tables' ? { length: word.length } : {}) })
+        pieces.push({ text, join, ...(join === 'outside-tables' ? { length: holds } : {}) })
         before += text
       }
     }
