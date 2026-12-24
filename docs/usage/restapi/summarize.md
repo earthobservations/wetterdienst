@@ -23,7 +23,7 @@ What was the mean air temperature on 2 January 2022 at 50.0 N, 8.9 E, where no s
 curl -G "https://wetterdienst.eobs.org/api/v1/summarize" \
   -d "provider=dwd" \
   -d "network=observation" \
-  -d "parameters=daily/climate_summary/temperature_air_mean_2m" \
+  -d "parameters=daily/kl/temperature_air_mean_2m" \
   -d "latitude=50.0" \
   -d "longitude=8.9" \
   -d "timestamp=2022-01-02"
@@ -38,7 +38,7 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
     parameters=[
-        "daily/climate_summary/temperature_air_mean_2m",
+        "daily/kl/temperature_air_mean_2m",
     ],
     start="2022-01-02",
     end="2022-01-02",
@@ -53,7 +53,7 @@ print(values.df)
 wetterdienst summarize \
   --provider=dwd \
   --network=observation \
-  --parameters=daily/climate_summary/temperature_air_mean_2m \
+  --parameters=daily/kl/temperature_air_mean_2m \
   --latitude=50.0 \
   --longitude=8.9 \
   --timestamp=2022-01-02
@@ -70,7 +70,7 @@ otherwise:
 {
   "provider": "dwd",
   "network": "observation",
-  "parameters": "daily/climate_summary/temperature_air_mean_2m",
+  "parameters": "daily/kl/temperature_air_mean_2m",
   "latitude": 50.0,
   "longitude": 8.9,
   "timestamp": "2022-01-02"

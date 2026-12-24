@@ -22,7 +22,7 @@ How many days of frost a year did Potsdam (station `03987`) have from 1961 to 19
 curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "provider=dwd" \
   -d "network=observation" \
-  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
+  -d "parameters=daily/kl/temperature_air_min_2m" \
   -d "stations=03987" \
   -d "timestamp=1961/1990" \
   -d "filter=value<0" \
@@ -39,7 +39,7 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
     parameters=[
-        "daily/climate_summary/temperature_air_min_2m",
+        "daily/kl/temperature_air_min_2m",
     ],
     start="1961",
     end="1990",
@@ -61,7 +61,7 @@ See [Python](../python-api.md#statistics).
 wetterdienst statistics \
   --provider=dwd \
   --network=observation \
-  --parameters=daily/climate_summary/temperature_air_min_2m \
+  --parameters=daily/kl/temperature_air_min_2m \
   --stations=03987 \
   --timestamp=1961/1990 \
   --filter="value<0" \
@@ -79,7 +79,7 @@ The [MCP](../mcp.md) tool `statistics`, which answers [compact text](../compact.
 {
   "provider": "dwd",
   "network": "observation",
-  "parameters": "daily/climate_summary/temperature_air_min_2m",
+  "parameters": "daily/kl/temperature_air_min_2m",
   "stations": "03987",
   "timestamp": "1961/1990",
   "filter": "value<0",

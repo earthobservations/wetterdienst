@@ -21,7 +21,7 @@ Which was the hottest day in Hamburg (station `01975`) from 1950 to 2024?
 curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "provider=dwd" \
   -d "network=observation" \
-  -d "parameters=daily/climate_summary/temperature_air_max_2m" \
+  -d "parameters=daily/kl/temperature_air_max_2m" \
   -d "stations=01975" \
   -d "timestamp=1950/2024" \
   -d "sort=-value" \
@@ -37,7 +37,7 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
     parameters=[
-        "daily/climate_summary/temperature_air_max_2m",
+        "daily/kl/temperature_air_max_2m",
     ],
     start="1950",
     end="2024",
@@ -52,7 +52,7 @@ print(values.all(sort="-value", first=1).df)
 wetterdienst values \
   --provider=dwd \
   --network=observation \
-  --parameters=daily/climate_summary/temperature_air_max_2m \
+  --parameters=daily/kl/temperature_air_max_2m \
   --stations=01975 \
   --timestamp=1950/2024 \
   --sort=-value \
@@ -69,7 +69,7 @@ The [MCP](../mcp.md) tool `values`, which answers [compact text](../compact.md) 
 {
   "provider": "dwd",
   "network": "observation",
-  "parameters": "daily/climate_summary/temperature_air_max_2m",
+  "parameters": "daily/kl/temperature_air_max_2m",
   "stations": "01975",
   "timestamp": "1950/2024",
   "sort": "-value",
@@ -235,7 +235,7 @@ before the options choose the rows.
   columns of `sort` are equal; add `timestamp` to `sort` to have one.
 
 <details>
-<summary><code>max_rows</code>, the order of the answer, units, the wide shape and formats</summary>
+<summary>The row cap, the order of the answer, units, the wide shape and formats</summary>
 
 - **`max_rows`** is the last step, after `filter`, `sort` and `first`: the answer is cut to its first rows, in the order
   it has, over all stations and parameters together. No ties are kept, there is no offset and no page. It cuts what is
@@ -348,7 +348,7 @@ for the first row of each series where there is a `sort` alone; only where `sort
 name. The flags that count, with the provider's words, are on [A flagged extreme](../../data/quality-flags.md#a-flagged-extreme).
 
 <details>
-<summary>The <code>search</code> block, member by member</summary>
+<summary>The search report, member by member</summary>
 
 This is Hamburg-Kirchwerder (`stations=01979`, `timestamp=1951/2006`, `sort=value`, `first=1`, read on 2026-11-24): the
 lowest value is -26.0 on 1956-02-16, found among 16,285 daily values, and 4,169 days of the 20,454 the window covers are
@@ -386,7 +386,7 @@ missing, which the answer says:
 </details>
 
 <details>
-<summary>What <code>expected</code> says</summary>
+<summary>How many values a search expects</summary>
 
 What `expected` says, by case, with a window of the request:
 
