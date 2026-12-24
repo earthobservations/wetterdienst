@@ -45,6 +45,9 @@ Types of changes:
   settings of an interpolation or summary (nearby station distance, search radii, also per
   parameter, minimum gain, additional stations). Before, the link showed other numbers than the
   screen it was copied from. A setting at the server's default is not in the link (GH-4842)
+- The place search lists large places first: German cities of the typed name (`Freiburg`, `Halle`)
+  or, where no place has the name, a German city found under another one (`Köln` for `Cologne`),
+  above the villages and places abroad that it listed before them (GH-4867)
 
 ## [0.68.0] - 2026-12-24
 

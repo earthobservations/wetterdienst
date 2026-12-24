@@ -343,6 +343,9 @@ const placeGroup = computed<PaletteGroup[]>(() => point.value
     }]
   : [])
 
+/** The kinds of place that the server moves to the front of the list (`placesOfPhoton`), and which the palette does not sort below another */
+const LEAD_KINDS: ReadonlySet<string> = new Set(['city', 'town', 'country'])
+
 /**
  * The places OpenStreetMap has for the text (GH-3791), each leading to the map at its point, which picks the nearest station there; in the place mode
  * (the questions of "Ask the weather") each is the town the questions are about, which the page makes the place of them
@@ -350,9 +353,10 @@ const placeGroup = computed<PaletteGroup[]>(() => point.value
 const osmPlacesGroup = computed<PaletteGroup[]>(() => {
   if (placesOff.value || !places.value.length || !isPlaceQuery(text.value))
     return []
-  // the search lists them by how well they answer, so that the place that earned the group its rank is the first, which Enter takes (a stable sort: Photon's order is the tie's);
-  // the place mode of the questions keeps Photon's order
-  const listed = placeMode.value ? places.value : places.value.map((place, index) => ({ place, index, rank: rankOfPlace(place, text.value) })).sort((a, b) => b.rank - a.rank || a.index - b.index).map(entry => entry.place)
+  // the search lists them by how well they answer, so that the place that earned the group its rank is the first, which Enter takes (a stable sort: the server's order is the
+  // tie's). Cities, towns and countries keep the server's order, which has the large places of the text first (GH-4867): `Köln` is not below a village called `Cologne`.
+  // The place mode of the questions keeps the server's order.
+  const listed = placeMode.value ? places.value : places.value.map((place, index) => ({ place, index, rank: LEAD_KINDS.has(place.kind) ? 1 : rankOfPlace(place, text.value) })).sort((a, b) => b.rank - a.rank || a.index - b.index).map(entry => entry.place)
   return [{
     id: 'places-osm',
     rank: rankOfPlaces(places.value, text.value),

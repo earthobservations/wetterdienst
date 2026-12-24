@@ -1,0 +1,56 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { MAX_PLACES, placesOfPhoton } from '../../shared/utils/places'
+import { PLACES_PHOTON_LIMIT } from '../../server/utils/placesSearch'
+
+// The order of the places (GH-4867), held to what Photon answered (limit=30, saved 2026-12-24 and trimmed to the hits that are places; the streets and shops
+// that the app leaves out anyway are not in the file), by the text and the language it was asked in
+const ANSWERS = JSON.parse(readFileSync(new URL('../fixtures/photon-ranking.json', import.meta.url), 'utf8')) as Record<string, unknown>
+
+/** The first three places of an answer as `name, kind, country` */
+function top(key: string): string[] {
+  const [query] = key.split('|') as [string]
+  return placesOfPhoton(ANSWERS[key], MAX_PLACES, query)!
+    .slice(0, 3)
+    .map(place => `${place.name}, ${place.kind}, ${place.region?.split(', ').at(-1)}`)
+}
+
+describe('the order of the places', () => {
+  it.each([
+    // the large German city first, where the search ranked a small place or none of it
+    ['Freiburg|de', ['Freiburg im Breisgau, city, Deutschland', 'Freiburg, town, Schweiz', 'Freiburg, region, Schweiz']],
+    ['Freiburg|en', ['Freiburg im Breisgau, city, Germany', 'Fribourg, region, Switzerland', 'Fribourg, town, Switzerland']],
+    ['Halle|de', ['Halle (Saale), city, Deutschland', 'Halle, town, Belgien', 'Halle, village, Deutschland']],
+    ['Halle|en', ['Halle (Saale), city, Germany', 'Halle, town, Belgium', 'Halle, village, Germany']],
+    ['Frankfurt|de', ['Frankfurt am Main, city, Deutschland', 'Frankfurt (Oder), city, Deutschland', 'Frankfurt, village, Deutschland']],
+    ['Neustadt|de', ['Neustadt, town, Deutschland', 'Neustadt, village, Deutschland', 'Neustadt, district, Tschechien']],
+    ['Cologne|de', ['Köln, city, Deutschland', 'Cologne, village, Italien', 'Cologne, village, Frankreich']],
+    // the search's own order stays where the text is already answered: places abroad, a village of its own name, other languages
+    ['Halle Belgien|de', ['Halle, town, Belgien', 'Halle-Vilvoorde, county, Belgien', 'Halle, village, Belgien']],
+    ['Paris|en', ['Paris, city, France', 'Paris, town, United States', 'Paris, city, United States']],
+    ['London|en', ['London, city, United Kingdom', 'London, city, Canada', 'London, city, United States']],
+    ['Vienna|en', ['Vienna, city, Austria', 'Vienna, town, United States', 'Vienna, village, United States']],
+    ['Wien|de', ['Wien, city, Österreich', 'Wien, water, Österreich', 'Wien, hamlet, Vereinigte Staaten von Amerika']],
+    ['Zurich|en', ['Zurich, city, Switzerland', 'Zurich, region, Switzerland', 'Zurich, village, United States']],
+    ['Zürich|de', ['Zürich, city, Schweiz', 'Zürich, region, Schweiz', 'Zürichberg, mountain, Schweiz']],
+    ['Bern|de', ['Bern, city, Schweiz', 'Bern, region, Schweiz', 'Bern, village, Vereinigte Staaten von Amerika']],
+    ['Bergen|en', ['Bergen, town, Norway', 'Bergen, village, Netherlands', 'Bergen, county, United States']],
+    ['Fribourg|en', ['Fribourg, town, Switzerland', 'Fribourg, region, Switzerland', 'Fribourg, village, France']],
+    ['Fribourg|fr', ['Fribourg, town, Suisse', 'Fribourg, region, Suisse', 'Fribourg, village, France']],
+    ['Schliersee|de', ['Schliersee, village, Deutschland', 'Schlierseespitz, mountain, Deutschland', 'Schlieren, town, Schweiz']],
+    ['Freiberg|de', ['Freiberg, town, Deutschland', 'Freiberg, hamlet, Italien', 'Freiberg, village, Polen']],
+    ['Kiel|de', ['Kiel, city, Deutschland', 'Kiel, town, Vereinigte Staaten von Amerika', 'Kiel, district, Belgien']],
+    ['Cologne|fr', ['Cologne, city, Allemagne', 'Cologne, village, Italie', 'Cologne, village, France']],
+    ['Francfort|fr', ['Francfort-sur-le-Main, city, Allemagne', 'Francfort, hamlet, France', 'Francfort-sur-l\'Oder, city, Allemagne']],
+    ['Munich|fr', ['Munich, city, Allemagne', 'Munich, village, États-Unis d\'Amérique', 'Aéroport Franz-Josef-Strauss de Munich, airport, Allemagne']],
+    // Photon does not know the Polish name of München in its English answers: nothing to move up
+    ['Monachium|en', ['Monachil, city, Spain', 'Monachil, village, Spain', 'Monachi, hamlet, Greece']],
+  ])('%s', (key, expected) => {
+    expect(top(key)).toEqual(expected)
+  })
+
+  it('asks Photon for enough hits to reach a city that is far down its answer', () => {
+    // Köln is the twenty-fourth of Photon's hits for "Cologne" in German
+    expect(PLACES_PHOTON_LIMIT).toBeGreaterThanOrEqual(30)
+  })
+})
