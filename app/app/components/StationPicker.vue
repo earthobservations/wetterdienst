@@ -315,6 +315,7 @@ const selectedItems = computed({
     if (place) {
       const match = !placesCurrent.value ? undefined : placesFound.value.find(found => `${PLACE_PREFIX}${found.id}` === place.value)
       if (match) {
+        dropWaiting()
         emit('update:place', match)
         searchTerm.value = ''
       }
@@ -335,7 +336,8 @@ function pick(stations: S[]) {
   const ids = (list: S[]) => list.map(station => station.station_id).join('\n')
   if (ids(stations) === ids(props.selected))
     return
-  // what was told of a position that picked nothing is over with a pick
+  // what was told of a position that picked nothing is over with a pick, and what waits for the list is no longer wanted
+  dropWaiting()
   lookupProblem.value = ''
   emit('update:selected', stations)
 }
@@ -356,6 +358,21 @@ const savedStatus = ref('')
 const savedProblem = ref('')
 let savedLookup = 0
 
+// What was asked for while the list the picker holds (`locate` is `'list'`) is on its way: it is applied once the list is in, and never told as having no station near.
+// The position (GH-5078) and the saved place each have their own, and the latest of the two is the only one kept
+let waitingPosition: Point | null = null
+let waitingForList: { entry: SavedPlace, ticket: number } | null = null
+/** The reader has chosen something else: nothing that waits for the list is applied any more */
+function dropWaiting() {
+  if (!waitingPosition && !waitingForList)
+    return
+  waitingPosition = null
+  waitingForList = null
+  resolving.value = false
+  found.value = ''
+  savedStatus.value = ''
+}
+
 async function nearestTo(point: Point): Promise<S | null> {
   // the list in hand has the closed stations too: a closed one has no weather now, and is passed over, as for a saved place (GH-4848)
   if (props.locate === 'list')
@@ -372,6 +389,8 @@ async function nearestTo(point: Point): Promise<S | null> {
 watch(() => JSON.stringify(props.locate), () => {
   lookup++
   savedLookup++
+  waitingPosition = null
+  waitingForList = null
   resolving.value = false
   found.value = ''
   lookupProblem.value = ''
@@ -382,6 +401,13 @@ watch(() => JSON.stringify(props.locate), () => {
 // another network, or another list of stations: what was told of the position was about the one before (`locate` stays `'list'` where the source changes)
 watch([() => props.network?.provider, () => props.network?.network, () => props.stations], () => {
   lookupProblem.value = ''
+  // the station named as nearest, to the position or to a saved place, was the nearest of the list before (GH-5078). A list the page does not hold itself is
+  // not what a ranked request looks through, and what waits for the list is told when it is in
+  if (props.locate !== 'list' || waitingPosition || waitingForList)
+    return
+  found.value = ''
+  savedStatus.value = ''
+  savedProblem.value = ''
 })
 
 // "Forget my position" (GH-4014): a lookup still on its way is dropped, with what was told of it, so that its late answer
@@ -393,6 +419,7 @@ watch(position, (now) => {
   if (now)
     return
   lookup++
+  waitingPosition = null
   resolving.value = false
   found.value = ''
   lookupProblem.value = ''
@@ -414,6 +441,19 @@ async function onPosition(point: Point) {
   resolving.value = true
   found.value = ''
   lookupProblem.value = ''
+  waitingForList = null
+  waitingPosition = null
+  // the list is the picker's own and is on its way: what it will hold is not known yet (GH-5078)
+  if (props.locate === 'list' && props.loading) {
+    waitingPosition = point
+    found.value = t('stationSelection.loading')
+    return
+  }
+  if (props.locate === 'list' && props.error) {
+    resolving.value = false
+    lookupProblem.value = loadErrorText.value
+    return
+  }
   try {
     const station = await nearestTo(point)
     if (mine !== lookup)
@@ -455,14 +495,17 @@ async function stationById(id: string): Promise<S | null> {
   return answer.stations?.find(station => station.station_id === id) ?? null
 }
 
-/** The entry chosen while the list the picker holds (`locate` is `'list'`) is on its way: it is applied once the list is in, never told as having no station near */
-let waitingForList: { entry: SavedPlace, ticket: number } | null = null
 watch(() => props.loading, (now) => {
-  const waiting = waitingForList
-  if (now || !waiting || waiting.ticket !== savedLookup)
+  if (now)
     return
+  const waiting = waitingForList
   waitingForList = null
-  void onChoose(waiting.entry)
+  if (waiting && waiting.ticket === savedLookup)
+    void onChoose(waiting.entry)
+  const point = waitingPosition
+  waitingPosition = null
+  if (point)
+    void onPosition(point)
 })
 
 async function onChoose(entry: SavedPlace) {
@@ -474,6 +517,7 @@ async function onChoose(entry: SavedPlace) {
   savedStatus.value = ''
   savedProblem.value = ''
   waitingForList = null
+  waitingPosition = null
   // the list is the picker's own and is on its way (first load, or fetched again as the source or the kind changed): what it will hold is not known yet
   if (props.locate === 'list' && props.loading) {
     waitingForList = { entry, ticket: mine }
