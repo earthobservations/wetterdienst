@@ -42,30 +42,34 @@ function flat(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
+/** The blocks of a page in order, those of the parts it lays out (`::div`) among them: a heading in one starts a section like any other */
+function blocks(nodes: readonly Node[]): Node[] {
+  return nodes.flatMap(node => node.type === 'element' && node.tag === 'div' ? blocks(node.children ?? []) : [node])
+}
+
 /** The text before the first heading of a parsed page, and its `##` and `###` sections, as the page is rendered */
 export function sectionsIn(body: Node): { lead: string, sections: DocsSection[] } {
-  let lead = ''
-  const sections: DocsSection[] = []
-  let current: DocsSection | null = null
-  for (const node of body.children ?? []) {
+  // the words of a section, cut to `TEXT_LIMIT`, and those of its variants of an example, which are all searched: the same request in each
+  // way is short, and the later ways would be cut off
+  const lead = { words: '', variants: '' }
+  const found: (Omit<DocsSection, 'text'> & { words: string, variants: string })[] = []
+  for (const node of blocks(body.children ?? [])) {
     const depth = node.type === 'element' ? /^h([23])$/.exec(node.tag ?? '')?.[1] : undefined
     if (depth) {
-      current = { id: String(node.props?.id ?? ''), depth: Number(depth) as 2 | 3, heading: flat(textOf(node)), text: '' }
-      sections.push(current)
+      found.push({ id: String(node.props?.id ?? ''), depth: Number(depth) as 2 | 3, heading: flat(textOf(node)), words: '', variants: '' })
       continue
     }
     const text = flat(textOf(node))
     if (!text)
       continue
-    if (current) {
-      if (current.text.length < TEXT_LIMIT)
-        current.text = `${current.text} ${text}`.trim()
-    }
-    else if (lead.length < TEXT_LIMIT) {
-      lead = `${lead} ${text}`.trim()
-    }
+    const into = found.at(-1) ?? lead
+    if (node.tag === 'docs-tabs')
+      into.variants = `${into.variants} ${text}`.trim()
+    else if (into.words.length < TEXT_LIMIT)
+      into.words = `${into.words} ${text}`.trim()
   }
-  return { lead: lead.slice(0, TEXT_LIMIT), sections: sections.map(section => ({ ...section, text: section.text.slice(0, TEXT_LIMIT) })) }
+  const textFor = ({ words, variants }: { words: string, variants: string }) => `${words.slice(0, TEXT_LIMIT)} ${variants}`.trim()
+  return { lead: textFor(lead), sections: found.map(({ words, variants, ...section }) => ({ ...section, text: textFor({ words, variants }) })) }
 }
 
 export interface IndexedPage {

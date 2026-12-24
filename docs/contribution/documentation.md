@@ -32,8 +32,10 @@ README and PyPI to the pages by name.
 
 An endpoint has a page under `usage/restapi/` (`values.md` is the pattern, GH-5030), named in the hidden toctree at
 the end of `usage/restapi.md`. In this order: one sentence, the method and address, one real call with its answer (a
-fixed past window, run against the hosted server), the parameters in groups, the answer, the errors, more calls. Short
-sentences; what few readers need is folded away in `<details>`.
+fixed past window, run against the hosted server) between `<!-- example -->` and `<!-- /example -->`, which a wide
+screen shows beside the text, with the [same request in each way](#one-request-in-several-ways) in it; then the
+parameters in groups, the answer, the errors, more calls. Short sentences; what few readers need is folded away in
+`<details>`.
 
 The parameters stand between `<!-- parameters -->` and `<!-- /parameters -->`, one list entry each:
 
@@ -47,6 +49,52 @@ The parameters stand between `<!-- parameters -->` and `<!-- /parameters -->`, o
 (`tests/ui/openapi.snapshot.json`) and each example to the request model: add the page to its `PAGES`. A parameter
 that `values` has as well has the same words there, unless `OWN_WORDS` of the test says the endpoint treats it
 differently. A test cannot judge a sentence, so read each against the code.
+
+## One request in several ways
+
+Where a page shows the same request from Python, the command line, REST or an MCP call, put them between
+`<!-- tabs -->` and `<!-- /tabs -->`, each after its label on a line of its own. No HTML is needed, and GitHub, "Copy
+page" and `llms-full.txt` show them one after the other, with their labels:
+
+````markdown
+<!-- tabs -->
+
+**Python**
+
+```python
+...
+```
+
+**Command line**
+
+```bash
+wetterdienst values ...
+```
+
+<!-- /tabs -->
+````
+
+In the app they are tabs, and the reader's choice holds for every block of every page. The labels are `**Python**`,
+`**Command line**`, `**REST**` and `**MCP**`; the first is shown to a reader who has chosen none, so a guide starts
+with Python and an endpoint's page with REST. A variant holds sentences and code blocks (a `{code-cell}` too), at least
+one of them; a heading, a note or HTML fails the build of the pages, as does a block that is not closed.
+`tests/test_docs_tabs.py` holds the variants of a block to the same provider, network, parameters, stations and time
+window, so write each of them out. In the Python of a block `parameters` is a list of strings, also for one entry, on one
+line where it fits the narrow column and otherwise one entry a line, which the same test holds:
+
+```python
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+
+request = DwdObservationRequest(
+    parameters=[
+        "daily/climate_summary/precipitation_amount",
+    ],
+)
+```
+
+A few other parts of a page have a layout of their own in the app and are plain Markdown elsewhere: `<!-- example -->`
+(the call and answer of an endpoint), and on the home `<!-- intro -->`, `<!-- demo -->`, `<!-- cards -->` and
+`<!-- tasks -->`. None of them holds a note or a warning.
 
 ## Samples
 

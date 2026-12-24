@@ -124,6 +124,29 @@ def _is_value_column(column: str) -> bool:
     )
 
 
+def _span_periods(stations: pl.LazyFrame) -> pl.LazyFrame:
+    """Give each row of a station the dates that the lists of all the periods read give it together (GH-5033).
+
+    ``stations`` holds a row for each period that lists a station in a dataset, the newest period first. The row kept
+    is that one, whose name, position, elevation and region are the newest; its dates are of the whole record the
+    lookup reads, as the lists of a period state their own: the `recent` list of the 5 minute precipitation begins
+    station 00554 in 2015, the `historical` one in 1994, and a window in 2000 would leave the station out.
+
+    - `start_timestamp` is the earliest that any of the rows gives.
+    - `end_timestamp` is the latest that any of them gives, but null where the newest list gives none. A null is a
+      list that leaves the date out (the climate_urban ones do, for stations that report today: the `now` list of the
+      urban pressure, 2026-12-24), never a station marked as running, whose end is a date; and a list that states
+      nothing is not overruled by an older one, whose end is older than the files of the newest period.
+    """
+    keys = ["resolution", "dataset", "station_id"]
+    return stations.with_columns(
+        pl.col("start_timestamp").min().over(keys),
+        pl.when(pl.col("end_timestamp").first().over(keys).is_not_null()).then(
+            pl.col("end_timestamp").max().over(keys)
+        ),
+    )
+
+
 def _rows_before_footer(lines: list[str]) -> list[str]:
     """Give the rows of a history section: up to the `generiert:` footer if there is one, without empty lines.
 
@@ -1296,9 +1319,10 @@ class DwdObservationRequest(TimeseriesRequest):
             # themselves do not depend on that, so discovery reads every period the dataset has
             # and the values stay empty, rather than the request reporting no stations
             periods = self._periods_of(dataset) if self.periods else set(dataset.periods)
-            # newest period first, so the `keep="first"` below settles a station on the most current
-            # of its descriptions. Period is orderable; iterating the set directly left the winner
-            # to the set's own iteration order, which varies from one interpreter run to the next
+            # newest period first, so the `keep="first"` below settles a station on the most current of its
+            # descriptions (the dates are those of all of them, `_span_periods`). Period is orderable; iterating the set
+            # directly left the winner to the set's own iteration order, which varies from one interpreter run to the
+            # next
             skipped: dict[str, list[Period]] = {}
             undescribed: dict[str, list[Period]] = {}
             without_recent_list = functools.partial(self._note_missing_list, skipped, undescribed, gaps)
@@ -1349,6 +1373,7 @@ class DwdObservationRequest(TimeseriesRequest):
             stations_df = pl.concat(stations)
         except ValueError:
             return pl.LazyFrame()
+        stations_df = _span_periods(stations_df)
         # both steps keep the order the rows came in, which is the order the request names its datasets in: a station
         # of two datasets has two rows, and neither `unique` nor a sort on the id alone says which comes first, so the
         # rows came in a different order from one request to the next (GH-3551)
