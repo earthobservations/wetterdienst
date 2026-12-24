@@ -36,8 +36,11 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.settings import Settings
 from wetterdienst.ui.core import (
     HistoryRequest,
+    RestInterpolationRequest,
+    RestSummaryRequest,
     StationIdsRequest,
     StationsRequest,
+    StatisticsRequest,
     ValuesRequest,
     timestamp_parts,
 )
@@ -55,7 +58,16 @@ PAGES: dict[str, tuple[Path, type[BaseModel]]] = {
     "/api/v1/stations": (_DOCS / "stations.md", StationsRequest),
     "/api/v1/history": (_DOCS / "history.md", HistoryRequest),
     "/api/v1/station-ids": (_DOCS / "station-ids.md", StationIdsRequest),
+    "/api/v1/interpolate": (_DOCS / "interpolate.md", RestInterpolationRequest),
+    "/api/v1/summarize": (_DOCS / "summarize.md", RestSummaryRequest),
+    "/api/v1/statistics": (_DOCS / "statistics.md", StatisticsRequest),
 }
+
+#: the pages of a topic whose calls go to a route that has a page of its own
+TOPIC_PAGES: dict[str, str] = {"choose-the-rows.md": "/api/v1/values"}
+
+#: the routes that answer for one point between stations
+_ESTIMATES = ("/api/v1/interpolate", "/api/v1/summarize")
 
 #: the parameters of `values` that an endpoint treats differently, so that its page has words of its own for them
 OWN_WORDS: dict[str, set[str]] = {
@@ -69,6 +81,18 @@ OWN_WORDS: dict[str, set[str]] = {
     },
     "/api/v1/history": {"parameters", "format", "with_stations", "with_metadata", "pretty"},
     "/api/v1/station-ids": {"wmo_id", "wigos_id", "icao_id", "provider", "network", "format", "pretty"},
+    "/api/v1/interpolate": {"timestamp", "latitude", "format", "with_stations"},
+    "/api/v1/summarize": {"timestamp", "latitude", "format", "with_stations"},
+    "/api/v1/statistics": {
+        "timestamp",
+        "filter",
+        "sort",
+        "first",
+        "by",
+        "max_rows",
+        "format",
+        "pretty",
+    },
 }
 
 _LIST = re.compile(r"^<!-- parameters -->\n(.*?)^<!-- /parameters -->$", re.MULTILINE | re.DOTALL)
@@ -173,11 +197,25 @@ _BOX = {"left": "13", "bottom": "50", "right": "15", "top": "51"}
 _SELECTING = ("stations", "name", "wmo_id", "wigos_id", "icao_id", "region", "all")
 
 
+#: what `statistics` needs beside the parameter of an example
+_STATISTICS_BESIDE = {
+    "year_start": {"by": "year"},
+    "sort": {"by": "year"},
+    "first": {"sort": "count"},
+    "per": {"sort": "count", "first": "1"},
+}
+
+
 def _request_for(route: str, name: str, value: str) -> dict[str, str]:
     if route == "/api/v1/station-ids":
         ids = {} if name in ("wmo_id", "wigos_id", "icao_id") else {"wmo_id": "10381"}
         return ids | {name: value}
     base = {"provider": "dwd", "network": "observation", "parameters": "daily/kl"}
+    if route in _ESTIMATES:
+        point = {} if name == "station" else {"latitude": "50.0", "longitude": "8.9"}
+        return base | {"timestamp": "2022-01-02"} | point | {name: value}
+    if route == "/api/v1/statistics":
+        base |= {"aggregate": "count"} | _STATISTICS_BESIDE.get(name, {})
     if name in _SELECTING:
         selection = {}
     elif name in _POINT or name == "distance":
@@ -190,12 +228,12 @@ def _request_for(route: str, name: str, value: str) -> dict[str, str]:
         selection = {"name": "Dresden"}
     else:
         selection = dict(_STATIONS)
-    if name in ("first", "by"):
+    if name in ("first", "by") and route != "/api/v1/statistics":
         selection |= {"sort": "value", "first": "1"}
     return base | selection | {name: value}
 
 
-def _check_content(name: str, value: str) -> None:
+def _check_content(route: str, name: str, value: str) -> None:
     """Check what the request model takes as text and reads later: names of parameters, units, columns and times."""
     metadata = DwdObservationRequest.metadata
     daily = parse_parameters(["daily/climate_summary"], metadata)
@@ -214,7 +252,7 @@ def _check_content(name: str, value: str) -> None:
         UnitConverter().update_targets(json.loads(value))
     elif name == "limits":
         assert set(json.loads(value)) <= set(PARAMETERS)
-    elif name in ("filter", "sort", "by"):
+    elif name in ("filter", "sort", "by") and route != "/api/v1/statistics":
         options = {"sort": "value", "first": "1"} if name == "by" else {}
         names = ParameterNames.of(daily, humanize=True)
         assert parse_row_selection(**options | {name: value}, parameters=names)
@@ -248,7 +286,8 @@ def _stated_limits(text: str) -> dict[str, list[str]]:
     patterns = {
         "restapi_max_stations": r"up to ([\d,]+) stations",
         "restapi_max_rows": r"up to ([\d,]+) rows",
-        "restapi_max_stream_rows": r"([\d,]+) as a stream",
+        "restapi_max_stream_rows": r"([\d,]+) (?:as a stream|estimated readings)",
+        "restapi_max_groups": r"up to ([\d,]+) groups",
         "restapi_timeout": r"has ([\d,]+) seconds",
     }
     return {setting: re.findall(pattern, text) for setting, pattern in patterns.items()}
@@ -262,8 +301,17 @@ def test_the_limits_of_the_page_are_the_defaults(route: str) -> None:
     for setting, numbers in stated.items():
         for number in numbers:
             assert float(number.replace(",", "")) == getattr(settings, setting), f"{setting}: the page says {number}"
+    estimate = {"restapi_max_stations", "restapi_max_rows", "restapi_timeout"}
     expected = {
-        "/api/v1/values": set(stated),
+        "/api/v1/values": set(stated) - {"restapi_max_groups"},
+        "/api/v1/interpolate": estimate,
+        "/api/v1/summarize": estimate,
+        "/api/v1/statistics": {
+            "restapi_max_stations",
+            "restapi_max_stream_rows",
+            "restapi_max_groups",
+            "restapi_timeout",
+        },
         "/api/v1/stations": {"restapi_max_rows", "restapi_max_stream_rows", "restapi_timeout"},
         "/api/v1/history": {"restapi_max_stations", "restapi_timeout"},
         "/api/v1/station-ids": set(),
@@ -296,13 +344,24 @@ def test_each_example_of_a_parameter_is_accepted(route: str) -> None:
         given, _, value = example[1].partition("=")
         assert given == name, f"the example of {name} is one of {given}"
         model.model_validate(_request_for(route, name, value))
-        _check_content(name, value)
+        _check_content(route, name, value)
 
 
 @pytest.mark.parametrize("route", PAGES)
 def test_each_call_of_the_page_is_accepted(route: str) -> None:
     """Test that every `curl` call of the page asks for something the request model accepts."""
     page, model = PAGES[route]
+    _check_calls(page, route, model)
+
+
+@pytest.mark.parametrize("name", TOPIC_PAGES)
+def test_each_call_of_a_topic_page_is_accepted(name: str) -> None:
+    """Test that the calls of a page about a topic are accepted by the route they go to."""
+    route = TOPIC_PAGES[name]
+    _check_calls(_DOCS / name, route, PAGES[route][1])
+
+
+def _check_calls(page: Path, route: str, model: type[BaseModel]) -> None:
     text = page.read_text(encoding="utf8").replace("\\\n", " ")
     calls = [line for line in text.splitlines() if line.startswith("curl ")]
     assert calls, "the page has no call"

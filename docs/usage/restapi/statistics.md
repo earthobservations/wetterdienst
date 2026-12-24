@@ -1,0 +1,718 @@
+# Get statistics
+
+Count, average, add up or take the extremes of each station's values per year, month, day or hour: frost days a year,
+the coldest winter, the wettest months.
+
+`GET /api/v1/statistics`, and `/api/statistics` is [the same route](../restapi.md#versioning).
+
+It has no runs (the longest dry spell), moving windows (the wettest three days), percentiles or medians. For single
+readings and records, ask [Get values](values.md) and [choose the rows](choose-the-rows.md).
+
+<!-- example -->
+
+## Example
+
+How many days of frost a year did Potsdam (station `03987`) have from 1961 to 1990?
+
+<!-- tabs -->
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
+  -d "stations=03987" \
+  -d "timestamp=1961/1990" \
+  -d "filter=value<0" \
+  -d "aggregate=count" \
+  -d "by=year"
+```
+
+**Python**
+
+The library needs no server.
+
+```python
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+
+request = DwdObservationRequest(
+    parameters=[
+        "daily/climate_summary/temperature_air_min_2m",
+    ],
+    start="1961",
+    end="1990",
+)
+values = request.filter_by_station_id("03987").values()
+result = values.statistics(
+    "count",
+    by="year",
+    filter="value<0",
+)
+print(result.df)
+```
+
+See [Python](../python-api.md#statistics).
+
+**Command line**
+
+```bash
+wetterdienst statistics \
+  --provider=dwd \
+  --network=observation \
+  --parameters=daily/climate_summary/temperature_air_min_2m \
+  --stations=03987 \
+  --timestamp=1961/1990 \
+  --filter="value<0" \
+  --aggregate=count \
+  --by=year
+```
+
+See [command line](../cli.md).
+
+**MCP**
+
+The [MCP](../mcp.md) tool `statistics`, which answers [compact text](../compact.md#statistics) unless told otherwise:
+
+```json
+{
+  "provider": "dwd",
+  "network": "observation",
+  "parameters": "daily/climate_summary/temperature_air_min_2m",
+  "stations": "03987",
+  "timestamp": "1961/1990",
+  "filter": "value<0",
+  "aggregate": "count",
+  "by": "year"
+}
+```
+
+<!-- /tabs -->
+
+The answer to the REST call, shortened to the first of its 30 years. The mean over the complete years, under
+`over_groups`, is 89.4 frost days:
+
+```json
+{
+  "metadata": {"warnings": []},
+  "series": [
+    {
+      "station_id": "03987",
+      "name": "Potsdam",
+      "parameter": "temperature_air_min_2m",
+      "searched": 10957,
+      "expected": 10957,
+      "over_groups": {
+        "count": {"usable": 30, "min": 52.0, "max": 123.0, "mean": 89.4}
+      },
+      "groups": [
+        {
+          "year": 1961,
+          "count": 70,
+          "searched": 365,
+          "expected": 365,
+          "complete": true
+        }
+      ]
+    }
+  ]
+}
+```
+
+<!-- /example -->
+
+## Parameters
+
+A request needs `provider`, `network`, `parameters`, `aggregate` and one way to [choose the stations](#choose-the-stations).
+Separate the entries of a list with commas.
+
+### What to read
+
+<!-- parameters -->
+
+- **`provider`** · text · required
+
+  The weather service. Example: `provider=dwd`
+
+- **`network`** · text · required
+
+  The network of that service. Example: `network=observation`
+
+- **`parameters`** · list · required
+
+  What to read, as `resolution/dataset` or `resolution/dataset/parameter`.
+  Example: `parameters=daily/climate_summary/temperature_air_mean_2m`
+
+<!-- /parameters -->
+
+[Which providers and parameters are there](../../data/index.md).
+
+<details>
+<summary>Data releases</summary>
+
+<!-- parameters -->
+
+- **`periods`** · list · optional
+
+  The releases to read: `historical`, `recent`, `now`, `future`. Left out, they follow from `timestamp`, or are all
+  there are. A release the dataset does not have is skipped with a warning, and if it has none of them the request is
+  refused. Example: `periods=recent`
+
+<!-- /parameters -->
+
+</details>
+
+### Choose the stations
+
+Use exactly one of these ways: ids, a name, a point, a region, or all. A box and the WMO, WIGOS and ICAO lists of
+[Get values](values.md#choose-the-stations) are not taken. This is the next step after `stations`, as `values` is: each
+station is read as `values` reads it and reduced to its groups before the next, so what is held is the groups, never the
+readings of a hundred stations. The shape is always long and the units are those of `values`. A series (a station and
+a parameter) is never merged with another.
+
+<!-- parameters -->
+
+- **`stations`** · list · optional
+
+  Station ids. An id the requested datasets do not have is left out and named in a warning. Example: `stations=01048,04411`
+
+- **`name`** · text · optional
+
+  The station whose name matches best. With `timestamp`, only stations with a record in that window are matched.
+  Example: `name=Dresden`
+
+- **`latitude`** · number, -90 to 90 · optional
+
+  A point, with `longitude` and either `rank` or `distance`. Example: `latitude=50.73`
+
+- **`longitude`** · number, -180 to 180 · optional
+
+  The other half of the point. Example: `longitude=13.75`
+
+- **`rank`** · whole number, 1 to 1000000 · optional
+
+  The nearest so many stations that have values. With `name`, the best so many matches (1 if left out).
+  Example: `rank=3`
+
+- **`distance`** · number, 0 or more · optional
+
+  All stations within so many kilometres of the point. Example: `distance=25`
+
+- **`region`** · list · optional
+
+  A state or province, named as the provider lists it, in any case. A region the network does not have is refused.
+  Example: `region=Hamburg`
+
+- **`all`** · true or false · default `false`
+
+  Every station of the requested datasets. Mind the [station limit](#limits). Example: `all=true`
+
+<!-- /parameters -->
+
+### When
+
+<!-- parameters -->
+
+- **`timestamp`** · text · optional
+
+  A date or a range, in [ISO 8601](values.md#time-windows). A date covers everything it names. Left out, everything
+  the stations have. Some datasets cannot be read without one. Example: `timestamp=1961/1990`
+
+<!-- /parameters -->
+
+### What to compute
+
+<!-- parameters -->
+
+- **`aggregate`** · text · required
+
+  One to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, separated by commas. `count` is the
+  values that meet `filter`; see [which parameter takes which](#which-aggregate-for-which-parameter).
+  Example: `aggregate=mean,max`
+
+- **`by`** · text · optional
+
+  The groups besides the series: any of `year`, `month`, `day`, `hour` (UTC), each once. Left out, one group per
+  series. Example: `by=year,month`
+
+- **`filter`** · text · optional
+
+  [The grammar of `values`](choose-the-rows.md#the-grammar): `year`, `month`, `day`, `hour` say which values are looked
+  at, `value` which of them count. Example: `filter=month=12|1|2,value>=25`
+
+- **`year_start`** · whole number, 1 to 12 · optional
+
+  The month a `year` begins; left out, January. The year is named by the year it ends in: with `12` the winter
+  2023/24 is 2024. Needs `year` in `by`. Example: `year_start=12`
+
+<!-- /parameters -->
+
+### Which groups to keep
+
+<!-- parameters -->
+
+- **`having`** · text · optional
+
+  Keep the groups that meet conditions on the results: the aggregates asked for, `searched`, `expected` and
+  `complete` (1 or 0, or `true`, `yes`, `false`, `no`; `complete` alone is `complete=1`). Example: `having=count>=100`
+
+- **`sort`** · text · optional
+
+  The order of the groups: the aggregates asked for, the columns of `by`, `station_id`, `searched`, `expected`,
+  `complete`; `-` for descending. Example: `sort=-count`
+
+- **`first`** · whole number, 1 to 10000 · optional
+
+  The first so many groups of that order, exactly so many. Needs `sort`. Example: `first=5`
+
+- **`per`** · one of `station`, `none` · default `station`
+
+  What `first` counts over: each series, or with `none` the stations of one parameter together, each group with its
+  `rank`. Needs `first`. Example: `per=none`
+
+- **`max_rows`** · whole number, 1 to 10000 · optional
+
+  The most groups of the whole answer, the first of its order, after everything else. Example: `max_rows=20`
+
+- **`max_missing`** · whole number, 0 to 10000 · optional
+
+  How many values a group may lack and still be `complete`, with a `mean` and a `sum`. Left out, none; a group with
+  no value is never complete. Keep it 0 to rank. Example: `max_missing=40`
+
+<!-- /parameters -->
+
+The order is fixed, and nothing is chained: `filter` (the time conditions, then the value conditions), the groups of
+`by`, the aggregates, completeness (`max_missing`), `having`, `sort`, `first` (per series, or over the stations with
+`per=none`), `max_rows`. The statistics over the groups (`over_groups`) are made before `having`, `sort` and `first`,
+so `first=5` still gives the mean of all the years.
+
+<details>
+<summary>Ties and ranking over the stations</summary>
+
+**Ties.** `first=N` keeps exactly N groups, which a count needs (most years have 0 days of a frost below -15
+degrees, and tie): the ties are ordered by the columns of `by` and then by station, and the warning `ties-not-shown` says
+how many more tie with the last group shown. In `values` the ties of the last row are kept.
+
+**Ranking over the stations.** With `per=none` the groups of one parameter compete across the stations, and each
+group has its `rank` (1 is the best, in front of the columns of `by`; groups that tie have distinct ranks, in the order
+of `by` and then of the station, so the rank is a place in the list and not a competition rank). The series are listed in
+the order of their best group; a series that kept no group is not listed (`metadata.search.totals.series` counts all of them), and `max_rows` and
+the cut of a tool keep the groups of the first ranks.
+
+</details>
+
+### Shape of the answer
+
+<!-- parameters -->
+
+- **`format`** · one of `json`, `csv`, `ndjson`, `compact` · default `json`
+
+  Data only: there are no charts and no GeoJSON. `csv` and `ndjson` are one body here, not streamed.
+  Example: `format=csv`
+
+- **`pretty`** · true or false · default `false`
+
+  Indent the JSON. Example: `pretty=true`
+
+<!-- /parameters -->
+
+## The answer
+
+One object per series (a station and a parameter) in `series`, and `metadata`:
+
+| Part | What it holds |
+| --- | --- |
+| `series[]` | the station and parameter, its unit, and what was searched: `first_timestamp`, `last_timestamp`, `searched`, `expected`, `gaps` |
+| `series[].over_groups` | per aggregate, the number of groups and of complete ones with a value, and the `min`, `max` and `mean` over those |
+| `series[].groups` | one entry per group: the columns of `by`, each aggregate (with its date for `min`, `max`, `earliest`, `latest`), `searched`, `expected`, `complete` |
+| `metadata` | [source, licence, your request, warnings](../restapi.md#response-metadata), and `search` with the options as read, the window and the totals |
+
+<details>
+<summary>A longer example, and every member</summary>
+
+```json
+{"metadata": {"...": "the block of every answer, with search.options, search.window and search.totals",
+              "warnings": []},
+ "series": [{"station_id": "03987", "name": "Potsdam", "resolution": "daily", "dataset": "climate_summary",
+             "parameter": "temperature_air_min_2m", "unit": "degree_celsius", "unit_symbol": "°C",
+             "first_timestamp": "1961-01-01T00:00:00.000000+00:00",
+             "last_timestamp": "1990-12-31T00:00:00.000000+00:00", "searched": 10957, "expected": 10957,
+             "gaps": 0,
+             "over_groups": {"count": {"groups": 30, "usable": 30, "min": 52.0, "max": 123.0, "mean": 89.4}},
+             "groups": [{"year": 1961, "count": 70, "searched": 365, "expected": 365, "complete": true},
+                        {"year": 1962, "count": 100, "searched": 365, "expected": 365, "complete": true}]}]}
+```
+
+(`filter=value<0&aggregate=count&by=year&timestamp=1961/1990`: `over_groups.count.mean` is the 89.4 frost days a year of
+the normal period, equal to DWD's own `count_days_frost`.) The members of `series` are the report of the series as
+[`metadata.search.series`](choose-the-rows.md#what-was-searched) of `values` has it (`first_timestamp`, `last_timestamp`, `searched`,
+`expected`, `gaps`), then the statistics over its groups, then its groups, which are in `series[].groups`: the `rank`
+(`per=none`), the columns of `by`, each aggregate (with `min_at`, `max_at`, `earliest_at`, `latest_at` for the four that
+have a date), `searched`, `expected` and `complete`; with `year_start` a group's `year` is the year its season ends in. A
+`sum` of temperatures says `degree_celsius_day` or `degree_celsius_hour` in the series' `units` and `°Cd` or `°Ch` in its
+`unit_symbols`, by aggregate. `metadata.search` has the options as read (with their
+defaults), the `window` and the `totals`: `stations_read`, `stations_with_values`, `series`, `searched`, `expected`,
+`gaps`, and the groups: `groups`, `groups_not_listed`, `groups_incomplete`, `groups_matched` (after `having`) and
+`groups_returned`; `stations_read` counts the stations the walk read, those with no value included.
+
+</details>
+
+<details>
+<summary>CSV, NDJSON and compact text</summary>
+
+`format=csv` is one row per group with the identity of its series in front (`station_id`, `resolution`, `dataset`,
+`parameter`, the `rank`, the columns of `by`, the aggregates and their dates, `searched`, `expected`, `complete`), and
+the block in the headers; `format=ndjson` is the block, a line for each group, and an `end` line with the counts, the
+warnings and the series without their groups. Both are one body and are not streamed. `format=compact` is
+[a text](../compact.md#statistics) with the header of `values`, the options as read (`search`) and the totals
+(`search_totals`) in it, a table of the groups of each parameter with the station in a column and the unit of each
+aggregate in its column line (`groups <resolution>/<dataset>/<parameter>`), and the `series` and the `over_groups` as
+tables: about half the characters of the JSON, with every warning of it a line of the header; one body, and the MCP
+tool answers it where a call gives no `format`.
+
+</details>
+
+<details>
+<summary>Warnings</summary>
+
+| Warning | Meaning |
+| --- | --- |
+| `incomplete-groups` | how many groups have fewer values than expected, by station, whatever is asked, and how many of them are in the answer: `complete` is false, and the `mean` and `sum` that were asked for have no value (null in JSON, an empty cell in the compact text); the text names the `max_missing` that gives them one, the most an incomplete group with values lacks ("pass `max_missing=9` to have it over the values there are"); a group that lacks more than 10,000 values keeps none whatever `max_missing` is, which the text says, with a narrower `by` or a shorter window as the way out; where `aggregate` has no `mean` or `sum` it names neither them nor any of this; of `count`, `min`, `max`, `earliest` and `latest` (those of the values there are) it names only those asked for; a group with no value at all has none of the aggregates asked for whatever `max_missing` is, which the text says where one is counted (where every counted group has no value it says only that, in place of the `mean` and `sum` clause and of what is "of the values there are") |
+| `no-values-in-groups` | how many groups lie before the first or after the last value and are not listed |
+| `gaps-allowed` | how many groups of the answer lack values and are `complete` only because `max_missing` allows it, the most one lacks and what all lack; a group with no value at all is never one (it is incomplete, and `incomplete-groups` counts it); not told where there is none |
+| `completeness-unknown` | for how many series how many values a group should have is not known |
+| `ties-not-shown` | how many more groups tie with the last one `first` shows |
+| `rows-capped` | `max_rows` cut the answer: how many of how many groups are returned |
+| `extreme-flagged` | the `min` or `max` of a group of the answer is a reading whose `quality_flags` mark it incomplete, suspect or estimated: the station, the group, the date, the value and the flag of the first three, and how many more; told whether or not the group is `complete`, and not where the aggregates have no `min` or `max` |
+| `answer-truncated` | a tool's answer was cut to the budget (below) |
+
+</details>
+
+<details>
+<summary>The MCP tool</summary>
+
+**The MCP tool** is `statistics`. Its answer is cut to 40,000 characters as `values` is, by dropping groups from the
+end in the answer's order (by rank with `per=none`), and says so: "the first 279 of 1,607 groups are returned, in the
+answer's order; `metadata.search.totals` and `over_groups` cover all of them. Narrow with `having`, `first` or `filter`."
+(in the compact text the note says "the `search_totals` line" for `metadata.search.totals`, and is the warning
+`answer-truncated` of its header)
+A tool lists at most 20 series that have a group, and says so in its own note, which is no cut to the budget: the first 20
+in the order the stations were read, or with `per=none` those with the best groups over all parameters. The totals count
+all, with `groups_returned` the groups shown, and the warning `incomplete-groups` says how many of its groups are in the
+answer. REST, the command line and Python are never cut.
+
+</details>
+
+**What a group is.** A group is one series and one value of each column of `by`. `by=year` is a group a year;
+`by=year,month` a group a month; `by=month` puts every January together (the climate normal); `by=hour` the hours of the
+day over all days; without `by` the whole window of a series is one group. The groups are those of the window (without a
+`timestamp`, from the first value to the last): a period that has no step inside it, the months of a year that the window
+leaves out, is no group. A group that lies wholly before the first or after the last value of a
+series is no row, but is counted (`groups_not_listed`); a hole inside the record is a row.
+
+## How complete a group is
+
+Every group says how many values it has (`searched`) and how many it should have (`expected`). A group that lacks more
+than `max_missing` values, or has none, is incomplete: it has no `mean` and no `sum`, and `complete` is false. A year is
+taken whole, so the running year and a year that the window cuts are incomplete.
+
+<details>
+<summary>The twelve rules</summary>
+
+The aggregates follow these twelve rules, each held by a test that works the case out by hand (`tests/model/test_group_statistics_rules.py`):
+
+1. **Present and missing.** A value is present if it is not null in what `values` returns (after the plausibility checks
+   and the conversion of units). A null the source wrote and a reading a check made null are missing, as is a step with
+   no row.
+2. **Cells.** The cells of a group are the steps of its series' resolution (days for daily, hours for hourly, calendar
+   months and years for monthly and annual values) that lie in its period and pass the time conditions of `filter`.
+   `expected` is the number of cells, counted by the calendar (a leap day, the length of a month). Steps finer than an
+   hour count by the hour: a day of 10-minute values has 144 cells. The steps are those of the clock (a 10-minute
+   value is dated 00:10, 00:20), so a window from 00:05 begins at 00:10.
+3. **The period of a group.** With `year` in `by`, the calendar year (or the season of `year_start`), **whole**: not cut
+   by the window, nor by the start of the record, nor by today. A station that began in March has an incomplete first
+   year, a year that is not over is incomplete until it is, and so is the first or the last year or season a `timestamp`
+   cuts (`timestamp=1941/1969` with `year_start=12` makes the winter 1970 31 of 90 days: incomplete, and no coldest
+   winter). Without `year`, from the start of the window (without one, the
+   first value) to its end (without one, the last value), and not past the last complete step (yesterday, the previous
+   hour): the future is not missing. A period that has not begun is no group (December of the running year). This is
+   not the `expected` of `values`, which stops at yesterday for any window: that is why the running year is incomplete
+   here.
+4. **Searched.** `searched` is the number of present values among the cells (after the time conditions, before the value
+   conditions). More values than cells (a source finer than its resolution) makes `expected` null for that group.
+5. **Incomplete.** A group with no present value (`searched` 0) is always incomplete, whatever `max_missing` is: nothing
+   was looked at, so it is not "complete but for what `max_missing` allows". Any other group is incomplete if
+   `expected - searched` is more than `max_missing` (default 0). Where `expected` is null (a forecast, a resolution with
+   no fixed step, a series whose step is coarser than its resolution) completeness is not known: the group counts as
+   complete and `completeness-unknown` says so once per series. Such a group is made of values, so it is never one with
+   none.
+6. **What an incomplete group gets.** Its `mean` and `sum` are null. Its `count`, `min`, `max`, `earliest` and `latest`
+   are those of the values there are (a count is a lower bound, an extreme can have been missed; a group with no value
+   has none, rule 7), with `searched` and
+   `expected` beside them, `complete` false, and always the warning `incomplete-groups`, whatever is asked. An
+   incomplete group may compete in `sort` and `first` (`having=complete` keeps the complete ones, so it drops a group
+   with no value).
+7. **No value, and no match.** A group with no present value has `searched` 0 and every aggregate null, `count` too:
+   nothing was looked at, it is not 0 frost days. A group with values and none that meets the value conditions has a
+   `count` of 0 and a `sum` of 0 (a sum of nothing: the Hellmann number of a winter without frost is 0), and a null
+   `mean`, `min`, `max`, `earliest` and `latest`. So the tropical nights of 1961 to 1990 average 0.2333 a year over 30
+   years, not 1.1667 over the 6 years that had one.
+8. **Which groups are rows.** Every group of the window is a group. Those with no present value that lie wholly before
+   the series' first value or after its last are not rows (counted in `groups` and `groups_not_listed`, with the warning
+   `no-values-in-groups`); a group inside the record with no value is a row.
+9. **The statistics over the groups.** `over_groups.<aggregate>` has `groups` (all of the series, rows or not),
+   `usable` (the complete groups with a value) and the `min`, `max` and `mean` over the usable ones: the mean of the
+   yearly frost days is over complete years, and a running year's lower bound does not move it.
+10. **`max_missing`.** `max_missing=40` accepts a year with 328 of 365 days as complete: it then has its `mean` and
+    `sum`, with `searched` and `expected` shown beside it. It counts for every aggregate, since it decides `complete`.
+    **Keep it 0 to rank**; raise it only for a gap you accept. A group that `max_missing` lets in with values lacking,
+    or a year that is not over, is `complete: true` (the flag says that no more than `max_missing` values lack, not
+    that none does) and competes in `sort` and `first` with its `mean` of the values there are; the warning
+    `gaps-allowed` counts such groups of the answer and what they lack, and is not told where none is in it. A model
+    that sets `max_missing=400` out of habit ranks half-years with whole ones: read `searched` and `expected`. A group
+    with no value is not among them: it is incomplete whatever `max_missing` is (rule 5), so `max_missing=400` does not
+    make a year without a reading complete. For `count`,
+    `min`, `max`, `earliest` and `latest`, `max_missing` changes only `complete`: to rank only groups that have every value
+    use `having=complete` with `max_missing` 0.
+11. **`year_start` and `year`.** `year` means the year a season ends in, in `by`, `filter` and `sort`: with
+    `year_start=12` the winter 2023/24 is 2024 and `filter=year=2024` selects December 2023 to November 2024. A season
+    the record or the window covers only in part is incomplete by rule 3.
+12. **Sub-daily data and forecasts.** The calendar parts are UTC, as in `filter` of `values`: 24 cells a day for hourly
+    data, 144 for 10-minute data, and no daylight saving. A forecast has no `expected` (rule 5).
+
+</details>
+
+## Which aggregate for which parameter
+
+It follows the parameter's own metadata (`unit_type` and `aggregation` of the parameter table, those `glossary` and
+`coverage` show), and a request the parameter does not allow is a 400 that names the aggregates it does, before any
+station is read, whether or not a station has rows.
+
+| Aggregate | Allowed | Refused |
+| --- | --- | --- |
+| `count`, `earliest`, `latest` | every parameter | none |
+| `min`, `max` | every parameter with a magnitude (a zenith angle has one) | directions, weather codes and other codes |
+| `mean` | the same, and not estimates of an error | the same |
+| `sum` | amounts, durations, energies and counts; a temperature **daily or hourly**, as degree days (`°Cd`) or degree hours (`°Ch`: the Hellmann number, heating degree days) | pressure, humidity, wind speed, cloud cover, probabilities, dates; a total over a window of its own whose rows overlap (`precipitation_amount_last_3h` of hourly values, `_multiday`, `_since_last_routine_report`; `_last_1h` of hourly values is each hour once and is allowed); a temperature at any other resolution |
+
+<details>
+<summary>Columns finer than the data, means of means, dates of extremes and rounding</summary>
+
+A column finer than the resolution is refused too (`by=hour` of daily values, a `month` condition of annual ones), and
+`year_start` of annual values, which have no seasons. The mean over monthly or yearly values is unweighted: the mean of
+twelve monthly means is not the mean of the days. The `min_at`, `max_at` of an extreme is the timestamp of the row that
+holds it, the earliest on a tie; `earliest_at` and `latest_at` are the timestamps of the first and the last value that
+meets the conditions. A date is a full stamp like every timestamp of the answer
+(`2007-03-24T00:00:00.000000+00:00`); only the [compact text](../compact.md#statistics) writes it in the shortest ISO form
+of the series: `2007-03-24` for daily and coarser values, `2026-11-23T13:00Z` for finer ones. A `value` condition is in the unit of the values and, over parameters of
+two units, refused with the hint to name one parameter. The name of the request's one parameter is `value` too
+(`filter=temperature_air_min_2m<0` with that parameter alone); with several, a name is no column. `sum` and `mean` are
+rounded to 6 decimals where they are made, so that two sums that differ in the last bit of a float tie; `min`, `max`,
+`earliest` and `latest` are readings and are not rounded.
+
+</details>
+
+## Limits
+
+The hosted server reads up to 100 stations and 10,000,000 estimated readings, holds up to 50,000 groups, reports up to
+100 series and has 60 seconds for a request. [All limits](../restapi.md#limits).
+
+<details>
+<summary>What counts against them</summary>
+
+The stations and the readings read are held to the limits of `values` as a request with `first` is, but
+under `stream_rows` alone (`values` takes the larger of it and `rows`), whatever the format. A request of more than 100
+series (stations times parameters) is refused before a
+station is read (`series`): "This request has 240 series, more than the 100 an answer reports: name fewer stations or
+parameters, or ask in several requests." The groups held, as the stations are read, and the groups of an answer are held
+to `max_groups` of the [limits](../restapi.md#limits), 50,000 by default (`WD_RESTAPI_MAX_GROUPS`; a group is about 150 bytes of
+JSON): "683,736 groups so far, more than the 50,000 that may be held. Drop a column of `by`, or add `having` or
+`first`." A window of more than 1.5 million steps of a resolution (170 years of hours) is refused. The timeout ends the
+walk between two stations. A text that cannot be read is a 422 located at the option, a request that is well written
+and cannot be applied to a series (a sum of a pressure, `by=hour` of daily values) a 400.
+
+</details>
+
+## What can go wrong
+
+An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+
+| Status | `type` ends in | Usual cause |
+| --- | --- | --- |
+| 400 | `request-refused` | a weather parameter or dataset the network does not have, an aggregate or `by` that a series cannot take, a window that cannot be read |
+| 400 | `limit-exceeded` | too many stations, series, readings or groups |
+| 404 | `unknown-network` | no such provider and network |
+| 422 | `invalid-parameters` | a query parameter that is unknown or malformed, an option whose text is not read, or not exactly one way to choose stations |
+| 429 | `rate-limited` | the hosted server: too many requests from one client, retry after `Retry-After` |
+| 500 | `internal-error` | a defect of the server: report it with the `request_id` |
+| 501 | `credential-missing`, … | the server lacks a key or a package that the network needs |
+| 502, 503, 504 | `upstream-…` | the data provider failed or did not answer: retry |
+| 503 | `server-busy` | too many requests at once: retry after `Retry-After` |
+| 504 | `request-timeout` | the server ran out of time: ask for less, or retry |
+
+A request that runs out of time after some stations can be answered with [part of the answer](../restapi.md#an-answer-in-part).
+
+## More examples
+
+Ten questions on Potsdam (03987) and DWD's `daily/climate_summary`, each held to the truth worked out a second way
+(plain Python over the rows, or DWD's own annual datasets):
+
+```bash
+# 1. Frost days per year, and their mean over the years under over_groups: 132 years, equal to DWD's count_days_frost.
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
+  -d "stations=03987" \
+  -d "timestamp=1893/2024" \
+  -d "filter=value<0" \
+  -d "aggregate=count" \
+  -d "by=year"
+
+# 2. Tropical nights 1961 to 1990: 0.2333 a year (24 of the 30 years have none, which count).
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
+  -d "stations=03987" \
+  -d "timestamp=1961/1990" \
+  -d "filter=value>=20" \
+  -d "aggregate=count" \
+  -d "by=year"
+
+# 3. The coldest winters (December to February, a year ends in November): 1940, 1963, 1947.
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_mean_2m" \
+  -d "stations=03987" \
+  -d "timestamp=1893/2024" \
+  -d "filter=month=12|1|2" \
+  -d "year_start=12" \
+  -d "aggregate=mean" \
+  -d "by=year" \
+  -d "sort=mean" \
+  -d "first=3"
+
+# 4. The five warmest years: 2024, 2019, 2018, 2023 and 2020 (a year that is not over, such as 2026 now, has no mean).
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_mean_2m" \
+  -d "stations=03987" \
+  -d "timestamp=1893/2024" \
+  -d "aggregate=mean" \
+  -d "by=year" \
+  -d "sort=-mean" \
+  -d "first=5"
+```
+
+<details>
+<summary>Eight more</summary>
+
+```bash
+# 5. The Hellmann number of the coldest winters, in degree days.
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_mean_2m" \
+  -d "stations=03987" \
+  -d "timestamp=1893/2024" \
+  -d "filter=value<0,month=11|12|1|2|3" \
+  -d "year_start=11" \
+  -d "aggregate=sum" \
+  -d "by=year" \
+  -d "sort=sum" \
+  -d "first=3"
+
+# 6. The statistics of 24 December.
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_max_2m" \
+  -d "stations=03987" \
+  -d "timestamp=1893/2024" \
+  -d "filter=month=12,day=24" \
+  -d "aggregate=count,min,max,mean"
+
+# 7. The wettest months ever: July 1907, July 2011, August 2002.
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/precipitation_amount" \
+  -d "stations=03987" \
+  -d "timestamp=1893/2024" \
+  -d "aggregate=sum" \
+  -d "by=year,month" \
+  -d "sort=-sum" \
+  -d "first=3"
+
+# 8. Summer days per year: 132 years, equal to DWD's count_days_summer.
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_max_2m" \
+  -d "stations=03987" \
+  -d "timestamp=1893/2024" \
+  -d "filter=value>=25" \
+  -d "aggregate=count" \
+  -d "by=year"
+
+# 9. The first frost of each autumn season (July to June).
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
+  -d "stations=03987" \
+  -d "timestamp=1893/2024" \
+  -d "filter=value<0" \
+  -d "year_start=7" \
+  -d "aggregate=earliest" \
+  -d "by=year"
+
+# 10. How complete is a station: Hamburg-Kirchwerder lacks 4,169 days, in 13 years (1976 to 1988), whose mean is null.
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
+  -d "stations=01979" \
+  -d "timestamp=1951/2006" \
+  -d "aggregate=count,mean" \
+  -d "by=year" \
+  -d "having=searched<360"
+
+# The same station with a gap of 40 days allowed: 1976 (31 days short) has a mean now, 1988 (121 short) has none, and
+# the warning `gaps-allowed` says which group `max_missing` let in. Keep it 0 to rank.
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
+  -d "stations=01979" \
+  -d "timestamp=1951/2006" \
+  -d "aggregate=count,mean" \
+  -d "by=year" \
+  -d "having=searched<360" \
+  -d "max_missing=40"
+
+# The three warmest years of all the stations of a list together (per=none), each with its rank, as CSV.
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_mean_2m" \
+  -d "stations=03987,01975" \
+  -d "timestamp=1893/2024" \
+  -d "aggregate=mean" \
+  -d "by=year" \
+  -d "sort=-mean" \
+  -d "first=3" \
+  -d "per=none" \
+  -d "format=csv"
+```
+
+</details>
+
+## Not yet
+
+`longest_run`, `window`, percentiles, `by=decade`, `by=season` and `timezone` are not
+options yet and their names are reserved: no column, option or parameter is given another meaning.

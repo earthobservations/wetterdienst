@@ -456,9 +456,9 @@ what the answer is missing:
   `storm_cells` is more than 20 minutes older than the time asked for: DWD's run has stopped, and an empty answer is no
   all-clear), `radar-stale` (the newest run of the RV composite listed by `radar/frames` is more than 20 minutes
   old: DWD's feed has stopped, see [Radar](../data/provider/dwd/radar/index.md#radar-frames-on-the-rest-api)) and
-  `rows-capped` (`max_rows` cut the answer of [`values`](#choose-the-rows): its message says how many of how many
+  `rows-capped` (`max_rows` cut the answer of [`values`](restapi/choose-the-rows.md): its message says how many of how many
   matched rows are returned), `extreme-flagged` (a row `sort` and `first` of `values` put first, or the `min` or `max` of a
-  group of [`statistics`](#statistics), is a reading whose `quality_flags` mark it incomplete, suspect or estimated: the
+  group of [`statistics`](restapi/statistics.md), is a reading whose `quality_flags` mark it incomplete, suspect or estimated: the
   message names the station, the date, the value and the flag, see [A flagged
   extreme](../data/quality-flags.md#a-flagged-extreme)) and
   `answer-truncated` (the answer
@@ -1204,570 +1204,67 @@ values for, is a 400 and no empty table; a table that does not download or read 
 
 `GET /api/v1/values` returns the measured or forecast values of one or more stations. Its parameters, time windows,
 quality checks, answer and errors are on their own page: [Get values](restapi/values.md). How to have the server pick
-the rows is [below](#choose-the-rows).
+the rows is under [Choose the rows](restapi/choose-the-rows.md).
+
+### Interpolate and summarize
+
+[Interpolate to a point](restapi/interpolate.md) estimates the values of a place from the stations around it, and
+[Summarize around a point](restapi/summarize.md) reads them from the nearest station that has them. Both are estimates:
+for a station's own readings use [Get values](restapi/values.md).
 
 ## Choose the rows
 
-A long series does not fit an answer: a station's daily minimum is megabytes, a tool's answer is 40,000 characters,
-and "the lowest temperature in Hamburg" is one number in them. `filter`, `sort`, `first`, `by` and `max_rows` of
-`values` have the server choose the rows instead: it reads the whole series, as the same request without them does, and
-sends the rows the options name, with a report of what it looked at. They are the same on the REST API, the MCP
-`values` tool, the command line (`--filter`, `--sort`, `--first`, `--by`, `--max-rows`) and in Python
-([`values().all(filter=...)`](python-api.md#choose-the-rows)).
-
-| Option | Meaning | Example |
-| --- | --- | --- |
-| `filter` | the rows that meet every condition (joined by `,`): `column`, an operator and a number; a column is `value`, a calendar part or [a parameter's name](#parameters-as-columns) | `value<=-20,month=12\|1\|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2` |
-| `sort` | the order of the answer: columns joined by `,`, `-` before one for descending | `-value`, `month,day`, `temperature_air_min_2m` |
-| `first` | the first N rows of each group in the `sort` order; the rows that tie with the last one are kept | `1` |
-| `by` | the groups `first` counts in, default the station; `none` is all stations together | `station_id,year` |
-| `max_rows` | the most rows of the whole answer, the first of its order: the last step, after the others | `20` |
-
-```bash
-# The lowest temperature of a station in the window, and the days it was measured on.
-http localhost:7890/api/values provider==dwd network==observation parameters==daily/climate_summary/temperature_air_min_2m stations==01975 timestamp==1900/2024 sort==value first==1
-
-# The ten hottest days.
-http localhost:7890/api/values provider==dwd network==observation parameters==daily/climate_summary/temperature_air_max_2m stations==01975 timestamp==1900/2024 sort==-value first==10
-
-# The coldest day of every year.
-http localhost:7890/api/values provider==dwd network==observation parameters==daily/climate_summary/temperature_air_min_2m stations==01975 timestamp==1900/2024 sort==value first==1 by==station_id,year
-
-# The days at or below -20 degrees, latest first.
-http localhost:7890/api/values provider==dwd network==observation parameters==daily/climate_summary/temperature_air_min_2m stations==01975 timestamp==1900/2024 filter=='value<=-20' sort==-timestamp
-
-# The warmest 24 December of all the stations of a list.
-http localhost:7890/api/values provider==dwd network==observation parameters==daily/climate_summary/temperature_air_max_2m stations==03987,01975 timestamp==1900/2024 filter==month=12,day=24 sort==-value first==1 by==none
-
-# The driest day: every day without rain ties at 0.0, so keep the first rows of the tie only.
-http localhost:7890/api/values provider==dwd network==observation parameters==daily/climate_summary/precipitation_amount stations==03987 timestamp==1900/2024 sort==value first==1 max_rows==20
-
-# The earliest autumn frost by the calendar, whatever the year.
-http localhost:7890/api/values provider==dwd network==observation parameters==daily/climate_summary/temperature_air_min_2m stations==03987 timestamp==1900/2024 filter=='value<0,month>=7' sort==month,day first==1 by==none
-```
+`filter`, `sort`, `first`, `by` and `max_rows` of `values` have the server choose the rows of a long series: a record,
+the ten hottest days, every day of hard frost. [Choose the rows](restapi/choose-the-rows.md) has its own page.
 
 ### The grammar
 
-The text of each option is read by a small parser of its own and by nothing else: no regular expression, no `eval`, no
-SQL, no function, no nesting, no `or`, and a parameter's name only as a column, looked up among the parameters of the
-request and nowhere else. What is not in the table below is not read, and a text
-that is not in it is refused. The reading is linear in the length of the text, and every text is bounded.
-
-```text
-filter = condition { "," condition }
-condition = column operator number | column ("=" | "!=") number { "|" number }
-column = a column of the option | the name of a requested parameter (letters, digits, underscore)
-operator = "=" | "!=" | "<" | "<=" | ">" | ">="
-sort = [ "-" ] column { "," [ "-" ] column }
-by = "none" | column { "," column }
-first = a whole number from 1 to 10000
-max_rows = a whole number from 1 to 10000
-```
-
-| Rule | What it says |
-| --- | --- |
-| Columns | `filter`: `value`, `year`, `month`, `day`, `hour`, or the [name of a requested parameter](#parameters-as-columns). `sort`: those, `timestamp` and `station_id`. `by`: `station_id`, `year`, `month`, `day`, `hour`, or `none` (not `timestamp`: a group of one instant is a row; no name). A word that is none of them is refused with the allowed ones listed, so that columns can be added later. |
-| Numbers | `-20`, `0.5`, `1e3`, `2e-3`; no plus sign (a `+` in a URL is a space), no `nan`, `inf`, unit or thousands separator. A calendar column takes a whole number in its range: `month` 1 to 12, `day` 1 to 31, `hour` 0 to 23, `year` 1 to 9999; one outside is refused (`month=0`), not an empty answer. |
-| Lists | `month=12\|1\|2` is true for any of them; `month!=12\|1` for none of them. Only with `=` and `!=`; a range is two conditions: `value>=-20,value<=-10`. |
-| Spaces and case | Spaces and tabs between tokens are ignored; column names and the `e` of an exponent are read in either case. The text is plain ASCII. |
-| Quoting | None is needed, and none is read: `<`, `>` and `\|` are plain characters of the text. A URL may write them as `%3C`, `%3E` and `%7C`; `+` must not stand for a sign. On a shell quote the text: `--filter='value<=-20'`. |
-| The same column twice | Allowed: `value>=-20,value<=-10` is a range. Conditions that cannot all be true (`month=12,month=1`) give an empty answer, not an error. |
-| Caps | The `filter` text 400 characters, 8 conditions, 32 numbers in a list, 24 characters in a number; `sort` and `by` 100 characters; `first` and `max_rows` 10,000. Each option is given once: a second `filter`, `sort` or `by` in a query is a 422 (join conditions with a comma), and on the command line a usage error. |
-
-An error names the option, the position of the character where the text goes wrong, what is found there and what is
-allowed, and says what to write instead. It is a 422 located at the option (the `loc` of the error is the option), a
-tool error of the MCP tool, a usage error on the command line and a `RowSelectionError` (a `RequestError`) in Python. A
-word that can be a parameter's name passes that reading, and is refused once the request is known, as the same 422 located at the option (see below):
-
-```json
-{"type": "urn:wetterdienst:problem:invalid-parameters", "title": "Unprocessable Content", "status": 422,
- "detail": "filter: Invalid `filter` at position 8: no number; found 'n', expected a number such as -20, 0.5 or 1e3. Not numbers: nan, inf, names and units. Write the number alone, in the unit of the values.",
- "instance": "urn:wetterdienst:request:4c334dd0c2c447cfbcdd1ccb366c2b16", "request_id": "4c334dd0c2c447cfbcdd1ccb366c2b16",
- "errors": [{"type": "row_selection", "loc": ["query", "filter"], "input": "value<=nan",
-             "msg": "Invalid `filter` at position 8: no number; found 'n', expected a number such as -20, 0.5 or 1e3. Not numbers: nan, inf, names and units. Write the number alone, in the unit of the values."}]}
-```
-
-Two rules cross the options: `first` needs `sort` (the first rows of which order?) and `by` needs `first`; each refusal says
-which option to add. `top` is not an option: it is the northern edge of a bounding box. `limit` and `offset` are not
-options either: the 422 (a tool error, a usage error) says that the most rows of an answer are `max_rows`, and that there
-is no paging.
+The text of `filter`, `sort` and `by` is read by a small parser of its own: [the grammar](restapi/choose-the-rows.md#the-grammar).
 
 ### What the options do
 
-The options act on the values as the answer would have them: after the plausibility checks and the conversion of units
-(`value` is in the unit the answer is in, and a value a hard check nulled is null), after the humanizing of the names, and
-before the shape, the export formats and the cut of a tool's answer. They act on a station when it has been read, so that
-the memory of the server holds the rows chosen and not the series read. The stations read are the ones the selection
-names: a `rank` is counted with the stations that returned values, and `skip_empty` skips a station by its coverage, both
-before the options choose the rows.
-
-- **Missing values never match.** A null `value` meets no condition, `!=` and `value>=-1000` included, and has no place in
-  the order of `first`: it is not counted and not kept. A `sort` alone puts a null last, in either direction.
-- **The calendar is UTC.** `year`, `month`, `day` and `hour` are those of the timestamp as the answer gives it, which
-  is UTC for every provider. For data of a day or coarser the timestamp is a date and the parts are that date's (`hour` is
-  0). No time zone is applied: 23:00 of 31 December UTC is `year=2020`, `hour=23`, whatever the time on the clocks of the
-  station. A daily value of a source whose day does not start at 00:00 UTC is the date its timestamp gives.
-- **Groups.** `first` counts in groups. A group is one parameter of one dataset and resolution, always, and the columns
-  of `by`, which is the station unless it says otherwise: `sort=value&first=1` is the lowest value of each parameter at
-  each station, `by=none` the lowest of each parameter over all stations, `by=station_id,year` the lowest of each year at
-  each station, `by=year` the lowest of each year over the stations. Parameters are never mixed in a group. With a
-  [parameter's name](#parameters-as-columns) a row is a timestamp, and a group is the timestamps of a resolution and the
-  columns of `by`.
-- **Ties.** A row is kept when fewer than `first` rows of its group sort strictly before it, so every row that ties with
-  the last one kept is kept too: `first=1` on a record that three days share is three rows. Two rows tie when all the
-  columns of `sort` are equal; add `timestamp` to `sort` to have one.
-- **`max_rows`** is the last step, after `filter`, `sort` and `first`: the answer is cut to its first rows, in the order
-  it has, over all stations and parameters together. No ties are kept, there is no offset and no page. It cuts what is
-  returned and nothing that is counted: `metadata.search` still holds what was searched, expected and matched over
-  everything, and `returned` beside `matched`, and a `rows-capped` warning says "20 of 25,311 matched rows are
-  returned". With sort it keeps the first of the whole order (the lowest, the highest), without it the first rows as
-  they are read (by station, by series, by time). It does not raise what may be read (only `first` and `filter` do,
-  below), and what the server holds for it is bounded by it: a station is cut to it as it is read. In the wide shape the
-  rows are those of the wide frame, a timestamp of a station and resolution, since that is what `counts.rows` counts
-  there. A tool's answer may be cut once more to fit its budget: the note of `answer-truncated` then says how many of
-  the rows `max_rows` returned are kept, and how many matched.
-- **The order of the answer.** Without `sort` the rows are in the order they are read in: by station, by series, by time
-  (with [parameters as columns](#parameters-as-columns): by station, by time, by parameter, so that a cut keeps every
-  parameter). With `sort` they are ordered by series (resolution, dataset, parameter), then by the keys, then by station and
-  timestamp, which fixes the order whatever order the stations arrived in: ties are ordered by station, then
-  timestamp. A null is last.
-- **`value` and units.** A condition on `value` has one number for every parameter of the request, so it is refused (a
-  400) when the parameters are not in one unit, saying to name one, or to name the parameters as columns, which each
-  have their own number. `sort=value` is not refused: a group is one parameter.
-- **The wide shape.** `year`, `month`, `day` and `hour` work on its rows (a row is one timestamp of one station and
-  resolution, and a group is that resolution of the station), and so do the [names of the parameters](#parameters-as-columns),
-  which are its columns. `value` is refused in `filter` and `sort`: a row has one column for each parameter and no
-  `value`. Use a name, or `shape=long`. A CSV of the rows chosen by `sort` or `first` is one
-  frame that was cut, not streamed station by station, so it has the columns the stations delivered.
-- **Every format.** `json`, `geojson`, `csv`, `ndjson` and the charts (where the server [draws them](#charts)) hold the rows chosen. `with_stations` lists the
-  stations that have a row left, as it does for any cut of the rows. Forecasts with an issue and `lead_time` are chosen
-  among the rows the request reads, as the rows are.
+Missing values never match, the calendar is UTC, and ties of `first` are kept:
+[what the options do](restapi/choose-the-rows.md#what-the-options-do).
 
 ### Parameters as columns
 
-A parameter's name is a column of `filter` and `sort`, for conditions on **two parameters of one station at one
-time**: frost with strong gusts, or the wind on the coldest days. A row is then a **timestamp** of a station (and a
-resolution), not one reading, and the name stands for that parameter's value at it. "One time" is an equal timestamp, not
-an equal interval: within one resolution two parameters meet where their stamps are the same, whatever span each value
-covers (a mean over a day and a maximum over the same day meet at the stamp both carry):
-
-Read on 2026-11-25 over the record of Potsdam up to 2024:
-
-```bash
-# Frost with strong gusts at Potsdam: 319 days, where the frost alone is 11,578 and the gusts alone 2,368.
-http localhost:7890/api/values provider==dwd network==observation parameters==daily/climate_summary/temperature_air_min_2m,daily/climate_summary/wind_gust_max stations==03987 timestamp==1850/2024 filter=='temperature_air_min_2m<0,wind_gust_max>=17.2'
-
-# The ten coldest days that have a gust, with the wind of them: 20 rows, 10 days.
-http localhost:7890/api/values provider==dwd network==observation parameters==daily/climate_summary/temperature_air_min_2m,daily/climate_summary/wind_gust_max stations==03987 timestamp==1850/2024 filter=='wind_gust_max>=0' sort==temperature_air_min_2m first==10
-```
-
-| Rule | What it says |
-| --- | --- |
-| Names | The name the answer gives the parameter (`parameter` of the long shape, the column of the wide one, after `humanize`), in either case, among the parameters **of the request**: `temperature_air_min_2m`. Letters, digits and underscores only. Anything else is refused with the names the request has and the closest of them: a 422 located at the option, as a text that cannot be read is, but known only once the request is. A bare name can become ambiguous when a dataset gains a parameter of that name: the spelling after the dataset guards against it. A provider's own names with a space or a sign (`humanize=false`) cannot be written: ask for the humanised names. |
-| The same name twice | A name two requested datasets share (`temperature_air_2m` in `temperature_air` and `dew_point` of the hourly data) is refused, with the spellings that say which; write it after its dataset, as the wide shape does when datasets of several names are requested: `dew_point_temperature_air_2m`. In a request of one dataset a parameter's own name is the one the answer writes and wins (`water_equivalent_snow_depth` is a parameter of `water_equivalent`, and `snow_depth` after its dataset spells the same). Where no spelling tells a parameter apart (`daily/water_equivalent` with `daily/climate_summary`, which has a `snow_depth` too), the refusal says so: request `water_equivalent` alone for its `snow_depth`. |
-| A column of the options | `value`, `year`, `month`, `day`, `hour`, `timestamp` and `station_id` are the columns, never a name, and neither are the reserved words (`window`, `aggregate`, `count`, `min`, ...): each is a 422. No parameter of any provider is called like one (a test holds every provider to it). |
-| Conditions | All hold at one timestamp of a station. A name that is missing at a timestamp (a gust not measured that day, a station without the parameter) meets no condition, `!=` included, and a timestamp has no place in the order of a `sort` by a parameter it lacks. Conditions of `year`, `month`, `day` and `hour` mix in: `temperature_air_min_2m<0,month=12\|1\|2`. |
-| Numbers | In the unit the answer has for each name, after the conversion of units (`temperature_air_min_2m<32` with `unit_targets` of degrees Fahrenheit), so two names have each their own unit. `coverage` lists the unit of a parameter. |
-| `value` | Not beside a name (a 400, as `value` over two units is): `value` is the value of one row of one parameter, a name is the value at a timestamp. Name the parameter instead. |
-| One resolution | The request holds parameters of one resolution (a 400 otherwise): the timestamps of an hourly and a daily series are not the same instants. Several datasets of one resolution are fine, as in the wide shape, where they share a row. |
-| The answer | The rows of **every requested parameter** at the timestamps chosen, in the order of the plain answer of a station by time and then parameter (not by parameter, so that a cut by `max_rows` or a tool's budget keeps every parameter of the timestamps it keeps) or of `sort` (the keys, station, timestamp, then dataset and parameter). A parameter without a value at a chosen timestamp has no row there (with `drop_nulls=false` a null row): the ten coldest days of Potsdam (1929, 1893, ...) have no gust, so `sort=temperature_air_min_2m&first=10` alone returns their temperatures only; add `filter=wind_gust_max>=0` to ask for days that have both. In the wide shape the answer is the rows of the timestamps. |
-| `sort` and `first` | `sort=temperature_air_min_2m&first=10` ranks the **timestamps** of each station by that parameter and keeps the ten lowest with the ties of the tenth (11 at Potsdam, where two days share the tenth value): `first` counts timestamps, never rows, and `by` groups them by the station and the calendar as before. A `sort` by a name and calendar columns together is fine; `value` is not. |
-| `max_rows` | Counts rows of the answer, as it always did: `max_rows=10` over three parameters is three timestamps and a row of the fourth. The answer is cut exactly, and so are the rows of a station that `query` yields. The rows `all` holds for a later step are never cut inside a timestamp (their sort value is in one of them), so while it reads it may hold up to the number of parameters less one rows more than `max_rows` for a station. |
-| `metadata.search` | Unchanged: a series is a station and a parameter, and `matched` is its rows in the answer. For a parameter that a condition names it is the number of timestamps that held (319 for both at Potsdam), for another it is its rows at those timestamps (fewer if it lacks a value there). `searched` and `expected` are of the whole series, as without names. |
-| Limits and streaming | As for the same options without names: a name reads what the request reads, under the same limits, and a `filter` alone still streams station by station, read up to `stream_rows` like the others. A station's timestamps are made one row each for the names the options use only (a join of those parameters on the stamps, never the whole request's width), so the memory of a station is its own frame and a column or two a name. |
-
-An unknown name is refused like this (a 422 located at the option over REST, a tool error, a usage error, `RowSelectionError` in Python):
-
-```text
-Invalid `filter` at position 1: `temperature_air_min_2` is not a column of this option; found 'temperature_air_min_2',
-expected one of value, year, month, day, hour, or a parameter of this request (temperature_air_min_2m, wind_gust_max).
-Did you mean temperature_air_min_2m? Example: filter=value<=-20,month=12|1|2 or temperature_air_min_2m<0.
-```
+A parameter's name is a column of `filter` and `sort`, for conditions on two parameters at one time:
+[parameters as columns](restapi/choose-the-rows.md#parameters-as-columns).
 
 ### What was searched
 
-An answer to a request with one of the options has `metadata.search`, so that a reader knows from when to when the
-search went and whether it was complete, and says when it was not. It is there when nothing matched too. The `series`
-come before the `totals`, and in each series the dates (`first_timestamp`, `last_timestamp`) before the counts: **read the dates first**. A
-series is searched from its own first value to its last, which is not the period of the station, nor the window: a
-station whose catalogue says 1883 may have values from 1999, and the lowest of those is the lowest of those.
-
-This is Hamburg-Kirchwerder (`stations==01979`, `timestamp==1951/2006`, `sort==value`, `first==1`, read on 2026-11-24): the
-lowest value is -26.0 on 1956-02-16, found among 16,285 daily values, and 4,169 days of the 20,454 the window covers are
-missing, which the answer says:
-
-```json
-"search": {
-  "options": {"filter": null, "sort": "value", "first": 1, "by": null, "max_rows": null},
-  "window": {"start": "1951-01-01T00:00:00.000000+00:00", "end": "2006-12-31T23:59:59.999999+00:00"},
-  "series": [{"station_id": "01979", "name": "Hamburg-Kirchwerder", "resolution": "daily",
-              "dataset": "climate_summary", "parameter": "temperature_air_min_2m",
-              "first_timestamp": "1951-01-01T00:00:00.000000+00:00",
-              "last_timestamp": "2006-12-31T00:00:00.000000+00:00",
-              "searched": 16285, "expected": 20454, "gaps": 4169, "matched": 1, "returned": 1}],
-  "series_omitted": 0,
-  "totals": {"stations_read": 1, "stations_with_values": 1, "series": 1, "searched": 16285, "expected": 20454,
-             "gaps": 4169, "matched": 1, "returned": 1}
-}
-```
-
-| Member | What it says |
-| --- | --- |
-| `options` | the options as they were read (`first` and `by` as given, null for one not given) |
-| `window` | the window the request read; where it is null, everything the provider holds for the stations. A provider that needs a window (NOAA GHCN, EA) shows the one that was asked for |
-| `series[].name` | the name of the station, null where the provider has none |
-| `series[].first_timestamp`, `last_timestamp` | the timestamps of the first and the last value searched: the period the series was searched over |
-| `series[].searched` | the values searched: readings with a value, after the plausibility checks and the conversion of units, within the window |
-| `series[].expected` | the values the request covers, by the step of its resolution (calendar months and years for monthly and annual data). With a `timestamp` window, from its start to its end or to the last complete reading (yesterday for daily data, the previous hour, month or year), whichever is earlier, and never narrower than the values found; without one, from `first_timestamp` to `last_timestamp`. `expected` minus `searched` is what is missing from the request. Null where the resolution has no fixed step, for a forecast, and where the series is coarser than its resolution: almost none of its steps is as short as the resolution's (a maximum of the last 12 hours in an hourly dataset has a value every 12 hours: no gap; a series that misses half its hours is not coarser, its gaps count) |
-| `series[].gaps` | the values the series lacks between its `first_timestamp` and its `last_timestamp`, whatever the window says: the holes inside it. Null for a forecast, for a resolution with no fixed step, where the series is coarser than its resolution, and for a series with no value (its `expected` is then the window, all of it missing) |
-| `series[].matched` | the rows the options chose from that station and parameter, before `max_rows` |
-| `series[].returned` | the rows of the answer from that station and parameter: `matched`, or fewer where `max_rows` cut the answer or, for an MCP tool, its size budget did (`answer-truncated`) |
-| `totals` | the same summed over all series (`series` is their number); `expected` and `gaps` are null when one series has none. `matched` and `returned` are the rows of the answer as its frame counts them (in the wide shape a row counts once, not once for each parameter). `stations_read` is how many stations the walk read, those with no value in the window included, and `stations_with_values` how many of them have a value searched: a station whose values are all missing is read and has none (with the nulls kept its series is listed, with 0 searched) |
-| `series_omitted` | how many series `totals` counts that `series` does not list: the first 100 are listed |
-
-What `expected` says, by case, with a window of the request:
-
-| Case | `expected` |
-| --- | --- |
-| the window begins before the data (`1880/2026`, a station that starts in 1936) | counted from the window's start: the years before the station are missing from what was asked for, and `first` says where the data begins |
-| the window is a year that is not over (`2026`) | up to yesterday, not to 31 December: the future is not missing |
-| the station ended before the window does (`2000/2010`, a station that stops in 2005) | counted to the window's end: the years after the station's last value are missing, and `last` says when it stopped |
-| a window of the future (a forecast's) | no past to miss: the span of the values |
-| no window | from `first` to `last`: only `gaps` can be missing |
-
-So a window that is wider than the data reads as incomplete on purpose: ask for the window you mean. A provider that
-requires a window (GHCN, EA) refuses a request without one; to search the whole record give one that spans it, such as
-`timestamp==1883/2026`: an end year in the future is fine.
-
-An extreme can be a faulty reading. The lowest daily flow of the Thames at Kingston is -135 m³/s, flagged
-`completeness:Incomplete`, and 826 of its daily values (read on 2026-11-24) are negative: read the `quality_flags` of the rows, ask
-`first==3` for the next ones, or filter the sign (`filter=='value>=0'`) where a negative number is not possible. The
-options do not judge a reading; they find it. Where a row they put first carries a flag that marks it incomplete
-(`completeness:Incomplete`), suspect (`suspect:<check>`) or estimated (a code the provider words so), the answer says so in
-an `extreme-flagged` warning that names the station, the date, the value and the flag: for every row `first` keeps, and
-for the first row of each series where there is a `sort` alone; only where `sort` orders by `value` or by a parameter's
-name. The flags that count, with the provider's words, are on [A flagged extreme](../data/quality-flags.md#a-flagged-extreme).
-
-The warnings of the block stay and say the rest: a file that was skipped (`file-skipped`), a source that fell back to
-another (`source-fallback`), values that a hard check nulled (`rejected-by-plausibility`), for an answer that `max_rows` cut `rows-capped`,
-for an extreme that is a flagged reading `extreme-flagged`,
-and, for a tool's answer, one that was cut to its budget (`answer-truncated`). A station that is read and has no values in the window is not a series. `matched` counts
-the rows chosen before `max_rows`; a tool's answer that is cut to its budget keeps the first rows of it and says how many of how many matched.
+`metadata.search` says from when to when the server looked and what is missing:
+[what was searched](restapi/choose-the-rows.md#what-was-searched).
 
 ### Limits and streaming
 
-A request with `first` or a `filter` may read up to the limit of a stream (`stream_rows`, 10,000,000 rows estimated; the
-larger of `stream_rows` and `rows` where an answer is one body, 0 for either being no limit), whatever its format, so
-that a long record can be searched; the estimate counts rows of the frame, a wide row once. The series is read station
-by station and only the rows chosen are kept: the readings that do not match a `filter` are let go as each station is
-read. The rows it chooses are held until they are sent, so they are held to the limit of one body (`rows`, 500,000) in
-every format (a `filter` alone that is streamed, below, is the exception), and the refusal of a walk that holds more
-says "N rows so far", where it stopped and not at the start:
-
-- a choice whose groups stay in a station (the default) is the answer as it is read, and the walk is refused the moment
-  it holds more, "N rows so far";
-- with `max_rows` and `sort`, every station keeps up to `max_rows` rows and the held rows are cut to the first
-  `max_rows` of the answer's order whenever they are twice that, so many stations are no refusal;
-- groups that span stations (`by=year`, `by=none`) are chosen again over the rows held when these double what the last
-  time left (not before a million cells, or the limit where that is lower), and refused, "N rows so far", if what
-  remains is above the limit. A tie over many stations (every dry day is 0.0 mm) is such a group: add `timestamp` to
-  `sort` to tell the rows apart, or a calendar column to `by`. A later station can still take rows out of such a group,
-  so the refusal is of an answer that would be very large, not a proof that it is;
-- the rows are checked once more when the answer is whole, as an answer to be sent.
-
-A `filter` alone, or with a `sort`, is a choice that stays in a station, so the first case holds:
-`filter=value>=35&sort=-value` over the 682,507 hourly readings of Hamburg-Fuhlsbüttel reads them all and holds the 30
-that match. The refusal of a filter that matches more than `rows` says to tighten it, to add `sort` and `first` (the
-first rows of each station), to cut the answer with `max_rows` (a smaller one where it is above `rows`), which keeps
-what is held to the rows of the answer (a filter that matches everything is then answered with its first rows, and
-`metadata.search` still counts all that matched), to ask for a shorter window, and, over REST for a `filter` alone, to
-stream it. A filter that matches everything is refused at the station that makes the rows more than `rows`, the walk
-stopped there: it holds `rows` rows and the station in hand, where the plain request holds what it reads (at most
-`rows`, by its estimate).
-
-A request with `sort` and neither `first` nor `filter` holds every row it reads, and nothing it holds can be let go, so
-it is held to `rows` for what it reads, as it was, and a stream does not help it (the refusal says: add `first` or a
-`filter`, or drop `sort`). A request with a `filter` alone that is streamed (`format=ndjson`, `format=csv`) is the other
-exception: it sends the rows as they are read and holds none, so it may match as many rows as `stream_rows` allows; add
-a `sort` and it is held to `rows` like the body of `json`. `max_rows` alone does not raise what may be read: the request
-is read as it was. The number of stations and the timeout hold as they do for every request: a request the timeout ends
-before it has read a station is a 504, and one that has is usually [answered in part](#an-answer-in-part) with the best
-of the stations read (not where a station outlasts the timeout); its walk stops at the station in hand, the rows it held are freed and its place of the cap is free again
-(the rows chosen are not made for nobody). The estimate of rows, and the stations, are those of the request without
-options.
-
-`max_rows` stops what a stream sends at the cap and goes on counting: the stations after it are read, and the `end` line
-has the counts, the `rows-capped` warning and the whole `search`; a CSV has no place for the warning, and its headers
-say what is known before the first row, as for any warning raised later. A `filter` alone is applied to each station as it is read, so `format=ndjson` and `format=csv` stream as before; the
-first line of the ndjson has no `search` (the search is not done), and its last line, `end`, has: `{"end": {"counts":
-{...}, "warnings": [...], "search": {...}}}`. A CSV carries `X-Wetterdienst-Values-Searched`, `-Values-Expected` and
-`-Rows-Matched` in its headers when the rows are chosen before it starts. A `sort` or a `first` needs all the rows to
-begin the answer (the order is the whole's, and a group may span stations), so the server reads them all, chooses the
-rows and then sends them in the format asked, with the whole `search` in the first ndjson line and in the headers of
-a CSV; no chunk goes out before the last station is read, so the timeout holds for the whole read.
+A request with `first` or a `filter` may read a long record: [limits and streaming](restapi/choose-the-rows.md#limits-and-streaming).
 
 ### What is not evaluated
 
-Nothing else is: the options are no query language. There is no `or`, no nesting, no function, no arithmetic, no
-regular expression, no comparison of two columns, no aggregation (a count, a mean) and no chain of steps: one fixed
-order, `filter`, then `sort`, then `first`. `window`, `year_start`, `timezone`, `aggregate`, `having`, `per` and
-`max_missing` are reserved names: no option or column will be given them for another meaning. Nothing is kept on the
-server between requests.
+The options are no query language: [what is not evaluated](restapi/choose-the-rows.md#what-is-not-evaluated).
 
 ## Statistics
 
-"How many frost days a year does Potsdam have?" and "which winter was the coldest?" are counts and means over
-thousands of values, and the values do not fit an answer. `/api/statistics` has the server count, average, add up or
-take the extremes of each station's values per year, month, day or hour, and say per group how many values it rests on.
-It is the next step after `stations`, as `values` is, and the same on the REST API, the MCP tool `statistics`, the
-command line (`wetterdienst statistics`) and in Python
-([`values().statistics(...)`](python-api.md#statistics)). It takes the stations and the `timestamp` of `values` (a
-name, ids, a region, a point with `rank` or `distance`, or `all`; not the bounding box and the WMO, WIGOS and ICAO
-lists), reads each station as `values` does, and reduces it to its groups before it reads the next: what is held is the
-groups, never the readings of a hundred stations. The shape is always long, and the values are in the units of
-`values`. A series (a station and a parameter) is never merged with another.
-
-| Option | Meaning | Example |
-| --- | --- | --- |
-| `aggregate` (required) | what to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest` | `count`, `mean,max` |
-| `by` | the groups, besides the series: any of `year`, `month`, `day`, `hour` (UTC), each once; none is one group per series | `year`, `year,month`, `month` |
-| `filter` | the grammar of [`values`](#the-grammar): `year`, `month`, `day`, `hour` say which values are looked at, `value` which of them count | `value<0`, `month=12\|1\|2,value>=25` |
-| `year_start` | the month a `year` begins (1 to 12, default 1); the year is named by the year it ends in | `12` |
-| `max_missing` | how many values a group may lack and still be `complete`, with a `mean` and a `sum` (0 to 10,000, default 0; a group with no value at all is never complete); with any aggregate | `40` |
-| `having` | keep the groups that meet conditions on the results: the aggregates asked for, `searched`, `expected`, `complete` (1 or 0, or `true`, `yes`, `false`, `no`; the word `complete` alone is `complete=1`) | `count>=100`, `searched<360`, `complete` |
-| `sort` | the order of the groups: the aggregates asked for, the columns of `by`, `station_id`, `searched`, `expected`, `complete`; `-` for descending | `-mean`, `count,year`, `-complete,-mean` |
-| `first` | the first N groups of the `sort` order, exactly N; needs `sort` | `5` |
-| `per` | over what `first` counts: `station` (each series, the default) or `none` (the stations of one parameter together: each group gets its `rank`) | `none` |
-| `max_rows` | the most groups of the whole answer, the first of its order, the last step | `20` |
-
-The order is fixed, and nothing is chained: `filter` (the time conditions, then the value conditions), the groups of
-`by`, the aggregates, completeness (`max_missing`), `having`, `sort`, `first` (per series, or over the stations with
-`per=none`), `max_rows`. The statistics over the groups (`over_groups`) are made before `having`, `sort` and `first`,
-so `first=5` still gives the mean of all the years.
-
-**What a group is.** A group is one series and one value of each column of `by`. `by=year` is a group a year;
-`by=year,month` a group a month; `by=month` puts every January together (the climate normal); `by=hour` the hours of the
-day over all days; without `by` the whole window of a series is one group. The groups are those of the window (without a
-`timestamp`, from the first value to the last): a period that has no step inside it, the months of a year that the window
-leaves out, is no group. A group that lies wholly before the first or after the last value of a
-series is no row, but is counted (`groups_not_listed`); a hole inside the record is a row.
+`GET /api/v1/statistics` counts, averages, adds up or takes the extremes of each station's values per year, month,
+day or hour: frost days a year, the coldest winter. [Get statistics](restapi/statistics.md) has its own page.
 
 ### How complete a group is
 
-Every group says how many values it has (`searched`) and how many it should have (`expected`), and the aggregates
-follow these twelve rules, each held by a test that works the case out by hand (`tests/model/test_group_statistics_rules.py`):
-
-1. **Present and missing.** A value is present if it is not null in what `values` returns (after the plausibility checks
-   and the conversion of units). A null the source wrote and a reading a check made null are missing, as is a step with
-   no row.
-2. **Cells.** The cells of a group are the steps of its series' resolution (days for daily, hours for hourly, calendar
-   months and years for monthly and annual values) that lie in its period and pass the time conditions of `filter`.
-   `expected` is the number of cells, counted by the calendar (a leap day, the length of a month). Steps finer than an
-   hour count by the hour: a day of 10-minute values has 144 cells. The steps are those of the clock (a 10-minute
-   value is dated 00:10, 00:20), so a window from 00:05 begins at 00:10.
-3. **The period of a group.** With `year` in `by`, the calendar year (or the season of `year_start`), **whole**: not cut
-   by the window, nor by the start of the record, nor by today. A station that began in March has an incomplete first
-   year, a year that is not over is incomplete until it is, and so is the first or the last year or season a `timestamp`
-   cuts (`timestamp=1941/1969` with `year_start=12` makes the winter 1970 31 of 90 days: incomplete, and no coldest
-   winter). Without `year`, from the start of the window (without one, the
-   first value) to its end (without one, the last value), and not past the last complete step (yesterday, the previous
-   hour): the future is not missing. A period that has not begun is no group (December of the running year). This is
-   not the `expected` of `values`, which stops at yesterday for any window: that is why the running year is incomplete
-   here.
-4. **Searched.** `searched` is the number of present values among the cells (after the time conditions, before the value
-   conditions). More values than cells (a source finer than its resolution) makes `expected` null for that group.
-5. **Incomplete.** A group with no present value (`searched` 0) is always incomplete, whatever `max_missing` is: nothing
-   was looked at, so it is not "complete but for what `max_missing` allows". Any other group is incomplete if
-   `expected - searched` is more than `max_missing` (default 0). Where `expected` is null (a forecast, a resolution with
-   no fixed step, a series whose step is coarser than its resolution) completeness is not known: the group counts as
-   complete and `completeness-unknown` says so once per series. Such a group is made of values, so it is never one with
-   none.
-6. **What an incomplete group gets.** Its `mean` and `sum` are null. Its `count`, `min`, `max`, `earliest` and `latest`
-   are those of the values there are (a count is a lower bound, an extreme can have been missed; a group with no value
-   has none, rule 7), with `searched` and
-   `expected` beside them, `complete` false, and always the warning `incomplete-groups`, whatever is asked. An
-   incomplete group may compete in `sort` and `first` (`having=complete` keeps the complete ones, so it drops a group
-   with no value).
-7. **No value, and no match.** A group with no present value has `searched` 0 and every aggregate null, `count` too:
-   nothing was looked at, it is not 0 frost days. A group with values and none that meets the value conditions has a
-   `count` of 0 and a `sum` of 0 (a sum of nothing: the Hellmann number of a winter without frost is 0), and a null
-   `mean`, `min`, `max`, `earliest` and `latest`. So the tropical nights of 1961 to 1990 average 0.2333 a year over 30
-   years, not 1.1667 over the 6 years that had one.
-8. **Which groups are rows.** Every group of the window is a group. Those with no present value that lie wholly before
-   the series' first value or after its last are not rows (counted in `groups` and `groups_not_listed`, with the warning
-   `no-values-in-groups`); a group inside the record with no value is a row.
-9. **The statistics over the groups.** `over_groups.<aggregate>` has `groups` (all of the series, rows or not),
-   `usable` (the complete groups with a value) and the `min`, `max` and `mean` over the usable ones: the mean of the
-   yearly frost days is over complete years, and a running year's lower bound does not move it.
-10. **`max_missing`.** `max_missing=40` accepts a year with 328 of 365 days as complete: it then has its `mean` and
-    `sum`, with `searched` and `expected` shown beside it. It counts for every aggregate, since it decides `complete`.
-    **Keep it 0 to rank**; raise it only for a gap you accept. A group that `max_missing` lets in with values lacking,
-    or a year that is not over, is `complete: true` (the flag says that no more than `max_missing` values lack, not
-    that none does) and competes in `sort` and `first` with its `mean` of the values there are; the warning
-    `gaps-allowed` counts such groups of the answer and what they lack, and is not told where none is in it. A model
-    that sets `max_missing=400` out of habit ranks half-years with whole ones: read `searched` and `expected`. A group
-    with no value is not among them: it is incomplete whatever `max_missing` is (rule 5), so `max_missing=400` does not
-    make a year without a reading complete. For `count`,
-    `min`, `max`, `earliest` and `latest`, `max_missing` changes only `complete`: to rank only groups that have every value
-    use `having=complete` with `max_missing` 0.
-11. **`year_start` and `year`.** `year` means the year a season ends in, in `by`, `filter` and `sort`: with
-    `year_start=12` the winter 2023/24 is 2024 and `filter=year=2024` selects December 2023 to November 2024. A season
-    the record or the window covers only in part is incomplete by rule 3.
-12. **Sub-daily data and forecasts.** The calendar parts are UTC, as in `filter` of `values`: 24 cells a day for hourly
-    data, 144 for 10-minute data, and no daylight saving. A forecast has no `expected` (rule 5).
+A group that lacks values has no `mean` and no `sum`: [how complete a group is](restapi/statistics.md#how-complete-a-group-is).
 
 ### Which aggregate for which parameter
 
-It follows the parameter's own metadata (`unit_type` and `aggregation` of the parameter table, those `glossary` and
-`coverage` show), and a request the parameter does not allow is a 400 that names the aggregates it does, before any
-station is read, whether or not a station has rows.
-
-| Aggregate | Allowed | Refused |
-| --- | --- | --- |
-| `count`, `earliest`, `latest` | every parameter | none |
-| `min`, `max` | every parameter with a magnitude (a zenith angle has one) | directions, weather codes and other codes |
-| `mean` | the same, and not estimates of an error | the same |
-| `sum` | amounts, durations, energies and counts; a temperature **daily or hourly**, as degree days (`°Cd`) or degree hours (`°Ch`: the Hellmann number, heating degree days) | pressure, humidity, wind speed, cloud cover, probabilities, dates; a total over a window of its own whose rows overlap (`precipitation_amount_last_3h` of hourly values, `_multiday`, `_since_last_routine_report`; `_last_1h` of hourly values is each hour once and is allowed); a temperature at any other resolution |
-
-A column finer than the resolution is refused too (`by=hour` of daily values, a `month` condition of annual ones), and
-`year_start` of annual values, which have no seasons. The mean over monthly or yearly values is unweighted: the mean of
-twelve monthly means is not the mean of the days. The `min_at`, `max_at` of an extreme is the timestamp of the row that
-holds it, the earliest on a tie; `earliest_at` and `latest_at` are the timestamps of the first and the last value that
-meets the conditions. A date is a full stamp like every timestamp of the answer
-(`2007-03-24T00:00:00.000000+00:00`); only the [compact text](compact.md#statistics) writes it in the shortest ISO form
-of the series: `2007-03-24` for daily and coarser values, `2026-11-23T13:00Z` for finer ones. A `value` condition is in the unit of the values and, over parameters of
-two units, refused with the hint to name one parameter. The name of the request's one parameter is `value` too
-(`filter=temperature_air_min_2m<0` with that parameter alone); with several, a name is no column. `sum` and `mean` are
-rounded to 6 decimals where they are made, so that two sums that differ in the last bit of a float tie; `min`, `max`,
-`earliest` and `latest` are readings and are not rounded.
-
-**Ties.** `first=N` keeps exactly N groups, which a count needs (most years have 0 days of a frost below -15
-degrees, and tie): the ties are ordered by the columns of `by` and then by station, and the warning `ties-not-shown` says
-how many more tie with the last group shown. In `values` the ties of the last row are kept.
-
-**Ranking over the stations.** With `per=none` the groups of one parameter compete across the stations, and each
-group has its `rank` (1 is the best, in front of the columns of `by`; groups that tie have distinct ranks, in the order
-of `by` and then of the station, so the rank is a place in the list and not a competition rank). The series are listed in
-the order of their best group; a series that kept no group is not listed (`metadata.search.totals.series` counts all of them), and `max_rows` and
-the cut of a tool keep the groups of the first ranks.
+It follows the parameter's unit:
+[which aggregate for which parameter](restapi/statistics.md#which-aggregate-for-which-parameter).
 
 ### The answer
 
-One object per series; everything that is true of a series is in it.
-
-```json
-{"metadata": {"...": "the block of every answer, with search.options, search.window and search.totals",
-              "warnings": []},
- "series": [{"station_id": "03987", "name": "Potsdam", "resolution": "daily", "dataset": "climate_summary",
-             "parameter": "temperature_air_min_2m", "unit": "degree_celsius", "unit_symbol": "°C",
-             "first_timestamp": "1961-01-01T00:00:00.000000+00:00",
-             "last_timestamp": "1990-12-31T00:00:00.000000+00:00", "searched": 10957, "expected": 10957,
-             "gaps": 0,
-             "over_groups": {"count": {"groups": 30, "usable": 30, "min": 52.0, "max": 123.0, "mean": 89.4}},
-             "groups": [{"year": 1961, "count": 70, "searched": 365, "expected": 365, "complete": true},
-                        {"year": 1962, "count": 100, "searched": 365, "expected": 365, "complete": true}]}]}
-```
-
-(`filter=value<0&aggregate=count&by=year&timestamp=1961/1990`: `over_groups.count.mean` is the 89.4 frost days a year of
-the normal period, equal to DWD's own `count_days_frost`.) The members of `series` are the report of the series as
-[`metadata.search.series`](#what-was-searched) of `values` has it (`first_timestamp`, `last_timestamp`, `searched`,
-`expected`, `gaps`), then the statistics over its groups, then its groups, which are in `series[].groups`: the `rank`
-(`per=none`), the columns of `by`, each aggregate (with `min_at`, `max_at`, `earliest_at`, `latest_at` for the four that
-have a date), `searched`, `expected` and `complete`; with `year_start` a group's `year` is the year its season ends in. A
-`sum` of temperatures says `degree_celsius_day` or `degree_celsius_hour` in the series' `units` and `°Cd` or `°Ch` in its
-`unit_symbols`, by aggregate. `metadata.search` has the options as read (with their
-defaults), the `window` and the `totals`: `stations_read`, `stations_with_values`, `series`, `searched`, `expected`,
-`gaps`, and the groups: `groups`, `groups_not_listed`, `groups_incomplete`, `groups_matched` (after `having`) and
-`groups_returned`; `stations_read` counts the stations the walk read, those with no value included.
-
-`format=csv` is one row per group with the identity of its series in front (`station_id`, `resolution`, `dataset`,
-`parameter`, the `rank`, the columns of `by`, the aggregates and their dates, `searched`, `expected`, `complete`), and
-the block in the headers; `format=ndjson` is the block, a line for each group, and an `end` line with the counts, the
-warnings and the series without their groups. Both are one body and are not streamed. `format=compact` is
-[a text](compact.md#statistics) with the header of `values`, the options as read (`search`) and the totals
-(`search_totals`) in it, a table of the groups of each parameter with the station in a column and the unit of each
-aggregate in its column line (`groups <resolution>/<dataset>/<parameter>`), and the `series` and the `over_groups` as
-tables: about half the characters of the JSON, with every warning of it a line of the header; one body, and the MCP
-tool answers it where a call gives no `format`.
-
-| Warning | Meaning |
-| --- | --- |
-| `incomplete-groups` | how many groups have fewer values than expected, by station, whatever is asked, and how many of them are in the answer: `complete` is false, and the `mean` and `sum` that were asked for have no value (null in JSON, an empty cell in the compact text); the text names the `max_missing` that gives them one, the most an incomplete group with values lacks ("pass `max_missing=9` to have it over the values there are"); a group that lacks more than 10,000 values keeps none whatever `max_missing` is, which the text says, with a narrower `by` or a shorter window as the way out; where `aggregate` has no `mean` or `sum` it names neither them nor any of this; of `count`, `min`, `max`, `earliest` and `latest` (those of the values there are) it names only those asked for; a group with no value at all has none of the aggregates asked for whatever `max_missing` is, which the text says where one is counted (where every counted group has no value it says only that, in place of the `mean` and `sum` clause and of what is "of the values there are") |
-| `no-values-in-groups` | how many groups lie before the first or after the last value and are not listed |
-| `gaps-allowed` | how many groups of the answer lack values and are `complete` only because `max_missing` allows it, the most one lacks and what all lack; a group with no value at all is never one (it is incomplete, and `incomplete-groups` counts it); not told where there is none |
-| `completeness-unknown` | for how many series how many values a group should have is not known |
-| `ties-not-shown` | how many more groups tie with the last one `first` shows |
-| `rows-capped` | `max_rows` cut the answer: how many of how many groups are returned |
-| `extreme-flagged` | the `min` or `max` of a group of the answer is a reading whose `quality_flags` mark it incomplete, suspect or estimated: the station, the group, the date, the value and the flag of the first three, and how many more; told whether or not the group is `complete`, and not where the aggregates have no `min` or `max` |
-| `answer-truncated` | a tool's answer was cut to the budget (below) |
-
-**The MCP tool** is `statistics`. Its answer is cut to 40,000 characters as `values` is, by dropping groups from the
-end in the answer's order (by rank with `per=none`), and says so: "the first 279 of 1,607 groups are returned, in the
-answer's order; `metadata.search.totals` and `over_groups` cover all of them. Narrow with `having`, `first` or `filter`."
-(in the compact text the note says "the `search_totals` line" for `metadata.search.totals`, and is the warning
-`answer-truncated` of its header)
-A tool lists at most 20 series that have a group, and says so in its own note, which is no cut to the budget: the first 20
-in the order the stations were read, or with `per=none` those with the best groups over all parameters. The totals count
-all, with `groups_returned` the groups shown, and the warning `incomplete-groups` says how many of its groups are in the
-answer. REST, the command line and Python are never cut.
-
-**Limits.** The stations and the readings read are held to the limits of `values` as a request with `first` is, but
-under `stream_rows` alone (`values` takes the larger of it and `rows`), whatever the format. A request of more than 100
-series (stations times parameters) is refused before a
-station is read (`series`): "This request has 240 series, more than the 100 an answer reports: name fewer stations or
-parameters, or ask in several requests." The groups held, as the stations are read, and the groups of an answer are held
-to `max_groups` of the [limits](#limits), 50,000 by default (`WD_RESTAPI_MAX_GROUPS`; a group is about 150 bytes of
-JSON): "683,736 groups so far, more than the 50,000 that may be held. Drop a column of `by`, or add `having` or
-`first`." A window of more than 1.5 million steps of a resolution (170 years of hours) is refused. The timeout ends the
-walk between two stations. A text that cannot be read is a 422 located at the option, a request that is well written
-and cannot be applied to a series (a sum of a pressure, `by=hour` of daily values) a 400.
-
-**For later, and kept free.** `longest_run`, `window`, percentiles, `by=decade`, `by=season` and `timezone` are not
-options yet and their names are reserved: no column, option or parameter is given another meaning.
+One object per series, with its groups: [the answer](restapi/statistics.md#the-answer).
 
 ### Examples
 
-Ten questions on Potsdam (03987) and DWD's `daily/climate_summary`, each held to the truth worked out a second way
-(plain Python over the rows, or DWD's own annual datasets):
-
-```bash
-# 1. Frost days per year, and their mean over the years under over_groups: 133 years, equal to DWD's count_days_frost.
-http localhost:7890/api/statistics provider==dwd network==observation parameters==daily/climate_summary/temperature_air_min_2m stations==03987 timestamp==1893/2024 filter=='value<0' aggregate==count by==year
-
-# 2. Tropical nights 1961 to 1990: 0.2333 a year (24 of the 30 years have none, which count).
-http localhost:7890/api/statistics provider==dwd network==observation parameters==daily/climate_summary/temperature_air_min_2m stations==03987 timestamp==1961/1990 filter=='value>=20' aggregate==count by==year
-
-# 3. The coldest winters (December to February, a year ends in November): 1940, 1963, 1947.
-http localhost:7890/api/statistics provider==dwd network==observation parameters==daily/climate_summary/temperature_air_mean_2m stations==03987 timestamp==1893/2024 filter=='month=12|1|2' year_start==12 aggregate==mean by==year sort==mean first==3
-
-# 4. The five warmest years: 2024, 2019, 2018, 2023 and 2020 (a year that is not over, such as 2026 now, has no mean).
-http localhost:7890/api/statistics provider==dwd network==observation parameters==daily/climate_summary/temperature_air_mean_2m stations==03987 timestamp==1893/2024 aggregate==mean by==year sort==-mean first==5
-
-# 5. The Hellmann number of the coldest winters, in degree days.
-http localhost:7890/api/statistics provider==dwd network==observation parameters==daily/climate_summary/temperature_air_mean_2m stations==03987 timestamp==1893/2024 filter=='value<0,month=11|12|1|2|3' year_start==11 aggregate==sum by==year sort==sum first==3
-
-# 6. The statistics of 24 December.
-http localhost:7890/api/statistics provider==dwd network==observation parameters==daily/climate_summary/temperature_air_max_2m stations==03987 timestamp==1893/2024 filter=='month=12,day=24' aggregate==count,min,max,mean
-
-# 7. The wettest months ever: July 1907, July 2011, August 2002.
-http localhost:7890/api/statistics provider==dwd network==observation parameters==daily/climate_summary/precipitation_amount stations==03987 timestamp==1893/2024 aggregate==sum by==year,month sort==-sum first==3
-
-# 8. Summer days per year: 133 years, equal to DWD's count_days_summer.
-http localhost:7890/api/statistics provider==dwd network==observation parameters==daily/climate_summary/temperature_air_max_2m stations==03987 timestamp==1893/2024 filter=='value>=25' aggregate==count by==year
-
-# 9. The first frost of each autumn season (July to June).
-http localhost:7890/api/statistics provider==dwd network==observation parameters==daily/climate_summary/temperature_air_min_2m stations==03987 timestamp==1893/2024 filter=='value<0' year_start==7 aggregate==earliest by==year
-
-# 10. How complete is a station: Hamburg-Kirchwerder lacks 4,169 days, in 13 years (1976 to 1988), whose mean is null.
-http localhost:7890/api/statistics provider==dwd network==observation parameters==daily/climate_summary/temperature_air_min_2m stations==01979 timestamp==1951/2006 aggregate==count,mean by==year having=='searched<360'
-
-# The same station with a gap of 40 days allowed: 1976 (31 days short) has a mean now, 1988 (121 short) has none, and
-# the warning `gaps-allowed` says which group `max_missing` let in. Keep it 0 to rank.
-http localhost:7890/api/statistics provider==dwd network==observation parameters==daily/climate_summary/temperature_air_min_2m stations==01979 timestamp==1951/2006 aggregate==count,mean by==year having=='searched<360' max_missing==40
-
-# The three warmest years of all the stations of a list together (per=none), each with its rank, as CSV.
-http localhost:7890/api/statistics provider==dwd network==observation parameters==daily/climate_summary/temperature_air_mean_2m stations==03987,01975 timestamp==1893/2024 aggregate==mean by==year sort==-mean first==3 per==none format==csv
-```
+Twelve questions on DWD's daily data: [more examples](restapi/statistics.md#more-examples).
 
 ## SQL filters
 
@@ -1775,7 +1272,7 @@ http localhost:7890/api/statistics provider==dwd network==observation parameters
 caller's text in DuckDB on the server. A request that sends one is a 422 that says so and what to do. On `stations`
 and `values` select the stations with the filters of the route (`stations`, `name`, `wmo_id`, `wigos_id`,
 `icao_id`, a point with `rank` or `distance`, a bounding box), and on `values` choose the rows with
-[`filter`, `sort`, `first` and `by`](#choose-the-rows), or filter the answer yourself; on `values` the rows
+[`filter`, `sort`, `first` and `by`](restapi/choose-the-rows.md), or filter the answer yourself; on `values` the rows
 of `format=json`, `csv` or `ndjson` are yours to filter, on `interpolate` and `summarize` those of `json` or `csv`.
 A route that never took `sql` or `sql_values` (`history`, `glossary`, ...) answers them as it does any parameter
 it does not know. The same holds in each MCP tool.
@@ -1884,7 +1381,7 @@ far" in its `detail`. It names the limit, its value and what the request comes t
 | `stations` | `WD_RESTAPI_MAX_STATIONS` | 100 | the stations one `values` or `history` request reads, counted per station, not per dataset read; a `rank` counts as that many, and a request with a `timestamp` counts the stations that can have data in it (see below). For `interpolate` and `summarize`, the stations with a record in the window within the widest radius of the request, which it reads outwards from the point (the radius is bounded as well, see [Interpolation](interpolation.md#rest-api)) |
 | `rows` | `WD_RESTAPI_MAX_ROWS` | 500,000 | the rows of an answer sent as one body: `json`, `geojson`, a chart, and the answer of `interpolate`, `summarize` and the listing of `stations`; also the rows a `filter` or `first` of `values` holds |
 | `stream_rows` | `WD_RESTAPI_MAX_STREAM_ROWS` | 10,000,000 | the rows of a streamed answer, `format=ndjson` and `format=csv` of `stations` and `values`; what a `filter` or `first` of `values` reads, where it is the larger of this and `rows` |
-| `groups` | `WD_RESTAPI_MAX_GROUPS` | 50,000 | the groups of an answer of [`statistics`](#statistics) |
+| `groups` | `WD_RESTAPI_MAX_GROUPS` | 50,000 | the groups of an answer of [`statistics`](restapi/statistics.md) |
 | `series` | none (100) | 100 | the series (stations times parameters) of a `statistics` request, which an answer lists |
 | `image_points` | none | 100,000 | the points of a chart, an image (`png`, `jpg`, `svg`, `pdf`) or the page (`format=html`, which embeds them), counted from the rows the chart is drawn from once the data is read. A fixed limit, see [Image size](#image-size) |
 
@@ -2627,6 +2124,10 @@ hosted endpoint, how to run your own, the tools and the versioning are on the [M
 
 restapi/stations.md
 restapi/values.md
+restapi/choose-the-rows.md
+restapi/interpolate.md
+restapi/summarize.md
+restapi/statistics.md
 restapi/history.md
 restapi/station-ids.md
 ```
