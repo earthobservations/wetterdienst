@@ -319,6 +319,13 @@ def _request_for(route: str, name: str, value: str) -> dict[str, str]:
     return base | selection | {name: value}
 
 
+def _check_instant(name: str, value: str) -> None:
+    """Check an instant that is text to the request model, and a frame's time, which lies on the 5 minutes."""
+    instant = dt.datetime.fromisoformat(value)
+    if name != "issue":
+        assert (instant.minute % 5, instant.second, instant.microsecond) == (0, 0, 0), value
+
+
 def _check_content(route: str, name: str, value: str) -> None:
     """Check what the request model takes as text and reads later: names of parameters, units, columns and times."""
     metadata = DwdObservationRequest.metadata
@@ -335,8 +342,8 @@ def _check_content(route: str, name: str, value: str) -> None:
         assert [Period(period) for period in value.split(",")]
     elif name == "timestamp":
         assert [parse_date_window(part) for part in timestamp_parts(value)]
-    elif name == "issue":
-        dt.datetime.fromisoformat(value)
+    elif name == "issue" or (route == "/api/v1/radar/frame" and name in ("time", "run")):
+        _check_instant(name, value)
     elif name == "unit_targets":
         UnitConverter().update_targets(json.loads(value))
     elif name == "limits":

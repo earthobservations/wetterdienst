@@ -23,7 +23,8 @@ curl -G "https://wetterdienst.eobs.org/api/v1/radar/frame" \
   -o frame.png
 ```
 
-The list of 24 December 2026, shortened to one analysis and one forecast frame, and without `metadata` and `product`:
+The list of 24 December 2026, shortened to one analysis and one forecast frame and one of the seven legend classes, and
+without `metadata` and `product`:
 
 ```json
 {
@@ -95,7 +96,7 @@ sites.
 | --- | --- |
 | `frames` | `time`, `run`, `lead_minutes` and `kind`: `observation` (the radar analysis) or `forecast` |
 | `image` | the images' `bounds` in WGS84, size and `crs` |
-| `legend` | the colours of the rain classes in mm/h |
+| `legend` | the colours of the rain classes in mm/h; `upper` is null in the highest |
 | `run`, `product`, `metadata` | the newest run, the product and [source and licence](../restapi.md#response-metadata) |
 
 An image is a PNG of 1200 x 1169 pixels, about 35 KB. Where it rains less than

@@ -169,6 +169,8 @@ up after a few seconds, at most once a minute per network (after 5 seconds where
 | `GET /health` | the process answers (liveness) | `{"status": "OK"}` |
 | `GET /ready` | a data request can be served (readiness) | `{"status": "ready"}`, or a 503 `not-ready` with `Retry-After` and the failed `checks` |
 
+The probes are for a server you run yourself, such as `http://localhost:7890/ready`: the web app does not pass them on.
+
 | Check | Fails when |
 | --- | --- |
 | `settings` | a `WD_*` or `WD_TS_*` setting is invalid. The server log names the variable, never its value |
