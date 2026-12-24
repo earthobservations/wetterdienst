@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery, setResponseStatus } from 'h3'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtData } from '#app'
 import ProvidersPage from '~/pages/providers/index.vue'
 import { providersAnswer } from '../fixtures/providers'
@@ -36,6 +36,19 @@ describe('providers Page', () => {
     await mountProviders()
 
     expect(queries).toEqual([{}])
+  })
+
+  it('says that the request failed, without the browser\'s words for it, where the list never comes (GH-5050)', async () => {
+    const deadline = new AbortController()
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    onTestFinished(() => spy.mockRestore())
+    served = () => new Promise(() => {})
+    const wrapper = await mountSuspended(ProvidersPage)
+    mounted.push(wrapper)
+    deadline.abort(new DOMException('signal timed out', 'TimeoutError'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Request failed'))
+    expect(wrapper.text()).toContain('Retry')
+    expect(wrapper.text()).not.toContain('timed out')
   })
 
   it('links to the page of the documentation about the providers, in the app', async () => {

@@ -18,6 +18,10 @@ Types of changes:
 
 ### Fixed
 
+- `[Query]` A read of the catalogue that never answers (the providers, a network's datasets or
+  station list) is given up after 90 seconds, and the next Run or Retry asks again, where it held
+  the page until a reload. The other pages give up the list of providers, which they share, the same
+  way (GH-5050)
 - The place search lists large places first: German cities of the typed name (`Freiburg`, `Halle`),
   above the villages and places abroad that it listed before them. Where none has the name and the
   first find is no city, country or state, nor an island, water or mountain of that name, a city or
