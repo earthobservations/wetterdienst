@@ -23,6 +23,8 @@ Types of changes:
   for "interpolate" or "statistics" now leads to these pages (GH-5030)
 ### Fixed
 
+- `[Docs]` A page's description (in search results, `llms.txt` and the search of the header) keeps
+  the underscores of names such as `station_id` and `quality_flags` (GH-5056)
 - `[Query]` A read of the catalogue that never answers (the providers, a network's datasets or
   station list) is given up after 90 seconds, and the next Run or Retry asks again, where it held
   the page until a reload. The other pages give up the list of providers, which they share, the same
