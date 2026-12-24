@@ -195,16 +195,19 @@ class RmiObservationValues(TimeseriesValues):
         """Cut a window into the windows of the queries, both ends included, which together are the whole of it.
 
         The cuts are `_MONTHS_PER_QUERY` apart from the turn of the year the station begins in; what lies before it is
-        one query, and nothing lies past the present but in the last one.
+        one query. No cut lies past the present, or past the end the list states for a station that has closed: what
+        follows is in the last query, which matches no more for it.
         """
         months = _MONTHS_PER_QUERY.get(layer)
         if months:
-            begins = None
+            begins = closed = None
             stations = getattr(self._sr, "df", None)
             if stations is not None:
-                begins = stations.filter(pl.col("station_id") == station_id).get_column("start_timestamp").min()
+                station = stations.filter(pl.col("station_id") == station_id)
+                begins = station.get_column("start_timestamp").min()
+                closed = station.get_column("end_timestamp").max()
             year = cast("dt.datetime", begins).year if begins else _FIRST_QUERY_YEAR
-            last_cut = min(end, dt.datetime.now(dt.UTC))
+            last_cut = min(end, dt.datetime.now(dt.UTC), cast("dt.datetime | None", closed) or end)
             month = 0
             while (cut := dt.datetime(year + month // 12, month % 12 + 1, 1, tzinfo=dt.UTC)) <= last_cut:
                 if start < cut:

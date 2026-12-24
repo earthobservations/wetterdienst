@@ -28,7 +28,7 @@ Types of changes:
 - `rmi/observation`: a long window of 10-minute or hourly values completes: it is read in queries
   of three months or of a year, and no page is larger than 100,000 rows. One query of the whole
   window, with a page of 500,000 rows, was answered with a 502 or cut short by the server for a few
-  years of 10-minute data (GH-4958)
+  years of 10-minute data. Its pages are held to the ordinary download ceiling of 256 MiB (GH-4958)
 - REST API: a `csv` stream that ran into the request timeout while its station had rows kept what its
   walk over the stations had read in memory until Python's next full garbage collection; the walk is
   now freed as soon as that station is read (GH-5046)

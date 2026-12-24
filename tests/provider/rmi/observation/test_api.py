@@ -235,9 +235,10 @@ def _serve_wfs(monkeypatch: pytest.MonkeyPatch, rows: dict[str, list[str]]) -> l
         code, first, last = re.fullmatch(
             r"(?:code = (\d+) AND )?timestamp >= (\S+) AND timestamp <= (\S+)", query["cql_filter"]
         ).groups()
-        # the years before the first reading match no row and cost the server nothing
-        since = max(first, min(stamp for stamps in rows.values() for stamp in stamps))
-        span = max(dt.datetime.fromisoformat(last) - dt.datetime.fromisoformat(since), dt.timedelta())
+        # the years before the first reading and after the last match no row and cost the server nothing
+        held = [stamp for stamps in rows.values() for stamp in stamps]
+        since, until = max(first, min(held)), min(last, max(held))
+        span = max(dt.datetime.fromisoformat(until) - dt.datetime.fromisoformat(since), dt.timedelta())
         if max(count, span.days * _TEN_MINUTES_A_YEAR // 365) > _ROWS_SORTED_IN_TIME:
             return File(url=url, content=DownloadError(url, "502 Proxy Error"), status=502)
         stations = [code] if code else sorted(rows, reverse=len(queries) % 2 == 0)
@@ -256,11 +257,21 @@ def _serve_wfs(monkeypatch: pytest.MonkeyPatch, rows: dict[str, list[str]]) -> l
     return queries
 
 
-def _collect_ten_minutes(station: str, start: str, end: str, begins: int | None = None) -> pl.DataFrame:
+def _collect_ten_minutes(
+    station: str, start: str, end: str, begins: int | None = None, closed: int | None = None
+) -> pl.DataFrame:
     values = object.__new__(rmi_api.RmiObservationValues)
     stations = pl.DataFrame(
-        {"station_id": [station], "start_timestamp": [dt.datetime(begins, 6, 1, tzinfo=UTC) if begins else None]},
-        schema={"station_id": pl.String, "start_timestamp": pl.Datetime("us", "UTC")},
+        {
+            "station_id": [station],
+            "start_timestamp": [dt.datetime(begins, 6, 1, tzinfo=UTC) if begins else None],
+            "end_timestamp": [dt.datetime(closed, 6, 1, tzinfo=UTC) if closed else None],
+        },
+        schema={
+            "station_id": pl.String,
+            "start_timestamp": pl.Datetime("us", "UTC"),
+            "end_timestamp": pl.Datetime("us", "UTC"),
+        },
     )
     values._sr = SimpleNamespace(
         request=SimpleNamespace(settings=Settings(cache_disable=True)),
@@ -303,6 +314,20 @@ def test_a_long_window_is_read_in_queries_the_server_answers(
 
     assert _stamps_of(df) == stamps
     assert len(queries) == asked
+
+
+def test_a_closed_station_is_not_asked_quarter_by_quarter_past_its_end(monkeypatch: pytest.MonkeyPatch) -> None:
+    """What follows the end of the list is one query, and a row there is still read (GH-4958)."""
+    stamps = ["2021-03-01T12:00:00Z", "2021-05-01T12:00:00Z"]
+    queries = _serve_wfs(monkeypatch, {"6414": stamps})
+
+    df = _collect_ten_minutes("6414", "2021-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00", 2021, 2021)
+
+    assert _stamps_of(df) == stamps
+    assert [query["cql_filter"].split(" AND timestamp >= ")[1] for query in queries] == [
+        "2021-01-01T00:00:00Z AND timestamp <= 2021-03-31T23:59:59Z",
+        "2021-04-01T00:00:00Z AND timestamp <= 2026-01-01T00:00:00Z",
+    ]
 
 
 def test_a_window_within_a_quarter_is_one_query(monkeypatch: pytest.MonkeyPatch) -> None:
