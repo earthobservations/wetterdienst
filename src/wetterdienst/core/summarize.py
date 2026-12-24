@@ -11,7 +11,11 @@ from typing import TYPE_CHECKING, cast
 import polars as pl
 from tqdm import tqdm
 
-from wetterdienst.core.reach_warnings import warn_no_station_within_distance, warn_parameters_not_estimated
+from wetterdienst.core.reach_warnings import (
+    estimated_parameters,
+    warn_no_station_within_distance,
+    warn_parameters_not_estimated,
+)
 from wetterdienst.core.util import (
     DroppedForElevation,
     can_answer_at_elevation,
@@ -135,7 +139,7 @@ def request_stations(
     # including the ones the setting gives 40 km
     distance = widest_station_distance(request, request.summarizable_parameters)
     stations_ranked = request._filter_by_distance((latitude, longitude), distance, df_all=df_all)  # noqa: SLF001
-    stations_ranked = hold_stations_in_reach(request, stations_ranked)
+    stations_ranked = hold_stations_in_reach(request, stations_ranked, estimated_parameters(request, "summary"))
     df_stations_ranked = stations_ranked.df
     # looked up by station id rather than zipped against the ranked frame positionally: `query()`
     # yields only the stations that returned data inside the requested window, so any station it

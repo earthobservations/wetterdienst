@@ -25,6 +25,9 @@ Types of changes:
 
 ### Fixed
 
+- `interpolate` and `summarize`: a request that also names a parameter they do not cover, of another
+  dataset, no longer counts the stations of that dataset against `WD_RESTAPI_MAX_STATIONS` or reads
+  their files, and `stations` of the answer holds no station only that dataset lists (GH-4827)
 - `eccc/observation`: `filter_by_name`, `values` by `name` and the `stations` listing with a
   `timestamp` no longer leave out a station because the window lies before the first date of its
   collection, which is after the first value of most stations; only its `FIRST_DATE` after the
