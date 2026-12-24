@@ -128,7 +128,7 @@ describe('the field with the DWD stations group', () => {
     // a row that says it, and no choice
     expect(vm(wrapper).items[0][1]).toMatchObject({ disabled: true, value: '' })
     // the failure text of the places is not the list's text
-    expect(vm(wrapper).emptyText).not.toBe('Places could not be searched just now. Keep typing to try again.')
+    expect(vm(wrapper).emptyText).not.toBe('Places could not be searched just now.')
   })
 
   it('keeps the place of the places while Photon has not answered, with a row that says it is looking, and the places take it when they come', async () => {
