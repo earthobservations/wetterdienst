@@ -144,14 +144,20 @@ def test_the_index_has_a_row_for_every_page() -> None:
         assert re.search(rf"^restapi/{page.name}$", text, re.MULTILINE), page.name
 
 
-@pytest.mark.parametrize("name", TOPICS)
+#: the topic pages that show a `curl` call; the others have none to check
+TOPICS_WITH_CALLS = ("requests", "answers", "limits", "streaming", "caching", "charts", "versioning")
+
+
+@pytest.mark.parametrize("name", TOPICS_WITH_CALLS)
 def test_the_calls_of_a_topic_page_go_to_routes_the_api_has(name: str) -> None:
     """Test that each `curl` call of a topic's page asks a route of the document, with parameters that route has."""
     import json  # noqa: PLC0415
 
     paths = json.loads(SNAPSHOT.read_text(encoding="utf8"))["paths"]
     text = (USAGE / "restapi" / f"{name}.md").read_text(encoding="utf8").replace("\\\n", " ")
-    for call in (line for line in text.splitlines() if line.startswith("curl ")):
+    calls = [line for line in text.splitlines() if line.startswith("curl ")]
+    assert calls
+    for call in calls:
         words = shlex.split(call)
         (url,) = (word for word in words if word.startswith("https://"))
         route = paths[urlsplit(url).path]["get"]

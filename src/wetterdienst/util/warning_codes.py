@@ -272,12 +272,12 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "description, try again later. For a "
         "refused download, a file that would not parse and a file with no forecast of the station retrying will not "
         "help: report it to the provider.",
-        "`values` and `statistics`, for the providers that tell the walk of a file they let go (they are listed in "
-        "the response metadata); the lookup of the stations of `dwd/observation`, `dwd/derived` and "
+        "`values` and `statistics`, for the providers that tell the walk of a file they let go (they are listed under "
+        "partial answers); the lookup of the stations of `dwd/observation`, `dwd/derived` and "
         "`hungaromet/observation`, for any request; "
         "the station list of `dwd/road`; `history` of `dwd/observation`. Not for each "
         "station of `interpolate` and `summarize`: `source-data-left-out`.",
-        see=(("Response metadata", "usage/restapi/answers.md"),),
+        see=(("Files that were let go", "usage/restapi/partial-answers.md#files-that-were-let-go"),),
     ),
     WarningCode(
         "source-fallback",
@@ -502,12 +502,12 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "may be back later, a refused one or a file that would not parse will not change. Dates of another series "
         "are not missing at the source, and dates of half a window have no value of the window there; a window "
         "that had not closed comes back once it has closed (the Met Office's, once the next release is out).",
-        "`interpolate` and `summarize`. A file let go is told only by the providers that report one (listed in the "
-        "response metadata), dates of another series or of half a window only by `metno/frost` and "
+        "`interpolate` and `summarize`. A file let go is told only by the providers that report one (listed under "
+        "partial answers), dates of another series or of half a window only by `metno/frost` and "
         "`metoffice/observation`, a window that had not closed only by `metno/frost`, `dmi/observation` and "
         "`metoffice/observation`: an "
         "estimate without the warning is no proof that every file was read.",
-        see=(("Response metadata", "usage/restapi/answers.md"),),
+        see=(("Files that were let go", "usage/restapi/partial-answers.md#files-that-were-let-go"),),
     ),
     WarningCode(
         "no-station-within-distance",

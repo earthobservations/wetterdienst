@@ -213,7 +213,7 @@ not closed, that day included, comes back once it has (ask again then, or end th
 first three causes with `file-skipped` (which names the cause of each file and advises by it as this warning does),
 `other-window-left-out` and
 `window-not-closed`, and the fourth with `rejected-by-plausibility`; the
-[response metadata](restapi/answers.md) says what each code carries. In
+[warning codes](warnings.md) say what each code carries. In
 Python, read it with `begin_response()` and `recorded_warnings()` from `wetterdienst.util.response_warnings`, or as a
 log line.
 

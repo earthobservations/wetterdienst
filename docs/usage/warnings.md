@@ -14,7 +14,7 @@ code does not promise to word the same way twice. New codes are added as more ar
 let the others pass.
 
 - **JSON, GeoJSON and NDJSON** (REST, MCP, the command line): the `warnings` of the `metadata` block, in the `end` line of a
-  stream. See [response metadata](restapi/answers.md).
+  stream. See [partial answers](restapi/partial-answers.md).
 - **Compact** (`format=compact`, and what an MCP tool answers unless asked otherwise): a line of the header for each warning.
 - **CSV and charts over REST**: no place for them, so the `X-Wetterdienst-Warnings` header has the codes, comma-separated.
   A streamed CSV sends its headers once the first station is read, so they hold only the warnings raised up to then:

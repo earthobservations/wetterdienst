@@ -278,7 +278,8 @@ read station by station (no `sort` or `first`).
 
 ## Stations in the answer
 
-`with_stations=true` adds the stations' metadata to `values` and `history` (`stations` is the stations already).
+`with_stations=true` adds the stations' metadata to `values`, `interpolate`, `summarize` and `history` (`stations` is the stations
+already).
 
 <details>
 <summary>Which stations are listed</summary>

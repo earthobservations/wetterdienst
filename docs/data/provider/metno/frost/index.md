@@ -137,7 +137,7 @@ answer says so, with an `other-window-left-out` warning that names the parameter
 left out at each (the first ten stations), and counts only the dates within the window asked for. It is no "the source
 has no values": `parameter-without-rows` does not name a parameter, nor a dataset asked for whole, that this warning
 names, because the source has those values. So an answer with fewer rows than the source holds at a station never reads
-as no data; see [the response metadata](../../../../usage/restapi/answers.md). `timeoffsets=default` would
+as no data; see [the warning codes](../../../../usage/warnings.md#other-window-left-out). `timeoffsets=default` would
 return the 18-18 sum at those dates, under the name of the 06-06 one.
 
 ### What changes

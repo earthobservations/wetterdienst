@@ -98,7 +98,7 @@ The usual reasons:
   would not parse, a file with no forecast of the station): their values may be missing from an answer that is otherwise whole. The message names the cause
   and advises by it: try again later for a failed download, a withdrawn file, an error page or an empty body, or an empty directory;
   for a refused download or a file that would not parse a retry gets the same, so report it to the provider. Only the
-  providers the [response metadata](restapi/answers.md) lists tell it (`chmi`, `imgw`, `lhmt`, `metoffice` and
+  providers the page on [files that were let go](restapi/partial-answers.md#files-that-were-let-go) lists tell it (`chmi`, `lhmt`, `metoffice` and
   `dwd/dmo` do not), so an answer without the warning is not proof that every file was read. For a file of
   `dwd/observation`, `dwd/derived` or `hungaromet/observation` that the provider renamed (a 404 of a listed file) the
   retry is worth it at once: the listing of the directory is dropped, so the next request finds the file under its
@@ -139,7 +139,7 @@ The usual reasons:
   `drop_nulls` on or off.
 
 The `warnings` of the `metadata` block say what a partial answer is missing, see
-[response metadata](restapi/answers.md). Every code, what it means and what to do about it is on
+[partial answers](restapi/partial-answers.md). Every code, what it means and what to do about it is on
 [Warning codes](warnings.md).
 
 ## Credentials
