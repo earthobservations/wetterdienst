@@ -173,7 +173,7 @@ Use exactly one of these ways: ids, a name, a point, a region, or all.
 <details>
 <summary>How the stations are read</summary>
 
-This is the next step after `stations`, as `values` is: each station is read as `values` reads it and reduced to its
+`statistics` is the next step after `stations`, as `values` is: each station is read as `values` reads it and reduced to its
 groups before the next, so what is held is the groups, never the readings of a hundred stations. The shape is always
 long and the units are those of `values`.
 

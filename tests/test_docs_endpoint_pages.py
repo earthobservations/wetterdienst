@@ -336,6 +336,7 @@ def test_the_entries_of_a_topic_page_are_parameters_of_its_route(name: str) -> N
     route = TOPIC_PAGES[name]
     entries = _entries(_DOCS / name)
     assert entries, "the page lists no parameter"
+    assert len(entries) == len({entry for entry, *_ in entries}), "a parameter is listed twice"
     documented = _documented(route)
     assert {entry: (kind, default) for entry, kind, default, _ in entries} == {
         entry: documented[entry] for entry, *_ in entries

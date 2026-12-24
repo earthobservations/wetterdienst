@@ -249,7 +249,8 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
 The options pick from the values as the answer would give them: checked, in your units and with readable names. The
 stations are chosen first, then the options choose among their rows.
 
-- A missing value meets no condition and is never among the `first`.
+- A missing value meets no condition on it and has no place in a `sort` by it, so it is never among the `first` of
+  that order.
 - `year`, `month`, `day` and `hour` are UTC.
 - `first` counts apart for each parameter, at each station unless `by` says otherwise. With
   [parameters as columns](#parameters-as-columns) it counts timestamps.
@@ -265,8 +266,8 @@ the memory of the server holds the rows chosen and not the series read. The stat
 names: a `rank` is counted with the stations that returned values, and `skip_empty` skips a station by its coverage, both
 before the options choose the rows.
 
-- **Missing values never match.** A null `value` meets no condition, `!=` and `value>=-1000` included, and has no place in
-  the order of `first`: it is not counted and not kept. A `sort` alone puts a null last, in either direction.
+- **Missing values never match.** A null `value` meets no condition on `value`, `!=` and `value>=-1000` included, and has no
+  place in the order of `first` by `value`: it is not counted and not kept there. A `sort` alone puts a null last, in either direction.
 - **The calendar is UTC.** `year`, `month`, `day` and `hour` are those of the timestamp as the answer gives it, which
   is UTC for every provider. For data of a day or coarser the timestamp is a date and the parts are that date's (`hour` is
   0). No time zone is applied: 23:00 of 31 December UTC is `year=2020`, `hour=23`, whatever the time on the clocks of the
@@ -388,7 +389,7 @@ the counts: a station's data may start later, or stop earlier, than you asked.
 | --- | --- |
 | `first_timestamp`, `last_timestamp` | the period each series was searched over |
 | `searched`, `expected` | the values searched, and how many the request covers |
-| `matched` | the rows the options chose |
+| `matched` | the rows the options chose, before `max_rows` |
 
 An extreme can be a faulty reading, so look at its `quality_flags`.
 
@@ -519,7 +520,7 @@ max_rows = a whole number from 1 to 10000
 
 The text of each option is read by a small parser of its own and by nothing else: no regular expression, no `eval`, no
 SQL, no function, no nesting, no `or`, and a parameter's name only as a column, looked up among the parameters of the
-request and nowhere else. What is not in the rules below is not read, and a text
+request and nowhere else. What is not in the rules above is not read, and a text
 that is not in it is refused. The reading is linear in the length of the text, and every text is bounded.
 
 An error names the option, the position of the character where the text goes wrong, what is found there and what is
