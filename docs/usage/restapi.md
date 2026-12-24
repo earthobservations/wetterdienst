@@ -2139,19 +2139,21 @@ answer it was.
 
 ### A client that stops reading
 
-A stream (`ndjson`, `csv`) holds its request's place in the [limit on requests](#concurrency) and its
-[rows in flight](#rows-in-flight) until it has been taken. A client that stays connected and reads nothing would hold
-them for ever, so the server cuts its connection when it has taken nothing for `WD_RESTAPI_STALL_TIMEOUT`
-(`restapi_stall_timeout`, in seconds), 600 by default, `0` for never. Such an answer is incomplete and shows it: the
-transfer ends without its last chunk, which a client reports as an error, and an NDJSON answer has no `end` line. No
-`error` line is sent, since the client is taking nothing. The server logs a warning.
+A stream (`ndjson`, `csv`), and an answer sent as one body of more than 256 KiB, hold their request's place in the
+[limit on requests](#concurrency) and its [rows in flight](#rows-in-flight) until they have been taken (but for the
+last pieces, which the server buffers). A smaller body is buffered whole and holds nothing. A client that stays
+connected and reads nothing would hold them for ever, so the server cuts its connection when it has taken nothing for
+`WD_RESTAPI_STALL_TIMEOUT` (`restapi_stall_timeout`, in seconds), 600 by default, `0` for never. Such an answer is
+incomplete and shows it: a stream ends without its last chunk and an NDJSON answer has no `end` line, and a body is
+shorter than its `Content-Length`, each of which a client reports as an error. No `error` line is sent, since the
+client is taking nothing. The server logs a warning.
 
 A client that reads slowly is not cut, however long the whole answer takes, as long as it takes what the buffers of
 the connection hold, up to about 2 MB, once in the time: at the default, about 3 KB/s. Since the server hands the
 answer on only as the client takes it, the next station is read when the last is nearly taken, not while it is, so a
 long stream to a client that is not much faster than the server takes longer than the slower of the two needs.
 
-The app's proxy passes a stream on no faster than its own client reads it, and lets a client that takes nothing go
+The app's proxy passes an answer on no faster than its own client reads it, and lets a client that takes nothing go
 after five minutes, so behind the app that ends first and this limit is for clients of the backend itself. Set it
 above those five minutes where the app is in front.
 
@@ -2222,7 +2224,9 @@ default, `0` for no limit. A request under `/api` past it is not started but ans
 kind `server-busy` and `Retry-After`, and a client retries it after that time. `/health`, `/ready` and the index page
 are not counted. A tool of the MCP endpoint makes its request to the API in process and is counted as one request there.
 
-A request keeps its place until the work of its handler is done, not until its answer is sent: a request that timed
+A request keeps its place until the work of its handler is done and its answer is sent (a body of up to 256 KiB is
+sent at once, a larger one and a stream at the pace of the client, see
+[A client that stops reading](#a-client-that-stops-reading)): a request that timed
 out is told to stop and ends at the station in hand (see [Timeout](#timeout)), so the limit bounds the threads of the
 server, which the timeout alone does not. So does a request whose client has left, however far it had come: the server
 hears the connection close (while the request waits for rows, while it reads and while it builds its answer), the work
@@ -2267,7 +2271,7 @@ server and holds it alone), `0` for none: the rows the answers being built hold,
   answered with the 503 problem of `server-busy` and `Retry-After` that the cap gives, with nothing downloaded. A
   request of more rows than the whole budget is served alone, when nothing else holds rows, not refused: the limit of
   its rows is `rows`. The wait ends when the client goes away or the request times out.
-- **The rows are the request's until its work is over**: an answer, an error, a timeout, a client that left (a stream
+- **The rows are the request's until its work is over** and a large answer has been taken: an answer, an error, a timeout, a client that left (a stream
   or any request) or a request that was cancelled give them back when the work of the request has stopped, and the
   budget never counts less than the answers being built hold: the work that goes on after a 504, a client that left or
   a cancelled call holds its rows until it has ended. That holds for a stream as well: where its response ends before

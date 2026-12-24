@@ -16,6 +16,13 @@ Types of changes:
 
 ## [Unreleased]
 
+### Security
+
+- REST API: an answer sent as one body of more than 256 KiB (`json`, `geojson`, `compact` and so on)
+  is handed to the connection as the client takes it, so it keeps its request's place and rows until
+  then, and a client that takes nothing for `WD_RESTAPI_STALL_TIMEOUT` is cut off. Before, the server
+  buffered it whole and gave both back at once (GH-5018)
+
 ### Fixed
 
 - `dwd/observation`: a station read from several periods now has the earliest start and latest end

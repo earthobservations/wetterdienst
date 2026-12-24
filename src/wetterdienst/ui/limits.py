@@ -88,8 +88,8 @@ class Limits(BaseModel):
         "before this, is usually answered with those stations and a `timeout-partial` warning instead.",
     )
     stall_timeout: float = Field(
-        description="The seconds a client of a streamed answer (`ndjson`, `csv`) may take nothing of it, after which "
-        "its connection is cut and the answer is incomplete; 0 for none.",
+        description="The seconds a client of a streamed answer (`ndjson`, `csv`), or of another of more than "
+        "256 KiB, may take nothing of it, after which its connection is cut and the answer is incomplete; 0 for none.",
     )
     max_concurrent: int = Field(
         description="The most requests under `/api` the server works on at once, else a 503 with `Retry-After`; "
