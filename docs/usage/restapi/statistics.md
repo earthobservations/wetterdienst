@@ -165,11 +165,19 @@ Separate the entries of a list with commas.
 
 ### Choose the stations
 
-Use exactly one of these ways: ids, a name, a point, a region, or all. A box and the WMO, WIGOS and ICAO lists of
-[Get values](values.md#choose-the-stations) are not taken. This is the next step after `stations`, as `values` is: each
-station is read as `values` reads it and reduced to its groups before the next, so what is held is the groups, never the
-readings of a hundred stations. The shape is always long and the units are those of `values`. A series (a station and
-a parameter) is never merged with another.
+Use exactly one of these ways: ids, a name, a point, a region, or all.
+
+- A box and the WMO, WIGOS and ICAO lists of [Get values](values.md#choose-the-stations) are not taken.
+- Each parameter of each station is a series of its own, never merged with another.
+
+<details>
+<summary>How the stations are read</summary>
+
+This is the next step after `stations`, as `values` is: each station is read as `values` reads it and reduced to its
+groups before the next, so what is held is the groups, never the readings of a hundred stations. The shape is always
+long and the units are those of `values`.
+
+</details>
 
 <!-- parameters -->
 
@@ -282,10 +290,16 @@ a parameter) is never merged with another.
 
 <!-- /parameters -->
 
-The order is fixed, and nothing is chained: `filter` (the time conditions, then the value conditions), the groups of
-`by`, the aggregates, completeness (`max_missing`), `having`, `sort`, `first` (per series, or over the stations with
-`per=none`), `max_rows`. The statistics over the groups (`over_groups`) are made before `having`, `sort` and `first`,
-so `first=5` still gives the mean of all the years.
+The steps run in one order, and nothing is chained:
+
+1. `filter`: the time conditions, then the value conditions.
+2. The groups of `by` and their aggregates.
+3. Completeness (`max_missing`).
+4. `having`, then `sort`, then `first` (in each series, or over the stations with `per=none`).
+5. `max_rows`.
+
+The statistics over the groups (`over_groups`) are made before step 4, so `first=5` still gives the mean of all the
+years.
 
 <details>
 <summary>Ties and ranking over the stations</summary>
@@ -404,12 +418,24 @@ answer. REST, the command line and Python are never cut.
 
 </details>
 
-**What a group is.** A group is one series and one value of each column of `by`. `by=year` is a group a year;
-`by=year,month` a group a month; `by=month` puts every January together (the climate normal); `by=hour` the hours of the
-day over all days; without `by` the whole window of a series is one group. The groups are those of the window (without a
-`timestamp`, from the first value to the last): a period that has no step inside it, the months of a year that the window
-leaves out, is no group. A group that lies wholly before the first or after the last value of a
-series is no row, but is counted (`groups_not_listed`); a hole inside the record is a row.
+**What a group is:** one series and one value of each column of `by`.
+
+| `by` | One group for |
+| --- | --- |
+| `year` | each year |
+| `year,month` | each month of each year |
+| `month` | every January together, and so on: the climate normal |
+| `hour` | each hour of the day, over all days |
+| left out | the whole window of a series |
+
+<details>
+<summary>Which periods are groups</summary>
+
+The groups are those of the window (without a `timestamp`, from the first value to the last): a period that has no step
+inside it, the months of a year that the window leaves out, is no group. A group that lies wholly before the first or
+after the last value of a series is no row, but is counted (`groups_not_listed`); a hole inside the record is a row.
+
+</details>
 
 ## How complete a group is
 
@@ -485,19 +511,29 @@ The aggregates follow these twelve rules, each held by a test that works the cas
 
 ## Which aggregate for which parameter
 
-It follows the parameter's own metadata (`unit_type` and `aggregation` of the parameter table, those `glossary` and
-`coverage` show), and a request the parameter does not allow is a 400 that names the aggregates it does, before any
-station is read, whether or not a station has rows.
+The kind of the parameter decides. A request it does not allow is a 400 that names the aggregates it does.
 
-| Aggregate | Allowed | Refused |
-| --- | --- | --- |
-| `count`, `earliest`, `latest` | every parameter | none |
-| `min`, `max` | every parameter with a magnitude (a zenith angle has one) | directions, weather codes and other codes |
-| `mean` | the same, and not estimates of an error | the same |
-| `sum` | amounts, durations, energies and counts; a temperature **daily or hourly**, as degree days (`°Cd`) or degree hours (`°Ch`: the Hellmann number, heating degree days) | pressure, humidity, wind speed, cloud cover, probabilities, dates; a total over a window of its own whose rows overlap (`precipitation_amount_last_3h` of hourly values, `_multiday`, `_since_last_routine_report`; `_last_1h` of hourly values is each hour once and is allowed); a temperature at any other resolution |
+| Aggregate | Takes |
+| --- | --- |
+| `count`, `earliest`, `latest` | every parameter |
+| `min`, `max` | a parameter with a magnitude, not a direction or a code |
+| `mean` | as `min` and `max`, without estimates of an error |
+| `sum` | amounts, durations, energies, counts and some temperatures |
+
+For `sum`:
+
+- A temperature has it **daily or hourly** only: degree days (`°Cd`) or degree hours (`°Ch`), such as the Hellmann
+  number or heating degree days.
+- Pressure, humidity, wind speed, cloud cover, probabilities and dates have none.
+- Nor does a total whose windows overlap: `precipitation_amount_last_3h` of hourly values, `_multiday`,
+  `_since_last_routine_report`. `_last_1h` of hourly values counts each hour once and is allowed.
 
 <details>
 <summary>Columns finer than the data, means of means, dates of extremes and rounding</summary>
+
+The kind is the parameter's own metadata (`unit_type` and `aggregation` of the parameter table, those `glossary` and
+`coverage` show). A request is refused before any station is read, whether or not a station has rows. A zenith angle
+has a magnitude; weather codes and other codes have none.
 
 A column finer than the resolution is refused too (`by=hour` of daily values, a `month` condition of annual ones), and
 `year_start` of annual values, which have no seasons. The mean over monthly or yearly values is unweighted: the mean of
@@ -555,11 +591,13 @@ A request that runs out of time after some stations can be answered with [part o
 
 ## More examples
 
-Ten questions on DWD's `daily/climate_summary`, nine of them on Potsdam (03987), each held to the truth worked out a second way
-(plain Python over the rows, or DWD's own annual datasets):
+Ten questions on DWD's `daily/climate_summary`, nine of them on Potsdam (03987), each held to the truth worked out a
+second way (plain Python over the rows, or DWD's own annual datasets). Two are here, the other eight below them.
+
+How many frost days did each year have? 132 years, equal to DWD's `count_days_frost`, with their mean under
+`over_groups`.
 
 ```bash
-# 1. Frost days per year, and their mean over the years under over_groups: 132 years, equal to DWD's count_days_frost.
 curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -569,19 +607,11 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "filter=value<0" \
   -d "aggregate=count" \
   -d "by=year"
+```
 
-# 2. Tropical nights 1961 to 1990: 0.2333 a year (24 of the 30 years have none, which count).
-curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
-  -d "provider=dwd" \
-  -d "network=observation" \
-  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
-  -d "stations=03987" \
-  -d "timestamp=1961/1990" \
-  -d "filter=value>=20" \
-  -d "aggregate=count" \
-  -d "by=year"
+Which were the coldest winters (December to February, a year ends in November)? 1940, 1963 and 1947.
 
-# 3. The coldest winters (December to February, a year ends in November): 1940, 1963, 1947.
+```bash
 curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -594,8 +624,24 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "by=year" \
   -d "sort=mean" \
   -d "first=3"
+```
 
-# 4. The five warmest years: 2024, 2019, 2018, 2023 and 2020 (a year that is not over, such as 2026 now, has no mean).
+<details>
+<summary>Eight more</summary>
+
+```bash
+# Tropical nights 1961 to 1990: 0.2333 a year (24 of the 30 years have none, which count).
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
+  -d "stations=03987" \
+  -d "timestamp=1961/1990" \
+  -d "filter=value>=20" \
+  -d "aggregate=count" \
+  -d "by=year"
+
+# The five warmest years: 2024, 2019, 2018, 2023 and 2020 (a year that is not over, such as 2026 now, has no mean).
 curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -606,13 +652,8 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "by=year" \
   -d "sort=-mean" \
   -d "first=5"
-```
 
-<details>
-<summary>Eight more</summary>
-
-```bash
-# 5. The Hellmann number of the coldest winters, in degree days.
+# The Hellmann number of the coldest winters, in degree days.
 curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -626,7 +667,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "sort=sum" \
   -d "first=3"
 
-# 6. The statistics of 24 December.
+# The statistics of 24 December.
 curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -636,7 +677,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "filter=month=12,day=24" \
   -d "aggregate=count,min,max,mean"
 
-# 7. The wettest months ever: July 1907, July 2011, August 2002.
+# The wettest months ever: July 1907, July 2011, August 2002.
 curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -648,7 +689,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "sort=-sum" \
   -d "first=3"
 
-# 8. Summer days per year: 132 years, equal to DWD's count_days_summer.
+# Summer days per year: 132 years, equal to DWD's count_days_summer.
 curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -659,7 +700,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "aggregate=count" \
   -d "by=year"
 
-# 9. The first frost of each autumn season (July to June).
+# The first frost of each autumn season (July to June).
 curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "provider=dwd" \
   -d "network=observation" \
@@ -671,7 +712,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "aggregate=earliest" \
   -d "by=year"
 
-# 10. How complete is a station: Hamburg-Kirchwerder lacks 4,169 days, in 13 years (1976 to 1988), whose mean is null.
+# How complete is a station: Hamburg-Kirchwerder lacks 4,169 days, in 13 years (1976 to 1988), whose mean is null.
 curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "provider=dwd" \
   -d "network=observation" \

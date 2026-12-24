@@ -330,6 +330,19 @@ def test_the_limits_of_a_topic_page_are_the_defaults(name: str) -> None:
             assert float(number.replace(",", "")) == getattr(settings, setting), f"{setting}: the page says {number}"
 
 
+@pytest.mark.parametrize("name", TOPIC_PAGES)
+def test_the_entries_of_a_topic_page_are_parameters_of_its_route(name: str) -> None:
+    """Test that the parameters a page about a topic lists have the type, default and examples of its route."""
+    route = TOPIC_PAGES[name]
+    entries = _entries(_DOCS / name)
+    assert entries, "the page lists no parameter"
+    documented = _documented(route)
+    assert {entry: (kind, default) for entry, kind, default, _ in entries} == {
+        entry: documented[entry] for entry, *_ in entries
+    }
+    _check_examples(_DOCS / name, route, PAGES[route][1])
+
+
 def _sentences(page: Path) -> dict[str, str]:
     """Give what a page says of each parameter, without its example."""
     return {name: " ".join(text.split("Example:")[0].split()) for name, _, _, text in _entries(page)}
@@ -348,6 +361,10 @@ def test_a_shared_parameter_has_the_words_of_values(route: str) -> None:
 def test_each_example_of_a_parameter_is_accepted(route: str) -> None:
     """Test that every entry has an example, of its own parameter, which the request model accepts."""
     page, model = PAGES[route]
+    _check_examples(page, route, model)
+
+
+def _check_examples(page: Path, route: str, model: type[BaseModel]) -> None:
     for name, _, _, text in _entries(page):
         example = _EXAMPLE.search(text)
         assert example, f"{name} has no example"

@@ -120,16 +120,80 @@ The answer to the REST call, shortened to the report of the search and the one r
 
 ## Filter, sort and first
 
-| Option | Meaning | Example |
-| --- | --- | --- |
-| `filter` | the rows that meet every condition (joined by `,`): `column`, an operator and a number; a column is `value`, a calendar part or [a parameter's name](#parameters-as-columns) | `value<=-20,month=12\|1\|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2` |
-| `sort` | the order of the answer: columns joined by `,`, `-` before one for descending | `-value`, `month,day`, `temperature_air_min_2m` |
-| `first` | the first N rows of each group in the `sort` order; the rows that tie with the last one are kept | `1` |
-| `by` | the groups `first` counts in, default the station; `none` is all stations together | `station_id,year` |
-| `max_rows` | the most rows of the whole answer, the first of its order: the last step, after the others | `20` |
+Five options, in a fixed order: `filter`, then `sort` and `first` (in the groups of `by`), then `max_rows`.
 
-The order is fixed: `filter`, then `sort` and `first`, then `max_rows`. Two rules cross the options: `first` needs `sort` (the first rows of which order?) and `by` needs `first`; each refusal says
-which option to add.
+<!-- parameters -->
+
+- **`filter`** · text · optional
+
+  Keep the rows that meet every condition, separated by commas. A condition is a column, an operator and a number; the
+  column is `value`, a calendar part or [a parameter's name](#parameters-as-columns).
+  Example: `filter=value<=-20,month=12|1|2`
+
+- **`sort`** · text · optional
+
+  The order of the answer: columns separated by commas, `-` before one for descending. Example: `sort=-value`
+
+- **`first`** · whole number, 1 to 10000 · optional
+
+  The first so many rows of each group in that order. Rows that tie with the last one are kept. Needs `sort`.
+  Example: `first=10`
+
+- **`by`** · text · optional
+
+  The groups `first` counts in, by default each station; `none` is all stations together. Needs `first`.
+  Example: `by=station_id,year`
+
+- **`max_rows`** · whole number, 1 to 10000 · optional
+
+  The most rows of the whole answer, the first of its order, after everything else. Example: `max_rows=20`
+
+<!-- /parameters -->
+
+A `first` without `sort`, or a `by` without `first`, is refused, and the refusal names the option to add.
+
+Which were the ten hottest days?
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_max_2m" \
+  -d "stations=01975" \
+  -d "timestamp=1900/2024" \
+  -d "sort=-value" \
+  -d "first=10"
+```
+
+Which was the coldest day of every year?
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
+  -d "stations=01975" \
+  -d "timestamp=1900/2024" \
+  -d "sort=value" \
+  -d "first=1" \
+  -d "by=station_id,year"
+```
+
+On which days was it -20 degrees or colder, the latest first?
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
+  -d "stations=01975" \
+  -d "timestamp=1900/2024" \
+  -d "filter=value<=-20" \
+  -d "sort=-timestamp"
+```
+
+<details>
+<summary>Four more questions</summary>
 
 ```bash
 # The lowest temperature of a station in the window, and the days it was measured on.
@@ -141,37 +205,6 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "timestamp=1900/2024" \
   -d "sort=value" \
   -d "first=1"
-
-# The ten hottest days.
-curl -G "https://wetterdienst.eobs.org/api/v1/values" \
-  -d "provider=dwd" \
-  -d "network=observation" \
-  -d "parameters=daily/climate_summary/temperature_air_max_2m" \
-  -d "stations=01975" \
-  -d "timestamp=1900/2024" \
-  -d "sort=-value" \
-  -d "first=10"
-
-# The coldest day of every year.
-curl -G "https://wetterdienst.eobs.org/api/v1/values" \
-  -d "provider=dwd" \
-  -d "network=observation" \
-  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
-  -d "stations=01975" \
-  -d "timestamp=1900/2024" \
-  -d "sort=value" \
-  -d "first=1" \
-  -d "by=station_id,year"
-
-# The days at or below -20 degrees, latest first.
-curl -G "https://wetterdienst.eobs.org/api/v1/values" \
-  -d "provider=dwd" \
-  -d "network=observation" \
-  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
-  -d "stations=01975" \
-  -d "timestamp=1900/2024" \
-  -d "filter=value<=-20" \
-  -d "sort=-timestamp"
 
 # The warmest 24 December of all the stations of a list.
 curl -G "https://wetterdienst.eobs.org/api/v1/values" \
@@ -209,7 +242,21 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "by=none"
 ```
 
+</details>
+
 ## What the options do
+
+The options pick from the values as the answer would give them: checked, in your units and with readable names. The
+stations are chosen first, then the options choose among their rows.
+
+- A missing value meets no condition and is never among the `first`.
+- `year`, `month`, `day` and `hour` are UTC.
+- `first` counts apart for each parameter, at each station unless `by` says otherwise. With
+  [parameters as columns](#parameters-as-columns) it counts timestamps.
+- Rows that tie with the last one are all kept.
+
+<details>
+<summary>The rules in full: when they act, missing values, the calendar, groups and ties</summary>
 
 The options act on the values as the answer would have them: after the plausibility checks and the conversion of units
 (`value` is in the unit the answer is in, and a value a hard check nulled is null), after the humanizing of the names, and
@@ -233,6 +280,8 @@ before the options choose the rows.
 - **Ties.** A row is kept when fewer than `first` rows of its group sort strictly before it, so every row that ties with
   the last one kept is kept too: `first=1` on a record that three days share is three rows. Two rows tie when all the
   columns of `sort` are equal; add `timestamp` to `sort` to have one.
+
+</details>
 
 <details>
 <summary>The row cap, the order of the answer, units, the wide shape and formats</summary>
@@ -274,11 +323,8 @@ before the options choose the rows.
 
 ## Parameters as columns
 
-A parameter's name is a column of `filter` and `sort`, for conditions on **two parameters of one station at one
-time**: frost with strong gusts, or the wind on the coldest days. A row is then a **timestamp** of a station (and a
-resolution), not one reading, and the name stands for that parameter's value at it. "One time" is an equal timestamp, not
-an equal interval: within one resolution two parameters meet where their stamps are the same, whatever span each value
-covers (a mean over a day and a maximum over the same day meet at the stamp both carry):
+A parameter's name is a column of `filter` and `sort` too, for **two parameters of one station at one time**: frost
+with strong gusts, or the wind on the coldest days. A row is then a **timestamp**, not one reading.
 
 Read on 2026-11-25 over the record of Potsdam up to 2024:
 
@@ -307,6 +353,9 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
 <details>
 <summary>Names, units, ties and limits of a parameter as a column</summary>
 
+- **One time** is an equal timestamp (of a station and a resolution), not an equal interval: within one resolution two
+  parameters meet where their stamps are the same, whatever span each value covers (a mean over a day and a maximum
+  over the same day meet at the stamp both carry). The name stands for that parameter's value at it.
 - **Names.** The name the answer gives the parameter (`parameter` of the long shape, the column of the wide one, after `humanize`), in either case, among the parameters **of the request**: `temperature_air_min_2m`. Letters, digits and underscores only. Anything else is refused with the names the request has and the closest of them: a 422 located at the option, as a text that cannot be read is, but known only once the request is. A bare name can become ambiguous when a dataset gains a parameter of that name: the spelling after the dataset guards against it. A provider's own names with a space or a sign (`humanize=false`) cannot be written: ask for the humanised names.
 - **The same name twice.** A name two requested datasets share (`temperature_air_2m` in `temperature_air` and `dew_point` of the hourly data) is refused, with the spellings that say which; write it after its dataset, as the wide shape does when datasets of several names are requested: `dew_point_temperature_air_2m`. In a request of one dataset a parameter's own name is the one the answer writes and wins (`water_equivalent_snow_depth` is a parameter of `water_equivalent`, and `snow_depth` after its dataset spells the same). Where no spelling tells a parameter apart (`daily/water_equivalent` with `daily/climate_summary`, which has a `snow_depth` too), the refusal says so: request `water_equivalent` alone for its `snow_depth`.
 - **A column of the options.** `value`, `year`, `month`, `day`, `hour`, `timestamp` and `station_id` are the columns, never a name, and neither are the reserved words (`window`, `aggregate`, `count`, `min`, ...): each is a 422. No parameter of any provider is called like one (a test holds every provider to it).
@@ -332,6 +381,20 @@ Did you mean temperature_air_min_2m? Example: filter=value<=-20,month=12|1|2 or 
 
 ## What was searched
 
+An answer to a request with one of the options says what it looked at, in `metadata.search`. Read the dates before
+the counts: a station's data may start later, or stop earlier, than you asked.
+
+| Member | What it tells you |
+| --- | --- |
+| `first_timestamp`, `last_timestamp` | the period each series was searched over |
+| `searched`, `expected` | the values searched, and how many the request covers |
+| `matched` | the rows the options chose |
+
+An extreme can be a faulty reading, so look at its `quality_flags`.
+
+<details>
+<summary>What a search covers, and faulty extremes</summary>
+
 An answer to a request with one of the options has `metadata.search`, so that a reader knows from when to when the
 search went and whether it was complete, and says when it was not. It is there when nothing matched too. The `series`
 come before the `totals`, and in each series the dates (`first_timestamp`, `last_timestamp`) before the counts: **read the dates first**. A
@@ -346,6 +409,8 @@ options do not judge a reading; they find it. Where a row they put first carries
 an `extreme-flagged` warning that names the station, the date, the value and the flag: for every row `first` keeps, and
 for the first row of each series where there is a `sort` alone; only where `sort` orders by `value` or by a parameter's
 name. The flags that count, with the provider's words, are on [A flagged extreme](../../data/quality-flags.md#a-flagged-extreme).
+
+</details>
 
 <details>
 <summary>The search report, member by member</summary>
@@ -412,10 +477,18 @@ the rows chosen before `max_rows`; a tool's answer that is cut to its budget kee
 
 ## The grammar
 
-The text of each option is read by a small parser of its own and by nothing else: no regular expression, no `eval`, no
-SQL, no function, no nesting, no `or`, and a parameter's name only as a column, looked up among the parameters of the
-request and nowhere else. What is not in the rules below is not read, and a text
-that is not in it is refused. The reading is linear in the length of the text, and every text is bounded.
+A condition is a column, an operator (`=`, `!=`, `<`, `<=`, `>`, `>=`) and a number. All conditions must hold: there
+is no `or` between them, but a list such as `12|1|2` takes any of its numbers.
+
+| Write | It means |
+| --- | --- |
+| `value<=-20` | -20 or less |
+| `month=12\|1\|2` | December, January or February |
+| `value>=-20,value<=-10` | from -20 to -10 |
+| `month,-value` | by month, the highest first in each (`sort`) |
+| `station_id,year` | each year of each station (`by`) |
+
+A text that cannot be read is a 422 that says where it goes wrong and what to write instead.
 
 <details>
 <summary>Every rule</summary>
@@ -441,6 +514,14 @@ max_rows = a whole number from 1 to 10000
 
 </details>
 
+<details>
+<summary>How the text is read, and what an error says</summary>
+
+The text of each option is read by a small parser of its own and by nothing else: no regular expression, no `eval`, no
+SQL, no function, no nesting, no `or`, and a parameter's name only as a column, looked up among the parameters of the
+request and nowhere else. What is not in the rules below is not read, and a text
+that is not in it is refused. The reading is linear in the length of the text, and every text is bounded.
+
 An error names the option, the position of the character where the text goes wrong, what is found there and what is
 allowed, and says what to write instead. It is a 422 located at the option (the `loc` of the error is the option), a
 tool error of the MCP tool, a usage error on the command line and a `RowSelectionError` (a `RequestError`) in Python. A
@@ -457,6 +538,8 @@ word that can be a parameter's name passes that reading, and is refused once the
 `top` is not an option: it is the northern edge of a bounding box. `limit` and `offset` are not
 options either: the 422 (a tool error, a usage error) says that the most rows of an answer are `max_rows`, and that there
 is no paging.
+
+</details>
 
 ## Limits and streaming
 
@@ -534,8 +617,17 @@ The other errors are those of [Get values](values.md#what-can-go-wrong).
 
 ## What is not evaluated
 
-Nothing else is: the options are no query language. There is no `or`, no nesting, no function, no arithmetic, no
-regular expression, no comparison of two columns, no aggregation (a count, a mean: that is [statistics](statistics.md)) and no chain of steps: one fixed
-order, `filter`, then `sort`, then `first`. `window`, `year_start`, `timezone`, `aggregate`, `having`, `per` and
-`max_missing` are reserved names: no option or column will be given them for another meaning. Nothing is kept on the
-server between requests.
+The options are no query language. For counts, sums and means use [statistics](statistics.md).
+
+- No `or` and no nesting.
+- No function, arithmetic or regular expression.
+- No comparison of two columns.
+- No aggregation and no chain of steps: the one order is `filter`, then `sort`, then `first`.
+
+<details>
+<summary>Reserved names, and what the server keeps</summary>
+
+`window`, `year_start`, `timezone`, `aggregate`, `having`, `per` and `max_missing` are reserved names: no option or
+column will be given them for another meaning. Nothing is kept on the server between requests.
+
+</details>
