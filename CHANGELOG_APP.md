@@ -16,6 +16,11 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-24
+
+Paired with backend 0.208.0. It needs no route or field that 0.207.0 or 0.206.0 lacks and runs with
+them too.
+
 ### Added
 
 - `[Docs]` Python, command line, REST and MCP of one example are tabs (the pages of one endpoint,
@@ -24,8 +29,11 @@ Types of changes:
   shown (GH-5029)
 - `[Explorer]` The warnings of the backend are listed above the result, and an answer with no rows
   says so (GH-4908)
-- `[Explorer]` The unit of the values in the table, on the chart's axis, as a `# Units:` line of the
-  CSV and in the JSON and GeoJSON (GH-4868)
+- `[Explorer]` The unit of the values in the table, on the chart's axis and readout, as a `# Units:`
+  line of the CSV (worded in the page's language) and in the JSON and GeoJSON. Where the parameters
+  differ in unit, the table has a column `unit` and the chart names each series' unit; in the wide
+  shape each parameter's header has its own. Copied rows and the downloads made by the backend ("Get
+  this data", the streamed CSV) have none, nor do rows the query panel has rewritten (GH-4868)
 - `[Explorer]` "Show" brings the result into view, and a result that is of an earlier selection says
   so (GH-4868)
 
@@ -36,8 +44,9 @@ Types of changes:
 - `[Docs]` On a wide screen (from 1280 px) the call and answer of an API page stand beside its
   parameters. "On this page" is then folded above the text (GH-5029)
 - `[Explorer]` A select with one option is chosen, a required date range that no station bounds
-  starts with the last days (said under the fields), and a missing date is said only after "Show"
-  is pressed (GH-4868)
+  starts with the last days (of the record where the stations have all ended, ahead of today for a
+  forecast; said under the fields), and a missing date is said only after "Show" is pressed
+  (GH-4868)
 
 ### Fixed
 
@@ -3482,7 +3491,8 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 - Add Andreas Motl to authors list
 -
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.68.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.69.0...HEAD
+[0.69.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.68.0...app-v0.69.0
 [0.68.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.67.0...app-v0.68.0
 [0.67.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.66.0...app-v0.67.0
 [0.66.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.65.0...app-v0.66.0
