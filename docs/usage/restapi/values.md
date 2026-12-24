@@ -347,7 +347,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 ### Choose the rows
 
 The server can pick rows for you, such as the ten hottest days. How these work together, and what the answer then
-reports about its search, is under [Choose the rows](../restapi.md#choose-the-rows).
+reports about its search, is under [Choose the rows](choose-the-rows.md).
 
 <!-- parameters -->
 

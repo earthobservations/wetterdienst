@@ -25,6 +25,8 @@ Types of changes:
 
 ### Fixed
 
+- `[Docs]` the examples of `statistics` for Potsdam's frost and summer days from 1893 to 2024 named
+  133 years; the answer has 132 (GH-5030)
 - REST API: a `csv` stream that ran into the request timeout while its station had rows kept what its
   walk over the stations had read in memory until Python's next full garbage collection; the walk is
   now freed as soon as that station is read (GH-5046)

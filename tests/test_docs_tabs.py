@@ -30,7 +30,9 @@ _FENCE = re.compile(r"^(`{3,})([^\n`]*)\n(.*?)^\1[ \t]*$", re.MULTILINE | re.DOT
 _OPTIONS = re.compile(r"\A(?:---\n.*?\n---\n|(?::\w+:.*\n)+)", re.DOTALL)
 
 #: what two variants must agree on, where both say it
-_STATIONS = ("stations", "name", "wmo_id")
+_STATIONS = ("stations", "name", "wmo_id", "station", "latitude", "longitude")
+#: what picks, groups or reduces the values
+_OPTIONS_OF_VALUES = ("aggregate", "by", "filter", "sort", "first")
 
 
 def _blocks() -> list[tuple[str, dict[str, str]]]:
@@ -61,8 +63,8 @@ def _code(text: str, *languages: str) -> list[str]:
 def _asked(values: dict) -> dict[str, str]:
     """Keep of a request what the variants are compared by, each in one form."""
     asked = {}
-    for key in ("provider", "network", "periods", *_STATIONS):
-        if values.get(key):
+    for key in ("provider", "network", "periods", *_STATIONS, *_OPTIONS_OF_VALUES):
+        if values.get(key) is not None:
             value = values[key]
             asked[key] = ",".join(value) if isinstance(value, list) else str(value)
     parameters = values.get("parameters")
@@ -76,6 +78,16 @@ def _asked(values: dict) -> dict[str, str]:
     return asked
 
 
+def _words_of_a_reading(name: str, node: ast.Call) -> dict:
+    """Give what a call that reads the values says: the point, or what picks and reduces the values."""
+    words = {word.arg: ast.literal_eval(word.value) for word in node.keywords}
+    if "latlon" in words:
+        words["latitude"], words["longitude"] = words.pop("latlon")
+    if name == "statistics":
+        words["aggregate"] = ast.literal_eval(node.args[0])
+    return {key: word for key, word in words.items() if key in ("latitude", "longitude", *_OPTIONS_OF_VALUES)}
+
+
 def _python_requests(text: str) -> list[dict[str, str]]:
     values: dict = {}
     for code in _code(text, "python", ""):
@@ -85,6 +97,9 @@ def _python_requests(text: str) -> list[dict[str, str]]:
             if not isinstance(node, ast.Call):
                 continue
             name = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            if name in ("interpolate", "summarize", "statistics", "all"):
+                values |= _words_of_a_reading(name, node)
+                continue
             if not (
                 name.endswith("Request") or name in ("filter_by_station_id", "filter_by_name", "find_stations_by_id")
             ):
