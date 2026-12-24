@@ -12,6 +12,7 @@ import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
 import { COMPARE_NETWORK, comparePath, MAX_SIDES } from '~/utils/compare-link'
+import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
 import { placeOfQuery } from '~/utils/place-link'
 import { defaultRange, HIGH_RESOLUTION_MAX_VALUES } from '~/utils/row-window'
 import { MAX_ADDITIONAL_STATIONS, MAX_STATION_DISTANCE, serverDataSettings } from '~/utils/server-settings'
@@ -142,8 +143,9 @@ function toQuery(
   return q
 }
 
-// Every one of the values settings written, whatever it is: one left out is read back as the server's default, which
-// may not be the value the link was copied with (GH-2359)
+// The shape and the two switches written, whatever they are: one left out is read back as the server's default, which
+// may not be the value the link was copied with (GH-2359). The other settings are written where they are not the
+// server's own (`settingsAddress`, GH-4842)
 function dataSettingsToQuery(settings: DataSettings): Record<string, string> {
   return {
     // the names and units are the app settings', and are not in the address, except where a link that carried
@@ -246,7 +248,7 @@ const startingSettings = ref<DataSettings>({
   minGainOfValuePairs: 0.10,
   numAdditionalStations: 3,
 })
-const settingsFromLink: Partial<DataSettings> = {}
+const settingsFromLink: Partial<DataSettings> = addressSettings(initialQuery)
 // What the link carries of the names and the conversion, read now: the address is rewritten as the page's state settles
 const linkChoices = {
   humanize: initialQuery.humanize == null ? undefined : initialQuery.humanize.toString() === 'true',
@@ -351,6 +353,11 @@ function seedSettings(reported: Partial<DataSettings>, overLink?: ReadonlySet<ke
   seeding = false
 }
 
+// whether `startingSettings` are the server's: until then what the link names, and what the user set, is kept in the
+// address whatever wetterdienst's own is
+let serverAnswered = false
+const isPinned = (key: keyof DataSettings) => !serverAnswered && (key in settingsFromLink || changedSettings.has(key))
+
 // The server's defaults (GH-2359), once it reports them: each takes the place of a setting the link
 // does not name and the user has not changed while the answer was on its way. A server without
 // the endpoint, or one that fails, leaves wetterdienst's. The request still names every setting, so
@@ -361,6 +368,7 @@ const seededFromServer = useServerSettings().then((server) => {
   const reported = serverDataSettings(server)
   seedSettings(reported)
   Object.assign(startingSettings.value, reported)
+  serverAnswered = true
   return true
 })
 
@@ -382,6 +390,22 @@ async function reseedForShape(shape: DataSettings['shape']) {
   const server = await serverSettingsFor({ shape })
   if (asked === shapeAsked && server)
     seedSettings(serverDataSettings(server), SHAPE_SETTINGS)
+}
+
+const parameterSelectionRef = ref<InstanceType<typeof ParameterSelection> | null>(null)
+
+// A link's radius for a parameter that is not selected once the selection has been checked against the network is none of its settings: sent, one for a name the
+// backend does not know would fail the request (GH-4842)
+// until then the address keeps them as the link named them. `post`: the selection has reached the page by then, which a `pre` watcher of the page's runs before
+let radiiUnchecked = !!settingsFromLink.useStationDistancePerParameter
+if (radiiUnchecked) {
+  const stop = watch(() => parameterSelectionRef.value?.settled, (settled) => {
+    if (!settled)
+      return
+    radiiUnchecked = false
+    dataSettings.value.useStationDistancePerParameter = selectedRadii(dataSettings.value.useStationDistancePerParameter, parameterSelectionState.value.selection.parameters)
+    void nextTick(() => stop())
+  }, { flush: 'post' })
 }
 
 // Track parameter distance entries with stable IDs
@@ -469,6 +493,14 @@ watch(
     () => dataSettings.value.shape,
     () => dataSettings.value.skipEmpty,
     () => dataSettings.value.dropNulls,
+    () => dataSettings.value.skipThreshold,
+    () => dataSettings.value.skipCriteria,
+    () => dataSettings.value.useNearbyStationDistance,
+    () => dataSettings.value.stationDistanceHomogeneous,
+    () => dataSettings.value.stationDistanceHeterogeneous,
+    () => dataSettings.value.useStationDistancePerParameter,
+    () => dataSettings.value.minGainOfValuePairs,
+    () => dataSettings.value.numAdditionalStations,
     selectedLeadTime,
   ],
   // A rejected navigation (e.g. superseded by a subsequent replace() before
@@ -479,6 +511,7 @@ watch(
         query: {
           ...toQuery(parameterSelectionState.value, stationSelectionState.value, initialInterpolationStationId.value, initialStationIds.value),
           ...dataSettingsToQuery(dataSettings.value),
+          ...settingsAddress(dataSettings.value, startingSettings.value, radiiUnchecked ? Object.keys(dataSettings.value.useStationDistancePerParameter) : parameterSelectionState.value.selection.parameters, isPinned),
           // a range cleared stays so in a link: with none, the page would start one (GH-3457)
           ...(rangeCleared.value && !stationSelectionState.value.dateRange.startDate && !stationSelectionState.value.dateRange.endDate ? { range: 'all' } : {}),
           // the default run is left out: unlike the data settings, it is no server setting, so a link
@@ -671,7 +704,6 @@ const hasLocationSelection = computed(() => {
 
 watch(hasLocationSelection, chosen => emit('selection', chosen), { immediate: true })
 
-const parameterSelectionRef = ref<InstanceType<typeof ParameterSelection> | null>(null)
 const stationSelectionRef = ref<InstanceType<typeof StationSelection> | null>(null)
 
 // What the tour waits for, step by step, and what it sets (GH-5035)

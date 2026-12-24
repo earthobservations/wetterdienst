@@ -30,6 +30,13 @@ Types of changes:
 - `[Docs]` On a wide screen (from 1280 px) the call and answer of an API page stand beside its
   parameters. "On this page" is then folded above the text (GH-5029)
 
+### Fixed
+
+- `[Explorer]` A link, and so a shared one, now keeps the skip threshold and criterion and the
+  settings of an interpolation or summary (nearby station distance, search radii, also per
+  parameter, minimum gain, additional stations). Before, the link showed other numbers than the
+  screen it was copied from. A setting at the server's default is not in the link (GH-4842)
+
 ## [0.68.0] - 2026-12-24
 
 Paired with backend 0.208.0. It needs no route or field that 0.207.0 or 0.206.0 lacks and runs with
