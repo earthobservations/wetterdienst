@@ -2141,8 +2141,8 @@ answer it was.
 
 A stream (`ndjson`, `csv`), and an answer sent as one body of more than 256 KiB, hold their request's place in the
 [limit on requests](#concurrency) and its [rows in flight](#rows-in-flight) until they have been taken (but for the
-last pieces, which the server buffers). A smaller body is buffered whole and holds nothing. A client that stays
-connected and reads nothing would hold them for ever, so the server cuts its connection when it has taken nothing for
+last pieces, which the server buffers). A smaller body is handed over whole and holds nothing, unless earlier answers on the same connection are still
+waiting to be taken. A client that stays connected and reads nothing would hold them for ever, so the server cuts its connection when it has taken nothing for
 `WD_RESTAPI_STALL_TIMEOUT` (`restapi_stall_timeout`, in seconds), 600 by default, `0` for never. Such an answer is
 incomplete and shows it: a stream ends without its last chunk and an NDJSON answer has no `end` line, and a body is
 shorter than its `Content-Length`, each of which a client reports as an error. No `error` line is sent, since the

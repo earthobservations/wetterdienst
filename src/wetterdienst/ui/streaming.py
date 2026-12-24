@@ -368,19 +368,20 @@ def held_to(send: Send, seconds: float | None) -> Send:
 
     async def held(message: Message) -> None:
         if message["type"] != "http.response.body":
-            await _within(send, message, seconds)
+            await within(send, message, seconds)
             return
         body = message.get("body", b"")
         more_body = message.get("more_body", False)
         for start in range(0, len(body) or 1, PIECE_BYTES):
             piece = body[start : start + PIECE_BYTES]
             last = start + PIECE_BYTES >= len(body)
-            await _within(send, {**message, "body": piece, "more_body": more_body or not last}, seconds)
+            await within(send, {**message, "body": piece, "more_body": more_body or not last}, seconds)
 
     return held
 
 
-async def _within(send: Send, message: Message, seconds: float | None) -> None:
+async def within(send: Send, message: Message, seconds: float | None) -> None:
+    """Send one message, and raise `Stalled` where the client has not made room for it in `seconds` (None: ever)."""
     try:
         async with asyncio.timeout(seconds):
             await send(message)

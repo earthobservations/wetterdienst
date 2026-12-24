@@ -131,7 +131,11 @@ def test_a_client_that_stops_reading_is_cut_off_and_gives_its_place_and_rows_bac
     assert not tail.endswith(_LAST_CHUNK)
     assert _END not in tail
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
-    assert any("took nothing of the stream for 1 seconds" in message for message in warnings)
+    # once, by the stream: the middleware holds its messages to the same time, which began later
+    assert [message for message in warnings if "took nothing" in message] == [
+        message for message in warnings if "took nothing of the stream for 1 seconds" in message
+    ]
+    assert len([message for message in warnings if "took nothing" in message]) == 1
     # the cut is no failure of the server, neither its own nor one that uvicorn finds
     assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
 
@@ -596,8 +600,11 @@ def test_a_client_that_leaves_mid_body_gives_its_place_back_at_once(
     assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
 
 
-def _drive_one_body(body: bytes, *, tool: bool = False, takes: bool = True) -> tuple[list[Message], int]:
-    """Serve one body of `body` under `/api` by hand: the body messages that reached the server, and `in_flight`."""
+def _drive_one_body(body: bytes, *, tool: bool = False, stuck: str | None = None) -> tuple[list[Message], int]:
+    """Serve one body of `body` under `/api` by hand: the messages that reached the server, and `in_flight`.
+
+    The server never takes a message of the type `stuck`.
+    """
     from starlette.applications import Starlette  # noqa: PLC0415
     from starlette.responses import Response  # noqa: PLC0415
     from starlette.routing import Route  # noqa: PLC0415
@@ -614,10 +621,9 @@ def _drive_one_body(body: bytes, *, tool: bool = False, takes: bool = True) -> t
             return next(asked, None) or await never
 
         async def send(message: Message) -> None:
-            if message["type"] == "http.response.body":
-                sent.append(message)
-                if not takes:
-                    await never
+            sent.append(message)
+            if message["type"] == stuck:
+                await never
 
         scope = {
             "type": "http",
@@ -644,6 +650,7 @@ def test_only_a_large_body_for_a_client_is_sent_in_pieces(size: int, *, tool: bo
     body = bytes(range(256)) * (size // 256) + b"x" * (size % 256)
 
     sent, _ = _drive_one_body(body, tool=tool)
+    sent = [m for m in sent if m["type"] == "http.response.body"]
 
     assert len(sent) == pieces
     assert b"".join(m["body"] for m in sent) == body
@@ -658,7 +665,20 @@ def test_a_server_that_gives_no_hold_on_the_connection_gets_a_large_body_unfinis
     """Without `abort`, the rest is not handed over, and the place comes back."""
     monkeypatch.setenv("WD_RESTAPI_STALL_TIMEOUT", "0.1")
 
-    sent, in_flight = _drive_one_body(b"x" * (_PACED_BODY_BYTES * 2), takes=False)
+    sent, in_flight = _drive_one_body(b"x" * (_PACED_BODY_BYTES * 2), stuck="http.response.body")
 
     assert in_flight == 0
-    assert [(len(m["body"]), m["more_body"]) for m in sent] == [(PIECE_BYTES, True)]
+    assert [(len(m["body"]), m["more_body"]) for m in sent[1:]] == [(PIECE_BYTES, True)]
+
+
+@pytest.mark.parametrize("size", [1, _PACED_BODY_BYTES * 2], ids=["small", "large"])
+def test_an_answer_whose_start_the_server_does_not_take_gives_its_place_back(
+    monkeypatch: pytest.MonkeyPatch, size: int
+) -> None:
+    """The server takes no message while the connection holds an earlier answer: the start waits, whatever the size."""
+    monkeypatch.setenv("WD_RESTAPI_STALL_TIMEOUT", "0.1")
+
+    sent, in_flight = _drive_one_body(b"x" * size, stuck="http.response.start")
+
+    assert in_flight == 0
+    assert [m["type"] for m in sent] == ["http.response.start"]

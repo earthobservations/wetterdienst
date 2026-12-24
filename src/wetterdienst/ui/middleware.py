@@ -54,8 +54,9 @@ The request id, the host check, the cap on requests served at once, the request 
   connection cut, and its place and rows are given back. That holds for a stream (`ui.streaming`) and for a body of
   more than `_PACED_BODY_BYTES`, which is handed to the server in pieces as the client takes it (GH-5018): the
   request is done, and gives its place and rows back, when the last pieces are handed over. A smaller body is
-  buffered by the server whole. A stream that ended while the thread of its chunk still worked gives them back once
-  it has ended.
+  handed over whole. Every message is held to the timeout, a small answer's included: the server takes none while
+  the connection still holds an earlier answer. A stream that ended while the thread of its chunk still
+  worked gives them back once it has ended.
 - **`X-Content-Type-Options: nosniff`** is sent with every response, a problem's included (`ui.problems`), unless the
   response has the header already, so that it is not sent twice (GH-3349). A `Content-Security-Policy` is not sent
   here: the answers that carry one set it themselves (`ui.restapi`).
@@ -91,6 +92,7 @@ from wetterdienst.ui.streaming import (
     cut_stalled,
     drop_tracebacks,
     held_to,
+    within,
 )
 from wetterdienst.util.cancellation import Cancellation, WorkAbandoned, cancellable
 from wetterdienst.util.hosts import host_of_header, host_of_origin, is_allowed
@@ -272,7 +274,7 @@ class _Exchange:
         self._overflowed = False
 
     def pace(self, stall_timeout: float | None) -> None:
-        """Send a large body in pieces, and cut a client that takes nothing of it for `stall_timeout` seconds."""
+        """Hold the answer to `stall_timeout`: a client that takes nothing is cut, and a large body goes in pieces."""
         self._paced = True
         self._stall_timeout = stall_timeout
 
@@ -333,23 +335,23 @@ class _Exchange:
     async def send(self, message: Message) -> None:
         """Send to the client, with the request id and the deprecation headers, unless it was answered or has gone.
 
-        A large body is handed over in pieces (`pace`), so that the request is not done, and keeps its place and rows,
-        until the client has taken it but for the last pieces the server buffers. A stream hands over small pieces
-        itself (`ui.streaming`).
+        In a paced exchange (`pace`) every message is held to the stall timeout: a server waits before any of them
+        while the connection still holds what an earlier answer on it sent. A large body is handed over in pieces
+        besides, so that the request is not done, and keeps its place and rows, until the client has taken it but for
+        the last pieces the server buffers.
         """
         if message["type"] == "http.response.start":
             self.started.set()
             if not self.dropped:
                 _add_headers(message, self.request_id, deprecation_headers(self.deprecations))
-        if not (
-            self._paced
-            and message["type"] == "http.response.body"
-            and len(message.get("body", b"")) > _PACED_BODY_BYTES
-        ):
+        if not self._paced:
             await self._deliver(message)
             return
         try:
-            await held_to(self._deliver, self._stall_timeout)(message)
+            if message["type"] == "http.response.body" and len(message.get("body", b"")) > _PACED_BODY_BYTES:
+                await held_to(self._deliver, self._stall_timeout)(message)
+            else:
+                await within(self._deliver, message, self._stall_timeout)
         except Stalled as stalled:
             # not raised to the app, whose layers would answer it with an error of a response that has begun; its
             # tracebacks hold the frames that hold the body
@@ -570,7 +572,7 @@ class RequestContextMiddleware:
 
 
 def _offer_abort(scope: Scope, receive: Receive) -> None:
-    """Give a stream the way to drop the connection of a client that takes nothing (`ui.streaming`).
+    """Give a stream or a large answer the way to drop the connection of a client that takes nothing (`cut_stalled`).
 
     ASGI has no message for it. uvicorn's `receive` is a method of its request cycle, which has the transport: closing
     that would wait for what is buffered to be sent, which is what a client that takes nothing never lets happen.
