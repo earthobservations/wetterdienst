@@ -13,6 +13,9 @@ added, removed or retyped fails here until the page follows. The sentences are w
 
 A parameter that the page of `values` has as well is described in the same words, unless `OWN_WORDS` says that the
 endpoint treats it differently.
+
+A page of several routes (the two of the radar, and those of the server) says in `SECTIONS` which of its `##` sections
+holds the list of each route.
 """
 
 import datetime as dt
@@ -35,12 +38,23 @@ from wetterdienst.model.unit import UnitConverter
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.settings import Settings
 from wetterdienst.ui.core import (
+    AlertsRequest,
+    AuthRequest,
+    CoverageRequest,
+    GlossaryRequest,
     HistoryRequest,
+    IssuesRequest,
+    KostraRequest,
+    ProvidersRequest,
+    RadarFrameRequest,
+    RadarFramesRequest,
     RestInterpolationRequest,
     RestSummaryRequest,
+    SettingsRequest,
     StationIdsRequest,
     StationsRequest,
     StatisticsRequest,
+    StormCellsRequest,
     ValuesRequest,
     timestamp_parts,
 )
@@ -61,6 +75,30 @@ PAGES: dict[str, tuple[Path, type[BaseModel]]] = {
     "/api/v1/interpolate": (_DOCS / "interpolate.md", RestInterpolationRequest),
     "/api/v1/summarize": (_DOCS / "summarize.md", RestSummaryRequest),
     "/api/v1/statistics": (_DOCS / "statistics.md", StatisticsRequest),
+    "/api/v1/providers": (_DOCS / "providers.md", ProvidersRequest),
+    "/api/v1/coverage": (_DOCS / "coverage.md", CoverageRequest),
+    "/api/v1/glossary": (_DOCS / "glossary.md", GlossaryRequest),
+    "/api/v1/issues": (_DOCS / "issues.md", IssuesRequest),
+    "/api/v1/alerts": (_DOCS / "alerts.md", AlertsRequest),
+    "/api/v1/storm-cells": (_DOCS / "storm-cells.md", StormCellsRequest),
+    "/api/v1/kostra": (_DOCS / "kostra.md", KostraRequest),
+    "/api/v1/radar/frames": (_DOCS / "radar.md", RadarFramesRequest),
+    "/api/v1/radar/frame": (_DOCS / "radar.md", RadarFrameRequest),
+    "/api/v1/auth": (_DOCS / "server.md", AuthRequest),
+}
+
+#: the `##` section that holds the list of a route whose page has more than one route
+SECTIONS: dict[str, str] = {
+    "/api/v1/radar/frames": "Parameters of the frame list",
+    "/api/v1/radar/frame": "Parameters of one image",
+    "/api/v1/auth": "Check credentials",
+}
+
+#: the routes of the server's page that have no list: the model of those that take a query
+_SERVER_ROUTES: dict[str, type[BaseModel] | None] = {
+    "/api/v1/version": None,
+    "/api/v1/settings": SettingsRequest,
+    "/api/v1/auth": AuthRequest,
 }
 
 #: the pages of a topic whose calls go to a route that has a page of its own
@@ -93,6 +131,14 @@ OWN_WORDS: dict[str, set[str]] = {
         "format",
         "pretty",
     },
+    "/api/v1/providers": {"format", "pretty", "provider"},
+    "/api/v1/coverage": {"format", "pretty"},
+    "/api/v1/glossary": {"format"},
+    "/api/v1/issues": {"format", "lead_time"},
+    "/api/v1/alerts": {"format", "latitude", "name", "timestamp"},
+    "/api/v1/storm-cells": {"distance", "format", "latitude", "timestamp"},
+    "/api/v1/kostra": {"format", "latitude", "pretty"},
+    "/api/v1/radar/frames": {"pretty"},
 }
 
 _LIST = re.compile(r"^<!-- parameters -->\n(.*?)^<!-- /parameters -->$", re.MULTILINE | re.DOTALL)
@@ -115,6 +161,8 @@ def _type(schema: dict) -> str:
     if "anyOf" in schema:
         (option,) = (option for option in schema["anyOf"] if option.get("type") != "null")
         schema = {key: value for key, value in schema.items() if key != "anyOf"} | option
+    if "const" in schema:
+        schema = {key: value for key, value in schema.items() if key != "const"} | {"enum": [schema["const"]]}
     # a constraint there are no words for must not go missing from a page without a word
     unknown = set(schema) - _WORDED
     assert not unknown, f"no words for {sorted(unknown)} of {schema}"
@@ -160,10 +208,13 @@ def _documented(route: str) -> dict[str, tuple[str, str]]:
     }
 
 
-def _entries(page: Path) -> list[tuple[str, str, str, str]]:
-    """Give each entry of a page: name, type, default and the text below its first line."""
+def _entries(page: Path, route: str | None = None) -> list[tuple[str, str, str, str]]:
+    """Give each entry of a page, or of the section of `route`: name, type, default and the text below it."""
     found = []
-    for block in _LIST.findall(page.read_text(encoding="utf8")):
+    text = page.read_text(encoding="utf8")
+    if route in SECTIONS:
+        (text,) = (part for part in re.split(r"^## ", text, flags=re.MULTILINE) if part.startswith(SECTIONS[route]))
+    for block in _LIST.findall(text):
         matches = list(_ENTRY.finditer(block))
         # a line that starts an item and is no entry would be a parameter the test does not see
         assert len(matches) == len(re.findall(r"^- ", block, re.MULTILINE)), f"an item is no entry in:\n{block}"
@@ -179,7 +230,7 @@ def _entries(page: Path) -> list[tuple[str, str, str, str]]:
 def test_the_page_lists_the_parameters_of_the_document(route: str) -> None:
     """Test that the page has one entry for each parameter, with its type and default, and no other."""
     page, _ = PAGES[route]
-    entries = _entries(page)
+    entries = _entries(page, route)
     names = [name for name, *_ in entries]
     assert len(names) == len(set(names)), "a parameter is listed twice"
     documented = _documented(route)
@@ -206,10 +257,45 @@ _STATISTICS_BESIDE = {
 }
 
 
+#: what the routes that do not select stations need beside the parameter of an example
+_BESIDE: dict[str, dict[str, str]] = {
+    "/api/v1/station-ids": {"wmo_id": "10381"},
+    "/api/v1/providers": {},
+    "/api/v1/coverage": {"provider": "dwd", "network": "observation"},
+    "/api/v1/glossary": {},
+    "/api/v1/issues": {"provider": "dwd", "network": "mosmix", "station": "10147"},
+    "/api/v1/alerts": {},
+    "/api/v1/storm-cells": {},
+    "/api/v1/kostra": {"latitude": "52.52", "longitude": "13.4"},
+    "/api/v1/radar/frames": {},
+    "/api/v1/radar/frame": {"time": "2026-12-24T17:50:00Z"},
+    "/api/v1/auth": {"provider": "metno", "network": "frost"},
+}
+#: the point an example of the warnings or storm cells needs
+_POINT_OF_A_PLACE = {"latitude": "50.0", "longitude": "8.9"}
+#: the parameters that only come together
+_TOGETHER = (("latitude", "longitude"), ("left", "bottom", "right", "top"))
+
+
+def _request_beside(route: str, name: str) -> dict[str, str]:
+    """Give what a route that selects no stations needs beside the parameter `name` of an example."""
+    beside = dict(_BESIDE[route])
+    if name in ("wigos_id", "icao_id"):
+        del beside["wmo_id"]
+    if route in ("/api/v1/alerts", "/api/v1/storm-cells"):
+        for group in _TOGETHER:
+            if name in group:
+                beside |= _POINT_OF_A_PLACE if "latitude" in group else _BOX
+        if name == "distance":
+            beside |= _POINT_OF_A_PLACE
+    if route == "/api/v1/issues" and name == "lead_time":
+        beside["network"] = "dmo"
+    return beside
+
+
 def _request_for(route: str, name: str, value: str) -> dict[str, str]:
-    if route == "/api/v1/station-ids":
-        ids = {} if name in ("wmo_id", "wigos_id", "icao_id") else {"wmo_id": "10381"}
-        return ids | {name: value}
+    if route in _BESIDE:
+        return _request_beside(route, name) | {name: value}
     base = {"provider": "dwd", "network": "observation", "parameters": "daily/kl"}
     if route in _ESTIMATES:
         point = {} if name == "station" else {"latitude": "50.0", "longitude": "8.9"}
@@ -238,8 +324,11 @@ def _check_content(route: str, name: str, value: str) -> None:
     metadata = DwdObservationRequest.metadata
     daily = parse_parameters(["daily/climate_summary"], metadata)
     if name in ("provider", "network"):
-        given = {"provider": "dwd", "network": "observation"} | {name: value}
+        given = {"provider": "dwd", "network": "observation"} | _BESIDE.get(route, {}) | {name: value}
         assert Wetterdienst.resolve(given["provider"], given["network"])
+    elif name in ("resolutions", "datasets"):
+        names = {resolution.value.value for resolution in metadata} | {d.name for r in metadata for d in r}
+        assert set(value.split(",")) <= names
     elif name == "parameters":
         assert parse_parameters(value.split(","), metadata)
     elif name == "periods":
@@ -314,7 +403,7 @@ def test_the_limits_of_the_page_are_the_defaults(route: str) -> None:
         "/api/v1/stations": {"restapi_max_rows", "restapi_max_stream_rows", "restapi_timeout"},
         "/api/v1/history": {"restapi_max_stations", "restapi_timeout"},
         "/api/v1/station-ids": set(),
-    }[route]
+    }.get(route, set())
     # a sentence reworded so that its number is no longer read would leave the number held by nothing
     assert {setting for setting, numbers in stated.items() if numbers} == expected
 
@@ -344,16 +433,16 @@ def test_the_entries_of_a_topic_page_are_parameters_of_its_route(name: str) -> N
     _check_examples(_DOCS / name, route, PAGES[route][1])
 
 
-def _sentences(page: Path) -> dict[str, str]:
+def _sentences(page: Path, route: str | None = None) -> dict[str, str]:
     """Give what a page says of each parameter, without its example."""
-    return {name: " ".join(text.split("Example:")[0].split()) for name, _, _, text in _entries(page)}
+    return {name: " ".join(text.split("Example:")[0].split()) for name, _, _, text in _entries(page, route)}
 
 
 @pytest.mark.parametrize("route", [route for route in PAGES if route != "/api/v1/values"])
 def test_a_shared_parameter_has_the_words_of_values(route: str) -> None:
     """Test that a parameter `values` has as well is described as there, or is listed as one with its own words."""
     reference = _sentences(PAGES["/api/v1/values"][0])
-    own = _sentences(PAGES[route][0])
+    own = _sentences(PAGES[route][0], route)
     differing = {name for name in set(own) & set(reference) if own[name] != reference[name]}
     assert differing == OWN_WORDS.get(route, set())
 
@@ -366,7 +455,7 @@ def test_each_example_of_a_parameter_is_accepted(route: str) -> None:
 
 
 def _check_examples(page: Path, route: str, model: type[BaseModel]) -> None:
-    for name, _, _, text in _entries(page):
+    for name, _, _, text in _entries(page, route):
         example = _EXAMPLE.search(text)
         assert example, f"{name} has no example"
         given, _, value = example[1].partition("=")
@@ -389,10 +478,38 @@ def test_each_call_of_a_topic_page_is_accepted(name: str) -> None:
     _check_calls(_DOCS / name, route, PAGES[route][1])
 
 
+def _path_of(call: str) -> str:
+    (url,) = (word for word in shlex.split(call) if word.startswith("https://"))
+    return urlsplit(url).path
+
+
+def test_the_calls_of_the_server_page_are_accepted() -> None:
+    """Test the calls of the routes the server's page has no list for, which `_check_calls` does not reach."""
+    text = PAGES["/api/v1/auth"][0].read_text(encoding="utf8").replace("\\\n", " ")
+    calls = [line for line in text.splitlines() if line.startswith("curl ")]
+    assert {_path_of(call) for call in calls} == set(_SERVER_ROUTES)
+    for call in calls:
+        words = shlex.split(call)
+        model = _SERVER_ROUTES[_path_of(call)]
+        query = [pair for flag, word in itertools.pairwise(words) if flag == "-d" for pair in parse_qsl(word)]
+        query += [tuple(word.split("=", 1)) for flag, word in itertools.pairwise(words) if flag == "--data-urlencode"]
+        if model is None:
+            assert not query, call
+        else:
+            model.model_validate(dict(query))
+
+
 def _check_calls(page: Path, route: str, model: type[BaseModel]) -> None:
     text = page.read_text(encoding="utf8").replace("\\\n", " ")
     calls = [line for line in text.splitlines() if line.startswith("curl ")]
     assert calls, "the page has no call"
+    shared = [other for other, (where, _) in PAGES.items() if where == page] + (
+        list(_SERVER_ROUTES) if page == PAGES["/api/v1/auth"][0] else []
+    )
+    if route in SECTIONS:
+        calls = [call for call in calls if _path_of(call) == route]
+        assert calls, f"the page has no call of {route}"
+        assert all(_path_of(line) in shared for line in text.splitlines() if line.startswith("curl "))
     for call in calls:
         words = shlex.split(call)
         (url,) = (word for word in words if word.startswith("https://"))
