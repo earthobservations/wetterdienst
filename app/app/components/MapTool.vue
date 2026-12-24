@@ -53,6 +53,7 @@ import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { drawn, drawnOf, inWarningBox, withoutOutline } from '~/utils/warnings'
+import { withinDeadline } from '~/utils/within-deadline'
 
 // The map tool (GH-3650), from the design of #3580: the stations of the layer chosen in the panel of the layers button over the map, and a
 // panel beside it (a sheet under it on a phone) that finds a station by name, lists the ones near the centre of the
@@ -185,11 +186,11 @@ const layersOpen = ref(false)
 const layerLabel = computed(() => layerItems.value.find(item => item.value === layer.value)!.label)
 
 // the resolutions and datasets DWD's observations have, asked of the backend once the measurements are wanted; a request
-// that failed is asked again at the next visit of the layer
+// that failed, or that no answer came to (GH-5079), is asked again at the next visit of the layer
 const coverage = shallowRef<ProviderNetworkCoverageResponse | null>(null)
 let coverageRequest: Promise<void> | null = null
 function loadCoverage() {
-  coverageRequest ??= $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query: MEASURED_NETWORK, ...API_FETCH })
+  coverageRequest ??= withinDeadline(signal => $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query: MEASURED_NETWORK, ...API_FETCH, signal }))
     .then((answer) => {
       coverage.value = answer.resolutions
     })

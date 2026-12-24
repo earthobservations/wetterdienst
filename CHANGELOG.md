@@ -31,6 +31,10 @@ Types of changes:
 - Docs: a snapshot of the DWD weather warnings is not "100 to 370 KB": its size follows the weather,
   270 KB to 1.8 MB as JSON over the 48 hours up to 2026-12-24 (GH-5092)
 - Docs: only interpolation needs the `interpolation` extra, not a summary (GH-5069)
+- `hungaromet/observation`: a window is judged by `stuck` as the whole archives it reaches are. A run
+  whose readings have gaps could be missed, and the step a series is reported at was read from the
+  rows beside the window instead of the calendar year. A short window now parses more rows beside it
+  (GH-5027)
 - `rmi/observation`: a long window of 10-minute or hourly values completes: it is read in queries
   of three months or of a year, and no page is larger than 100,000 rows. One query of the whole
   window, with a page of 500,000 rows, was answered with a 502 or cut short by the server for a few

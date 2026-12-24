@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery, setResponseStatus } from 'h3'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtData } from '#app'
 import ProviderPage from '~/pages/providers/[provider].vue'
 import { dailyClimateSummaryCoverage } from '../fixtures/coverage'
@@ -64,6 +64,19 @@ describe('provider Page', () => {
       { path: 'providers', query: {} },
       { path: 'coverage', query: { provider: 'dwd', network: 'observation' } },
     ])
+  })
+
+  it('gives up on the coverage of a network that never comes, and tells it without the browser\'s words (GH-5079)', async () => {
+    const deadline = new AbortController()
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    onTestFinished(() => spy.mockRestore())
+    coverageServed = () => new Promise(() => {})
+    const wrapper = await mountSuspended(ProviderPage, { route: '/providers/dwd' })
+    mounted.push(wrapper)
+    await vi.waitFor(() => expect(wrapper.find('.network-coverage').exists()).toBe(true), { timeout: 5000 })
+    deadline.abort(new DOMException('signal timed out', 'TimeoutError'))
+    await vi.waitFor(() => expect(wrapper.find('.network-coverage').text()).toContain('Retry'), { timeout: 5000 })
+    expect(wrapper.find('.network-coverage').text()).not.toContain('timed out')
   })
 
   it('names the provider, in English and in its own words, with its country', async () => {

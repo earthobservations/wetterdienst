@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test'
 import { TOUR_COVERAGE, TOUR_VALUES, ZINNWALD } from '../helpers/explorer-tour-answers'
 import { ApiFailure, mockBackend, STATIONS } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
+import { tourCodeAsked } from './tour-code'
 
 // The guided tour of the Explorer (GH-5035), on a desktop's window and a phone's, with the API answered by the mock backend
 
@@ -48,6 +49,7 @@ for (const [device, viewport] of Object.entries(sizes)) {
 
     test('leads through its six steps and gives the page back', async ({ page, baseURL }) => {
       await mockTour(page, baseURL!)
+      const tourCode = tourCodeAsked(page)
       await page.goto('/explorer')
       const start = page.getByTestId('tour-start')
       await expect(start).toHaveCount(1)
@@ -56,9 +58,10 @@ for (const [device, viewport] of Object.entries(sizes)) {
       const remembered = () => page.evaluate(() => JSON.stringify(Object.entries(window.localStorage).filter(([key]) => key !== 'nuxt-color-mode').sort()))
       await expect(page.getByTestId('tool-placeholder')).toBeVisible()
       const before = await remembered()
-      // the tour is not asked for ahead of the press (a production build names its stylesheet after it)
-      await expect(page.locator('link[href*="ExplorerTour"]')).toHaveCount(0)
+      // the tour is not asked for ahead of the press
+      expect(tourCode).toEqual([])
       await start.click()
+      await expect.poll(() => tourCode.length).toBeGreaterThan(0)
 
       const titles = ['data', 'place', 'show', 'table', 'chart', 'take'].map(key => en.tour.explorer[key].title)
       for (const [at, title] of titles.entries()) {

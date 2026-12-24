@@ -14,9 +14,8 @@ import polars as pl
 from polars import selectors as cs
 
 from wetterdienst.metadata.period import Period
-from wetterdienst.metadata.resolution import Resolution, reading_step
-from wetterdienst.model.judge import RUN_GAP_FACTOR
-from wetterdienst.model.persistence import RULES as RUN_RULES
+from wetterdienst.metadata.resolution import Resolution
+from wetterdienst.model.judge import longest_run
 from wetterdienst.model.quality_flags import (
     RAW_SUFFIX,
     Sentinel,
@@ -491,24 +490,10 @@ _EDGE = dt.timedelta(days=7)
 def window_margin(dataset: DatasetModel) -> dt.timedelta:
     """Give how far beside a window the rows are that a check of the core reads for a row inside it (GH-5021).
 
-    The one check of `dwd/observation` that reaches further than a neighbour is `stuck`: a run of one value is as long
-    as its limit says, of readings at most `RUN_GAP_FACTOR` steps apart. So the longest limit of the resolution times
-    that gap is what a run that crosses the edge of the cut needs to be as long there as its limit, or longer:
-    480 readings of a dew point at 10 minutes (13.3 days), 120 of a pressure hourly (20 days), 90 snow depths daily
-    (360 days). The other resolutions have no run judged (`model/persistence.py`).
+    The one check of `dwd/observation` that reaches further than a neighbour is `stuck`, by as much as its longest run
+    (`model/judge.py`, `longest_run`). The other resolutions have no run judged (`model/persistence.py`).
     """
-    name = dataset.resolution.name
-    counts = [
-        count
-        for rules in RUN_RULES.values()
-        if (rule := rules.get(name)) is not None
-        for band in rule.bands
-        for count in band.counts
-        if count is not None
-    ]
-    step = reading_step(dataset.resolution.value)
-    run = max(counts) * RUN_GAP_FACTOR * step if counts and step is not None else dt.timedelta(0)
-    return run + _NEIGHBOURS
+    return longest_run(dataset) + _NEIGHBOURS
 
 
 class WindowCut(NamedTuple):
