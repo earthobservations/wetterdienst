@@ -23,14 +23,16 @@
 // (components/UseMyLocation.vue; the position is rounded to about 1 km, and asked for on the press alone). `locate` is
 // the query of the `stations` request that is ranked by the position (`rank=1`: provider, network and parameters of
 // the stations this picker lists), or `'list'` where the picker holds the whole list already (the stripes' stations
-// have no ranking by position, and the list is at hand: nothing is sent). A station found is picked as a pick from the
+// have no ranking by position, and the list is at hand: nothing is sent): there a station that stopped reporting is passed over and none farther than
+// `PLACE_REACH_KM` is picked, as for a saved place (GH-4848). A station found is picked as a pick from the
 // search would be (added for several, in place of the one before for one), and its distance is told.
 //
 // Saved places (GH-4618): a dropdown of the reader's saved towns and stations (components/SavedPlaces.vue), in the picker
 // of every tool, to choose from and to manage; what is shown is kept with the page's own Save control (GH-4793), not here.
 // With the picker's `network` an entry that is a station of it is picked as it is. Any other entry (a town, a station of
 // another network) has its position used: the page's own nearest station is picked, and the answer says which it took and
-// how far it is; where none is within `PLACE_REACH_KM` it says so and picks none, never a far one. A page that finds the
+// how far it is; where none is within `PLACE_REACH_KM` it says so and picks none, never a far one (a list the picker holds: only a
+// station that still reports). A page that finds the
 // stations near a place itself (`places`, the forecast) is handed the entry as a place instead (`update:place`).
 import type { PlaceMatch } from '#shared/utils/places'
 import type { HighlightMenu } from '~/composables/useReaderHighlight'
@@ -43,7 +45,8 @@ import SavedPlaces from '~/components/SavedPlaces.vue'
 import SegmentedControl from '~/components/SegmentedControl.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
-import { PLACE_REACH_KM } from '~/utils/place-stations'
+import { nearestReporting, PLACE_REACH_KM, withinReach } from '~/utils/place-stations'
+import { retryRow } from '~/utils/retry-row'
 import { isStationOf } from '~/utils/saved-places'
 import { readStationPickerMode, writeStationPickerMode } from '~/utils/station-picker-mode'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
@@ -72,6 +75,8 @@ const props = defineProps<{
   locate?: Record<string, string | undefined> | 'list'
   /** The search also finds places by name (GH-3791), which are handed over by `update:place` */
   places?: boolean
+  /** The heading of the stations beside the places: "Forecast stations" where the caller says nothing else (GH-4850) */
+  stationsLabel?: string
   /** The network whose stations these are: a saved station of it is picked as it is (GH-4618) */
   network?: { provider: string, network: string }
 }>()
@@ -99,6 +104,7 @@ const { MapStations, notLoaded: mapNotLoaded } = useMapStations()
 const mode = ref<StationPickerMode>(readStationPickerMode(props.tool))
 watch(mode, value => emit('update:mode', value), { immediate: true })
 
+const lookupProblem = ref('')
 const open = ref(false)
 watch(open, value => emit('update:open', value))
 
@@ -214,7 +220,7 @@ const stationItems = computed(() => props.stations.map(station => ({ label: stat
 // the places (GH-3791): asked for by the text of the search, while the list is the search and not the map
 const searchTerm = ref('')
 const placesWanted = computed(() => !!props.places && mode.value === 'list')
-const { places: placesFound, current: placesCurrent, failed: placesFailed, off: placesOff } = usePlacesSearch(searchTerm, { enabled: placesWanted })
+const { places: placesFound, current: placesCurrent, failed: placesFailed, off: placesOff, pending: placesPending, retry: retryPlaces } = usePlacesSearch(searchTerm, { enabled: placesWanted })
 const PLACE_PREFIX = 'place:'
 // the places of the text before this one are gone with the text that is no name any more (backspaced to two letters, cleared): at once, not a pause later. The answer of
 // a text that is typed over stays in the list until the next one is there (a list that goes with every key flickers), and is no choice: its rows are disabled, which
@@ -228,6 +234,23 @@ const placeItems = computed(() => !placesWanted.value || placesOff.value || !isP
       icon: 'i-ph-map-pin',
       disabled: !placesCurrent.value,
     })))
+
+// The first place is the one Enter takes (GH-4775): the rows of the text before are disabled while the answer of the text is awaited, so the menu's highlight (which it moves to the
+// first row that is not disabled at every key) is on the first station then, and nothing moves it up to the places that arrive. Where places come that can be chosen, the first is
+// highlighted, however fast the text was typed, unless the reader has put the highlight somewhere: the arrow keys and the pointer are told (`useReaderHighlight`, as in `PlaceField`,
+// GH-4821). While the greyed places of the text before are listed, Enter takes nothing the reader has not moved to.
+const menu = useTemplateRef<HighlightMenu>('menu')
+const { highlightFirst, startOver } = useReaderHighlight(menu, { text: searchTerm, open, awaiting: () => placeItems.value.some(item => item.disabled) })
+
+// places that could not be searched (a failure, or a request that ran out of time, GH-4829) are said in the list, with a Retry, in a group after the stations, so
+// that Enter still takes the first station where one matches
+const placesDown = computed(() => placesWanted.value && !placesOff.value && placesFailed.value && placesCurrent.value && isPlaceQuery(searchTerm.value))
+const downRows = computed(() => !placesDown.value
+  ? []
+  : [
+      { label: t('place.placesUnavailable'), value: '', icon: 'i-ph-warning', disabled: true },
+      retryRow(t('common.retry'), placesPending.value, retryPlaces, () => startOver()),
+    ])
 /** A text as the menu compares it: without accents and case */
 const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 /** The stations the typed text keeps: with places the menu's own filter is off (it would drop a place whose name is not in the text), so it is made here */
@@ -241,22 +264,17 @@ const shownStations = computed(() => {
  * with no headings in a virtualised list, the places told from the stations by their pin and what they are.
  */
 const HEADED_LIST_MAX = 300
-const headed = computed(() => placeItems.value.length > 0 && shownStations.value.length <= HEADED_LIST_MAX)
+const headed = computed(() => (placeItems.value.length > 0 || placesDown.value) && shownStations.value.length <= HEADED_LIST_MAX)
 // With headings the items are two groups (an array of arrays, as the menu takes them): each is drawn as a `role="group"` of its own, labelled by its own heading with its own id.
 // One flat array with two labels would be drawn as one group and the two labels would share an id.
 const items = computed(() => headed.value
   ? [
-      [{ type: 'label' as const, label: t('shell.placesGroup') }, ...placeItems.value],
-      ...(shownStations.value.length ? [[{ type: 'label' as const, label: t('stationSelection.stationsGroup') }, ...shownStations.value]] : []),
+      ...(placeItems.value.length ? [[{ type: 'label' as const, label: t('shell.placesGroup') }, ...placeItems.value]] : []),
+      ...(shownStations.value.length ? [[{ type: 'label' as const, label: props.stationsLabel ?? t('stationSelection.stationsGroup') }, ...shownStations.value]] : []),
+      ...(downRows.value.length ? [[{ type: 'label' as const, label: t('shell.placesGroup') }, ...downRows.value]] : []),
     ]
-  : [...placeItems.value, ...shownStations.value])
+  : [...placeItems.value, ...shownStations.value, ...downRows.value])
 
-// The first place is the one Enter takes (GH-4775): the rows of the text before are disabled while the answer of the text is awaited, so the menu's highlight (which it moves to the
-// first row that is not disabled at every key) is on the first station then, and nothing moves it up to the places that arrive. Where places come that can be chosen, the first is
-// highlighted, however fast the text was typed, unless the reader has put the highlight somewhere: the arrow keys and the pointer are told (`useReaderHighlight`, as in `PlaceField`,
-// GH-4821). While the greyed places of the text before are listed, Enter takes nothing the reader has not moved to.
-const menu = useTemplateRef<HighlightMenu>('menu')
-const { highlightFirst } = useReaderHighlight(menu, { text: searchTerm, open, awaiting: () => placeItems.value.some(item => item.disabled) })
 // a Retry that works takes its notice, and the focus in it, away: the focus goes on to the search the list fills (the map, which has no control to take it, leaves it where it falls)
 useFocusAfterRetry(() => !!props.retryable && failureShown.value, failedNotice, () => (menu.value as { triggerRef?: HTMLElement } | null)?.triggerRef)
 const choosablePlaces = computed(() => placeItems.value.filter(item => !item.disabled).map(item => item.value).join('\n'))
@@ -264,6 +282,8 @@ watch(choosablePlaces, (now) => {
   if (now)
     void highlightFirst()
 }, { flush: 'post' })
+// a search of the places that failed, or a Retry that found none, draws the list anew (with headings, or without): the highlight is put back (GH-4829)
+watch(() => `${headed.value} ${placesDown.value}`, () => void highlightFirst(), { flush: 'post' })
 
 // A virtualised list draws a heading (a label of the menu) as a bare element with `aria-setsize` and `aria-posinset`, which no role allows (axe: aria-allowed-attr, critical),
 // so a list with headings is not virtualised, and is short (`headed`).
@@ -275,7 +295,7 @@ const searchAnnounced = refDebounced(computed(() => {
   if (!props.places || !open.value || !searchTerm.value.trim())
     return ''
   // the greyed places of the text before are listed until its own are there: no count until then, which would say "0 results" for a text that is being searched (GH-4775)
-  if (placeItems.value.some(item => item.disabled))
+  if (placeItems.value.some(item => item.disabled) || (placesDown.value && placesPending.value))
     return ''
   return `${t('shell.resultsCount', resultCount.value)}${placesFailed.value ? `. ${t('shell.placesFailed')}` : ''}`
 }), 600)
@@ -315,6 +335,8 @@ function pick(stations: S[]) {
   const ids = (list: S[]) => list.map(station => station.station_id).join('\n')
   if (ids(stations) === ids(props.selected))
     return
+  // what was told of a position that picked nothing is over with a pick
+  lookupProblem.value = ''
   emit('update:selected', stations)
 }
 
@@ -327,7 +349,6 @@ function onMapSelected(stations: S[]) {
 
 const resolving = ref(false)
 const found = ref('')
-const lookupProblem = ref('')
 let lookup = 0
 // what choosing a saved place came to (GH-4618): its own lookup. The reader's position drops it, as it drops the position's, so that only the
 // latest of the two lands
@@ -336,17 +357,9 @@ const savedProblem = ref('')
 let savedLookup = 0
 
 async function nearestTo(point: Point): Promise<S | null> {
-  if (props.locate === 'list') {
-    let best: { station: S, distance: number } | null = null
-    for (const station of props.stations) {
-      if (station.latitude == null || station.longitude == null)
-        continue
-      const distance = distanceKm(point, { latitude: station.latitude, longitude: station.longitude })
-      if (!best || distance < best.distance)
-        best = { station, distance }
-    }
-    return best?.station ?? null
-  }
+  // the list in hand has the closed stations too: a closed one has no weather now, and is passed over, as for a saved place (GH-4848)
+  if (props.locate === 'list')
+    return nearestReporting(point, props.stations)?.station ?? null
   const answer = await $fetch<{ stations: S[] }>('/api/stations', {
     query: { ...props.locate, latitude: point.latitude, longitude: point.longitude, rank: 1 },
     ...API_FETCH,
@@ -364,6 +377,11 @@ watch(() => JSON.stringify(props.locate), () => {
   lookupProblem.value = ''
   savedStatus.value = ''
   savedProblem.value = ''
+})
+
+// another network, or another list of stations: what was told of the position was about the one before (`locate` stays `'list'` where the source changes)
+watch([() => props.network?.provider, () => props.network?.network, () => props.stations], () => {
+  lookupProblem.value = ''
 })
 
 // "Forget my position" (GH-4014): a lookup still on its way is dropped, with what was told of it, so that its late answer
@@ -404,8 +422,15 @@ async function onPosition(point: Point) {
       lookupProblem.value = t('location.noneNear')
       return
     }
+    const km = distanceKm(point, station as Point)
+    const away = formatDistance(km, locale.value)
+    // never a far station of the list as the reader's: it is told, and not picked (GH-4848). The ranked request is the page's own, whose reach is its own.
+    if (props.locate === 'list' && !withinReach(km)) {
+      lookupProblem.value = t('location.tooFar', { reach: PLACE_REACH_KM, station: stationShortLabel(station), distance: away })
+      return
+    }
     addPick(station)
-    found.value = t('location.nearest', { name: stationShortLabel(station), distance: formatDistance(distanceKm(point, station as Point), locale.value) })
+    found.value = t('location.nearest', { name: stationShortLabel(station), distance: away })
   }
   catch {
     if (mine === lookup)
@@ -492,7 +517,7 @@ async function onChoose(entry: SavedPlace) {
     }
     const away = formatDistance(distanceKm(point, station as Point), locale.value)
     // never a far station as the place's: it is told, and not picked
-    if (distanceKm(point, station as Point) > PLACE_REACH_KM) {
+    if (!withinReach(distanceKm(point, station as Point))) {
       savedProblem.value = t('savedPlaces.tooFar', { place: entry.name, reach: PLACE_REACH_KM, station: stationShortLabel(station), distance: away })
       return
     }

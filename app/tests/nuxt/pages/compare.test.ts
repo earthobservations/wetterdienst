@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { clearNuxtData, clearNuxtState, useRouter } from '#imports'
 import CompareSide from '~/components/CompareSide.vue'
+import StationPicker from '~/components/StationPicker.vue'
 import ComparePage from '~/pages/compare.vue'
 import { COMPARE_MEASURES } from '~/utils/compare-measures'
 import { overlapOf, rollUpAll } from '~/utils/compare-rollup'
@@ -151,6 +152,13 @@ describe('the page with no side', () => {
     await vi.waitFor(() => expect(byId(wrapper, 'compare-unknown-a').exists()).toBe(true))
     expect(byId(wrapper, 'compare-unknown-a').text()).toBe('Station 99999 is not among the DWD stations that have both the monthly climate summary and the monthly climate indices (frost and summer days), so it cannot be compared here.')
     expect(asked).toEqual([])
+  })
+})
+
+describe('the pickers', () => {
+  it('head their stations as DWD\'s, not as forecast stations (GH-4850)', async () => {
+    const wrapper = await mountCompare()
+    expect(wrapper.findAllComponents(StationPicker).map(picker => (picker.props() as Record<string, unknown>).stationsLabel)).toEqual(['DWD stations', 'DWD stations'])
   })
 })
 

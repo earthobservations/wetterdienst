@@ -42,8 +42,10 @@ function worstToken(page: Page) {
   })
 }
 
-/** Opens every page of the test in a colour mode. The stored mode is how to ask for it: Playwright's Firefox answers `light` to
- * `prefers-color-scheme` whatever `colorScheme` says */
+/**
+ * Opens every page of the test in a colour mode. The stored mode is how to ask for it: Playwright's Firefox answers `light` to
+ * `prefers-color-scheme` whatever `colorScheme` says
+ */
 function useColorMode(mode: 'light' | 'dark') {
   test.use({ colorScheme: mode })
   test.beforeEach(async ({ context }) => {

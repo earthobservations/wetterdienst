@@ -378,7 +378,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "Raise `max_rows`, or narrow the request with `filter`, `sort` and `first`.",
         "`values` where rows are chosen, and `statistics`. It is not `answer-truncated`, which is the budget of an "
         "MCP tool.",
-        see=(("Choose the rows", "usage/restapi.md#choose-the-rows"),),
+        see=(("Choose the rows", "usage/restapi/choose-the-rows.md"),),
     ),
     WarningCode(
         "answer-truncated",
@@ -437,7 +437,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "lack more than the limit keep none whatever it is; ask for fewer values with a narrower `by` or a shorter "
         "window.",
         "`statistics`.",
-        see=(("How complete a group is", "usage/restapi.md#how-complete-a-group-is"),),
+        see=(("How complete a group is", "usage/restapi/statistics.md#how-complete-a-group-is"),),
     ),
     WarningCode(
         "gaps-allowed",
@@ -449,7 +449,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`min`, `max`, `earliest` and `latest`, which do not depend on `max_missing`, use `having=complete` with "
         "`max_missing` 0.",
         "`statistics`, with a `max_missing` above 0.",
-        see=(("How complete a group is", "usage/restapi.md#how-complete-a-group-is"),),
+        see=(("How complete a group is", "usage/restapi/statistics.md#how-complete-a-group-is"),),
     ),
     WarningCode(
         "no-values-in-groups",

@@ -275,19 +275,19 @@ Frozen:
 - the **unknown member**: a client must ignore the members of an answer it does not know. The answer schemas of the
   OpenAPI document and of the MCP tools are open (no `additionalProperties: false`), because a member is added in a
   minor release; the server still refuses an unknown member of a request;
-- the **row options** of `values` (`filter`, `sort`, `first`, `by`, `max_rows`; [Choose the rows](restapi.md#choose-the-rows)):
+- the **row options** of `values` (`filter`, `sort`, `first`, `by`, `max_rows`; [Choose the rows](restapi/choose-the-rows.md)):
   their names, the grammar of their text, the columns each takes, what a group, a tie and a missing value are, the
   order of the answer, and `metadata.search` with its members. A column or an operator may be added in a minor release
   (a name that is none of them is refused with the list, so that none is taken by accident); one is not removed
   or given another meaning. `rows-capped` and `extreme-flagged` are its warning codes. `window`, `year_start`, `timezone`, `aggregate`, `having`, `per`, `max_missing`, `earliest`, `latest`,
   `complete` and `rank` are
   reserved for later options: no option, column or parameter is given them for another meaning. A parameter's name is a
-  column of `filter` and `sort` ([Parameters as columns](restapi.md#parameters-as-columns)), so no parameter of any
+  column of `filter` and `sort` ([Parameters as columns](restapi/choose-the-rows.md#parameters-as-columns)), so no parameter of any
   provider is given the name of a column or of a reserved word, and `tests/model/test_row_selection_names.py` holds
   every parameter of every provider to it. The grammar is
   held by `tests/model/test_row_selection.py`, what it chooses by `tests/model/test_row_selection_semantics.py`.
 - the **statistics route** (`/api/v1/statistics`, the tool `statistics`, `wetterdienst statistics`,
-  `values().statistics()`; [Statistics](restapi.md#statistics)): the names of its options and the grammar of their text
+  `values().statistics()`; [Statistics](restapi/statistics.md)): the names of its options and the grammar of their text
   (`aggregate`, `by`, `filter`, `year_start`, `max_missing`, `having`, `sort`, `first`, `per`, `max_rows`), the set of
   `aggregate` names (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`: one may be added in a minor release,
   none is removed or renamed), the meaning of null and of `searched`, `expected`, `complete`, `rank` and `usable` (the

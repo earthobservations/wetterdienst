@@ -1222,6 +1222,7 @@
     "timeout": "Ustalanie Twojej lokalizacji trwało zbyt długo. Naciśnij przycisk jeszcze raz lub użyj wyszukiwania.",
     "nearest": "Najbliższa stacja: {name}, {distance} od Twojej lokalizacji.",
     "noneNear": "W pobliżu Twojej lokalizacji nie znaleziono żadnej stacji.",
+    "tooFar": "W promieniu {reach} km od Twojej lokalizacji nie ma żadnej stacji. Najbliższa, {station}, jest oddalona o {distance}, więc nie zostaje wybrana.",
     "lookupFailed": "Nie udało się wyszukać najbliższej stacji. Spróbuj ponownie lub użyj wyszukiwania.",
     "here": "Pytanie dotyczy miejsca {name}, stacji oddalonej o {distance} od Twojej lokalizacji.",
     "noteKostra": "Zaokrąglona do około 1 km i używana do wyszukania tabeli opadów jej komórki siatki oraz do wyśrodkowania mapy na niej. Nie trafia do adresu strony i zostaje w tej przeglądarce tylko wtedy, gdy zaznaczysz pole."

@@ -1,8 +1,9 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, ref, shallowRef } from 'vue'
 import { clearNuxtState } from '#app'
 import StationPicker from '~/components/StationPicker.vue'
 import { LOCATION_STORAGE_KEY } from '~/utils/geolocation'
@@ -270,6 +271,66 @@ describe('a press, with the list in hand', () => {
     await vi.waitFor(() => expect(picked.value).toEqual([hamburg]))
     expect(requests).toEqual([])
     expect(status(wrapper).text()).toMatch(/^Nearest station: Hamburg-Fuhlsbüttel \(01975\), \d/)
+  })
+
+  // the rules of a saved place (GH-4848): a station that still reports, and one within reach, or none
+  it('passes over a station that stopped reporting for one that still does', async () => {
+    mockBrowser({ fix: { latitude: 53.6, longitude: 10.05 } })
+    const closed = { station_id: '09999', name: 'Closed', region: 'Hamburg', latitude: 53.6, longitude: 10.05, end_timestamp: '2001-01-01T00:00:00+00:00' }
+    const { wrapper, picked } = await mountPage({ locate: 'list', stations: [closed, hamburg] })
+    await button(wrapper).trigger('click')
+    await vi.waitFor(() => expect(picked.value).toEqual([hamburg]))
+  })
+
+  it('picks none where the nearest one that reports is beyond the reach, and says so with the nearest', async () => {
+    mockBrowser({ fix: { latitude: 48.14, longitude: 11.58 } })
+    const { wrapper, picked } = await mountPage({ locate: 'list', stations: [berlin, potsdam] })
+    await button(wrapper).trigger('click')
+    await vi.waitFor(() => expect(problem(wrapper).text()).toMatch(/^No station is within 50 km of your position\. The nearest, Potsdam \(03987\), is [\d,]+ km away, so it is not picked\.$/))
+    expect(picked.value).toEqual([])
+    expect(status(wrapper).text()).toBe('')
+  })
+
+  it('takes the word of a station too far back with another network or another list', async () => {
+    mockBrowser({ fix: { latitude: 48.14, longitude: 11.58 } })
+    const list = shallowRef([potsdam])
+    const { wrapper } = await mountPage({
+      locate: 'list',
+      get stations() {
+        return list.value
+      },
+    })
+    await button(wrapper).trigger('click')
+    await vi.waitFor(() => expect(problem(wrapper).text()).toContain('is not picked'))
+    list.value = [berlin]
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('is not picked')
+  })
+
+  it('keeps the word of a station too far where the page hands the same network in anew', async () => {
+    mockBrowser({ fix: { latitude: 48.14, longitude: 11.58 } })
+    const rendered = shallowRef(0)
+    const stations = [potsdam]
+    const { wrapper } = await mountPage({
+      locate: 'list',
+      stations,
+      get network() {
+        return { provider: 'dwd', network: 'observation', rendered: rendered.value }
+      },
+    })
+    await button(wrapper).trigger('click')
+    await vi.waitFor(() => expect(problem(wrapper).text()).toContain('is not picked'))
+    rendered.value++
+    await flushPromises()
+    expect(problem(wrapper).text()).toContain('is not picked')
+  })
+
+  it('tells that no station is near where all of them have stopped', async () => {
+    mockBrowser({ fix: { latitude: 53.6, longitude: 10.05 } })
+    const { wrapper, picked } = await mountPage({ locate: 'list', stations: [{ ...hamburg, end_timestamp: '2001-01-01T00:00:00+00:00' }] })
+    await button(wrapper).trigger('click')
+    await vi.waitFor(() => expect(problem(wrapper).text()).toBe('No station was found near your position.'))
+    expect(picked.value).toEqual([])
   })
 
   it('tells where the list has no station with a position', async () => {

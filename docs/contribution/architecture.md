@@ -206,7 +206,9 @@ cache directory, expiry and client arguments. With a cache it is fsspec's `Whole
 filesystem (`_LockedWholeFileCacheFileSystem`), in a directory of `cache_dir/fsspec` per expiry and per credential
 (`v2-ttl-<NAME>`, with a hash of the credential headers appended for an authenticated request); `NO_CACHE` or
 `cache_disable` uses the bare HTTP filesystem. Directory listings are cached separately, by fsspec's listings cache
-(`FileDirCache`, in `listings_cache_location`) for the expiry the caller passes. `File.from_cache` says which one
+(`FileDirCache`, in `listings_cache_location`) for the expiry the caller passes. A listings database that is locked or
+busy is gone without for a minute; one that cannot be opened otherwise, with room on the volume, moves the cache of the
+process to a temporary directory. `File.from_cache` says which one
 answered. The cache is a directory of files, not a service: `Settings.cache_dir` says where it is, and
 `wetterdienst cache` prints that path.
 

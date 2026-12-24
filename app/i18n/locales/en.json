@@ -1222,6 +1222,7 @@
     "timeout": "Finding your position took too long. Press the button to try again, or use the search.",
     "nearest": "Nearest station: {name}, {distance} from your position.",
     "noneNear": "No station was found near your position.",
+    "tooFar": "No station is within {reach} km of your position. The nearest, {station}, is {distance} away, so it is not picked.",
     "lookupFailed": "The nearest station could not be looked up. Try again, or use the search.",
     "here": "Asking about {name}, the station {distance} from your position.",
     "noteKostra": "Rounded to about 1 km and used to look up the rainfall table of its grid cell and to centre the map on it. It is not written to the address of the page, and stays in this browser only if you tick the box."

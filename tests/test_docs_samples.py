@@ -776,7 +776,8 @@ def test_the_metadata_sample_has_the_members_of_the_block() -> None:
 def _problem_samples() -> list[Any]:
     return [
         _loads(sample)
-        for sample in _json_blocks(DOCS / "usage" / "restapi.md")
+        for page in ("restapi.md", "restapi/choose-the-rows.md")
+        for sample in _json_blocks(DOCS / "usage" / page)
         if '"urn:wetterdienst:problem:' in sample.code
     ]
 

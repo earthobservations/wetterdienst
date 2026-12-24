@@ -7,12 +7,14 @@ import { describeFetchError } from '~/utils/api-error'
 import { createLimiter } from '~/utils/limiter'
 import { catalogOf, datasetsOf, networkKey } from '~/utils/query-catalog'
 import { mergeStations } from '~/utils/query-tables'
+import { gaveUpWaiting, withinDeadline } from '~/utils/within-deadline'
 
 // What the Query page can name, read from the requests the app makes anyway (GH-4554): the networks of `GET /api/providers`
 // (shared with every other page by its key), the datasets and parameters of a network from `GET /api/coverage`, with the units and
 // the words of `GET /api/glossary`, and the station list of a network and dataset from `GET /api/stations` with `all`. Each is asked
 // for the first time something needs it and kept for the visit: the coverage of a network when a query or the table browser names
-// it, a list when a condition or the stations table needs it.
+// it, a list when a condition or the stations table needs it. What is kept is a promise, so each read is given up after
+// `CATALOGUE_TIMEOUT_MS`: one that never settled would hold everything that asked for it until a reload (GH-5050).
 
 /** The answers, not what a caller made of them: every catalogue is filled from them (GH-5006) */
 const coverageAsked = new Map<string, Promise<ProviderNetworkCoverageAnswer>>()
@@ -42,7 +44,7 @@ export class ProvidersUnavailableError extends Error {}
 /** The glossary, once for the visit: it is only for the units and the words of a parameter, so a page without it has them without */
 function glossary(): Promise<readonly GlossaryEntry[]> {
   // a read that failed is not kept: the next network opened, and a Retry, asks again
-  glossaryAsked ??= $fetch<GlossaryResponse>('/api/glossary', API_FETCH).then(answer => answer.parameters).catch(() => {
+  glossaryAsked ??= withinDeadline(signal => $fetch<GlossaryResponse>('/api/glossary', { ...API_FETCH, signal })).then(answer => answer.parameters).catch(() => {
     glossaryAsked = null
     return []
   })
@@ -101,9 +103,10 @@ export function useQueryCatalog() {
     // a request that was reset meanwhile (the key purged) has not failed: it is asked for again
     if (status.value === 'idle')
       await refresh()
-    // no reason where nothing said one: the page words it
-    if (status.value === 'error' || !providers.value)
-      throw new ProvidersUnavailableError(error.value ? describeFetchError(error.value) : '')
+    // no reason where nothing said one: the page words it, as it does where the wait was given up, whose error is the browser's own words (GH-5050)
+    if (status.value === 'error' || !providers.value) {
+      throw new ProvidersUnavailableError(error.value && !gaveUpWaiting(error.value) ? describeFetchError(error.value) : '')
+    }
     // the watcher has its turn after this one: the catalogue is made here, so that the run reads it
     applyProviders(providers.value)
   }
@@ -120,7 +123,7 @@ export function useQueryCatalog() {
     }
     let asked = coverageAsked.get(key)
     if (!asked) {
-      asked = catalogRequests(() => $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query: { provider: network.provider, network: network.network }, ...API_FETCH }))
+      asked = catalogRequests(() => withinDeadline(signal => $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query: { provider: network.provider, network: network.network }, ...API_FETCH, signal })))
       asked.catch(() => coverageAsked.delete(key))
       coverageAsked.set(key, asked)
     }
@@ -146,7 +149,7 @@ export function useQueryCatalog() {
     const id = `${key}|${dataset}`
     let asked = listsAsked.get(id)
     if (!asked) {
-      asked = catalogRequests(() => $fetch<StationsResponse>('/api/stations', { query: { provider: network.provider, network: network.network, parameters: dataset, all: true }, ...API_FETCH }))
+      asked = catalogRequests(() => withinDeadline(signal => $fetch<StationsResponse>('/api/stations', { query: { provider: network.provider, network: network.network, parameters: dataset, all: true }, ...API_FETCH, signal })))
         .then((answer) => {
           const stations = answer.stations ?? []
           listsHeld.set(id, stations)

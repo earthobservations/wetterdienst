@@ -4,9 +4,10 @@ import { flushPromises } from '@vue/test-utils'
 import { getQuery, setHeader, setResponseStatus } from 'h3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearNuxtData, useNuxtApp } from '#imports'
-import { forgetQueryCaches } from '~/composables/useQueryCatalog'
+import { CATALOG_REQUESTS_AT_ONCE, forgetQueryCaches, useQueryCatalog } from '~/composables/useQueryCatalog'
 import QueryPage from '~/pages/query.vue'
 import { QueryEngine } from '~/utils/query-engine'
+import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 import { coverageAnswer, glossaryAnswer } from '../fixtures/coverage'
 import { providersAnswer } from '../fixtures/providers'
 
@@ -86,6 +87,8 @@ let providersGate: Promise<void> | null = null
 let providersStatus = 200
 /** The station list is held until this is opened */
 let stationsGate: Promise<void> | null = null
+/** The coverage is held until this is opened (GH-5050) */
+let coverageGate: Promise<void> | null = null
 /** What the coverage and the station list are refused with (GH-4964): 200 for an answer */
 let coverageStatus = 200
 let stationsStatus = 200
@@ -130,8 +133,10 @@ for (const path of ['coverage', 'glossary', 'stations', 'values', 'version', 'pr
         network.configured = false
       return answer
     }
-    if (path === 'coverage')
+    if (path === 'coverage') {
+      await coverageGate
       return coverageStatus === 200 ? coverageAnswer(COVERAGE) : refuse(event, coverageStatus)
+    }
     if (path === 'glossary')
       return glossaryAnswer([{ name: 'temperature_air_mean_2m', unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description: 'Mean air temperature at 2 m height.', aggregation: 'mean' }])
     if (path === 'stations') {
@@ -207,6 +212,8 @@ afterEach(() => {
   providersGate = null
   providersStatus = 200
   stationsGate = null
+  coverageGate = null
+  vi.useRealTimers()
   coverageStatus = 200
   stationsStatus = 200
   editorCalls.suggestAgain = 0
@@ -562,6 +569,72 @@ ORDER BY s.name`
       expect(asked.filter(entry => entry.path === 'providers').length).toBeGreaterThan(askedBefore)
       expect(byId(wrapper, 'query-failure').exists()).toBe(false)
       expect(byId(wrapper, 'query-count').text()).toBe('Rows: 2')
+    })
+  })
+
+  describe('a catalogue read that never answers (GH-5050)', () => {
+    /** The clock of the deadline, which goes on by itself for what waits on it beside */
+    const fakeDeadline = () => vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+
+    it.each([
+      ['coverage', 'planning', (held: Promise<void> | null) => { coverageGate = held }],
+      ['stations', 'stations', (held: Promise<void> | null) => { stationsGate = held }],
+    ] as const)('gives up on the %s and asks for it again at the next run', async (path, _phase, hold) => {
+      const wrapper = await mountQuery()
+      const held = gate()
+      hold(held.promise)
+      fakeDeadline()
+      await write(wrapper, MEAN)
+      await byId(wrapper, 'query-run').trigger('click')
+      await vi.waitFor(() => expect(asked.filter(entry => entry.path === path).length).toBe(1), { timeout: 20_000 })
+      await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS - 5000)
+      expect(byId(wrapper, 'query-phase').exists()).toBe(true)
+      await vi.advanceTimersByTimeAsync(6000)
+      await flushPromises()
+      expect(byId(wrapper, 'query-phase').exists()).toBe(false)
+      expect(byId(wrapper, 'query-failure').text()).toContain('Request failed')
+      vi.useRealTimers()
+      hold(null)
+      await run(wrapper, MEAN)
+      expect(asked.filter(entry => entry.path === path).length).toBe(2)
+      expect(byId(wrapper, 'query-failure').exists()).toBe(false)
+      expect(byId(wrapper, 'query-count').text()).toBe('Rows: 2')
+      held.open()
+    })
+
+    it('gives its place among the reads back, so that reads that hang do not hold the ones after them', async () => {
+      const { ensureCoverage, ensureStations, catalog } = useQueryCatalog()
+      await vi.waitFor(() => expect(Object.keys(catalog.value).length).toBeGreaterThan(0), { timeout: 20_000 })
+      const key = Object.keys(catalog.value).find(name => name.includes('observation') && name.startsWith('dwd'))!
+      const held = gate()
+      stationsGate = held.promise
+      fakeDeadline()
+      const hung = Array.from({ length: CATALOG_REQUESTS_AT_ONCE }, (_, index) => ensureStations(key, [`daily/hung_${index}`]).then(() => 'answered', () => 'failed'))
+      const behind = ensureCoverage(key).then(() => 'answered', () => 'failed')
+      await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+      expect(await Promise.all(hung)).toEqual(Array.from({ length: CATALOG_REQUESTS_AT_ONCE }).fill('failed'))
+      expect(await behind).toBe('answered')
+      held.open()
+    })
+
+    it('gives up on the list of providers, which the next run asks for again', async () => {
+      const deadline = new AbortController()
+      const spy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+      const held = gate()
+      providersGate = held.promise
+      const wrapper = await mountQuery(false)
+      await write(wrapper, MEAN)
+      await byId(wrapper, 'query-run').trigger('click')
+      await vi.waitFor(() => expect(byId(wrapper, 'query-phase').exists()).toBe(true))
+      expect(spy).toHaveBeenCalledWith(CATALOGUE_TIMEOUT_MS)
+      deadline.abort(new DOMException('signal timed out', 'TimeoutError'))
+      await vi.waitFor(() => expect(byId(wrapper, 'query-failure').exists()).toBe(true), { timeout: 20_000 })
+      expect(byId(wrapper, 'query-failure').text()).toBe('The list of providers could not be read (Request failed). Try again.')
+      spy.mockRestore()
+      providersGate = null
+      await run(wrapper, MEAN)
+      expect(byId(wrapper, 'query-count').text()).toBe('Rows: 2')
+      held.open()
     })
   })
 

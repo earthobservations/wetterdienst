@@ -168,7 +168,7 @@ describe('the index of the sections', () => {
     expect(pages).toHaveLength(result.pages.length)
     expect(loaded.docs.length).toBeGreaterThan(generated ? 2500 : result.pages.length * 2)
     // the whole index is loaded when the search first opens: 1.1 MB raw and 275 kB gzipped are the bounds this build is held to (886 kB and
-    // 215 kB when it was made, 1,007 kB and 242 kB with the pages of the REST endpoints under `usage/restapi/`, GH-5030)
+    // 215 kB when it was made, 1,020 kB and 250 kB with the pages of the REST API under `usage/restapi/`, GH-5030)
     expect(raw().length).toBeLessThan(1_100_000)
     expect(gzipSync(raw()).length).toBeLessThan(275_000)
   })
@@ -189,9 +189,9 @@ describe('the index of the sections', () => {
   // what a reader types, and the first thing the search shows for it: a page whose title is the word before the sections that merely hold it, a
   // heading before a text that only mentions it, a word's other forms (`interpolate` for the Interpolation page) found as well
   it.each<[string, string]>([
-    ['interpolate', '/docs/usage/interpolation'],
+    ['interpolate', '/docs/usage/restapi/interpolate'],
     ['interpolation', '/docs/usage/interpolation'],
-    ['statistics', '/docs/usage/python-api#statistics'],
+    ['statistics', '/docs/usage/restapi/statistics'],
     ['compact', '/docs/usage/compact'],
     ['docker', '/docs/usage/docker'],
     ['station ids', '/docs/usage/station_ids'],

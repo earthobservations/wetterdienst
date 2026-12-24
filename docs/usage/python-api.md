@@ -1083,7 +1083,7 @@ print(values.to_csv())
 ### Choose the rows
 
 `filter`, `sort`, `first`, `by` and `max_rows` choose the rows of a values answer by the same words as the REST API, the MCP tool and
-the command line: see [Choose the rows](restapi.md#choose-the-rows) for the grammar, the columns, what a group is and what
+the command line: see [Choose the rows](restapi/choose-the-rows.md) for the grammar, the columns, what a group is and what
 an empty answer means. They are keywords of the reader, `values().all(...)` and `values().query(...)`, and of one method of
 the result, `selected_rows`, which does the same to a result you hold: both call one function (`RowSelection`), so they give
 the same rows. They are not options of the request (`Options`): nothing in the environment can make a host filter what it
@@ -1096,7 +1096,7 @@ whose groups stay in a station (a `max_rows` cuts each station's rows there, the
 be read is a `RowSelectionError` (a `RequestError`) naming the position, and a selection that cannot be applied to the
 request, `value` over parameters of two units or in the wide shape, or beside a parameter's name, a
 `RowSelectionRefusedError`; both are raised before a station is read. A word that is no column is the name of one of the
-request's parameters ([Parameters as columns](restapi.md#parameters-as-columns)), and a `RowSelectionError` that lists
+request's parameters ([Parameters as columns](restapi/choose-the-rows.md#parameters-as-columns)), and a `RowSelectionError` that lists
 the request's names where it is none.
 
 `ValuesResult.search` says what was looked at, per station and parameter (`search.series`, a frame; `search.to_dict()` is
@@ -1140,7 +1140,7 @@ lowest_again = everything.selected_rows(sort="value", first=1)
 ### Statistics
 
 `values().statistics(...)` counts, averages, adds up or takes the extremes of each station's values per year, month, day
-or hour, by the same words as the REST API, the MCP tool and the command line: see [Statistics](restapi.md#statistics)
+or hour, by the same words as the REST API, the MCP tool and the command line: see [Statistics](restapi/statistics.md)
 for the options, the twelve rules of the completeness and the answer. The reader reduces each station to its groups as
 its values arrive and lets its rows go, so that what is held is the groups; `ValuesResult.statistics(...)` does the same
 to a result you hold, by the same function. They return a `StatisticsResult`: `df` is one row per group with the identity

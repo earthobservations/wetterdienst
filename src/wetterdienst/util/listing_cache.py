@@ -212,8 +212,11 @@ class ListingStore:
     (see `encode_listing`); an entry whose expiry time has passed is never returned.
     """
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, open_timeout: float | None = None) -> None:
         """Open the store, making the file (mode 0o600) and its directory (0o700) if they are missing.
+
+        `open_timeout` is how long this opening waits for a lock of another process, the busy timeout if `None`;
+        what the store does afterwards waits the busy timeout.
 
         Raises:
             OSError: If the directory or the file cannot be made or opened.
@@ -226,11 +229,14 @@ class ListingStore:
         self._local = threading.local()
         self._handles: weakref.WeakSet[_Connection] = weakref.WeakSet()
         self._handles_lock = threading.Lock()
+        self._open_timeout = open_timeout
         _stores.add(self)
         # opened here so that a directory that cannot be used is met by whoever builds the cache,
         # who can fall back, and not by the first listing
-        with self._use():
-            pass
+        with self._use() as conn:
+            if open_timeout is not None:
+                conn.execute(f"PRAGMA busy_timeout = {int(_BUSY_TIMEOUT * 1000)}")
+        self._open_timeout = None
 
     def close(self) -> None:
         """Close the connection of every thread, each when its statement is done.
@@ -393,15 +399,16 @@ class ListingStore:
         make_private_dir(self.path.parent)
         replaced = False
         started = time.monotonic()
+        timeout = _BUSY_TIMEOUT if self._open_timeout is None else self._open_timeout
         for attempt in range(_OPEN_ATTEMPTS):
-            conn = _connect(self.path)
+            conn = _connect(self.path, timeout)
             try:
                 _prepare(conn)
             except sqlite3.OperationalError as error:
                 conn.close()
                 # asked again only for a lock the busy handler did not wait for (it answers at once); one
                 # it waited the whole timeout for is not asked for eight times over
-                if not _is_busy(error) or attempt == _OPEN_ATTEMPTS - 1 or time.monotonic() - started >= _BUSY_TIMEOUT:
+                if not is_busy(error) or attempt == _OPEN_ATTEMPTS - 1 or time.monotonic() - started >= timeout:
                     raise
                 time.sleep(min(0.01 * 2**attempt, 0.5))
             except sqlite3.DatabaseError:
@@ -526,7 +533,7 @@ def _leave_counted() -> None:
 _connect_lock = threading.Lock()
 
 
-def _connect(path: Path) -> sqlite3.Connection:
+def _connect(path: Path, timeout: float) -> sqlite3.Connection:
     """Open `path`, making it with mode 0o600 if it does not exist.
 
     SQLite would make it with 0o666 less the umask, and gives its -wal and -shm files the mode of
@@ -548,7 +555,7 @@ def _connect(path: Path) -> sqlite3.Connection:
             # SQLite opens a file it cannot write read-only and goes on, to fail at the first write
             msg = "the database is not writable"
             raise PermissionError(errno.EACCES, msg, str(path))
-        return sqlite3.connect(path, timeout=_BUSY_TIMEOUT, isolation_level=None, check_same_thread=False)
+        return sqlite3.connect(path, timeout=timeout, isolation_level=None, check_same_thread=False)
 
 
 def _prepare(conn: sqlite3.Connection) -> None:
@@ -601,12 +608,13 @@ def _create_schema(conn: sqlite3.Connection) -> None:
     conn.execute("COMMIT")
 
 
-def _is_busy(error: sqlite3.OperationalError) -> bool:
-    """Whether `error` is another connection's lock (SQLITE_BUSY or SQLITE_LOCKED, and their kinds)."""
-    code = getattr(error, "sqlite_errorcode", None)  # Python 3.11 and later
-    if code is not None:
-        return (code & 0xFF) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}
-    return "locked" in str(error) or "busy" in str(error)  # pragma: no cover
+def is_busy(error: BaseException) -> bool:
+    """Whether `error` is another connection's lock (SQLITE_BUSY or SQLITE_LOCKED, and their kinds).
+
+    By the result code, which every error that SQLite raised carries, and never by the words of its message.
+    """
+    code = getattr(error, "sqlite_errorcode", None)
+    return code is not None and (code & 0xFF) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}
 
 
 def _remove_database_files(path: Path) -> None:

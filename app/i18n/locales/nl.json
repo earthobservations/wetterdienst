@@ -1222,6 +1222,7 @@
     "timeout": "Het bepalen van je locatie duurde te lang. Druk opnieuw op de knop of gebruik het zoeken.",
     "nearest": "Dichtstbijzijnde station: {name}, {distance} van je locatie.",
     "noneNear": "Er is geen station gevonden in de buurt van je locatie.",
+    "tooFar": "Er ligt geen station binnen {reach} km van je locatie. Het dichtstbijzijnde, {station}, ligt op {distance} en wordt daarom niet gekozen.",
     "lookupFailed": "Het dichtstbijzijnde station kon niet worden opgezocht. Probeer het opnieuw of gebruik het zoeken.",
     "here": "De vraag gaat over {name}, het station op {distance} van je locatie.",
     "noteKostra": "Afgerond op ongeveer 1 km en gebruikt om de neerslagtabel van de bijbehorende rastercel op te zoeken en de kaart erop te centreren. Ze wordt niet in het adres van de pagina gezet en blijft alleen in deze browser staan als je het vakje aanvinkt."
