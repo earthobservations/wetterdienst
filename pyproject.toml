@@ -273,12 +273,15 @@ mcp = [
     # >=4.2.10 for the advisories of 12 and 15 December: GHSA-6gh9-rqmj-453h (the OpenAPIProvider this server is made of
     # expanding an object argument for a string parameter into extra query and cookie values, fixed in 4.2.9) and
     # GHSA-39xr-fv37-m88f, GHSA-cvh9-vvj6-7pf6, GHSA-6755-568w-5m9m and GHSA-jqv4-p99g-86r2 (4.2.10; GH-4923);
+    # >=4.2.11 for GHSA-6hqr-xhrp-282v, GHSA-c2xp-w798-5c6j, GHSA-7mhg-vrpr-rxvq and GHSA-qj57-rjw3-rgx3, none of which
+    # this server reaches (GH-5009);
     # also from 4.1.5 the upstream error of a tool is bounded and written with json.dumps (GH-4384)
-    "fastmcp>=4.2.10,<5",
-    # a floor only: fastmcp brings it and the MCP server ships it, wetterdienst never imports it. >=1.9.11 for
+    "fastmcp>=4.2.11,<5",
+    # a floor only: wetterdienst never imports it, and fastmcp no longer brings it (GH-5117). >=1.9.11 for
     # GHSA-vg67-6p2g-mfhc, GHSA-j9px-qhmf-w8c3, GHSA-7j7q-pr24-2r3f (high) and GHSA-2c3j-qwxw-7hg9 (medium; GH-4659),
-    # >=1.9.12 for GHSA-2mw8-rwrm-44hv (OAuth 1 signatures, which no tool here uses)
-    "authlib>=1.9.12,<2",
+    # >=1.9.12 for GHSA-2mw8-rwrm-44hv (OAuth 1 signatures, which no tool here uses),
+    # >=1.10.0 for GHSA-7wgf-r6fq-5h3c (a crafted RSA key; GH-5009)
+    "authlib>=1.10.0,<2",
     # >=2.14.2 for GHSA-3r8g-cqwr-jr29: mcp_types validates the `_meta` of a request as an aliased TypedDict with extra
     # items, where before 2.14.2 a key under the field's python name replaced the validated one (GH-4378)
     "pydantic>=2.14.2,<3",
@@ -546,7 +549,7 @@ scikit-learn = "sklearn"
 DEP002 = [
     # the `plotting` extra: imported by name through `util.extras.import_optional`, which deptry does not read as an import
     "altair",
-    # a floor only: fastmcp brings it (the `mcp` extra); wetterdienst never imports it (GH-4659)
+    # a floor only in the `mcp` extra; wetterdienst never imports it (GH-4659, GH-5117)
     "authlib",
     # a floor only: sqlalchemy-cratedb brings it (the `cratedb` extra); wetterdienst never imports it (GH-4820)
     "crate",

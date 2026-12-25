@@ -132,6 +132,21 @@ def _holds_phrase(query: str, choices: Sequence[str | None]) -> set[int]:
     }
 
 
+def names_holding(query: str, names: Sequence[str | None]) -> set[int]:
+    """Return the indices of the names that hold the query as a run of whole words, in either folded form.
+
+    These are the names `match_names` puts first.
+
+    >>> names_holding("koeln", ["Köln/Bonn", "Kölnberg", None])
+    {0}
+    """
+    folded = [None if name is None else fold_name(name) for name in names]
+    plain, spelled = fold_name(query)
+    return _holds_phrase(plain, [None if pair is None else pair[0] for pair in folded]) | _holds_phrase(
+        spelled, [None if pair is None else pair[1] for pair in folded]
+    )
+
+
 def match_names(query: str, names: Sequence[str | None], threshold: float) -> list[tuple[int, float]]:
     """Score the names against the query, best match first: a name that holds it whole, then the rest.
 

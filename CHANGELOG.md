@@ -22,6 +22,21 @@ Types of changes:
   is handed to the connection as the client takes it, so it keeps its request's place and rows until
   then, and a client that takes nothing for `WD_RESTAPI_STALL_TIMEOUT` is cut off. Before, the server
   buffered it whole and gave both back at once (GH-5018)
+- `mcp` needs `fastmcp>=4.2.11` (was 4.2.10) and `authlib>=1.10.0` (was 1.9.12) for advisories that
+  no part of this server reaches: GHSA-6hqr-xhrp-282v (authentication with stateless HTTP),
+  GHSA-c2xp-w798-5c6j, GHSA-7mhg-vrpr-rxvq and GHSA-qj57-rjw3-rgx3 (the FastMCP client and OAuth)
+  and GHSA-7wgf-r6fq-5h3c (a crafted RSA key, in authlib, which wetterdienst never imports). The
+  tools are as before. An existing installation must upgrade them itself
+  (`pip install -U "fastmcp>=4.2.11" "authlib>=1.10.0"`) (GH-5009)
+
+### Added
+
+- The search by station name (`filter_by_name`, `name` of REST, MCP and the command line) also finds
+  a station by the other names of its place: "Munich" finds `München`, "Warsaw" `Warschau`. Those
+  stations come after the names that hold the query as whole words and before names that are only
+  similar, so the first match of a search can be a different station than before: "Cologne" gives
+  Köln, not Boulogne. To ask for one station, use its `station_id`. The names are from GeoNames (CC
+  BY 4.0, see `NOTICE.md`) (GH-5106)
 
 ### Changed
 

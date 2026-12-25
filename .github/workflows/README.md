@@ -236,11 +236,13 @@ leg of the offline selection up to 27 (60), the minimum-versions job up to 53 (1
 image's smoke build up to 30 (60), the coverage job up to 52 (120), the accessibility scan up to 50
 and growing (120), the app's E2E shards up to 23 (45), its gate job a few minutes (15), the offline run of the minimum-versions job up to
 42 (90), the daily Docker cleanup 31 (90); lint, unused, typecheck and the pages build take
-a few minutes and have 15 to 30, the link check 45. The remote matrix has 60 minutes for its Ubuntu and Windows legs
-and 120 for its macOS legs; it had 180. Over about 18 runs of `main`, an Ubuntu or Windows leg took 45 to 49
-minutes when it ran normally and 71 to 113 when it failed, a macOS leg (HDF5, h5py, duckdb 1.5 and numcodecs were built on Python
-3.15; duckdb 2 has an abi3 wheel) 43 to 179, commonly 102 to 114. A leg that goes past the limit was red anyway, so only its tail is lost, and
-a leg that hangs no longer holds its runner for three hours (`macos-26-intel` once for 216 minutes, with the queue
+a few minutes and have 15 to 30, the link check 45. The remote matrix has 90 minutes for its Ubuntu and Windows legs
+and 120 for its macOS legs; it had 180. A normal Ubuntu leg takes about 25 to 40 minutes and a Windows leg up to about
+50. In a run that DWD serves slowly its downloads crawl in every worker at once: on 2026-12-24 and 25 at least eight
+pull request legs were cancelled at the former 60 minutes with 39 to 96 % of the tests done (GH-5112). At the speed
+seen most of them would have ended within 90, the slowest would not. A macOS leg is slower (HDF5 and the extras are
+built from source on Python 3.15 there). A hang in a remote test has no limit of its own and is stopped by the job's: such a
+leg no longer holds its runner for three hours (`macos-26-intel` once for 216 minutes, with the queue
 behind it). The offline coverage job has 45. The time spent queued for a runner does not count. When a job legitimately outgrows
 its limit, raise it in the workflow and here.
 
