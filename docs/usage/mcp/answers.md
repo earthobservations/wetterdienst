@@ -102,8 +102,9 @@ characters of long JSON, a window of 48 hours about 20,000. To get more than a t
 
 - It is in `metadata.warnings` of a JSON answer, or a header line of compact text.
 - It gives the rows returned of the total, the range kept, the `timestamp` window that asks for the rest (a value the
-  tool accepts, ending where your window did) and ways to ask for less: a narrower window, fewer parameters, and
-  `format=csv` with `shape=wide`, which is five to six times smaller than long JSON.
+  tool accepts, ending where your window did) and ways to ask for less: a narrower window or fewer parameters. For a
+  `values` answer that is not compact text, also `format=csv` with `shape=wide`, which is five to six times smaller than
+  long JSON.
 - A `csv` answer has no block. There it is the `X-Wetterdienst-Truncated` header and a sentence of the tool, never a row.
 - An `ndjson` answer has the block as its first line. Its headers are in the sentence of the tool and in `_meta`.
 - `metadata.counts.rows` counts the rows returned.
@@ -121,8 +122,8 @@ characters of long JSON, a window of 48 hours about 20,000. To get more than a t
 - A window cannot split a timestamp. Only where one timestamp alone is over the budget are its rows cut: then ask for
   fewer parameters or stations.
 - Compact text is cut the same way, every table to the same timestamp. Where one timestamp alone is still too much
-  after whole stations, its readings are never split, and the note does not offer `csv` with `shape=wide`, which is
-  larger.
+  after whole stations, its readings are never split. The note of a compact answer never offers `csv` with
+  `shape=wide`, which is larger.
 - With `filter`, `sort`, `first` or `by` (see [Choose the rows](../restapi/choose-the-rows.md)) the answer has the rows of
   that order, after `max_rows` if you gave it (the `rows-capped` warning says so), and is cut in it: with
   `sort=-value` the highest stay. The note says how many of how many rows matched and how many values were searched,
