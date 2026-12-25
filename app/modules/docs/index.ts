@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { addTemplate, defineNuxtModule } from 'nuxt/kit'
 import { codeWordCss } from '../../app/utils/docs-code-words'
+import { shellWordCss } from '../../app/utils/docs-shell-words'
 import { LLMS_ASSET } from '../../shared/utils/docs-llms'
 import { buildDocs } from './build'
 import { docsPaths } from './paths'
@@ -33,6 +34,8 @@ export default defineNuxtModule({
 
     // where a long word of inline code may break (GH-5054)
     nuxt.options.css.push(addTemplate({ filename: 'docs-code-words.css', getContents: codeWordCss, write: true }).dst)
+    // and a word of a shell sample (GH-5104)
+    nuxt.options.css.push(addTemplate({ filename: 'docs-shell-words.css', getContents: shellWordCss, write: true }).dst)
 
     const paths = docsPaths(nuxt.options.rootDir)
     nuxt.hook('nitro:config', (nitro) => {
