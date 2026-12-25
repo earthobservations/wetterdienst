@@ -11,6 +11,7 @@ import logging
 import math
 import os
 import re
+import sys
 from dataclasses import replace
 from textwrap import dedent
 from typing import TYPE_CHECKING, Annotated, Any, Literal, NotRequired, cast, get_args, get_type_hints
@@ -4367,6 +4368,22 @@ def _worker_app() -> ASGIApp:
     return app
 
 
+def _refuse_the_metrics_on_the_api_port(port: int) -> None:
+    """Exit where the metrics are set to the port of the API, whatever the address (GH-5103).
+
+    One of IPv4 and one of IPv6 can hold the same port, and the API's clients of one family would then reach the
+    metrics, which are not for them.
+    """
+    try:
+        listen = Settings().restapi_metrics_listen
+    except Exception:  # noqa: BLE001
+        # a malformed setting is refused as the server starts, naming the variable
+        return
+    if listen and split_listen_address(listen)[1] == port:
+        log.error(f"Refusing to start, WD_RESTAPI_METRICS_LISTEN has the port of the API, {port}: give it its own.")
+        sys.exit(1)
+
+
 def start_service(listen_address: str | None = None, *, reload: bool | None = False) -> None:
     """Start the REST API service."""
     run = import_optional("uvicorn.main", "The REST API", extra="restapi").run
@@ -4381,6 +4398,7 @@ def start_service(listen_address: str | None = None, *, reload: bool | None = Fa
         listen_address = "127.0.0.1:7890"
 
     host, port = split_listen_address(listen_address)
+    _refuse_the_metrics_on_the_api_port(port)
     if is_loopback(host):
         _answer_to_loopback_names_only(host)
 

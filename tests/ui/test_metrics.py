@@ -152,6 +152,67 @@ def test_the_metrics_port_answers_metrics_alone(
     assert healthcheck([f"http://127.0.0.1:{port}/health"]) == 1
 
 
+def test_on_the_loopback_interface_a_foreign_host_is_not_answered(
+    served: tuple[TestClient, Callable[[], str], int],
+) -> None:
+    """A page of a DNS name re-pointed at this machine comes with its own name in `Host`."""
+    _, _, port = served
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/metrics", headers={"Host": "attacker.example"})
+    with pytest.raises(urllib.error.HTTPError) as error:
+        urllib.request.urlopen(request, timeout=5)  # noqa: S310
+    assert error.value.code == 400
+
+
+def test_the_metrics_port_cuts_a_slow_client_and_takes_few_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+    request: pytest.FixtureRequest,
+) -> None:
+    """A client that sends nothing does not keep a thread for good, nor do many of them."""
+    from wetterdienst.ui import metrics  # noqa: PLC0415
+
+    monkeypatch.setattr(metrics, "_CONNECTIONS", 2)
+    monkeypatch.setattr(metrics, "_DEADLINE", 1.0)
+    _, scrape, port = request.getfixturevalue("served")
+    held = [socket.create_connection(("127.0.0.1", port), timeout=5) for _ in range(2)]
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as refused:
+            assert refused.recv(1) == b""
+        for connection in held:
+            connection.sendall(b"GET /metr")
+            assert connection.recv(1) == b""
+    finally:
+        for connection in held:
+            connection.close()
+    assert "wetterdienst_requests_in_progress" in scrape()
+    assert "127.0.0.1" not in capfd.readouterr().err
+
+
+def test_a_scraper_that_resets_leaves_no_address_in_the_log(
+    served: tuple[TestClient, Callable[[], str], int], capfd: pytest.CaptureFixture[str]
+) -> None:
+    """`socketserver` prints the address of a client whose request failed."""
+    import struct  # noqa: PLC0415
+    import time  # noqa: PLC0415
+
+    _, scrape, port = served
+    for _ in range(20):
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
+            connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            connection.sendall(b"GET /metrics HTTP/1.1\r\n")
+    time.sleep(0.2)
+    scrape()
+    assert "Exception occurred" not in capfd.readouterr().err
+
+
+def test_the_command_refuses_the_port_of_the_api_for_the_metrics(monkeypatch: pytest.MonkeyPatch) -> None:
+    """IPv4 and IPv6 can both hold one port, and the API's clients of one would reach the metrics."""
+    monkeypatch.setenv("WD_RESTAPI_METRICS_LISTEN", "0.0.0.0:7890")
+    with pytest.raises(SystemExit) as exit_:
+        restapi.start_service("[::]:7890")
+    assert exit_.value.code == 1
+
+
 def test_requests_are_counted_by_route_method_status_and_problem(
     served: tuple[TestClient, Callable[[], str], int],
 ) -> None:
@@ -343,6 +404,9 @@ def test_what_the_middleware_refuses_is_counted(
     assert _series(scrape(), "wetterdienst_requests_total") == {
         _labels(method="GET", problem=problem, route="/api/v1/glossary", status=status): 1
     }
+    # refused before it is read: what it names is not counted
+    client.get("/api/coverage", params={"provider": "dwd", "network": "observation"})
+    assert _series(scrape(), "wetterdienst_provider_requests_total") == {}
 
 
 def test_the_rows_held_are_read_as_scraped(

@@ -24,9 +24,11 @@ is left out of them (GH-2432). They go on as before for a provider the operator 
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import socket
+import sys
 import threading
 import time
 from contextvars import ContextVar
@@ -40,7 +42,13 @@ from wetterdienst.settings import Settings
 from wetterdienst.ui.middleware import RequestContextMiddleware, route_path
 from wetterdienst.ui.problems import default_kind
 from wetterdienst.util.extras import import_optional
-from wetterdienst.util.hosts import split_listen_address
+from wetterdienst.util.hosts import (
+    host_of_header,
+    is_allowed,
+    is_loopback,
+    loopback_allowed_hosts,
+    split_listen_address,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -48,6 +56,9 @@ if TYPE_CHECKING:
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 log = logging.getLogger(__name__)
+
+#: the problems of a request refused before its query is read
+_UNREAD = frozenset({"host-not-allowed", "server-busy"})
 
 #: the methods that are told apart; anything else a caller sends is `other`
 _METHODS = frozenset({"DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"})
@@ -70,11 +81,69 @@ PROVIDER_ROUTES = frozenset(
     )
 )
 
+#: the connections of the metrics port served at once, the seconds each may take, and the pause after a failed accept
+_CONNECTIONS = 8
+_DEADLINE = 30.0
+_ACCEPT_PAUSE = 0.5
+
 #: the upper bounds of the duration histograms, in seconds: few, as each is a series of its own for every endpoint
 _BUCKETS = (0.1, 0.5, 1.0, 5.0, 15.0, 60.0)
 
 #: what the MCP middleware and the tool's in-process request tell each other about the tool call that is being served
 _TOOL_CALL: ContextVar[dict[str, str] | None] = ContextVar("wetterdienst_metrics_tool_call", default=None)
+
+
+class _Server(ThreadingHTTPServer):
+    """The server of the metrics port: a few connections, each for a limited time, and no address in the log."""
+
+    daemon_threads = True
+    # on Windows the option lets a second server take the port over, and the first worker's numbers with it
+    allow_reuse_address = os.name != "nt"
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
+        self._free = threading.BoundedSemaphore(_CONNECTIONS)
+        super().__init__(*args, **kwargs)
+
+    def server_bind(self) -> None:
+        # `HTTPServer.server_bind` looks the host's name up, which may take long and is used by nothing here
+        TCPServer.server_bind(self)
+
+    def get_request(self) -> tuple[Any, Any]:
+        try:
+            return super().get_request()
+        except OSError:
+            # out of file descriptors the connection stays queued, and `serve_forever` would try it again at once,
+            # keeping a core busy
+            time.sleep(_ACCEPT_PAUSE)
+            raise
+
+    def process_request(self, request: Any, client_address: Any) -> None:  # noqa: ANN401
+        if not self._free.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:  # noqa: ANN401
+        # the handler's `timeout` is that of one read: a client that sends a byte now and then would be kept for ever
+        deadline = threading.Timer(_DEADLINE, _cut, (request,))
+        deadline.daemon = True
+        deadline.start()
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            deadline.cancel()
+            self._free.release()
+
+    def handle_error(self, request: Any, client_address: Any) -> None:  # noqa: ANN401, ARG002
+        # the default prints the client's address; a scraper that gave up is nothing to report
+        error = sys.exception()
+        if not isinstance(error, (ConnectionError, TimeoutError)):
+            log.warning("A request for the metrics failed: %s", type(error).__name__)
+
+
+def _cut(connection: socket.socket) -> None:
+    with contextlib.suppress(OSError):
+        connection.shutdown(socket.SHUT_RDWR)
 
 
 class Metrics:
@@ -189,6 +258,9 @@ class Metrics:
         host, port = split_listen_address(listen)
         family, _, _, _, address = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM, flags=socket.AI_PASSIVE)[0]
         generate, content_type, registry = self._client.generate_latest, self._client.CONTENT_TYPE_LATEST, self.registry
+        # on the loopback interface only the loopback names are answered, as the REST API does (GH-3087): a page of
+        # a DNS name re-pointed at this machine comes with its own name in `Host`
+        allowed = loopback_allowed_hosts(host) if is_loopback(host) else ()
 
         class Handler(BaseHTTPRequestHandler):
             #: a client that sends nothing is not kept
@@ -200,6 +272,9 @@ class Metrics:
                 if self.path.split("?", 1)[0] != "/metrics":
                     self.send_error(404)
                     return
+                if not is_allowed(host_of_header(self.headers.get("Host")), allowed):
+                    self.send_error(400)
+                    return
                 body = generate(registry)
                 self.send_response(200)
                 self.send_header("Content-Type", content_type)
@@ -210,15 +285,8 @@ class Metrics:
             def log_message(self, format: str, *args: Any) -> None:  # noqa: A002, ANN401
                 """Write no line for each scrape."""
 
-        class Server(ThreadingHTTPServer):
+        class Server(_Server):
             address_family = family
-            daemon_threads = True
-            # on Windows the option lets a second server take the port over, and the first workers' numbers with it
-            allow_reuse_address = os.name != "nt"
-
-            def server_bind(self) -> None:
-                # `HTTPServer.server_bind` looks the host's name up, which may take long and is used by nothing here
-                TCPServer.server_bind(self)
 
         self._server = Server((str(address[0]), port), Handler)
         self._thread = threading.Thread(target=self._server.serve_forever, name="wetterdienst-metrics", daemon=True)
@@ -362,7 +430,8 @@ class MetricsMiddleware:
         finally:
             problem = problem or _problem_of(scope, status)
             tool = is_tool_request(scope)
-            if route in PROVIDER_ROUTES:
+            # a request refused before it is read is not asked what it names: a busy server does no more work for it
+            if route in PROVIDER_ROUTES and problem not in _UNREAD:
                 metrics.provider_request(scope.get("query_string", b""), surface="mcp" if tool else "rest")
             if not tool:
                 metrics.request(

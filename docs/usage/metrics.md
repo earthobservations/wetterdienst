@@ -58,7 +58,8 @@ curl http://127.0.0.1:7891/metrics
 - With the variable and without the extra, the server does not start and says what to install.
 - The numbers are **only** on that port. No path under `/api` or `/mcp` serves them.
 - The port has no login. Bind it to `127.0.0.1`, or in a container to a network that only Prometheus shares, and never
-  publish it.
+  publish it. Bound to `127.0.0.1` it answers to loopback names only.
+- Give it a port of its own: `wetterdienst restapi` does not start with the port of the API.
 - The counts are those of one process and start from zero with it. Run one worker: a second one finds the port taken
   and the server does not start.
 
