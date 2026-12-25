@@ -1568,6 +1568,12 @@ html[data-docs]:not(.dark) {
   font-size: 0.90625rem;
   line-height: 1.6;
 }
+/* a word of a shell sample (`DocsInlineCode.vue`, GH-5104): it goes whole to the next line, and breaks inside only where it
+   is wider than the line, between its parts */
+.docs-prose .docs-word {
+  display: inline-block;
+  max-width: 100%;
+}
 /* the block's wrapper (`DocsCodeBlock.vue`) brings Nuxt UI's margin, which the `pre` has already */
 .docs-prose .docs-code > div {
   margin-block: 0;
@@ -2022,7 +2028,18 @@ html[data-dialog-viewport] .app-vv-dialog {
   padding-block: 0.75rem;
   padding-inline-start: 0;
   border-top: 1px solid var(--ui-border);
-}/* the variants of an example (`DocsTabs.vue`, GH-5029): one block, a row of tabs over what the chosen one holds. Which one is shown is
+}
+/* parts of parameters that follow one another (several `<!-- parameters -->` blocks, GH-5104) read as one list, with one line
+   between two entries */
+.docs-prose .docs-parameters:has(+ .docs-parameters) > ul {
+  margin-block-end: 0;
+  border-bottom: 0;
+}
+.docs-prose .docs-parameters + .docs-parameters > ul {
+  margin-block-start: 0;
+}
+
+/* the variants of an example (`DocsTabs.vue`, GH-5029): one block, a row of tabs over what the chosen one holds. Which one is shown is
    said by the choice on <html>, the first where there is none or the block has not the chosen one. Without scripts, and on paper, all
    of them are shown, each under its label */
 .docs-tabs-block {
