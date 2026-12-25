@@ -93,8 +93,8 @@ How the rows come back. `--shape`, `--drop-nulls` and the skip options are for `
 
 - **`--with-stations`** · true or false · default `false`
 
-  Add the stations and their details to JSON; GeoJSON and compact text have them anyway, and `ndjson` refuses the
-  option. `history` takes it too.
+  Add the stations and their details to JSON. For `values`, GeoJSON and compact text have them anyway and `ndjson`
+  refuses the option; `history` needs it for compact text too.
 
 <!-- /parameters -->
 <!-- /options -->

@@ -209,7 +209,7 @@ The [rules for names, ids and regions](../restapi/requests.md#which-stations) ar
 - **`--station-window-end-buffer`** · whole number, 0 to 3660 · optional
 
   A station list often gives an end date a few days old. This many days are added to it before `--timestamp` rules
-  a station out. `0` adds none. `values` uses it only with `--name`.
+  a station out. `0` adds none. `values` uses it with `--name` (and, for MET Norway, with a point or a box).
 
   Commands: `stations`, `values`.
 

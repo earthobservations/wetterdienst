@@ -128,7 +128,7 @@ The same lines are the `warnings` of the `metadata` block in JSON and GeoJSON, s
 - `--quiet` also keeps `Nothing was written to --target.`, so a run that wrote nothing is not silent.
 - It drops the progress, the notes (such as the cache that is enabled), the package's other warnings and what the
   libraries underneath log below an error.
-- When nothing is found there is no message about it: you see that there are no rows.
+- The general message that nothing was found is dropped too; the warnings above still appear.
 - `--quiet` changes only the log. stdout, a `--target` and the exit code stay the same.
 - A provider that cannot be reached, a missing key or extra, a usage error and a `--target` that cannot be written
   are still shown.

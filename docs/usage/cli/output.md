@@ -175,7 +175,7 @@ The extension of a file decides its format, and a database target is a connectio
 
 - **`--pretty`** · true or false · default `false`
 
-  Indent JSON written to stdout.
+  Indent JSON on stdout, and in the file of `history`, `alerts` and `storm-cells`.
 
   Commands: `stations`, `history`, `values`, `interpolate`, `summarize`, `alerts`, `storm-cells`, `station-ids`,
   `kostra`, `statistics`.
@@ -201,7 +201,7 @@ The extension of a file decides its format, and a database target is a connectio
 
 - **`--width`**, **`--height`** · whole number, 1 or more · optional
 
-  The size of a chart in pixels.
+  The size of a chart image (`png`, `jpg`, `svg`, `pdf`) in pixels; `html` ignores it.
 
   Commands: `stations`, `values`, `interpolate`, `summarize`.
 
