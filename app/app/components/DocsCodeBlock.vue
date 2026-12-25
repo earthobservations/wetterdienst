@@ -41,9 +41,11 @@ function shellLine(line: VNode): VNode {
   const tokens = shellTokens(spans.map((span, from) => ({ text: textOf(span), from })))
   return h('span', line.props ?? {}, tokens.flatMap(token => 'space' in token
     ? token.space.map(colour)
-    : [h('span', { class: 'docs-word' }, token.word.flatMap((part, index) => [
-        ...(index ? [h('wbr')] : []),
-        h('span', { class: 'docs-nowrap' }, part.map(colour)),
+    : [h('span', { class: ['docs-word', token.length > LONGEST_SHELL_WORD ? 'docs-word-wraps' : `docs-word-${token.length}`] }, token.word.flatMap((part, index) => [
+        ...(index ? [h('span', { class: 'docs-break' })] : []),
+        // the line's indentation stands before the part it is in front of, so that a word that wraps may break after it
+        ...(part[0]!.text.trim() ? [] : [colour(part[0]!)]),
+        h('span', { class: 'docs-nowrap' }, part.slice(part[0]!.text.trim() ? 0 : 1).map(colour)),
       ]))]))
 }
 

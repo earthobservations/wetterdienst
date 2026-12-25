@@ -141,7 +141,8 @@ def test_the_table_of_formats_has_the_choices_of_each_command() -> None:
         commands, formats = row.strip("|").split("|")
         for command in re.findall(r"`([\w-]+)`", commands):
             assert command not in listed, command
-            listed[command] = re.findall(r"`(\w+)`", formats)
+            listed[command] = [choice.strip().removeprefix("`").removesuffix("`") for choice in formats.split(",")]
+            assert all(f"`{choice}`" in formats for choice in listed[command]), row
     assert listed == {
         name: list(param.type.choices)
         for name, command in cli.commands.items()

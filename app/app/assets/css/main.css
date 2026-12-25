@@ -1568,11 +1568,21 @@ html[data-docs]:not(.dark) {
   font-size: 0.90625rem;
   line-height: 1.6;
 }
-/* a word of a shell sample (`DocsInlineCode.vue`, GH-5104): it goes whole to the next line, and breaks inside only where it
-   is wider than the line, between its parts */
-.docs-prose .docs-word {
-  display: inline-block;
-  max-width: 100%;
+/* a word of a shell sample (`DocsCodeBlock.vue`, GH-5104) goes whole to the next line, and wraps between its parts only where
+   it is wider than the line (`shellWordCss`, which asks the width of this container) */
+.docs-prose pre.language-bash {
+  container: docs-shell / inline-size;
+}
+/* `pre`, not `nowrap`, which would drop the indentation a word begins with */
+.docs-word,
+.docs-word > .docs-nowrap {
+  white-space: pre;
+}
+.docs-word.docs-word-wraps {
+  white-space: pre-wrap;
+}
+.docs-word-wraps > .docs-break::after {
+  content: '\200B';
 }
 /* the block's wrapper (`DocsCodeBlock.vue`) brings Nuxt UI's margin, which the `pre` has already */
 .docs-prose .docs-code > div {

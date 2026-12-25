@@ -325,6 +325,20 @@ function shellBreaks(page: Page) {
     const found: string[] = []
     for (const pre of document.querySelectorAll('.docs-prose pre.language-bash')) {
       for (const line of pre.querySelectorAll('.line')) {
+        // no line of the sample starts with an empty one, its indentation left alone
+        const text = line.textContent!
+        const range = document.createRange()
+        const start = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+        for (let node = start.nextNode() as Text | null, at = 0; node; node = start.nextNode() as Text | null) {
+          if (text.search(/\S/) >= at && text.search(/\S/) < at + node.length) {
+            range.setStart(node, text.search(/\S/) - at)
+            range.setEnd(node, text.search(/\S/) - at + 1)
+            if (range.getClientRects()[0]!.top - line.getBoundingClientRect().top > 8)
+              found.push('(empty line)')
+            break
+          }
+          at += node.length
+        }
         const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
         let top: number | null = null
         let before = ''
@@ -360,6 +374,8 @@ for (const width of [320, 390]) {
         const inside = await shellBreaks(page)
         // never inside an option's two hyphens or right after them, and only after `/`, `_`, `=`, `,` or a hyphen within a name
         expect(inside.filter(before => !/(?:[/_=,]|[^-]-)$/.test(before))).toEqual([])
+        // a browser's search finds the words of a command together
+        expect(await page.evaluate(() => (window as unknown as { find: (text: string) => boolean }).find('wetterdienst '))).toBe(true)
         expect(await blocks.evaluateAll(all => all.filter(pre => pre.scrollWidth > pre.clientWidth + 1).length)).toBe(0)
         // what the copy button takes is the block's text, which is the sample of the page's Markdown, character for character
         const markdown = await (await request.get(`${path}.md`)).text()

@@ -71,9 +71,9 @@ The command line and the REST API render the same request the same way, the
 | --- | --- | --- |
 | `values` | about 10 %: the header and a table per station and dataset, the unit in its column line | [values](../compact.md#an-answer) |
 | `interpolate`, `summarize` | 10 to 20 % | [estimates](../compact.md#interpolate-and-summarize) |
-| `stations` | 25 to 50 %: one table, a row per station and dataset | [stations](../compact.md#stations) |
+| `stations` | 23 to 57 %: one table, a row per station and dataset | [stations](../compact.md#stations) |
 | `providers` | about 60 %: providers, licences (each once) and networks | [providers](../compact.md#providers) |
-| `coverage` | 50 to 67 %: a table per dataset, a row per parameter | [coverage](../compact.md#coverage) |
+| `coverage` | 57 to 69 %: a table per dataset, a row per parameter | [coverage](../compact.md#coverage) |
 | `statistics` | about 50 %: the groups of each parameter, the series and their statistics | [statistics](../compact.md#statistics) |
 | `station-ids` | about 50 %: the stations, providers, licences and networks asked | [station ids](../compact.md#station-ids) |
 | `alerts` | 71 to 93 %: the polygons are written alike | [alerts](../compact.md#alerts) |

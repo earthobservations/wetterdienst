@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { shellTokens } from '../../app/utils/docs-shell-words'
+import { shellTokens, shellWordCss } from '../../app/utils/docs-shell-words'
 
-function words(...texts: string[]) {
+/** The parts of each word, as written */
+function parts(...texts: string[]) {
   return shellTokens(texts.map((text, from) => ({ text, from })))
     .flatMap(token => 'word' in token ? [token.word.map(part => part.map(piece => piece.text).join(''))] : [])
+}
+
+/** The same without the indentation the first word of a line takes */
+function words(...texts: string[]) {
+  return parts(...texts).map(word => word.map(part => part.trimStart()))
 }
 
 describe('the words of a shell sample', () => {
@@ -21,6 +27,19 @@ describe('the words of a shell sample', () => {
   it('makes one word of the pieces the highlighter colours apart', () => {
     expect(words(' --filter=', '\'value<0\'')).toEqual([['--filter=', '\'value<0\'']])
     expect(words(' --stations', '=01048', ',04411')).toEqual([['--stations=', '01048,', '04411']])
+  })
+
+  it('gives the indentation of a line to its first word, and the `\\` that continues it to its last', () => {
+    expect(parts('  --a-b', ' ', 'c=d', ' \\')).toEqual([['  --a-b'], ['c=', 'd \\']])
+    expect(shellTokens([{ text: '  --ab \\', from: 0 }]).map(token => 'word' in token && token.length)).toEqual([8])
+  })
+
+  it('takes the `\\` along where the line ends with its newline', () => {
+    expect(words('ab', ' \\', '\n')).toEqual([['ab \\']])
+  })
+
+  it('writes a rule for each length of a word, which wraps it where the line is narrower', () => {
+    expect(shellWordCss()).toContain('@container docs-shell (width < 24ch) { .docs-word.docs-word-24 { white-space: pre-wrap }')
   })
 
   it('loses and adds no character, and says which element each comes from', () => {
