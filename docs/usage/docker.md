@@ -15,6 +15,8 @@ The wetterdienst Docker image comes with several extras installed so you can use
 - radarplus
 - restapi
 
+`metrics` is in the image from 0.210.0.
+
 ## Acquire image
 
 Get ``wetterdienst``:

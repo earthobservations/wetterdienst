@@ -80,7 +80,7 @@ The following settings are available:
 | restapi_max_concurrent | the most requests under `/api` the server works on at once, counted until their work is done and their answer is sent, else a 503 with `Retry-After`; 0 for no limit, see [Concurrency](restapi/running.md#concurrency) | 20 |
 | restapi_allowed_hosts | comma-separated `Host` names the REST API and the MCP endpoint answer to, else a 400; empty for any. `wetterdienst restapi` on a loopback `--listen` sets the loopback names for its process, see [Allowed hosts](restapi/running.md#allowed-hosts) | none |
 | restapi_plotting     | whether the REST API answers the chart formats (`html`, `png`, `jpg`, `svg`, `pdf`) of `stations`, `values`, `interpolate` and `summarize`; off, such a request is a 403 `charts-disabled` before anything is read. A chart is drawn in the server's process by vl-convert, one after another (about 11 s and 1.3 GB for a chart of 100,000 points, while `/health` was still answered, see [Charts](restapi/charts.md)); the library, the command line and the MCP tools are not affected, see [Charts](restapi/charts.md) | False |
-| restapi_metrics_listen | the `host:port` the REST API serves its [usage metrics](metrics.md) at, on a port of their own; unset, nothing is counted. Needs the `metrics` extra, which the Docker image has | none |
+| restapi_metrics_listen | the `host:port` the REST API serves its [usage metrics](metrics.md) at, on a port of their own; unset, nothing is counted. Needs the `metrics` extra, which the Docker image has; from 0.210.0 | none |
 
 ### Python
 

@@ -16,6 +16,8 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-25
+
 ### Added
 
 - `[Docs]` the rest of the REST API page is now pages of its own (stations and time, the answer,
@@ -29,6 +31,9 @@ Types of changes:
   `storm-cells`, `kostra`, the two radar routes and the server's routes (`version`, `settings`,
   `auth`, `/health`, `/ready`); the old sections of the REST API page are short summaries that link
   to them (GH-5030)
+- `[Docs]` a page on the usage metrics of your own server, for Prometheus and Grafana; they come
+  with backend 0.210.0 (GH-5103)
+
 ### Fixed
 
 - `[Docs]` a command in a shell sample that is too long for a narrow screen breaks between its
@@ -87,8 +92,9 @@ Types of changes:
 
 - `[Dependencies]` `seroval` is at 1.9.5 (GHSA-973r-whhp-p5hg, high: slow deserialization of
   crafted input). It is build tooling that only serializes, nothing of it is in the built app.
-  The medium GHSA-2fpr-qhh5-vhx3 (deserialization too) is fixed in 1.9.6, which is still too new
-  (GH-5084)
+  Further advisories published since 24 December (among them the high
+  GHSA-jgwm-cpp6-57x3 and the medium GHSA-2fpr-qhh5-vhx3) are fixed only in 1.9.6 and later, which
+  are still too new (GH-5084)
 - `[Dependencies]` `srvx` is at 1.0.11 (GHSA-9wvx-gmp5-6r74 and GHSA-w2h4-3wg9-55gj, path guards
   bypassed). It is dev server and lint tooling, nothing of it is in the built app (GH-5084)
 
@@ -3567,7 +3573,8 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 - Add Andreas Motl to authors list
 -
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.69.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.70.0...HEAD
+[0.70.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.69.0...app-v0.70.0
 [0.69.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.68.0...app-v0.69.0
 [0.68.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.67.0...app-v0.68.0
 [0.67.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.66.0...app-v0.67.0

@@ -13,14 +13,15 @@ parameter, column or parameter says `... was renamed to ...`. What cannot be ref
 [Values, units and timestamps](#values-units-and-timestamps) and [Failures](#failures). If you come from a release
 before 0.139.0, read the **Breaking** entries up to it first.
 
-The web app is released as a pair with the backend: `app-v0.69.0`, `app-v0.68.0` and `app-v0.67.0` are the apps of 0.208.0
-and work with 0.209.0, 0.207.0 and 0.206.0 too; `app-v0.66.0` is the app of 0.207.0 and works with 0.209.0,
+The web app is released as a pair with the backend: `app-v0.70.0` is the app of 0.209.0 and works with 0.208.0, 0.207.0
+and 0.206.0 too; `app-v0.69.0`, `app-v0.68.0` and `app-v0.67.0` are the apps of 0.208.0 and work with 0.209.0, 0.207.0
+and 0.206.0 too; `app-v0.66.0` is the app of 0.207.0 and works with 0.209.0,
 0.208.0 and 0.206.0.
 `app-v0.65.0` is the app of 0.206.0 and needs it: it reads the
 envelope of `coverage` and `glossary` (GH-4890) and the `unit_symbol` of `metadata.parameters` (GH-4893), which no backend
 before 0.206.0 answers (it works with 0.207.0, 0.208.0 and 0.209.0 as well), and every app up to `app-v0.64.0` needs a backend before 0.206.0 for the same reason (the app of
-0.205.0 is `app-v0.64.0`). With 0.209.0 the station pickers of `app-v0.65.0` to `app-v0.69.0` no longer find the new
-names of the forecast stations typed as `muenchen` or `lodz` (GH-5105). The older apps: `app-v0.62.0` is the app of 0.204.0 and needs it for the
+0.205.0 is `app-v0.64.0`). With 0.209.0 the station searches of `app-v0.65.0` to `app-v0.69.0` no longer find all of the
+new names typed without umlauts or accents (`muenchen`, `lodz`); `app-v0.70.0` finds them (GH-5105). The older apps: `app-v0.62.0` is the app of 0.204.0 and needs it for the
 Heavy-rainfall tool's choice of KOSTRA version (`version` of `/api/kostra`, 0.204.0), and no route newer than 0.195.0
 otherwise (its UV & pollen panel needs the `dwd/uvi` and `dwd/pollen` networks of 0.192.0); `app-v0.61.1` is the app of
 0.203.0 and works with 0.204.0 (the REST API only gained parameters, formats and answer fields since 0.203.0);
