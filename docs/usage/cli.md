@@ -34,17 +34,17 @@ station_id,resolution,dataset,parameter,timestamp,value,quality_flags
 ```
 
 The data goes to stdout. Progress and warnings go to stderr, so they do not end up in your file. Do not know a station
-id? [Find it by name](cli/stations.md).
+id? [Find it by name](cli/select.md).
 
 ## Commands
 
 | Command | What it does | Read |
 | --- | --- | --- |
-| `stations` | find weather stations and their ids | [Stations and time](cli/stations.md) |
-| `values` | read measurements and forecasts | [Get values](cli/values.md) |
-| `statistics` | count, average or add up values per year, month, day or hour | [Statistics](cli/statistics.md) |
-| `interpolate` | estimate a point from the stations around it | [Interpolate and summarize](cli/estimates.md) |
-| `summarize` | take the nearest station's value for a point | [Interpolate and summarize](cli/estimates.md) |
+| `stations` | find weather stations and their ids | [Choose what to read](cli/select.md) |
+| `values` | read measurements and forecasts | [Read data](cli/read.md) |
+| `statistics` | count, average or add up values per year, month, day or hour | [Count and average](cli/counting.md) |
+| `interpolate` | estimate a point from the stations around it | [Estimate a point](cli/estimates.md) |
+| `summarize` | take the nearest station's value for a point | [Estimate a point](cli/estimates.md) |
 | `providers` | list the providers and their networks | [Explore the data](cli/discover.md#providers) |
 | `coverage` | list the parameters of a network | [Explore the data](cli/discover.md#coverage) |
 | `fields` | describe the columns of DWD's files | [Explore the data](cli/discover.md#fields) |
@@ -209,11 +209,11 @@ Python colours a traceback of a defect (3.13 and later), and uvicorn the level o
 ```{toctree}
 :hidden:
 
-Stations and time <cli/stations.md>
-Get values <cli/values.md>
+Choose what to read <cli/select.md>
+Read data <cli/read.md>
 Output and files <cli/output.md>
-Statistics <cli/statistics.md>
-Interpolate and summarize <cli/estimates.md>
+Count and average <cli/counting.md>
+Estimate a point <cli/estimates.md>
 Explore the data <cli/discover.md>
 Warnings, storms and rain <cli/weather.md>
 Server and installation <cli/server.md>

@@ -177,7 +177,7 @@ wetterdienst issues --provider=dwd --network=mosmix --station=10147 \
 <!-- /parameters -->
 <!-- /options -->
 
-The defaults are those of `values`, so a run listed here is one `values` accepts with [`--issue`](values.md#forecast-runs).
+The defaults are those of `values`, so a run listed here is one `values` accepts with [`--issue`](read.md#forecast-runs).
 
 ## history
 

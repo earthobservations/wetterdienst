@@ -106,7 +106,7 @@ def test_the_pages_list_the_options_of_the_command(command: str) -> None:
     assert {name: said for name, said, _ in entries} == documented
 
 
-@pytest.mark.parametrize("name", ["output.md", "stations.md"])
+@pytest.mark.parametrize("name", ["output.md", "select.md"])
 def test_a_shared_option_names_its_commands(name: str) -> None:
     """Test that each entry of a page of shared options names the commands of its block, so a reader sees them."""
     for commands, block in _BLOCK.findall((USAGE / "cli" / name).read_text(encoding="utf8")):

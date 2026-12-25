@@ -1,4 +1,4 @@
-# Stations and time on the command line
+# Choose what to read on the command line
 
 Find stations and their ids, and say which stations and which time a command reads. The options here hold for
 `values`, `statistics` and the other commands that list them.

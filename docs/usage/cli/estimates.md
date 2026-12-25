@@ -1,4 +1,4 @@
-# Interpolate and summarize on the command line
+# Estimate a point on the command line
 
 Get a value for a point between stations. `interpolate` estimates it from the stations around it, `summarize` takes the
 nearest one that has a value. `interpolate` needs the `interpolation` extra, `summarize` does not. See
@@ -35,8 +35,8 @@ wetterdienst interpolate --provider=dwd --network=observation \
 
 ## The point
 
-Give exactly one of `--station`, or [`--latitude` and `--longitude`](stations.md#which-stations). The other options
-choose the data as they do for [`values`](values.md): `--parameters`, `--timestamp`, the units.
+Give exactly one of `--station`, or [`--latitude` and `--longitude`](select.md#which-stations). The other options
+choose the data as they do for [`values`](read.md): `--parameters`, `--timestamp`, the units.
 
 <!-- options: interpolate summarize -->
 <!-- parameters -->

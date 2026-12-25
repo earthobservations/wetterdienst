@@ -125,7 +125,7 @@ the same way, the [`metadata` block](../restapi.md#response-metadata) included. 
 | `station-ids` | about half: the stations, providers, licences and networks asked | [station ids](../compact.md#station-ids) |
 | `alerts` | the warnings, their areas, parameters and polygon as tables | [alerts](../compact.md#alerts) |
 | `history` | usually under a third with all sections | [history](../compact.md#history) |
-| `glossary` | a fifth to two fifths smaller, larger for a single entry | [glossary](../compact.md#glossary) |
+| `glossary` | a quarter to three fifths smaller | [glossary](../compact.md#glossary) |
 | `kostra` | a fifth to three quarters | [kostra](../compact.md#kostra) |
 | `storm-cells` | 35 to 73 % smaller | [storm cells](../compact.md#storm-cells) |
 | `issues` | about half | [issues](../compact.md#issues) |

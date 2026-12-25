@@ -1,9 +1,9 @@
-# Statistics on the command line
+# Count and average on the command line
 
 Count, average or add up the values of each station per year, month, day or hour. The rules are those of the
 [REST page on statistics](../restapi/statistics.md).
 
-## Frost days per year
+## Days below zero, by year
 
 Days with a minimum below 0 °C at Potsdam (`03987`), 2018 to 2020:
 
@@ -49,9 +49,9 @@ wetterdienst statistics --provider=dwd --network=observation \
 
 ## Options
 
-Choose the stations with [one of](stations.md#which-stations) `--all`, `--stations`, `--region`, `--name`, or a point
+Choose the stations with [one of](select.md#which-stations) `--all`, `--stations`, `--region`, `--name`, or a point
 with `--rank` or `--distance`. `--name` has no `--name-threshold` here. The window is
-[`--timestamp`](stations.md#time-window).
+[`--timestamp`](select.md#time-window).
 
 <!-- options: statistics -->
 <!-- parameters -->

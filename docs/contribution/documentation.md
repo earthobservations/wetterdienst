@@ -70,7 +70,7 @@ every command that has it:
 ```
 
 An entry may name several options that share type and default. On the pages of shared options (`output.md` and
-`stations.md`) each entry ends with a line `Commands: ...` naming the block's commands. `tests/test_docs_cli_pages.py` holds the names, types,
+`select.md`) each entry ends with a line `Commands: ...` naming the block's commands. `tests/test_docs_cli_pages.py` holds the names, types,
 allowed values, bounds and defaults to the command line, and requires every option of every command once. A test cannot
 judge a sentence, so read each against the code.
 

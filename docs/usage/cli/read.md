@@ -1,7 +1,7 @@
-# Values on the command line
+# Read data on the command line
 
 Read measurements and forecasts with `values`. Which stations and which time are explained under
-[Stations and time](stations.md), and the output under [Output and files](output.md).
+[Choose what to read](select.md), and the output under [Output and files](output.md).
 
 ## The coldest day of a record
 
