@@ -95,7 +95,7 @@ with `--rank` or `--distance`. Choose the time with
 
 - **`--first`** · whole number, 1 or more · optional
 
-  The first N groups of the `--sort` order. It needs `--sort`.
+  The first N groups of the `--sort` order, at most 10000. It needs `--sort`.
 
 - **`--per`** · one of `station`, `none` · default `station`
 
@@ -103,7 +103,7 @@ with `--rank` or `--distance`. Choose the time with
 
 - **`--max-rows`** · whole number, 1 or more · optional
 
-  At most this many groups in the whole answer, after `--first`.
+  At most this many groups in the whole answer (up to 10000), after `--first`.
 
 <!-- /parameters -->
 <!-- /options -->

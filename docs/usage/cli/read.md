@@ -139,7 +139,7 @@ The whole time window is read first, then the rows you ask for are kept, as in t
 
 - **`--first`** · whole number · optional
 
-  Keep the first N rows of each group after sorting, and any rows equal to the last one. It needs `--sort`.
+  Keep the first N rows of each group after sorting, and any rows equal to the last one, at most 10000. It needs `--sort`.
 
 - **`--by`** · text · optional
 
@@ -148,7 +148,7 @@ The whole time window is read first, then the rows you ask for are kept, as in t
 
 - **`--max-rows`** · whole number · optional
 
-  At most this many rows in total, even if that splits equal values. A `rows-capped` warning says if rows were cut.
+  At most this many rows in total (up to 10000), even if that splits equal values. A `rows-capped` warning says if rows were cut.
 
 <!-- /parameters -->
 <!-- /options -->

@@ -120,7 +120,7 @@ Give either `--station`, or both [`--latitude` and `--longitude`](select.md#whic
 <!-- /parameters -->
 <!-- /options -->
 
-Only the second distance grows for daily and coarser data, see [the search radius](../interpolation.md#the-search-radius). The `WD_TS_GEO_*`
+Only the `-heterogeneous` distance grows for daily and coarser data, see [the search radius](../interpolation.md#the-search-radius). The `WD_TS_GEO_*`
 [settings](../settings.md) set these defaults for a machine.
 
 ## What can go wrong
