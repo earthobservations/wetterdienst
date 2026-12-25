@@ -9,7 +9,8 @@ script runs is written into the header of the file.
 
     uv run python scripts/build_place_names.py --geonames ~/geonames
 
-Taken are the places of at least `MIN_POPULATION` people that go by more than one name in Latin letters: the name of
+Taken are the places of at least `MIN_POPULATION` people that go by more than one name in Latin letters, or by one that is
+spelled in two ways: the name of
 GeoNames, the English and German names, and those in the first two languages of the country. Former names are kept
 (Alma-Ata, Bombay, Danzig), since catalogues use them; colloquial ones are not.
 """

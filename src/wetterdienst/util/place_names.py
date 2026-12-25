@@ -2,8 +2,9 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Find stations by the other names of their place: ``Munich`` for ``München``, ``Warsaw`` for ``Warschau`` (GH-5106).
 
-``place_names.csv.gz`` lists the places of GeoNames that go by more than one name: the name GeoNames gives, the
-English and the German ones, and those in the language of the country. It is built by
+``place_names.csv.gz`` lists the places of GeoNames that go by more than one name, or by one that is spelled in two
+ways (``Zürich``, ``Zuerich``): the name GeoNames gives, the English and the German ones, and those in the language of
+the country. It is built by
 ``scripts/build_place_names.py``. GeoNames (https://www.geonames.org) is licensed CC BY 4.0, see ``NOTICE.md``.
 
 A query finds a station by another name where it is, whole, a name of a place; the station's name holds a name of that
