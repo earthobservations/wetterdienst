@@ -64,7 +64,7 @@ RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
 # what the generator reads: the source of the package (static for griffe, imported for the metadata), the pages that ask for
 # objects of it, and the files the project's metadata names
 COPY src ./src
-COPY README.md LICENSE.md CHANGELOG.md ./
+COPY README.md LICENSE.md NOTICE.md CHANGELOG.md ./
 COPY docs ./docs
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
     uv sync --frozen --group docs
