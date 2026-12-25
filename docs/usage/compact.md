@@ -712,7 +712,7 @@ found nothing are most of it. The compact text is the stations as the `stations`
 ## stations
 # elevation_m: 11
 provider,network,station_id,name,latitude,longitude,wmo_id,icao_id,resolution,dataset,matched_by,match
-dwd,mosmix,10147,HAMBURG-FU.,53.63,9.99,10147,EDDH,hourly,small,icao_id,direct
+dwd,mosmix,10147,Hamburg-Fu.,53.63,9.99,10147,EDDH,hourly,small,icao_id,direct
 dwd,observation,01975,Hamburg-Fuhlsbüttel,53.63,9.99,10147,,daily,climate_summary,wmo_id,equivalent
 noaa,ghcn,GM000010147,HAMBURG FUHLSBUETTEL,53.63,9.99,10147,,daily,data,wmo_id,equivalent
 

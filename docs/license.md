@@ -19,6 +19,10 @@ The written station names of MOSMIX, DMO and POI (`wetterdienst/provider/dwd/sta
 `station_name_words.txt`) are made of data of Deutscher Wetterdienst and of [GeoNames](https://www.geonames.org), both
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+The OPERA radar sites (`wetterdienst/provider/eumetnet/opera/sites.json.gz`) are from EUMETNET OPERA's database. EUMETNET
+OPERA gave permission in November 2026 to use the list and pass it on, credit "EUMETNET OPERA"; the source page states no
+licence and OPERA has not decided one. [Data use](data/provider/data-use.md) says more.
+
 ## Pictures of the app
 
 The pictures in `app/public/about/` (the About panels of the app) are not covered by the MIT licence above: they are files
