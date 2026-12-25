@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import http.client
 import json
 import os
 import socket
@@ -196,6 +197,39 @@ def test_the_metrics_port_cuts_a_slow_client_and_takes_few_at_once(
     assert "127.0.0.1" not in capfd.readouterr().err
 
 
+@pytest.mark.parametrize("failing", ["the thread of the connection", "the thread of its deadline"])
+def test_a_thread_that_cannot_be_started_does_not_use_up_the_metrics_port(
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    failing: str,
+) -> None:
+    """A server at its limit of threads for a moment would else close every scrape from then on."""
+    import threading  # noqa: PLC0415
+
+    from wetterdienst.ui import metrics  # noqa: PLC0415
+
+    monkeypatch.setattr(metrics, "_CONNECTIONS", 1)
+    _, scrape, _ = request.getfixturevalue("served")
+    start = threading.Thread.start
+    failures = []
+
+    def start_but_once(thread: threading.Thread) -> None:
+        deadline = isinstance(thread, threading.Timer)
+        target = getattr(thread, "_target", None)
+        connection = getattr(target, "__name__", "") == "process_request_thread"
+        if not failures and (deadline if "deadline" in failing else connection):
+            failures.append(thread)
+            msg = "can't start new thread"
+            raise RuntimeError(msg)
+        start(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", start_but_once)
+    with pytest.raises((OSError, http.client.HTTPException)):
+        scrape()
+    assert failures
+    assert "wetterdienst_requests_in_progress" in scrape()
+
+
 def test_a_scraper_that_resets_leaves_no_address_in_the_log(
     served: tuple[TestClient, Callable[[], str], int], capfd: pytest.CaptureFixture[str]
 ) -> None:
@@ -254,6 +288,9 @@ def test_the_common_series_are_there_from_the_start(served: tuple[TestClient, Ca
     text = scrape()
     for line in (
         'wetterdienst_requests_total{method="GET",problem="none",route="/api/v1/values",status="200"} 0.0',
+        'wetterdienst_requests_total{method="GET",problem="server-busy",route="/api/v1/values",status="503"} 0.0',
+        'wetterdienst_requests_total{method="POST",problem="none",route="/mcp/v1",status="200"} 0.0',
+        'wetterdienst_tool_calls_total{problem="internal-error",status="500",tool="values"} 0.0',
         'wetterdienst_tool_calls_total{problem="none",status="200",tool="values"} 0.0',
         'wetterdienst_provider_requests_total{network="observation",provider="dwd",surface="mcp"} 0.0',
     ):

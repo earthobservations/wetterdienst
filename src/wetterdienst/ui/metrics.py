@@ -86,6 +86,14 @@ _CONNECTIONS = 8
 _DEADLINE = 30.0
 _ACCEPT_PAUSE = 0.5
 
+#: the failures and refusals of the server itself
+_SERVER_FAILURES = (
+    ("500", "internal-error"),
+    ("502", "upstream-failed"),
+    ("503", "server-busy"),
+    ("504", "request-timeout"),
+)
+
 #: the upper bounds of the duration histograms, in seconds: few, as each is a series of its own for every endpoint
 _BUCKETS = (0.1, 0.5, 1.0, 5.0, 15.0, 60.0)
 
@@ -121,15 +129,24 @@ class _Server(ThreadingHTTPServer):
         if not self._free.acquire(blocking=False):
             self.shutdown_request(request)
             return
-        super().process_request(request, client_address)
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            # no thread could be started: the place is free again, or the port would take no more in the end
+            self._free.release()
+            raise
 
     def process_request_thread(self, request: Any, client_address: Any) -> None:  # noqa: ANN401
         # the handler's `timeout` is that of one read: a client that sends a byte now and then would be kept for ever
         deadline = threading.Timer(_DEADLINE, _cut, (request,))
         deadline.daemon = True
-        deadline.start()
         try:
+            deadline.start()
             super().process_request_thread(request, client_address)
+        except RuntimeError:
+            # no thread for the deadline: the connection is not served without one
+            self.shutdown_request(request)
+            log.warning("A request for the metrics was not served: no thread could be started.")
         finally:
             deadline.cancel()
             self._free.release()
@@ -215,12 +232,19 @@ class Metrics:
         self._start_at_zero()
 
     def _start_at_zero(self) -> None:
-        """Show the common series at 0 from the start: Prometheus' `increase` misses the first count of a new one."""
+        """Show the common series at 0 from the start: Prometheus' `increase` misses the first count of a new one.
+
+        The successes, and the server's own failures and refusals, which the dashboard must not miss after a restart.
+        """
         for route in sorted(set(self.routes.values())):
             if route.startswith("/api/"):
-                self._requests.labels(route, "GET", "200", "none")
+                for status, problem in (("200", "none"), *_SERVER_FAILURES):
+                    self._requests.labels(route, "GET", status, problem)
+            elif route.startswith("/mcp/"):
+                self._requests.labels(route, "POST", "200", "none")
         for tool in sorted(self.tools):
-            self._tool_calls.labels(tool, "200", "none")
+            for status, problem in (("200", "none"), *_SERVER_FAILURES):
+                self._tool_calls.labels(tool, status, problem)
         for provider, networks in self.networks.items():
             for network in sorted(networks):
                 for surface in ("rest", "mcp"):

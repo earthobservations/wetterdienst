@@ -39,8 +39,8 @@ make up a label value either: anything that is not a known route, method, tool, 
 <details>
 <summary>How many series this is</summary>
 
-About 110 right after a start and a few hundred in use. After every route, method, provider, network and tool was sent
-bad input once, a server had about 900. The fixed label values bound it below 10,000, in the loosest count.
+About 250 right after a start and several hundred in use. After every route, method, provider, network and tool was
+sent bad input once, a server had about 1,050. The fixed label values bound it below 10,000, in the loosest count.
 
 </details>
 
@@ -100,7 +100,7 @@ services:
       - prometheus-data:/prometheus
 
   grafana:
-    image: grafana/grafana-oss
+    image: grafana/grafana
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
     ports: ["127.0.0.1:3001:3000"]
@@ -185,7 +185,8 @@ of the same server can read the numbers too.
 
 It shows requests over time, by endpoint and tool, by provider, errors, durations, refusals for a busy server, and the
 load. A count over a time range is Prometheus' estimate from its samples, so it can be a little off from the number of
-requests, above all for something asked once.
+requests. Successes and the server's own failures (500, 502, 503 busy, 504) are counted from a start on; of any other
+error, the first ones after a start can be missing.
 
 ## Privacy
 
