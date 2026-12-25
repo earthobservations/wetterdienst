@@ -264,7 +264,13 @@ const shownStations = computed(() => {
     return stationItems.value
   const plain = fold(text)
   const spelled = foldSpelled(text)
-  return foldedItems.value.filter(entry => entry.plain.includes(plain) || entry.spelled.includes(spelled)).map(entry => entry.item)
+  const found = foldedItems.value.filter(entry => entry.plain.includes(plain) || entry.spelled.includes(spelled))
+  // without places the labels that start with the text come first, as the menu's own filter orders them: Enter takes the first row
+  if (!props.places) {
+    const rank = (entry: typeof found[number]) => entry.plain.startsWith(plain) || entry.spelled.startsWith(spelled) ? 0 : 1
+    found.sort((a, b) => rank(a) - rank(b))
+  }
+  return found.map(entry => entry.item)
 })
 /**
  * Whether the list has headings ("Places", "Forecast stations"): the menu then draws it as named groups (role group, labelled by its heading) and is not virtualised, which is

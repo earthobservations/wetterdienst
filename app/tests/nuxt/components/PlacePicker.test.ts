@@ -332,6 +332,12 @@ describe('the station search that also finds places', () => {
     expect(vm(wrapper).resultCount).toBe(2)
   })
 
+  it('lists a label that starts with the text before one that only holds it, where there are no places', async () => {
+    const wrapper = await mountPicker({ places: false, stations: [station('A', 'Berlin-Tempelhof', 52.47, 13.4, 48), station('B', 'Hof', 50.31, 11.88, 565)] })
+    vm(wrapper).searchTerm = 'hof'
+    await vi.waitFor(() => expect(labels(vm(wrapper).items)).toEqual(['Hof (ID: B)', 'Berlin-Tempelhof (ID: A)']))
+  })
+
   it('finds a station written without umlauts by a text with them, and the other way round', async () => {
     const wrapper = await mountPicker({ stations: [...STATIONS, station('12375', 'Łódź', 51.73, 19.4, 187), station('10868', 'München Stadt', 48.16, 11.54, 515)] })
     for (const [text, label] of [['lodz', 'Łódź (ID: 12375)'], ['muenchen st', 'München Stadt (ID: 10868)'], ['hamburg-fühls', 'HAMBURG-FUHLSBUETTEL (ID: 10147)']] as const) {
