@@ -195,7 +195,7 @@ const examples = [
           {{ t('api.mcpNoAuth') }}
         </p>
         <UButton
-          to="/docs/usage/restapi#mcp-endpoint"
+          to="/docs/usage/mcp"
           size="sm"
           variant="link"
           icon="i-ph-book-open-text"

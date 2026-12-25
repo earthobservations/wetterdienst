@@ -6,7 +6,7 @@ advice, and it does not settle what a licence requires of you: that is for the l
 which the licence column links.
 
 The table is built from the same declarations that every answer of the library reports as `metadata.provider`
-(`license` and `attribution`, see [response metadata](../../usage/restapi.md#response-metadata)) when these docs are
+(`license` and `attribution`, see [response metadata](../../usage/restapi/answers.md)) when these docs are
 built, so it cannot differ from what you get back. A row has the networks that declare these terms; a provider whose
 networks disagreed would have a row for each set. Each provider's page, linked in the first column, has a License
 section that links its terms. Many say what the terms ask of you, in different detail (a credit line the terms

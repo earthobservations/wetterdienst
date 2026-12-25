@@ -66,10 +66,10 @@ test.describe('the home of the documentation', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Wetterdienst' })).toBeVisible()
   })
 
-  test('is the page of the MCP link of the API page, at a heading that is there', async ({ page }) => {
-    await page.goto('/docs/usage/restapi#mcp-endpoint')
+  test('is the page of the MCP link of the API page', async ({ page }) => {
+    await page.goto('/docs/usage/mcp')
 
-    await expect(page.locator('#mcp-endpoint')).toBeVisible()
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toContainText('MCP')
   })
 })
 

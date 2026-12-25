@@ -26,7 +26,7 @@ make up a label value either: anything that is not a known route, method, tool, 
 - A request that names a `provider` or a `network` and not the other has `none` for the missing one.
 - A tool call is one `tool_calls_total`. The request the tool makes inside the server is not counted again; the
   client's own `POST /mcp` is an HTTP request like any other.
-- `problem` is the last part of the error's `type` (see [Errors](restapi.md#errors)), `none` for a success. A tool
+- `problem` is the last part of the error's `type` (see [Errors](restapi/errors.md)), `none` for a success. A tool
   call that fails before it reaches the API is `tool-refused`; one that fails after it is `tool-failed`.
 - A client that left before the answer is `client-left`, with the `status` `none`; a tool call that its client gave
   up is `cancelled`.

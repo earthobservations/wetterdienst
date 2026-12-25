@@ -2,7 +2,7 @@
 
 Read DWD's heavy-rainfall statistics (KOSTRA-DWD) for a point in Germany, which engineers size drains with.
 
-`GET /api/v1/kostra`, and `/api/kostra` is [the same route](../restapi.md#versioning).
+`GET /api/v1/kostra`, and `/api/kostra` is [the same route](versioning.md).
 
 A value says: **`depth_mm` of rain in `duration_minutes` is reached once in `return_period_years` years, on average**,
 in the grid cell that holds the point.
@@ -131,7 +131,7 @@ A request needs the point. Ask for the `duration` you need: each reads one table
 | `values` | one entry per duration and return period |
 | `cell` | `index_rc`, `row`, `column`, the `latitude` and `longitude` of its centre and its `corners` |
 | `version`, `edition` | which KOSTRA-DWD this is, also in `metadata.request` |
-| `metadata` | [source, licence and what was done](../restapi.md#response-metadata) |
+| `metadata` | [source, licence and what was done](answers.md) |
 
 | Value | What it holds |
 | --- | --- |
@@ -158,7 +158,7 @@ Without a `duration`, all 22 tables of 2020 are read, about 2 s the first time a
 
 ## Errors
 
-The answer carries no cache header. An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and
+The answer carries no cache header. An error is a JSON [problem](errors.md): read `type` for the kind and
 `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |

@@ -128,7 +128,7 @@ These may change in a minor or a patch release, with a changelog entry where a c
   exists and that a dict given is merged over the defaults is frozen; which keys the client takes is not, so a change
   of the HTTP client that changes them is not a break;
 - whether a `values` or `statistics` request that runs out of time is a 504 or an [answer in
-  part](restapi.md#an-answer-in-part) (a 200 with the stations read and a `timeout-partial` warning): it depends on the
+  part](restapi/limits.md#an-answer-in-part) (a 200 with the stations read and a `timeout-partial` warning): it depends on the
   timing of the stations, and a client must read `metadata.warnings` before it takes an answer for the whole one (the
   maintainers' decision of 2026-12-09: on by default, not Breaking; the 504 is still what a request that read no station
   gets);
@@ -165,7 +165,7 @@ The frozen surface is the one a script is written against:
   itself (`_df_all`, `_stations_filter`, `_rank`) is private. Its `warnings` (the list of `{"code", "message"}` the
   request told, [Warning codes](warnings.md)) is a field and is not compared; the `metadata` block that
   `with_metadata=True` adds to `to_dict`, `to_json` and `to_ogc_feature_collection` is the block of the REST API,
-  with the frozen members of [the `metadata` block](restapi.md#response-metadata). The `FormattableResult` protocol is frozen with them:
+  with the frozen members of [the `metadata` block](restapi/answers.md). The `FormattableResult` protocol is frozen with them:
   `to_dict`, `to_json` and `to_format`, which each of the five satisfies. The alerts result of `dwd/alerts`
   (`DwdWeatherAlertResult`) satisfies the protocol today but, like the radar result (which does not), is outside the
   frozen results: its methods, its fields and what it writes may change in a minor release, announced in the changelog;
@@ -246,7 +246,7 @@ shape.
 
 The routes are served under `/api/v1`, and `/api` is a hidden alias of the current version: the same routes and
 handlers, not deprecated, not in the OpenAPI document, and moving with the next version. A client that must not move
-with it uses `/api/v1`. See [Versioning](restapi.md#versioning).
+with it uses `/api/v1`. See [Versioning](restapi/versioning.md).
 
 Frozen:
 
@@ -255,11 +255,11 @@ Frozen:
 - the **query parameters**: their names, their type, the members of an enum, whether a list is `form` and not
   exploded, which are required, and their defaults and bounds (below);
 - the **statuses** a route answers and the **kind of problem** each is (the table of
-  [Errors](restapi.md#errors)): the `type` of a problem is what a client branches on and a kind keeps its status. Its
-  `code`, where it has one ([the `code` of a problem](restapi.md#the-code-of-a-problem)), names the kind of the
+  [Errors](restapi/errors.md)): the `type` of a problem is what a client branches on and a kind keeps its status. Its
+  `code`, where it has one ([the `code` of a problem](restapi/errors.md#the-code-of-a-problem)), names the kind of the
   failure within the type and is not renamed or reused; a new `code` is an addition;
 - the **shape of the answers**: the members of the JSON, GeoJSON and NDJSON, their types and which of them are always
-  there, in particular the [`metadata` block](restapi.md#response-metadata) of every answer and the members of its
+  there, in particular the [`metadata` block](restapi/answers.md) of every answer and the members of its
   `provider.license`, `request`, `counts`, `crs` and `warnings`, and the headers the OpenAPI document declares. A GeoJSON
   answer is one `FeatureCollection` of RFC 7946, its `type` first, the `metadata` block a foreign member next to
   `features`, on every surface and in `to_geojson()`; `coverage` and `glossary` answer `{"metadata": ..., "resolutions":
@@ -309,7 +309,7 @@ and its type, or a request that asks for more. Additions pass. A break that is m
 its reason, together with a **Breaking** changelog entry; the baseline is refreshed in each release commit and
 `ACCEPTED_BREAKS` emptied. From 1.0.0 a break of `/api/v1` is not made: it is `/api/v2`, and `/api/v1` is served for
 at least two minor releases after `/api/v2` appears, announced by the `Deprecation` and `Sunset` headers (see
-[Deprecation](restapi.md#deprecation)). The routes, the problem kinds and the statuses they are answered with are also
+[Deprecation](restapi/versioning.md#deprecation)). The routes, the problem kinds and the statuses they are answered with are also
 held by `tests/ui/test_api_contract.py` and `tests/ui/test_operations.py`.
 
 A request is asked more of when a parameter, or a member of a request body, takes less than it did, and by convention
@@ -329,10 +329,10 @@ complete at 1.0.0, and a member added to either in an answer after it is a break
 
 What may change in a minor release: a new route, an optional query parameter, a member of an answer, an enum member
 (not of `aggregation` or `timestamp_position`, which are closed), a problem kind, a warning `code`, a header, a looser
-bound, the `max-age` of the routes that send one ([Caching](restapi.md#caching)); the `title`, `detail`, descriptions
+bound, the `max-age` of the routes that send one ([Caching](restapi/caching.md)); the `title`, `detail`, descriptions
 and examples of the
 document, and its `x-wetterdienst-selection` (the groups of exclusive parameters of an operation, informative: the
-refusal of a request is what is promised, see [The OpenAPI document](restapi.md#the-openapi-document)); and the defaults of the server's limits, which `GET /api/version` reports.
+refusal of a request is what is promised, see [The OpenAPI document](restapi/versioning.md#the-openapi-document)); and the defaults of the server's limits, which `GET /api/version` reports.
 
 The `format` of a member (`date-time`) is part of its type, so one that is added, changed or taken away is held like
 a changed type, of a request and of a response. Not yet held by a test: the check against the last release does not
@@ -469,7 +469,7 @@ correction). Every provider's terms are listed on
 [licences and credit lines](../data/provider/licenses.md).
 
 `GET /api/providers` gives each network an `extent` (`scope`, `continents`, `country_codes`, `bbox`: where its stations are,
-see [Extent](restapi.md#extent)); `GET /api/coverage` gives, of one network, the extent of each dataset. They are
+see [Extent](restapi/providers.md#extent)); `GET /api/coverage` gives, of one network, the extent of each dataset. They are
 additive members (added after 0.175.0). Their values are what the station lists show: they change when a list does (a
 network that reaches a new territory), which is a fix and not a break. `country_codes` is absent from an answer for a
 national or a country-less network.
@@ -488,7 +488,7 @@ The date the source states for the data of an answer is `metadata.data_updated_a
 `with_metadata=True`, of a `RadarResult` and of a `DwdWeatherAlertResult`): `null` where the source states none or the library does not read
 it for the network. It was added as a member of the block, which is an addition and leaves `schema_version` at `"1"`:
 that moves only when a member the block had changes or is gone. What the date is depends on the network and is told in
-[the answer](restapi.md#response-metadata): the `Last-Modified` of the files read for a network that serves dated
+[the answer](restapi/answers.md): the `Last-Modified` of the files read for a network that serves dated
 files, the model run for a forecast, the newest `sent` for the warnings. A network gaining a date is an addition, as is
 a network that has no date today getting one; the kind of date a network gives (file, run, `sent`) does not change,
 and a date that was wrong is a fix. A network that states no date is named with its reason in `DATA_UPDATED_NOT_STATED`
@@ -523,7 +523,7 @@ surface:
 | --- | --- |
 | Python | a `DeprecationWarning` that names the replacement |
 | command line | click's `(DEPRECATED: ...)` in the help, and a warning on stderr when it is used; stdout stays what it was |
-| REST | `deprecated` in the OpenAPI document, a `Deprecation` header ([RFC 9745](https://www.rfc-editor.org/info/rfc9745/)) on every response that uses it, a `Sunset` header ([RFC 8594](https://www.rfc-editor.org/info/rfc8594/)) where a date is set, a `Link` with `rel="deprecation"`, and a `deprecated-parameter` warning in `metadata` for a parameter; see [Deprecation](restapi.md#deprecation) |
+| REST | `deprecated` in the OpenAPI document, a `Deprecation` header ([RFC 9745](https://www.rfc-editor.org/info/rfc9745/)) on every response that uses it, a `Sunset` header ([RFC 8594](https://www.rfc-editor.org/info/rfc8594/)) where a date is set, a `Link` with `rel="deprecation"`, and a `deprecated-parameter` warning in `metadata` for a parameter; see [Deprecation](restapi/versioning.md#deprecation) |
 | MCP | the endpoint of the old version keeps serving for at least two minor releases after the next one appears |
 
 % A table "Deprecated today" (What | Since | Use instead | Removed) goes here while something is deprecated.

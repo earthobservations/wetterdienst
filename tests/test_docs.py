@@ -1946,10 +1946,10 @@ def test_docs_settings_defaults_are_the_models() -> None:
 
 
 def test_docs_restapi_limits_table_gives_the_defaults_of_the_settings() -> None:
-    """Test that the limits table of the REST page names the setting of each limit and its default."""
+    """Test that the limits table of the Limits page names the setting of each limit and its default."""
     from wetterdienst.settings import Settings  # noqa: PLC0415
 
-    text = (DOCS / "usage" / "restapi.md").read_text(encoding="utf8")
+    text = (DOCS / "usage" / "restapi" / "limits.md").read_text(encoding="utf8")
     _, _, rest = text.partition("| `limit` | Setting | Default | What it bounds |")
     rows = [line for line in rest.splitlines()[1:] if line.startswith("|") and not line.startswith("| ---")][:3]
     assert len(rows) == 3

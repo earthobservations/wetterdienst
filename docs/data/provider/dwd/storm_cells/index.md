@@ -141,7 +141,7 @@ naming the oldest. There is no archive.
 
 ## Update date
 
-The `data_updated_at` of the [`metadata`](../../../../usage/restapi.md#response-metadata) of an answer is when the DWD
+The `data_updated_at` of the [`metadata`](../../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is when the DWD
 wrote the file of the scan (its `creation-date`), about 5 minutes after the `reference_time`. Both are in UTC.
 
 ## Caching

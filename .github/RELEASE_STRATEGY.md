@@ -291,7 +291,7 @@ The files the release commit of the last 0.x release touched, plus the 1.0 ones.
   | "(until 1.0; after it the old name is an alias with a warning ...)" | "(for the names renamed in 0.x; since then the old name is an alias ...)" |
   | "From 1.0 it is made in a **minor** release, ..." (raising the floor of Python: the decision is written) | unchanged: it is not dated by the tag |
 
-  The same wording is in `docs/usage/restapi.md` (the sentence "From 1.0.0 an endpoint or a parameter of `/api/v1` is
+  The same wording is in `docs/usage/restapi/versioning.md` (the sentence "From 1.0.0 an endpoint or parameter of `/api/v1` is
   removed only ..."), and `docs/usage/migrating.md` ("frozen from 1.0" in the intro and in the import-path sentence,
   "after 1.0" in the renames section); `grep -rn "1\.0" docs/usage` finds them.
 - [ ] `docs/usage/migrating.md`: the title and intro move from "0.139.0 to <the last 0.x>" to "0.139.0 to 1.0.0" (the

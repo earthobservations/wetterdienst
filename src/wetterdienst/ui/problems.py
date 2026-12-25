@@ -4,7 +4,7 @@
 
 Every error body of the API is a problem. Its `type` names the kind of error and stays: a client
 branches on it, where the `detail` is a sentence that may improve. The kinds are the table `PROBLEMS`, which the
-page `docs/usage/restapi.md` lists and a test holds to it. The types are URNs, `urn:wetterdienst:problem:<kind>`,
+page `docs/usage/restapi/errors.md` lists and a test holds to it. The types are URNs, `urn:wetterdienst:problem:<kind>`,
 which name a kind and are not addresses to fetch.
 
 `instance` is the request the problem answers, `urn:wetterdienst:request:<id>`, and the id is also sent as the
@@ -16,8 +16,8 @@ which name a kind and are not addresses to fetch.
 (GH-4897). It is the `code` of the exception the library raised (`wetterdienst.exceptions`), or one of
 `REST_CODES` where the API itself refuses; a problem that is a kind of its own (`limit-exceeded`, `charts-disabled`,
 `server-busy`) has none, and a `request-refused` or a `not-found` that has no finer kind has the one that
-`FALLBACK_CODES` gives. The page `docs/usage/restapi.md` lists every code and `tests/ui/test_problem_codes.py` holds
-the page, and every exception class, to them.
+`FALLBACK_CODES` gives. The page `docs/usage/restapi/errors.md` lists every code and
+`tests/ui/test_problem_codes.py` holds the page, and every exception class, to them.
 
 `ProblemError` is an `HTTPException` that says the kind and the members beyond the standard ones, so that the
 handlers which already raise one keep working; one that names no kind has the kind its status stands for.

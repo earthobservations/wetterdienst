@@ -2,7 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Mark an endpoint or a parameter of the REST API deprecated, and tell the caller who uses it (GH-3065).
 
-The policy of the API (`docs/usage/restapi.md`): what is deprecated keeps working for at least two minor
+The policy of the API (`docs/usage/restapi/versioning.md`): what is deprecated keeps working for at least two minor
 releases, is `deprecated` in the OpenAPI document, and every response to a request that uses it carries
 `Deprecation` (RFC 9745: the date it was deprecated, `@<unix time>`) and, where a date is set for its
 removal, `Sunset` (RFC 8594), and a `Link` with `rel="deprecation"` to where the replacement is told.

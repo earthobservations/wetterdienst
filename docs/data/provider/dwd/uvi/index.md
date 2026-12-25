@@ -31,7 +31,7 @@ The timestamp of a value is the date of its day at 00:00 UTC (the day is the Ger
 ## Update date
 
 There is no model run: the `data_updated_at` of the
-[`metadata`](../../../../usage/restapi.md#response-metadata) of an answer is when DWD last wrote the file (its
+[`metadata`](../../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is when DWD last wrote the file (its
 `Last-Modified`), the date DWD states in `last_update` having no time zone.
 
 ```{toctree}
