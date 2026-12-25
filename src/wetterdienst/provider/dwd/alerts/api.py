@@ -386,8 +386,9 @@ class DwdWeatherAlertRequest:
     and language and parses it into a :class:`DwdWeatherAlertResult`. By default the latest snapshot
     is used; a ``timestamp`` selects a historical snapshot from DWD's rolling ~48-hour archive instead.
 
-    A snapshot is every warning of Germany (a few hundred KB). ``latitude`` and ``longitude``, and ``name``, keep the
-    warnings for one place (:mod:`wetterdienst.provider.dwd.alerts.place`): without them the result is unchanged.
+    A snapshot is every warning of Germany (hundreds of KB, over a megabyte when many are out). ``latitude`` and
+    ``longitude``, and ``name``, keep the warnings for one place (:mod:`wetterdienst.provider.dwd.alerts.place`):
+    without them the result is unchanged.
     """
 
     # how `Wetterdienst.discover()` lists the network, which is no timeseries network and has no metadata model: the
