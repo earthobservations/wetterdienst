@@ -26,8 +26,8 @@ Types of changes:
 
 ### Changed
 
-- **Breaking**: `wetterdienst fields` prints JSON instead of a Python repr (double quotes, `null`).
-  Code that read the old text with `ast.literal_eval` must read it as JSON (GH-5115)
+- **Breaking**: `wetterdienst fields` prints JSON instead of a Python repr (double quotes, other
+  escapes and line breaks). Code that reads it must use a JSON parser (GH-5115)
 
 ### Removed
 
@@ -40,8 +40,9 @@ Types of changes:
 - The `--help` of `--with-stations` and of `--rank` of `values` and `statistics` said more than the
   commands do (GH-5122)
 - `glossary` (command line, REST API, MCP, `get_glossary`) says that its unit is that of converted
-  values; with unit conversion off, `coverage` gives the source's unit as `unit_source`. The help of
-  its `--format` gives the size of the compact text as measured (GH-5090)
+  values; with unit conversion off, `coverage` gives the source's unit, as `unit_source` or, where
+  it has none, as `unit`. The help of its `--format` gives the size of the compact text as measured
+  (GH-5090)
 - `NOTICE.md` and the licence page name the OPERA radar site list that the package ships (GH-5113)
 
 ## [0.209.0] - 2026-12-25

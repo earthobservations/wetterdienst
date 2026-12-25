@@ -2121,9 +2121,9 @@ def glossary(
 
     The unit shown is the one a values request returns with unit conversion on (the default), including any
     WD_TS_UNIT_TARGETS override. With conversion off (for `values`, or WD_TS_CONVERT_UNITS=false) values are in the
-    source's unit, which `coverage` gives as `unit_source` (absent where it is its `unit`). `aggregation` is what
-    the name says the value is relative to its interval (`mean`, `max`, `sum`, ...), null for a plain name;
-    `coverage` has the one of each parameter of a network.
+    source's unit, which `coverage` gives as `unit_source`, or as `unit` where it has no `unit_source`.
+    `aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `sum`, ...), null for
+    a plain name; `coverage` has the one of each parameter of a network.
 
     With --format=compact the same data is a text: a header and a table of the parameters, a row for each.
     """
