@@ -12,6 +12,7 @@ import os
 import socket
 import subprocess
 import sys
+import time
 import tomllib
 import urllib.error
 import urllib.request
@@ -153,6 +154,19 @@ def test_the_metrics_port_answers_metrics_alone(
     assert healthcheck([f"http://127.0.0.1:{port}/health"]) == 1
 
 
+def _scrape_once_free(scrape: Callable[[], str]) -> str:
+    """Scrape as soon as the port has a place again.
+
+    The server frees a connection's place a moment after the client has seen the connection closed.
+    """
+    for _ in range(50):
+        try:
+            return scrape()
+        except (OSError, http.client.HTTPException):
+            time.sleep(0.1)
+    return scrape()
+
+
 def test_on_the_loopback_interface_a_foreign_host_is_not_answered(
     served: tuple[TestClient, Callable[[], str], int],
 ) -> None:
@@ -193,7 +207,7 @@ def test_the_metrics_port_cuts_a_slow_client_and_takes_few_at_once(
     finally:
         for connection in held:
             connection.close()
-    assert "wetterdienst_requests_in_progress" in scrape()
+    assert "wetterdienst_requests_in_progress" in _scrape_once_free(scrape)
     assert "127.0.0.1" not in capfd.readouterr().err
 
 
@@ -227,7 +241,7 @@ def test_a_thread_that_cannot_be_started_does_not_use_up_the_metrics_port(
     with pytest.raises((OSError, http.client.HTTPException)):
         scrape()
     assert failures
-    assert "wetterdienst_requests_in_progress" in scrape()
+    assert "wetterdienst_requests_in_progress" in _scrape_once_free(scrape)
 
 
 def test_a_scraper_that_resets_leaves_no_address_in_the_log(
@@ -235,15 +249,16 @@ def test_a_scraper_that_resets_leaves_no_address_in_the_log(
 ) -> None:
     """`socketserver` prints the address of a client whose request failed."""
     import struct  # noqa: PLC0415
-    import time  # noqa: PLC0415
 
     _, scrape, port = served
     for _ in range(20):
         with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
             connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
-            connection.sendall(b"GET /metrics HTTP/1.1\r\n")
+            # with all places still taken the port may have closed this one already
+            with contextlib.suppress(OSError):
+                connection.sendall(b"GET /metrics HTTP/1.1\r\n")
     time.sleep(0.2)
-    scrape()
+    _scrape_once_free(scrape)
     assert "Exception occurred" not in capfd.readouterr().err
 
 
