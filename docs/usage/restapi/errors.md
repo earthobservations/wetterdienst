@@ -84,31 +84,31 @@ A 422 also has `errors`, one entry for each invalid parameter; `loc` names it.
 
 `type` is `urn:wetterdienst:problem:<kind>`: a name, not an address. A kind keeps its status.
 
-| Type | Status | When |
+| Status | Type | When |
 | --- | --- | --- |
-| `urn:wetterdienst:problem:invalid-parameters` | 422 | an unknown, malformed or invalid parameter, or not one selection |
-| `urn:wetterdienst:problem:request-refused` | 400 | cannot be served as phrased |
-| `urn:wetterdienst:problem:limit-exceeded` | 400 | over a [limit](limits.md); `limit`, `maximum`, `requested` say which |
-| `urn:wetterdienst:problem:image-too-large` | 400 | a chart over 8192 px on a side |
-| `urn:wetterdienst:problem:charts-disabled` | 403 | [charts](charts.md) are off on this server |
-| `urn:wetterdienst:problem:host-not-allowed` | 400 | the `Host` is not one the server answers to |
-| `urn:wetterdienst:problem:origin-not-allowed` | 400 | the `Origin` of an MCP request is not allowed |
-| `urn:wetterdienst:problem:not-found` | 404 | a station, forecast run or path, or a resolution or dataset of `coverage` |
-| `urn:wetterdienst:problem:unknown-network` | 404 | the provider and network are not served |
-| `urn:wetterdienst:problem:method-not-allowed` | 405 | method not allowed |
-| `urn:wetterdienst:problem:not-implemented` | 501 | the server does not do it, such as a network's station history |
-| `urn:wetterdienst:problem:dependency-missing` | 501 | an optional package is missing |
-| `urn:wetterdienst:problem:credential-missing` | 501 | the provider needs a credential the server lacks |
-| `urn:wetterdienst:problem:credential-rejected` | 501 | the provider rejected the server's credential |
-| `urn:wetterdienst:problem:not-configured` | 501 | the server is not set up for it |
-| `urn:wetterdienst:problem:upstream-failed` | 502 | the provider failed or sent the unreadable |
-| `urn:wetterdienst:problem:server-busy` | 503 | too many requests at once; the request was not started |
-| `urn:wetterdienst:problem:not-ready` | 503 | only `GET /ready`: settings or cache are broken; `checks` names what |
-| `urn:wetterdienst:problem:upstream-unreachable` | 503 | no connection to the provider |
-| `urn:wetterdienst:problem:upstream-quota-exhausted` | 503 | the key's quota or rate limit is used up |
-| `urn:wetterdienst:problem:upstream-timeout` | 504 | the provider did not answer in time |
-| `urn:wetterdienst:problem:request-timeout` | 504 | the server ran out of time; what it fetched is cached |
-| `urn:wetterdienst:problem:internal-error` | 500 | the server's defect; the cause is in its log |
+| 422 | `urn:wetterdienst:problem:invalid-parameters` | an unknown, malformed or invalid parameter, or not one selection |
+| 400 | `urn:wetterdienst:problem:request-refused` | cannot be served as phrased |
+| 400 | `urn:wetterdienst:problem:limit-exceeded` | over a [limit](limits.md); `limit`, `maximum`, `requested` say which |
+| 400 | `urn:wetterdienst:problem:image-too-large` | a chart over 8192 px on a side |
+| 403 | `urn:wetterdienst:problem:charts-disabled` | [charts](charts.md) are off on this server |
+| 400 | `urn:wetterdienst:problem:host-not-allowed` | the `Host` is not one the server answers to |
+| 400 | `urn:wetterdienst:problem:origin-not-allowed` | the `Origin` of an MCP request is not allowed |
+| 404 | `urn:wetterdienst:problem:not-found` | a station, forecast run or path, or a resolution or dataset of `coverage` |
+| 404 | `urn:wetterdienst:problem:unknown-network` | the provider and network are not served |
+| 405 | `urn:wetterdienst:problem:method-not-allowed` | method not allowed |
+| 501 | `urn:wetterdienst:problem:not-implemented` | the server does not do it, such as a network's station history |
+| 501 | `urn:wetterdienst:problem:dependency-missing` | an optional package is missing |
+| 501 | `urn:wetterdienst:problem:credential-missing` | the provider needs a credential the server lacks |
+| 501 | `urn:wetterdienst:problem:credential-rejected` | the provider rejected the server's credential |
+| 501 | `urn:wetterdienst:problem:not-configured` | the server is not set up for it |
+| 502 | `urn:wetterdienst:problem:upstream-failed` | the provider failed or sent the unreadable |
+| 503 | `urn:wetterdienst:problem:server-busy` | too many requests at once; the request was not started |
+| 503 | `urn:wetterdienst:problem:not-ready` | only `GET /ready`: settings or cache are broken; `checks` names what |
+| 503 | `urn:wetterdienst:problem:upstream-unreachable` | no connection to the provider |
+| 503 | `urn:wetterdienst:problem:upstream-quota-exhausted` | the key's quota or rate limit is used up |
+| 504 | `urn:wetterdienst:problem:upstream-timeout` | the provider did not answer in time |
+| 504 | `urn:wetterdienst:problem:request-timeout` | the server ran out of time; what it fetched is cached |
+| 500 | `urn:wetterdienst:problem:internal-error` | the server's defect; the cause is in its log |
 
 ## The `code` of a problem
 

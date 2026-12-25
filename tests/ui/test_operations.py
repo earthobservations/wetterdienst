@@ -120,7 +120,7 @@ def test_every_kind_is_documented_and_answered_with_a_status_of_its_own() -> Non
     assert set(PROBLEMS) == set(ProblemKind)
     assert documented == {kind.value for kind in ProblemKind}
     for kind, spec in PROBLEMS.items():
-        assert re.search(rf"\| `urn:wetterdienst:problem:{kind.value}` \| {spec.status} \|", docs), kind
+        assert re.search(rf"\| {spec.status} \| `urn:wetterdienst:problem:{kind.value}` \|", docs), kind
 
 
 def test_the_request_id_is_echoed_when_plain_and_made_when_not(client: TestClient) -> None:

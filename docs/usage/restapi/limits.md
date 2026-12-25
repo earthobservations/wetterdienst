@@ -9,14 +9,14 @@ curl -G "https://wetterdienst.eobs.org/api/v1/version"
 `limits` of the answer are what the server holds requests to; 0 means none. See
 [Ask about the server](server.md#version).
 
-| `limit` | Setting | Default | What it bounds |
+| `limit` | Default | What it bounds | Setting |
 | --- | --- | --- | --- |
-| `stations` | `WD_RESTAPI_MAX_STATIONS` | 100 | stations one `values` or `history` request reads |
-| `rows` | `WD_RESTAPI_MAX_ROWS` | 500,000 | rows of an answer sent as one body |
-| `stream_rows` | `WD_RESTAPI_MAX_STREAM_ROWS` | 10,000,000 | rows of a streamed answer |
-| `groups` | `WD_RESTAPI_MAX_GROUPS` | 50,000 | groups of a [`statistics`](statistics.md) answer |
-| `series` | none (100) | 100 | series (stations × parameters) of a `statistics` request |
-| `image_points` | none | 100,000 | points of a [chart](charts.md#image-size) |
+| `stations` | 100 | stations one `values` or `history` request reads | `WD_RESTAPI_MAX_STATIONS` |
+| `rows` | 500,000 | rows of an answer sent as one body | `WD_RESTAPI_MAX_ROWS` |
+| `stream_rows` | 10,000,000 | rows of a streamed answer | `WD_RESTAPI_MAX_STREAM_ROWS` |
+| `groups` | 50,000 | groups of a [`statistics`](statistics.md) answer | `WD_RESTAPI_MAX_GROUPS` |
+| `series` | 100 | series (stations × parameters) of a `statistics` request | none |
+| `image_points` | 100,000 | points of a [chart](charts.md#image-size) | none |
 
 | Setting | Default | What it does |
 | --- | --- | --- |
