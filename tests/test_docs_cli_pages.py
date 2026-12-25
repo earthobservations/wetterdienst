@@ -39,28 +39,32 @@ _NAME = re.compile(r"`(--[\w-]+)`")
 _LONG_CHOICE = 10
 
 
+def _type_of(param: click.Parameter) -> str:
+    """Name the type of an option in the words of the pages."""
+    kind = param.type
+    if isinstance(kind, click.types.BoolParamType):
+        return _type({"type": "boolean"})
+    if isinstance(kind, click.Choice):
+        if len(kind.choices) > _LONG_CHOICE:
+            return "one of the quantities below"
+        return _type({"type": "string", "enum": list(kind.choices)})
+    if isinstance(kind, (click.IntRange, click.FloatRange)):
+        schema = {"type": "integer" if isinstance(kind, click.IntRange) else "number"}
+        if kind.min is not None:
+            schema["exclusiveMinimum" if kind.min_open else "minimum"] = kind.min
+        if kind.max is not None:
+            schema["maximum"] = kind.max
+        return _type(schema)
+    names = {"text": "string", "integer": "integer", "float": "number"}
+    return _type({"type": names[kind.name]})
+
+
 def _options(command: click.Command) -> dict[str, tuple[str, str]]:
     """Give the type and the default of each option of a command, in the words of the pages."""
     found = {}
     for param in command.params:
         if getattr(param, "hidden", False):
             continue
-        kind = param.type
-        if isinstance(kind, click.types.BoolParamType):
-            schema = {"type": "boolean"}
-        elif isinstance(kind, click.Choice):
-            schema = {"type": "string", "enum": list(kind.choices)}
-            if len(kind.choices) > _LONG_CHOICE:
-                schema = None
-        elif isinstance(kind, (click.IntRange, click.FloatRange)):
-            schema = {"type": "integer" if isinstance(kind, click.IntRange) else "number"}
-            if kind.min is not None:
-                schema["exclusiveMinimum" if kind.min_open else "minimum"] = kind.min
-            if kind.max is not None:
-                schema["maximum"] = kind.max
-        else:
-            names = {"text": "string", "integer": "integer", "float": "number"}
-            schema = {"type": names[kind.name]}
         if param.required:
             default = "required"
         else:
@@ -69,7 +73,7 @@ def _options(command: click.Command) -> dict[str, tuple[str, str]]:
                 default = "optional"
             else:
                 default = f"default `{str(value).lower() if isinstance(value, bool) else value}`"
-        found[param.opts[0]] = ("one of the quantities below" if schema is None else _type(schema), default)
+        found[param.opts[0]] = (_type_of(param), default)
     return found
 
 
