@@ -25,6 +25,7 @@ on:
       - 'uv.lock'
       - 'README.md'
       - 'LICENSE.md'
+      - 'NOTICE.md'
       - 'CHANGELOG.md'
       - 'CHANGELOG_APP.md'
       - '.github/workflows/docker-publish-app.yml'

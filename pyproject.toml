@@ -525,7 +525,7 @@ unfixable = ["ERA", "F401", "F841", "T20", "ERA001"]
 "benchmarks/mcp/**/*.py" = ["T20", "EXE001", "RUF001"]
 "examples/*" = ["T20", "INP001"]
 # a script that builds a data file of the package: a flat sequence of steps like a benchmark
-"scripts/*" = ["T20", "INP001", "D103"]
+"scripts/*" = ["T20", "INP001", "SLF001", "C901", "PLR0915", "D101", "D102", "D103", "D107", "D401"]
 # the command line imports what a command uses inside the command, so that `--help`, `--version` and a shell completion
 # load almost nothing (GH-3809); tests/ui/cli/test_cli_imports.py holds what the module imports
 "src/wetterdienst/ui/cli.py" = ["PLC0415"]
