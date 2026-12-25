@@ -11,6 +11,7 @@ import logging
 import math
 import os
 import re
+import sys
 from dataclasses import replace
 from textwrap import dedent
 from typing import TYPE_CHECKING, Annotated, Any, Literal, NotRequired, cast, get_args, get_type_hints
@@ -24,6 +25,7 @@ from fastapi.routing import APIRoute
 from fastapi.utils import is_body_allowed_for_status_code
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, with_config
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Route
 
 # not `typing.TypedDict`: pydantic refuses that as a response model on Python below 3.12
 from typing_extensions import TypedDict
@@ -181,6 +183,7 @@ from wetterdienst.ui.mcp import (
     VALUES_TOOL_FORMAT,
     is_tool_request,
 )
+from wetterdienst.ui.metrics import MetricsMiddleware, route_labels
 from wetterdienst.ui.middleware import (
     OriginChecked,
     RequestContextMiddleware,
@@ -433,6 +436,13 @@ app.add_middleware(_RefuseInvalidSettings)
 # the request id, the timeout and the deprecation headers of every request (GH-3065); added after the check of the
 # settings, so it is the outer of the two
 app.add_middleware(RequestContextMiddleware)
+# the usage metrics, off unless `WD_RESTAPI_METRICS_LISTEN` is set (GH-5103); the outermost, so that what the one above
+# refuses is counted too. What it is given is read as the server starts, when the routes below are all declared
+# `_metric_routes` is defined below, so it is named in a lambda
+app.add_middleware(MetricsMiddleware, routes=lambda: _metric_routes(), mcp_server=lambda: _mcp_server)  # noqa: PLW0108
+
+#: the MCP server mounted at `MCP_PREFIX`, None where there is none
+_mcp_server = None
 
 # Set to True at the bottom of this module when the optional ``[mcp]`` extra (fastmcp) is installed
 # and an MCP endpoint has been mounted onto ``app`` at ``MCP_PREFIX`` and ``MCP_ALIAS_PREFIX``. Read by the index page.
@@ -4244,12 +4254,12 @@ def _mount_mcp(rest_app: FastAPI) -> bool:
     """
     try:
         from fastmcp.utilities.lifespan import combine_lifespans  # noqa: PLC0415
-        from starlette.routing import Route  # noqa: PLC0415
 
         from wetterdienst.ui.mcp import AnnounceSessionId, build_mcp_server  # noqa: PLC0415
 
         # stateless: the tools hold no session state, so no session is kept (GH-3088)
-        mcp_app = build_mcp_server(rest_app).http_app(path=MCP_PREFIX, stateless_http=True)
+        mcp_server = build_mcp_server(rest_app)
+        mcp_app = mcp_server.http_app(path=MCP_PREFIX, stateless_http=True)
     except ModuleNotFoundError as exc:
         # optional [mcp] extra (fastmcp, httpx2) not installed -> plain REST API, no MCP route.
         # Said out loud, because an instance missing /mcp for want of a dependency otherwise looks
@@ -4289,8 +4299,21 @@ def _mount_mcp(rest_app: FastAPI) -> bool:
         rest_app.router.lifespan_context,
         mcp_app.router.lifespan_context,
     )
+    global _mcp_server  # noqa: PLW0603
+    _mcp_server = mcp_server
     log.info("MCP endpoint mounted at %s, and %s as its alias", MCP_PREFIX, MCP_ALIAS_PREFIX)
     return True
+
+
+def _metric_routes() -> dict[str, str]:
+    """Give the paths the app routes, each with the label it is counted by (`ui.metrics`)."""
+    paths = [route.path for route in app.router.routes if isinstance(route, Route)]
+    paths = [path for path in paths if path != MCP_ALIAS_PREFIX]
+    api = [route.path for route in router.routes if isinstance(route, APIRoute)]
+    aliases = {f"{API_ALIAS_PREFIX}{path}": f"{API_PREFIX}{path}" for path in api}
+    if MCP_PREFIX in paths:
+        aliases[MCP_ALIAS_PREFIX] = MCP_PREFIX
+    return dict(route_labels([*paths, *(f"{API_PREFIX}{path}" for path in api)], aliases=aliases))
 
 
 # the alias first, so that a route's name resolves to `/api/...` (`url_path_for`), the path the messages
@@ -4345,6 +4368,22 @@ def _worker_app() -> ASGIApp:
     return app
 
 
+def _refuse_the_metrics_on_the_api_port(port: int) -> None:
+    """Exit where the metrics are set to the port of the API, whatever the address (GH-5103).
+
+    One of IPv4 and one of IPv6 can hold the same port, and the API's clients of one family would then reach the
+    metrics, which are not for them.
+    """
+    try:
+        listen = Settings().restapi_metrics_listen
+    except Exception:  # noqa: BLE001
+        # a malformed setting is refused as the server starts, naming the variable
+        return
+    if listen and split_listen_address(listen)[1] == port:
+        log.error(f"Refusing to start, WD_RESTAPI_METRICS_LISTEN has the port of the API, {port}: give it its own.")
+        sys.exit(1)
+
+
 def start_service(listen_address: str | None = None, *, reload: bool | None = False) -> None:
     """Start the REST API service."""
     run = import_optional("uvicorn.main", "The REST API", extra="restapi").run
@@ -4359,6 +4398,7 @@ def start_service(listen_address: str | None = None, *, reload: bool | None = Fa
         listen_address = "127.0.0.1:7890"
 
     host, port = split_listen_address(listen_address)
+    _refuse_the_metrics_on_the_api_port(port)
     if is_loopback(host):
         _answer_to_loopback_names_only(host)
 
