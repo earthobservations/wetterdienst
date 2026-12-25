@@ -26,6 +26,9 @@ Types of changes:
 
 ### Fixed
 
+- `[Docs]` the MCP page said only `values` and `stations` offer `ndjson` (`statistics` does too),
+  and the usage metrics page named a `wetterdienst mcp` server on stdio, which does not exist
+  (GH-5104)
 - `[Docs]` the alerts endpoint page said an answer is "hundreds of KB"; every warning of Germany
   can be 1.8 MB (GH-5104)
 
