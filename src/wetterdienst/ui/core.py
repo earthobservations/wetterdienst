@@ -187,10 +187,9 @@ _NameField = Annotated[
     str | None,
     Field(
         description="Filter stations by name using fuzzy matching, e.g. 'Hamburg Fuhlsbüttel'. With a `timestamp` "
-        "the name is matched among the stations that have a record in that window. A name that holds the whole "
-        "query as a run of whole words is first and matches at any threshold below 1 (1 stays exact), then stations "
-        "found by another name of their place ('Munich' for München), then similar names, best match first, equal "
-        "scores the closer whole name first, then by station id."
+        "the name is matched among the stations that have a record in that window. Order: names holding the query as "
+        "whole words, then other names of the place ('Munich' for München), then similar names. A threshold of 1 is "
+        "exact."
     ),
 ]
 _NameThresholdField = Annotated[
