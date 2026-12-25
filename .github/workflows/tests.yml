@@ -103,7 +103,7 @@ jobs:
   remote:
     if: ${{ github.event_name != 'push' }}
     runs-on: ${{ matrix.os }}
-    # A normal Ubuntu leg takes about 25 to 40 minutes and a Windows leg up to about 50. On a day when DWD serves slowly
+    # A normal Ubuntu leg takes about 25 to 40 minutes and a Windows leg up to about 50. In a run that DWD serves slowly
     # its downloads crawl in every worker at once: on 2026-12-24 and 25 at least eight pull request legs were cancelled
     # at 60 minutes with 39 to 96 % of the tests done (GH-5112). At the speed seen most of them would have ended within
     # 90, the slowest would not. A hang in a remote test has no limit of its own and is stopped by this one.
