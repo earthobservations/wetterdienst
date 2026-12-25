@@ -24,6 +24,26 @@ Types of changes:
   `pip`, install the new `metrics` extra, which no other extra brings. A Grafana dashboard is in
   `docker/grafana/` (GH-5103)
 
+### Changed
+
+- **Breaking**: `wetterdienst fields` prints JSON instead of a Python repr (double quotes, `null`).
+  Code that read the old text with `ast.literal_eval` must read it as JSON (GH-5115)
+
+### Removed
+
+- The `mcp` extra no longer depends on `authlib`: fastmcp does not bring it any more and
+  wetterdienst never imports it, so an `mcp` installation and the Docker image are without it. If
+  your own code imports `authlib`, depend on it yourself (GH-5117)
+
+### Fixed
+
+- The `--help` of `--with-stations` and of `--rank` of `values` and `statistics` said more than the
+  commands do (GH-5122)
+- `glossary` (command line, REST API, MCP, `get_glossary`) says that its unit is that of converted
+  values; with unit conversion off, `coverage` gives the source's unit as `unit_source`. The help of
+  its `--format` gives the size of the compact text as measured (GH-5090)
+- `NOTICE.md` and the licence page name the OPERA radar site list that the package ships (GH-5113)
+
 ## [0.209.0] - 2026-12-25
 
 ### Changed

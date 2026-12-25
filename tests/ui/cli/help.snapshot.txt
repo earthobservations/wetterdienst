@@ -212,7 +212,7 @@ Usage: wetterdienst fields [OPTIONS]
 
   Describe the fields of a dataset's files, from the provider's own documentation.
 
-  DWD observation only: no other provider publishes such a description.
+  DWD observation only: no other provider publishes such a description. The answer is JSON.
 
 Options:
   --provider TEXT     Data provider/organisation. List the provider/network combinations with:
@@ -236,8 +236,10 @@ Usage: wetterdienst glossary [OPTIONS]
 
   Look up what a parameter measures and which unit it is returned in.
 
-  The unit shown is the one a values request would return, including any WD_TS_UNIT_TARGETS
-  override. `aggregation` is what the name says the value is relative to its interval (`mean`,
+  The unit shown is the one a values request returns with unit conversion on (the default),
+  including any WD_TS_UNIT_TARGETS override. With conversion off (--convert-units=false,
+  WD_TS_CONVERT_UNITS=false) values are in the source's unit, which `coverage` gives as
+  `unit_source`. `aggregation` is what the name says the value is relative to its interval (`mean`,
   `max`, `sum`, ...), null for a plain name; `coverage` has the one of each parameter of a network.
 
   With --format=compact the same data is a text: a header and a table of the parameters, a row for
@@ -251,9 +253,8 @@ Options:
   --limit INTEGER RANGE           Return at most this many entries; the full vocabulary runs to
                                   several hundred parameters.  [x>=1]
   --format [json|compact]         Output format: json, or compact (a header and a table of the
-                                  parameters with a row for each: a fifth to two fifths smaller than
-                                  the JSON for a dozen entries or more, larger for a single one).
-                                  Default: json
+                                  parameters with a row for each, two fifths to three quarters
+                                  smaller than the JSON). Default: json
   --debug BOOLEAN                 Log at debug level. Default: false
   --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
                                   with --debug. Default: false
@@ -292,7 +293,8 @@ Options:
   --with-metadata BOOLEAN  Add the units, the aggregation and timestamp position of the parameters
                            and the quality flags to the metadata block of JSON/GeoJSON output, which
                            is always there. Default: false
-  --with-stations BOOLEAN  Include the stations in JSON/GeoJSON output. Default: false
+  --with-stations BOOLEAN  Include the stations of the request in JSON or compact output. Default:
+                           false
   --debug BOOLEAN          Log at debug level. Default: false
   --quiet BOOLEAN          Log errors and warnings about the answer only: no progress. Not with
                            --debug. Default: false
@@ -862,8 +864,8 @@ Options:
                                   in --timestamp if given. Example: Dresden-Klotzsche
   --latitude FLOAT                Latitude of the reference point.
   --longitude FLOAT               Longitude of the reference point.
-  --rank INTEGER                  The N stations closest to --latitude/--longitude, or the N best
-                                  --name matches, best first.
+  --rank INTEGER                  The N stations closest to --latitude/--longitude that have values,
+                                  or the N best --name matches, best first.
   --distance FLOAT                The stations within this many km of --latitude/--longitude.
   --aggregate TEXT                What to compute per group: one to five of count, mean, sum, min,
                                   max, earliest, latest, comma-separated. count is the values that
@@ -1197,8 +1199,8 @@ Options:
                                   Default: 0.8  [0<=x<=1]
   --latitude FLOAT                Latitude of the reference point.
   --longitude FLOAT               Longitude of the reference point.
-  --rank INTEGER                  The N stations closest to --latitude/--longitude, or the N best
-                                  --name matches, best first.
+  --rank INTEGER                  The N stations closest to --latitude/--longitude that have values,
+                                  or the N best --name matches, best first.
   --distance FLOAT                The stations within this many km of --latitude/--longitude.
   --left FLOAT                    Select stations in a bounding box: its west longitude.
   --bottom FLOAT                  South latitude of the bounding box.
@@ -1381,7 +1383,9 @@ Options:
                                   Excel, JSON, GeoJSON and the other bare types) and adds those
                                   parts to the block in a Parquet, NetCDF or Zarr file; a database
                                   --target is refused. Default: false
-  --with-stations BOOLEAN         Include the stations in JSON/GeoJSON output. Default: false
+  --with-stations BOOLEAN         Include in the JSON written to stdout the stations that have rows,
+                                  one entry per dataset. GeoJSON and compact always list them.
+                                  Default: false
   --debug BOOLEAN                 Log at debug level. Default: false
   --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
                                   with --debug. Default: false

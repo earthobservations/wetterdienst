@@ -326,7 +326,8 @@ app = FastAPI(
     ),
     version=__version__,
     contact={"name": "wetterdienst", "url": "https://github.com/earthobservations/wetterdienst/issues"},
-    # `identifier` and `url` are mutually exclusive in OpenAPI 3.1: the SPDX identifier says which licence
+    # `identifier` and `url` are mutually exclusive in OpenAPI 3.1: the SPDX identifier says which licence.
+    # MIT, not the package's `MIT AND CC-BY-4.0`: this is the licence of the API's code, not of the names it serves
     license_info={"name": "MIT", "identifier": "MIT"},
     servers=[
         {"url": "https://wetterdienst.eobs.org", "description": "The hosted instance."},
@@ -2189,8 +2190,9 @@ def glossary(
     quality-flags page of the documentation explains.
 
     This complements coverage: coverage says which parameters a given provider offers, this says
-    what any of them means. The unit reported is the one a values request would actually return,
-    including any `unit_targets` option override.
+    what any of them means. The unit reported is the one a values request returns with unit conversion on (the
+    default), under the server's `WD_TS_UNIT_TARGETS`. With conversion off (`convert_units=false`, or the server's
+    `WD_TS_CONVERT_UNITS`) values are in the source's unit, which `coverage` gives as `unit_source`.
 
     `aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`,
     ...), `null` for a plain name that states none. It is the canonical value: `coverage` has the one of each
