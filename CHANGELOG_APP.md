@@ -16,6 +16,13 @@ Types of changes:
 
 ## [Unreleased]
 
+### Fixed
+
+- `[Docs]` a command in a shell sample that is too long for a narrow screen breaks between its
+  words, not inside or after the `--` of an option (GH-5104)
+- `[Docs]` a link to a section that a documentation page folds away opens the fold and scrolls to
+  it (GH-5104)
+
 ## [0.70.0] - 2026-12-25
 
 ### Added
@@ -36,10 +43,6 @@ Types of changes:
 
 ### Fixed
 
-- `[Docs]` a command in a shell sample that is too long for a narrow screen breaks between its
-  words, not inside or after the `--` of an option (GH-5104)
-- `[Docs]` a link to a section that a documentation page folds away opens the fold and scrolls to
-  it (GH-5104)
 - `[Docs]` A page's description (in search results, `llms.txt` and the search of the header) keeps
   the underscores of names such as `station_id` and `quality_flags` (GH-5056)
 - `[Explorer]` The station list of the forecast, compare, stripes, history and explorer pages and the map's
