@@ -1,7 +1,7 @@
 # Migrating from 0.139.0
 
-What to change in your code, scripts and deployment to move from wetterdienst 0.139.0 to 0.208.0, collected from
-the **Breaking** entries of the [changelog](../changelog.md) of the releases in between (0.140.0 to 0.208.0), grouped
+What to change in your code, scripts and deployment to move from wetterdienst 0.139.0 to 0.209.0, collected from
+the **Breaking** entries of the [changelog](../changelog.md) of the releases in between (0.140.0 to 0.209.0), grouped
 by what you touch, and checked against the code. The numbers are the issues the changelog names (`GH-2626`); the
 version says the release that made the change. For what stays stable from 1.0 on, see
 [Compatibility](compatibility.md).
@@ -14,7 +14,7 @@ parameter, column or parameter says `... was renamed to ...`. What cannot be ref
 before 0.139.0, read the **Breaking** entries up to it first.
 
 The web app is released as a pair with the backend: `app-v0.69.0`, `app-v0.68.0` and `app-v0.67.0` are the apps of 0.208.0
-and work with 0.207.0 and 0.206.0 too; `app-v0.66.0` is the app of 0.207.0 and works with 0.208.0 and 0.206.0.
+and work with 0.209.0, 0.207.0 and 0.206.0 too; `app-v0.66.0` is the app of 0.207.0 and works with 0.208.0 and 0.206.0.
 `app-v0.65.0` is the app of 0.206.0 and needs it: it reads the
 envelope of `coverage` and `glossary` (GH-4890) and the `unit_symbol` of `metadata.parameters` (GH-4893), which no backend
 before 0.206.0 answers (it works with 0.207.0 and 0.208.0 as well), and every app up to `app-v0.64.0` needs a backend before 0.206.0 for the same reason (the app of
@@ -152,6 +152,7 @@ backend ([Command line](#command-line)). The import path of a request class
 | `end_timestamp` of a station that still reports was null in the `historical` station list of `dwd/observation` 1-minute precipitation | about the date DWD wrote the historical list, which can be months old: to tell whether a station still reports, ask for the `recent` period, or leave both `periods` and the time window out, and check that its end date is within the last days | 0.208.0, GH-5019 |
 | station 15851 of `dwd/observation` 1-minute precipitation was listed | no 1-minute description of DWD lists it: it is no longer offered, and a warning names it where the stations are looked up for all periods. Its 5-minute data is still served | 0.208.0, GH-5019 (not marked Breaking) |
 | `start_timestamp` of most historical 1-minute precipitation stations was the start of the station (Aachen 1829) | the start of the 1-minute readings (Aachen 1993); the 5-minute historical list has other start and end dates too, and 43 more stations | 0.208.0, GH-5019 (not marked Breaking) |
+| station names of `dwd/mosmix`, `dwd/dmo` and `dwd/poi` in DWD's capitals (`MUENCHEN STADT`, `LODZ`), some cut at 20 characters | written properly (`München Stadt`, `Łódź`), some completed: compare the `station_id`, which has not changed, not the name; the same holds for a `sql` filter or a stored column of names | 0.209.0, GH-5105 |
 | the current position in a DWD station history had a `valid_to` of the time the history was read | null: a position that still applies | 0.142.0, GH-2474 |
 | the `quality` number (wide: `<parameter>_quality`) | one nullable string `quality_flags` (wide: `<parameter>_quality_flags`), every flag the source publishes, comma-separated: the flag plain, further kinds as `kind:code` (`G,measurement:T,source:7`), the text of a missing value as `raw:<text>`. Where you used the number, `pl.col("quality_flags").cast(pl.Int64, strict=False)` (`Z` of IMGW is no number). Interpolated and summarized frames have no flags column | 0.147.0, GH-2018, GH-2755, GH-2757, GH-2758 |
 | `station_id`, `resolution`, `dataset`, `parameter` of `.values().all().df` were polars `Enum` | `String`, as in an empty, an interpolated and a summarized result: drop the casts back to `String`; take the categories from the data | 0.155.0, GH-2633 |
@@ -205,9 +206,9 @@ this dataset`); the same applies to a name in a request, in a `parameter` filter
 `geo_station_distance` key. A name the source itself uses still selects its row (`wind_speed` of `metno/frost`,
 `wind_direction` of `eccc/observation` and of the Met Office hourly weather) and comes back under the new name. The
 rule is [The statistic in a name](../data/parameters.md#the-statistic-in-a-name), and its page lists every row of the
-0.208.0 renames by network, resolution and dataset.
+0.209.0 renames by network, resolution and dataset.
 
-Moves of the same parameter between 0.145.0 and 0.192.0 are shown from the name of 0.139.0 to the name of 0.208.0.
+Moves of the same parameter between 0.145.0 and 0.192.0 are shown from the name of 0.139.0 to the name of 0.209.0.
 
 A name that went back: the daily `Fmax` of `chmi/observation` was `wind_gust_max` in 0.139.0, `wind_speed_max` from 0.166.0
 to 0.206.0 (GH-3264) and is `wind_gust_max` again since 0.207.0 (GH-4863), so it has no row below. A stored series or a request that
@@ -377,6 +378,7 @@ series you stored before does not join the new one. From 1.0 a correction of thi
 | `noaa/ghcn` `hourly` precipitation | every report | the one report of each UTC hour at the station's routine minute, else the last that is no SPECI | 0.156.0, GH-2841 |
 | `values` with a `name` on the command line, REST and MCP | the best five stations, with the values of all five | the one best match, as `filter_by_name` does; pass `--rank` or `rank` for another number | 0.155.0, GH-2635 |
 | the stations of a `name` (`filter_by_name`, `stations`, `values`), and `rank` | in the order of the station list; `rank` counted rows, so a station with several datasets used up the rank with its own rows, and two stations of the same name both came back | best match first, equal scores by `station_id`, and `rank` counts stations: `rank=3` is at most three stations, with all their rows. Sort the result yourself where you relied on the order of the list. `values` matches the name among the stations that have a record in the window | 0.161.0, GH-3025, GH-3026 |
+| every provider | the first match of a `name` (`filter_by_name`, `name` of REST, MCP and the command line): a station was matched by its own name only | a station is also found by the other names of its place ("Munich" finds `München`), before names that are only similar, so the first match can be another station ("Cologne" gives Köln, not Boulogne): to ask for one station, use its `station_id` | 0.209.0, GH-5106 (not marked Breaking) |
 | `values` and `statistics` for `all`, a box, a distance, a region or `filter_by_sql` with a window (REST, MCP, the commands, the library's `all()` and `query()`), and the limit of stations of the REST API | every station of the selection was read and counted whatever its list end said; only one whose list begins after the window was left out. Geosphere daily `all=true` for a year counted 1,102 stations, DWD's North Sea box on 2022-02-18 114 | **Breaking**: only the stations that can have data in the window are read and counted: list start on or before the window's end, list end empty or at most 366 days (732 for annual data) before its start, never `station_window_end_buffer`. A station whose list end is stale by more than that returns no rows where it returned its data (504 stations for the Geosphere year, 50 for the box). The warning `stations-outside-window` says how many were left out and names the first ten, and `stations_read` is lower. Name the stations by id to read them: a station named by id is exempt from the list end (one whose list begins after the window is still left out). `rank`, `name`, ECCC, `interpolate` and `summarize` are as they were; a list that publishes no bounds (`noaa/ghcn` hourly, `imgw`) cuts nothing | 0.202.0, GH-4426 |
 | `statistics` (REST, the tool, the command, `TimeseriesValues.statistics`) a group with no value at all (`searched` 0): a year without a reading with `max_missing=400` | `complete: true` with a null `mean`, `sum` and `count`, kept by `having=complete` and told by no warning, whatever `max_missing` was | `complete: false` whatever `max_missing` is, dropped by `having=complete` and counted by the `incomplete-groups` warning and `metadata.search.totals.groups_incomplete`; a group with some values is judged as before. To list such a group as before, leave `having=complete` out; `having=complete=0` (or `searched=0`) finds it | 0.204.0, GH-4614 |
 | `values` of a station the provider does not publish a record for, no `timestamp` | not counted by `WD_RESTAPI_MAX_ROWS` | counted: from 1950 for historical data, two years for recent, two days for current. Can be a 400 `limit-exceeded`: give a `timestamp`, or use `format=ndjson` or `csv` | 0.159.0, GH-3089 |
