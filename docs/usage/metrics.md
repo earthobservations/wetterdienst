@@ -23,7 +23,7 @@ make up a label value either: anything that is not a known route, method, tool, 
 <summary>How requests are counted</summary>
 
 - `/api/...` counts as `/api/v1/...`, and `/mcp` as `/mcp/v1`.
-- A request that names a `provider` or a `network` and not the other has `none` for the missing one.
+- A request with a `provider` and no `network` has `none` for the network; one without a `provider` has `none` for both.
 - A tool call is one `tool_calls_total`. The request the tool makes inside the server is not counted again; the
   client's own `POST /mcp` is an HTTP request like any other.
 - `problem` is the last part of the error's `type` (see [Errors](restapi/errors.md)), `none` for a success. A tool
