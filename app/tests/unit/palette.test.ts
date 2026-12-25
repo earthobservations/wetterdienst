@@ -157,6 +157,21 @@ describe('the rank of a place', () => {
     expect(rankOfPlace(place('Docker River', 'water'), 'docker')).toBeLessThan(rankOfHits([{ score: 10 }], 1))
   })
 
+  it('takes an umlaut or a Nordic letter written out as the name, as it takes it without (GH-5114)', () => {
+    for (const [name, typed] of [['Zürich', 'zuerich'], ['München', 'Muenchen'], ['Tromsø', 'tromsoe'], ['Zürich', 'zurich'], ['Zürich', 'Zürich']] as const)
+      expect(rankOfPlace(place(name, 'city'), typed), typed).toBe(1)
+    expect(rankOfPlace(place('Zürichberg', 'district'), 'zueri')).toBe(0.9)
+  })
+
+  it('reads no umlaut into a name that writes its two letters (GH-5114)', () => {
+    for (const name of ['Samuel', 'Joensuu', 'Israel']) {
+      expect(rankOfPlace(place(name, 'city'), name), name).toBe(1)
+      expect(rankOfPlace(place(name, 'city'), name.slice(0, -1)), name).toBe(0.9)
+    }
+    expect(rankOfPlace(place('Samül', 'city'), 'samul')).toBe(1)
+    expect(rankOfPlace(place('Samuel', 'city'), 'samul')).toBe(0.3)
+  })
+
   it('is the best of the places for a group, and none for none', () => {
     expect(rankOfPlaces([place('Docker River', 'water'), place('Docker', 'district')], 'docker')).toBe(1)
     expect(rankOfPlaces([place('Docker River', 'water')], 'docker')).toBe(0.3)
@@ -245,5 +260,13 @@ describe('what the live region says of the groups', () => {
       { id: 'settings', label: 'Settings', items: [item('c')] },
     ]
     expect(countsByGroup(groups, (name, count) => `${name}: ${count}`)).toBe('Glossary: 2. Settings: 1')
+  })
+})
+
+describe('an item that is named with its umlauts written out (GH-5114)', () => {
+  it('is the exact name, and comes first', () => {
+    const group = { id: 'tools', label: 'Tools', items: [item('Zürich airport'), item('Zürich')] }
+    expect(rankOfItems(group, 'zuerich')).toBe(RANK.exact)
+    expect(filterGroups([group], 'zuerich')[0]!.items.map(entry => entry.label)).toEqual(['Zürich', 'Zürich airport'])
   })
 })
