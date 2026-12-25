@@ -78,7 +78,7 @@ The command line and the REST API render the same request the same way, the
 | `station-ids` | about 50 %: the stations, providers, licences and networks asked | [station ids](../compact.md#station-ids) |
 | `alerts` | 71 to 93 %: the polygons are written alike | [alerts](../compact.md#alerts) |
 | `history` | usually under 33 % with all sections of a long history | [history](../compact.md#history) |
-| `glossary` | 25 to 60 % | [glossary](../compact.md#glossary) |
+| `glossary` | 40 to 75 % | [glossary](../compact.md#glossary) |
 | `kostra` | 20 to 75 % | [kostra](../compact.md#kostra) |
 | `storm-cells` | 27 to 65 % | [storm cells](../compact.md#storm-cells) |
 | `issues` | about 50 % | [issues](../compact.md#issues) |
