@@ -1,11 +1,11 @@
 # Read data on the command line
 
-Read measurements and forecasts with `values`. Which stations and which time are explained under
-[Choose what to read](select.md), and the output under [Output and files](output.md).
+Read measurements and forecasts with `values`. How to choose stations and time is under
+[Choose what to read](select.md), formats and files under [Output and files](output.md).
 
 ## The coldest day of a record
 
-Hamburg-Fuhlsbüttel, station `01975`, 1900 to 2024, the lowest daily minimum:
+The lowest daily minimum temperature at Hamburg-Fuhlsbüttel (station `01975`) from 1900 to 2024:
 
 ```bash
 wetterdienst values --provider=dwd --network=observation \
@@ -32,7 +32,7 @@ wetterdienst values --provider=dwd --network=observation \
   --parameters=hourly/precipitation/precipitation_amount,hourly/air_temperature/temperature_air_2m \
   --stations=01048 --timestamp=2020-06-15T12/2020-06-16T12 --shape=wide
 
-# a MOSMIX forecast
+# a forecast of DWD's MOSMIX model: temperature (ttt) and wind speed (ff)
 wetterdienst values --provider=dwd --network=mosmix \
   --parameters=hourly/large/ttt,hourly/large/ff --stations=65510
 ```
@@ -41,21 +41,26 @@ wetterdienst values --provider=dwd --network=mosmix \
 
 ## Forecast runs
 
+These options pick the forecast to read. `interpolate` and `summarize` take them too.
+The `stations` command has neither, because the stations of a forecast network do not depend on the run.
+
 <!-- options: values interpolate summarize -->
 <!-- parameters -->
 
 - **`--lead-time`** · one of `short`, `long` · default `short`
 
-  The DWD DMO forecast to read. Other networks ignore it.
+  DWD DMO only: `short` is hourly up to 78 hours, `long` is 3-hourly from 78 to 168 hours.
 
 - **`--issue`** · text · optional
 
-  A DWD MOSMIX, DMO or SWSMOS model run, in ISO 8601. Default: the latest. [`issues`](discover.md#issues) lists them.
+  The forecast run, by its start time, such as `2026-12-25T06`, for DWD's MOSMIX, DMO and SWSMOS. Default: the latest. [`issues`](discover.md#issues) lists them.
 
 <!-- /parameters -->
 <!-- /options -->
 
-## Shape and units
+## Shape, gaps and units
+
+How the rows come back. `--shape`, `--drop-nulls` and the skip options are for `values` only.
 
 <!-- options: values -->
 <!-- parameters -->
@@ -66,11 +71,11 @@ wetterdienst values --provider=dwd --network=mosmix \
 
 - **`--drop-nulls`** · true or false · default `true`
 
-  Leave out rows without a value.
+  Leave out rows without a value. It does nothing with `--shape=wide`.
 
 - **`--skip-empty`** · true or false · default `false`
 
-  Leave out stations that cover too little of the window.
+  Leave out stations that have data for too little of the time asked for.
 
 - **`--skip-threshold`** · number, above 0, at most 1 · default `0.95`
 
@@ -78,7 +83,7 @@ wetterdienst values --provider=dwd --network=mosmix \
 
 - **`--skip-criteria`** · one of `min`, `mean`, `max` · default `min`
 
-  How the coverage of several parameters is combined into one.
+  With several parameters, judge a station by its worst (`min`), average (`mean`) or best (`max`) one.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -88,7 +93,7 @@ wetterdienst values --provider=dwd --network=mosmix \
 
 - **`--with-stations`** · true or false · default `false`
 
-  Include the stations in JSON and GeoJSON output.
+  Add the stations and their details to JSON and GeoJSON output. `history` takes it too.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -98,12 +103,12 @@ wetterdienst values --provider=dwd --network=mosmix \
 
 - **`--convert-units`** · true or false · default `true`
 
-  Convert values to the unit targets. With `false` they keep the source's units.
+  Convert values to the standard units, or to those of `--unit-targets`. With `false` they keep the source's units.
 
 - **`--unit-targets`** · text · optional
 
-  Which unit for which quantity, as JSON, such as `{"speed":"knots"}`. The quantity is the `unit_type` of
-  [`glossary`](discover.md#glossary). A wrong entry is named in the error.
+  Your own units, as JSON: `{"speed":"knots"}` gives speeds in knots. The quantities are those of
+  [`--unit-type`](discover.md#glossary). A wrong entry is named in the error.
 
 - **`--humanize`** · true or false · default `true`
 
@@ -112,42 +117,43 @@ wetterdienst values --provider=dwd --network=mosmix \
 <!-- /parameters -->
 <!-- /options -->
 
-A [setting](../settings.md) (`WD_TS_*`) sets the default of these options, and of the skip options above, for a
-whole machine.
+Environment variables that start with `WD_TS_` change these defaults, `--shape` and `--drop-nulls` included, for a
+whole machine, see [Settings](../settings.md).
 
 ## Choose the rows
 
-The command line picks rows the way the [REST API does](../restapi/choose-the-rows.md): the whole window is read, then
-the rows you asked for are kept. JSON reports how many were searched in `metadata.search`.
+The whole time window is read first, then the rows you ask for are kept, as in the
+[REST API](../restapi/choose-the-rows.md). JSON reports how many were searched in `metadata.search`.
 
 <!-- options: values -->
 <!-- parameters -->
 
 - **`--filter`** · text · optional
 
-  Conditions joined by commas, such as `value<=-20,month=12|1|2`. A condition can also name a requested parameter.
+  Conditions joined by commas, such as `value<=-20,month=12|1|2`. A condition can also name a requested parameter:
+  `temperature_air_min_2m<0,wind_gust_max>=17.2`.
 
 - **`--sort`** · text · optional
 
-  The order, such as `-value` for the highest first, comma-separated.
+  The column to sort by. A `-` in front sorts from high to low, as in `-value`. Separate several with commas.
 
 - **`--first`** · whole number · optional
 
-  The first N rows of each group of the `--sort` order, ties included. It needs `--sort`.
+  Keep the first N rows of each group after sorting, and any rows equal to the last one. It needs `--sort`.
 
 - **`--by`** · text · optional
 
-  The groups `--first` counts in: `station_id` (default), `year`, `month`, `day`, `hour`, or `none`. It needs
-  `--first`.
+  What `--first` counts per: `station_id` (default), `year`, `month`, `day`, `hour`, combined with commas, or `none`
+  for the whole answer. It needs `--first`.
 
 - **`--max-rows`** · whole number · optional
 
-  At most this many rows in the whole answer, cutting ties. A `rows-capped` warning says so.
+  At most this many rows in total, even if that splits equal values. A `rows-capped` warning says if rows were cut.
 
 <!-- /parameters -->
 <!-- /options -->
 
-A text that cannot be read is a usage error (exit `2`) that names the position. To filter on two parameters at the same
+A mistake in `--filter` or `--sort` ends with exit `2`, and the message shows where it is. To filter on two parameters at the same
 time, see [parameters as columns](../restapi/choose-the-rows.md#parameters-as-columns).
 
 <details>
@@ -187,16 +193,17 @@ wetterdienst values --provider=dwd --network=observation \
 
 ## Quality checks
 
-Values that cannot be right are checked. In `hard` mode a check removes the value and keeps the number as
-`rejected:<check>,raw:<number>` in `quality_flags` (`floor` sets it to 0.0). In `soft` mode it keeps the value and
-adds `suspect:<check>`. See [plausibility checks](../../data/plausibility.md).
+Every value is checked for whether it can be right. In `hard` mode a wrong value is emptied, and `quality_flags`
+keeps it as `rejected:<check>,raw:<number>`; the check `floor` sets 0.0 instead. An emptied row is left out unless
+you give `--drop-nulls=false`. In `soft` mode the value stays and gets `suspect:<check>`. What each check looks for
+is on [plausibility checks](../../data/plausibility.md).
 
 <!-- options: values -->
 <!-- parameters -->
 
 - **`--plausibility`** · one of `hard`, `soft` · optional
 
-  One mode for every check. A check named beside it wins, in any order.
+  The mode of all checks. An option for a single check takes precedence.
 
 - **`--plausibility-range`**, **`--plausibility-elevation`**, **`--plausibility-consistency`**, **`--plausibility-floor`**, **`--plausibility-limits`** · one of `hard`, `soft` · default `hard`
 
@@ -214,7 +221,7 @@ adds `suspect:<check>`. See [plausibility checks](../../data/plausibility.md).
 <!-- /options -->
 
 ```bash
-# null a mean temperature outside -30 to 45 degrees and a daily rain above 200 mm
+# empty a mean temperature outside -30 to 45 degrees and a daily rain above 200 mm
 wetterdienst values --provider=dwd --network=observation \
   --parameters=daily/kl --stations=01048 --timestamp=2024-01 \
   --limits=temperature_air_mean_2m=-30:45 \
@@ -224,11 +231,11 @@ wetterdienst values --provider=dwd --network=observation \
 <details>
 <summary>Defaults, forecasts and the source's own flag</summary>
 
-- A check you do not name keeps the host's mode or its default. `WD_TS_PLAUSIBILITY__<CHECK>` sets one for a machine,
+- A check you do not name keeps its default, or the mode this machine sets. `WD_TS_PLAUSIBILITY__<CHECK>` sets one for a machine,
   and `WD_TS_PLAUSIBILITY=soft` sets all of them.
 - `--plausibility=soft --plausibility-range=hard` is soft for everything but the range.
-- A forecast network (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) is judged soft by every check
-  but `floor` and `limits`, whatever you give. `hard` there still flags, and removes nothing.
+- For forecasts (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) every check but `floor` and
+  `limits` only flags values, even with `hard`.
 - `source` is the verdict of the source's own quality flag, such as GHCN-Daily `QFLAG`, Frost `qualityCode` 7, an
   Environment Agency `Suspect` or DMI `validity:false`. It is soft by default. `hard` nulls it as
   `rejected:source,raw:<text>`.
@@ -241,8 +248,7 @@ wetterdienst values --provider=dwd --network=observation \
 <summary>Bounds of your own</summary>
 
 - An end left empty means no bound: `precipitation_amount=:200`. A JSON object of `[low, high]` pairs works too.
-- A name is a parameter, which holds for every dataset that serves it, or `resolution/dataset/parameter`, which wins
-  where both name one.
+- Name a parameter to limit it in every dataset, or `resolution/dataset/parameter` for one. The longer name wins.
 - A bound is in the unit the values come back in: `--unit-targets`, or the source's unit with `--convert-units=false`.
 - A value outside is null with `rejected:limits,raw:<number>`; with `--plausibility-limits=soft` it is kept and flagged
   `suspect:limits`. A forecast network follows this mode too.
@@ -250,7 +256,7 @@ wetterdienst values --provider=dwd --network=observation \
   name, `low` above `high` and a bound that is not a number are usage errors.
 
 ```bash
-# the same bounds in degrees Fahrenheit, for the daily dataset only, as JSON
+# the temperature bound from above in degrees Fahrenheit, for one dataset, as JSON
 wetterdienst values --provider=dwd --network=observation \
   --parameters=daily/kl --stations=01048 --timestamp=2024-01 \
   --unit-targets='{"temperature": "degree_fahrenheit"}' \
@@ -268,5 +274,5 @@ wetterdienst values --provider=dwd --network=observation \
 | a missing extra | `--sql` and `--sql-values` need the `sql` extra | `1` |
 | a provider that cannot be reached | try again later | `1` |
 
-The command line has none of the REST API's limits on rows or stations. For a long record or a whole network, write to
-a file or a database with [`--target`](output.md), see [getting more than the limit](../large-requests.md#leave-the-server).
+The command line has no limit on rows or stations. For a very large request, write to a file or a database with
+[`--target`](output.md), see [large requests](../large-requests.md#leave-the-server).

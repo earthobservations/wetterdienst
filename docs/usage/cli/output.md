@@ -5,8 +5,8 @@ otherwise.
 
 ## Ask for compact text
 
-[Compact text](../compact.md) is a header and plain tables, much shorter than JSON. The same three days as on the
-[first page](../cli.md#your-first-command):
+[Compact text](../compact.md) is a header and plain tables, usually much shorter than JSON. This is the
+[first command](../cli.md#your-first-command) again, as compact text:
 
 ```bash
 wetterdienst values --provider=dwd --network=observation \
@@ -40,7 +40,7 @@ timestamp,temperature_air_mean_2m(°C)
 
 - **`--format`** · one of `json`, `geojson`, `csv`, `ndjson`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` · default `json`
 
-  `ndjson` is the `metadata` line, a line per row, then an `end` line.
+  `ndjson` is one JSON object per line: the metadata, each row, then an `end` line.
 
   Commands: `stations`, `values`.
 
@@ -76,7 +76,7 @@ timestamp,temperature_air_mean_2m(°C)
 
 - **`--format`** · one of `json`, `csv`, `ndjson`, `compact` · default `json`
 
-  `csv` is a row per group.
+  `csv` has one row per group.
 
   Commands: `statistics`.
 
@@ -88,7 +88,7 @@ timestamp,temperature_air_mean_2m(°C)
 
 - **`--format`** · one of `json`, `csv`, `compact` · default `json`
 
-  `csv` is the table alone.
+  `csv` has the table only, without the metadata.
 
   Commands: `station-ids`, `kostra`.
 
@@ -107,9 +107,8 @@ timestamp,temperature_air_mean_2m(°C)
 <!-- /parameters -->
 <!-- /options -->
 
-For `values`, `stations`, `interpolate` and `summarize`, the command line and the REST API render the same request
-the same way, the [`metadata` block](../restapi.md#response-metadata) included. With `--with-metadata` there is also a
-`settings` block.
+The command line and the REST API render the same request the same way, the
+[`metadata` block](../restapi.md#response-metadata) included.
 
 <details>
 <summary>How much shorter compact text is</summary>
@@ -123,15 +122,15 @@ the same way, the [`metadata` block](../restapi.md#response-metadata) included. 
 | `coverage` | a half to two thirds: a table per dataset, a row per parameter | [coverage](../compact.md#coverage) |
 | `statistics` | about half: the groups of each parameter, the series and their statistics | [statistics](../compact.md#statistics) |
 | `station-ids` | about half: the stations, providers, licences and networks asked | [station ids](../compact.md#station-ids) |
-| `alerts` | the warnings, their areas, parameters and polygon as tables | [alerts](../compact.md#alerts) |
-| `history` | usually under a third with all sections | [history](../compact.md#history) |
+| `alerts` | 7 to 29 % smaller: the polygons are written alike | [alerts](../compact.md#alerts) |
+| `history` | usually under a third with all sections of a long history | [history](../compact.md#history) |
 | `glossary` | a quarter to three fifths smaller | [glossary](../compact.md#glossary) |
 | `kostra` | a fifth to three quarters | [kostra](../compact.md#kostra) |
 | `storm-cells` | 35 to 73 % smaller | [storm cells](../compact.md#storm-cells) |
 | `issues` | about half | [issues](../compact.md#issues) |
 
 No other command writes compact text. `fields`, `auth`, `radar`, `cache`, `info` and `restapi` have no `--format`.
-The figures were measured on the data of the time, and the pages linked say how.
+The figures are examples; the linked pages say how they were measured.
 
 </details>
 
@@ -176,7 +175,7 @@ The extension of a file decides its format, and a database target is a connectio
 
 - **`--pretty`** · true or false · default `false`
 
-  Indent JSON.
+  Indent JSON written to stdout.
 
   Commands: `stations`, `history`, `values`, `interpolate`, `summarize`, `alerts`, `storm-cells`, `station-ids`,
   `kostra`, `statistics`.
@@ -189,8 +188,9 @@ The extension of a file decides its format, and a database target is a connectio
 
 - **`--with-metadata`** · true or false · default `false`
 
-  Add units, timestamp positions and quality flags to the `metadata` block. With a file `--target`, also write the
-  block beside it.
+  For `stations`, `values`, `interpolate`, `summarize` and `history`: add more to the `metadata` block, such as units
+  and what the quality flags mean, and a `settings` block. For `alerts` and `storm-cells` it needs `--target`, and
+  only writes the block to a file beside it.
 
   Commands: `stations`, `history`, `values`, `interpolate`, `summarize`, `alerts`, `storm-cells`.
 
@@ -218,14 +218,17 @@ The extension of a file decides its format, and a database target is a connectio
 <details>
 <summary>Metadata beside a file, and databases</summary>
 
-- A `.csv`, `.xlsx`, `.json`, `.jsonl`, `.geojson` or `.feather` file is bare. With `--with-metadata` the block is in
-  `<file>.metadata.json`. `history` writes no such file. A `.parquet`, `.nc` or `.zarr` file holds it itself, see
+- Of `values`, `stations`, `interpolate` and `summarize`, a `.csv`, `.xlsx`, `.json`, `.jsonl`, `.ndjson`, `.geojson`
+  or `.feather` file holds the data only. With `--with-metadata` the block is in `<file>.metadata.json`. A
+  `.parquet`, `.nc` or `.zarr` file holds it itself, see
   [licence and date in a file](../export.md#licence-credit-and-date-in-a-file).
+- A JSON file of `alerts`, `storm-cells` or `history` holds the block. `history` writes no second file.
 - A database target with `--with-metadata` is refused (exit `1`). `alerts` and `storm-cells` take no database
   target at all (exit `2`).
-- InfluxDB refuses `fail` and `skip`. For InfluxDB, `replace` and `append` both add points.
+- InfluxDB refuses `fail` and `skip`. `replace` and `append` both add points there; nothing is deleted.
 - `alerts` and `storm-cells` write the file even when nothing was active.
-- Another command that finds no data writes nothing: the target is left as it was, and stderr says so.
+- `values`, `stations`, `interpolate` and `summarize` write nothing when they find no data: the target is left as it
+  was, and stderr says so.
 
 </details>
 
@@ -233,7 +236,7 @@ The extension of a file decides its format, and a database target is a connectio
 
 | What you see | Why | Exit |
 | --- | --- | --- |
-| a directory that does not exist | create it first; the command does not | `1` |
-| an export is refused, such as `append` to a file | the target does not take it | `1` |
+| the folder of `--target` does not exist | create it first; the command does not | `1` |
+| `append` to a file is refused | only a database takes `append` | `1` |
 | `--format` does not match the extension (`alerts`, `storm-cells`) | the extension decides what is written | `2` |
 | a missing extra | files such as Excel need `export` or `excel`, databases their own | `1` |

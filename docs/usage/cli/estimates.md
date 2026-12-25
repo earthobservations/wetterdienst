@@ -1,12 +1,13 @@
 # Estimate a point on the command line
 
 Get a value for a point between stations. `interpolate` estimates it from the stations around it, `summarize` takes the
-nearest one that has a value. `interpolate` needs the `interpolation` extra, `summarize` does not. See
+nearest one that has a value, without averaging. `interpolate` needs the `interpolation` extra, `summarize` does not. See
 [Interpolation & Summary](../interpolation.md).
 
 ## Where no station stands
 
-Daily rain at a point near Frankfurt, on 30 June 2020. `summarize` takes station `04411`:
+Daily rain at a point near Frankfurt, on 30 June 2020. The value comes from station `04411`, which is about 10 m
+away:
 
 ```bash
 wetterdienst summarize --provider=dwd --network=observation \
@@ -20,10 +21,11 @@ station_id,resolution,dataset,parameter,timestamp,value,distance,taken_station_i
 1a7d9f11,daily,climate_summary,precipitation_amount,2020-06-30T00:00:00.000000+00:00,0.0,0.01,04411
 ```
 
-`station_id` is a made-up id of the point. `taken_station_id` is the station the value came from, `distance` km away.
+`station_id` is a made-up id of the point. `taken_station_id` is the station the value came from, and `distance` is
+how far away it is, in km.
 
 <details>
-<summary>Interpolate a station's own place</summary>
+<summary>Estimate at a station's position</summary>
 
 ```bash
 wetterdienst interpolate --provider=dwd --network=observation \
@@ -35,19 +37,21 @@ wetterdienst interpolate --provider=dwd --network=observation \
 
 ## The point
 
-Give exactly one of `--station`, or [`--latitude` and `--longitude`](select.md#which-stations). The other options
-choose the data as they do for [`values`](read.md): `--parameters`, `--timestamp`, the units.
+Give either `--station`, or both [`--latitude` and `--longitude`](select.md#which-stations). A
+[time window](select.md#time-window) is required. The other options choose the data as they do for
+[`values`](read.md), such as `--parameters`, the units and the [forecast run](read.md#forecast-runs).
 
 <!-- options: interpolate summarize -->
 <!-- parameters -->
 
 - **`--station`** · text · optional
 
-  A station whose place to estimate for.
+  Use the position of this station as the point.
 
 - **`--elevation`** · number · optional
 
-  The height of the point in metres. Temperature and dew point are then brought from each station's height to this one.
+  The height of the point in metres. Temperature and dew point are then corrected for the height
+  difference to each station.
 
 - **`--min-gain-of-value-pairs`** · number, 0 or more · default `0.1`
 
@@ -67,8 +71,8 @@ choose the data as they do for [`values`](read.md): `--parameters`, `--timestamp
 <details>
 <summary>Elevation and defaults</summary>
 
-- `--elevation` applies with `--station` too, where it is the height asked about. A station of unknown height is left out
-  for such a quantity.
+- With `--station`, `--elevation` replaces the station's own height. For temperature and dew point, a station of
+  unknown height is left out.
 - `--min-gain-of-value-pairs` and `--num-additional-stations` have the defaults of
   `WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS` and `WD_TS_GEO_NUM_ADDITIONAL_STATIONS`.
 
@@ -85,15 +89,15 @@ choose the data as they do for [`values`](read.md): `--parameters`, `--timestamp
 
 - **`--interpolation-station-distance-homogeneous`** · number · optional
 
-  The maximum for quantities that change slowly, such as temperature (default 40 km).
+  The maximum for quantities that differ little from place to place, such as temperature (default 40 km).
 
 - **`--interpolation-station-distance-heterogeneous`** · number · optional
 
-  The same for those that change fast, such as rain, at hourly resolution (default 20 km).
+  The same for those that differ much, such as rain (default 20 km for hourly data, larger for daily and coarser).
 
 - **`--use-nearby-station-distance`** · number · default `1`
 
-  Within this many km, a station's own values are used as they are.
+  A station closer to the point than this many km gives its values as they are.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -107,22 +111,24 @@ choose the data as they do for [`values`](read.md): `--parameters`, `--timestamp
 
 - **`--summary-station-distance-homogeneous`** · number · optional
 
-  The maximum for quantities that change slowly (default 40 km).
+  The maximum for quantities that differ little from place to place (default 40 km).
 
 - **`--summary-station-distance-heterogeneous`** · number · optional
 
-  The same for those that change fast, at hourly resolution (default 20 km).
+  The same for those that differ much (default 20 km for hourly data, larger for daily and coarser).
 
 <!-- /parameters -->
 <!-- /options -->
 
-The radius grows with the resolution, see [the search radius](../interpolation.md#the-search-radius). The `WD_TS_GEO_*`
+Only the second distance grows for daily and coarser data, see [the search radius](../interpolation.md#the-search-radius). The `WD_TS_GEO_*`
 [settings](../settings.md) set these defaults for a machine.
 
 ## What can go wrong
 
 | What you see | Why | Exit |
 | --- | --- | --- |
-| an empty or null value | no station with a value within the radius | `0` |
+| `summarize` gives an empty value | no station with a value is near enough | `0` |
+| `interpolate` gives an empty value | it needs four near stations that surround the point | `0` |
+| `Provide either --timestamp or --start / --end.` | no time window | `2` |
 | a point or station refused | it has no position, or lies beyond where the estimate works | `2` |
 | a missing extra | `interpolate` needs the `interpolation` extra | `1` |

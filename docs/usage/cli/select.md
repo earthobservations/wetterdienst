@@ -1,7 +1,7 @@
 # Choose what to read on the command line
 
-Find stations and their ids, and say which stations and which time a command reads. The options here hold for
-`values`, `statistics` and the other commands that list them.
+Find stations and their ids, and say which stations and which time a command reads. Each option names the
+commands that take it.
 
 ## Find a station by name
 
@@ -43,7 +43,7 @@ wetterdienst stations --provider=dwd --network=mosmix \
 
 </details>
 
-## What to read
+## Provider, network and parameters
 
 <!-- options: coverage auth fields stations issues history values interpolate summarize statistics -->
 <!-- parameters -->
@@ -83,20 +83,27 @@ wetterdienst stations --provider=dwd --network=mosmix \
 
 - **`--periods`** · text · optional
 
-  Which releases to read, such as `historical`, `recent` or `now`. Left out, it follows from `--timestamp`; without a
-  window it is every release the datasets have.
+  Some data comes in parts, such as `historical`, `recent` and `now`. Usually leave this out: the parts that
+  `--timestamp` needs are read, or all of them without it.
 
   Commands: `stations`, `values`, `interpolate`, `summarize`, `statistics`.
 
 <!-- /parameters -->
 <!-- /options -->
 
-A release the datasets do not have is skipped with a warning, and a list of only such releases is refused.
+A part that a dataset does not have is skipped with a warning. If it has none of those you name, the command fails
+with exit `2`.
 
 ## Which stations
 
-Name the stations in exactly one way. None, or two, is a usage error (exit `2`) that lists the ways. The
-[rules for names, ids and regions](../restapi/requests.md#which-stations) are the same on every surface.
+Choose the stations in exactly one of these ways. None, or two, is a usage error (exit `2`).
+
+- `--all`, `--stations` or `--region`
+- `--name`, with `--rank` if you want more than the best matches
+- `--latitude` and `--longitude`, with `--rank` or `--distance`
+- for `stations` and `values`: `--wmo-id`, `--wigos-id`, `--icao-id`, a box or `--sql`
+
+The [rules for names, ids and regions](../restapi/requests.md#which-stations) are those of the REST API.
 
 <!-- options: stations history values statistics -->
 <!-- parameters -->
@@ -109,7 +116,7 @@ Name the stations in exactly one way. None, or two, is a usage error (exit `2`) 
 
 - **`--stations`** · text · optional
 
-  Station ids, comma-separated. An id the network has no station for is left out and named in a warning.
+  Station ids, comma-separated. An unknown id is skipped, with a warning.
 
   Commands: `stations`, `history`, `values`, `statistics`.
 
@@ -128,7 +135,7 @@ Name the stations in exactly one way. None, or two, is a usage error (exit `2`) 
 - **`--name`** · text · optional
 
   Stations by name, matched loosely. `stations` gives the best five, `values` and `statistics` the best one. With
-  `--timestamp`, only stations with a record in it are matched.
+  `--timestamp`, only stations that have data in that time are considered.
 
   Commands: `stations`, `values`, `statistics`.
 
@@ -152,7 +159,7 @@ Name the stations in exactly one way. None, or two, is a usage error (exit `2`) 
 
 - **`--latitude`**, **`--longitude`** · number · optional
 
-  A point. Give both.
+  A point. Give both, and for `stations`, `values` and `statistics` also `--rank` or `--distance`.
 
   Commands: `stations`, `values`, `interpolate`, `summarize`, `statistics`.
 
@@ -194,13 +201,14 @@ Name the stations in exactly one way. None, or two, is a usage error (exit `2`) 
 
 - **`--name-threshold`** · number, 0 to 1 · default `0.8`
 
-  How close a `--name` match has to be: 0 takes any, 1 only an exact one.
+  How similar a station's name must be to `--name`: 0 takes any, 1 only the same name.
 
   Commands: `stations`, `values`.
 
 - **`--station-window-end-buffer`** · whole number, 0 to 3660 · optional
 
-  Days a station stays listed after the end its list states, because lists lag behind. `0` takes the end as written.
+  A station list often gives an end date a few days old. This many days are added to it before `--timestamp` rules
+  a station out. `0` adds none.
 
   Commands: `stations`, `values`.
 
@@ -211,15 +219,16 @@ Name the stations in exactly one way. None, or two, is a usage error (exit `2`) 
 <summary>The default of the end buffer</summary>
 
 Without the option it is `WD_TS_STATION_WINDOW_END_BUFFER` if set, else two days up to daily data, 62 days for monthly
-and 732 for annual data. The start of a record is compared exactly. See
+and 732 for annual data. Nothing is added to the start date. See
 [which stations a window leaves out](../restapi/requests.md#time-window).
 
 </details>
 
 ## Time window
 
-A date covers everything it names: `2020-05-01` is that day, `2020-05` the month, `2020` the year.
-`2020-05-01T12` is one instant. A range is written `2020-05-01/2020-05-05`. More on
+A date stands for its whole period: `2020-05-01` is that day, `2020-05` the month, `2020` the year.
+`2020-05-01T12` is exactly 12:00 UTC, not the whole hour. A range is written `2020-05-01/2020-05-05`.
+`interpolate` and `summarize` need a window. More on
 [time windows](../restapi/values.md#time-windows).
 
 <!-- options: stations values interpolate summarize statistics -->
@@ -227,7 +236,7 @@ A date covers everything it names: `2020-05-01` is that day, `2020-05` the month
 
 - **`--timestamp`** · text · optional
 
-  A date or a range, in ISO 8601. On `stations` it lists only the stations with a record in it.
+  A date or a range, in ISO 8601, such as `2020-05`. `stations` then lists only stations with data in that time.
 
   Commands: `stations`, `values`, `interpolate`, `summarize`, `statistics`.
 
@@ -239,15 +248,15 @@ A date covers everything it names: `2020-05-01` is that day, `2020-05` the month
 
 - **`--start`**, **`--end`** · text · optional
 
-  The two ends of a window, instead of `--timestamp`. One of them alone is read as `--timestamp`.
+  The two ends of a window, instead of `--timestamp`. One alone is not open-ended: it means the same as
+  `--timestamp` with that date.
 
   Commands: `stations`, `values`, `interpolate`, `summarize`.
 
 <!-- /parameters -->
 <!-- /options -->
 
-`statistics` has `--timestamp` but no `--start` or `--end`. `stations` has no `--lead-time` or `--issue`, because the
-stations of a forecast network do not depend on the run. Pass those to `values`.
+`statistics` has `--timestamp` but no `--start` or `--end`.
 
 ## What can go wrong
 

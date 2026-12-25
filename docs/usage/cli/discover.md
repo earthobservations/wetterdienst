@@ -1,7 +1,7 @@
 # Explore the data on the command line
 
-Find out what there is before you read values. These commands write JSON, and all but `fields` can write
-[compact text](output.md#formats) too.
+Find out what there is before you read values. These commands write JSON by default, and all but `fields` can
+write [compact text](output.md#formats). `fields` prints plain text.
 
 ## providers
 
@@ -11,8 +11,8 @@ Every provider with its country, licence, credit line and networks. Nothing is d
 wetterdienst providers --provider=dwd --format=compact
 ```
 
-A network's `kind` says what it does: `observation`, `forecast` or `derived` have stations and values; `radar`,
-`alerts` and `storm_cells` are used by their own commands.
+Read networks of the kind `observation`, `forecast` or `derived` with `stations` and `values`. The kinds `radar`,
+`alerts` and `storm_cells` have commands of their own.
 
 <!-- options: providers station-ids -->
 <!-- parameters -->
@@ -27,9 +27,10 @@ A network's `kind` says what it does: `observation`, `forecast` or `derived` hav
 <details>
 <summary>What a provider entry holds</summary>
 
-Its names, country and `country_code`, the `license` (null where none is stated), the `attribution` to cite, and per
-network its `kind`, `extent`, source `url`, whether it needs a key (`auth`) and has one (`configured`), whether a
-request must give a date and its number of parameters. A network's `copyright` is the rights holder's notice.
+- Its names, country and `country_code`, and the `license` (null where none is stated).
+- The `attribution` to cite. A network's `copyright` is only the rights holder's notice.
+- Per network: `kind`, `extent`, source `url`, whether it needs a key (`auth`) and has one (`configured`), whether
+  a request must give a date, and how many parameters it has.
 
 </details>
 
@@ -56,7 +57,7 @@ wetterdienst coverage --provider=dwd --network=observation \
 <!-- /parameters -->
 <!-- /options -->
 
-The fields are explained on the [REST page](../restapi/coverage.md#the-answer).
+The columns of the answer are explained on the [REST page](../restapi/coverage.md#the-answer).
 
 ## fields
 
@@ -103,7 +104,7 @@ wetterdienst glossary --parameter=radiation --limit=3 --format=compact
 
 - **`--parameter`** · text · optional
 
-  Names that contain this text.
+  Only parameters whose name contains this text.
 
 - **`--unit-type`** · one of the quantities below · optional
 
@@ -152,7 +153,7 @@ wetterdienst station-ids --wmo-id=10381 --provider=dwd --format=csv
 
 - **`--network`** · text · optional
 
-  Only networks of this name; with `--provider`, its network.
+  Only networks with this name, at every provider or at the one of `--provider`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -187,7 +188,7 @@ wetterdienst issues --provider=dwd --network=mosmix --station=10147 \
 <!-- /parameters -->
 <!-- /options -->
 
-The defaults are those of `values`, so a run listed here is one `values` accepts with [`--issue`](read.md#forecast-runs).
+Pass a listed run to `values` with [`--issue`](read.md#forecast-runs), with the same dataset and lead time.
 
 ## history
 
@@ -209,4 +210,4 @@ wetterdienst history --provider=dwd --network=observation \
 <!-- /parameters -->
 <!-- /options -->
 
-This is about the station, not the weather. Background is in [Station history](../station_history.md).
+This gives facts about the station, not weather data. Background is in [Station history](../station_history.md).

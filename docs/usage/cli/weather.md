@@ -3,23 +3,9 @@
 DWD's weather warnings, thunderstorm cells and design rainfall, and the radar sites. These are Germany only, except
 the radar list, which covers Europe. The formats and `--target` are on [Output and files](output.md).
 
-## Design rainfall
-
-The rain that falls in one hour once in 100 years, at a point in Berlin:
-
-```bash
-wetterdienst kostra --latitude=52.52 --longitude=13.40 --duration=60 \
-  --return-period=100 --format=csv
-```
-
-```text
-duration_minutes,return_period_years,depth_mm,intensity_l_s_ha,uncertainty_percent
-60,100,48.9,135.8,25.0
-```
-
 ## alerts
 
-The warnings in force, one row each, with their areas. Without a place it is every warning of Germany. An empty result
+The warnings in force, one row each, with their areas. Without a place you get all warnings of Germany. An empty result
 means no warning was active.
 
 ```bash
@@ -33,11 +19,11 @@ The answer is [described on the alerts data page](../../data/provider/dwd/alerts
 
 - **`--granularity`** · one of `community`, `district` · default `community`
 
-  Warnings per Gemeinde or per Landkreis.
+  Warnings per municipality (Gemeinde) or district (Landkreis).
 
 - **`--language`** · one of `de`, `en`, `es`, `fr`, `mul` · default `en`
 
-  The language of the texts. `mul` holds eight, the other seven as `translations`.
+  The language of the texts. `mul` gives eight languages, seven of them under `translations`.
 
 - **`--name`** · text · optional
 
@@ -55,7 +41,7 @@ The answer is [described on the alerts data page](../../data/provider/dwd/alerts
 
 - **`--latitude`** · number, -90 to 90 · optional
 
-  Only what is over this point. Give it with `--longitude`.
+  Only what covers this point. Give it with `--longitude`.
 
 - **`--longitude`** · number, -180 to 180 · optional
 
@@ -69,7 +55,7 @@ point, both must hold. An edge counts as inside an area.
 
 ## storm-cells
 
-The thunderstorm cells of the newest radar scan, with their forecast tracks. Most scans have none.
+The thunderstorm cells of the newest radar scan, with their forecast tracks. Often there are none, and the answer is empty.
 
 ```bash
 wetterdienst storm-cells --latitude=52.52 --longitude=13.40 --distance=25 \
@@ -110,6 +96,18 @@ wetterdienst storm-cells --latitude=52.52 --longitude=13.40 --distance=25 \
 
 Design rainfall (KOSTRA) of the grid cell at a point in Germany: for durations of 5 minutes to 7 days and return periods
 of 1 to 100 years, the depth, the intensity and DWD's uncertainty.
+
+The rain of one hour that is reached once in 100 years on average, at a point in Berlin:
+
+```bash
+wetterdienst kostra --latitude=52.52 --longitude=13.40 --duration=60 \
+  --return-period=100 --format=csv
+```
+
+```text
+duration_minutes,return_period_years,depth_mm,intensity_l_s_ha,uncertainty_percent
+60,100,48.9,135.8,25.0
+```
 
 <!-- options: kostra -->
 <!-- parameters -->
@@ -156,7 +154,7 @@ The radar sites. It lists sites only, not images: see the [radar routes](../rest
 wetterdienst radar --odim-code=deasb
 ```
 
-Choose exactly one of:
+Choose the sites with exactly one of the first five options:
 
 <!-- options: radar -->
 <!-- parameters -->

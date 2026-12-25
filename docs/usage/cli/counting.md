@@ -1,6 +1,6 @@
 # Count and average on the command line
 
-Count, average or add up the values of each station per year, month, day or hour. The rules are those of the
+Count, average or add up the values of each station per year, month, day or hour. More on the rules is on the
 [REST page on statistics](../restapi/statistics.md).
 
 ## Days below zero, by year
@@ -21,13 +21,19 @@ station_id,resolution,dataset,parameter,year,count,searched,expected,complete
 03987,daily,climate_summary,temperature_air_min_2m,2020,47,366,366,true
 ```
 
-`searched` and `expected` say how many values a group has and should have. A group with a gap, or a year that is not
-over, has no mean or sum unless `--max-missing` allows it.
+`searched` and `expected` say how many values a group has and should have. If values are missing, or the year is not
+over, `mean` and `sum` stay empty unless `--max-missing` allows it.
 
 <details>
 <summary>More examples</summary>
 
 ```bash
+# the frost days of each year, 1961 to 1990; JSON adds their mean over the years as over_groups
+wetterdienst statistics --provider=dwd --network=observation \
+  --parameters=daily/climate_summary/temperature_air_min_2m \
+  --stations=03987 --timestamp=1961/1990 --filter='value<0' \
+  --aggregate=count --by=year
+
 # the five warmest years of the record
 wetterdienst statistics --provider=dwd --network=observation \
   --parameters=daily/climate_summary/temperature_air_mean_2m \
@@ -50,8 +56,8 @@ wetterdienst statistics --provider=dwd --network=observation \
 ## Options
 
 Choose the stations with [one of](select.md#which-stations) `--all`, `--stations`, `--region`, `--name`, or a point
-with `--rank` or `--distance`. `--name` has no `--name-threshold` here. The window is
-[`--timestamp`](select.md#time-window).
+with `--rank` or `--distance`. Choose the time with
+[`--timestamp`](select.md#time-window). There is no `--name-threshold` here.
 
 <!-- options: statistics -->
 <!-- parameters -->
@@ -63,24 +69,25 @@ with `--rank` or `--distance`. `--name` has no `--name-threshold` here. The wind
 
 - **`--by`** · text · optional
 
-  The groups: `year`, `month`, `day`, `hour` (UTC), comma-separated. Without it there is one group per series, which is
-  a station and a parameter.
+  The groups: `year`, `month`, `day`, `hour` (UTC), comma-separated. Without it there is one result per station and
+  parameter.
 
 - **`--filter`** · text · optional
 
-  Which values are looked at and counted, such as `value<0` or `month=12|1|2,value>=25`.
+  Conditions on the values, such as `value<0` or `month=12|1|2,value>=25`. Every aggregate takes the values that
+  meet them.
 
 - **`--year-start`** · whole number, 1 to 12 · optional
 
-  The month a year begins (default 1). A year is named by the one it ends in. Needs `year` in `--by`.
+  The month a year begins (default 1). Needs `year` in `--by`. With 12, December 2019 to November 2020 is 2020.
 
 - **`--max-missing`** · whole number, 0 to 10000 · optional
 
-  How many values a group may lack and still have a mean and a sum (default 0). Keep it 0 to rank.
+  How many values a group may lack and still have a mean and a sum (default 0). Keep 0 when you rank groups.
 
 - **`--having`** · text · optional
 
-  Keep the groups whose results meet a condition, such as `count>=100` or `complete`.
+  Keep only groups whose result meets a condition, such as `count>=100`, or `complete` for groups without gaps.
 
 - **`--sort`** · text · optional
 
@@ -92,7 +99,7 @@ with `--rank` or `--distance`. `--name` has no `--name-threshold` here. The wind
 
 - **`--per`** · one of `station`, `none` · default `station`
 
-  What `--first` counts in: each series, or the stations of a parameter together, with a rank.
+  `station`: the first N groups of each station. `none`: the first N over all stations, with a rank.
 
 - **`--max-rows`** · whole number, 1 or more · optional
 
@@ -101,8 +108,8 @@ with `--rank` or `--distance`. `--name` has no `--name-threshold` here. The wind
 <!-- /parameters -->
 <!-- /options -->
 
-A minimum, maximum or earliest comes with its date (`min_at`). A direction or a code has no mean or extreme. A sum is
-for amounts and, daily or hourly, temperatures (degree days). See
+`min`, `max`, `earliest` and `latest` come with their date (`min_at`, `latest_at`). Wind directions and weather codes
+have no `mean`, `min` or `max`. `sum` works for amounts such as rain, and for daily or hourly temperatures. See
 [which aggregate for which parameter](../restapi/statistics.md#which-aggregate-for-which-parameter).
 
 ## What can go wrong

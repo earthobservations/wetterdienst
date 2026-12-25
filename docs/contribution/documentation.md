@@ -53,8 +53,8 @@ differently. A test cannot judge a sentence, so read each against the code.
 
 ## The pages of the command line
 
-`usage/cli.md` is the start, and the commands are grouped on the pages under `usage/cli/`, named in its hidden toctree
-and in its table of commands. An option stands once, on the page where a reader looks for it, in a block that names
+`usage/cli.md` is the start, and the commands are grouped on the pages under `usage/cli/`, named in its hidden toctree.
+Its table of commands names the page of each command. An option stands once, on the page where a reader looks for it, in a block that names
 every command that has it:
 
 ```markdown

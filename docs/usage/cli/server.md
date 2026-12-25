@@ -1,14 +1,15 @@
-# Server and installation on the command line
+# Server, keys and cache on the command line
 
 Start the REST API, check a provider's key and find the cache.
 
 ## restapi
 
 ```bash
+pip install "wetterdienst[restapi]"
 wetterdienst restapi
 ```
 
-It listens on `http://127.0.0.1:7890` and needs the `restapi` extra. With the `mcp` extra it also serves
+It listens on `http://127.0.0.1:7890`. With the `mcp` extra it also serves
 [MCP](../mcp.md) at `/mcp/v1`. See [Run it for others](../restapi/running.md) before you open it to a network.
 
 <!-- options: restapi -->
@@ -27,7 +28,8 @@ It listens on `http://127.0.0.1:7890` and needs the `restapi` extra. With the `m
 
 ## auth
 
-Check whether the key for a provider is there and accepted. A network that needs none is fine without a request.
+Check whether the key for a provider is there and accepted. How to set one is on the provider's page and in
+[Settings](../settings.md).
 
 ```bash
 wetterdienst auth --provider=dwd --network=observation
@@ -44,13 +46,14 @@ wetterdienst auth --provider=dwd --network=observation
 ```
 
 `auth` says whether a key is needed, `configured` whether one is set, and `valid` whether the provider accepted it.
-This is the only command that probes a provider, once, for a few seconds. It takes `--provider` and `--network`.
+It takes `--provider` and `--network`. To test a key it sends the provider one request. A network that needs no key,
+as here, shows `configured` and `valid` as `true` without one.
 
 <details>
 <summary>Reading <code>valid</code></summary>
 
-- `false` also where no key is set.
-- `null` where it could not be told: no network, a timeout, a rate limit or an outage.
+- It is `false` if no key is set, too.
+- It is `null` if it could not be told: no network, a timeout, a rate limit or an outage.
 - The exit code is `0` whatever `valid` is, so read the answer.
 
 </details>
