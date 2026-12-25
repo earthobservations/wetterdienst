@@ -188,7 +188,7 @@ steps, each only where the one before is still too long:
 2. For a `name` that matches many areas (1,644 in one warning for a coast), only the first 25 per warning stay, about
    1,000 characters. The note names the warnings that have more.
 3. As many warnings as fit, the most severe first, then the most urgent, then the earliest onset. A request for a place
-   holds only its warnings, so none is dropped for it. The note names the warnings left out as `event (severity)` and
+   holds only its warnings, so they need no sorting by place. The note names the warnings left out as `event (severity)` and
    how to ask for fewer: a more specific `name`, a `name` added to a point (both must hold), or a place where none was
    given.
 
@@ -222,9 +222,9 @@ warning.
 <details>
 <summary>coverage</summary>
 
-`coverage` is not rows but resolutions, datasets and parameters with a description each. Three networks are over the
-budget: `noaa/ghcn` (59,000 characters of JSON, 34,000 compact), `dwd/observation` (89,000 and 59,000) and
-`dwd/phenology` (139,000 and 85,000); the first only as JSON. It is cut in steps, measured on what the client receives:
+`coverage` is not rows but resolutions, datasets and parameters with a description each. Some networks are over the
+budget, for example `noaa/ghcn` (59,000 characters of JSON, 34,000 compact, so cut only as JSON), `dwd/observation`
+(89,000 and 59,000) and `dwd/phenology` (139,000 and 85,000). It is cut in steps, measured on what the client receives:
 
 1. nothing is cut;
 2. every parameter's `description` is null, and everything else stays;

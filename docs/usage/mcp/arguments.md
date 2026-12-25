@@ -56,7 +56,8 @@ HTTP error 422: Unprocessable Content - limit: Input should be greater than or e
 | `sql` or `sql_values` | told they were removed, and what to do instead |
 | an argument that is left out below | let go where it changes nothing, else refused, with what the server does instead |
 
-A call with several wrong arguments gets one error that names them all.
+All arguments that the tool itself refuses are named in one error. A wrong value of an argument it does take is
+reported after that.
 
 ## What a tool does not take
 
