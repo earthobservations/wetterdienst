@@ -32,7 +32,7 @@ report generator and the data.gov catalogue.
 ## Update date
 
 The API gives no date of an update, neither in its answers nor in a `Last-Modified` header, so the `data_updated_at` of
-the [`metadata`](../../../usage/restapi.md#response-metadata) of an answer is null.
+the [`metadata`](../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is null.
 
 ```{toctree}
 :hidden:

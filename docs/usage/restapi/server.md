@@ -2,7 +2,7 @@
 
 See what a server runs, which settings it applies, whether it has a provider's key, and whether it is up.
 
-`GET /api/v1/version`, `/api/v1/settings` and `/api/v1/auth` (and [under `/api`](../restapi.md#versioning)), and
+`GET /api/v1/version`, `/api/v1/settings` and `/api/v1/auth` (and [under `/api`](versioning.md)), and
 `GET /health` and `GET /ready` outside of it. None of the five downloads data.
 
 ## Version
@@ -30,8 +30,8 @@ curl -G "https://wetterdienst.eobs.org/api/v1/version"
 | --- | --- |
 | `version`, `api_version` | the version of wetterdienst, and of the [REST contract](../compatibility.md) |
 | `mcp_enabled`, `mcp_path`, `mcp_alias_path` | whether [MCP](../mcp.md) is served, and where (null without it) |
-| `plotting` | whether it draws [charts](../restapi.md#charts) |
-| `limits` | the [limits](../restapi.md#limits) it holds requests to; 0 means none |
+| `plotting` | whether it draws [charts](charts.md) |
+| `limits` | the [limits](limits.md) it holds requests to; 0 means none |
 
 ## Settings
 
@@ -203,7 +203,7 @@ The probes are for a server you run yourself, such as `http://localhost:7890/rea
 
 ## Errors
 
-An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+An error is a JSON [problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |

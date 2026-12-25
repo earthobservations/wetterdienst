@@ -2,7 +2,7 @@
 
 See which model runs of a forecast there are, to ask [Get values](values.md) for one of them with `issue`.
 
-`GET /api/v1/issues`, and `/api/issues` is [the same route](../restapi.md#versioning).
+`GET /api/v1/issues`, and `/api/issues` is [the same route](versioning.md).
 
 <!-- example -->
 
@@ -123,7 +123,7 @@ MOSMIX-SNOW lists no run from May to October, or without snow, and no warning sa
 
 ## Errors
 
-An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+An error is a JSON [problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |

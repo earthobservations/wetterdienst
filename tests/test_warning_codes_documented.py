@@ -17,8 +17,8 @@ import pytest
 from wetterdienst.util.warning_codes import BY_CODE, WARNING_CODES, WARNING_GROUPS
 
 SRC = pathlib.Path(__file__).parent.parent / "src" / "wetterdienst"
-DOCS = pathlib.Path(__file__).parent.parent / "docs" / "usage" / "restapi.md"
-STATISTICS = DOCS.parent / "restapi" / "statistics.md"
+DOCS = pathlib.Path(__file__).parent.parent / "docs" / "usage" / "restapi" / "partial-answers.md"
+STATISTICS = DOCS.parent / "statistics.md"
 WARNINGS_PAGE = pathlib.Path(__file__).parent.parent / "docs" / "usage" / "warnings.md"
 #: where the code is in the call of each function that raises a warning, by position (it may be given as `code=` too)
 _CODE_ARGUMENT = {"warn_response": 1, "count_response_warning": 0}
@@ -240,8 +240,9 @@ def test_the_warnings_page_asks_for_the_codes_and_the_pages_that_explain_warning
     """`docs/usage/warnings.md` has the directive that writes the entries, the pages about warnings link to it."""
     assert "```{warning-codes}\n```" in WARNINGS_PAGE.read_text(encoding="utf-8")
     docs = WARNINGS_PAGE.parent
-    for page in ("restapi.md", "mcp.md", "python-api.md", "cli.md", "troubleshooting.md", "index.md"):
-        assert "(warnings.md)" in (docs / page).read_text(encoding="utf-8"), f"{page} links to the page of the codes"
+    for page in ("restapi/partial-answers.md", "mcp.md", "python-api.md", "cli.md", "troubleshooting.md", "index.md"):
+        link = "(../warnings.md)" if page.startswith("restapi/") else "(warnings.md)"
+        assert link in (docs / page).read_text(encoding="utf-8"), f"{page} links to the page of the codes"
     start = (docs.parent / "index.md").read_text(encoding="utf-8")
     assert "(usage/warnings.md)" in start
     assert re.search(r":caption: Reference\n(?:(?!```).*\n)*?usage/warnings\.md\n", start), (

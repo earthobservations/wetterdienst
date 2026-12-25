@@ -13,7 +13,7 @@ function content() {
   return codePieces(nodes.map(node => node.children).join('')).flatMap((piece) => {
     if (piece.nowrap)
       return [h('span', { class: 'docs-nowrap' }, piece.text)]
-    return piece.join ? [h('span', { class: ['docs-join', `docs-join-${piece.join}`, { 'docs-join-long': piece.long }] }), piece.text] : [piece.text]
+    return piece.join ? [h('span', { class: ['docs-join', `docs-join-${piece.join}`, piece.length ? `docs-join-len-${piece.length}` : ''] }), piece.text] : [piece.text]
   })
 }
 </script>

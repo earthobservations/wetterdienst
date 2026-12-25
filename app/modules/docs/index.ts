@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
-import { defineNuxtModule } from 'nuxt/kit'
+import { addTemplate, defineNuxtModule } from 'nuxt/kit'
+import { codeWordCss } from '../../app/utils/docs-code-words'
 import { LLMS_ASSET } from '../../shared/utils/docs-llms'
 import { buildDocs } from './build'
 import { docsPaths } from './paths'
@@ -29,6 +30,9 @@ export default defineNuxtModule({
       throw new Error(`[docs] ${problems.length} problems and WD_DOCS_STRICT=1: ${problems.slice(0, 5).join('; ')}`)
     if (!pages.length)
       throw new Error('[docs] no page was built')
+
+    // where a long word of inline code may break (GH-5054)
+    nuxt.options.css.push(addTemplate({ filename: 'docs-code-words.css', getContents: codeWordCss, write: true }).dst)
 
     const paths = docsPaths(nuxt.options.rootDir)
     nuxt.hook('nitro:config', (nitro) => {

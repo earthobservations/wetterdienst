@@ -18,6 +18,10 @@ Types of changes:
 
 ### Added
 
+- `[Docs]` the rest of the REST API page is now pages of its own (stations and time, the answer,
+  partial answers, errors, limits, streaming, caching, charts, SQL filters, versions, hosting); the
+  old page is an index that keeps every old anchor. The API page's MCP link leads to the MCP server
+  page, and the warnings and storm cell pages say to use DWD's own warnings for safety (GH-5030)
 - `[Docs]` pages of their own for `/api/v1/interpolate`, `summarize` and `statistics`, and "Choose
   the rows"; the old sections of the REST API page are short summaries that link to them. A search
   for "interpolate" or "statistics" now leads to these pages (GH-5030)
@@ -30,6 +34,12 @@ Types of changes:
 - `[Explorer]` The station list of the forecast, compare, stripes, history and explorer pages and the map's
   search find a station name with or without umlauts and accents: `muenchen` finds `München`,
   `lodz` finds `Łódź` (GH-5105)
+- `[Docs]` The text of a warning, tip or caution callout is now readable in the light theme (it was
+  2.7 to 4.1:1 on its tint): callouts are written in the page's own text colour, and the tint, the
+  edge and the icon say their kind (GH-5038)
+- `[Docs]` A long name in inline code that does not fit its line, such as
+  `daily/climate_summary/temperature_air_mean_2m` on a phone, breaks after a sign (`/`, `_`, `.`,
+  `=`) instead of inside a part of it (GH-5054)
 - `[Home]` The rain charts of the answers give drizzle short bars (the axis reaches at least 1 mm
   for an hour, 5 mm for a day); totals under 0.1, and the values of a chart whose highest is
   under 0.1, have two decimals instead of "0.0" (GH-4870)

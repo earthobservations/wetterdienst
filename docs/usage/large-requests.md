@@ -9,10 +9,10 @@ kernelspec:
 A how-to for the request that a server refuses for its size: a 400 of the kind `limit-exceeded`, which says, for
 instance, "This request would return about 614,866 rows, more than the 500,000 this server sends as one answer", or
 "This request reads 1284 stations, more than the 100 this server allows for one request". The REST API and the MCP
-tools hold a request to [three limits](restapi.md#limits) so that one request cannot take a server down; the library
+tools hold a request to [three limits](restapi/limits.md) so that one request cannot take a server down; the library
 and the command line have none. This page lists the ways to the data you want, in the order to try them, and each has
 a command or a snippet to start from. What the limits are and how a row is counted is told once, under
-[Limits](restapi.md#limits); the settings are in [Settings](settings.md).
+[Limits](restapi/limits.md); the settings are in [Settings](settings.md).
 
 | Try | When it fits | The refusal it answers |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ An [assistant](#from-an-assistant) and the [app](#from-the-app) ask the same API
 ## Ask for less
 
 A request is counted before any value is downloaded, so a refusal costs nothing, and its text names the number that was
-exceeded. The rows of `values` are an estimate and an upper bound (see [Limits](restapi.md#limits) for how it is made):
+exceeded. The rows of `values` are an estimate and an upper bound (see [Limits](restapi/limits.md) for how it is made):
 the readings each station can hold in the window, times the parameters. Without a `timestamp` they are counted over the
 record of each station, so the first thing to add to a refused request is a window.
 
@@ -91,7 +91,7 @@ An answer of `format=ndjson` or `format=csv` is sent as it is built, one station
 it and the client reads the first rows while the later stations are still downloaded. It is held to the `stream_rows`
 limit instead of `rows`, 10,000,000 by default: twenty times as many. A request that is refused for its rows and fits
 the streaming limit is told so in its `detail`. The lines and headers of both formats are described under
-[Streaming](restapi.md#streaming); which to take is a matter of what reads it:
+[Streaming](restapi/streaming.md); which to take is a matter of what reads it:
 
 | | `format=ndjson` | `format=csv` |
 | --- | --- | --- |
@@ -388,7 +388,7 @@ The [Python API](python-api.md#values) page has the requests.
 The limits are the settings of the host, so a server of your own sets them for its users:
 `WD_RESTAPI_MAX_STATIONS`, `WD_RESTAPI_MAX_ROWS`, `WD_RESTAPI_MAX_STREAM_ROWS`, `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` and
 `WD_RESTAPI_TIMEOUT`, `0` for none,
-see the [table of the limits](restapi.md#limits) and [Settings](settings.md). The instance reports what it was started
+see the [table of the limits](restapi/limits.md) and [Settings](settings.md). The instance reports what it was started
 with at `GET /api/version`, which is where a client such as the loops above reads it.
 
 ```bash
@@ -399,10 +399,10 @@ WD_RESTAPI_MAX_ROWS=2000000 WD_RESTAPI_MAX_ROWS_IN_FLIGHT=4000000 WD_RESTAPI_MAX
 The limits are what keeps a request from taking the server with it: an answer sent as one body is built in memory
 (a row of the long JSON is about 200 bytes, and takes about 1 KB while it is built, so 500,000 rows are about 0.5 GB
 per request, with 20 requests at once and 500,000 rows of answers in all by default, see
-[Rows in flight](restapi.md#rows-in-flight)), a request holds a thread until its work is done (one that timed out, until the station in hand is read: the
-work stops at the timeout, see [Timeout](restapi.md#timeout)), and a reverse proxy in front has a timeout of its own, 60
+[Rows in flight](restapi/running.md#rows-in-flight)), a request holds a thread until its work is done (one that timed out, until the station in hand is read: the
+work stops at the timeout, see [Timeout](restapi/limits.md#timeout)), and a reverse proxy in front has a timeout of its own, 60
 seconds usually, that a longer `WD_RESTAPI_TIMEOUT` does not move. A server that others reach should raise one limit
-at a time and put a gateway in front that limits each client; [Running it for others](restapi.md#running-it-for-others)
+at a time and put a gateway in front that limits each client; [Running it for others](restapi/running.md)
 says what else to set. In a container, pass them as environment variables of the image (`docker run --env ...`), see
 [Docker](docker.md).
 

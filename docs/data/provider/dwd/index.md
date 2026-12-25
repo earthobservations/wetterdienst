@@ -49,7 +49,7 @@ The data as offered by the DWD through ``wetterdienst`` includes:
 
 ## Update date
 
-The `data_updated_at` of the [`metadata`](../../../usage/restapi.md#response-metadata) of an answer is what DWD
+The `data_updated_at` of the [`metadata`](../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is what DWD
 states of when the data was last updated, by network:
 
 - **Files** (`observation`, `derived`, `phenology`, `poi`, `road`, and a `RadarResult` of `radar`): when DWD last wrote
@@ -76,7 +76,7 @@ the text form is "Source: Deutscher Wetterdienst". Take a look at the
 the [Official Copyright](https://www.dwd.de/EN/service/legal_notice/legal_notice.html) and the
 [rules for acknowledging the DWD as source](https://www.dwd.de/EN/service/legal_notice/templates_dwd_as_source.html)
 before using the data. Every answer of the REST API names the licence and the credit line in its
-[response metadata](../../../usage/restapi.md#response-metadata).
+[response metadata](../../../usage/restapi/answers.md).
 
 The rules for acknowledging the DWD (read 2026-11-06) say the source details are due for data "used without
 alteration" and also "if extracts of the data/services are used or if the data format is changed"; "In the event of more

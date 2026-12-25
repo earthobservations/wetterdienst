@@ -135,7 +135,7 @@ without an account. What that means for the data:
   [#3799](https://github.com/earthobservations/wetterdienst/issues/3799)).
 - **It caches for everyone.** One cache serves all callers, so where a network keeps its values (above), a file is
   downloaded once per lifetime however many ask; WSV's values and EA's station lookups are downloaded for each question.
-  The server sends no `Cache-Control` for values and stations; see [Caching](../../usage/restapi.md#caching).
+  The server sends no `Cache-Control` for values and stations; see [Caching](../../usage/restapi/caching.md).
 - **It limits what costs something.** The web app counts requests per client (300 in 300 seconds by default, see
   [Rate limit](../../web-app/run-your-own.md#rate-limit)); there is no limit that follows a provider's own limit.
 - **It holds the keys of the four providers that need one**, and keeps serving them. Read from its public

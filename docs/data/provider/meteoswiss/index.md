@@ -27,7 +27,7 @@ each time.
 
 ## Update date
 
-The `data_updated_at` of the [`metadata`](../../../usage/restapi.md#response-metadata) of an answer is when
+The `data_updated_at` of the [`metadata`](../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is when
 MeteoSwiss last wrote the file or files the values were read from (their `Last-Modified`), the newest of those that
 gave a reading.
 

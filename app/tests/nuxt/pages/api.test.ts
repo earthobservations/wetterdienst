@@ -88,7 +88,7 @@ describe('aPI Page', () => {
     expect(text).toContain('mcpServers')
     expect(text).toContain(`"url": "${window.location.origin}/mcp/v1"`)
     // its documentation is the page of the app (GH-3419), at the heading the page has
-    const docs = wrapper.find('a[href="/docs/usage/restapi#mcp-endpoint"]')
+    const docs = wrapper.find('a[href="/docs/usage/mcp"]')
     expect(docs.exists()).toBe(true)
     expect(docs.attributes('target')).toBeUndefined()
     expect(wrapper.html()).not.toContain('readthedocs')

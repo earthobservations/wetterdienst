@@ -2,7 +2,7 @@
 
 See the resolutions, datasets and parameters of one network, with the unit of each.
 
-`GET /api/v1/coverage`, and `/api/coverage` is [the same route](../restapi.md#versioning).
+`GET /api/v1/coverage`, and `/api/coverage` is [the same route](versioning.md).
 
 <!-- example -->
 
@@ -181,8 +181,8 @@ alone, with no `metadata`.
 
 ## Errors and caching
 
-The answer may be reused for five minutes and has an [`ETag`](../restapi.md#caching). An error is a JSON
-[problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+The answer may be reused for five minutes and has an [`ETag`](caching.md). An error is a JSON
+[problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |

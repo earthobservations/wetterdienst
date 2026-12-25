@@ -64,7 +64,7 @@ Two kinds of configuration are kept apart, see [Settings and options](settings.m
 
 A request is spelled alike everywhere, so that what is learned on one surface holds on the others: the REST API takes
 `name_threshold`, the MCP tool takes `name_threshold` and the command line `--name-threshold`; a list is plural and
-comma-separated (`stations=01048,04411`). See [one vocabulary](restapi.md#one-vocabulary). The failures are alike too,
+comma-separated (`stations=01048,04411`). See [one vocabulary](restapi/requests.md#one-vocabulary). The failures are alike too,
 see [Troubleshooting](troubleshooting.md).
 
 ## Where the data comes from
