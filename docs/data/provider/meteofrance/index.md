@@ -16,7 +16,7 @@ Météo-France publishes two distinct open data products as part of its Open Gov
 
 Météo-France data is published under the [Etalab Open License 2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2-0),
 which asks for the source and the date of the most recent update of the information reused. The answers of
-`observation` report that date as `data_updated_at` of their [`metadata`](../../../usage/restapi.md#response-metadata)
+`observation` report that date as `data_updated_at` of their [`metadata`](../../../usage/restapi/answers.md#when-the-data-was-updated)
 (the newest `last_modified` data.gouv.fr gives the files that hold a row of the answer, as the listing said when it
 was read, which is cached for 12 hours) and in the `X-Wetterdienst-Data-Updated-At` header. A copy of a file made
 before the date the listing gives it is downloaded again, and replaced once the new one has arrived: if the file host

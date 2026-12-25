@@ -75,7 +75,7 @@ export default defineEventHandler((event) => {
     return problem(event, `This client has ${cap} requests under way already, which is as many as it may. Wait for one to finish, then try again.`, IN_FLIGHT_RETRY_AFTER_SECONDS)
   }
 
-  // a problem of the kind the app answers elsewhere (docs/usage/restapi.md, "Errors")
+  // a problem of the kind the app answers elsewhere (docs/usage/restapi/errors.md, "Errors")
   const retryAfter = Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))
   return problem(event, `This client sent more than ${tokens} requests for ${bucket === 'frames' ? 'radar images' : 'data'} in ${windowMs / 1000} seconds. Retry in ${retryAfter} seconds.`, retryAfter)
 })

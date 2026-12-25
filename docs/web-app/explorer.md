@@ -63,7 +63,7 @@ The Explorer offers the [options](../usage/settings.md#options) of the library a
 
 ## Large selections
 
-The Explorer asks the REST API, so a request it makes is held to the [limits](../usage/restapi.md#limits) of the backend, and it
+The Explorer asks the REST API, so a request it makes is held to the [limits](../usage/restapi/limits.md) of the backend, and it
 meets them in three ways:
 
 - **It starts a range that fits.** A selection of stations whose whole record is more than 90 % of what the server

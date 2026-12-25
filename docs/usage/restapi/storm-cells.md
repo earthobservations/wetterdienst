@@ -2,11 +2,12 @@
 
 See the thunderstorm cells that DWD's radar has found, with how severe each is and where it moves.
 
-`GET /api/v1/storm-cells`, and `/api/storm-cells` is [the same route](../restapi.md#versioning).
+`GET /api/v1/storm-cells`, and `/api/storm-cells` is [the same route](versioning.md).
 
 > [!IMPORTANT]
-> Germany and its surroundings only, and live: a new scan comes every 5 minutes, and the newest is 5 to 15 minutes old.
-> Most scans hold no cell. DWD keeps about 48 hours, and there is no archive.
+> Germany and its surroundings only, and live: a new scan comes every 5 minutes, and the newest is 5
+> to 15 minutes old. Most scans hold no cell. DWD keeps about 48 hours, and there is no archive. For
+> decisions about safety, use DWD's own warnings: this copy can be late or incomplete.
 
 <!-- example -->
 
@@ -190,7 +191,7 @@ All [26 columns](../../data/provider/dwd/storm_cells/index.md#what-a-row-holds) 
 
 ## Errors
 
-The answer carries no cache header. An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and
+The answer carries no cache header. An error is a JSON [problem](errors.md): read `type` for the kind and
 `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |

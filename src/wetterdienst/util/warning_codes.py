@@ -9,7 +9,7 @@ page `docs/usage/warnings.md` from it (its `warning-codes` directive), with one 
 entry fails, and so does an entry no code tells.
 
 The errors of the REST API are not here. They are problems with a `type` of their own and a status
-(`ui/problems.py`, `PROBLEMS`), which `docs/usage/restapi.md` lists and its own test holds.
+(`ui/problems.py`, `PROBLEMS`), which `docs/usage/restapi/errors.md` lists and its own test holds.
 
 What a text says is true of the code that tells the code. A new code is an entry here, in the group it belongs to,
 written from the place that raises it. Nothing here imports anything of the library: the command line's start and
@@ -137,7 +137,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "To read a station whose list ended before the window, name it by id (`stations`). A station whose list "
         "begins after the window is not read even then.",
         "`values` and `statistics`. Not told for ids, a `rank` or a `name`.",
-        see=(("Limits", "usage/restapi.md#limits"),),
+        see=(("Which stations are read", "usage/restapi/limits.md#which-stations-are-read"),),
     ),
     WarningCode(
         "no-station-read",
@@ -150,7 +150,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "the window, or change the selection.",
         "`values` and `statistics`. Not told where `stations-outside-window`, `unknown-station`, "
         "`positions-unavailable` or `file-skipped` already says it, nor for `interpolate` and `summarize`.",
-        see=(("Limits", "usage/restapi.md#limits"),),
+        see=(("Which stations are read", "usage/restapi/limits.md#which-stations-are-read"),),
     ),
     WarningCode(
         "station-skipped",
@@ -272,12 +272,12 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "description, try again later. For a "
         "refused download, a file that would not parse and a file with no forecast of the station retrying will not "
         "help: report it to the provider.",
-        "`values` and `statistics`, for the providers that tell the walk of a file they let go (they are listed in "
-        "the response metadata); the lookup of the stations of `dwd/observation`, `dwd/derived` and "
+        "`values` and `statistics`, for the providers that tell the walk of a file they let go (they are listed under "
+        "partial answers); the lookup of the stations of `dwd/observation`, `dwd/derived` and "
         "`hungaromet/observation`, for any request; "
         "the station list of `dwd/road`; `history` of `dwd/observation`. Not for each "
         "station of `interpolate` and `summarize`: `source-data-left-out`.",
-        see=(("Response metadata", "usage/restapi.md#response-metadata"),),
+        see=(("Files that were let go", "usage/restapi/partial-answers.md#files-that-were-let-go"),),
     ),
     WarningCode(
         "source-fallback",
@@ -422,7 +422,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "about 1,000 characters, as the header `X-Wetterdienst-Timeout-Partial` (the whole list of stations comes "
         "with the same request as `json`), and a tool's CSV or NDJSON answer carries it in the sentence of the "
         "result (`Partial:`).",
-        see=(("An answer in part", "usage/restapi.md#an-answer-in-part"),),
+        see=(("An answer in part", "usage/restapi/limits.md#an-answer-in-part"),),
     ),
     # -- statistics and flagged readings
     WarningCode(
@@ -502,12 +502,12 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "may be back later, a refused one or a file that would not parse will not change. Dates of another series "
         "are not missing at the source, and dates of half a window have no value of the window there; a window "
         "that had not closed comes back once it has closed (the Met Office's, once the next release is out).",
-        "`interpolate` and `summarize`. A file let go is told only by the providers that report one (listed in the "
-        "response metadata), dates of another series or of half a window only by `metno/frost` and "
+        "`interpolate` and `summarize`. A file let go is told only by the providers that report one (listed under "
+        "partial answers), dates of another series or of half a window only by `metno/frost` and "
         "`metoffice/observation`, a window that had not closed only by `metno/frost`, `dmi/observation` and "
         "`metoffice/observation`: an "
         "estimate without the warning is no proof that every file was read.",
-        see=(("Response metadata", "usage/restapi.md#response-metadata"),),
+        see=(("Files that were let go", "usage/restapi/partial-answers.md#files-that-were-let-go"),),
     ),
     WarningCode(
         "no-station-within-distance",

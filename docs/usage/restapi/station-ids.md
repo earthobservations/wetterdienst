@@ -2,7 +2,7 @@
 
 Find the stations of every provider that carry a WMO number, a WIGOS identifier or an ICAO code.
 
-`GET /api/v1/station-ids`, and `/api/station-ids` is [the same route](../restapi.md#versioning).
+`GET /api/v1/station-ids`, and `/api/station-ids` is [the same route](versioning.md).
 
 Which networks publish these ids, and how the ids relate: [Find a station by id](../station_ids.md).
 
@@ -159,11 +159,11 @@ the counts and the codes of the warnings in the headers.
 ## Limits
 
 The first search reads the station lists of every network, about 9 seconds; the same search again takes about a second.
-[All limits](../restapi.md#limits).
+[All limits](limits.md).
 
 ## What can go wrong
 
-An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+An error is a JSON [problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |

@@ -54,6 +54,13 @@ def test_match_place_names(query: str, expected: list[str]) -> None:
     assert match_place_names(query, _frame()) == expected
 
 
+@pytest.mark.parametrize(("query", "name"), [("Zurich", "ZUERICH/KLOTEN"), ("Lubeck", "LUEBECK-BLANKENSEE")])
+def test_a_place_of_one_name_with_two_spellings_is_found(query: str, name: str) -> None:
+    """``Zürich`` is the only name of the place: the query without the umlaut finds the station that writes it out."""
+    position = {"Zurich": (47.48, 8.54), "Lubeck": (53.8, 10.7)}[query]
+    assert match_place_names(query, _frame([("01", name, *position)])) == ["01"]
+
+
 def test_a_station_without_a_position_or_a_name_is_not_matched() -> None:
     """Neither can be said to be of the place."""
     rows = [("01", "MUENCHEN", None, None), ("02", None, 48.16, 11.54)]
@@ -107,6 +114,5 @@ def test_the_file_of_the_places() -> None:
         assert -90 <= latitude <= 90
         assert -180 <= longitude <= 180
         assert population >= 1000
-        assert len(names) > 1
         assert len(set().union(*(set(fold_name(name)) for name in names))) > 1
     assert "munich" in index

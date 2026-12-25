@@ -26,7 +26,7 @@ for others, or a user who builds on it, is the one IPMA asks.
 
 ## Update date
 
-The `data_updated_at` of the [`metadata`](../../../usage/restapi.md#response-metadata) of an answer is when IPMA
+The `data_updated_at` of the [`metadata`](../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is when IPMA
 last wrote the all-stations feed the values were read from (its `Last-Modified`), not when a station reported.
 
 ```{toctree}

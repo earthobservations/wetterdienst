@@ -22,11 +22,12 @@ is that provider's. The files stay where they are (most of the pages of the firs
 `usage/`), so a group says what a page is for, not where its file is.
 
 A page is a tutorial, a how-to, a reference or an explanation, and says which by what it opens with; do not mix them
-within a page where a link will do. A fact is told once and linked from the other places: the REST page owns the
-problem types and the limits, the settings page the settings and options, the CLI page the options that hold for
+within a page where a link will do. A fact is told once and linked from the other places: the REST API's pages of
+topics own the problem types and the limits, the settings page the settings and options, the CLI page the options that hold for
 every command (the options of one command are `wetterdienst <command> --help`). A page that moves leaves a heading
-behind, so that the links to its sections still land somewhere: the app links to `restapi.html#mcp-endpoint`, and the
-README and PyPI to the pages by name.
+behind, so that the links to its sections still land somewhere: `usage/restapi.md` keeps the headings it had, each as a
+fourth-level heading (which the search and "On this page" leave out) with a link to where its text went
+(`tests/test_docs_topic_pages.py`), and the README and PyPI link to the pages by name.
 
 ## The page of a REST endpoint
 
@@ -129,7 +130,7 @@ something the code knows; prefer that to a sentence that has to be remembered.
 - Do not write a count that changes without a change of ours: the stations of a provider, the files of a source. Say
   "more than 5000" or leave it out. A count the code states (providers, parameters of a dataset) is tested or derived.
 - Use the canonical parameter names and the vocabulary of the REST API (underscores) and the command line (hyphens),
-  see [one vocabulary](../usage/restapi.md#one-vocabulary).
+  see [one vocabulary](../usage/restapi/requests.md#one-vocabulary).
 - State what the code does, not what was meant: check the sentence against the code before it goes in, and re-read the
   whole claim when you edit one that is there.
 

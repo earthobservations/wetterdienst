@@ -47,7 +47,8 @@ def other_names(names: list[str]) -> list[str]:
         if not forms <= seen:
             kept.append(name)
             seen |= forms
-    return kept
+    # one name with two spellings is enough: ``Zürich`` folds to ``zurich`` and ``zuerich``
+    return kept if len(seen) > 1 else []
 
 
 def read_places(folder: Path) -> list[tuple[float, float, int, list[str]]]:
@@ -75,7 +76,7 @@ def read_places(folder: Path) -> list[tuple[float, float, int, list[str]]]:
     rows = []
     for (latitude, longitude), population, _, names in places.values():
         kept = other_names(names)
-        if len(kept) > 1:
+        if kept:
             rows.append((round(latitude, 2), round(longitude, 2), population, kept))
     return sorted(rows)
 

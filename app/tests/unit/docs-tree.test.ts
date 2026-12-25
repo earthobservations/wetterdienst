@@ -121,7 +121,11 @@ describe('all of docs/', () => {
   it('builds every page with every link, anchor, term and reference resolved, in the order of the toctrees', async () => {
     try {
       const { pages, navigation, problems, stats } = await buildDocs({ root, env: { WD_DOCS_DIR: paths.source, WD_DOCS_GENERATED: paths.generated, WD_DOCS_OUTPUTS: paths.outputs } })
-      const unexpected = strict ? problems : problems.filter(problem => !problem.includes('has no generated page'))
+      // the headings of the warning codes, one per code, are written by the generator too: without it a link to one has nothing to reach
+      const codes = existsSync(join(paths.generated, 'warning-codes.md'))
+      const unexpected = strict
+        ? problems
+        : problems.filter(problem => !problem.includes('has no generated page') && (codes || !/warnings\.md#\S+ names a heading that is not there$/.test(problem)))
       expect(unexpected).toEqual([])
       expect(stats.pages).toBe(pages.length)
       expect(pages.length).toBeGreaterThanOrEqual(198)

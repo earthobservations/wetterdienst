@@ -20,7 +20,7 @@ changed the data. The pages read (the portal's listing, 2026-11-06) state no ter
 
 ## Update date
 
-The `data_updated_at` of the [`metadata`](../../../usage/restapi.md#response-metadata) of an answer is when CHMI
+The `data_updated_at` of the [`metadata`](../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is when CHMI
 last wrote the file or files the values were read from (their `Last-Modified`), the newest of those that gave a
 reading.
 

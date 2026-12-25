@@ -2,7 +2,7 @@
 
 Get the measured or forecast values of one or more weather stations.
 
-`GET /api/v1/values`, and `/api/values` is [the same route](../restapi.md#versioning).
+`GET /api/v1/values`, and `/api/values` is [the same route](versioning.md).
 
 <!-- example -->
 
@@ -141,7 +141,7 @@ Separate the entries of a list with commas. A server may set its own default for
 
   The model run of a `dwd/mosmix`, `dwd/dmo` or `dwd/swsmos` forecast. Left out, the latest one. Other networks
   ignore it. DWD keeps only recent runs, which
-  [`/api/v1/issues`](../restapi.md#issues-available-model-run-datetimes) lists. Example: `issue=2026-12-01T06:00`
+  [`/api/v1/issues`](issues.md) lists. Example: `issue=2026-12-01T06:00`
 
 - **`lead_time`** · one of `short`, `long` · optional
 
@@ -282,7 +282,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 - **`format`** · one of `json`, `geojson`, `csv`, `ndjson`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` · default `json`
 
   Data, or a chart (`html` and the image formats). Charts are [off unless the server's owner switched them
-  on](../restapi.md#charts). `ndjson` and `csv` are [streamed](../restapi.md#streaming).
+  on](charts.md). `ndjson` and `csv` are [streamed](streaming.md).
   Example: `format=csv`
 
 - **`shape`** · one of `long`, `wide` · default `long`
@@ -476,7 +476,7 @@ JSON has these parts:
 | Part | When | What it holds |
 | --- | --- | --- |
 | `values` | always | one entry per value: station, resolution, dataset, parameter, time, value and quality flags |
-| `metadata` | always | [source, licence, credit line, your request, counts and warnings](../restapi.md#response-metadata) |
+| `metadata` | always | [source, licence, credit line, your request, counts and warnings](answers.md) |
 | `stations` | `with_stations=true` | the stations that have rows, one entry per dataset |
 | `settings` | `with_metadata=true` | the settings the answer was got with |
 
@@ -486,7 +486,7 @@ JSON has these parts:
 - With `shape=wide` an entry is one time of one station and resolution, with one key per parameter and its
   `_quality_flags`. If you ask for several datasets of different names, each key starts with the dataset name
   (`climate_summary_wind_gust_max`).
-- `format=geojson` is a [FeatureCollection](../restapi.md#what-every-endpoint-shares), with the values under each
+- `format=geojson` is a [FeatureCollection](answers.md#geojson), with the values under each
   feature.
 - A time window without readings is a 200 with an empty `values`, not an error.
 
@@ -519,10 +519,10 @@ tools are read the same way: `end="2020-08-05"` is the whole 5th.
 
 A request that is too large is refused with a 400, mostly before anything is downloaded. The hosted server reads up to 100 stations, and
 answers up to 500,000 rows as one body and 10,000,000 as a stream. `GET /api/version` tells what a server allows.
-[All limits](../restapi.md#limits), and [how to get more data](../large-requests.md).
+[All limits](limits.md), and [how to get more data](../large-requests.md).
 
 A request has 60 seconds on the hosted server. One that runs out of time after some stations can be a 200 with
-[part of the answer](../restapi.md#an-answer-in-part) and the warning `timeout-partial`. A stream (`csv`, `ndjson`)
+[part of the answer](limits.md#an-answer-in-part) and the warning `timeout-partial`. A stream (`csv`, `ndjson`)
 may take longer: the 60 seconds hold between two pieces of it. If it runs out, `ndjson` ends with an `error` line and
 `csv` is cut off.
 
@@ -531,7 +531,7 @@ With `sort` or `first` the whole answer is read before anything is sent, so a st
 
 ## What can go wrong
 
-An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+An error is a JSON [problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |

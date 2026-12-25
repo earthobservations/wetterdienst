@@ -25,15 +25,19 @@ Types of changes:
 
 ### Added
 
-- The search by station name (`filter_by_name`, `name` of REST, MCP and the command line) also finds a
-  station by the other names of its place: "Munich" finds `München`, "Warsaw" `Warschau`. Those
+- The search by station name (`filter_by_name`, `name` of REST, MCP and the command line) also finds
+  a station by the other names of its place: "Munich" finds `München`, "Warsaw" `Warschau`. Those
   stations come after the names that hold the query as whole words and before names that are only
   similar, so the first match of a search can be a different station than before: "Cologne" gives
-  Köln, not Boulogne. To ask for one station, use its `station_id`. The names are from GeoNames (CC BY 4.0, see `NOTICE.md`), so the
-  package's licence expression is now `MIT AND CC-BY-4.0` (GH-5106)
+  Köln, not Boulogne. To ask for one station, use its `station_id`. The names are from GeoNames (CC
+  BY 4.0, see `NOTICE.md`), so the package's licence expression is now `MIT AND CC-BY-4.0` (GH-5106)
 
 ### Fixed
 
+- `[Docs]` the REST API pages: only images have a side limit (not the `html` chart); an unknown
+  dataset in `parameters` is a 400, not a 404; a warning does not always list ten stations; the
+  tags, the replacements for `sql` and the formats in the chart refusal were incomplete; a chart
+  has no time limit of its own (GH-5030)
 - `hungaromet/observation`: a window is judged by `stuck` as the whole archives it reaches are. A run
   whose readings have gaps could be missed, and the step a series is reported at was read from the
   rows beside the window instead of the calendar year. A short window now parses more rows beside it
