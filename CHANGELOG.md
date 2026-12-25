@@ -24,6 +24,11 @@ Types of changes:
   `pip`, install the new `metrics` extra, which no other extra brings. A Grafana dashboard is in
   `docker/grafana/` (GH-5103)
 
+### Fixed
+
+- `[Docs]` the alerts endpoint page said an answer is "hundreds of KB"; every warning of Germany
+  can be 1.8 MB (GH-5104)
+
 ## [0.209.0] - 2026-12-25
 
 ### Changed

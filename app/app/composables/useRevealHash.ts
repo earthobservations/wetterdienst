@@ -20,6 +20,9 @@ export function revealAnchor(hash: string, fallback?: (id: string) => string | u
   const target = (id ? document.getElementById(id) : null) ?? (other ? document.getElementById(other) : null)
   if (!target)
     return false
+  // what is in a folded part (`<details>`) is not on the screen until it is opened, and `scrollIntoView` opens none
+  for (let fold = target.parentElement?.closest('details'); fold; fold = fold.parentElement?.closest('details'))
+    fold.open = true
   target.scrollIntoView({ block: 'start' })
   if (target.matches('a[href], button, input, select, textarea, summary, [tabindex]'))
     target.focus({ preventScroll: true })

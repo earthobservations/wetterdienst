@@ -36,6 +36,24 @@ test.describe('the old addresses of the documentation', () => {
     await expect(page.locator('#migrating-from-01390')).toBeInViewport()
   })
 
+  test('open the fold of the old REST sections for the address of one of them, from a load and from a link of the page', async ({ page }) => {
+    const fold = page.locator('details', { has: page.locator('#providers') })
+    // the sections are folded away: none is seen, and "On this page" names none
+    await page.goto('/docs/usage/restapi')
+    await expect(page.locator('#providers')).toBeHidden()
+    await expect(page.locator('.docs-toc a[href$="#providers"]')).toHaveCount(0)
+    await expect(page.locator('.docs-toc a[href$="#endpoints"]').first()).toBeAttached()
+
+    await page.goto('/docs/usage/restapi#providers')
+    await expect(fold).toHaveAttribute('open', '')
+    await expect(page.locator('#providers')).toBeInViewport()
+
+    // the same within the app, which scrolls there itself and no browser opens anything
+    await page.goto('/docs/usage/restapi')
+    await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/docs/usage/restapi#coverage'))
+    await expect(page.locator('#coverage')).toBeInViewport()
+  })
+
   test('lead the page that was divided, usage/app, and each anchor it had, to the page that has the heading now (GH-4672)', async ({ page, request }) => {
     // the server sends the page, `.html` or not, to the overview of the Web app
     for (const path of ['/docs/usage/app', '/docs/usage/app.html']) {

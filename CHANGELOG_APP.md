@@ -16,6 +16,13 @@ Types of changes:
 
 ## [Unreleased]
 
+### Fixed
+
+- `[Docs]` a command in a shell sample that is too long for a narrow screen breaks between its
+  words, not inside or after the `--` of an option (GH-5104)
+- `[Docs]` a link to a section that a documentation page folds away opens the fold and scrolls to
+  it (GH-5104)
+
 ## [0.70.0] - 2026-12-25
 
 ### Added

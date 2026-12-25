@@ -5,15 +5,64 @@
 // `aria-label` there is dropped), and reads its locale through a composable that the first component to ask shares with all, so a locale given to this
 // block alone is not heard in the browser: the block draws its copy button itself, placed as Nuxt UI places its own (`prose/pre` of its theme).
 // The documentation has no catalogue of its own, so the words are here.
+// In a shell sample each word of a line is held together, so that it breaks between the words (`app/utils/docs-shell-words.ts`, GH-5104).
+import type { VNode } from 'vue'
+import type { ShellPiece } from '~/utils/docs-shell-words'
 import { useClipboard } from '@vueuse/core'
 
 defineOptions({ inheritAttrs: false })
+const slots = defineSlots<{ default?: () => VNode[] }>()
 const appConfig = useAppConfig()
 const { copy, copied } = useClipboard()
 const copyLabel = 'Copy code to clipboard'
 const root = useTemplateRef<HTMLElement>('root')
 function copyCode() {
   void copy(root.value?.querySelector('pre')?.textContent ?? '')
+}
+
+const attrs = useAttrs()
+
+/** The children of a node of the rendered Markdown: an array, or the slot a renderer passes them in */
+function childrenOf(node: VNode): VNode[] {
+  const children = node.children
+  if (Array.isArray(children))
+    return children as VNode[]
+  return (children as { default?: () => VNode[] } | null)?.default?.() ?? []
+}
+
+function textOf(node: VNode): string {
+  return typeof node.children === 'string' ? node.children : childrenOf(node).map(textOf).join('')
+}
+
+/** A part of a word, which wraps only where it is wider than its line by itself (large text) */
+function shellPart(pieces: ShellPiece[], colour: (piece: ShellPiece) => VNode): VNode {
+  const length = pieces.reduce((sum, piece) => sum + piece.text.length, 0)
+  return h('span', { class: ['docs-nowrap', `docs-part-${length}`] }, pieces.map(colour))
+}
+
+/** A line of the highlighter with its words held together: each piece keeps the colour of the element it comes from */
+function shellLine(line: VNode): VNode {
+  const spans = childrenOf(line)
+  const colour = ({ text, from }: ShellPiece) => h('span', spans[from]!.props ?? {}, text)
+  const tokens = shellTokens(spans.map((span, from) => ({ text: textOf(span), from })))
+  return h('span', line.props ?? {}, tokens.flatMap(token => 'space' in token
+    ? token.space.map(colour)
+    : [h('span', { class: ['docs-word', token.length > LONGEST_SHELL_WORD ? 'docs-word-wraps' : `docs-word-${token.length}`] }, token.word.flatMap((part, index) => [
+        ...(index ? [h('span', { class: 'docs-break' })] : []),
+        // the line's indentation stands before the part it is in front of, so that a word that wraps may break after it
+        ...(part[0]!.text.trim() ? [] : [colour(part[0]!)]),
+        shellPart(part.slice(part[0]!.text.trim() ? 0 : 1), colour),
+      ]))]))
+}
+
+/** The block's content, a shell sample's lines word by word: the `code` element and what stands between its lines stay as they are */
+function content(): VNode[] {
+  const nodes = slots.default?.() ?? []
+  if (attrs.language !== 'bash')
+    return nodes
+  return nodes.map(node => node.type === 'code'
+    ? h('code', node.props ?? {}, childrenOf(node).map(line => String(line.props?.class ?? '').split(' ').includes('line') ? shellLine(line) : line))
+    : node)
 }
 </script>
 
@@ -30,7 +79,7 @@ function copyCode() {
       @click="copyCode"
     />
     <ProsePre v-bind="$attrs" :copy="false">
-      <slot />
+      <component :is="content" />
     </ProsePre>
   </div>
 </template>

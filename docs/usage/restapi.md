@@ -55,7 +55,8 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
 
 To see the failures explained by what you see, read [Troubleshooting](troubleshooting.md).
 
-## Where the old sections went
+<details>
+<summary>Where the old sections went</summary>
 
 #### Web App
 
@@ -268,6 +269,8 @@ The [web app](../web-app/index.md).
 #### MCP endpoint
 
 [MCP server](mcp.md).
+
+</details>
 
 ```{toctree}
 :hidden:

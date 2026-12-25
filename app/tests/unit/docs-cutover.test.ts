@@ -192,6 +192,8 @@ describe('the index of the sections', () => {
     ['interpolate', '/docs/usage/restapi/interpolate'],
     ['interpolation', '/docs/usage/interpolation'],
     ['statistics', '/docs/usage/restapi/statistics'],
+    ['values', '/docs/usage/restapi/values'],
+    ['stations', '/docs/usage/restapi/stations'],
     ['providers', '/docs/usage/restapi/providers'],
     ['coverage', '/docs/usage/restapi/coverage'],
     ['glossary', '/docs/usage/restapi/glossary'],

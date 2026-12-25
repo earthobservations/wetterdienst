@@ -1,0 +1,122 @@
+# Count and average on the command line
+
+Count, average or add up the values of each station per year, month, day or hour. More on the rules is on the
+[REST page on statistics](../restapi/statistics.md).
+
+## Days below zero, by year
+
+Days with a minimum below 0 °C at Potsdam (`03987`), 2018 to 2020:
+
+```bash
+wetterdienst statistics --provider=dwd --network=observation \
+  --parameters=daily/climate_summary/temperature_air_min_2m \
+  --stations=03987 --timestamp=2018/2020 --filter='value<0' \
+  --aggregate=count --by=year --format=csv
+```
+
+```text
+station_id,resolution,dataset,parameter,year,count,searched,expected,complete
+03987,daily,climate_summary,temperature_air_min_2m,2018,72,365,365,true
+03987,daily,climate_summary,temperature_air_min_2m,2019,46,365,365,true
+03987,daily,climate_summary,temperature_air_min_2m,2020,47,366,366,true
+```
+
+`searched` and `expected` say how many values a group has and should have. If values are missing, or the year is not
+over, `mean` and `sum` stay empty unless `--max-missing` allows it.
+
+<details>
+<summary>More examples</summary>
+
+```bash
+# the frost days of each year, 1961 to 1990; JSON adds their mean over the years as over_groups
+wetterdienst statistics --provider=dwd --network=observation \
+  --parameters=daily/climate_summary/temperature_air_min_2m \
+  --stations=03987 --timestamp=1961/1990 --filter='value<0' \
+  --aggregate=count --by=year
+
+# the five warmest years of the record
+wetterdienst statistics --provider=dwd --network=observation \
+  --parameters=daily/climate_summary/temperature_air_mean_2m \
+  --stations=03987 --aggregate=mean --by=year --sort=-mean --first=5
+
+# the three coldest winters; a winter is named by the year it ends in
+wetterdienst statistics --provider=dwd --network=observation \
+  --parameters=daily/climate_summary/temperature_air_mean_2m \
+  --stations=03987 --filter='month=12|1|2' --year-start=12 \
+  --aggregate=mean --by=year --sort=mean --first=3
+
+# the wettest months, as CSV
+wetterdienst statistics --provider=dwd --network=observation \
+  --parameters=daily/climate_summary/precipitation_amount --stations=03987 \
+  --aggregate=sum --by=year,month --sort=-sum --first=10 --format=csv
+```
+
+</details>
+
+## Options
+
+Choose the stations with [one of](select.md#which-stations) `--all`, `--stations`, `--region`, `--name`, or a point
+with `--rank` or `--distance`. Choose the time with
+[`--timestamp`](select.md#time-window). There is no `--name-threshold` here.
+
+<!-- options: statistics -->
+<!-- parameters -->
+
+- **`--aggregate`** · text · required
+
+  One to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, comma-separated. `count` counts the values
+  that meet `--filter`.
+
+- **`--by`** · text · optional
+
+  The groups: `year`, `month`, `day`, `hour` (UTC), comma-separated. Without it there is one result per station and
+  parameter.
+
+- **`--filter`** · text · optional
+
+  Conditions on the values, such as `value<0` or `month=12|1|2,value>=25`. Every aggregate takes the values that
+  meet them.
+
+- **`--year-start`** · whole number, 1 to 12 · optional
+
+  The month a year begins (default 1). Needs `year` in `--by`. With 12, December 2019 to November 2020 is 2020.
+
+- **`--max-missing`** · whole number, 0 to 10000 · optional
+
+  How many values a group may lack and still have a mean and a sum (default 0). Keep 0 when you rank groups.
+
+- **`--having`** · text · optional
+
+  Keep only groups whose result meets a condition, such as `count>=100`, or `complete` for groups without gaps.
+
+- **`--sort`** · text · optional
+
+  The order of the groups, `-` for descending, such as `-mean`. A null comes last.
+
+- **`--first`** · whole number, 1 or more · optional
+
+  The first N groups of the `--sort` order, at most 10000. It needs `--sort`.
+
+- **`--per`** · one of `station`, `none` · default `station`
+
+  `station`: the first N groups of each station and parameter. `none`: the first N of each parameter over all
+  stations, with a rank; `none` needs `--first`.
+
+- **`--max-rows`** · whole number, 1 or more · optional
+
+  At most this many groups in the whole answer (up to 10000), after `--first`.
+
+<!-- /parameters -->
+<!-- /options -->
+
+`min`, `max`, `earliest` and `latest` come with their date (`min_at`, `latest_at`). Wind directions and weather codes
+have no `mean`, `min` or `max`. `sum` works for amounts such as rain, and for daily or hourly temperatures. See
+[which aggregate for which parameter](../restapi/statistics.md#which-aggregate-for-which-parameter).
+
+## What can go wrong
+
+| What you see | Why | Exit |
+| --- | --- | --- |
+| `--aggregate` missing or unknown | it is required | `2` |
+| `mean` is null | the group has a gap: see `searched` and `expected`, and `--max-missing` | `0` |
+| an empty answer | no values in the window | `0` |
