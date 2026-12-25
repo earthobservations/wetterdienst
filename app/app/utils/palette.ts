@@ -43,9 +43,19 @@ export interface PaletteGroup {
   names?: string[]
 }
 
-/** Lower case, without accents: `München` is found by `munchen`, `Čeština` by `cestina` */
+// the letters that Unicode does not take apart into a letter and a mark, to what they are written with without the accent (as `util/names.py`)
+const PLAIN_LETTERS: Record<string, string> = { ø: 'o', đ: 'd', ð: 'd', ł: 'l', ħ: 'h', ı: 'i', ŧ: 't', ĸ: 'k', æ: 'ae', œ: 'oe', þ: 'th', ß: 'ss' }
+
+/** Lower case, without accents: `München` is found by `munchen`, `Čeština` by `cestina`, `Łódź` by `lodz` */
 export function fold(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[øđðłħıŧĸæœþß]/g, letter => PLAIN_LETTERS[letter]!)
+}
+
+const SPELLED_LETTERS: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', å: 'aa', ø: 'oe' }
+
+/** As {@link fold}, with the umlauts and the Nordic letters written out: `München` is found by `muenchen`, `Tromsø` by `tromsoe` */
+export function foldSpelled(text: string): string {
+  return fold(text.replace(/[äöüåø]/gi, letter => SPELLED_LETTERS[letter.toLowerCase()]!))
 }
 
 /**

@@ -27,6 +27,9 @@ Types of changes:
   to them (GH-5030)
 ### Fixed
 
+- `[Explorer]` The station list of the forecast, compare, stripes and explorer pages and the map's
+  search find a station name with or without umlauts and accents: `muenchen` finds `München`,
+  `lodz` finds `Łódź` (GH-5105)
 - `[Home]` The rain charts of the answers give drizzle short bars (the axis reaches at least 1 mm
   for an hour, 5 mm for a day); totals under 0.1, and the values of a chart whose highest is
   under 0.1, have two decimals instead of "0.0" (GH-4870)

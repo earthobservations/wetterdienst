@@ -326,10 +326,18 @@ describe('the station search that also finds places', () => {
 
   it('has a heading for the places only where no station is kept by the text, and none for an empty group', async () => {
     const wrapper = await mountPicker()
-    vm(wrapper).searchTerm = 'bad tölz'
+    vm(wrapper).searchTerm = 'bad tx'
     await vi.waitFor(() => expect(vm(wrapper).headed).toBe(true))
     expect(groups(vm(wrapper).items)).toEqual([['[Places]', 'Bad Tölz', 'Landkreis Bad Tölz-Wolfratshausen']])
     expect(vm(wrapper).resultCount).toBe(2)
+  })
+
+  it('finds a station written without umlauts by a text with them, and the other way round', async () => {
+    const wrapper = await mountPicker({ stations: [...STATIONS, station('12375', 'Łódź', 51.73, 19.4, 187), station('10868', 'München Stadt', 48.16, 11.54, 515)] })
+    for (const [text, label] of [['lodz', 'Łódź (ID: 12375)'], ['muenchen st', 'München Stadt (ID: 10868)'], ['hamburg-fühls', 'HAMBURG-FUHLSBUETTEL (ID: 10147)']] as const) {
+      vm(wrapper).searchTerm = text
+      await vi.waitFor(() => expect(labels(vm(wrapper).items)).toContain(label))
+    }
   })
 
   it('hands the place chosen to the caller and picks no station by it', async () => {

@@ -1,4 +1,15 @@
 <script setup lang="ts" generic="S extends StationPickerStation">
+import type { PlaceMatch } from '#shared/utils/places'
+import type { HighlightMenu } from '~/composables/useReaderHighlight'
+import type { Point } from '~/utils/map-tool'
+import type { SavedPlace } from '~/utils/saved-places'
+import type { StationPickerStation } from '~/utils/station'
+import type { StationPickerMode, StationPickerTool } from '~/utils/station-picker-mode'
+import { isPlaceQuery } from '#shared/utils/places'
+import SavedPlaces from '~/components/SavedPlaces.vue'
+import SegmentedControl from '~/components/SegmentedControl.vue'
+import UseMyLocation from '~/components/UseMyLocation.vue'
+import { distanceKm, formatDistance } from '~/utils/map-tool'
 // The one way to pick stations, for the explorer, the history, the forecast and the stripes (GH-3877): a toggle
 // "List | Map" over the one place where the choice is made, and the stations picked under it, so that a switch never
 // hides what was chosen: for several stations as chips (each takes its station out), in both modes; for one station
@@ -34,17 +45,7 @@
 // how far it is; where none is within `PLACE_REACH_KM` it says so and picks none, never a far one (a list the picker holds: only a
 // station that still reports). A page that finds the
 // stations near a place itself (`places`, the forecast) is handed the entry as a place instead (`update:place`).
-import type { PlaceMatch } from '#shared/utils/places'
-import type { HighlightMenu } from '~/composables/useReaderHighlight'
-import type { Point } from '~/utils/map-tool'
-import type { SavedPlace } from '~/utils/saved-places'
-import type { StationPickerStation } from '~/utils/station'
-import type { StationPickerMode, StationPickerTool } from '~/utils/station-picker-mode'
-import { isPlaceQuery } from '#shared/utils/places'
-import SavedPlaces from '~/components/SavedPlaces.vue'
-import SegmentedControl from '~/components/SegmentedControl.vue'
-import UseMyLocation from '~/components/UseMyLocation.vue'
-import { distanceKm, formatDistance } from '~/utils/map-tool'
+import { fold, foldSpelled } from '~/utils/palette'
 import { nearestReporting, PLACE_REACH_KM, withinReach } from '~/utils/place-stations'
 import { retryRow } from '~/utils/retry-row'
 import { isStationOf } from '~/utils/saved-places'
@@ -251,12 +252,19 @@ const downRows = computed(() => !placesDown.value
       { label: t('place.placesUnavailable'), value: '', icon: 'i-ph-warning', disabled: true },
       retryRow(t('common.retry'), placesPending.value, retryPlaces, () => startOver()),
     ])
-/** A text as the menu compares it: without accents and case */
-const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-/** The stations the typed text keeps: with places the menu's own filter is off (it would drop a place whose name is not in the text), so it is made here */
+// each label folded once, without accents and with the umlauts written out, so that `lodz` finds `Łódź` and `muenchen` finds `München`
+const foldedItems = computed(() => stationItems.value.map(item => ({ item, plain: fold(item.label), spelled: foldSpelled(item.label) })))
+/**
+ * The stations the typed text keeps. The menu's own filter is off: it knows no `muenchen` for `München`, and with places it would drop a place whose
+ * name is not in the text.
+ */
 const shownStations = computed(() => {
-  const term = folded(searchTerm.value.trim())
-  return !props.places || !term ? stationItems.value : stationItems.value.filter(item => folded(item.label).includes(term))
+  const text = searchTerm.value.trim()
+  if (!text)
+    return stationItems.value
+  const plain = fold(text)
+  const spelled = foldSpelled(text)
+  return foldedItems.value.filter(entry => entry.plain.includes(plain) || entry.spelled.includes(spelled)).map(entry => entry.item)
 })
 /**
  * Whether the list has headings ("Places", "Forecast stations"): the menu then draws it as named groups (role group, labelled by its heading) and is not virtualised, which is
@@ -644,7 +652,7 @@ async function clearAll() {
         v-model:open="open"
         v-model:search-term="searchTerm"
         :items="items"
-        :ignore-filter="places"
+        :ignore-filter="true"
         :reset-search-term-on-select="false"
         :multiple="multiple"
         :loading="loading"
