@@ -127,7 +127,9 @@ def test_the_info_is_the_projects_own() -> None:
     assert info["title"] == "Wetterdienst"
     assert info["summary"] == _PYPROJECT["project"]["description"]
     assert info["description"].strip()
-    assert info["license"]["identifier"] == _PYPROJECT["project"]["license-expression"] == "MIT"
+    # the licence of the code; the package's expression adds the one of the data it ships
+    assert info["license"]["identifier"] == "MIT"
+    assert _PYPROJECT["project"]["license"] == "MIT AND CC-BY-4.0"
     assert info["contact"]["url"] == urls["Issues"]
     assert urls["Restapi"].rstrip("/") in [server["url"] for server in document["servers"]]
     assert all(server["description"] for server in document["servers"])
