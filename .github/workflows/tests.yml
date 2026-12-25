@@ -103,11 +103,12 @@ jobs:
   remote:
     if: ${{ github.event_name != 'push' }}
     runs-on: ${{ matrix.os }}
-    # On about 18 recent runs of main an Ubuntu or Windows leg took 45 to 49 minutes when it ran normally and 71
-    # to 113 when it failed; a macOS leg 43 to 179, commonly 102 to 114 (HDF5 and the extras are built from source
-    # on Python 3.15 there). A leg that goes past the limit was red anyway, so only its tail is lost; a flat 45
-    # would cancel nearly every leg
-    timeout-minutes: ${{ startsWith(matrix.os, 'macos-') && 120 || 60 }}
+    # A normal Ubuntu leg takes about 25 to 40 minutes and a Windows leg up to about 50. On a day when DWD serves slowly
+    # its downloads crawl in every worker at once: on 2026-12-24 and 25 at least eight pull request legs were cancelled
+    # at 60 minutes with 39 to 96 % of the tests done (GH-5112). At the speed seen most of them would have ended within
+    # 90, the slowest would not. A hang in a remote test has no limit of its own and is stopped by this one.
+    # A macOS leg is slower (HDF5 and the extras are built from source on Python 3.15 there) and has 120
+    timeout-minutes: ${{ startsWith(matrix.os, 'macos-') && 120 || 90 }}
 
     strategy:
       # h5py, numcodecs and pyyaml have no 3.15 wheel and are built from source (duckdb 2 has one, an abi3 wheel).
