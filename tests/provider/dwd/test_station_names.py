@@ -73,6 +73,15 @@ ABROAD = (30.0, 110.0)
         ("XI AN", ABROAD, "Xi An"),
         ("VILLE OST 2", GERMANY, "Ville Ost 2"),
         ("NAR?JAN-MAR", ABROAD, "Nar?jan-Mar"),
+        # a particle at the end is the start of a cut name
+        ("WANGEN/ALLGAEU-UNTER", GERMANY, "Wangen/Allgäu-Unter"),
+        ("BROWNSVILLE/TX.", USA, "Brownsville/TX."),
+        ("LOUISVILLE/STAND.KY.", USA, "Louisville/Stand.KY."),
+        ("MOSES LAKE/GRANT CO", USA, "Moses Lake/Grant Co"),
+        ("BALEARES-NE", ABROAD, "Baleares-NE"),
+        ("PRESTWICK/RNAS", ABROAD, "Prestwick/RNAS"),
+        ("HOHENPEISS.BG", GERMANY, "Hohenpeiß.Bg"),
+        ("SEESBACH, KR. BAD KR", GERMANY, "Seesbach, Kr. Bad Kr"),
     ],
 )
 def test_write_case(dwd_name: str, position: tuple[float, float], name: str) -> None:

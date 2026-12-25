@@ -141,10 +141,13 @@ station_id,dwd_name,name,rule
 15338,ORAVITA,Oravița,geonames
 15480,CONSTANTA,Constanța,geonames
 16147,FORLI,Forlì,geonames
+17024,INEBOLU,İnebolu,geonames
 17031,CARSAMBA/SAMSUN,Çarşamba/Samsun,geonames
 17054,CORLU,Çorlu,geonames
 17056,TEKIRDAG,Tekirdağ,geonames
+17060,ISTANBUL,İstanbul,geonames
 17117,BURSA/YENISEHIR,Bursa/Yenişehir,geonames
+17219,IZMIR/ADNAN MENDERE,İzmir/Adnan Mendere,geonames
 17280,DIYARBAKIR,Diyarbakır,geonames
 26231,PARNU-SAUGA,Pärnu-Sauga,geonames
 26249,VORU,Võru,geonames

@@ -370,7 +370,9 @@ def accented(
         names = [(name, preferred) for name, code, preferred in place.local if code in language]
         for name, preferred in [(place.name, False), *names]:
             for variant in variants(name.translate(_COMMA_BELOW) if place.country in ("MD", "RO") else name):
-                if not {char for char in variant.lower() if not char.isascii()} <= alphabet:
+                # a letter of the alphabet as it is, else its small form: `İ` lowers to two code points
+                letters = {char if char in alphabet else char.lower() for char in variant}
+                if not {char for char in letters if not char.isascii()} <= alphabet:
                     continue
                 written = align(run, variant, spelled_out=place.country in SPELLED_OUT)
                 if written is None:

@@ -39,115 +39,19 @@ _SWITZERLAND = (45.8, 47.6, 5.9, 9.7)
 _FRANCE = (41.3, 51.1, -5.2, 9.6)
 # where a two-letter word at the end of a name is a state or province (``PHOENIX AZ.``, ``YAKIMA WA.``)
 _NORTH_AMERICA = (24.0, 84.0, -170.0, -50.0)
-_STATES = frozenset(
-    [
-        "AB",
-        "AK",
-        "AL",
-        "AR",
-        "AZ",
-        "BC",
-        "CA",
-        "CO",
-        "CT",
-        "DE",
-        "FL",
-        "GA",
-        "HI",
-        "IA",
-        "ID",
-        "IL",
-        "IN",
-        "KS",
-        "KY",
-        "LA",
-        "MA",
-        "MB",
-        "MD",
-        "ME",
-        "MI",
-        "MN",
-        "MO",
-        "MS",
-        "MT",
-        "NB",
-        "NC",
-        "ND",
-        "NE",
-        "NF",
-        "NH",
-        "NJ",
-        "NL",
-        "NM",
-        "NS",
-        "NT",
-        "NU",
-        "NV",
-        "NY",
-        "OH",
-        "OK",
-        "ON",
-        "OR",
-        "PA",
-        "PE",
-        "QC",
-        "RI",
-        "SC",
-        "SD",
-        "SK",
-        "TN",
-        "TX",
-        "UT",
-        "VA",
-        "VT",
-        "WA",
-        "WI",
-        "WV",
-        "WY",
-        "YT",
-    ]
+_STATE_CODES = (
+    "AB AK AL AR AZ BC CA CO CT DE FL GA HI IA ID IL IN KS KY LA MA MB MD ME MI MN MO MS MT NB NC ND NE NF NH NJ NL NM "
+    "NS NT NU NV NY OH OK ON OR PA PE QC RI SC SD SK TN TX UT VA VT WA WI WV WY YT"
 )
+_STATES = frozenset(_STATE_CODES.split())
 # abbreviations that stay in capitals, also where they hold a vowel or a dot follows
-_CODES = frozenset(
-    [
-        "AAB",
-        "AAF",
-        "AB",
-        "AFB",
-        "AFS",
-        "AWS",
-        "CGAS",
-        "DLR",
-        "DWD",
-        "HKW",
-        "IAP",
-        "KKW",
-        "LFW",
-        "LUB",
-        "LUBW",
-        "LVG",
-        "MCAS",
-        "MCB",
-        "MLH",
-        "NAF",
-        "NAS",
-        "NDB",
-        "PFB",
-        "RAF",
-        "RLP",
-        "SE",
-        "SWN",
-        "TW",
-        "UFS",
-        "USAF",
-        "USCG",
-        "WHV",
-        "WWV",
-        "ZDF",
-    ]
+_CODE_WORDS = (
+    "AAB AAF AB AFB AFS AMS AWS CGAS DLR DWD HKW IAP KKW LFW LUB LUBW LVG MCAS MCB MLH NAF NAS NDB NE NW OLRA PFB PMY "
+    "RAF RLP RNAS SE SW SWN TW UFS USAF USCG WHV WSFO WWV ZDF"
 )
+_CODES = frozenset(_CODE_WORDS.split())
 # abbreviations without a vowel that are written like words
-_SHORTENED_WORDS = frozenset(["DR", "FLD", "FT", "GMND", "JR", "MT", "ST", "WLKP"])
+_SHORTENED_WORDS = frozenset(["BG", "DR", "FLD", "FT", "GMND", "JR", "KR", "MT", "ST", "WLKP"])
 _SPECIAL = {"SWIS": "SWIS", "INT'L": "Int'l"}
 _ROMAN = frozenset(["II", "III", "IV", "VI", "VII", "VIII", "IX", "XII"])  # not XI, which is Chinese (``XI AN``)
 _GERMAN_PARTICLES = frozenset(
@@ -289,15 +193,18 @@ class _Name:
             self.north_american
             and not first
             and upper in _STATES
-            and previous in (" ", ",")
+            and previous in (" ", ",", "/", ".")
             and (following in ("", "/") or (following == "." and not self.token(index + 2)))
+            # ``GRANT CO`` is a county, ``GRAND JUNCTION,CO.`` is in Colorado
+            and not (upper == "CO" and previous == " " and following != ".")
         )
 
     def _is_particle(self, index: int, particle: str) -> bool:
         """Say whether a word after the first is one that is written small (``ob der``, ``de la``)."""
         previous, following = self.token(index - 1), self.token(index + 1)
         if self.german and particle in _GERMAN_PARTICLES and previous in (" ", ".", "-") and following != "'":
-            return True
+            # a particle stands before a word: ``UNTER`` at the end is the start of a cut place name
+            return any(token[0].isalnum() for token in self.tokens[index + 1 :])
         if previous not in (" ", "-") or following not in (" ", "-", "."):
             return False
         before = self._previous_word()
