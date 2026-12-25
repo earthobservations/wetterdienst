@@ -86,7 +86,7 @@ from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.extras import import_optional
 from wetterdienst.util.geo import require_finite, require_location_in_range
 from wetterdienst.util.logging import get_one_line_logger
-from wetterdienst.util.names import match_names
+from wetterdienst.util.names import match_names, names_holding
 from wetterdienst.util.network import dropping_unreadable_downloads
 from wetterdienst.util.place_names import match_place_names
 from wetterdienst.util.python import to_list
@@ -1522,14 +1522,14 @@ class TimeseriesRequest:
                 `DEFAULT_NAME_RANK_LISTING` (5) instead: pass `rank=5` for the same. A station is one
                 match however many datasets (rows) it has, and two stations that share a name are two.
                 The rows come back best match first: a name that holds the whole query as a run of whole
-                words first (matching at any threshold below 1), then the others; within each, equal scores the closer
-                whole name first, a tie on both ordered by `station_id`.
+                words first (matching at any threshold below 1), then the stations found by another name of their place
+                (see `threshold`), then the similar names; among the own names equal scores the closer whole name
+                first, a tie on both ordered by `station_id`.
             threshold: Threshold for the fuzzy search, by keyword. The name and the station names are compared
                 without regard to case and diacritics, an umlaut written out counting as the umlaut:
-                "koeln", "Koln" and "Köln" all find "Köln" (`wetterdienst.util.names`). After the stations whose
-                own name matches come, at any threshold below 1, those of a place that is also called that
-                ("Munich" finds "München"), where the station stands within 50 km of the place
-                (`wetterdienst.util.place_names`).
+                "koeln", "Koln" and "Köln" all find "Köln" (`wetterdienst.util.names`). At any threshold below 1,
+                the stations of a place that is also called that are found too ("Munich" finds "München"), where
+                the station stands within 50 km of the place (`wetterdienst.util.place_names`).
 
         The window of the request (`start` and `end`) is applied to the stations first, by the rule of
         `limit_to_window`: a station whose record ends before the window or begins after it is not matched, so that
@@ -1618,15 +1618,19 @@ class TimeseriesRequest:
         candidates = (
             df_all.select("station_id", "name").unique(maintain_order=True).sort("station_id", maintain_order=True)
         )
-        matches = match_names(name, candidates.get_column("name").to_list(), threshold)
+        names = candidates.get_column("name").to_list()
+        matches = match_names(name, names, threshold)
         station_ids = candidates.get_column("station_id")
         found = list(dict.fromkeys(station_ids[index] for index, _ in matches))
-        # after the stations that have the name themselves, those of a place that goes by it as well ("Munich" for
-        # "München", "Warsaw" for "Warschau", GH-5106), so that a search that found something finds the same first.
-        # A threshold of 1 asks for the exact name
+        # a place that is also called that ("Munich" for "München", "Warsaw" for "Warschau", GH-5106): its stations
+        # come after those whose own name holds the query as words and before those whose name is only similar
+        # ("Cologne" gives Köln before Boulogne). A threshold of 1 asks for the exact name
         if threshold < 1:
             by_place = match_place_names(name, df_all.select("station_id", "name", "latitude", "longitude"))
-            found = list(dict.fromkeys([*found, *by_place]))
+            if by_place:
+                holding = names_holding(name, [names[index] for index, _ in matches])
+                whole = [station_ids[index] for at, (index, _) in enumerate(matches) if at in holding]
+                found = list(dict.fromkeys([*whole, *by_place, *found]))
         selected = found[:rank]
 
         if selected:

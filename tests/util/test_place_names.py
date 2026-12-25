@@ -74,8 +74,8 @@ def _request(monkeypatch: pytest.MonkeyPatch, rows: list[tuple[str, str, float, 
     return DwdObservationRequest(parameters=[("daily", "climate_summary")], settings=Settings())
 
 
-def test_filter_by_name_takes_the_own_name_first(monkeypatch: pytest.MonkeyPatch) -> None:
-    """What matched before matches first; the other names follow it; a threshold of 1 asks for the name itself."""
+def test_filter_by_name_takes_a_name_that_holds_the_query_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A name that holds the query as words comes first; the other names follow it; 1 asks for the name."""
     request = _request(monkeypatch, [("01", "Muenchen", 48.16, 11.54), ("02", "Munich Grove", 30.0, -90.0)])
 
     def found(**kwargs: float) -> list[str]:
@@ -84,6 +84,19 @@ def test_filter_by_name_takes_the_own_name_first(monkeypatch: pytest.MonkeyPatch
     assert found() == ["02"]
     assert found(rank=5) == ["02", "01"]
     assert found(rank=5, threshold=1) == []
+
+
+def test_filter_by_name_takes_the_other_name_before_a_similar_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``Cologne`` is Köln, not Boulogne: also where only the first station is taken."""
+    rows = [("01", "Boulogne", 50.73, 1.63), ("02", "Köln/Bonn", 50.86, 7.16), ("03", "Cologne (Gers)", 43.7, 0.9)]
+    request = _request(monkeypatch, rows)
+
+    def found(rank: int) -> list[str]:
+        return request.filter_by_name("Cologne", rank=rank).df.get_column("station_id").to_list()
+
+    assert found(1) == ["03"]
+    assert found(3) == ["03", "02", "01"]
+    assert _request(monkeypatch, rows[:2]).filter_by_name("Cologne").df.get_column("station_id").to_list() == ["02"]
 
 
 def test_the_file_of_the_places() -> None:

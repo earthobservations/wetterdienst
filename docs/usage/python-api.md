@@ -484,8 +484,8 @@ their `station_id`.
 `filter_by_name` also knows the other names of a place: "Munich" finds the stations of `München`, "Warsaw" that of
 `Warschau`, "Cologne" those of `Köln`. The command line, the REST API and MCP do the same.
 
-- Stations whose own name matches come first. So a search that found a station before still finds the same one first,
-  and with `rank=1` that can be a similar name: in MOSMIX, "Cologne" is first `BOULOGNE`. Ask for more than one.
+- The order is: stations whose own name holds the query as whole words, then those found by another name, then those
+  whose name is only similar. In MOSMIX, "Cologne" gives Köln before Boulogne, also with `rank=1`.
 - A station is found by another name only if it stands within 50 km of the place and its name holds one of the
   place's names.
 - The query has to be a whole name of the place. A `threshold` of 1 leaves other names out.
