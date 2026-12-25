@@ -18,7 +18,7 @@ D'Temperatur vun engem Dag ass d'Mëtt aus Héchst- a Minimumwert, kee 24-Stonne
 
 ### Kann ech d'Sträife vun enger Statioun an enger README oder op enger Websäit weisen?
 
-Jo, als Bild: `/stripes.svg?station=02290`. Kuck [Abannen](/docs/web-app/embedding#climate-stripes-as-an-image). Op der Säit kopéiert „Bildadress kopéieren“ am Menü „Bild eroflueden“ ënner de Sträifen d’Adress.
+Jo, als Bild: `/stripes.svg?station=02290`. Kuck [Abannen](/docs/web-app/embedding#climate-stripes-as-an-image). Op der Säit kopéiert „Bildadress kopéieren“ am Menü „Bild eroflueden“ ënner de Sträifen d’Adress vum Bild.
 
 ### Wéi ginn d'Faarwe gewielt?
 

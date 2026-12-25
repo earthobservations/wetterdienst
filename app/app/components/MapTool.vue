@@ -969,8 +969,9 @@ function stationName(station: Station) {
 }
 
 // The address of the warnings' badge (`/warnings.svg`, GH-4786), offered under the warnings of the place where the address names one and has the warnings on:
-// it needs nothing drawn. The tour's copy has none: the address is the reader's
-const image = computed(() => props.example ? null : shareImage('map', route.query, locale.value))
+// it needs nothing drawn. None where no warnings are shown for the place, which is outside DWD's area (`WarningsBanner`). The tour's copy has none: the address is
+// the reader's
+const image = computed(() => props.example || !bannerPoint.value || !inWarningBox(bannerPoint.value) ? null : shareImage('map', route.query, locale.value))
 const copyAddress = useCopyAddress()
 function copyImageAddress() {
   if (image.value)

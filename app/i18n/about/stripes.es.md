@@ -18,7 +18,7 @@ La temperatura de un día es el punto medio entre su máximo y su mínimo, no un
 
 ### ¿Puedo mostrar las franjas de una estación en un README o en una página web?
 
-Sí, como imagen: `/stripes.svg?station=02290`. Consulta [Incrustación](/docs/web-app/embedding#climate-stripes-as-an-image). En la página, «Copiar la dirección de la imagen», en el menú «Descargar la imagen» bajo las franjas, la copia.
+Sí, como imagen: `/stripes.svg?station=02290`. Consulta [Incrustación](/docs/web-app/embedding#climate-stripes-as-an-image). En la página, «Copiar la dirección de la imagen», en el menú «Descargar la imagen» bajo las franjas, copia la dirección de la imagen.
 
 ### ¿Cómo se eligen los colores?
 

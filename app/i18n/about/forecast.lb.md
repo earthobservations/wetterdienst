@@ -18,4 +18,4 @@ Jo. Eng Plaz huet keng Miessungen a keng eege Prognos, dofir weist d'Säit d'Pro
 
 ### Kann ech d'Prognos op menger Websäit oder an enger README abannen?
 
-Jo, als Frame (`/widget`) oder als Bild (`/meteogram.svg`). Kuck [Abannen](/docs/web-app/embedding). Op der Säit kopéiert d’Zeechen „Bildadress kopéieren“ niewent dem Numm vun der Statioun hir Adress.
+Jo, als Frame (`/widget`) oder als Bild (`/meteogram.svg`). Kuck [Abannen](/docs/web-app/embedding). Op der Säit kopéiert d’Zeechen „Bildadress kopéieren“ niewent dem Numm vun der Statioun d’Adress vum Bild.

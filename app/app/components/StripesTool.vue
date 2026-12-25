@@ -252,7 +252,7 @@ const fetchMirrorNote = ref('')
 // (GH-3980). A unit changed in the settings fetches this again, so that no selection the user has not confirmed is drawn
 interface ShownStripes { station: string, startYear: number | null, endYear: number | null }
 let shown: ShownStripes | null = null
-// the same, as a state the Share control reads: the stripes on the screen are the form's only while the station and the years are those they were fetched for
+// the same, as a state the picture's address reads: the stripes on the screen are the form's only while the station and the years are those they were fetched for
 const shownState = ref<ShownStripes | null>(null)
 // The address of the stripes' picture (`/stripes.svg`, GH-4786), offered beside the download once there are stripes on the screen: for a station that is chosen and
 // not drawn (or has no record the stripes can be made of) it would answer an error picture. The tour's copy has none: the address is the reader's

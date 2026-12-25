@@ -18,4 +18,4 @@ Oui. Un lieu n'a ni mesures ni prévision propre : la page montre donc la prév
 
 ### Puis-je mettre la prévision sur mon site web ou dans un README ?
 
-Oui, sous forme de cadre (`/widget`) ou d'image (`/meteogram.svg`). Voir [Intégration](/docs/web-app/embedding). Sur la page, l’icône « Copier l'adresse de l'image », à côté du nom de la station, copie son adresse.
+Oui, sous forme de cadre (`/widget`) ou d'image (`/meteogram.svg`). Voir [Intégration](/docs/web-app/embedding). Sur la page, l’icône « Copier l'adresse de l'image », à côté du nom de la station, copie l’adresse de l’image.

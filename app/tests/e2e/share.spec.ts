@@ -140,6 +140,13 @@ test.describe('on a wide screen', () => {
     await expect(copy).toHaveCount(0)
   })
 
+  // outside DWD's area the panel shows no warnings for the place, and there is no badge of them to copy
+  test('has no badge address on the Map for a place with no warnings shown, outside DWD\'s area', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/map?warnings=1&lat=48.8000&lon=2.3000')
+    await expect(page.getByTestId('map-none-near').or(page.getByTestId('map-station-name'))).toBeVisible()
+    await expect(page.getByTestId('copy-image-address')).toHaveCount(0)
+  })
+
   test('the Heavy rainfall\'s link has the point, which the address does not have for a position, and says it holds the position', async ({ page, baseURL, context }) => {
     await context.grantPermissions(['geolocation'], { origin: baseURL! })
     await context.setGeolocation({ latitude: 50.7313, longitude: 13.7516 })

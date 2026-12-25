@@ -18,7 +18,7 @@ De Temperatur vun een Dag is de Mitt ut Hööchst- un Minnstweert, keen 24-Stün
 
 ### Kann ik de Strepen vun een Station in een README oder op een Websiet wiesen?
 
-Jo, as Bild: `/stripes.svg?station=02290`. Kiek [Inbetten](/docs/web-app/embedding#climate-stripes-as-an-image). Op de Siet kopeert „Bildadress koperen“ in dat Menü „Bild runnerladen“ ünner de Striepen de Adress.
+Jo, as Bild: `/stripes.svg?station=02290`. Kiek [Inbetten](/docs/web-app/embedding#climate-stripes-as-an-image). Op de Siet kopeert „Bildadress koperen“ in dat Menü „Bild runnerladen“ ünner de Striepen de Adress vun dat Bild.
 
 ### Wo warrt de Klören utsöcht?
 

@@ -18,7 +18,7 @@ The temperature of a day is the midrange of its maximum and minimum, which is no
 
 ### Can I show the stripes of a station in a README or on a web page?
 
-Yes, as an image: `/stripes.svg?station=02290`. See [Embedding](/docs/web-app/embedding#climate-stripes-as-an-image). On the page, “Copy image address” in the “Download image” menu under the stripes copies it.
+Yes, as an image: `/stripes.svg?station=02290`. See [Embedding](/docs/web-app/embedding#climate-stripes-as-an-image). On the page, “Copy image address” in the “Download image” menu under the stripes copies the image’s address.
 
 ### How are the colours chosen?
 

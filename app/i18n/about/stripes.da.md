@@ -18,7 +18,7 @@ Dagens temperatur er midtpunktet mellem højeste og laveste temperatur, ikke et 
 
 ### Kan jeg vise en stations striber i en README eller på en hjemmeside?
 
-Ja, som et billede: `/stripes.svg?station=02290`. Se [Indlejring](/docs/web-app/embedding#climate-stripes-as-an-image). På siden kopierer “Kopiér billedadresse” i menuen “Download billede” under striberne den.
+Ja, som et billede: `/stripes.svg?station=02290`. Se [Indlejring](/docs/web-app/embedding#climate-stripes-as-an-image). På siden kopierer “Kopiér billedadresse” i menuen “Download billede” under striberne billedets adresse.
 
 ### Hvordan vælges farverne?
 

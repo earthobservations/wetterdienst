@@ -18,7 +18,7 @@ La température d'un jour est le milieu de son maximum et de son minimum, et non
 
 ### Puis-je montrer les bandes d'une station dans un README ou sur une page web ?
 
-Oui, sous forme d'image : `/stripes.svg?station=02290`. Voir [Intégration](/docs/web-app/embedding#climate-stripes-as-an-image). Sur la page, « Copier l'adresse de l'image », dans le menu « Télécharger l'image » sous les bandes, la copie.
+Oui, sous forme d'image : `/stripes.svg?station=02290`. Voir [Intégration](/docs/web-app/embedding#climate-stripes-as-an-image). Sur la page, « Copier l'adresse de l'image », dans le menu « Télécharger l'image » sous les bandes, copie l’adresse de l’image.
 
 ### Comment les couleurs sont-elles choisies ?
 

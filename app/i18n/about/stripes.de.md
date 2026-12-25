@@ -18,7 +18,7 @@ Die Temperatur eines Tages ist die Mitte aus Höchst- und Tiefstwert, kein 24-St
 
 ### Kann ich die Streifen einer Station in einer README oder auf einer Webseite zeigen?
 
-Ja, als Bild: `/stripes.svg?station=02290`. Siehe [Einbetten](/docs/web-app/embedding#climate-stripes-as-an-image). Auf der Seite kopiert sie „Bildadresse kopieren“ im Menü „Bild herunterladen“ unter den Streifen.
+Ja, als Bild: `/stripes.svg?station=02290`. Siehe [Einbetten](/docs/web-app/embedding#climate-stripes-as-an-image). Auf der Seite kopiert „Bildadresse kopieren“ im Menü „Bild herunterladen“ unter den Streifen die Adresse des Bildes.
 
 ### Wie werden die Farben gewählt?
 
