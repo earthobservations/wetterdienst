@@ -31,6 +31,12 @@ Types of changes:
   to them (GH-5030)
 ### Fixed
 
+- `[Docs]` The text of a warning, tip or caution callout is now readable in the light theme (it was
+  2.7 to 4.1:1 on its tint): callouts are written in the page's own text colour, and the tint, the
+  edge and the icon say their kind (GH-5038)
+- `[Docs]` A long name in inline code that does not fit its line, such as
+  `daily/climate_summary/temperature_air_mean_2m` on a phone, breaks after a sign (`/`, `_`, `.`,
+  `=`) instead of inside a part of it (GH-5054)
 - `[Home]` The rain charts of the answers give drizzle short bars (the axis reaches at least 1 mm
   for an hour, 5 mm for a day); totals under 0.1, and the values of a chart whose highest is
   under 0.1, have two decimals instead of "0.0" (GH-4870)
