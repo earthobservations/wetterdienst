@@ -31,6 +31,8 @@ Types of changes:
   to them (GH-5030)
 ### Fixed
 
+- `[Docs]` a link to a section that a documentation page folds away opens the fold and scrolls to
+  it (GH-5104)
 - `[Docs]` The text of a warning, tip or caution callout is now readable in the light theme (it was
   2.7 to 4.1:1 on its tint): callouts are written in the page's own text colour, and the tint, the
   edge and the icon say their kind (GH-5038)

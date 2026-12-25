@@ -25,6 +25,8 @@ Types of changes:
 
 ### Fixed
 
+- `[Docs]` the alerts endpoint page said an answer is "hundreds of KB"; every warning of Germany
+  can be 1.8 MB (GH-5104)
 - `[Docs]` the REST API pages: only images have a side limit (not the `html` chart); an unknown
   dataset in `parameters` is a 400, not a 404; a warning does not always list ten stations; the
   tags, the replacements for `sql` and the formats in the chart refusal were incomplete; a chart
