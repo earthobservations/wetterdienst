@@ -757,28 +757,30 @@ defineExpose({
                 <span class="text-gray-500 dark:text-gray-400 text-sm">({{ selectedStation.station_id }})</span>
                 <!-- where the page shows a place, that is what is kept, and its control is beside the place's name in the setup; one control at a time -->
                 <SavePlace v-if="!place" :draft="stationDraft" />
-                <UButton
-                  :to="`/widget?station=${selectedStation.station_id}`"
-                  target="_blank"
-                  icon="i-ph-picture-in-picture"
-                  size="xs"
-                  variant="ghost"
-                  color="neutral"
-                  :title="t('meteogram.openWidget')"
-                  class="ml-auto"
-                />
-                <UButton
-                  v-if="image"
-                  type="button"
-                  icon="i-ph-image"
-                  size="xs"
-                  variant="ghost"
-                  color="neutral"
-                  :title="t('share.copyImage')"
-                  :aria-label="t('share.copyImage')"
-                  data-testid="copy-image-address"
-                  @click="copyImageAddress"
-                />
+                <!-- one item of the row, so that the two wrap together -->
+                <div class="ml-auto flex items-center gap-2">
+                  <UButton
+                    :to="`/widget?station=${selectedStation.station_id}`"
+                    target="_blank"
+                    icon="i-ph-picture-in-picture"
+                    size="xs"
+                    variant="ghost"
+                    color="neutral"
+                    :title="t('meteogram.openWidget')"
+                  />
+                  <UButton
+                    v-if="image"
+                    type="button"
+                    icon="i-ph-image"
+                    size="xs"
+                    variant="ghost"
+                    color="neutral"
+                    :title="t('share.copyImage')"
+                    :aria-label="t('share.copyImage')"
+                    data-testid="copy-image-address"
+                    @click="copyImageAddress"
+                  />
+                </div>
               </div>
             </template>
             <!-- DWD's warnings whose polygon contains the forecast point (GH-4295), over the chart: a polite status, and rows that open to DWD's own words -->

@@ -129,6 +129,17 @@ test.describe('on a wide screen', () => {
     expect(await clipboard(page)).toBe(`${baseURL}/meteogram.svg?station=10147`)
   })
 
+  test('keeps the forecast\'s two icons together where the head of the card wraps', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/meteogram?station=10147')
+    const widget = page.locator('a[href*="/widget?station="]')
+    const copy = page.getByTestId('copy-image-address')
+    await expect(copy).toBeVisible()
+    for (let width = 320; width <= 620; width += 5) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect.poll(async () => Math.abs((await widget.boundingBox())!.y - (await copy.boundingBox())!.y), { message: `at ${width} px` }).toBeLessThan(2)
+    }
+  })
+
   test('copies the address of the warnings\' badge under the warnings of the place on the Map, and has none with the warnings off', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/map?warnings=1&lat=53.5500&lon=9.9900')
     const copy = page.getByTestId('copy-image-address')
