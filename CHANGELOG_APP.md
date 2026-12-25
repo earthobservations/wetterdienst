@@ -88,8 +88,9 @@ Types of changes:
 
 - `[Dependencies]` `seroval` is at 1.9.5 (GHSA-973r-whhp-p5hg, high: slow deserialization of
   crafted input). It is build tooling that only serializes, nothing of it is in the built app.
-  The medium GHSA-2fpr-qhh5-vhx3 (deserialization too) is fixed in 1.9.6, which is still too new
-  (GH-5084)
+  The medium GHSA-2fpr-qhh5-vhx3 (deserialization too) is fixed in 1.9.6 and the high
+  GHSA-jgwm-cpp6-57x3 (crafted binary input), published 24 December, in 1.9.7; both are still too
+  new (GH-5084)
 - `[Dependencies]` `srvx` is at 1.0.11 (GHSA-9wvx-gmp5-6r74 and GHSA-w2h4-3wg9-55gj, path guards
   bypassed). It is dev server and lint tooling, nothing of it is in the built app (GH-5084)
 
