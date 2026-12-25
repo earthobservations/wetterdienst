@@ -207,6 +207,12 @@ interpolation = [
     # Before it, a station south of the equator gets the false northing whatever the letter says
     "utm>=0.8,<1",
 ]
+# the usage metrics of the REST API for Prometheus (`WD_RESTAPI_METRICS_LISTEN`, GH-5103): an extra of its own, which
+# no other extra pulls in; the Docker image installs it, and nothing runs until the setting is set.
+# >=0.18: the first release with `disable_created_metrics`
+metrics = [
+    "prometheus-client>=0.18,<1",
+]
 # `mysql` and `postgresql` carry what the SQL sink imports, so either works without `export`
 mysql = [
     "mysqlclient>=2,<3",
@@ -566,6 +572,8 @@ DEP002 = [
     "msgpack",
     "mysqlclient",
     "pandas",
+    # imported by name through `util.extras.import_optional`, which deptry does not read as an import
+    "prometheus-client",
     "psycopg",
     "pypdf",
     "sqlalchemy-cratedb",
