@@ -8,6 +8,7 @@ The wetterdienst Docker image comes with several extras installed so you can use
 - influxdb
 - interpolation
 - mcp
+- metrics
 - plotting
 - postgresql
 - radar

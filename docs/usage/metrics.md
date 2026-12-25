@@ -1,7 +1,8 @@
 # Usage metrics
 
-An add-on for who runs the REST API: it counts requests and MCP tool calls, Prometheus collects the numbers and
-Grafana draws them. It is off by default, and neither the package nor the Docker image brings it.
+For who runs the REST API: it counts requests and MCP tool calls, Prometheus collects the numbers and
+Grafana draws them. It is off by default. The Docker image brings what it needs; a `pip` install gets it with the
+`metrics` extra.
 
 ## What is counted
 
@@ -47,7 +48,7 @@ sent bad input once, a server had about 1,050. The fixed label values bound it b
 
 ## Turn it on
 
-Install the `metrics` extra and give the server an address for the numbers:
+Give the server an address for the numbers. With `pip`, install the `metrics` extra first:
 
 ```bash
 pip install "wetterdienst[restapi,mcp,metrics]"
@@ -66,19 +67,13 @@ curl http://127.0.0.1:7891/metrics
 
 ## In Docker
 
-Add the client on top of the published image:
+The published image has the client already, so setting the variable is all:
 
-```dockerfile
-FROM ghcr.io/earthobservations/wetterdienst:<version>
-USER root
-RUN python -m pip install --no-cache-dir "wetterdienst[metrics]"
-USER wetterdienst
-EXPOSE 7890
-ENV WD_RESTAPI_METRICS_LISTEN=0.0.0.0:7891
+```bash
+docker run --publish=7890:7890 --env WD_RESTAPI_METRICS_LISTEN=0.0.0.0:7891 ghcr.io/earthobservations/wetterdienst
 ```
 
-`<version>` is a release that has this page. `0.0.0.0` is every interface of the container: publish 7890 as before,
-and not 7891.
+`0.0.0.0` is every interface of the container: publish 7890 as before, and not 7891.
 
 ## Prometheus and Grafana
 
@@ -88,7 +83,9 @@ port 7891 are not.
 ```yaml
 services:
   backend:
-    build: .  # the Dockerfile above
+    image: ghcr.io/earthobservations/wetterdienst
+    environment:
+      WD_RESTAPI_METRICS_LISTEN: 0.0.0.0:7891
     ports: ["127.0.0.1:7890:7890"]
 
   prometheus:
@@ -136,50 +133,30 @@ the first start, and serve Grafana over HTTPS if it is reachable from outside.
 **Retention.** Prometheus keeps 15 days unless told otherwise; the file above keeps 90. At 1,000 series and one scrape
 every 15 s that is about 1 GB of disk at most.
 
-## Coolify
-
-The API stays the resource it is; Prometheus and Grafana are a second one.
-
-1. **API:** deploy the Dockerfile above (**+ New → Dockerfile**, no Git needed). Check that **Ports Exposes** is
-   `7890` and that there is no port mapping for `7891`. Set your domain and variables as before.
-2. **Name:** give the API a fixed name the other resource can reach, a **network alias** such as `wetterdienst-api`
-   in its network settings.
-3. **Prometheus and Grafana:** **+ New → Docker Compose Empty** with the file above, without the `backend` service and
-   the `ports`. Add a domain for `grafana`, port `3000`, and set `GRAFANA_PASSWORD`.
-4. **Connect:** in the new resource turn on **Connect To Predefined Network**, and use `wetterdienst-api:7891` as the
-   target.
-5. Deploy both, and check in Grafana that the query `up{job="wetterdienst"}` gives 1.
-
 <details>
-<summary>The <code>prometheus.yml</code> in a pasted compose file</summary>
+<summary>The API in another compose project</summary>
 
-Coolify can write the file from the compose file itself:
+Prometheus then has to share a network with the API. Make one once:
 
-```yaml
-    volumes:
-      - type: bind
-        source: ./prometheus.yml
-        target: /etc/prometheus/prometheus.yml
-        content: |
-          scrape_configs:
-            - job_name: wetterdienst
-              scrape_interval: 15s
-              static_configs:
-                - targets: ["wetterdienst-api:7891"]
-      - prometheus-data:/prometheus
+```bash
+docker network create monitoring
 ```
 
-</details>
+Name it in the API's compose file, beside the variable above:
 
-<details>
-<summary>What was not checked</summary>
+```yaml
+services:
+  backend:
+    networks: [default, monitoring]
 
-These steps follow Coolify's documentation
-([Dockerfile](https://coolify.io/docs/applications/build-packs/dockerfile),
-[Docker Compose](https://coolify.io/docs/knowledge-base/docker/compose),
-[networking](https://coolify.io/docs/core/networking-in-coolify)) and have **not been run** on a Coolify server. The
-documentation mentions network aliases without saying where the field is. On Coolify's shared network, other resources
-of the same server can read the numbers too.
+networks:
+  monitoring:
+    external: true
+```
+
+In the compose file of Prometheus, drop the `backend` service, put `prometheus` on `[default, monitoring]` and declare
+`monitoring` as external in the same way. The target stays `backend:7891`. Whatever else is on that network can read the
+numbers too.
 
 </details>
 

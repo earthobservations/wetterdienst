@@ -206,8 +206,9 @@ interpolation = [
     # Before it, a station south of the equator gets the false northing whatever the letter says
     "utm>=0.8,<1",
 ]
-# the usage metrics of the REST API for Prometheus (`WD_RESTAPI_METRICS_LISTEN`, GH-5103): an add-on of its own, which
-# no other extra and not the Docker image installs. >=0.18: the first release with `disable_created_metrics`
+# the usage metrics of the REST API for Prometheus (`WD_RESTAPI_METRICS_LISTEN`, GH-5103): an extra of its own, which
+# no other extra pulls in; the Docker image installs it, and nothing runs until the setting is set.
+# >=0.18: the first release with `disable_created_metrics`
 metrics = [
     "prometheus-client>=0.18,<1",
 ]

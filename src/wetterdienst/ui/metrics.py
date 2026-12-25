@@ -3,7 +3,7 @@
 """Usage metrics of the REST API and the MCP tools for Prometheus, an add-on a host turns on (GH-5103).
 
 Off unless `WD_RESTAPI_METRICS_LISTEN` (`Settings.restapi_metrics_listen`) gives an address, and it needs the
-`metrics` extra (`prometheus_client`), which no other extra and not the Docker image installs. Off, `MetricsMiddleware`
+`metrics` extra (`prometheus_client`), which no other extra pulls in and the Docker image installs. Off, `MetricsMiddleware`
 passes every request on and this module imports nothing beyond the standard library.
 
 The numbers are served at `/metrics` of **a port of their own**, never by a route of the REST app: what the app serves

@@ -692,15 +692,17 @@ def test_an_address_is_taken(value: str | None) -> None:
     assert Settings(restapi_metrics_listen=value).restapi_metrics_listen == value
 
 
-def test_no_other_extra_and_no_image_installs_the_add_on() -> None:
-    """An add-on: its own extra, in no other and not in the image."""
+def test_no_other_extra_installs_the_add_on_and_every_stage_of_the_image_does() -> None:
+    """An extra of its own, in no other; the image has it, off until the setting is set."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     extras = project["optional-dependencies"]
     assert [r for r in extras["metrics"] if r.startswith("prometheus-client")]
     for name, requirements in [("", project["dependencies"]), *extras.items()]:
         if name != "metrics":
             assert not [r for r in requirements if "prometheus" in r or "metrics" in r], name
-    assert "metrics" not in (ROOT / "docker" / "Dockerfile").read_text()
+    syncs = [line for line in (ROOT / "docker" / "Dockerfile").read_text().splitlines() if "--extra restapi" in line]
+    assert syncs
+    assert all("--extra metrics" in line for line in syncs)
     lock = tomllib.loads((ROOT / "uv.lock").read_text())
     dependents = [
         package["name"]
