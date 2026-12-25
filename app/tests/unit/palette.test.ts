@@ -1,7 +1,7 @@
 import type { PaletteGroup } from '../../app/utils/palette'
 import type { Hit } from '../../app/utils/search-index'
 import { describe, expect, it } from 'vitest'
-import { countsByGroup, filterGroups, fold, GROUP_LIMITS, GROUP_ORDER, hitDescription, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfItems, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, STATION_FLOOR } from '../../app/utils/palette'
+import { countsByGroup, filterGroups, fold, foldSpelled, GROUP_LIMITS, GROUP_ORDER, hitDescription, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfItems, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, STATION_FLOOR } from '../../app/utils/palette'
 
 // What the search finds (GH-3518, AppCommandPalette.vue)
 
@@ -10,6 +10,11 @@ const item = (label: string, description?: string, keywords?: string) => ({ id: 
 describe('the matching of the search', () => {
   it('ignores case and accents', () => {
     expect(fold('München Čeština')).toBe('munchen cestina')
+    // letters that Unicode does not take apart, and the spelling without umlauts
+    expect(fold('Łódź Tromsø Diyarbakır')).toBe('lodz tromso diyarbakir')
+    expect(foldSpelled('München Tromsø')).toBe('muenchen tromsoe')
+    for (const [label, query] of [['München Stadt', 'muenchen'], ['Zürich', 'zuerich'], ['Tromsø', 'tromsoe'], ['München-Stadt', 'munchen']] as const)
+      expect(scoreOf({ label } as Parameters<typeof scoreOf>[0], query)).toBe(3)
     expect(scoreOf(item('Čeština'), 'cest')).not.toBeNull()
     expect(scoreOf(item('Klimastreifen'), 'KLIMA')).not.toBeNull()
   })

@@ -10,5 +10,13 @@ repository:
   (https://www.geonames.org), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only places with more
   than one name, or with one name that is spelled in two ways (`Zürich`, `Zuerich`), were taken, and only some of
   their names; `scripts/build_place_names.py` says which.
+- The station names that the library ships (`src/wetterdienst/provider/dwd/station_names.csv` and
+  `station_name_words.txt`) are taken from data of others:
+  - names of observation stations from Deutscher Wetterdienst (https://opendata.dwd.de), CC BY 4.0;
+  - accents of place names from GeoNames (https://www.geonames.org), licensed
+    [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+  They were changed: matched to DWD's forecast stations, and their letters put into DWD's names.
+  `scripts/build_station_names.py` says how.
 - The data of the providers, in the test fixtures and in the documentation, keeps its own terms; see
   `docs/data/provider/data-use.md`.

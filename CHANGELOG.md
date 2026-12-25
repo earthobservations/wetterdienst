@@ -30,7 +30,15 @@ Types of changes:
   stations come after the names that hold the query as whole words and before names that are only
   similar, so the first match of a search can be a different station than before: "Cologne" gives
   Köln, not Boulogne. To ask for one station, use its `station_id`. The names are from GeoNames (CC
-  BY 4.0, see `NOTICE.md`), so the package's licence expression is now `MIT AND CC-BY-4.0` (GH-5106)
+  BY 4.0, see `NOTICE.md`) (GH-5106)
+
+### Changed
+
+- **Breaking**: the station names of `dwd/mosmix`, `dwd/dmo` and `dwd/poi` are written properly
+  (`MUENCHEN STADT` is `München Stadt`, `LODZ` is `Łódź`) instead of in DWD's capitals, and some
+  names cut at 20 characters are completed. Code that compares names must compare the `station_id`
+  instead, which has not changed. Accents abroad are from GeoNames (CC BY 4.0, see `NOTICE.md`),
+  so the package's licence expression is now `MIT AND CC-BY-4.0` (GH-5105)
 
 ### Fixed
 

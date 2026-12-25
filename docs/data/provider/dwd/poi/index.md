@@ -17,6 +17,7 @@ in UTC. No authentication is required.
 This is the observed counterpart to [MOSMIX](../mosmix/index.md): the two share the MOSMIX station
 catalogue, and a station keeps the same id in both, so a forecast can be compared against what was
 actually measured. About 970 of the catalogue's ~5600 stations report, in Germany and abroad.
+The [station names](../mosmix/index.md#station-names) are written as for MOSMIX.
 
 Two of the file's 41 columns are not served: the 24-hour global and direct radiation. They are
 declared in W/m², which a 24-hour figure cannot be, and measured against the daily total the hourly
