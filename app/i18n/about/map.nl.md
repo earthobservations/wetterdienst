@@ -18,7 +18,7 @@ Ja. Het adres bevat de laag, de resolutie, de dataset, het station en de positie
 
 ### Waar komen de waarschuwingen vandaan?
 
-Van de officiële waarschuwingen van de DWD voor heel Duitsland, elke 5 minuten opnieuw opgevraagd. Zie [Weerwaarschuwingen](/docs/web-app/map#weather-warnings).
+Van de officiële waarschuwingen van de DWD voor heel Duitsland, elke 5 minuten opnieuw opgevraagd. Zie [Weerwaarschuwingen](/docs/web-app/map#weather-warnings). Met een plaats gekozen op de kaart en de waarschuwingen aan kopieert “Afbeeldingsadres kopiëren” onder de waarschuwingen van de plaats het adres van een [badge](/docs/web-app/embedding#weather-warnings-as-a-badge) ervan, voor een README of een pagina.
 
 ### Kan ik de kaart met het toetsenbord bedienen?
 

@@ -2129,8 +2129,6 @@
   },
   "share": {
     "button": "Delen",
-    "copyLink": "Link kopiëren",
-    "shareVia": "Delen…",
     "copyImage": "Afbeeldingsadres kopiëren",
     "linkCopied": "Link gekopieerd",
     "linkCopiedHint": "Hij opent deze pagina met de keuzes die in het adres staan.",

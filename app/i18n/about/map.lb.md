@@ -18,7 +18,7 @@ Jo. D'Adress huet d'Schicht, d'Opléisung, den Datesaz, d'Statioun an d'Positiou
 
 ### Vu wou kommen d'Warnungen?
 
-Aus den amtleche Warnunge vum DWD, fir ganz Däitschland, all 5 Minutten nei gefrot. Kuck [Wiederwarnungen](/docs/web-app/map#weather-warnings).
+Aus den amtleche Warnunge vum DWD, fir ganz Däitschland, all 5 Minutten nei gefrot. Kuck [Wiederwarnungen](/docs/web-app/map#weather-warnings). Ass eng Plaz op der Kaart gewielt an d’Warnunge sinn un, kopéiert „Bildadress kopéieren“ ënner de Warnunge vun der Plaz d’Adress vun enger [Plakett](/docs/web-app/embedding#weather-warnings-as-a-badge) dozou, fir e README oder eng Säit.
 
 ### Kann ech d'Kaart mat der Tastatur bedéngen?
 

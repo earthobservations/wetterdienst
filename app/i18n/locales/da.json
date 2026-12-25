@@ -2129,8 +2129,6 @@
   },
   "share": {
     "button": "Del",
-    "copyLink": "Kopiér link",
-    "shareVia": "Del…",
     "copyImage": "Kopiér billedadresse",
     "linkCopied": "Link kopieret",
     "linkCopiedHint": "Det åbner denne side med de valg, adressen indeholder.",

@@ -6,8 +6,9 @@ import { mockBackend } from './accessibility/mock-backend'
 import { copiedText, stubClipboard } from './clipboard'
 import { gotoWaitsForHydration } from './hydration'
 
-// The Share control of the tools (GH-4786): in the head of each tool beside About, it copies the link of the view as the address of the page holds it,
-// offers the device's share sheet where there is one and, where the tool has a picture of the view, its address. The backend is the accessibility spec's mock.
+// The Share control of the tools (GH-4786, GH-5128): in the head of each tool beside About, one press hands on the link of the view as the address of the
+// page holds it: copied with a mouse, through the device's share sheet on a touch screen. The address of a tool's picture is with the tool. The backend is the
+// accessibility spec's mock.
 
 // the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
 gotoWaitsForHydration(test)
@@ -26,6 +27,25 @@ async function open(page: Page, baseURL: string, path: string, language = 'en') 
 const toastText = (page: Page, text: string) => page.locator('[data-slot="title"], [data-slot="description"]').filter({ hasText: text })
 
 const clipboard = copiedText
+
+/** A share sheet that records what it is given; `cancel` closes it as a reader does */
+async function stubShare(page: Page, cancel = false) {
+  await page.addInitScript((cancelled) => {
+    (window as unknown as { shared: unknown[] }).shared = []
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async (data: ShareData) => {
+        (window as unknown as { shared: unknown[] }).shared.push(data)
+        if (cancelled)
+          throw new DOMException('closed', 'AbortError')
+      },
+    })
+  }, cancel)
+}
+const shared = (page: Page) => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)
+
+/** Every tool that has the button */
+const TOOLS = ['/explorer', '/meteogram', '/stripes', '/history', '/map', '/kostra', '/compare']
 
 test.describe('on a wide screen', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
@@ -71,72 +91,53 @@ test.describe('on a wide screen', () => {
     })
   }
 
-  test('gives the climate stripes\' link or their picture from a list, by the keyboard, and the focus comes back', async ({ page, baseURL }) => {
+  for (const path of TOOLS) {
+    test(`${path}: one press copies the link with a mouse, though the browser has a share sheet`, async ({ page, baseURL }) => {
+      await stubShare(page)
+      await open(page, baseURL!, path)
+      const share = page.getByTestId('share-button')
+      await expect(share).not.toHaveAttribute('aria-haspopup')
+      await share.click()
+      await expect(toastText(page, en.share.linkCopied)).toBeVisible()
+      expect(await clipboard(page)).toBe(page.url())
+      expect(await shared(page)).toEqual([])
+      await expect(page.getByRole('menuitem')).toHaveCount(0)
+    })
+  }
+
+  test('copies the address of the stripes\' picture from the download menu, once they are drawn', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/stripes?station=00011&kind=temperature')
-    // the picture's address is offered once the stripes are on the screen: with the station chosen and nothing shown yet it is not
-    await page.getByTestId('share-button').focus()
-    await page.keyboard.press('Enter')
-    await expect(page.getByRole('menuitem')).toHaveText([en.share.copyLink])
-    await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Show', exact: true }).click()
     await expect(page.locator('.sc-canvas[data-drawn="true"] svg').first()).toBeVisible()
-    const share = page.getByTestId('share-button')
-    await share.focus()
+    const download = page.getByRole('button', { name: en.stripes.downloadImage })
+    await download.focus()
     await page.keyboard.press('Enter')
-    const items = page.getByRole('menuitem')
-    await expect(items).toHaveText([en.share.copyLink, en.share.copyImage])
-    await page.keyboard.press('ArrowDown')
-    await page.keyboard.press('Enter')
+    await expect(page.getByRole('menuitem')).toHaveText([en.stripes.downloadPng, en.stripes.downloadJpg, en.stripes.downloadSvg, en.share.copyImage])
+    await page.getByRole('menuitem', { name: en.share.copyImage }).click()
     await expect(toastText(page, en.share.imageCopied)).toBeVisible()
     expect(await clipboard(page)).toBe(`${baseURL}/stripes.svg?station=00011`)
     // the list is closed and the focus is on the button that opened it
-    await expect(items).toHaveCount(0)
-    await expect(share).toBeFocused()
-    await page.keyboard.press('Enter')
-    await page.keyboard.press('Enter')
-    await expect(toastText(page, en.share.linkCopied)).toBeVisible()
-    expect(await clipboard(page)).toBe(page.url())
-    expect(page.url()).toContain('station=00011')
+    await expect(download).toBeFocused()
   })
 
-  test('offers the picture of the stripes only when there are stripes: not with no station chosen', async ({ page, baseURL }) => {
-    await open(page, baseURL!, '/stripes')
-    const share = page.getByTestId('share-button')
-    await share.focus()
-    await page.keyboard.press('Enter')
-    await expect(page.getByRole('menuitem')).toHaveText([en.share.copyLink])
-  })
-
-  test('offers the picture of the forecast once the forecast is loaded, and its address is the station\'s', async ({ page, baseURL }) => {
+  test('copies the address of the forecast\'s picture with the icon beside the widget\'s, once the forecast is loaded', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/meteogram?station=10147')
-    const share = page.getByTestId('share-button')
-    await expect(async () => {
-      await share.focus()
-      await page.keyboard.press('Enter')
-      await expect(page.getByRole('menuitem', { name: en.share.copyImage })).toBeVisible({ timeout: 1500 })
-    }).toPass({ timeout: 30_000 })
-    await page.getByRole('menuitem', { name: en.share.copyImage }).click()
+    const copy = page.getByTestId('copy-image-address')
+    await expect(copy).toHaveAccessibleName(en.share.copyImage)
+    await copy.click()
+    await expect(toastText(page, en.share.imageCopied)).toBeVisible()
     expect(await clipboard(page)).toBe(`${baseURL}/meteogram.svg?station=10147`)
   })
 
-  test('puts the share sheet of a browser that has one in the list, after the link, with the link as it is', async ({ page, baseURL }) => {
-    await page.addInitScript(() => {
-      (window as unknown as { shared: unknown[] }).shared = []
-      Object.defineProperty(navigator, 'share', {
-        configurable: true,
-        value: async (data: ShareData) => {
-          (window as unknown as { shared: unknown[] }).shared.push(data)
-        },
-      })
-    })
-    await open(page, baseURL!, '/history?provider=dwd&network=observation&stations=00011')
-    const share = page.getByTestId('share-button')
-    await expect(share).toHaveAttribute('aria-haspopup', 'menu')
-    await share.click()
-    await expect(page.getByRole('menuitem')).toHaveText([en.share.copyLink, en.share.shareVia])
-    await page.getByRole('menuitem', { name: en.share.shareVia }).click()
-    await expect.poll(() => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)).toEqual([{ title: await page.title(), url: page.url() }])
-    await expect(share).toBeFocused()
+  test('copies the address of the warnings\' badge under the warnings of the place on the Map, and has none with the warnings off', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/map?warnings=1&lat=53.5500&lon=9.9900')
+    const copy = page.getByTestId('copy-image-address')
+    await expect(copy).toHaveText(en.share.copyImage)
+    await copy.click()
+    await expect(toastText(page, en.share.imageCopied)).toBeVisible()
+    expect(await clipboard(page)).toMatch(new RegExp(`^${baseURL}/warnings\\.svg\\?lat=53\\.5500&lon=9\\.9900$`))
+    await page.getByTestId('map-warnings-chip').click()
+    await expect(copy).toHaveCount(0)
   })
 
   test('the Heavy rainfall\'s link has the point, which the address does not have for a position, and says it holds the position', async ({ page, baseURL, context }) => {
@@ -183,22 +184,33 @@ test.describe('on a phone, which has a share sheet and a finger', () => {
   // Firefox has no `isMobile`, and so no coarse pointer to make a context with
   test.skip(({ browserName }) => browserName === 'firefox', 'a context of a phone needs isMobile, which Firefox does not have')
 
-  test('opens the sheet with the link, with one tap, for a tool with no picture', async ({ page, baseURL }) => {
-    await page.addInitScript(() => {
-      (window as unknown as { shared: unknown[] }).shared = []
-      Object.defineProperty(navigator, 'share', {
-        configurable: true,
-        value: async (data: ShareData) => {
-          (window as unknown as { shared: unknown[] }).shared.push(data)
-        },
-      })
+  for (const path of TOOLS) {
+    test(`${path}: opens the sheet with the link, with one tap`, async ({ page, baseURL }) => {
+      await stubShare(page)
+      await open(page, baseURL!, path)
+      await page.getByTestId('share-button').tap()
+      await expect.poll(() => shared(page)).toEqual([{ title: await page.title(), url: page.url() }])
+      await expect(page.getByRole('menuitem')).toHaveCount(0)
     })
-    await open(page, baseURL!, '/explorer?provider=dwd&network=observation&stations=00011')
-    const share = page.getByTestId('share-button')
-    await expect(share).toBeVisible()
-    await expect(share).not.toHaveAttribute('aria-haspopup', 'menu')
-    await share.tap()
-    await expect.poll(() => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)).toEqual([{ title: await page.title(), url: page.url() }])
+  }
+
+  test('takes a closed sheet for no failure: nothing is copied or said', async ({ page, baseURL }) => {
+    await stubClipboard(page)
+    await stubShare(page, true)
+    await open(page, baseURL!, '/stripes?station=00011')
+    await page.getByTestId('share-button').tap()
+    await expect.poll(async () => (await shared(page)).length).toBe(1)
+    await expect(toastText(page, en.share.linkCopied)).toHaveCount(0)
+    expect(await clipboard(page)).toBe('')
+  })
+
+  test('copies the link where the browser has no share sheet', async ({ page, baseURL }) => {
+    await stubClipboard(page)
+    await page.addInitScript(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }))
+    await open(page, baseURL!, '/meteogram?station=10147')
+    await page.getByTestId('share-button').tap()
+    await expect(toastText(page, en.share.linkCopied)).toBeVisible()
+    expect(await clipboard(page)).toBe(page.url())
   })
 })
 

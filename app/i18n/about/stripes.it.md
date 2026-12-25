@@ -18,7 +18,7 @@ La temperatura di un giorno è il punto medio tra il suo massimo e il suo minimo
 
 ### Posso mostrare le strisce di una stazione in un README o su una pagina web?
 
-Sì, come immagine: `/stripes.svg?station=02290`. Vedi [Incorporare](/docs/web-app/embedding#climate-stripes-as-an-image).
+Sì, come immagine: `/stripes.svg?station=02290`. Vedi [Incorporare](/docs/web-app/embedding#climate-stripes-as-an-image). Nella pagina, lo copia «Copia l'indirizzo dell'immagine» nel menu «Scarica l'immagine» sotto le strisce.
 
 ### Come vengono scelti i colori?
 

@@ -18,7 +18,7 @@ Ano. Adresa obsahuje vrstvu, rozlišení, datovou sadu, stanici a polohu, takže
 
 ### Odkud výstrahy pocházejí?
 
-Z oficiálních výstrah DWD pro celé Německo, které se znovu stahují každých 5 minut. Viz [Výstrahy před počasím](/docs/web-app/map#weather-warnings).
+Z oficiálních výstrah DWD pro celé Německo, které se znovu stahují každých 5 minut. Viz [Výstrahy před počasím](/docs/web-app/map#weather-warnings). Je-li na mapě vybráno místo a výstrahy jsou zapnuté, „Zkopírovat adresu obrázku“ pod výstrahami místa zkopíruje adresu [odznaku](/docs/web-app/embedding#weather-warnings-as-a-badge) s nimi, pro README nebo stránku.
 
 ### Mohu mapu ovládat klávesnicí?
 

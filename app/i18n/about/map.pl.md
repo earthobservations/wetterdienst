@@ -18,7 +18,7 @@ Tak. Adres zawiera warstwę, rozdzielczość, zbiór danych, stację i położen
 
 ### Skąd pochodzą ostrzeżenia?
 
-Z oficjalnych ostrzeżeń DWD dla całych Niemiec, pobieranych na nowo co 5 minut. Zobacz [Ostrzeżenia pogodowe](/docs/web-app/map#weather-warnings).
+Z oficjalnych ostrzeżeń DWD dla całych Niemiec, pobieranych na nowo co 5 minut. Zobacz [Ostrzeżenia pogodowe](/docs/web-app/map#weather-warnings). Gdy na mapie wybrano miejsce i ostrzeżenia są włączone, „Skopiuj adres obrazu” pod ostrzeżeniami dla miejsca kopiuje adres [plakietki](/docs/web-app/embedding#weather-warnings-as-a-badge) z nimi, do README lub na stronę.
 
 ### Czy mogę obsługiwać mapę klawiaturą?
 

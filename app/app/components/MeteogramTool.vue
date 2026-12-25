@@ -18,6 +18,7 @@ import { placeOfQuery, queryOfPlace } from '~/utils/place-link'
 import { NEAR_STATIONS_COUNT, stationForPlace, stationsNear } from '~/utils/place-stations'
 import { clockSkew } from '~/utils/provider-credit'
 import { backendFailure, describeRequestError, failureOfFetch, isOutage } from '~/utils/request-error'
+import { shareImage } from '~/utils/share'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { snowStationIds } from '~/utils/snow-stations'
 import { zoneOfPosition } from '~/utils/station-zone'
@@ -95,12 +96,18 @@ const unitsAsked = computed(() => meteogramUnitsKey(unitSettings.value))
 const pending = ref(false)
 // why the request failed, as data: the message is written at render, in the language of the moment
 const failure = ref<RequestError | null>(null)
-// the Share control offers the address of the forecast's picture (`/meteogram.svg`, GH-4786) once the forecast is on the screen: for a station whose forecast is not there (or failed) it
-// would answer an error picture
-// the forecast on the screen is the address's: a link to another station (the header's search) is not shown until that station's forecast is
-// the Share control's picture is of the reader's tool, not of a tour's copy
-if (!props.example)
-  provideShareAddition({ imageShown: () => Boolean(selectedStation.value) && route.query.station === selectedStation.value?.station_id && values.value.length > 0 && !pending.value && !failure.value })
+// The address of the forecast's picture (`/meteogram.svg`, GH-4786), offered beside the widget once the forecast is on the screen: for a station whose forecast is
+// not there (or failed) it would answer an error picture. The forecast on the screen is the address's: a link to another station (the header's search) is not shown
+// until that station's forecast is. The tour's copy has none: the address is the reader's
+const image = computed(() => {
+  const shown = !props.example && Boolean(selectedStation.value) && route.query.station === selectedStation.value?.station_id && values.value.length > 0 && !pending.value && !failure.value
+  return shown ? shareImage('forecast', route.query, locale.value) : null
+})
+const copyAddress = useCopyAddress()
+function copyImageAddress() {
+  if (image.value)
+    void copyAddress(new URL(image.value.path, window.location.origin).href, 'image')
+}
 const error = computed(() => failure.value ? describeRequestError(failure.value, t) : null)
 
 // '' = latest (auto), iso string = a specific run
@@ -759,6 +766,18 @@ defineExpose({
                   color="neutral"
                   :title="t('meteogram.openWidget')"
                   class="ml-auto"
+                />
+                <UButton
+                  v-if="image"
+                  type="button"
+                  icon="i-ph-image"
+                  size="xs"
+                  variant="ghost"
+                  color="neutral"
+                  :title="t('share.copyImage')"
+                  :aria-label="t('share.copyImage')"
+                  data-testid="copy-image-address"
+                  @click="copyImageAddress"
                 />
               </div>
             </template>

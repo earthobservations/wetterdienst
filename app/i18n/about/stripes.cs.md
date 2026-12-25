@@ -18,7 +18,7 @@ Teplota dne je střed denního maxima a minima, nikoli 24hodinový průměr, a p
 
 ### Mohu pruhy stanice ukázat v README nebo na webové stránce?
 
-Ano, jako obrázek: `/stripes.svg?station=02290`. Viz [Vkládání](/docs/web-app/embedding#climate-stripes-as-an-image).
+Ano, jako obrázek: `/stripes.svg?station=02290`. Viz [Vkládání](/docs/web-app/embedding#climate-stripes-as-an-image). Na stránce ji zkopíruje „Zkopírovat adresu obrázku“ v nabídce „Stáhnout obrázek“ pod pruhy.
 
 ### Jak se volí barvy?
 

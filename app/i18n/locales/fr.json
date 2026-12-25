@@ -2129,8 +2129,6 @@
   },
   "share": {
     "button": "Partager",
-    "copyLink": "Copier le lien",
-    "shareVia": "Partager…",
     "copyImage": "Copier l'adresse de l'image",
     "linkCopied": "Lien copié",
     "linkCopiedHint": "Il ouvre cette page avec les choix que contient l'adresse.",

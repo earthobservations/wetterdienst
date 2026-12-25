@@ -7,7 +7,7 @@
 
 The warming stripes of a DWD station or of a station of NOAA's GHCN daily, for temperature or precipitation, which the app makes itself of the annual values of the API (see [How the app makes the stripes](#how-the-app-makes-the-stripes)).
 
-The stripes ask for the unit that the Settings page chooses for their kind; see [Units in the tools](search-and-settings.md#units-in-the-tools). The stripes of a station are also an image for another site: see [Climate stripes as an image](embedding.md#climate-stripes-as-an-image).
+The stripes ask for the unit that the Settings page chooses for their kind; see [Units in the tools](search-and-settings.md#units-in-the-tools). The stripes of a station are also an image for another site: see [Climate stripes as an image](embedding.md#climate-stripes-as-an-image). Its address is in the **Download image** menu under the stripes (**Copy image address**).
 
 ## How the app makes the stripes
 

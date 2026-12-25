@@ -16,6 +16,14 @@ Types of changes:
 
 ## [Unreleased]
 
+### Changed
+
+- `[Share]` the Share button does the same in every tool: with a mouse one press copies the link, on
+  a touch screen it opens the device's share sheet (or copies the link where there is none). Its list
+  is gone. **Copy image address** is now beside the picture: the icon next to the widget's on the
+  Forecast, the Download image menu of the Climate stripes, and under the warnings of a place on the
+  Map (GH-5128)
+
 ## [0.70.0] - 2026-12-25
 
 ### Added

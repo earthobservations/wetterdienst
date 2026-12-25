@@ -18,4 +18,4 @@ Ja. Ein Ort hat keine Messungen und keine eigene Vorhersage, deshalb zeigt die S
 
 ### Kann ich die Vorhersage auf meiner Website oder in einer README einbinden?
 
-Ja, als Frame (`/widget`) oder als Bild (`/meteogram.svg`). Siehe [Einbetten](/docs/web-app/embedding).
+Ja, als Frame (`/widget`) oder als Bild (`/meteogram.svg`). Siehe [Einbetten](/docs/web-app/embedding). Auf der Seite kopiert das Symbol „Bildadresse kopieren“ neben dem Namen der Station ihre Adresse.

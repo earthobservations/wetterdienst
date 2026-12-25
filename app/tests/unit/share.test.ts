@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { SHARE_IMAGE_TOOLS, shareImage } from '../../app/utils/share'
+import { shareImage } from '../../app/utils/share'
 
-// The picture the Share control offers beside the link (GH-4786): worked out from the address of the page alone, so that the link and the
+// The address of the picture a tool offers to copy (GH-4786, GH-5128): worked out from the address of the page alone, so that the link and the
 // picture name one view. The parameters are those of the routes (`docs/web-app/embedding.md`, `server/utils/{stripesSvg,meteogramSvg,warningsBadge}.ts`).
-
-describe('the tools that have a picture', () => {
-  it('are the forecast, the stripes and the map', () => {
-    expect(SHARE_IMAGE_TOOLS).toEqual({ '/meteogram': 'forecast', '/stripes': 'stripes', '/map': 'map' })
-  })
-})
 
 describe('the stripes', () => {
   it('are the picture of the station, the kind and the window the address names', () => {

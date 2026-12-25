@@ -18,7 +18,7 @@ De temperatuur van een dag is het midden van het maximum en het minimum, geen ge
 
 ### Kan ik de strepen van een station in een README of op een webpagina tonen?
 
-Ja, als afbeelding: `/stripes.svg?station=02290`. Zie [Insluiten](/docs/web-app/embedding#climate-stripes-as-an-image).
+Ja, als afbeelding: `/stripes.svg?station=02290`. Zie [Insluiten](/docs/web-app/embedding#climate-stripes-as-an-image). Op de pagina kopieert “Afbeeldingsadres kopiëren” in het menu “Afbeelding downloaden” onder de strepen het.
 
 ### Hoe worden de kleuren gekozen?
 

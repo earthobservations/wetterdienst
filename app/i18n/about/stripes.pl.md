@@ -18,7 +18,7 @@ Temperatura doby to środek między jej maksimum i minimum, a nie średnia z 24 
 
 ### Czy mogę pokazać paski stacji w README lub na stronie internetowej?
 
-Tak, jako obraz: `/stripes.svg?station=02290`. Zobacz [Osadzanie](/docs/web-app/embedding#climate-stripes-as-an-image).
+Tak, jako obraz: `/stripes.svg?station=02290`. Zobacz [Osadzanie](/docs/web-app/embedding#climate-stripes-as-an-image). Na stronie kopiuje go „Skopiuj adres obrazu” w menu „Pobierz obraz” pod paskami.
 
 ### Jak dobierane są kolory?
 
