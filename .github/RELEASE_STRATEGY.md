@@ -402,7 +402,7 @@ Decided on 2026-11-08 and recorded on #2625 and #3137.
 
 ## Version Management
 
-- **Backend**: Version in `pyproject.toml` (currently `0.208.0`)
+- **Backend**: Version in `pyproject.toml` (currently `0.209.0`)
 - **App**: Version in `app/package.json` (currently `0.69.0`; the package is also marked `private`)
 - Both can be versioned independently
 - Consider semantic versioning for both

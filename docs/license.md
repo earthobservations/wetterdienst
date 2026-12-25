@@ -12,6 +12,9 @@ Natural Earth 1:50m, in the TopoJSON of [world-atlas](https://github.com/topojso
 is public domain, "Made with Natural Earth. Free vector and raster map data at
 [naturalearthdata.com](https://www.naturalearthdata.com)".
 
+The other names of places for the search by station name (`wetterdienst/util/place_names.csv.gz`) are a selection of the
+names of [GeoNames](https://www.geonames.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 The written station names of MOSMIX, DMO and POI (`wetterdienst/provider/dwd/station_names.csv` and
 `station_name_words.txt`) are made of data of Deutscher Wetterdienst and of [GeoNames](https://www.geonames.org), both
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
