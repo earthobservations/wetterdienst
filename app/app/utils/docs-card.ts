@@ -3,8 +3,8 @@
 // cut reaches ends at a word, with an ellipsis.
 
 // the end of a sentence: its mark before a space or at the end of the text, whatever starts the next one (a sentence may start with
-// `wetterdienst`). Not the dot of an abbreviation, and not one of the three of a cut
-const SENTENCE_END = /(?<!\b(?:e\.g|i\.e|etc|vs|cf)|\.\.)[.!?](?=\s|$)/
+// `wetterdienst`), or before the three dots of a cut that fell right after it. Not the dot of an abbreviation, and not one of those three
+const SENTENCE_END = /(?<!\b(?:e\.g|i\.e|etc|vs|cf)|\.\.)[.!?](?=\s|$|\.\.\.$)/
 
 export function cardDescription(description: string): string {
   const end = SENTENCE_END.exec(description)
