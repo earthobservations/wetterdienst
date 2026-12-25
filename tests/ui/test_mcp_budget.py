@@ -229,7 +229,8 @@ def test_a_window_without_a_closing_date_ends_where_the_answer_does(monkeypatch:
 def test_one_timestamp_over_the_budget_is_cut_through(monkeypatch: pytest.MonkeyPatch) -> None:
     """Only where a single timestamp is more than the budget are its rows cut, and the note says so."""
     base = _values_result_of_shape("long")
-    stamp = _NOW + dt.timedelta(hours=1)
+    # far ahead, so that the first of the two timestamps is the nearer to now whenever this runs (GH-5112)
+    stamp = dt.datetime(2100, 1, 1, tzinfo=dt.UTC)
     # 600 stations at one timestamp: about 150,000 characters of rows that no window can split
     rows = [
         {
