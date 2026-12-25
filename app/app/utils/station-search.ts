@@ -1,5 +1,8 @@
 import type { GhcnStationColumns } from '#shared/types/ghcn-stations'
-import { fold } from './palette'
+import { fold, foldSpelled } from './palette'
+
+// as the lists that have no umlauts write a name (`MUENCHEN`): re-exported for the callers of the matching
+export { foldSpelled }
 
 // The stations the search of the header finds by name or number (GH-3790): the matching of a query against a list of stations that
 // the app's server keeps as columns (`server/utils/stationSearch.ts`), apart from the server so that a test can hold it. The rule is
@@ -55,15 +58,6 @@ export interface StationMatches {
 export const MIN_NAME_LETTERS = 3
 
 /**
- * A text folded as the lists of the stations that have no umlauts write one: `ä`, `ö`, `ü` as `ae`, `oe`, `ue` and `ß` as `ss`, which is how
- * the forecast's and NOAA's lists spell `München` (`MUENCHEN`) and DWD's measuring stations do not (`Fuhlsbüttel`). A query is looked for in
- * both spellings, so that `münchen` and `muenchen` find the station of either list.
- */
-export function foldSpelled(text: string): string {
-  return fold(text.replace(/[äöüß]/gi, letter => ({ ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' })[letter.toLowerCase()]!))
-}
-
-/**
  * Folds a list of stations once, for {@link matchStations} to compare a query with.
  *
  * @param columns - The list, as the server keeps it
@@ -75,8 +69,8 @@ export function prepareStations<C extends StationFields>(columns: C, reports: (l
   const names = columns.name.map((name, index) => {
     const text = name ?? ''
     const plain = fold(text)
-    // only a name with an umlaut can be written another way
-    if (/[äöüß]/i.test(text))
+    // only a name with an umlaut or a Nordic letter can be written another way
+    if (/[äöüåø]/i.test(text))
       spelled.set(index, foldSpelled(text))
     return plain
   })

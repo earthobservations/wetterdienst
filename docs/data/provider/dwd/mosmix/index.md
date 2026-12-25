@@ -12,6 +12,24 @@ and is published every hour while MOSMIX-L has a set of 114 parameters and is re
 Each element has its own window (1, 3, 6, 12 or 24 h), its own UTC steps and its own last step, and `RR1c` and
 `RR3c` are zero late in a run while the 12 and 24 h totals still carry rain: see [the elements](elements/index.md).
 
+## Station names
+
+DWD's station catalogue writes nearly all names in capitals, mostly without umlauts or accents, and cuts them at 20
+characters. Wetterdienst writes them properly, for MOSMIX, [DMO](../dmo/index.md) and [POI](../poi/index.md). The
+station ids do not change. Compare stations by `station_id`, not by name.
+
+- A station that is also in DWD's observation list gets the name from there: `GANGKOFEN (KLAERANLA` is
+  `Gangkofen (Kläranlage)`.
+- In Germany, Austria and Switzerland, words get the umlauts and `ß` of DWD's own names. There is no blanket `ue` to
+  `ü`: Moers and Uelzen have none.
+- Elsewhere, accents come from a place of that name nearby in [GeoNames](https://www.geonames.org) (CC BY 4.0), where
+  the letters are otherwise the same: `LODZ` is `Łódź`. No name is replaced by another: `WARSCHAU` is `Warschau`.
+- Every other name only changes its case. Codes and abbreviations stay as they are (`AFB`, `KKW`).
+
+Some names stay cut, and some stay without their umlauts or accents, where DWD's lists and GeoNames do not say how they
+are written. A station that DWD renames after a release gets its new name by these rules, without a completion or a
+GeoNames accent until the next release.
+
 ## MOSMIX-SNOW
 
 The dataset `hourly/snow` is [MOSMIX-SNOW](https://www.dwd.de/EN/ourservices/met_application_mosmix_snow/met_application_mosmix_snow.html),

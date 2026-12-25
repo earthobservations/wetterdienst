@@ -1,0 +1,466 @@
+# Station names from DWD's observation lists (rule observation) and with accents from GeoNames (https://www.geonames.org, CC BY 4.0, rule geonames).
+# Built by scripts/build_station_names.py on 2026-12-25; do not edit.
+station_id,dwd_name,name,rule
+01025,TROMSOE,Tromsø,geonames
+01112,BRONNOYSUND/BRONNOY,Brønnøysund/Bronnoy,geonames
+01152,BODOE,Bodø,geonames
+01210,ALESUND AIRP,Ålesund Airp,geonames
+02049,GALLIVARE APT,Gällivare Apt,geonames
+02186,LULEA,Luleå,geonames
+02267,ORNSKOLDSVIK,Örnsköldsvik,geonames
+02286,UMEA,Umeå,geonames
+02366,TIMRA/MIDLANDA,Timrå/Midlanda,geonames
+02378,SODERHAMN,Söderhamn,geonames
+02435,BORLANGE,Borlänge,geonames
+02512,GOETEBORG,Göteborg,geonames
+02513,GOETEBORG,Göteborg,geonames
+02550,JONKOPING,Jönköping,geonames
+02562,LINKOPING,Linköping,geonames
+02566,MALILLA,Målilla,geonames
+02574,NORRKOPING,Norrköping,geonames
+02607,ANGELHOLM,Ängelholm,geonames
+02623,HORBY,Hörby,geonames
+02635,MALMO,Malmö,geonames
+02641,VAXJO,Växjö,geonames
+02648,VAEXJOE,Växjö,geonames
+02810,ENONTEKIO,Enontekiö,geonames
+02830,KITTILA,Kittilä,geonames
+02836,SODANKYLA,Sodankylä,geonames
+02935,JYVASKYLA,Jyväskylä,geonames
+04018,KEFLAVIK,Keflavík,geonames
+04030,REYKJAVIK,Reykjavík,geonames
+06030,ALBORG,Ålborg,geonames
+06052,THYBORON,Thyborøn,geonames
+06160,VAERLOESE,Værløse,geonames
+06190,ROENNE/BORNH.,Rønne/Bornh.,geonames
+06602,DELEMONT,Delémont,geonames
+06604,NEUCHATEL,Neuchâtel,geonames
+06704,BIERE,Bière,geonames
+06722,EVOLENE-VILLAZ,Evolène-Villaz,geonames
+07038,EVREUX,Évreux,geonames
+07139,ALENCON,Alençon,geonames
+07173,EPINAL,Épinal,geonames
+07249,ORLEANS,Orléans,geonames
+07288,BESANCON,Besançon,geonames
+07354,CHATEAUROUX,Châteauroux,geonames
+07385,MACON,Mâcon,geonames
+07475,ST. ETIENNE,St. Étienne,geonames
+07491,CHAMBERY - AIX,Chambéry - Aix,geonames
+07577,MONTELIMAR,Montélimar,geonames
+07593,BRIANCON,Briançon,geonames
+07645,NIMES/COURBESSAC,Nîmes/Courbessac,geonames
+07667,HYERES/ALMANARRE,Hyères/Almanarre,geonames
+07680,ST.RAPHAEL,St.Raphaël,geonames
+08001,LA CORUNA,La Coruña,geonames
+08013,AVILES/DIV.PAST,Avilés/Div.Past,geonames
+08014,GIJON,Gijón,geonames
+08027,SAN SEBASTIAN/IGUEL.,San Sebastián/Iguel.,geonames
+08029,SAN SEBASTIAN/FUENT.,San Sebastián/Fuent.,geonames
+08055,LEON,León,geonames
+08171,LERIDA,Lérida,geonames
+08370,JAVEA/YUNTAMIEN,Jávea/Yuntamien,geonames
+08410,CORDOBA,Córdoba,geonames
+08432,AGUILAS,Águilas,geonames
+08482,MALAGA,Málaga,geonames
+08487,ALMERIA,Almería,geonames
+10210,FRIESOYTHE-ALTENOYTH,Friesoythe-Altenoythe,observation
+10686,WUNSIEDEL-SCHOENBRUN,Wunsiedel-Schönbrunn,observation
+10747,KAISERSBACH-CRONHUET,Kaisersbach-Cronhütte,observation
+11423,PRIMDA,Přimda,geonames
+11450,PLZEN (AUT. STATION),Plzeň (Aut. Station),geonames
+11502,USTI NAD LABEM,Ústí nad Labem,geonames
+11538,TEMELIN,Temelín,geonames
+11546,CESKE BUDEJOVICE-ROZ,České Budějovice-Roz,geonames
+11624,CASLAV,Čáslav,geonames
+11628,KRAMOLIN-KOSETICE,Kramolin-Košetice,geonames
+11643,PEC POD SNEZKOU,Pec pod Sněžkou,geonames
+11679,USTI NAD ORLICI,Ústí nad Orlicí,geonames
+11692,NAMEST NAD OSLAVOU,Náměšť nad Oslavou,geonames
+11698,KUCHAROVICE,Kuchařovice,geonames
+11710,LUKA,Luká,geonames
+11774,HOLESOV,Holešov,geonames
+11782,OSTRAVA/MOSNOV,Ostrava/Mošnov,geonames
+11819,JASLOVSKE BOHUNICE,Jaslovské Bohunice,geonames
+11826,PIESTANY,Piešťany,geonames
+11903,SLIAC,Sliač,geonames
+11927,LUCENEC,Lučenec,geonames
+11938,TELGART,Telgárt,geonames
+11968,KOSICE,Košice,geonames
+12120,LEBA,Łeba,geonames
+12150,GDANSK,Gdańsk,geonames
+12160,ELBLAG,Elbląg,geonames
+12185,KETRZYN,Kętrzyn,geonames
+12195,SUWALKI,Suwałki,geonames
+12200,SWINOUJSCIE,Świnoujście,geonames
+12230,PILA,Piła,geonames
+12250,TORUN,Toruń,geonames
+12270,MLAWA,Mława,geonames
+12280,MIKOLAJKI,Mikołajki,geonames
+12295,BIALYSTOK,Białystok,geonames
+12310,SLUBICE,Słubice,geonames
+12330,POZNAN,Poznań,geonames
+12345,KOLO,Koło,geonames
+12360,PLOCK,Płock,geonames
+12400,ZIELONA GORA,Zielona Góra,geonames
+12424,WROCLAW II,Wrocław II,geonames
+12455,WIELUN,Wieluń,geonames
+12465,LODZ,Łódź,geonames
+12469,SULEJOW,Sulejów,geonames
+12500,JELENIA GORA,Jelenia Góra,geonames
+12520,KLODZKO,Kłodzko,geonames
+12540,RACIBORZ,Racibórz,geonames
+12550,CZESTOCHOWA,Częstochowa,geonames
+12566,KRAKOW,Kraków,geonames
+12580,RZESZOW-JASIONKA,Rzeszów-Jasionka,geonames
+12600,BIELSKO-BIALA,Bielsko-Biała,geonames
+12660,NOWY SACZ,Nowy Sącz,geonames
+12815,MOSONMAGYAROVAR,Mosonmagyaróvár,geonames
+12822,GYOR,Győr,geonames
+12825,PAPA,Pápa,geonames
+12830,VESZPREM,Veszprém,geonames
+12846,AGARD,Agárd,geonames
+12910,SZENTGOTTHARD,Szentgotthárd,geonames
+12922,SARMELLEK,Sármellék,geonames
+12935,SIOFOK,Siófok,geonames
+12942,PECS/POGANY,Pécs/Pogany,geonames
+12970,KECSKEMET,Kecskemét,geonames
+12992,BEKESCSABA,Békéscsaba,geonames
+13272,BEOGRAD/SURCIN,Beograd/Surčin,geonames
+13459,NIKSIC,Nikšić,geonames
+13610,KUKES,Kukës,geonames
+13611,DURRES,Durrës,geonames
+14280,OSIJEK-CEPIN,Osijek-Čepin,geonames
+14301,POREC,Poreč,geonames
+14330,GOSPIC,Gospić,geonames
+14528,BIHAC,Bihać,geonames
+14554,GRADACAC,Gradačac,geonames
+15020,BOTOSANI,Botoșani,geonames
+15150,BACAU,Bacău,geonames
+15235,FAGARAS,Făgăraș,geonames
+15247,TIMISOARA,Timișoara,geonames
+15338,ORAVITA,Oravița,geonames
+15480,CONSTANTA,Constanța,geonames
+16147,FORLI,Forlì,geonames
+17024,INEBOLU,İnebolu,geonames
+17031,CARSAMBA/SAMSUN,Çarşamba/Samsun,geonames
+17054,CORLU,Çorlu,geonames
+17056,TEKIRDAG,Tekirdağ,geonames
+17060,ISTANBUL,İstanbul,geonames
+17117,BURSA/YENISEHIR,Bursa/Yenişehir,geonames
+17219,IZMIR/ADNAN MENDERE,İzmir/Adnan Mendere,geonames
+17280,DIYARBAKIR,Diyarbakır,geonames
+26231,PARNU-SAUGA,Pärnu-Sauga,geonames
+26249,VORU,Võru,geonames
+26346,ALUKSNE,Alūksne,geonames
+26406,LIEPAJA,Liepāja,geonames
+26422,RIGA,Rīga,geonames
+26501,MAZEIKIAI,Mažeikiai,geonames
+26504,N. AKMENE,N. Akmenė,geonames
+26505,SVENTOJI,Šventoji,geonames
+26509,KLAIPEDA,Klaipėda,geonames
+26515,TELSIAI,Telšiai,geonames
+26524,SIAULIAI,Šiauliai,geonames
+26528,SEDUVA,Šeduva,geonames
+26529,PANEVEZYS,Panevėžys,geonames
+26531,BIRZAI,Biržai,geonames
+26539,ROKISKIS CS,Rokiškis CS,geonames
+26547,DUKSTAS,Dūkštas,geonames
+26600,SILUTE,Šilutė,geonames
+26615,TAURAGE,Tauragė,geonames
+26634,UKMERGE,Ukmergė,geonames
+26714,MARIJAMPOLE,Marijampolė,geonames
+26737,VARENA,Varėna,geonames
+33745,BALTI,Bălți,geonames
+33821,DUBASARI,Dubăsari,geonames
+61250,MENAKA,Ménaka,geonames
+64756,ABECHE,Abéché,geonames
+65387,LOME,Lomé,geonames
+65528,ODIENNE,Odienné,geonames
+71627,MONTREAL DORVAL,Montréal Dorval,geonames
+71714,"QUEBEC,QUE.","Québec,Que.",geonames
+71811,SEPT-ILES QUE.,Sept-Îles Que.,geonames
+76459,MAZATLAN/G. BUELNA,Mazatlán/G. Buelna,geonames
+76595,CANCUN,Cancún,geonames
+76644,AEROP.INT. MERIDA,Aerop.Int. Mérida,geonames
+76679,MEXICO INT.,México Int.,geonames
+78255,CAMAGUEY AEROPUERTO,Camagüey Aeropuerto,geonames
+78258,HOLGUIN,Holguín,geonames
+78315,PINAR DEL RIO,Pinar del Río,geonames
+78767,PUERTO LIMON,Puerto Limón,geonames
+78792,PANAMA TOCUMEN APT,Panamá Tocumen Apt,geonames
+80001,SAN ANDRES ISLAND,San Andrés Island,geonames
+80063,MONTERIA,Montería,geonames
+80110,MEDELLIN/OLAYA,Medellín/Olaya,geonames
+80214,IBAGUE,Ibagué,geonames
+80222,BOGOTA,Bogotá,geonames
+80308,POPAYAN VALENCIA APT,Popayán Valencia Apt,geonames
+80438,MERIDA/VENEZUELA,Mérida/Venezuela,geonames
+82099,MACAPA,Macapá,geonames
+82106,SAO GABRIEL CACHOEI,São Gabriel Cachoei,geonames
+82191,BELEM,Belém,geonames
+82193,BELEM/INTL.,Belém/Intl.,geonames
+82591,MOSSORO/DIX SEPT R.,Mossoró/Dix Sept R.,geonames
+82993,MACEIO,Maceió,geonames
+83349,ILHEUS,Ilhéus,geonames
+83362,CUIABA/INTL.,Cuiabá/Intl.,geonames
+83377,BRASILIA,Brasília,geonames
+83378,BRASILIA/INTL.,Brasília/Intl.,geonames
+83423,GOIANIA,Goiânia,geonames
+83579,ARAXA,Araxá,geonames
+83648,VITORIA,Vitória,geonames
+83703,PONTA PORA AEROPORTO,Ponta Porã Aeroporto,geonames
+83726,SAO CARLOS,São Carlos,geonames
+83773,AVARE,Avaré,geonames
+83780,SAO PAULO,São Paulo,geonames
+83827,FOZ DO IGUACU AERP.,Foz do Iguaçu Aerp.,geonames
+83883,CHAPECO,Chapecó,geonames
+83899,FLORIANOPOLIS AERP.,Florianópolis Aerp.,geonames
+83920,SAO JOAQUIM,São Joaquim,geonames
+83981,BAGE/GUSTAVO KRAEMER,Bagé/Gustavo Kraemer,geonames
+85682,CONCEPCION,Concepción,geonames
+86218,ASUNCION,Asunción,geonames
+87344,CORDOBA/ARGENTINIEN,Córdoba/Argentinien,geonames
+87506,MALARGUE AERO,Malargüe Aero,geonames
+87750,BAHIA BLANCA,Bahía Blanca,geonames
+91592,NOUMEA,Nouméa,geonames
+A160,FLENSBURG (SCHAEFERH,Flensburg (Schäferhaus),observation
+A443,OSTENFELD (RENDSBURG,Ostenfeld (Rendsburg),observation
+A653,PADENSTEDT (PONY-PAR,Padenstedt (Pony-Park),observation
+A791,"SCHWARTAU,BAD -GROSS","Schwartau,Bad-Groß Parin",observation
+B203,BASTORF-KAEGSDORF (S,Bastorf-Kägsdorf (SWN),observation
+B482,GROSS KIESOW-SCHLAGT,Groß Kiesow-Schlagtow,observation
+B728,NEUSTADT-GLEWE-FRIED,Neustadt-Glewe-Friedrichsmoor,observation
+E067,"LANGEN-HOLSSEL, KREI","Langen-Holßel, Kreis Cuxhaven",observation
+E078,"STEINAU,KR.CUXHAVEN","Steinau, Kr. Cuxhaven",observation
+E099,MITTELNKIRCHEN-HOHEN,Mittelnkirchen-Hohenfelde,observation
+E103,NORDEN-LEYBUCHTPOLDE,Norden-Leybuchtpolder,observation
+E246,SCHWANEWEDE-NEUENKIR,Schwanewede-Neuenkirchen,observation
+E254,WORPSWEDE-HUETTENBUS,Worpswede-Hüttenbusch,observation
+E342,OTTERSBERG-OTTERSTED,Ottersberg-Otterstedt,observation
+E651,"KIRCHDORF, KREIS DIE","Kirchdorf, Kreis Diepholz",observation
+E667,NEUSTADT AM RUEBENBE,Neustadt am Rübenberge,observation
+E744,BARSINGHAUSEN-HOHENB,Barsinghausen-Hohenbostel,observation
+E748,SALZHEMMENDORF-LAUEN,Salzhemmendorf-Lauenstein,observation
+E755,HANNOVER-HERRENHAUSE,Hannover-Herrenhausen,observation
+E955,"LAUTERBERG,BAD-BARTO","Lauterberg,Bad-Bartolfelde",observation
+F172,MITTENWALDE/UCKERMAR,Mittenwalde/Uckermark,observation
+F178,NEURUPPIN-GUEHLEN GL,Neuruppin-Gühlen Glienicke,observation
+F325,KREMMEN-GROSS ZIETHE,Kremmen-Groß Ziethen,observation
+F9103,PARANA/GEN URQUIZA,Paraná/Gen Urquiza,geonames
+F9105,CORDOBA/ESC AVIACION,Córdoba/Esc Aviacion,geonames
+F9109,RIO CUARTO AREA MAT,Río Cuarto Area Mat,geonames
+F9121,RIO GRANDE,Río Grande,geonames
+F9122,RIO GALLEGOS/PILOTO,Río Gallegos/Piloto,geonames
+F9123,NEUQUEN/PRES. PERON,Neuquén/Pres. Peron,geonames
+F9126,TUCURUI,Tucuruí,geonames
+F9131,QUIBDO/EL CARANO,Quibdó/El Carano,geonames
+F9134,MATURIN,Maturín,geonames
+F9135,EL VIGIA/P. ALFONZO,El Vigía/P. Alfonzo,geonames
+F9403,CACADOR,Caçador,geonames
+F9412,MARILIA,Marília,geonames
+F9427,MACAE,Macaé,geonames
+F9711,NORRKOPING/KUNGSANG,Norrköping/Kungsang,geonames
+F9734,CULIACAN,Culiacán,geonames
+F9739,SAN LUIS POTOSI INTL,San Luis Potosí Intl,geonames
+F9740,TORREON,Torreón,geonames
+F9744,PANAMA PACIFICO INTL,Panamá Pacifico Intl,geonames
+F9767,CUCUTA / CAMILO DAZA,Cúcuta / Camilo Daza,geonames
+H058,STEINFURT-BURGSTEINF,Steinfurt-Burgsteinfurt,observation
+H145,OSTBEVERN-SCHIRLHEID,Ostbevern-Schirlheide,observation
+H281,"LAGE, KREIS LIPPE-HO","Lage, Kreis Lippe-Hörste",observation
+H377,LIPPSTADT-BOEKENFOER,Lippstadt-Bökenförde,observation
+H460,"SASSENDORF, BAD-BEUS","Sassendorf, Bad-Beusingsen",observation
+H543,BRECKERFELD-WENGEBER,Breckerfeld-Wengeberg,observation
+H655,WIPPERFUERTH-GARDEWE,Wipperfürth-Gardeweg,observation
+H658,MEINERZHAGEN-REDLEND,Meinerzhagen-Redlendorf,observation
+H669,ATTENDORN-NEULISTERN,Attendorn-Neulisternohl,observation
+H681,SCHMALLENBERG-SELLIN,Schmallenberg-Sellinghausen,observation
+H718,JUELICH (KLAERANLAGE,Jülich (Kläranlage),observation
+H721,BEDBURG-WEILER HOHEN,Bedburg-Weiler Hohenholz,observation
+H767,NUEMBRECHT AUF DEM L,Nümbrecht auf dem Lindchen,observation
+H768,MOENCHENGLADBACH-HIL,Mönchengladbach-Hilderath,observation
+H791,"BERLEBURG, BAD-ARFEL","Berleburg, Bad-Arfeld",observation
+H862,NEUNKIRCHEN-SEELSCHE,Neunkirchen-Seelscheid-Krawinkel,observation
+H908,MONSCHAU-KALTERHERBE,Monschau-Kalterherberg,observation
+H932,WEILERSWIST-LOMMERSU,Weilerswist-Lommersum,observation
+J731,NOHFELDEN-GONNESWEIL,Nohfelden-Gonnesweiler,observation
+K065,PETERSLAHR (KLAERANL,Peterslahr (Kläranlage),observation
+K081,HACHENBURG/WESTERWAL,Hachenburg/Westerwaldkreis,observation
+K240,"KALTENBORN, HOHE ACH","Kaltenborn, Hohe Acht",observation
+K259,"POLCH, KR. MAYEN-KOB","Polch, Kr. Mayen-Koblenz",observation
+K501,"KIRCHBERG, RHEIN-HUN","Kirchberg, Rhein-Hunsrück-Kreis",observation
+K515,ZEMMER (FORSTHAUS MU,Zemmer (Forsthaus Mülchen),observation
+K533,"KLEINICH, KR. BERNKA","Kleinich, Kr. Bernkastel-Wittlich",observation
+K539,"BRUCHWEILER, KR. BIR","Bruchweiler, Kr. Birkenfeld",observation
+K666,BAYERFELD-STECKWEILE,Bayerfeld-Steckweiler-Schmalfelderhof,observation
+K761,DOERRMOSCHEL-FELSBER,Dörrmoschel-Felsbergerhof,observation
+K763,ECKELSHEIM (VILLA BA,Eckelsheim (Villa Bäder),observation
+K764,HOMBERG-SCHOENBORNER,Homberg-Schönbornerhof,observation
+K918,ZWEIBRUECKEN (KLAERA,Zweibrücken (Kläranlage),observation
+L101,WILLINGEN/HOCHSAUERL,Willingen/Hochsauerland,observation
+L131,AROLSEN-VOLKHARDINGH,"Arolsen-Volkhardinghausen, Bad",observation
+L171,WITZENHAUSEN-ZIEGENH,Witzenhausen-Ziegenhagen,observation
+L201,BATTENBERG-HOF KARLS,Battenberg-Hof Karlsburg,observation
+L271,HESSISCH LICHTENAU-F,Hessisch Lichtenau-Fürstenhagen,observation
+L292,ESCHWEGE-ELTMANNSHAU,Eschwege-Eltmannshausen,observation
+L299,HERLESHAUSEN-ARCHFEL,Herleshausen-Archfeld,observation
+L312,WETTER/HESSEN-AMOENA,Wetter/Hessen-Amönau,observation
+L355,NEUKIRCHEN-HAUPTSCHW,Neukirchen-Hauptschwenda,observation
+L442,AMOENEBURG-RUEDIGHEI,Amöneburg-Rüdigheim,observation
+L521,ASSLAR KLEIN-ALTENST,Aßlar Klein-Altenstädten,observation
+L714,HOHENSTEIN-BREITHARD,Hohenstein-Breithardt,observation
+L732,"HOMBURG, BAD (FILTER","Homburg, Bad (Filterwerk)",observation
+L744,"VILBEL, BAD-DORTELWE","Vilbel, Bad-Dortelweil",observation
+L781,"SODEN,BAD-SALMUENSTE","Soden, Bad-Salmünster",observation
+L865,GROSS-GERAU-WALLERST,Groß-Gerau-Wallerstädten,observation
+L891,ROEDERMARK-OBER-RODE,Rödermark-Ober-Roden,observation
+L926,LAUTERTAL/ODENWALD-R,Lautertal/Odenwald-Reichenbach,observation
+M301,SUEDEICHSFELD-WENDEH,Südeichsfeld-Wendehausen,observation
+M412,HOERSELBERG-HAINICH-,Hörselberg-Hainich-Behringen,observation
+M439,"BERKA, BAD (FLUGPLAT","Berka, Bad (Flugplatz)",observation
+M473,CROSSEN/ELSTER-NICKE,Crossen/Elster-Nickelsdorf,observation
+M640,DREI GLEICHEN-MUEHLB,Drei Gleichen-Mühlberg,observation
+M691,HARTH-POELLNITZ NEUN,Harth-Pöllnitz Neundorf,observation
+M938,FRANKENBLICK-MENGERS,Frankenblick-Mengersgereuth-Hämmern,observation
+N135,WINTERFELD-SALLENTHI,Winterfeld-Sallenthin,observation
+N426,WEISSENFELS-WENGELSD,Weißenfels-Wengelsdorf,observation
+N532,HECKLINGEN-GROSS BOE,Hecklingen-Groß Börnecke,observation
+N543,WALTERNIENBURG-RONNE,Walternienburg-Ronney,observation
+N750,SEEGEBIET MANSFELDER,Seegebiet Mansfelder Land-Dederstedt,observation
+N855,FREYBURG/UNSTRUT-ZEU,Freyburg/Unstrut-Zeuchfeld,observation
+O039,SCHOENWOELKAU-BRINNI,Schönwölkau-Brinnis,observation
+O204,MARKRANSTAEDT-GROSSL,Markranstädt-Großlehna,observation
+O400,GEITHAIN-NIEDERGRAEF,Geithain-Niedergräfenhain,observation
+O625,FRANKENBERG-ALTENHAI,Frankenberg-Altenhain,observation
+O708,CRIMMITSCHAU-MANNICH,Crimmitschau-Mannichswalde,observation
+O725,SANKT EGIDIEN-KUHSCH,Sankt Egidien-Kuhschnappel,observation
+O842,DEUTSCHNEUDORF-BRUED,Deutschneudorf-Brüderwiese,observation
+O877,STUETZENGRUEN-HUNDSH,Stützengrün-Hundshübel,observation
+O950,WEISCHLITZ-HEINERSGR,Weischlitz-Heinersgrün,observation
+P004,OBERLEICHTERSBACH-MO,Oberleichtersbach-Modlos,observation
+P0116,NEUERN/NYRSKO,Neuern/Nýrsko,geonames
+P0371,MERIBEL,Méribel,geonames
+P0373,VAL D'ISERE,Val d'Isère,geonames
+P038,SULZDORF AN DER LEDE,Sulzdorf an der Lederhecke,observation
+P0398,FUNAESDALEN,Funäsdalen,geonames
+P048,PFARRWEISACH-LOHR (P,Pfarrweisach-Lohr (Pegel),observation
+P0495,CHAMPERY,Champéry,geonames
+P0520,SAO SEBASTIAO,São Sebastião,geonames
+P0529,TREGUIER,Tréguier,geonames
+P0576,BLANKENBURG / HARZ,Blankenburg/Harz,observation
+P120,"GRAEFENDORF,KR.MAIN-","Gräfendorf,Kr.Main-Spessart",observation
+P141,KOENIGSBERG/BAYERN-H,Königsberg/Bayern-Holzhausen,observation
+P147,OBERAURACH-FATSCHENB,Oberaurach-Fatschenbrunn,observation
+P151,RENTWEINSDORF-TREINF,Rentweinsdorf-Treinfeld,observation
+P158,SCHESSLITZ-KOETTENSD,Scheßlitz-Köttensdorf,observation
+P185,WALDERSHOF-SCHAFBRUC,Waldershof-Schafbruck,observation
+P198,TIRSCHENREUTH-LODERM,Tirschenreuth-Lodermühl,observation
+P222,ALTERTHEIM-OBERALTER,Altertheim-Oberaltertheim,observation
+P243,SCHLUESSELFELD (KLAE,Schlüsselfeld (Kläranlage),observation
+P249,WILHELMSDORF/MITTELF,Wilhelmsdorf/Mittelfranken,observation
+P252,ALTENDORF/OBERFRANKE,Altendorf/Oberfranken,observation
+P287,FREIHUNG-GROSSSCHOEN,Freihung-Großschönbrunn,observation
+P292,PLOESSBERG-LIEBENSTE,Plößberg-Liebenstein (Speicher),observation
+P299,SCHOENSEE-DIETERSDOR,Schönsee-Dietersdorf,observation
+P300,SIMMERSHOFEN-ADELHOF,Simmershofen-Adelhofen,observation
+P305,ROTHENBURG OB DER TA,Rothenburg ob der Tauber,observation
+P308,NEUBURG/KAMMEL-LANGE,Neuburg/Kammel-Langenhaslach,observation
+P319,WEIDENBACH-WEIHERSCH,Weidenbach-Weiherschneidbach,observation
+P327,ROHR/MITTELFRANKEN-D,Rohr/Mittelfranken-Dechendorf,observation
+P337,WENDELSTEIN-KLEINSCH,Wendelstein-Kleinschwarzenlohe,observation
+P356,"KASTL, KREIS AMBERG-","Kastl, Kreis Amberg-Sulzbach",observation
+P362,NABBURG (FLUSSMEISTE,Nabburg (Flussmeisterstelle),observation
+P382,TREFFELSTEIN-WITZELS,Treffelstein-Witzelsmühle,observation
+P389,"WEIDING, KREIS CHAM-","Weiding, Kreis Cham-Dalking",observation
+P405,DINKELSBUEHL-OBERWIN,Dinkelsbühl-Oberwinstetten,observation
+P410,BECHHOFEN/MITTELFRAN,Bechhofen/Mittelfranken-Voggendorf,observation
+P417,WASSERTRUEDINGEN (KL,Wassertrüdingen (Kläranlage),observation
+P420,PLEINFELD-MANDLESMUE,Pleinfeld-Mandlesmühle,observation
+P422,ROTHSEE BEI ALLERSBE,Rothsee bei Allersberg,observation
+P451,TEUBLITZ (KLAERANLAG,Teublitz (Kläranlage),observation
+P467,WIESENFELDEN-UTZENZE,Wiesenfelden-Utzenzell,observation
+P517,BISSINGEN (KLAERANLA,Bissingen (Kläranlage),observation
+P521,TAGMERSHEIM-BLOSSENA,Tagmersheim-Blossenau,observation
+P535,INGOLSTADT (FLUSSMEI,Ingolstadt (Flussmeisterstelle),observation
+P551,LANGQUAID-OBERSCHNEI,Langquaid-Oberschneidhart,observation
+P568,PILSTING-BAECKERMUEH,Pilsting-Bäckermühle,observation
+P576,"MOOS,KR. DEGGENDORF-","Moos,Kr. Deggendorf-Maxmühle",observation
+P581,KIRCHBERG/NIEDERBAYE,Kirchberg/Niederbayern-Zell,observation
+P586,SALDENBURG-ENTSCHENR,Saldenburg-Entschenreuth,observation
+P618,DIEDORF/SCHWABEN-BIB,Diedorf/Schwaben-Biburg,observation
+P621,RAIN AM LECH-WALLERD,Rain am Lech-Wallerdorf,observation
+P642,SCHWEITENKIRCHEN-SUE,Schweitenkirchen-Sünzhausen,observation
+P658,STEINKIRCHEN-HOFSTAR,Steinkirchen-Hofstarring,observation
+P663,MAMMING-SCHNEIDERBER,Mamming-Schneiderberg,observation
+P664,MARKLKOFEN (BETRIEBS,Marklkofen (Betriebsstelle Vilstalsee),observation
+P668,GANGKOFEN (KLAERANLA,Gangkofen (Kläranlage),observation
+P674,"FALKENBERG,KR.ROTTAL","Falkenberg,Kr.Rottal-Inn",observation
+P678,WURMANNSQUICK-EGELSB,Wurmannsquick-Egelsberg,observation
+P682,EGING AM SEE-ROHRBAC,Eging am See-Rohrbachholz,observation
+P688,ROTTHALMUENSTER (LAN,Rotthalmünster (Landwirtschaftsamt),observation
+P697,UNTERGRIESBACH-SCHAI,Untergriesbach-Schaibing,observation
+P699,UNTERGRIESBACH-GLOTZ,Untergriesbach-Glotzing,observation
+P702,WEISSENHORN-OBERREIC,Weißenhorn-Oberreichenbach,observation
+P718,BREITENBRUNN-FUERBUC,Breitenbrunn-Fürbuch,observation
+P761,ADELSDORF (KLAERANLA,Adelsdorf (Kläranlage),observation
+P764,HAIMHAUSEN-OTTERSHAU,Haimhausen-Ottershausen,observation
+P811,OBERSTAUFEN-THALKIRC,Oberstaufen-Thalkirchdorf,observation
+P824,VILGERTSHOFEN-PFLUGD,Vilgertshofen-Pflugdorf,observation
+P829,STEINGADEN-LAUTERBAC,Steingaden-Lauterbach,observation
+P833,DIESSEN/AMMERSEE-DET,Dießen/Ammersee-Dettenschwang,observation
+P860,"DEISENHOFEN, KREIS M","Deisenhofen, Kreis München",observation
+P862,FELDKIRCHEN-WESTERHA,Feldkirchen-Westerham-Lenzmühle,observation
+P873,VOGTAREUTH (KLAERANL,Vogtareuth (Kläranlage),observation
+P875,CHIEMSEE-HERRENCHIEM,Chiemsee-Herrenchiemsee,observation
+P887,SIGMARSZELL-ZEISERTS,Sigmarszell-Zeisertsweiler,observation
+P894,WAGING AM SEE-SCHNOE,Waging am See-Schnöbling,observation
+P917,SONTHOFEN (FLUSSMEIS,Sonthofen (Flussmeisterstelle),observation
+P923,MARKTOBERDORF-SULZSC,Marktoberdorf-Sulzschneid,observation
+P924,OY-MITTELBERG-PETERS,Oy-Mittelberg-Petersthal,observation
+P929,SCHWANGAU-HORN (LFW),Schwangau-Horn (LfW),observation
+P931,BERNBEUREN-PRACHTSRI,Bernbeuren-Prachtsried,observation
+P938,GARMISCH-PARTENKIRCH,Garmisch-Partenkirchen-Griesen,observation
+P946,"MEHRING, KR. ALTOETT","Mehring, Kr. Altötting-Niederholz",observation
+P957,LENGGRIES (SYLVENSTE,Lenggries (Sylvenstein),observation
+P960,WAAKIRCHEN-DEMMELBER,Waakirchen-Demmelberg,observation
+P962,"FEILNBACH, BAD","Feilnbach,Bad",observation
+P965,MIESBACH (KLAERANLAG,Miesbach (Kläranlage),observation
+P966,OBERE FIRSTALM/SCHLI,Obere Firstalm/Schlierseer Berge,observation
+P971,BRANNENBURG-DEGERNDO,Brannenburg-Degerndorf,observation
+P973,TEISENDORF-NEUKIRCHE,Teisendorf-Neukirchen (Wildberg),observation
+P981,UNTERWOESSEN-HINTERW,Unterwössen-Hinterwössen,observation
+P983,RUHPOLDING (KLAERANL,Ruhpolding (Kläranlage),observation
+P988,ALTUSRIED-MUTHMANNSH,Altusried-Muthmannshofen,observation
+P995,RAMSAU-SCHWARZECK/SC,Ramsau-Schwarzeck/Schmuck,observation
+Q027,NECKARGEMUEND-KLEING,Neckargemünd-Kleingemünd,observation
+Q062,FREUDENBERG/MAIN-BOX,Freudenberg/Main-Boxtal,observation
+Q066,LAUDA-KOENIGSHOFEN-H,Lauda-Königshofen-Heckfeld,observation
+Q218,"BRETTEN, KREIS KARLS","Bretten, Kreis Karlsruhe",observation
+Q222,"KOENIGSBACH-STEIN, E","Königsbach-Stein, Enzkreis",observation
+Q258,OBERSTENFELD-PREVORS,Oberstenfeld-Prevorst,observation
+Q261,WUESTENROT-OBERHEIMB,Wüstenrot-Oberheimbach,observation
+Q285,VELLBERG-KLEINALTDOR,Vellberg-Kleinaltdorf,observation
+Q295,STIMPFACH-WEIPERTSHO,Stimpfach-Weipertshofen,observation
+Q318,"WILDBAD, BAD-CALMBAC","Wildbad, Bad-Calmbach",observation
+Q334,ABTSGMUEND-UNTERGROE,Abtsgmünd-Untergröningen,observation
+Q409,BAIERSBRONN-RUHESTEI,Baiersbronn-Ruhestein,observation
+Q411,BADEN-BADEN-GEROLDSA,Baden-Baden-Geroldsau,observation
+Q437,NEUBULACH-OBERHAUGST,Neubulach-Oberhaugstett,observation
+Q461,BALTMANNSWEILER-HOHE,Baltmannsweiler-Hohengehren,observation
+Q522,BAIERSBRONN-MITTELTA,Baiersbronn-Mitteltal,observation
+Q671,MÜNSINGEN-APFELSTETT,Münsingen-Apfelstetten,observation
+Q716,SIMONSWALD-OBERSIMON,Simonswald-Obersimonswald,observation
+Q732,KOENIGSFELD/SCHWARZW,Königsfeld/Schwarzwald,observation
+Q738,VILLINGEN-SCHWENNING,Villingen-Schwenningen,observation
+Q739,NEUHAUSEN OB ECK-UNT,Neuhausen ob Eck-Unterschwandorf,observation
+Q762,LANGENENSLINGEN-ITTE,Langenenslingen-Ittenhausen,observation
+Q786,BIBERACH AN DER RISS,Biberach an der Riß-Bergerhausen,observation
+Q790,DEGGENHAUSERTAL-AZEN,Deggenhausertal-Azenweiler,observation
+Q824,DACHSBERG-WOLPADINGE,Dachsberg-Wolpadingen,observation
+Q870,DONAUESCHINGEN (LAND,Donaueschingen (Landeplatz),observation
+X398,WAREN(MUERITZ),Waren (Müritz),observation
+X828,LICHTENHAIN-MITTELND,Lichtenhain-Mittelndorf,observation
+X836,SUEDEICHSFELD-WENDEH,Südeichsfeld-Wendehausen,observation
+Y004,ALGERMISSEN-GROSS LO,Algermissen-Groß Lobke,observation
+Y007,SCHOENAU AM KOENIGSS,Schönau am Königssee,observation
+Y010,SEEBACH (NATIONALPAR,Seebach (Nationalpark Schwarzwald),observation

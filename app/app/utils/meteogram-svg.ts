@@ -33,7 +33,7 @@ export const IMAGE_FONT_FAMILY = 'Helvetica, Arial, sans-serif'
 /** The height of the heading above the chart and of the footer under it, in px */
 export const HEADING_HEIGHT = 34
 export const FOOTER_HEIGHT = 40
-/** The longest name and credit line the image holds: the longest station name of MOSMIX is some 20 characters, a credit line some 40 */
+/** The longest name and credit line the image holds: the longest station name of MOSMIX is some 40 characters, a credit line some 40 */
 export const MAX_NAME_LENGTH = 60
 export const MAX_CREDIT_LENGTH = 160
 
