@@ -131,7 +131,7 @@ the same way, the [`metadata` block](../restapi.md#response-metadata) included. 
 | `issues` | about half | [issues](../compact.md#issues) |
 
 No other command writes compact text. `fields`, `auth`, `radar`, `cache`, `info` and `restapi` have no `--format`.
-The values above were measured on the data of the time, and the pages linked say how.
+The figures were measured on the data of the time, and the pages linked say how.
 
 </details>
 
@@ -221,7 +221,8 @@ The extension of a file decides its format, and a database target is a connectio
 - A `.csv`, `.xlsx`, `.json`, `.jsonl`, `.geojson` or `.feather` file is bare. With `--with-metadata` the block is in
   `<file>.metadata.json`. `history` writes no such file. A `.parquet`, `.nc` or `.zarr` file holds it itself, see
   [licence and date in a file](../export.md#licence-credit-and-date-in-a-file).
-- A database target with `--with-metadata` is refused: exit `1`, and exit `2` for `alerts` and `storm-cells`.
+- A database target with `--with-metadata` is refused (exit `1`). `alerts` and `storm-cells` take no database
+  target at all (exit `2`).
 - InfluxDB refuses `fail` and `skip`. For InfluxDB, `replace` and `append` both add points.
 - `alerts` and `storm-cells` write the file even when nothing was active.
 - Another command that finds no data writes nothing: the target is left as it was, and stderr says so.

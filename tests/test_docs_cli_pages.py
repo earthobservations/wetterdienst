@@ -35,6 +35,8 @@ _ENTRY = re.compile(
     r"^- (?P<names>\*\*`--[\w-]+`\*\*(?:, \*\*`--[\w-]+`\*\*)*) · (?P<type>[^·\n]+) · (?P<default>[^\n]+)$"
 )
 _NAME = re.compile(r"`(--[\w-]+)`")
+# more choices than this would make an entry a wall of names: the page lists them folded, under the block
+_LONG_CHOICE = 10
 
 
 def _options(command: click.Command) -> dict[str, tuple[str, str]]:
@@ -48,6 +50,8 @@ def _options(command: click.Command) -> dict[str, tuple[str, str]]:
             schema = {"type": "boolean"}
         elif isinstance(kind, click.Choice):
             schema = {"type": "string", "enum": list(kind.choices)}
+            if len(kind.choices) > _LONG_CHOICE:
+                schema = None
         elif isinstance(kind, (click.IntRange, click.FloatRange)):
             schema = {"type": "integer" if isinstance(kind, click.IntRange) else "number"}
             if kind.min is not None:
@@ -65,7 +69,7 @@ def _options(command: click.Command) -> dict[str, tuple[str, str]]:
                 default = "optional"
             else:
                 default = f"default `{str(value).lower() if isinstance(value, bool) else value}`"
-        found[param.opts[0]] = (_type(schema), default)
+        found[param.opts[0]] = ("one of the quantities below" if schema is None else _type(schema), default)
     return found
 
 
@@ -115,6 +119,16 @@ def test_a_shared_option_names_its_commands(name: str) -> None:
         for entry in entries:
             (named,) = re.findall(r"^  Commands: ([^.]+)\.$", entry, re.MULTILINE | re.DOTALL)
             assert re.findall(r"`([\w-]+)`", named) == commands.split(), entry
+
+
+def test_a_long_choice_is_listed_in_full() -> None:
+    """Test that the quantities of `--unit-type`, too many for an entry, are listed on its page."""
+    text = (USAGE / "cli" / "discover.md").read_text(encoding="utf8")
+    (listed,) = re.findall(
+        r"<summary>The quantities of <code>--unit-type</code></summary>\n(.*?)</details>", text, re.DOTALL
+    )
+    (option,) = (param for param in cli.commands["glossary"].params if param.name == "unit_type")
+    assert re.findall(r"`(\w+)`", listed) == list(option.type.choices)
 
 
 def test_the_start_page_has_a_row_and_a_toctree_entry_for_each() -> None:

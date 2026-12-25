@@ -1,6 +1,6 @@
 # Explore the data on the command line
 
-Find out what there is before you read values. These commands write JSON, most of them
+Find out what there is before you read values. These commands write JSON, and all but `fields` can write
 [compact text](output.md#formats) too.
 
 ## providers
@@ -105,9 +105,9 @@ wetterdienst glossary --parameter=radiation --limit=3 --format=compact
 
   Names that contain this text.
 
-- **`--unit-type`** · one of `angle`, `concentration`, `conductivity`, `degree_day`, `degree_hour`, `dimensionless`, `duration`, `energy_per_area`, `fraction`, `length_day`, `length_long`, `length_medium`, `length_short`, `length_tiny`, `mass_per_volume`, `power_per_area`, `precipitation`, `precipitation_intensity`, `pressure`, `significant_weather`, `speed`, `temperature`, `temperature_difference`, `time`, `turbidity`, `volume`, `volume_per_time`, `wind_scale` · optional
+- **`--unit-type`** · one of the quantities below · optional
 
-  Only one quantity.
+  Only one quantity, such as `speed`.
 
 - **`--limit`** · whole number, 1 or more · optional
 
@@ -115,6 +115,16 @@ wetterdienst glossary --parameter=radiation --limit=3 --format=compact
 
 <!-- /parameters -->
 <!-- /options -->
+
+<details>
+<summary>The quantities of <code>--unit-type</code></summary>
+
+`angle`, `concentration`, `conductivity`, `degree_day`, `degree_hour`, `dimensionless`, `duration`,
+`energy_per_area`, `fraction`, `length_day`, `length_long`, `length_medium`, `length_short`, `length_tiny`,
+`mass_per_volume`, `power_per_area`, `precipitation`, `precipitation_intensity`, `pressure`, `significant_weather`,
+`speed`, `temperature`, `temperature_difference`, `time`, `turbidity`, `volume`, `volume_per_time`, `wind_scale`.
+
+</details>
 
 ## station-ids
 
