@@ -372,8 +372,8 @@ for (const width of [320, 390]) {
         const blocks = page.locator('.docs-prose pre.language-bash')
         await expect(blocks.first().locator('.docs-word').first()).toBeAttached()
         const inside = await shellBreaks(page)
-        // never inside an option's two hyphens or right after them, and only after `/`, `_`, `=`, `,` or a hyphen within a name
-        expect(inside.filter(before => !/(?:[/_=,]|[^-]-)$/.test(before))).toEqual([])
+        // never inside an option's two hyphens or right after them, and only after `/`, `_`, `=`, `,`, `.`, `[` or a hyphen within a name
+        expect(inside.filter(before => !/(?:[/_=,.[]|[^-]-)$/.test(before))).toEqual([])
         // a browser's search finds the words of a command together
         expect(await page.evaluate(() => (window as unknown as { find: (text: string) => boolean }).find('wetterdienst '))).toBe(true)
         expect(await blocks.evaluateAll(all => all.filter(pre => pre.scrollWidth > pre.clientWidth + 1).length)).toBe(0)

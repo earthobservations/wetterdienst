@@ -24,6 +24,10 @@ describe('the words of a shell sample', () => {
     expect(words(' --station-distance')).toEqual([['--station-distance']])
   })
 
+  it('cuts a name longer than a phone\'s line after a `[` or a `.` too', () => {
+    expect(words('"wetterdienst[interpolation]"')).toEqual([['"wetterdienst[', 'interpolation]"']])
+  })
+
   it('makes one word of the pieces the highlighter colours apart', () => {
     expect(words(' --filter=', '\'value<0\'')).toEqual([['--filter=', '\'value<0\'']])
     expect(words(' --stations', '=01048', ',04411')).toEqual([['--stations=', '01048,', '04411']])
@@ -39,7 +43,7 @@ describe('the words of a shell sample', () => {
   })
 
   it('writes a rule for each length of a word, which wraps it where the line is narrower', () => {
-    expect(shellWordCss()).toContain('@container docs-shell (width < 24ch) { .docs-word.docs-word-24 { white-space: pre-wrap }')
+    expect(shellWordCss()).toContain('@container docs-shell (width < 24ch) { .docs-word.docs-word-24, .docs-word > .docs-nowrap.docs-part-24 { white-space: pre-wrap }')
   })
 
   it('loses and adds no character, and says which element each comes from', () => {

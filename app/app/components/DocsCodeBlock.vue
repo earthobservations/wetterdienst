@@ -34,6 +34,12 @@ function textOf(node: VNode): string {
   return typeof node.children === 'string' ? node.children : childrenOf(node).map(textOf).join('')
 }
 
+/** A part of a word, which wraps only where it is wider than its line by itself (large text) */
+function shellPart(pieces: ShellPiece[], colour: (piece: ShellPiece) => VNode): VNode {
+  const length = pieces.reduce((sum, piece) => sum + piece.text.length, 0)
+  return h('span', { class: ['docs-nowrap', `docs-part-${length}`] }, pieces.map(colour))
+}
+
 /** A line of the highlighter with its words held together: each piece keeps the colour of the element it comes from */
 function shellLine(line: VNode): VNode {
   const spans = childrenOf(line)
@@ -45,7 +51,7 @@ function shellLine(line: VNode): VNode {
         ...(index ? [h('span', { class: 'docs-break' })] : []),
         // the line's indentation stands before the part it is in front of, so that a word that wraps may break after it
         ...(part[0]!.text.trim() ? [] : [colour(part[0]!)]),
-        h('span', { class: 'docs-nowrap' }, part.slice(part[0]!.text.trim() ? 0 : 1).map(colour)),
+        shellPart(part.slice(part[0]!.text.trim() ? 0 : 1), colour),
       ]))]))
 }
 

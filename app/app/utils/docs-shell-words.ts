@@ -4,7 +4,7 @@
 // (`.docs-word`) and each part of it (`.docs-nowrap`) by these pieces, with a place to break between two parts
 // (`.docs-break`). Only elements are added, so the text a reader copies or searches is the sample's own. A part that is itself
 // longer than a phone's line, such as `--interpolation-station-distance-heterogeneous`, may be broken after a hyphen inside
-// its name as well, never after the two it starts with.
+// its name as well, never after the two it starts with, and after a `.` or `[`.
 
 /** The characters of a part that a line of a sample holds on a screen of 320 px, beside an indentation */
 export const LONGEST_PART = 22
@@ -35,7 +35,7 @@ export function shellTokens(line: ShellPiece[]): ShellToken[] {
   const tokens: ({ space: ShellPiece[] } | { word: ShellPiece[][] })[] = []
   // whether the next piece starts a part of the word it belongs to
   let part = true
-  for (const piece of cut(line, /(\s+)|(?<=[/_=,])/).flatMap(piece => piece.text.length > LONGEST_PART ? cut([piece], /(?<=[^-]-)/) : [piece])) {
+  for (const piece of cut(line, /(\s+)|(?<=[/_=,])/).flatMap(piece => piece.text.length > LONGEST_PART ? cut([piece], /(?<=[^-]-|[.[])/) : [piece])) {
     const last = tokens.at(-1)
     if (/^\s/.test(piece.text)) {
       if (last && 'space' in last)
@@ -57,7 +57,7 @@ export function shellTokens(line: ShellPiece[]): ShellToken[] {
       last.word.at(-1)!.push(piece)
     }
     // a hyphen ends a part only inside a name: the two an option starts with never do
-    part = /(?:[/_=,]|[^-]-)$/.test(piece.text)
+    part = /(?:[/_=,.[]|[^-]-)$/.test(piece.text)
   }
 
   const [first] = tokens
@@ -80,10 +80,10 @@ export function shellTokens(line: ShellPiece[]): ShellToken[] {
 // Whether a word is wider than its line, CSS cannot ask; but the face of a sample is monospaced, so a word of n characters is
 // n `ch` wide, and a container query of the sample says how wide its lines are. One rule for each length, which the docs
 // module writes into a stylesheet at build time: there the word wraps, and a zero-width space, as generated content, so
-// neither copied nor found, stands between its parts
+// neither copied nor found, stands between its parts. A part that is wider than the line by itself (large text) wraps too
 export function shellWordCss(): string {
   const rules: string[] = []
   for (let length = 2; length <= LONGEST_SHELL_WORD; length++)
-    rules.push(`@container docs-shell (width < ${length}ch) { .docs-word.docs-word-${length} { white-space: pre-wrap } .docs-word-${length} > .docs-break::after { content: '\\200B' } }`)
+    rules.push(`@container docs-shell (width < ${length}ch) { .docs-word.docs-word-${length}, .docs-word > .docs-nowrap.docs-part-${length} { white-space: pre-wrap } .docs-word-${length} > .docs-break::after { content: '\\200B' } }`)
   return `${rules.join('\n')}\n`
 }
