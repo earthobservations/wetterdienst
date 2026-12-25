@@ -2,9 +2,9 @@
 // description is the first paragraph, cut after about 200 characters with `...` (`modules/docs/convert.ts`): a first sentence that the
 // cut reaches ends at a word, with an ellipsis.
 
-// the end of a sentence: its mark before the capital, quote or bracket that starts the next one, or at the end of the text. Not the
-// dot of an abbreviation, and not one of the three of a cut
-const SENTENCE_END = /(?<!\b(?:e\.g|i\.e|etc|vs|cf)|\.\.)[.!?](?=\s+[\p{Lu}"“(]|$)/u
+// the end of a sentence: its mark before a space or at the end of the text, whatever starts the next one (a sentence may start with
+// `wetterdienst`). Not the dot of an abbreviation, and not one of the three of a cut
+const SENTENCE_END = /(?<!\b(?:e\.g|i\.e|etc|vs|cf)|\.\.)[.!?](?=\s|$)/
 
 export function cardDescription(description: string): string {
   const end = SENTENCE_END.exec(description)

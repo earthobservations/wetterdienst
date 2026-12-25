@@ -6,6 +6,7 @@ describe('the description on the card of a neighbouring page (GH-5123)', () => {
     ['It reads data. The rest is cut off...', 'It reads data.'],
     ['One sentence only.', 'One sentence only.'],
     ['Is it? Yes.', 'Is it?'],
+    ['It reads a reading. wetterdienst then keeps it.', 'It reads a reading.'],
     ['Kept for a time (e.g. An hour) and dropped. Then more.', 'Kept for a time (e.g. An hour) and dropped.'],
     ['From 0.139.0 to 0.209.0, the changes. More.', 'From 0.139.0 to 0.209.0, the changes.'],
     ['It says "no data". "Why" follows.', 'It says "no data".'],
