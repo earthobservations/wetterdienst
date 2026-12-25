@@ -309,7 +309,9 @@ describe('stripes Page table view (GH-4233)', () => {
 
   it('offers the images where the stripes are shown', async () => {
     await show('/stripes?kind=temperature')
-    expect(await menuItems()).toEqual(['Download as PNG', 'Download as JPG', 'Download as SVG'])
+    // the address has the station by now, so the picture's address is offered beside the downloads (GH-5128)
+    await vi.waitFor(() => expect(useRoute().query.station).toBe(station.station_id))
+    expect(await menuItems()).toEqual(['Download as PNG', 'Download as JPG', 'Download as SVG', 'Copy image address'])
   })
 
   it('saves the table as CSV: the columns of the table with the unit in the header, plain numbers, and the reference, credit and licence as comments', async () => {
