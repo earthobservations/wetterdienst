@@ -135,7 +135,7 @@ without an account. What that means for the data:
   [#3799](https://github.com/earthobservations/wetterdienst/issues/3799)).
 - **It caches for everyone.** One cache serves all callers, so where a network keeps its values (above), a file is
   downloaded once per lifetime however many ask; WSV's values and EA's station lookups are downloaded for each question.
-  The server sends no `Cache-Control` for values and stations; see [Caching](../../usage/restapi.md#caching).
+  The server sends no `Cache-Control` for values and stations; see [Caching](../../usage/restapi/caching.md).
 - **It limits what costs something.** The web app counts requests per client (300 in 300 seconds by default, see
   [Rate limit](../../web-app/run-your-own.md#rate-limit)); there is no limit that follows a provider's own limit.
 - **It holds the keys of the four providers that need one**, and keeps serving them. Read from its public
@@ -189,6 +189,7 @@ with the terms of its provider.
 | LHMT rows of `tests/provider/lhmt/` | a few rows of observations, some of them edited | LHMT, CC BY-SA 4.0, credit "Lietuvos hidrometeorologijos tarnyba (LHMT)" |
 | `docs/assets/summary.png`, `interpolation.png` and the output cells of the docs and the README | charts drawn from, and tables of, DWD values | DWD, CC BY 4.0, "Based on data from Deutscher Wetterdienst" |
 | `src/wetterdienst/provider/eumetnet/opera/sites.json.gz` (shipped in the package) | the 205 OPERA radar sites of EUMETNET's database, those with a location and a position, with their numbers converted from text | EUMETNET OPERA, credit "EUMETNET OPERA", source page: EUMETNET's [OPERA database](https://www.eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/index.html); OPERA gave its permission in November 2026 to use the list and pass it on; the page states no licence and OPERA has not decided one yet |
+| `src/wetterdienst/provider/dwd/station_names.csv` and `station_name_words.txt` (shipped in the package) | station names and words of them from DWD's observation station lists, and the accents of place names from GeoNames, matched to DWD's forecast stations and put into their names (`scripts/build_station_names.py`) | DWD, CC BY 4.0, "Source: Deutscher Wetterdienst"; [GeoNames](https://www.geonames.org), CC BY 4.0 |
 
 The two IMGW sentences are IMGW's own (§ 5 ust. 3 and 4 of its terms, in Polish); the first names the source, the second
 says the data were processed, which they are. The same two sentences stand beside the IMGW rows in the code.

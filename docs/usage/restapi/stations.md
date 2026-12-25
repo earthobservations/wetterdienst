@@ -2,7 +2,7 @@
 
 Find the weather stations of a network, with the station ids that [Get values](values.md) asks for.
 
-`GET /api/v1/stations`, and `/api/stations` is [the same route](../restapi.md#versioning).
+`GET /api/v1/stations`, and `/api/stations` is [the same route](versioning.md).
 
 <!-- example -->
 
@@ -255,7 +255,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 - **`format`** · one of `json`, `geojson`, `csv`, `ndjson`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` · default `json`
 
   Data, or a chart (`html` and the image formats). Charts are [off unless the server's owner switched them
-  on](../restapi.md#charts). `ndjson` and `csv` are [streamed](../restapi.md#streaming).
+  on](charts.md). `ndjson` and `csv` are [streamed](streaming.md).
   Example: `format=csv`
 
 - **`with_metadata`** · true or false · default `false`
@@ -292,7 +292,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 ## The answer
 
-`metadata` says [where the data is from and what was done](../restapi.md#response-metadata). `stations` has one entry
+`metadata` says [where the data is from and what was done](answers.md). `stations` has one entry
 per station and dataset:
 
 | Field | What it holds |
@@ -309,17 +309,17 @@ per station and dataset:
 - With two datasets a station has two entries; `rank` and `counts.stations` count stations, not entries.
 - No match is a 200 with an empty list. An id of `stations` that the requested datasets and releases (`periods`) do not
   have is named in `metadata.warnings` (`unknown-station`).
-- `format=geojson` is a [FeatureCollection](../restapi.md#what-every-endpoint-shares) with one point per entry.
+- `format=geojson` is a [FeatureCollection](answers.md#geojson) with one point per entry.
 
 ## Limits
 
 The hosted server answers up to 500,000 rows as one body and 10,000,000 as a stream (`csv`, `ndjson`), and has 60 seconds
 for a request. Listing stations has no station limit; [reading their values](values.md#limits) has one.
-[All limits](../restapi.md#limits).
+[All limits](limits.md).
 
 ## What can go wrong
 
-An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+An error is a JSON [problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |

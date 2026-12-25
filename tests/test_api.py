@@ -1743,7 +1743,7 @@ def test_discover_says_what_every_network_is() -> None:
             else:
                 standalone_networks.add((provider, network))
                 assert entry["kind"] in standalone, f"{provider}/{network}"
-    # the networks no timeseries endpoint takes, which the contract names (docs/usage/restapi.md)
+    # the networks no timeseries endpoint takes, which the contract names (docs/usage/restapi/)
     assert standalone_networks == {("dwd", "radar"), ("dwd", "alerts"), ("dwd", "storm_cells")}
     assert (discovered["dwd"]["radar"]["kind"], discovered["dwd"]["alerts"]["kind"]) == ("radar", "alerts")
     assert discovered["dwd"]["storm_cells"]["kind"] == "storm_cells"

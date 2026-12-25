@@ -310,7 +310,7 @@ before the options choose the rows.
   which are its columns. `value` is refused in `filter` and `sort`: a row has one column for each parameter and no
   `value`. Use a name, or `shape=long`. A CSV of the rows chosen by `sort` or `first` is one
   frame that was cut, not streamed station by station, so it has the columns the stations delivered.
-- **Every format.** `json`, `geojson`, `csv`, `ndjson` and the charts (where the server [draws them](../restapi.md#charts)) hold the rows chosen. `with_stations` lists the
+- **Every format.** `json`, `geojson`, `csv`, `ndjson` and the charts (where the server [draws them](charts.md)) hold the rows chosen. `with_stations` lists the
   stations that have a row left, as it does for any cut of the rows. Forecasts with an issue and `lead_time` are chosen
   among the rows the request reads, as the rows are.
 
@@ -547,7 +547,7 @@ is no paging.
 A request with `first` or a `filter` may read a long record, up to the limit of a stream, whatever its format. The rows
 it chooses are held until they are sent, so they are held to the limit of one body; a `filter` alone that is streamed
 (`ndjson`, `csv`) is the exception. The hosted server answers up to 500,000 rows as one body and reads up to
-10,000,000 as a stream, has 60 seconds for a request, and reads up to 100 stations. [All limits](../restapi.md#limits).
+10,000,000 as a stream, has 60 seconds for a request, and reads up to 100 stations. [All limits](limits.md).
 
 <details>
 <summary>What is held, what is refused and what a stream reports</summary>
@@ -587,7 +587,7 @@ it is held to `rows` for what it reads, as it was, and a stream does not help it
 exception: it sends the rows as they are read and holds none, so it may match as many rows as `stream_rows` allows; add
 a `sort` and it is held to `rows` like the body of `json`. `max_rows` alone does not raise what may be read: the request
 is read as it was. The number of stations and the timeout hold as they do for every request: a request the timeout ends
-before it has read a station is a 504, and one that has is usually [answered in part](../restapi.md#an-answer-in-part) with the best
+before it has read a station is a 504, and one that has is usually [answered in part](limits.md#an-answer-in-part) with the best
 of the stations read (not where a station outlasts the timeout); its walk stops at the station in hand, the rows it held are freed and its place of the cap is free again
 (the rows chosen are not made for nobody). The estimate of rows, and the stations, are those of the request without
 options.
@@ -606,7 +606,7 @@ a CSV; no chunk goes out before the last station is read, so the timeout holds f
 
 ## What can go wrong
 
-An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+An error is a JSON [problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |

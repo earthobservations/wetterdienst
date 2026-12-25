@@ -1447,10 +1447,10 @@ def server_settings(request: Annotated[SettingsRequest, Query()], http_request: 
 
 
 #: what a route can answer beyond its 200 and the 422 of a malformed request, by the path under `API_PREFIX`. The
-#: statuses are the table of `docs/usage/restapi.md`, and `tests/ui/test_openapi_snapshot.py` holds each route to what
-#: its handler answers. A route that reads from a provider can answer all that `_failure` does: a 400 for a request
-#: it refuses (a limit, a window, an image too large), a 404, a 501 for what this server lacks or does not implement
-#: and a 502 for a provider that failed
+#: statuses are the table of `docs/usage/restapi/errors.md`, and `tests/ui/test_openapi_snapshot.py` holds each
+#: route to what its handler answers. A route that reads from a provider can answer all that `_failure` does: a
+#: 400 for a request it refuses (a limit, a window, an image too large), a 404, a 501 for what this server lacks
+#: or does not implement and a 502 for a provider that failed
 _DATA_ANSWERS = (400, 404, 501, 502)
 #: the routes that draw a chart, which a server that has `WD_RESTAPI_PLOTTING` off refuses with a 403
 _CHART_ANSWERS = (*_DATA_ANSWERS, 403)

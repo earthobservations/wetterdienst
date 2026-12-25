@@ -37,7 +37,7 @@ high-value datasets.
 
 ## Update date
 
-The `data_updated_at` of the [`metadata`](../../../usage/restapi.md#response-metadata) of an answer is when IMGW
+The `data_updated_at` of the [`metadata`](../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is when IMGW
 last wrote the archive or archives the values were read from (their `Last-Modified`), the newest of those that gave a
 reading.
 

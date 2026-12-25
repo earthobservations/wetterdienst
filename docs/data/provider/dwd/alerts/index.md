@@ -84,7 +84,7 @@ also_kiel = DwdWeatherAlertRequest(granularity="district", name="Kiel").query()
 
 ## Update date
 
-The `data_updated_at` of the [`metadata`](../../../../usage/restapi.md#response-metadata) of an answer is the newest
+The `data_updated_at` of the [`metadata`](../../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is the newest
 `sent` of the warnings of the **whole snapshot**, which DWD states in each of them (a warning that is updated is sent
 again). It is the same for a request for a [place](#a-place), whatever its answer holds: a place with a few warnings, or
 with none, carries the time of the snapshot that was checked, and a `timestamp` taken from it reads that snapshot. A

@@ -21,7 +21,7 @@ function buildSearchParams(query: QueryObject): URLSearchParams {
 }
 
 // The problem the app answers with when it cannot reach the backend, as the backend's own are written
-// (docs/usage/restapi.md, "Errors"): a `type` that names the kind, `instance` and `request_id`, and the
+// (docs/usage/restapi/errors.md, "Errors"): a `type` that names the kind, `instance` and `request_id`, and the
 // `Retry-After` of a 502, 503 or 504. The kind is the app's, not one of the backend's: the backend is what
 // could not be reached, so it cannot answer it. It is always a 502, as `streamProxy` answers every failure to
 // reach the backend, and a kind keeps its status.

@@ -96,30 +96,30 @@ def test_dwd_dmo_stations(default_settings: Settings) -> None:
     frankfurt, mont_blanc = rows["10637"], rows["Y0353"]
     # from the catalogue, which alone gives an ICAO id
     assert (frankfurt["resolution"], frankfurt["dataset"], frankfurt["icao_id"]) == ("hourly", "icon", "EDDF")
-    assert "FRANKFURT" in frankfurt["name"]
+    assert "Frankfurt" in frankfurt["name"]
     assert frankfurt["latitude"] == pytest.approx(50.05, abs=0.1)
     assert frankfurt["longitude"] == pytest.approx(8.6, abs=0.1)
     assert 90 < frankfurt["elevation"] < 130
     # one the catalogue omits, described from the run's placemark instead (GH-1966): no ICAO id
     assert (mont_blanc["resolution"], mont_blanc["dataset"], mont_blanc["icao_id"]) == ("hourly", "icon", None)
-    assert "MONT BLANC" in mont_blanc["name"]
+    assert "Mont Blanc" in mont_blanc["name"]
     assert mont_blanc["latitude"] == pytest.approx(45.83, abs=0.1)
     assert mont_blanc["longitude"] == pytest.approx(6.86, abs=0.1)
     assert 4700 < mont_blanc["elevation"] < 4850
     # its placemark gives 6296.0, the airport's 1919 m in feet; in metres whether converted here or
     # corrected by DWD, which may round it otherwise (GH-2017)
     assert 1900 < rows["F9051"]["elevation"] < 1940
-    # by length and then by name: 248 stations share the longest name length, so sorting by length
+    # by length and then by name: many stations share a name length, so sorting by length
     # alone leaves the ends of this list to whatever order the frame happened to be built in --
     # which is how appending the station patches used to decide it
     station_names_sorted = given_df.sort(pl.col("name").str.len_chars(), pl.col("name")).get_column("name").to_list()
-    assert station_names_sorted[:5] == ["ARE", "AUE", "AUE", "AUE", "BAM"]
+    assert station_names_sorted[:5] == ["Are", "Aue", "Aue", "Aue", "Bam"]
     assert station_names_sorted[-5:] == [
-        "WUTOESCHINGEN-OFTER.",
-        "ZELL I.WIES.-PFAFFB.",
-        "ZERBST/SACHS.-ANHALT",  # one of the stations the catalogue omits (GH-1966)
-        "ZINNWALD-GEORGENFELD",
-        "ZUERICH (TOWN/VILLE)",
+        "Sigmarszell-Zeisertsweiler",
+        "Neuburg/Kammel-Langenhaslach",
+        "Weidenbach-Weiherschneidbach",
+        "Neunkirchen-Seelscheid-Krawinkel",
+        "Seebach (Nationalpark Schwarzwald)",
     ]
 
 
@@ -908,7 +908,7 @@ def test_dmo_a_station_the_catalogue_omits_is_described_from_the_run(monkeypatch
 
     assert _advertised(df, "icon") == ["01001", "Y0330"]
     added = df.filter(station_id="Y0330").row(0, named=True)
-    assert added["name"] == "KEHYTSCHIWKA"
+    assert added["name"] == "Kehytschiwka"
     assert (added["latitude"], added["longitude"]) == pytest.approx((49.28, 35.75))
     assert added["elevation"] == pytest.approx(152.0)
     # the run carries no ICAO id, which is why this fills the catalogue rather than replacing it
@@ -1126,7 +1126,7 @@ def test_dmo_the_newest_run_describes_the_stations(monkeypatch: pytest.MonkeyPat
 
     df = DwdDmoRequest(parameters=[("hourly", "icon")]).all().df
 
-    assert df.filter(station_id="Y0330").get_column("name").item() == "KEHYTSCHIWKA"
+    assert df.filter(station_id="Y0330").get_column("name").item() == "Kehytschiwka"
 
 
 def test_dmo_an_empty_run_listing_is_reported_as_one(

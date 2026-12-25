@@ -208,11 +208,26 @@ describe('the index of the sections', () => {
     ['rate limit', '/docs/web-app/run-your-own#rate-limit'],
     ['cors', '/docs/web-app/run-your-own#other-origins-cors'],
     ['migrating', '/docs/usage/migrating'],
+    ['errors', '/docs/usage/restapi/errors'],
+    ['limits', '/docs/usage/restapi/limits'],
+    ['timeout', '/docs/usage/restapi/limits'],
+    ['streaming', '/docs/usage/restapi/streaming'],
+    ['caching', '/docs/usage/restapi/caching'],
+    ['version', '/docs/usage/restapi/versioning'],
+    ['health', '/docs/usage/restapi/server#health-and-readiness'],
   ])('finds %s first at %s', (query, first) => {
     const loaded = index()
     if (!isSearchIndex(loaded))
       throw new Error('no index')
     expect(searchDocs(loaded, query)[0]?.to).toBe(first)
+  })
+
+  // the web app has a page of that name, which is the first: the page of the API is not far below it
+  it('finds the radar images of the API among the first three', () => {
+    const loaded = index()
+    if (!isSearchIndex(loaded))
+      throw new Error('no index')
+    expect(searchDocs(loaded, 'radar').slice(0, 3).map(hit => hit.to)).toContain('/docs/usage/restapi/radar')
   })
 
   it('puts a heading above a text and a page above a section of the same score', () => {

@@ -2,13 +2,13 @@
 
 What a failure means and what to do about it, by what you see. The same failure has one name on every surface:
 the exception class in Python, the exit code on the command line, the status and the `type` of the problem in the
-REST API and the MCP tools (see [Errors](python-api.md#errors) and [REST API](restapi.md#errors) for the full
+REST API and the MCP tools (see [Errors](python-api.md#errors) and [REST API](restapi/errors.md) for the full
 tables). Problems of one machine (a proxy, a certificate, an old Raspberry Pi) are in [Known issues](../known_issues.md).
 
 | You see | It means | What to do |
 | --- | --- | --- |
 | `InvalidParameterError`, exit 2, 400 `request-refused` | the request is understood and cannot be served as phrased | read the message, it names the entry and the close match |
-| 422 `invalid-parameters` | a query parameter is unknown or malformed | `errors` names each; check the spelling and the [vocabulary](restapi.md#one-vocabulary) |
+| 422 `invalid-parameters` | a query parameter is unknown or malformed | `errors` names each; check the spelling and the [vocabulary](restapi/requests.md#one-vocabulary) |
 | `NotFoundError`, 404 | a provider, network, resolution, dataset, station or run that does not exist (not a station of `interpolate` or `summarize` that only a skipped directory of DWD lists: a 502, below) | look up providers and networks with `providers`, and resolutions and datasets with `coverage` of the network |
 | `MissingDependencyError`, 501 `dependency-missing` | an extra is not installed | install the extra the message names, see [Installation](quickstart.md#installation) |
 | `CredentialMissingError` or `CredentialRejectedError`, 501 | a provider needs a key and there is none, or it is refused | see [Credentials](#credentials) |
@@ -17,8 +17,8 @@ tables). Problems of one machine (a proxy, a certificate, an old Raspberry Pi) a
 | `ProviderRateLimitError`, 503 `upstream-quota-exhausted` | the provider answered 429, or the quota of the key the server holds is used up (the key is fine) | wait the `Retry-After`, see [Upstream outages](#upstream-outages) |
 | 400 `limit-exceeded`, 504 `request-timeout` | the REST API or MCP server holds a request to its limits | see [Limits](#limits-and-timeouts) |
 | 503 `server-busy` | the server works on as many requests as it is set to, or the answers it is building hold as many rows as it allows | wait the `Retry-After` and ask again, see [Limits](#limits-and-timeouts) |
-| 403 `charts-disabled` | the REST API server draws no charts: `format` is `html`, `png`, `jpg`, `svg` or `pdf` and `WD_RESTAPI_PLOTTING` is off, its default | ask for `json`, `geojson` or `csv`, or run your own server with `WD_RESTAPI_PLOTTING=true`, see [Charts](restapi.md#charts) |
-| 400 `host-not-allowed` or `origin-not-allowed` | the server answers only to the `Host` names it lists (`WD_RESTAPI_ALLOWED_HOSTS`) | reach it by a name it lists, or add yours, see [Allowed hosts](restapi.md#allowed-hosts) |
+| 403 `charts-disabled` | the REST API server draws no charts: `format` is `html`, `png`, `jpg`, `svg` or `pdf` and `WD_RESTAPI_PLOTTING` is off, its default | ask for `json`, `geojson` or `csv`, or run your own server with `WD_RESTAPI_PLOTTING=true`, see [Charts](restapi/charts.md) |
+| 400 `host-not-allowed` or `origin-not-allowed` | the server answers only to the `Host` names it lists (`WD_RESTAPI_ALLOWED_HOSTS`) | reach it by a name it lists, or add yours, see [Allowed hosts](restapi/running.md#allowed-hosts) |
 | 429 `rate-limited` | the web app limits what a client may count against it | wait the `Retry-After`, see [Web app](../web-app/run-your-own.md#rate-limit) |
 | an empty `values` or `stations` | nothing in the window, or no such station: an answer, not an error | see [An empty answer](#an-empty-answer) |
 
@@ -98,7 +98,7 @@ The usual reasons:
   would not parse, a file with no forecast of the station): their values may be missing from an answer that is otherwise whole. The message names the cause
   and advises by it: try again later for a failed download, a withdrawn file, an error page or an empty body, or an empty directory;
   for a refused download or a file that would not parse a retry gets the same, so report it to the provider. Only the
-  providers the [response metadata](restapi.md#response-metadata) lists tell it (`chmi`, `imgw`, `lhmt`, `metoffice` and
+  providers the page on [files that were let go](restapi/partial-answers.md#files-that-were-let-go) lists tell it (`chmi`, `lhmt`, `metoffice` and
   `dwd/dmo` do not), so an answer without the warning is not proof that every file was read. For a file of
   `dwd/observation`, `dwd/derived` or `hungaromet/observation` that the provider renamed (a 404 of a listed file) the
   retry is worth it at once: the listing of the directory is dropped, so the next request finds the file under its
@@ -139,7 +139,7 @@ The usual reasons:
   `drop_nulls` on or off.
 
 The `warnings` of the `metadata` block say what a partial answer is missing, see
-[response metadata](restapi.md#response-metadata). Every code, what it means and what to do about it is on
+[partial answers](restapi/partial-answers.md). Every code, what it means and what to do about it is on
 [Warning codes](warnings.md).
 
 ## Credentials
@@ -208,14 +208,14 @@ request cannot take the server down; the answer names the limit and its value:
 `GET /api/version` reports the limits of an instance (`limits`), and a client can size its request before it is
 refused. A request has to be answered within `WD_RESTAPI_TIMEOUT` (60 seconds): a 504 `request-timeout` has
 downloaded what it could, so the same request again is likely to succeed. For a long series, ask in pieces (a year at
-a time) or from Python. See [Limits](restapi.md#limits) and [Timeout](restapi.md#timeout), and
+a time) or from Python. See [Limits](restapi/limits.md) and [Timeout](restapi/limits.md#timeout), and
 [Getting more than the limit](large-requests.md) for the ways to the data, in the order to try them.
 
 A server also works on only so many requests at once (`WD_RESTAPI_MAX_CONCURRENT`, 20 by default, `limits.max_concurrent`
 in `/api/version`) and holds only so many rows of answers at once (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`,
 `limits.max_rows_in_flight`): one past the cap, or a large request that waited half of the timeout for the rows of
 others, is a 503 `server-busy` with `Retry-After`, and asking again after that time is the answer, see
-[Concurrency](restapi.md#concurrency) and [Rows in flight](restapi.md#rows-in-flight).
+[Concurrency](restapi/limits.md#a-busy-server) and [Rows in flight](restapi/running.md#rows-in-flight).
 
 ## Other things that go wrong
 
@@ -224,7 +224,7 @@ others, is a 503 `server-busy` with `Retry-After`, and asking again after that t
 - **A warning at start that names `WD_RESTAPI_SQL`**: the setting was removed and the variable is set to true; the
   server runs without SQL. Remove the variable.
 - **`403 charts-disabled`**: the server answers no chart format (`WD_RESTAPI_PLOTTING` is off by default). Ask for data,
-  or switch charts on where you run the server, see [Charts](restapi.md#charts); the command line and Python draw them
+  or switch charts on where you run the server, see [Charts](restapi/charts.md); the command line and Python draw them
   without it. Nothing was read, so the request is cheap to repeat.
 - **`400 image-too-large`**: a chart longer than 8192 px on a side; lower `width`, `height` or `scale`.
 - **Stale or odd results from the cache.** `wetterdienst cache` prints the cache directory; delete it, or set

@@ -37,6 +37,7 @@ from wetterdienst.provider.dwd.catalogue import correct_station_positions, with_
 from wetterdienst.provider.dwd.dmo.metadata import DwdDmoMetadata
 from wetterdienst.provider.dwd.issue_coverage import warn_if_station_not_covered
 from wetterdienst.provider.dwd.mosmix.access import KMLReader, held_at_first
+from wetterdienst.provider.dwd.station_names import write_station_names
 from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.geo import convert_dm_to_dd
@@ -1152,4 +1153,5 @@ class DwdDmoRequest(TimeseriesRequest):
                 ),
             )
         # after the stations the catalogue omits are added: Tripoli is described by the run alone (GH-2646)
-        return with_wmo_id_of_station_id(correct_station_positions(pl.concat(data))).lazy()
+        # the names are written properly last: `WMO_ID_CORRECTIONS` knows the stations by the catalogue's spelling
+        return write_station_names(with_wmo_id_of_station_id(correct_station_positions(pl.concat(data)))).lazy()

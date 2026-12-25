@@ -3,8 +3,8 @@
 The [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) lets an assistant call wetterdienst as tools:
 it finds a station, then reads its measurements, and answers from them instead of from memory. The endpoint is
 part of the [REST API](restapi.md): the tools are generated from its routes and run in the same process, so what
-the REST API answers (the [`metadata` block](restapi.md#response-metadata) with the licence and the credit line,
-the [limits](restapi.md#limits), the [problems](restapi.md#errors)) is what a tool answers.
+the REST API answers (the [`metadata` block](restapi/answers.md) with the licence and the credit line,
+the [limits](restapi/limits.md), the [problems](restapi/errors.md)) is what a tool answers.
 
 ## Use the hosted endpoint
 
@@ -63,7 +63,7 @@ accepts them. The tools take no `sql` or `sql_values`: they were removed, and a 
 ## The tools
 
 A tool is a route of the REST API, with the same name for each argument (written with underscores, as the query
-parameters are, see [one vocabulary](restapi.md#one-vocabulary)) and the same answer. The tools that take `parameters`
+parameters are, see [one vocabulary](restapi/requests.md#one-vocabulary)) and the same answer. The tools that take `parameters`
 or `stations` (the list of station ids of `stations`, `values`, `statistics` and `history`; `interpolate` and
 `summarize` take one `station`) take each as a list (`["daily/kl", "daily/more_precip"]`, `["01975", "00433"]`) or as a
 text: `"daily/kl"` is `["daily/kl"]`, `"01975,00433"` is `["01975", "00433"]`, and a text that is the JSON of a list
@@ -112,7 +112,7 @@ The instructions and the descriptions of the tools are written for agents and ar
 The same two steps serve a network of any `kind` (`observation`, `forecast`, ...), for a place given by coordinates as
 well as by name. The `country` of a provider is the country of the agency that runs it, not the extent of its data, and
 the instructions tell the assistant not to conclude from it that a network cannot serve a place: it looks at the
-network's `kind`, its [`extent`](restapi.md#extent) (where its stations are, in `providers`; `coverage` has the extent of each
+network's `kind`, its [`extent`](restapi/providers.md#extent) (where its stations are, in `providers`; `coverage` has the extent of each
 dataset of one network) and at
 what `stations` returns near the place. `providers` is the tool for which networks reach a place, as well as for the
 country, licence and credit line of a provider.
@@ -165,7 +165,7 @@ which were part of the tool list of every session (the skip options of `values` 
 dropped (the `left`, `right`, `top` and `bottom` of a station box are arguments of the tools as they were). Charts are
 gone from the tools: a client that needs a picture calls the REST API, which draws one at `/api/v1/stations`, `/values`,
 `/interpolate` and `/summarize` with `format=png` and the like where its operator has switched charts on
-(`WD_RESTAPI_PLOTTING=true`, off by default, see [Charts](restapi.md#charts)), as do the command line and Python, which
+(`WD_RESTAPI_PLOTTING=true`, off by default, see [Charts](restapi/charts.md)), as do the command line and Python, which
 are unchanged.
 
 A call that still sends one of the options is answered like this, so that a client written for an earlier release
@@ -277,7 +277,7 @@ included, and for `csv` and `ndjson` the structured content as JSON: the sentenc
 licence and the note below, and the body, each newline and quote of it written as the escape it is there; for
 `compact` the structured content `{"result": <text>}` as JSON, the text being all of it. The budget is
 a constant of the server and applies to the tools alone: the REST API, the command line and Python answer everything the
-[limits](restapi.md#limits) allow, so an app that lists every station of a network is unaffected. `issues` is not cut: DWD lists
+[limits](restapi/limits.md) allow, so an app that lists every station of a network is unaffected. `issues` is not cut: DWD lists
 at most about 48 runs today (MOSMIX-S, MOSMIX-SNOW and SWSMOS; 8 for MOSMIX-L and DMO icon), 1,000 runs are 19,662 characters in the
 text and 36,255 in the JSON, and a test holds that size, which guards the size of a run and of the header, not the length of DWD's listing.
 
@@ -425,8 +425,8 @@ id, tries it twice and gives up without an error). A tool's answer is one body a
 (`format=ndjson` and `csv` are text content of the result, held to the same `rows` limit as every other format of
 a tool, not the higher `stream_rows` of the REST API; what a tool with a `filter` or `first` reads is held to the larger
 of the two, as over REST, and what it holds to `rows`). A tool makes its request to the
-API in process, so it is held to the [limits](restapi.md#limits), the [timeout](restapi.md#timeout) and the
-[concurrency](restapi.md#concurrency) of the server like any request. A `values` or `statistics` call that runs out of
+API in process, so it is held to the [limits](restapi/limits.md), the [timeout](restapi/limits.md#timeout) and the
+[concurrency](restapi/running.md#concurrency) of the server like any request. A `values` or `statistics` call that runs out of
 time after it has read a station is not a failure: its answer is what the stations read returned, with a
 `timeout-partial` warning (a header line of the compact text; for `csv` and `ndjson` the `X-Wetterdienst-Timeout-Partial`
 header and a "Partial:" in the sentence of the tool) that says how many of how many stations were read and names the
@@ -435,7 +435,7 @@ says so. Call again with that `stations`, in place of the `rank`, point, `name`,
 (a call takes one selection; the warning names the one to drop), and with the same other arguments. A `rank` call is not
 told how many stations there are in all, since the stations that fill its places are not known: it names the next
 candidates, which may fill fewer places. See
-[An answer in part](restapi.md#an-answer-in-part). A request that a tool is refused for its size is
+[An answer in part](restapi/limits.md#an-answer-in-part). A request that a tool is refused for its size is
 asked again for a window or fewer stations (for `interpolate` and `summarize`, which name no stations: a shorter
 window or fewer parameters, or a smaller radius when it reaches too many stations), or made from the library: see
 [Getting more than the limit](large-requests.md#from-an-assistant).

@@ -104,7 +104,7 @@ browser page of another origin cannot read its answers: serve such a page from t
 reverse proxy add the headers. A setting can come later without breaking anyone. The app's server answers no CORS
 header either, unless `NUXT_CORS_ALLOWED_ORIGINS` names the origin (`app/server/utils/cors.ts`).
 
-What the server enforces itself (`docs/usage/restapi.md`, `ui/middleware.py`; `tests/ui/test_operations.py`):
+What the server enforces itself (`docs/usage/restapi/running.md` and `limits.md`, `ui/middleware.py`; `tests/ui/test_operations.py`):
 
 - **Host and Origin.** `WD_RESTAPI_ALLOWED_HOSTS` lists the `Host` names it answers to (any other is a 400) and the
   `Origin` of an MCP request. `wetterdienst restapi` on a loopback address lists the loopback names itself, against
@@ -121,7 +121,7 @@ What the server enforces itself (`docs/usage/restapi.md`, `ui/middleware.py`; `t
 - **No charts unless switched on.** A chart is drawn by vl-convert in the server's process, one at a time, and costs it time and memory
   (about 11 s and 1.3 GB for 100,000 points), so the REST API refuses the
   chart formats (`html`, `png`, `jpg`, `svg`, `pdf`) of `stations`, `values`, `interpolate` and `summarize` with
-  a 403 `charts-disabled`, before anything is read, unless `WD_RESTAPI_PLOTTING=true` (`docs/usage/restapi.md`,
+  a 403 `charts-disabled`, before anything is read, unless `WD_RESTAPI_PLOTTING=true` (`docs/usage/restapi/charts.md`,
   `tests/ui/test_restapi_plotting.py`). The MCP tools offer no chart.
 - **No SQL.** The REST API and the MCP tools take no `sql` or `sql_values`: a caller's text is never run in
   DuckDB on the server (GHSA-332g-7w2w-4w59; `tests/ui/test_restapi.py`:

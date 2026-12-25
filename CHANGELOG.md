@@ -23,6 +23,14 @@ Types of changes:
   then, and a client that takes nothing for `WD_RESTAPI_STALL_TIMEOUT` is cut off. Before, the server
   buffered it whole and gave both back at once (GH-5018)
 
+### Changed
+
+- **Breaking**: the station names of `dwd/mosmix`, `dwd/dmo` and `dwd/poi` are written properly
+  (`MUENCHEN STADT` is `München Stadt`, `LODZ` is `Łódź`) instead of in DWD's capitals, and some
+  names cut at 20 characters are completed. Code that compares names must compare the `station_id`
+  instead, which has not changed. Accents abroad are from GeoNames (CC BY 4.0, see `NOTICE.md`),
+  so the package's licence expression is now `MIT AND CC-BY-4.0` (GH-5105)
+
 ### Fixed
 
 - Docs: the compact text of a station history is not always "a quarter to two thirds" of its JSON
@@ -31,6 +39,10 @@ Types of changes:
 - Docs: a snapshot of the DWD weather warnings is not "100 to 370 KB": its size follows the weather,
   270 KB to 1.8 MB as JSON over the 48 hours up to 2026-12-24 (GH-5092)
 - Docs: only interpolation needs the `interpolation` extra, not a summary (GH-5069)
+- `[Docs]` the REST API pages: only images have a side limit (not the `html` chart); an unknown
+  dataset in `parameters` is a 400, not a 404; a warning does not always list ten stations; the
+  tags, the replacements for `sql` and the formats in the chart refusal were incomplete; a chart
+  has no time limit of its own (GH-5030)
 - `hungaromet/observation`: a window is judged by `stuck` as the whole archives it reaches are. A run
   whose readings have gaps could be missed, and the step a series is reported at was read from the
   rows beside the window instead of the calendar year. A short window now parses more rows beside it

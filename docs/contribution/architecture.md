@@ -342,7 +342,7 @@ component must not read `window`, `localStorage` or a media query at setup; `app
 fails where the first render differs from the server's. `NUXT_API_BASE` (private runtime config `apiBase`; the old
 `NUXT_PUBLIC_API_BASE` still works, deprecated) sets the backend URL. See [Web app](../web-app/index.md).
 
-The surfaces are meant to be one vocabulary ([one vocabulary](../usage/restapi.md#one-vocabulary)): a rename on one is a
+The surfaces are meant to be one vocabulary ([one vocabulary](../usage/restapi/requests.md#one-vocabulary)): a rename on one is a
 rename on all, and the parity tests below fail when they drift.
 
 ## Interpolation, summary and export

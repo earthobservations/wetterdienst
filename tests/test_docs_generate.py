@@ -157,7 +157,7 @@ def test_an_entry_says_what_to_do_and_where_it_is_told_and_links_the_pages_from_
     assert lines[0] == "### `timeout-partial`"
     assert f"**What to do.** {entry.what_to_do}" in lines
     assert f"**Told by.** {entry.where}" in lines
-    assert lines[-2] == "See [An answer in part](docs:usage/restapi.md#an-answer-in-part)."
+    assert lines[-2] == "See [An answer in part](docs:usage/restapi/limits.md#an-answer-in-part)."
 
 
 def test_a_group_with_no_entry_is_not_written() -> None:
