@@ -8,7 +8,7 @@ authors = [
 description = "Open weather data for humans"
 readme = "README.md"
 # Migrate license metadata to PEP 639: use SPDX expression and explicit license files
-# the code is MIT; the shipped station names are data of DWD and GeoNames under CC BY 4.0 (NOTICE.md)
+# the code is MIT; some shipped data is under CC BY 4.0 (NOTICE.md)
 license = "MIT AND CC-BY-4.0"
 license-files = ["LICENSE.md", "NOTICE.md"]
 keywords = [
