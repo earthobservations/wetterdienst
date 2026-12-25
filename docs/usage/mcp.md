@@ -34,7 +34,8 @@ claude mcp add --transport http wetterdienst https://wetterdienst.eobs.org/mcp/v
 
 ### VS Code (GitHub Copilot)
 
-Add this to `.mcp.json` in your project, or to `~/.copilot/mcp-config.json` for all projects:
+Add this to `.mcp.json` in the root of your project. To have the server in all projects, run "MCP: Add Server" from
+the command palette instead and choose "Global".
 
 ```json
 {
@@ -78,7 +79,7 @@ station_id,name,latitude,longitude,elevation_m,start_timestamp,end_timestamp,wmo
 02961,Leuchtturm Kiel,54.4996,10.2737,0,1998-01-01,2026-08-01,10044
 ```
 
-Then it reads the value of the station it picked:
+Then it reads the value of the station it picked (`daily/kl` is a short name for `daily/climate_summary`):
 
 ```text
 values(provider="dwd", network="observation",
@@ -94,7 +95,7 @@ timestamp,temperature_air_max_2m(°C)
 ```
 
 So the answer is: at most 3.1 °C. Both answers are shortened here. A real one starts with a header that names the
-source, the licence and the warnings, see [What a tool answers](mcp/answers.md).
+source, the licence and the [warnings](warnings.md), see [What a tool answers](mcp/answers.md).
 
 ## The tools
 
@@ -133,9 +134,9 @@ The server is then at `http://localhost:7890/mcp/v1`. [Run an MCP server](mcp/se
 
 ## For assistants that read the docs
 
-Every page is also served as Markdown: add `.md` to its address. `https://wetterdienst.eobs.org/llms.txt` lists the
-pages with a line each, and `https://wetterdienst.eobs.org/llms-full.txt` holds them all in one file. A server of your
-own serves the same two files.
+Every docs page is also served as Markdown: add `.md` to its address. `https://wetterdienst.eobs.org/llms.txt` lists
+the pages with a line each, and `https://wetterdienst.eobs.org/llms-full.txt` holds them all in one file. These come
+from the [app](../web-app/run-your-own.md): an app of your own serves them too, the REST API alone does not.
 
 <details>
 <summary>Where the old sections went</summary>

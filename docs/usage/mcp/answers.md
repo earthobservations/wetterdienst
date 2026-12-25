@@ -37,8 +37,9 @@ A client that reads an answer as JSON passes `format=json`. Then the structured 
 - Compact text is the whole structured content, with no sentence in front. Its header carries the licence, the credit
   line, the processing note and the warnings (also in `_meta`). The `providers` text has each provider's terms in its
   tables, as its JSON does.
-- Since GH-4513 (`providers`, `coverage`), GH-4622 (`history`, `issues`) and GH-4890 (`glossary`), `format=json` is how
-  to get an object. Before that, `history` and `issues` returned the object itself and `glossary` a bare list.
+- Since GH-4513 (`providers`, `coverage`), GH-4622 (`history`, `issues`) and GH-4890 (`glossary`), these tools answer
+  compact text unless asked for `format=json`, which gives `{"result": {...}}`. Before, `history` and `issues` gave
+  the object without `result`, and `glossary` gave `{"result": [...]}`.
 
 </details>
 
@@ -74,7 +75,7 @@ instead of reading it. So an answer is held to **40,000 characters** of what the
   `coverage`, `alerts`, `history` and `glossary`, in every format.
 - The REST API, the command line and Python are not cut. They answer all that the [limits](../restapi/limits.md) allow.
 - An answer over the budget is cut, not refused, and says so with the warning `answer-truncated`.
-- `issues` is not cut: DWD lists at most about 48 runs today.
+- `providers`, `kostra` and `issues` are not cut: their whole answers fit (DWD lists at most about 48 runs today).
 
 **Ask for less to avoid a cut:** give `values` a `timestamp` window of a day or a week and name one parameter. That is
 what the server's instructions tell an assistant to do. A forecast of ten days of three parameters is about 100,000
@@ -89,9 +90,10 @@ characters of long JSON, a window of 48 hours about 20,000. To get more than a t
 | `interpolate`, `summarize` | as `values`; the next window continues the answer |
 | `stations` | the first stations of the list (the nearest of `rank` or `distance`), each with all its rows |
 | `statistics` | the first groups; the totals cover all of them |
+| `station_ids` | the first stations by provider, network and station id; ask with fewer ids |
 | `storm_cells` | the most severe cells, in the order of the answer |
-| `alerts` | warnings without polygon and area lists first, then as many warnings as fit |
-| `history` | whole histories, then fewer sections: `missing_data` goes first, `name` last |
+| `alerts` | every warning first loses its polygon and area lists; then whole warnings go |
+| `history` | sections go first, from every history (`missing_data` first, `name` last); then whole histories |
 | `glossary` | the first whole entries |
 | `coverage` | descriptions are dropped first, then datasets |
 
@@ -103,6 +105,7 @@ characters of long JSON, a window of 48 hours about 20,000. To get more than a t
   tool accepts, ending where your window did) and ways to ask for less: a narrower window, fewer parameters, and
   `format=csv` with `shape=wide`, which is five to six times smaller than long JSON.
 - A `csv` answer has no block. There it is the `X-Wetterdienst-Truncated` header and a sentence of the tool, never a row.
+- An `ndjson` answer has the block as its first line. Its headers are in the sentence of the tool and in `_meta`.
 - `metadata.counts.rows` counts the rows returned.
 - A list of `stations` or `station_ids` says how many match, as `metadata.counts.stations_matched`, next to
   `counts.stations`, the ones returned. For `csv` it is the `X-Wetterdienst-Stations-Matched` header, the sentence
@@ -147,11 +150,11 @@ characters of long JSON, a window of 48 hours about 20,000. To get more than a t
   many lie within it and how far the farthest returned one is. It suggests a smaller `distance`, or `rank`.
 - A large `rank` is cut the same way (`rank=700` asks for 700). The note says how many were asked for, how many are
   returned and how far the farthest is, and suggests a smaller `rank`.
-- A `rank` that fits, with room for the note, is unchanged. An answer within about one station of the budget is cut
-  too, so that the next larger `rank` never keeps fewer stations. The same holds for a `timestamp` window one timestamp
-  longer, and for the groups of `statistics` listed per station. Between two cut answers the digits of the note can
-  still cost a station. `statistics` with `per=none`, and a longer list of `station_ids` (an id can bring another
-  provider's licence and credit line), are not promised.
+- A larger `rank` never returns fewer stations than a smaller one that was not cut. For that, an answer within about
+  one station of the budget is cut too; a `rank` that fits with room for the note is unchanged.
+- The same holds for a longer `timestamp` window, and for the groups of `statistics` listed per station.
+- It is not promised between two cut answers (the digits of the note can cost a station), for `statistics` with
+  `per=none`, or for a longer list of `station_ids` (an id can bring another provider's licence and credit line).
 - In the compact text the table ends where the budget did, its end line counts the rows kept, the `selection` line of
   the header still says how many matched, and the warning is a header line.
 
@@ -240,28 +243,41 @@ its shape: the warning is in `metadata` of the JSON (GH-4890) or in the header o
 <details>
 <summary>glossary</summary>
 
-The whole table of 656 parameters is 150,313 characters of JSON or 97,392 of compact text. A call without a filter gets
-the first 169 as JSON or the first 256 as text. `parameter=temperature` (209 parameters) is 45,983 or 28,803, so it is
-cut as JSON (179 entries) and whole as text. A whole answer keeps no room for the note. The note says how many of how
-many entries are returned, in the glossary's order, and how to get the rest: `format=compact` where the same request is
-whole as text (`unit_type=temperature`, `parameter=temperature`), otherwise narrow with `parameter` (a text the name
-holds) and `unit_type` (one quantity), since `limit` keeps only the first entries.
+The whole table of 656 parameters is 150,313 characters of JSON or 97,392 of compact text.
+
+| Call | Entries or size |
+| --- | --- |
+| no filter | the first 169 as JSON, the first 256 as text |
+| `parameter=temperature` (209 parameters) | 45,983 characters as JSON, cut to 179 entries; 28,803 as text, whole |
+
+A whole answer keeps no room for the note. The note says how many of how many entries are returned, in the glossary's
+order, and how to get the rest:
+
+- `format=compact`, where the same request is whole as text (`unit_type=temperature`, `parameter=temperature`);
+- otherwise narrow with `parameter` (a text the name holds) and `unit_type` (one quantity), since `limit` keeps only the
+  first entries.
 
 </details>
 
 <details>
 <summary>The with_metadata block, and the 40,000 characters</summary>
 
-The budget is a constant of the server and applies to tools only. It counts the answer as the client gets it: for JSON
-the answer with `metadata` and `with_metadata`; for `csv` and `ndjson` the structured content as JSON (the sentence with
-the licence and note, then the body, each newline and quote escaped); for `compact` `{"result": <text>}` as JSON.
+The budget is a constant of the server and applies to tools only. It counts the answer as the client gets it:
+
+| Format | What is counted |
+| --- | --- |
+| `json` | the answer with `metadata` and `with_metadata` |
+| `csv`, `ndjson` | the structured content as JSON: the sentence with the licence and note, then the body, each newline and quote escaped |
+| `compact` | `{"result": <text>}` as JSON |
 
 The `with_metadata` block (units, quality legend, settings) can be over the budget by itself, as for a dataset with many
-parameters. It counts and is kept, and rows are cut to make room. Only where not even one timestamp or station fits with
-it, and one fits without it, is it left out (the always-present `metadata` stays) and the note says how long it was and
-that `coverage` and `glossary` give the units. A `name` and a single station are not cut, so there the block is left out
-where it is what makes the answer too long: a 60,000-character block (`noaa/ghcn` with `with_metadata`) is left out, and
-nothing else.
+parameters. It counts and is kept, and rows are cut to make room.
+
+It is left out only where not even one timestamp or station fits with it, and one fits without it. The always-present
+`metadata` stays, and the note says how long the block was and that `coverage` and `glossary` give the units.
+
+A `name` and a single station are not cut. There the block is left out where it is what makes the answer too long: a
+60,000-character block (`noaa/ghcn` with `with_metadata`) is left out, and nothing else.
 
 </details>
 

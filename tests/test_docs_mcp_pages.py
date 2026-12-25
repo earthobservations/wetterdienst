@@ -77,7 +77,7 @@ def test_the_table_of_options_left_out_is_the_server_s() -> None:
     """Test that the table names every option that no tool takes, and no other."""
     named = {
         name
-        for option, _, _ in _rows("mcp/arguments.md", "<!-- not-taken -->")
+        for option, _ in _rows("mcp/arguments.md", "<!-- not-taken -->")
         for name in re.findall(r"`(\w+)`", option.removesuffix(" as `format` "))
         if name != "format"
     }

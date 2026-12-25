@@ -51,10 +51,10 @@ HTTP error 422: Unprocessable Content - limit: Input should be greater than or e
 
 | You give | You get |
 | --- | --- |
-| an argument the tool does not have | a refusal that names the right one if there was an old name (`station was renamed to stations`), else "unknown argument" |
+| an argument the tool does not have | a refusal that lists the arguments it takes (`foo is not an argument of issues, which takes ...`), or gives the new name of an old one (`station was renamed to stations`) |
 | `debug` | refused: the log level is for the server's operator |
 | `sql` or `sql_values` | told they were removed, and what to do instead |
-| an argument that is left out below | refused, with what the server does instead |
+| an argument that is left out below | let go where it changes nothing, else refused, with what the server does instead |
 
 A call with several wrong arguments gets one error that names them all.
 
@@ -65,15 +65,17 @@ small. The REST API, the command line and Python take them all.
 
 <!-- not-taken -->
 
-| Option | Tools that had it | Why it is left out |
-| --- | --- | --- |
-| `pretty`, `width`, `height`, `scale` | the tools whose route has them | they change how JSON or an image looks |
-| `html`, `png`, `jpg`, `svg`, `pdf` as `format` | `stations`, `values`, `interpolate`, `summarize` | a chart is not data |
-| `skip_empty`, `skip_threshold`, `skip_criteria` | `values` | models did not use them |
-| `station_window_end_buffer` | `stations`, `values` | no plain request needs it |
-| `limits`, `plausibility_limits`, `plausibility_consistency`, `plausibility_elevation`, `plausibility_floor`, `plausibility_relations`, `plausibility_source`, `plausibility_step`, `plausibility_stuck` | `values` | `plausibility` sets all checks |
-| `min_gain_of_value_pairs` | `interpolate`, `summarize` | no plain request needs it |
-| `use_nearby_station_distance` | `interpolate` | no plain request needs it |
+| Option | Why it is left out |
+| --- | --- |
+| `pretty`, `width`, `height`, `scale` | they change how JSON or an image looks |
+| `html`, `png`, `jpg`, `svg`, `pdf` as `format` | a chart is not data |
+| `skip_empty`, `skip_threshold`, `skip_criteria` | models did not use them |
+| `station_window_end_buffer` | no plain request needs it |
+| `limits` | no plain request needs your own bounds |
+| `plausibility_limits` | it only works with `limits` |
+| `plausibility_consistency`, `plausibility_elevation`, `plausibility_floor`, `plausibility_relations`, `plausibility_source`, `plausibility_step`, `plausibility_stuck` | `plausibility` sets all checks |
+| `min_gain_of_value_pairs` | no plain request needs it |
+| `use_nearby_station_distance` | no plain request needs it |
 
 <!-- /not-taken -->
 
@@ -128,7 +130,7 @@ A tool is held to the [limits](../restapi/limits.md), the [timeout](../restapi/l
 one text block, held to the `rows` limit of every other format, not the higher `stream_rows` of the REST API. What a call
 with `filter` or `first` reads is held to the larger of the two, as over REST, and what it returns to `rows`.
 
-A request that is refused for its size: ask for a shorter window or fewer stations (for `interpolate` and `summarize`,
+If a request is refused for its size, ask for a shorter window or fewer stations (for `interpolate` and `summarize`,
 which name no stations, a shorter window, fewer parameters or a smaller radius), or use the
 [library](../large-requests.md#from-an-assistant).
 
