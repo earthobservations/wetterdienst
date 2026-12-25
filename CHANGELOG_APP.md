@@ -33,6 +33,8 @@ Types of changes:
 
 - `[Docs]` a link to a section that a documentation page folds away opens the fold and scrolls to
   it (GH-5104)
+- `[Docs]` A page's description (in search results, `llms.txt` and the search of the header) keeps
+  the underscores of names such as `station_id` and `quality_flags` (GH-5056)
 - `[Explorer]` The station list of the forecast, compare, stripes, history and explorer pages and the map's
   search find a station name with or without umlauts and accents: `muenchen` finds `München`,
   `lodz` finds `Łódź` (GH-5105)

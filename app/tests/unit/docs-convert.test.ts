@@ -301,6 +301,13 @@ describe('convertMyst', () => {
     expect(convertMyst('# T\n\n```{warning}\nCareful.\n```\n\nThe text.\n', base).description).toBe('The text.')
     expect(convertMyst('# T\n\n## S\n\nNo.\n', base).description).toBe('')
   })
+
+  it('keeps the underscores and asterisks of names in a description, and drops the marks of code and emphasis (GH-5056)', () => {
+    const describe = (paragraph: string) => convertMyst(`# T\n\n${paragraph}\n`, base).description
+    expect(describe('Filter by `station_id` or station_id, see [the `wmo_id`](restapi.md).')).toBe('Filter by station_id or station_id, see the wmo_id.')
+    expect(describe('Both **bold** and *this*, __that__ and _the other_, ***both***.')).toBe('Both bold and this, that and the other, both.')
+    expect(describe('Say **a `raw:*` token** and 2 * 3 \\_kept\\_.')).toBe('Say a raw:* token and 2 * 3 _kept_.')
+  })
 })
 
 describe('the variants of an example (`<!-- tabs -->`, GH-5029)', () => {

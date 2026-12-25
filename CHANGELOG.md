@@ -35,6 +35,12 @@ Types of changes:
 
 - `[Docs]` the alerts endpoint page said an answer is "hundreds of KB"; every warning of Germany
   can be 1.8 MB (GH-5104)
+- Docs: the compact text of a station history is not always "a quarter to two thirds" of its JSON
+  (with all sections usually under a third of the JSON of the REST API and the command line), and
+  only a name, operator or position can have an empty `valid_to`, not an instrument in use (GH-5057)
+- Docs: a snapshot of the DWD weather warnings is not "100 to 370 KB": its size follows the weather,
+  270 KB to 1.8 MB as JSON over the 48 hours up to 2026-12-24 (GH-5092)
+- Docs: only interpolation needs the `interpolation` extra, not a summary (GH-5069)
 - `[Docs]` the REST API pages: only images have a side limit (not the `html` chart); an unknown
   dataset in `parameters` is a 400, not a 404; a warning does not always list ten stations; the
   tags, the replacements for `sql` and the formats in the chart refusal were incomplete; a chart
