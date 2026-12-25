@@ -481,6 +481,17 @@ those, and among the other names, equal scores the closer whole name first (`Saa
 `Rheinland-Pfalz und Saarland: Saarland` before a longer name that holds it), a tie on both in the order of
 their `station_id`.
 
+`filter_by_name` also knows the other names of a place: "Munich" finds the stations of `München`, "Warsaw" that of
+`Warschau`, "Cologne" those of `Köln`. The command line, the REST API and MCP do the same.
+
+- The order is: stations whose own name holds the query as whole words, then those found by another name, then those
+  whose name is only similar. In MOSMIX, "Cologne" gives Köln before Boulogne, also with `rank=1`.
+- A station is found by another name only if it stands within 50 km of the place and its name holds one of the
+  place's names.
+- The query has to be a whole name of the place. A `threshold` of 1 leaves other names out.
+- The names are from [GeoNames](https://www.geonames.org) (CC BY 4.0): those of places of 1,000 people or more, in
+  English, German and the languages of the country. Nothing is fetched, and the name shown does not change.
+
 `filter_by_name` matches the name among the stations that have a record in the `start` and `end` of the
 request, as the command line, the REST API and MCP do with a `timestamp`: a station that closed before
 the window, or began after it, is not the best match for a name while one of that name has the readings. A

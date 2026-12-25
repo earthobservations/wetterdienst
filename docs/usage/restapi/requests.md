@@ -81,7 +81,10 @@ or a usage error. [The OpenAPI document](versioning.md#the-openapi-document) sta
 - A station is one match however many datasets it has; two stations that share a name are two.
 - A name that holds the whole query as a run of whole words (`Bayern` in `Bayern: Mainfranken`, not `Sachsen` in
   `Niedersachsen`) matches at any threshold below 1 and comes first.
-- Then the best match; equal scores, the closer whole name first, then the order of the station ids.
+- Then, below a threshold of 1, the stations found by [another name of their place](../python-api.md) (`Munich` for
+  München, `Cologne` for Köln).
+- Then the names that are only similar, the best match first; equal scores, the closer whole name first, then the order
+  of the station ids.
 - With a `timestamp` the name is matched among the stations that have a record in that window, so the best match is not
   a station that closed before it while one of the same name is open. A window that no station of the name covers is an
   empty result. `filter_by_name` does the same with the `start` and `end` of its request.

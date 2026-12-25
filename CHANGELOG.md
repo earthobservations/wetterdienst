@@ -29,6 +29,15 @@ Types of changes:
   tools are as before. An existing installation must upgrade them itself
   (`pip install -U "fastmcp>=4.2.11" "authlib>=1.10.0"`) (GH-5009)
 
+### Added
+
+- The search by station name (`filter_by_name`, `name` of REST, MCP and the command line) also finds
+  a station by the other names of its place: "Munich" finds `München`, "Warsaw" `Warschau`. Those
+  stations come after the names that hold the query as whole words and before names that are only
+  similar, so the first match of a search can be a different station than before: "Cologne" gives
+  Köln, not Boulogne. To ask for one station, use its `station_id`. The names are from GeoNames (CC
+  BY 4.0, see `NOTICE.md`) (GH-5106)
+
 ### Changed
 
 - **Breaking**: the station names of `dwd/mosmix`, `dwd/dmo` and `dwd/poi` are written properly
