@@ -16,6 +16,8 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-25
+
 ### Added
 
 - `[Docs]` the rest of the REST API page is now pages of its own (stations and time, the answer,
@@ -29,6 +31,7 @@ Types of changes:
   `storm-cells`, `kostra`, the two radar routes and the server's routes (`version`, `settings`,
   `auth`, `/health`, `/ready`); the old sections of the REST API page are short summaries that link
   to them (GH-5030)
+
 ### Fixed
 
 - `[Docs]` A page's description (in search results, `llms.txt` and the search of the header) keeps
@@ -3563,7 +3566,8 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 - Add Andreas Motl to authors list
 -
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.69.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.70.0...HEAD
+[0.70.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.69.0...app-v0.70.0
 [0.69.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.68.0...app-v0.69.0
 [0.68.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.67.0...app-v0.68.0
 [0.67.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.66.0...app-v0.67.0
