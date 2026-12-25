@@ -25,15 +25,12 @@ Types of changes:
   names cut at 20 characters are completed. Code that compares names must compare the `station_id`
   instead, which has not changed. Accents abroad are from GeoNames (CC BY 4.0, see `NOTICE.md`),
   so the package's licence expression is now `MIT AND CC-BY-4.0` (GH-5105)
-
-### Added
-
-- The search by station name (`filter_by_name`, `name` of REST, MCP and the command line) also finds
-  a station by the other names of its place: "Munich" finds `München`, "Warsaw" `Warschau`. Those
-  stations come after the names that hold the query as whole words and before names that are only
-  similar, so the first match of a search can be a different station than before: "Cologne" gives
-  Köln, not Boulogne. To ask for one station, use its `station_id`. The names are from GeoNames (CC
-  BY 4.0, see `NOTICE.md`) (GH-5106)
+- **Breaking**: the search by station name (`filter_by_name`, `name` of REST, MCP and the command
+  line) also finds a station by the other names of its place: "Munich" finds `München`, "Warsaw"
+  `Warschau`. Those stations come after the names that hold the query as whole words and before names
+  that are only similar, so the first match of a search can be a different station than before:
+  "Cologne" gives Köln, not Boulogne. To ask for one station, use its `station_id`. The names are from
+  GeoNames (CC BY 4.0, see `NOTICE.md`) (GH-5106)
 
 ### Fixed
 
