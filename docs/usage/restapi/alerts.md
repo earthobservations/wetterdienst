@@ -93,7 +93,7 @@ An answer of 24 December 2026, shortened to the first of its four warnings and t
 | `latitude` and `longitude` | whose areas contain the point. The reliable way to ask about one place |
 | `name` | with an area of that name, DWD's German one, or of that warn cell id |
 | both | that are for the point and for the name |
-| nothing | every warning of Germany, hundreds of KB |
+| nothing | every warning of Germany: hundreds of KB, at times 1.8 MB |
 
 - A place with no warning is a 200 with `"alerts": []` and a `no-alerts-for-place` warning in `metadata`, which says
   how many warnings are for other places. That is an answer, not an error.

@@ -319,6 +319,89 @@ for (const [width, size] of [[1440, 16], [430, 16], [390, 16], [360, 16], [320, 
   })
 }
 
+/** Where the lines of the shell samples of a page break inside a word: the characters before each such break */
+function shellBreaks(page: Page) {
+  return page.evaluate(() => {
+    const found: string[] = []
+    for (const pre of document.querySelectorAll('.docs-prose pre.language-bash')) {
+      for (const line of pre.querySelectorAll('.line')) {
+        // no line of the sample starts with an empty one, its indentation left alone
+        const text = line.textContent!
+        const range = document.createRange()
+        const start = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+        for (let node = start.nextNode() as Text | null, at = 0; node; node = start.nextNode() as Text | null) {
+          if (text.search(/\S/) >= at && text.search(/\S/) < at + node.length) {
+            range.setStart(node, text.search(/\S/) - at)
+            range.setEnd(node, text.search(/\S/) - at + 1)
+            if (range.getClientRects()[0]!.top - line.getBoundingClientRect().top > 8)
+              found.push('(empty line)')
+            break
+          }
+          at += node.length
+        }
+        const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+        let top: number | null = null
+        let before = ''
+        for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+          for (let at = 0; at < node.length; at++) {
+            const range = document.createRange()
+            range.setStart(node, at)
+            range.setEnd(node, at + 1)
+            const box = range.getClientRects()[0]
+            if (box && !/\s/.test(node.data[at]!)) {
+              if (top !== null && box.top > top + 8 && !/\s$/.test(before))
+                found.push(before.slice(before.lastIndexOf(' ') + 1))
+              top = box.top
+            }
+            before += node.data[at]
+          }
+        }
+      }
+    }
+    return found
+  })
+}
+
+for (const width of [320, 390]) {
+  test.describe(`a shell sample at ${width} px`, () => {
+    test.use({ viewport: { width, height: 700 } })
+    // one page with short options, one with an option name longer than the line
+    for (const path of ['/docs/usage/cli/read', '/docs/usage/interpolation']) {
+      test(`breaks between words, or after a sign of a word wider than the line, and is the text as written (${path})`, async ({ page, request }) => {
+        await page.goto(path)
+        const blocks = page.locator('.docs-prose pre.language-bash')
+        await expect(blocks.first().locator('.docs-word').first()).toBeAttached()
+        const inside = await shellBreaks(page)
+        // never inside an option's two hyphens or right after them, and only after `/`, `_`, `=`, `,`, `.`, `[` or a hyphen within a name
+        expect(inside.filter(before => !/(?:[/_=,.[]|[^-]-)$/.test(before))).toEqual([])
+        // a browser's search finds the words of a command together
+        expect(await page.evaluate(() => (window as unknown as { find: (text: string) => boolean }).find('wetterdienst '))).toBe(true)
+        expect(await blocks.evaluateAll(all => all.filter(pre => pre.scrollWidth > pre.clientWidth + 1).length)).toBe(0)
+        // what the copy button takes is the block's text, which is the sample of the page's Markdown, character for character
+        const markdown = await (await request.get(`${path}.md`)).text()
+        const written = [...markdown.matchAll(/^```bash\n([\s\S]*?)^```$/gm)].map(match => match[1]!.trimEnd())
+        expect(written.length).toBeGreaterThan(0)
+        const drawn = await blocks.evaluateAll(all => all.map(pre => pre.textContent!.trimEnd()))
+        for (const sample of written)
+          expect(drawn).toContain(sample)
+      })
+    }
+  })
+}
+
+test('has one line between two options that stand in parts of their own', async ({ page }) => {
+  await page.goto('/docs/usage/cli/select')
+  const found = await page.locator('.docs-prose .docs-parameters + .docs-parameters').evaluateAll(parts => parts.map((part) => {
+    const above = part.previousElementSibling!.querySelector(':scope > ul')!
+    const below = part.querySelector(':scope > ul')!
+    // Firefox lays lines out in fractions of a pixel
+    const gap = Math.abs(below.getBoundingClientRect().top - above.getBoundingClientRect().bottom)
+    return [gap < 0.5, getComputedStyle(above).borderBottomWidth]
+  }))
+  expect(found.length).toBeGreaterThan(0)
+  expect(found).toEqual(found.map(() => [true, '0px']))
+})
+
 test.describe('the menu of a page', () => {
   test('is used by the keyboard, and gives the focus back', async ({ page }) => {
     await page.goto('/docs/usage/quickstart')

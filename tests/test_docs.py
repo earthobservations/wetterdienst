@@ -1950,11 +1950,11 @@ def test_docs_restapi_limits_table_gives_the_defaults_of_the_settings() -> None:
     from wetterdienst.settings import Settings  # noqa: PLC0415
 
     text = (DOCS / "usage" / "restapi" / "limits.md").read_text(encoding="utf8")
-    _, _, rest = text.partition("| `limit` | Setting | Default | What it bounds |")
+    _, _, rest = text.partition("| `limit` | Default | What it bounds | Setting |")
     rows = [line for line in rest.splitlines()[1:] if line.startswith("|") and not line.startswith("| ---")][:3]
     assert len(rows) == 3
     for row in rows:
-        _, variable, default, _ = (cell.strip() for cell in row.strip().strip("|").split("|", maxsplit=3))
+        _, default, _, variable = (cell.strip() for cell in row.strip().strip("|").split("|", maxsplit=3))
         name = variable.strip("`").removeprefix("WD_").lower()
         assert int(default.replace(",", "")) == getattr(Settings(), name), name
 

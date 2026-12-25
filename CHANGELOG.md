@@ -44,6 +44,8 @@ Types of changes:
   it has none, as `unit`. The help of its `--format` gives the size of the compact text as measured
   (GH-5090)
 - `NOTICE.md` and the licence page name the OPERA radar site list that the package ships (GH-5113)
+- `[Docs]` the alerts endpoint page said an answer is "hundreds of KB"; every warning of Germany
+  can be 1.8 MB (GH-5104)
 
 ## [0.209.0] - 2026-12-25
 

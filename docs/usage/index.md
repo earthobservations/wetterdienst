@@ -23,7 +23,7 @@ to do.
 
 | Page | What it is for |
 | --- | --- |
-| [Command line interface](cli.md) | what holds for every command, `values` and `statistics` by example, logging, colour, shell completion and exit codes; the options of a command are in `wetterdienst <command> --help` |
+| [Command line interface](cli.md) | the commands, each with an example and its options; logging, shell completion, exit codes and scheduled jobs |
 | [REST API](restapi.md) | the endpoints, the response metadata, limits, streaming and errors |
 | [Getting more than the limit](large-requests.md) | what to do about a request refused for its size: narrow it, stream it, ask in slices, leave the server |
 | [MCP server](mcp.md) | the same data as tools for an assistant |
