@@ -1,7 +1,7 @@
-import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import * as process from 'node:process'
+import { fileURLToPath } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
 import { YR_SYMBOLS_ASSET, YR_SYMBOLS_DIR } from './app/utils/weather-symbols'
