@@ -178,7 +178,7 @@ class Metrics:
 
         `load` gives the requests in progress, those waiting for rows and the rows held, read when scraped.
         """
-        client = import_optional("prometheus_client", "The metrics of the REST API", extra="metrics")
+        client = import_optional("prometheus_client", "Serving the metrics of the REST API", extra="metrics")
         # without this every counter brings a `_created` series of its own, which doubles the series
         client.disable_created_metrics()
         self.routes = dict(routes)

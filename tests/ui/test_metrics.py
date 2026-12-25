@@ -655,6 +655,15 @@ def test_the_dashboard_leaves_the_probes_out() -> None:
                 assert expression.count('route!~"/health|/ready"') >= selectors, expression
 
 
+def test_the_bars_of_the_dashboard_start_at_zero() -> None:
+    """Left to itself Grafana starts a bar at the smallest value, which then shows none."""
+    dashboard = json.loads((ROOT / "docker" / "grafana" / "wetterdienst-dashboard.json").read_text())
+    bars = [panel for panel in dashboard["panels"] if panel["type"] in ("barchart", "bargauge")]
+    assert bars
+    for panel in bars:
+        assert panel["fieldConfig"]["defaults"].get("min") == 0, panel["title"]
+
+
 def test_the_port_is_free_again_after_a_shutdown(
     monkeypatch: pytest.MonkeyPatch,
     fresh_mcp: None,  # noqa: ARG001

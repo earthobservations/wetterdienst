@@ -23,6 +23,7 @@ make up a label value either: anything that is not a known route, method, tool, 
 <summary>How requests are counted</summary>
 
 - `/api/...` counts as `/api/v1/...`, and `/mcp` as `/mcp/v1`.
+- A request that names a `provider` or a `network` and not the other has `none` for the missing one.
 - A tool call is one `tool_calls_total`. The request the tool makes inside the server is not counted again; the
   client's own `POST /mcp` is an HTTP request like any other.
 - `problem` is the last part of the error's `type` (see [Errors](restapi.md#errors)), `none` for a success. A tool
@@ -81,7 +82,8 @@ and not 7891.
 
 ## Prometheus and Grafana
 
-This compose file runs both next to the API. Only Grafana is published, on this machine.
+This compose file runs both next to the API. The API and Grafana are published, to this machine only; Prometheus and
+port 7891 are not.
 
 ```yaml
 services:

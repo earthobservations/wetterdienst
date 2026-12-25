@@ -69,7 +69,8 @@
         },
         "colorMode": "none",
         "graphMode": "none"
-      }
+      },
+      "description": "Each MCP tool call also arrives as an HTTP request to /mcp/v1, so it is counted here too."
     },
     {
       "id": 2,
@@ -258,7 +259,7 @@
     },
     {
       "id": 6,
-      "type": "bargauge",
+      "type": "barchart",
       "title": "Requests by endpoint",
       "datasource": {
         "type": "prometheus",
@@ -277,43 +278,78 @@
             "uid": "${datasource}"
           },
           "expr": "sort_desc(topk(12, round(sum by (route) (increase(wetterdienst_requests_total{route!~\"/health|/ready\"}[$__range])))) > 0)",
-          "legendFormat": "{{route}}",
           "refId": "A",
           "instant": true,
-          "range": false
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "locale",
           "decimals": 0,
+          "min": 0,
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
+          },
+          "custom": {
+            "fillOpacity": 60,
+            "lineWidth": 0,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "count"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "hidden"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "text",
-        "showUnfilled": false,
-        "namePlacement": "left",
-        "text": {
-          "valueSize": 14,
-          "titleSize": 12
+        "xField": "route",
+        "showValue": "always",
+        "legend": {
+          "showLegend": false
         },
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+        "tooltip": {
+          "mode": "single"
+        },
+        "xTickLabelSpacing": 0,
+        "barWidth": 0.8,
+        "groupWidth": 0.9,
+        "text": {
+          "valueSize": 13
         }
-      }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "count"
+            }
+          }
+        }
+      ],
+      "description": "/mcp/v1 counts the requests of MCP clients: one for each tool call (also in 'Tool calls by tool'), and those to connect and to list the tools."
     },
     {
       "id": 7,
-      "type": "bargauge",
+      "type": "barchart",
       "title": "Tool calls by tool",
       "datasource": {
         "type": "prometheus",
@@ -332,43 +368,77 @@
             "uid": "${datasource}"
           },
           "expr": "sort_desc(round(sum by (tool) (increase(wetterdienst_tool_calls_total[$__range]))) > 0)",
-          "legendFormat": "{{tool}}",
           "refId": "A",
           "instant": true,
-          "range": false
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "locale",
           "decimals": 0,
+          "min": 0,
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
+          },
+          "custom": {
+            "fillOpacity": 60,
+            "lineWidth": 0,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "count"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "hidden"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "text",
-        "showUnfilled": false,
-        "namePlacement": "left",
-        "text": {
-          "valueSize": 14,
-          "titleSize": 12
+        "xField": "tool",
+        "showValue": "always",
+        "legend": {
+          "showLegend": false
         },
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+        "tooltip": {
+          "mode": "single"
+        },
+        "xTickLabelSpacing": 0,
+        "barWidth": 0.8,
+        "groupWidth": 0.9,
+        "text": {
+          "valueSize": 13
         }
-      }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "count"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 8,
-      "type": "bargauge",
+      "type": "barchart",
       "title": "By provider and network",
       "datasource": {
         "type": "prometheus",
@@ -386,44 +456,81 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sort_desc(topk(12, round(sum by (provider, network) (increase(wetterdienst_provider_requests_total{provider!=\"none\"}[$__range])))) > 0)",
-          "legendFormat": "{{provider}}/{{network}}",
+          "expr": "sort_desc(label_join(label_replace(topk(12, round(sum by (provider, network) (increase(wetterdienst_provider_requests_total{provider!=\"none\"}[$__range])))) > 0, \"network\", \"(none named)\", \"network\", \"none\"), \"name\", \"/\", \"provider\", \"network\"))",
           "refId": "A",
           "instant": true,
-          "range": false
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "locale",
           "decimals": 0,
+          "min": 0,
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
+          },
+          "custom": {
+            "fillOpacity": 60,
+            "lineWidth": 0,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "count"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "hidden"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "text",
-        "showUnfilled": false,
-        "namePlacement": "left",
-        "text": {
-          "valueSize": 14,
-          "titleSize": 12
+        "xField": "name",
+        "showValue": "always",
+        "legend": {
+          "showLegend": false
         },
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+        "tooltip": {
+          "mode": "single"
+        },
+        "xTickLabelSpacing": 0,
+        "barWidth": 0.8,
+        "groupWidth": 0.9,
+        "text": {
+          "valueSize": 13
         }
-      }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "provider": true,
+              "network": true
+            },
+            "renameByName": {
+              "Value": "count"
+            }
+          }
+        }
+      ],
+      "description": "'(none named)': the request named a provider and no network. 'other': a name the server does not know."
     },
     {
       "id": 9,
-      "type": "bargauge",
+      "type": "barchart",
       "title": "Errors by problem",
       "datasource": {
         "type": "prometheus",
@@ -442,39 +549,73 @@
             "uid": "${datasource}"
           },
           "expr": "sort_desc(round(sum by (problem) (increase(wetterdienst_requests_total{route!~\"/health|/ready\",problem!=\"none\"}[$__range]) or increase(wetterdienst_tool_calls_total{problem!=\"none\"}[$__range]))) > 0)",
-          "legendFormat": "{{problem}}",
           "refId": "A",
           "instant": true,
-          "range": false
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "locale",
           "decimals": 0,
+          "min": 0,
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
+          },
+          "custom": {
+            "fillOpacity": 60,
+            "lineWidth": 0,
+            "axisPlacement": "auto",
+            "axisSoftMin": 0
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "count"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "hidden"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "text",
-        "showUnfilled": false,
-        "namePlacement": "left",
-        "text": {
-          "valueSize": 14,
-          "titleSize": 12
+        "xField": "problem",
+        "showValue": "always",
+        "legend": {
+          "showLegend": false
         },
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+        "tooltip": {
+          "mode": "single"
+        },
+        "xTickLabelSpacing": 0,
+        "barWidth": 0.8,
+        "groupWidth": 0.9,
+        "text": {
+          "valueSize": 13
         }
-      }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "count"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 10,
@@ -496,8 +637,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (status) (rate(wetterdienst_requests_total{route!~\"/health|/ready\",status=~\"[45]..\"}[$__rate_interval])) > 0",
-          "legendFormat": "HTTP {{status}}",
+          "expr": "sum(rate(wetterdienst_requests_total{route!~\"/health|/ready\",status=~\"4..\"}[$__rate_interval])) > 0",
+          "legendFormat": "HTTP: request at fault (4xx)",
           "refId": "A"
         },
         {
@@ -505,9 +646,45 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (status) (rate(wetterdienst_tool_calls_total{problem!=\"none\"}[$__rate_interval])) > 0",
-          "legendFormat": "tool {{status}}",
+          "expr": "sum(rate(wetterdienst_requests_total{route!~\"/health|/ready\",status=~\"5..\"}[$__rate_interval])) > 0",
+          "legendFormat": "HTTP: server at fault (5xx)",
           "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(wetterdienst_requests_total{route!~\"/health|/ready\",status=\"none\"}[$__rate_interval])) > 0",
+          "legendFormat": "HTTP: client left before the answer",
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(wetterdienst_tool_calls_total{status=~\"4..\"}[$__rate_interval])) > 0",
+          "legendFormat": "Tools: call at fault (4xx)",
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(wetterdienst_tool_calls_total{status=~\"5..\"}[$__rate_interval])) > 0",
+          "legendFormat": "Tools: server at fault (5xx)",
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(wetterdienst_tool_calls_total{problem!=\"none\",status!~\"[45]..\"}[$__rate_interval])) > 0",
+          "legendFormat": "Tools: refused or failed without an HTTP error",
+          "refId": "F"
         }
       ],
       "fieldConfig": {
@@ -515,7 +692,8 @@
           "unit": "reqps"
         },
         "overrides": []
-      }
+      },
+      "description": "4xx: the request or call was wrong. 5xx: the server or a provider failed, or was busy. 'Errors by problem' says which."
     },
     {
       "id": 11,
