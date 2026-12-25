@@ -51,7 +51,7 @@ HTTP error 422: Unprocessable Content - limit: Input should be greater than or e
 
 | You give | You get |
 | --- | --- |
-| an argument the tool does not have | a refusal that lists the arguments it takes (`foo is not an argument of issues, which takes ...`), or gives the new name of an old one (`station was renamed to stations`) |
+| an argument the tool does not have | a refusal that lists the arguments it takes, or gives the new name of an old one ("station was renamed to stations") |
 | `debug` | refused: the log level is for the server's operator |
 | `sql` or `sql_values` | told they were removed, and what to do instead |
 | an argument that is left out below | let go where it changes nothing, else refused, with what the server does instead |
@@ -65,17 +65,16 @@ small. The REST API, the command line and Python take them all.
 
 <!-- not-taken -->
 
-| Option | Why it is left out |
-| --- | --- |
-| `pretty`, `width`, `height`, `scale` | they change how JSON or an image looks |
-| `html`, `png`, `jpg`, `svg`, `pdf` as `format` | a chart is not data |
-| `skip_empty`, `skip_threshold`, `skip_criteria` | models did not use them |
-| `station_window_end_buffer` | no plain request needs it |
-| `limits` | no plain request needs your own bounds |
-| `plausibility_limits` | it only works with `limits` |
-| `plausibility_consistency`, `plausibility_elevation`, `plausibility_floor`, `plausibility_relations`, `plausibility_source`, `plausibility_step`, `plausibility_stuck` | `plausibility` sets all checks |
-| `min_gain_of_value_pairs` | no plain request needs it |
-| `use_nearby_station_distance` | no plain request needs it |
+- `pretty`, `width`, `height`, `scale`: they change how JSON or an image looks.
+- `html`, `png`, `jpg`, `svg`, `pdf` as `format`: a chart is not data.
+- `skip_empty`, `skip_threshold`, `skip_criteria`: models did not use them.
+- `station_window_end_buffer`: no plain request needs it.
+- `limits`: no plain request needs your own bounds.
+- `plausibility_limits`: it only works with `limits`.
+- `plausibility_consistency`, `plausibility_elevation`, `plausibility_floor`, `plausibility_relations`,
+  `plausibility_source`, `plausibility_step`, `plausibility_stuck`: `plausibility` sets all checks.
+- `min_gain_of_value_pairs`: no plain request needs it.
+- `use_nearby_station_distance`: no plain request needs it.
 
 <!-- /not-taken -->
 
