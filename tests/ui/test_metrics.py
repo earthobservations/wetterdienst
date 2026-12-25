@@ -174,13 +174,21 @@ def test_the_metrics_port_cuts_a_slow_client_and_takes_few_at_once(
     monkeypatch.setattr(metrics, "_CONNECTIONS", 2)
     monkeypatch.setattr(metrics, "_DEADLINE", 1.0)
     _, scrape, port = request.getfixturevalue("served")
+
+    def closed(connection: socket.socket) -> bool:
+        # an end of the stream or a reset, by the platform
+        try:
+            return connection.recv(1) == b""
+        except ConnectionError:
+            return True
+
     held = [socket.create_connection(("127.0.0.1", port), timeout=5) for _ in range(2)]
     try:
         with socket.create_connection(("127.0.0.1", port), timeout=5) as refused:
-            assert refused.recv(1) == b""
+            assert closed(refused)
         for connection in held:
             connection.sendall(b"GET /metr")
-            assert connection.recv(1) == b""
+            assert closed(connection)
     finally:
         for connection in held:
             connection.close()
