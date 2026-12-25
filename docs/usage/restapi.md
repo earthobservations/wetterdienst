@@ -70,7 +70,8 @@ What the endpoints share about which stations a request names:
   match; equal scores the closer whole name first, then in the order of their station ids. With a `timestamp`
   the name is matched among the stations that have a record in that window, for `values` as for `stations`, so the best match is not a station that closed before it
   while one of the same name is open; a window no station of that name covers is an empty
-  result. The library's `filter_by_name` does the same with the `start` and `end` of its request.
+  result. The library's `filter_by_name` does the same with the `start` and `end` of its request. Below a threshold of 1,
+  stations found by [another name of their place](python-api.md) (`Munich` for München) are listed after these.
 - **A list of station ids** (`stations=01048,99999`) leaves out an id the network has no station for and
   goes on with the others. When none exists the result is empty. The ids left out are named in a
   warning of the response's `metadata`, and in the server's log. The one reference station

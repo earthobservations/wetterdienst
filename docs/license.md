@@ -12,6 +12,9 @@ Natural Earth 1:50m, in the TopoJSON of [world-atlas](https://github.com/topojso
 is public domain, "Made with Natural Earth. Free vector and raster map data at
 [naturalearthdata.com](https://www.naturalearthdata.com)".
 
+The other names of places for the search by station name (`wetterdienst/util/place_names.csv.gz`) are a selection of the
+names of [GeoNames](https://www.geonames.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Pictures of the app
 
 The pictures in `app/public/about/` (the About panels of the app) are not covered by the MIT licence above: they are files
