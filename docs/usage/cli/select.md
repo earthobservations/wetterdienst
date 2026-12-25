@@ -134,8 +134,9 @@ The [rules for names, ids and regions](../restapi/requests.md#which-stations) ar
 
 - **`--name`** · text · optional
 
-  Stations by name, matched loosely. `stations` gives the best five, `values` and `statistics` the best one. With
-  `--timestamp`, only stations that have data in that time are considered.
+  Stations by name, matched loosely. Other names of a place are found too (`Munich` finds `München`), unless
+  `--name-threshold=1`. `stations` gives the best five, `values` and `statistics` the best one. With `--timestamp`,
+  only stations that have data in that time are considered.
 
   Commands: `stations`, `values`, `statistics`.
 

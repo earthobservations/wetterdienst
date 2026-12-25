@@ -14,6 +14,7 @@ with that type and default, and every option of every command is listed exactly 
 or retyped fails here until the page follows. The sentences are written by hand.
 
 The pages of options that several commands share say under each entry which commands take it, as `Commands: ...`.
+The formats of `--format` differ by command: they are one entry and a table between `<!-- formats -->` marks.
 """
 
 import re
@@ -41,6 +42,9 @@ _LONG_CHOICE = 10
 
 def _type_of(param: click.Parameter) -> str:
     """Name the type of an option in the words of the pages."""
+    # the formats differ from command to command: one entry, and a table that is held to each command's choices
+    if param.opts[0] == "--format":
+        return "one of the formats of the command, see the table"
     kind = param.type
     if isinstance(kind, click.types.BoolParamType):
         return _type({"type": "boolean"})
@@ -121,8 +125,29 @@ def test_a_shared_option_names_its_commands(name: str) -> None:
         entries = re.split(r"^(?=- \*\*)", block.split("<!-- /parameters -->")[0], flags=re.MULTILINE)[1:]
         assert entries
         for entry in entries:
+            # the table below this entry names its commands
+            if entry.startswith("- **`--format`**"):
+                continue
             (named,) = re.findall(r"^  Commands: ([^.]+)\.$", entry, re.MULTILINE | re.DOTALL)
             assert re.findall(r"`([\w-]+)`", named) == commands.split(), entry
+
+
+def test_the_table_of_formats_has_the_choices_of_each_command() -> None:
+    """Test that the table names every command with `--format` once, with exactly its choices, in click's order."""
+    text = (USAGE / "cli" / "output.md").read_text(encoding="utf8")
+    (table,) = re.findall(r"^<!-- formats -->\n(.*?)^<!-- /formats -->$", text, re.MULTILINE | re.DOTALL)
+    listed: dict[str, list[str]] = {}
+    for row in table.strip().splitlines()[2:]:
+        commands, formats = row.strip("|").split("|")
+        for command in re.findall(r"`([\w-]+)`", commands):
+            assert command not in listed, command
+            listed[command] = re.findall(r"`(\w+)`", formats)
+    assert listed == {
+        name: list(param.type.choices)
+        for name, command in cli.commands.items()
+        for param in command.params
+        if param.opts[0] == "--format"
+    }
 
 
 def test_a_long_choice_is_listed_in_full() -> None:

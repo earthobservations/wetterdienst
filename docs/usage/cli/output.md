@@ -32,80 +32,34 @@ timestamp,temperature_air_mean_2m(°C)
 
 ## Formats
 
-`--format` has the choices below. `values`, `stations`, `interpolate` and `summarize` can also draw a
-[chart](../restapi/charts.md) (`html`, `png`, `jpg`, `svg`, `pdf`), which needs the `plotting` extra.
+Which formats `--format` takes depends on the command.
 
-<!-- options: stations values -->
+<!-- options: stations values interpolate summarize alerts storm-cells statistics station-ids kostra coverage providers glossary issues history -->
 <!-- parameters -->
 
-- **`--format`** · one of `json`, `geojson`, `csv`, `ndjson`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` · default `json`
-
-  `ndjson` is one JSON object per line: the metadata, each row, then an `end` line.
-
-  Commands: `stations`, `values`.
+- **`--format`** · one of the formats of the command, see the table · default `json`
 
 <!-- /parameters -->
 <!-- /options -->
 
-<!-- options: interpolate summarize -->
-<!-- parameters -->
+<!-- formats -->
 
-- **`--format`** · one of `json`, `geojson`, `csv`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` · default `json`
+| Command | Formats |
+| --- | --- |
+| `stations`, `values` | `json`, `geojson`, `csv`, `ndjson`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` |
+| `interpolate`, `summarize` | `json`, `geojson`, `csv`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` |
+| `alerts`, `storm-cells` | `json`, `geojson`, `csv`, `compact` |
+| `statistics` | `json`, `csv`, `ndjson`, `compact` |
+| `station-ids`, `kostra` | `json`, `csv`, `compact` |
+| `coverage`, `providers`, `glossary`, `issues`, `history` | `json`, `compact` |
 
-  Data or a chart. There is no `ndjson`.
+<!-- /formats -->
 
-  Commands: `interpolate`, `summarize`.
-
-<!-- /parameters -->
-<!-- /options -->
-
-<!-- options: alerts storm-cells -->
-<!-- parameters -->
-
-- **`--format`** · one of `json`, `geojson`, `csv`, `compact` · default `json`
-
-  With `--target`, the file's extension decides the format.
-
-  Commands: `alerts`, `storm-cells`.
-
-<!-- /parameters -->
-<!-- /options -->
-
-<!-- options: statistics -->
-<!-- parameters -->
-
-- **`--format`** · one of `json`, `csv`, `ndjson`, `compact` · default `json`
-
-  `csv` has one row per group.
-
-  Commands: `statistics`.
-
-<!-- /parameters -->
-<!-- /options -->
-
-<!-- options: station-ids kostra -->
-<!-- parameters -->
-
-- **`--format`** · one of `json`, `csv`, `compact` · default `json`
-
-  `csv` has the table only, without the metadata.
-
-  Commands: `station-ids`, `kostra`.
-
-<!-- /parameters -->
-<!-- /options -->
-
-<!-- options: coverage providers glossary issues history -->
-<!-- parameters -->
-
-- **`--format`** · one of `json`, `compact` · default `json`
-
-  JSON or compact text.
-
-  Commands: `coverage`, `providers`, `glossary`, `issues`, `history`.
-
-<!-- /parameters -->
-<!-- /options -->
+- `ndjson` is one JSON object per line: the metadata, each row, then an `end` line.
+- `csv` of `statistics` has one row per group.
+- `csv` of `station-ids` and `kostra` has the table only, without the metadata.
+- `html`, `png`, `jpg`, `svg` and `pdf` draw a [chart](../restapi/charts.md). They need the `plotting` extra.
+- With `--target`, `alerts` and `storm-cells` take the format from the file's extension.
 
 The command line and the REST API render the same request the same way, the
 [`metadata` block](../restapi.md#response-metadata) included.
@@ -113,21 +67,21 @@ The command line and the REST API render the same request the same way, the
 <details>
 <summary>How much shorter compact text is</summary>
 
-| Command | Characters, against the JSON | Layout |
+| Command | Size of compact text, JSON = 100 % | Layout |
 | --- | --- | --- |
-| `values` | about a tenth: the header and a table per station and dataset, the unit in its column line | [values](../compact.md#an-answer) |
-| `interpolate`, `summarize` | a fifth to a tenth | [estimates](../compact.md#interpolate-and-summarize) |
-| `stations` | a half to a quarter: one table, a row per station and dataset | [stations](../compact.md#stations) |
+| `values` | about 10 %: the header and a table per station and dataset, the unit in its column line | [values](../compact.md#an-answer) |
+| `interpolate`, `summarize` | 10 to 20 % | [estimates](../compact.md#interpolate-and-summarize) |
+| `stations` | 25 to 50 %: one table, a row per station and dataset | [stations](../compact.md#stations) |
 | `providers` | about 60 %: providers, licences (each once) and networks | [providers](../compact.md#providers) |
-| `coverage` | a half to two thirds: a table per dataset, a row per parameter | [coverage](../compact.md#coverage) |
-| `statistics` | about half: the groups of each parameter, the series and their statistics | [statistics](../compact.md#statistics) |
-| `station-ids` | about half: the stations, providers, licences and networks asked | [station ids](../compact.md#station-ids) |
-| `alerts` | 7 to 29 % smaller: the polygons are written alike | [alerts](../compact.md#alerts) |
-| `history` | usually under a third with all sections of a long history | [history](../compact.md#history) |
-| `glossary` | a quarter to three fifths smaller | [glossary](../compact.md#glossary) |
-| `kostra` | a fifth to three quarters | [kostra](../compact.md#kostra) |
-| `storm-cells` | 35 to 73 % smaller | [storm cells](../compact.md#storm-cells) |
-| `issues` | about half | [issues](../compact.md#issues) |
+| `coverage` | 50 to 67 %: a table per dataset, a row per parameter | [coverage](../compact.md#coverage) |
+| `statistics` | about 50 %: the groups of each parameter, the series and their statistics | [statistics](../compact.md#statistics) |
+| `station-ids` | about 50 %: the stations, providers, licences and networks asked | [station ids](../compact.md#station-ids) |
+| `alerts` | 71 to 93 %: the polygons are written alike | [alerts](../compact.md#alerts) |
+| `history` | usually under 33 % with all sections of a long history | [history](../compact.md#history) |
+| `glossary` | 40 to 75 % | [glossary](../compact.md#glossary) |
+| `kostra` | 20 to 75 % | [kostra](../compact.md#kostra) |
+| `storm-cells` | 27 to 65 % | [storm cells](../compact.md#storm-cells) |
+| `issues` | about 50 % | [issues](../compact.md#issues) |
 
 No other command writes compact text. `fields`, `auth`, `radar`, `cache`, `info` and `restapi` have no `--format`.
 The figures are examples; the linked pages say how they were measured.
