@@ -217,7 +217,7 @@ def test_mosmix_snow_has_the_stations_of_the_run_and_the_other_datasets_all_of_t
     assert snow["station_id"].to_list() == ["Z901", "Z914"]
     assert snow["dataset"].unique().to_list() == ["snow"]
     zugspitzplatt = snow.filter(pl.col("station_id") == "Z914").row(0, named=True)
-    assert (zugspitzplatt["name"], zugspitzplatt["elevation"]) == ("ZUGSPITZPLATT", 2420.0)
+    assert (zugspitzplatt["name"], zugspitzplatt["elevation"]) == ("Zugspitzplatt", 2420.0)
 
     large = DwdMosmixRequest(parameters=[("hourly", "large")], settings=settings).all().df
     assert large["station_id"].to_list() == ["01001", "Z901", "Z902", "Z914"]

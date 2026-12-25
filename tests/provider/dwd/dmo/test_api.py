@@ -908,7 +908,7 @@ def test_dmo_a_station_the_catalogue_omits_is_described_from_the_run(monkeypatch
 
     assert _advertised(df, "icon") == ["01001", "Y0330"]
     added = df.filter(station_id="Y0330").row(0, named=True)
-    assert added["name"] == "KEHYTSCHIWKA"
+    assert added["name"] == "Kehytschiwka"
     assert (added["latitude"], added["longitude"]) == pytest.approx((49.28, 35.75))
     assert added["elevation"] == pytest.approx(152.0)
     # the run carries no ICAO id, which is why this fills the catalogue rather than replacing it
@@ -1126,7 +1126,7 @@ def test_dmo_the_newest_run_describes_the_stations(monkeypatch: pytest.MonkeyPat
 
     df = DwdDmoRequest(parameters=[("hourly", "icon")]).all().df
 
-    assert df.filter(station_id="Y0330").get_column("name").item() == "KEHYTSCHIWKA"
+    assert df.filter(station_id="Y0330").get_column("name").item() == "Kehytschiwka"
 
 
 def test_dmo_an_empty_run_listing_is_reported_as_one(

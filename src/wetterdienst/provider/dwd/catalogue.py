@@ -21,6 +21,7 @@ import polars as pl
 
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.model.station_ids import wmo_id_expr
+from wetterdienst.provider.dwd.station_names import write_station_names
 from wetterdienst.util.geo import convert_dm_to_dd
 from wetterdienst.util.network import download_file
 from wetterdienst.util.polars_util import read_fwf_from_df
@@ -198,4 +199,5 @@ def read_mosmix_station_catalogue(settings: Settings, url: str = MOSMIX_STATION_
         convert_dm_to_dd(pl.col("latitude").cast(float)),
         convert_dm_to_dd(pl.col("longitude").cast(float)),
     )
-    return with_wmo_id_of_station_id(correct_station_positions(df))
+    # the names are written properly last: `WMO_ID_CORRECTIONS` knows the stations by the catalogue's spelling
+    return write_station_names(with_wmo_id_of_station_id(correct_station_positions(df)))

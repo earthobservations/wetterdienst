@@ -23,6 +23,14 @@ Types of changes:
   then, and a client that takes nothing for `WD_RESTAPI_STALL_TIMEOUT` is cut off. Before, the server
   buffered it whole and gave both back at once (GH-5018)
 
+### Changed
+
+- **Breaking**: the station names of `dwd/mosmix`, `dwd/dmo` and `dwd/poi` are written properly
+  (`MUENCHEN STADT` is `München Stadt`, `LODZ` is `Łódź`) instead of in DWD's capitals, and some
+  names cut at 20 characters are completed. Code that compares names must compare the `station_id`
+  instead, which has not changed. Accents abroad are from GeoNames (CC BY 4.0, see `NOTICE.md`),
+  so the package's licence expression is now `MIT AND CC-BY-4.0` (GH-5105)
+
 ### Fixed
 
 - `hungaromet/observation`: a window is judged by `stuck` as the whole archives it reaches are. A run
