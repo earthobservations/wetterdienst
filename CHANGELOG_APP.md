@@ -27,7 +27,7 @@ Types of changes:
   to them (GH-5030)
 ### Fixed
 
-- `[Explorer]` The station list of the forecast, compare, stripes and explorer pages and the map's
+- `[Explorer]` The station list of the forecast, compare, stripes, history and explorer pages and the map's
   search find a station name with or without umlauts and accents: `muenchen` finds `München`,
   `lodz` finds `Łódź` (GH-5105)
 - `[Home]` The rain charts of the answers give drizzle short bars (the axis reaches at least 1 mm
