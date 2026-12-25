@@ -14,13 +14,13 @@ parameter, column or parameter says `... was renamed to ...`. What cannot be ref
 before 0.139.0, read the **Breaking** entries up to it first.
 
 The web app is released as a pair with the backend: `app-v0.69.0`, `app-v0.68.0` and `app-v0.67.0` are the apps of 0.208.0
-and work with 0.209.0, 0.207.0 and 0.206.0 too (with 0.209.0 their station pickers no longer find the new names of the
-forecast stations typed as `muenchen` or `lodz`, GH-5105); `app-v0.66.0` is the app of 0.207.0 and works with 0.209.0,
+and work with 0.209.0, 0.207.0 and 0.206.0 too; `app-v0.66.0` is the app of 0.207.0 and works with 0.209.0,
 0.208.0 and 0.206.0.
 `app-v0.65.0` is the app of 0.206.0 and needs it: it reads the
 envelope of `coverage` and `glossary` (GH-4890) and the `unit_symbol` of `metadata.parameters` (GH-4893), which no backend
 before 0.206.0 answers (it works with 0.207.0, 0.208.0 and 0.209.0 as well), and every app up to `app-v0.64.0` needs a backend before 0.206.0 for the same reason (the app of
-0.205.0 is `app-v0.64.0`). The older apps: `app-v0.62.0` is the app of 0.204.0 and needs it for the
+0.205.0 is `app-v0.64.0`). With 0.209.0 the station pickers of `app-v0.65.0` to `app-v0.69.0` no longer find the new
+names of the forecast stations typed as `muenchen` or `lodz` (GH-5105). The older apps: `app-v0.62.0` is the app of 0.204.0 and needs it for the
 Heavy-rainfall tool's choice of KOSTRA version (`version` of `/api/kostra`, 0.204.0), and no route newer than 0.195.0
 otherwise (its UV & pollen panel needs the `dwd/uvi` and `dwd/pollen` networks of 0.192.0); `app-v0.61.1` is the app of
 0.203.0 and works with 0.204.0 (the REST API only gained parameters, formats and answer fields since 0.203.0);
@@ -155,7 +155,7 @@ backend ([Command line](#command-line)). The import path of a request class
 | station 15851 of `dwd/observation` 1-minute precipitation was listed | no 1-minute description of DWD lists it: it is no longer offered, and a warning names it where the stations are looked up for all periods. Its 5-minute data is still served | 0.208.0, GH-5019 (not marked Breaking) |
 | `start_timestamp` of most historical 1-minute precipitation stations was the start of the station (Aachen 1829) | the start of the 1-minute readings (Aachen 1993); the 5-minute historical list has other start and end dates too, and 43 more stations | 0.208.0, GH-5019 (not marked Breaking) |
 | station names of `dwd/mosmix`, `dwd/dmo` and `dwd/poi` in DWD's capitals (`MUENCHEN STADT`, `LODZ`), some cut at 20 characters | written properly (`München Stadt`, `Łódź`), some completed: compare the `station_id`, which has not changed, not the name; the same holds for a `sql` filter or a stored column of names | 0.209.0, GH-5105 |
-| `start_timestamp` and `end_timestamp` of a `dwd/observation` station read from several periods were those of the newest period alone | the earliest start and the latest end of the periods read: with all periods, many 1 and 5 minute precipitation stations start earlier | 0.209.0, GH-5033 (not marked Breaking) |
+| `start_timestamp` and `end_timestamp` of a `dwd/observation` station read from several periods were those of the newest period alone | the earliest start and the latest end of the periods read (no end where the newest list gives none): with all periods, many 1 and 5 minute precipitation stations start earlier | 0.209.0, GH-5033 (not marked Breaking) |
 | the current position in a DWD station history had a `valid_to` of the time the history was read | null: a position that still applies | 0.142.0, GH-2474 |
 | the `quality` number (wide: `<parameter>_quality`) | one nullable string `quality_flags` (wide: `<parameter>_quality_flags`), every flag the source publishes, comma-separated: the flag plain, further kinds as `kind:code` (`G,measurement:T,source:7`), the text of a missing value as `raw:<text>`. Where you used the number, `pl.col("quality_flags").cast(pl.Int64, strict=False)` (`Z` of IMGW is no number). Interpolated and summarized frames have no flags column | 0.147.0, GH-2018, GH-2755, GH-2757, GH-2758 |
 | `station_id`, `resolution`, `dataset`, `parameter` of `.values().all().df` were polars `Enum` | `String`, as in an empty, an interpolated and a summarized result: drop the casts back to `String`; take the categories from the data | 0.155.0, GH-2633 |

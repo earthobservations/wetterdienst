@@ -54,8 +54,9 @@ Types of changes:
   (GH-5027)
 - `eccc/observation`: `filter_by_name`, `values` by `name` and the `stations` listing with a
   `timestamp` no longer leave out a station because the window lies before the first date of its
-  collection, which is after the first value of most stations. A station is left out only where its
-  `FIRST_DATE` is after the window. So a name or a listing can give a station whose collection starts
+  collection, which is after the first value of most stations. At the start of the record, only a
+  `FIRST_DATE` after the window now leaves a station out; one whose collection ended before the
+  window is left out as before. So a name or a listing can give a station whose collection starts
   after the window, which may hold no reading in it (GH-4884)
 - `interpolate` and `summarize`: a request that also names a parameter they do not cover, of another
   dataset, no longer counts the stations of that dataset against `WD_RESTAPI_MAX_STATIONS` or reads
