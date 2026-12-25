@@ -394,10 +394,12 @@ test('has one line between two options that stand in parts of their own', async 
   const found = await page.locator('.docs-prose .docs-parameters + .docs-parameters').evaluateAll(parts => parts.map((part) => {
     const above = part.previousElementSibling!.querySelector(':scope > ul')!
     const below = part.querySelector(':scope > ul')!
-    return [below.getBoundingClientRect().top - above.getBoundingClientRect().bottom, getComputedStyle(above).borderBottomWidth]
+    // Firefox lays lines out in fractions of a pixel
+    const gap = Math.abs(below.getBoundingClientRect().top - above.getBoundingClientRect().bottom)
+    return [gap < 0.5, getComputedStyle(above).borderBottomWidth]
   }))
   expect(found.length).toBeGreaterThan(0)
-  expect(found).toEqual(found.map(() => [0, '0px']))
+  expect(found).toEqual(found.map(() => [true, '0px']))
 })
 
 test.describe('the menu of a page', () => {
