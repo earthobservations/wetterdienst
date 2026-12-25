@@ -21,12 +21,20 @@ function visit(node) {
     else
       visit(child)
   })
-  // Nuxt UI's callout takes the text of its paragraphs out of them, which runs one into the next (GH-5109): the ones after the first
-  // are blocks of their own, which it leaves as they are
-  if (CALLOUTS.has(node.tagName)) {
-    for (const paragraph of children.filter(child => child.type === 'element' && child.tagName === 'p').slice(1))
-      paragraph.tagName = 'div'
-  }
+  if (CALLOUTS.has(node.tagName))
+    keepParagraphs(children)
+}
+
+// Nuxt UI's callout takes the text of its paragraphs out of them, which runs one into the next (GH-5109): the ones after the first are
+// blocks of their own, which it leaves as they are. What it takes out of the first loses every text that is a space and nothing else
+// (between two words of code, GH-5100), so that one's text goes inside a `span`, which it leaves whole
+function keepParagraphs(children) {
+  const [first, ...rest] = children.filter(child => child.type === 'element' && child.tagName === 'p')
+  if (!first)
+    return
+  first.children = [{ type: 'element', tagName: 'span', properties: {}, children: first.children }]
+  for (const paragraph of rest)
+    paragraph.tagName = 'div'
 }
 
 export default function rehypeDocs() {

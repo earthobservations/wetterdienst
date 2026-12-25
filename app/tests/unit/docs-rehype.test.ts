@@ -39,7 +39,14 @@ describe('the paragraphs of a callout (GH-5109)', () => {
     expect(body.children![0]!.children!.map(child => child.tag)).toEqual(['p', 'div', 'div'])
   })
 
-  it('leaves a callout of one paragraph, and the text outside callouts, as they are', async () => {
+  it('keep the text of the first in an element of its own, a space between two words with it (GH-5100)', async () => {
+    const body = await parseBody('::note\n`a`\n`b`\n::')
+    const [span] = body.children![0]!.children![0]!.children!
+    expect(span!.tag).toBe('span')
+    expect(span!.children!.map(child => child.value ?? child.tag)).toEqual(['code', ' ', 'code'])
+  })
+
+  it('leaves a callout of one paragraph one, and the text outside callouts as it is', async () => {
     const body = await parseBody('::warning\nOne.\n::\n\nTwo.\n\nThree.')
     expect(body.children!.map(child => child.tag)).toEqual(['warning', 'p', 'p'])
     expect(body.children![0]!.children!.map(child => child.tag)).toEqual(['p'])
