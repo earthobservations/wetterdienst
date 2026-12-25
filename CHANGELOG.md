@@ -26,7 +26,8 @@ Types of changes:
   no part of this server reaches: GHSA-6hqr-xhrp-282v (authentication with stateless HTTP),
   GHSA-c2xp-w798-5c6j, GHSA-7mhg-vrpr-rxvq and GHSA-qj57-rjw3-rgx3 (the FastMCP client and OAuth) and
   GHSA-7wgf-r6fq-5h3c (a crafted RSA key, in authlib, which wetterdienst never imports). The tools are
-  as before. An existing installation upgrades them itself (GH-5009)
+  as before. An existing installation must upgrade them itself
+  (`pip install -U "fastmcp>=4.2.11" "authlib>=1.10.0"`) (GH-5009)
 
 ### Fixed
 
