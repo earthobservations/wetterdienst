@@ -10,6 +10,7 @@
 // alias the page follows to the heading (`aliases` of the page), so that a deep link to the old address still lands.
 
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
+import rehypeDocs from './rehype.mjs'
 
 export interface PageHeading {
   /** The id the page gives the heading */
@@ -36,7 +37,7 @@ function textOf(node: Node): string {
 
 /** A Markdown text as the parser that renders the pages reads it: parsed once, for the ids of the headings and the sections of the search */
 export async function parseBody(markdown: string): Promise<Node> {
-  const { body } = await parseMarkdown(markdown, { highlight: false })
+  const { body } = await parseMarkdown(markdown, { highlight: false, rehype: { plugins: { docs: { instance: rehypeDocs } } } })
   return body as unknown as Node
 }
 

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import * as process from 'node:process'
@@ -264,6 +265,8 @@ export default defineNuxtConfig({
     build: {
       markdown: {
         toc: { depth: 3, searchDepth: 3 },
+        // the space of a line break between two words, and the paragraphs of a callout (GH-5100, GH-5109)
+        rehypePlugins: { [fileURLToPath(new URL('./modules/docs/rehype.mjs', import.meta.url))]: {} },
         highlight: {
           // all three keys Nuxt UI sets (it gives Material's pale themes to any that is left out, GH-5029)
           theme: { default: DOCS_CODE_DAY, light: DOCS_CODE_DAY, dark: DOCS_CODE_NIGHT },
