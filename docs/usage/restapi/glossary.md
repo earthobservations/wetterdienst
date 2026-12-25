@@ -2,7 +2,7 @@
 
 See what a parameter measures and which unit it comes back in.
 
-`GET /api/v1/glossary`, and `/api/glossary` is [the same route](../restapi.md#versioning).
+`GET /api/v1/glossary`, and `/api/glossary` is [the same route](versioning.md).
 
 [`coverage`](coverage.md) says what a provider offers. The glossary says what a name means, for all providers.
 
@@ -140,8 +140,8 @@ tool and the command do not. Up to 0.205.0 the answer was the bare list, with no
 
 ## Errors and caching
 
-The answer may be reused for five minutes and has an [`ETag`](../restapi.md#caching). An error is a JSON
-[problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+The answer may be reused for five minutes and has an [`ETag`](caching.md). An error is a JSON
+[problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |

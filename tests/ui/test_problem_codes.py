@@ -33,7 +33,7 @@ from wetterdienst.ui.problems import FALLBACK_CODES, PROBLEMS, REST_CODES, Probl
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
-DOCS = Path(__file__).resolve().parents[2] / "docs" / "usage" / "restapi.md"
+DOCS = Path(__file__).resolve().parents[2] / "docs" / "usage" / "restapi" / "errors.md"
 _CODE = re.compile(r"[a-z]+(-[a-z]+)*")
 
 #: the classes whose problem is a kind of its own (`limit-exceeded`, `image-too-large`) or a 500: they have a `code`
@@ -136,7 +136,7 @@ def test_the_three_kinds_of_the_decision_have_the_names_it_gave(
 def _rows_of_the_table() -> dict[str, list[str]]:
     """Read the table of codes of the REST page: the code, and the types it is answered as."""
     text = DOCS.read_text(encoding="utf-8")
-    section = text.split("### The `code` of a problem", 1)[1].split("\n## ", 1)[0]
+    section = text.split("## The `code` of a problem", 1)[1].split("\n## ", 1)[0]
     rows: dict[str, list[str]] = {}
     for line in section.splitlines():
         found = re.match(r"\| `([a-z-]+)` \| ((?:`[a-z-]+`(?: or )?)+) \|", line)

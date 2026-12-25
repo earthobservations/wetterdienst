@@ -109,7 +109,7 @@ def _lines(response: Any) -> list[dict[str, Any]]:  # noqa: ANN401
 
 def test_every_kind_is_documented_and_answered_with_a_status_of_its_own() -> None:
     """The table, the enumeration and the docs list the same kinds; each is answered with a status from the table."""
-    docs = (Path(__file__).parents[2] / "docs" / "usage" / "restapi.md").read_text(encoding="utf-8")
+    docs = (Path(__file__).parents[2] / "docs" / "usage" / "restapi" / "errors.md").read_text(encoding="utf-8")
     # the web app answers kinds of its own, which the backend cannot: when it cannot reach the backend, and when
     # a client is over its rate limit
     app_kinds = {"backend-unreachable", "rate-limited"}

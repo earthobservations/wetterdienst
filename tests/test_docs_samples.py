@@ -732,11 +732,11 @@ def test_the_version_samples_have_the_keys_of_the_answer() -> None:
     answer = TestClient(restapi.app).get("/api/version").json()
     samples = [
         _loads(sample)
-        for page in ("restapi.md", "restapi/server.md")
+        for page in ("restapi/server.md",)
         for sample in _json_blocks(DOCS / "usage" / page)
         if '"mcp_enabled"' in sample.code
     ]
-    assert len(samples) == 2, "the REST pages no longer show the answer of /api/version"
+    assert len(samples) == 1, "the REST pages no longer show the answer of /api/version"
     for sample in samples:
         assert set(sample) == set(answer)
         assert set(sample["limits"]) == set(answer["limits"])
@@ -768,7 +768,7 @@ def test_the_metadata_sample_has_the_members_of_the_block() -> None:
 
     sample = next(
         _loads(sample)
-        for sample in _json_blocks(DOCS / "usage" / "restapi.md")
+        for sample in _json_blocks(DOCS / "usage" / "restapi" / "answers.md")
         if '"schema_version"' in sample.code and '"provider"' in sample.code
     )
     schema = ResponseMetadata.model_json_schema()
@@ -779,7 +779,7 @@ def test_the_metadata_sample_has_the_members_of_the_block() -> None:
 def _problem_samples() -> list[Any]:
     return [
         _loads(sample)
-        for page in ("restapi.md", "restapi/choose-the-rows.md")
+        for page in ("restapi/errors.md", "restapi/limits.md", "restapi/charts.md", "restapi/choose-the-rows.md")
         for sample in _json_blocks(DOCS / "usage" / page)
         if '"urn:wetterdienst:problem:' in sample.code
     ]
@@ -818,7 +818,8 @@ def test_the_mcp_samples_name_the_path_the_app_serves() -> None:
 #: sentences a page quotes of what the library writes: found as written in its source
 QUOTED_LITERALS: dict[str, tuple[str, ...]] = {
     "docs/usage/scheduling.md": ("No data available for given constraints", "No internet connection: could not reach"),
-    "docs/usage/restapi.md": ("Cannot be combined with", "give exactly one of", "HTTP error", "was renamed to"),
+    "docs/usage/restapi/requests.md": ("Cannot be combined with", "give exactly one of", "was renamed to"),
+    "docs/usage/restapi/errors.md": ("HTTP error",),
 }
 
 

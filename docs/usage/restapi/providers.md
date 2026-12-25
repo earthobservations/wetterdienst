@@ -2,7 +2,7 @@
 
 See which weather services there are, what each network holds and how its data may be used.
 
-`GET /api/v1/providers`, and `/api/providers` is [the same route](../restapi.md#versioning).
+`GET /api/v1/providers`, and `/api/providers` is [the same route](versioning.md).
 
 <!-- example -->
 
@@ -112,7 +112,7 @@ All are optional. Without any, the answer lists every provider. Nothing is downl
 | --- | --- |
 | `provider`, `name_short`, `name_english`, `name_local` | the name to send as `provider`, and the names it goes by |
 | `country`, `country_code` | the country of the agency that runs it (ISO 3166-1 alpha-2, null for several countries) |
-| `license` | the terms it publishes its data under, as in [`metadata`](../restapi.md#response-metadata) |
+| `license` | the terms it publishes its data under, as in [`metadata`](answers.md) |
 | `attribution` | the credit line to cite, null where the provider states none |
 
 | Network | What it holds |
@@ -171,8 +171,8 @@ for one network.
 
 ## Errors and caching
 
-The answer may be reused for five minutes and has an [`ETag`](../restapi.md#caching). An error is a JSON
-[problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+The answer may be reused for five minutes and has an [`ETag`](caching.md). An error is a JSON
+[problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |

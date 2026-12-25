@@ -2,7 +2,7 @@
 
 Get one series for a place from the stations near it: at each time, the reading of the nearest station that has one.
 
-`GET /api/v1/summarize`, and `/api/summarize` is [the same route](../restapi.md#versioning).
+`GET /api/v1/summarize`, and `/api/summarize` is [the same route](versioning.md).
 
 > [!IMPORTANT]
 > A summary is a series for your point that no single station measured. For the weather at a town or a station, ask
@@ -162,7 +162,7 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
   The model run of a `dwd/mosmix`, `dwd/dmo` or `dwd/swsmos` forecast. Left out, the latest one. Other networks
   ignore it. DWD keeps only recent runs, which
-  [`/api/v1/issues`](../restapi.md#issues-available-model-run-datetimes) lists. Example: `issue=2026-12-01T06:00`
+  [`/api/v1/issues`](issues.md) lists. Example: `issue=2026-12-01T06:00`
 
 - **`lead_time`** · one of `short`, `long` · optional
 
@@ -214,7 +214,7 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 - **`format`** · one of `json`, `geojson`, `csv`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` · default `json`
 
   Data, or a chart (`html` and the image formats). Charts are [off unless the server's owner switched them
-  on](../restapi.md#charts). Example: `format=csv`
+  on](charts.md). Example: `format=csv`
 
 - **`with_stations`** · true or false · default `false`
 
@@ -307,7 +307,7 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 | Part | When | What it holds |
 | --- | --- | --- |
 | `values` | always | one entry per parameter and timestamp: `value`, `distance` (km) and `taken_station_id`, the station it was read from |
-| `metadata` | always | [source, licence, credit line, your request, counts and warnings](../restapi.md#response-metadata) |
+| `metadata` | always | [source, licence, credit line, your request, counts and warnings](answers.md) |
 | `stations` | `with_stations=true` | the stations used, once per dataset, with `distance` (km) and `elevation_difference` (m, null where the point has no elevation) from the point |
 | `settings` | `with_metadata=true` | the settings the answer was got with |
 
@@ -317,18 +317,18 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 - A parameter that none of the stations read has leaves no rows, or null values.
 - A parameter that is not summarized has no rows, and the warning
   `parameter-not-estimated` names it. An empty `values` is a 200, not an error.
-- `format=geojson` is a [FeatureCollection](../restapi.md#what-every-endpoint-shares) with one feature for the point.
+- `format=geojson` is a [FeatureCollection](answers.md#geojson) with one feature for the point.
   A `csv` holds the rows only.
 
 ## Limits
 
 The request is refused with a 400 when the stations within its distance are too many: the hosted server reads up to 100
 stations and answers up to 500,000 rows, and has 60 seconds for a request. The distance you give is at most 200 km (scaled by the
-resolution for precipitation). Narrow the distance or the window. [All limits](../restapi.md#limits).
+resolution for precipitation). Narrow the distance or the window. [All limits](limits.md).
 
 ## What can go wrong
 
-An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+An error is a JSON [problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |

@@ -45,7 +45,7 @@ that reach into the window and no others; the `tar` of 1.1 GB of the hourly hist
 ## Update date
 
 The server answers a `Last-Modified` header for each archive, which the `data_updated_at` of the
-[`metadata`](../../../usage/restapi.md#response-metadata) of an answer carries (the latest of the archives read).
+[`metadata`](../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer carries (the latest of the archives read).
 
 ```{toctree}
 :hidden:

@@ -2,7 +2,7 @@
 
 Draw DWD's precipitation radar on a map: a loop of the last hours and the forecast of the next two.
 
-`GET /api/v1/radar/frames` and `GET /api/v1/radar/frame`; `/api/radar/...` is [the same](../restapi.md#versioning).
+`GET /api/v1/radar/frames` and `GET /api/v1/radar/frame`; `/api/radar/...` is [the same](versioning.md).
 
 They serve the RV composite over Germany. First list the frames, then fetch each image.
 
@@ -97,7 +97,7 @@ sites.
 | `frames` | `time`, `run`, `lead_minutes` and `kind`: `observation` (the radar analysis) or `forecast` |
 | `image` | the images' `bounds` in WGS84, size and `crs` |
 | `legend` | the colours of the rain classes in mm/h; `upper` is null in the highest |
-| `run`, `product`, `metadata` | the newest run, the product and [source and licence](../restapi.md#response-metadata) |
+| `run`, `product`, `metadata` | the newest run, the product and [source and licence](answers.md) |
 
 An image is a PNG of 1200 x 1169 pixels, about 35 KB. Where it rains less than
 0.1 mm/h, or there is no data, it is transparent: the two look alike.
@@ -116,11 +116,11 @@ made](../../data/provider/dwd/radar/index.md#radar-frames-on-the-rest-api).
 - The forecast is served for the newest three runs only.
 - Load frames about 5 at a time: by default a server works on 20 requests at once.
 - A frame with a `run` may be reused for an hour (`max-age=3600`), one without for a minute, and the list for a minute.
-  All have an [`ETag`](../restapi.md#caching), except a stale list, which carries no cache header.
+  All have an [`ETag`](caching.md), except a stale list, which carries no cache header.
 
 ## Errors
 
-An error is a JSON [problem](../restapi.md#errors): read `type` for the kind and `detail` for the reason.
+An error is a JSON [problem](errors.md): read `type` for the kind and `detail` for the reason.
 
 | Status | `type` ends in | Usual cause |
 | --- | --- | --- |

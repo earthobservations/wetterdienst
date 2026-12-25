@@ -18,6 +18,10 @@ Types of changes:
 
 ### Added
 
+- `[Docs]` the rest of the REST API page is now pages of its own (stations and time, the answer,
+  partial answers, errors, limits, streaming, caching, charts, SQL filters, versions, hosting); the
+  old page is an index that keeps every old anchor. The API page's MCP link leads to the MCP server
+  page, and the warnings and storm cell pages say to use DWD's own warnings for safety (GH-5030)
 - `[Docs]` pages of their own for `/api/v1/interpolate`, `summarize` and `statistics`, and "Choose
   the rows"; the old sections of the REST API page are short summaries that link to them. A search
   for "interpolate" or "statistics" now leads to these pages (GH-5030)
