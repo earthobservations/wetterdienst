@@ -58,11 +58,7 @@ export function foldSpelled(text: string): string {
   return fold(text.replace(/[äöüåø]/gi, letter => SPELLED_LETTERS[letter.toLowerCase()]!))
 }
 
-/**
- * How well an item answers a query, or null for not at all. Every word of the query has to be in its name, its
- * description or its keywords; a name that starts with the query comes first, then one that holds it, then the rest.
- */
-export function scoreOf(item: PaletteItem, query: string): number | null {
+function scoreFolded(item: PaletteItem, query: string, fold: (text: string) => string): number | null {
   const words = fold(query).split(/\s+/).filter(Boolean)
   if (!words.length)
     return 0
@@ -76,6 +72,19 @@ export function scoreOf(item: PaletteItem, query: string): number | null {
   if (label.split(/[\s(-]+/).some(part => part.startsWith(words[0]!)))
     return 2
   return label.includes(words[0]!) ? 1 : 0
+}
+
+/**
+ * How well an item answers a query, or null for not at all. Every word of the query has to be in its name, its
+ * description or its keywords; a name that starts with the query comes first, then one that holds it, then the rest.
+ */
+export function scoreOf(item: PaletteItem, query: string): number | null {
+  const plain = scoreFolded(item, query, fold)
+  // a name with an umlaut or a Nordic letter is also typed written out (`muenchen`), as the list searches take it
+  if (!/[äöüåø]/i.test(item.label))
+    return plain
+  const spelled = scoreFolded(item, query, foldSpelled)
+  return plain === null ? spelled : Math.max(plain, spelled ?? 0)
 }
 
 /**

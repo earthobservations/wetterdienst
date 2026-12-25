@@ -27,8 +27,8 @@ import { distanceKm, formatDistance } from '~/utils/map-tool'
 //
 // Places (GH-3791): with `places`, the search of the list also finds places by name (OpenStreetMap's, through the app's server, as the header's search does:
 // from three letters, after a pause, never a position, with the credit under the list), in a group before the stations. A place is no station: choosing one
-// is handed to the caller (`update:place`), which shows the stations closest to it and picks one. The list is then filtered here, the same way the
-// menu does (accents and case apart), since the places are not the ones the menu's own filter would keep.
+// is handed to the caller (`update:place`), which shows the stations closest to it and picks one. The list of stations is filtered here (case and accents
+// apart, umlauts also written out), not by the menu's own filter, which would drop the places.
 //
 // "Use my location" (GH-3651): with `locate`, a row under the toggle offers to pick the station nearest to the reader
 // (components/UseMyLocation.vue; the position is rounded to about 1 km, and asked for on the press alone). `locate` is

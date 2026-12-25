@@ -13,6 +13,8 @@ describe('the matching of the search', () => {
     // letters that Unicode does not take apart, and the spelling without umlauts
     expect(fold('Łódź Tromsø Diyarbakır')).toBe('lodz tromso diyarbakir')
     expect(foldSpelled('München Tromsø')).toBe('muenchen tromsoe')
+    for (const [label, query] of [['München Stadt', 'muenchen'], ['Zürich', 'zuerich'], ['Tromsø', 'tromsoe'], ['München-Stadt', 'munchen']] as const)
+      expect(scoreOf({ label } as Parameters<typeof scoreOf>[0], query)).toBe(3)
     expect(scoreOf(item('Čeština'), 'cest')).not.toBeNull()
     expect(scoreOf(item('Klimastreifen'), 'KLIMA')).not.toBeNull()
   })
