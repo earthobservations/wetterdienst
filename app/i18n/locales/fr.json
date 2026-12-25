@@ -430,7 +430,7 @@
       "airport": "Aéroport"
     },
     "placesCredit": "{osm} ({licence}) · lieux via {photon}",
-    "placesFailed": "Les lieux n'ont pas pu être recherchés pour le moment. Continue à taper pour réessayer.",
+    "placesFailed": "Les lieux n'ont pas pu être recherchés pour le moment.",
     "more": "Plus"
   },
   "header": {

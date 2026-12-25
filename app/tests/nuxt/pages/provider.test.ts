@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { clearNuxtData } from '#app'
+import { clearNuxtData, useNuxtApp } from '#app'
 import ProviderPage from '~/pages/providers/[provider].vue'
 import { dailyClimateSummaryCoverage } from '../fixtures/coverage'
 import { networksAnswer, providersAnswer } from '../fixtures/providers'
@@ -64,6 +64,19 @@ describe('provider Page', () => {
       { path: 'providers', query: {} },
       { path: 'coverage', query: { provider: 'dwd', network: 'observation' } },
     ])
+  })
+
+  // GH-4870
+  it('heads a page in the provider\'s own language with its own name, and names the country in that language', async () => {
+    const i18n = useNuxtApp().$i18n
+    await i18n.setLocale('de')
+    onTestFinished(() => i18n.setLocale('en'))
+    const wrapper = await mountProvider('dwd')
+    await vi.waitFor(() => expect(wrapper.find('h1').text()).toBe('Deutscher Wetterdienst'), { timeout: 5000 })
+    const header = wrapper.find('h1').element.closest('header')!.textContent!
+    expect(header).toContain('German Weather Service')
+    expect(header).toContain('Deutschland')
+    expect(header).not.toMatch(/Germany/)
   })
 
   it('gives up on the coverage of a network that never comes, and tells it without the browser\'s words (GH-5079)', async () => {

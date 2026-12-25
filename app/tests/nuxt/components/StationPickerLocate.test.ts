@@ -291,6 +291,65 @@ describe('a press, with the list in hand', () => {
     expect(status(wrapper).text()).toBe('')
   })
 
+  // GH-5078: what is asked before the list is in waits for it
+  async function pressWhileLoading(failed = ref(false)) {
+    mockBrowser({ fix: { latitude: 53.6, longitude: 10.05 } })
+    const loading = ref(true)
+    const list = shallowRef<typeof stations>([])
+    const mounted = await mountPage({
+      locate: 'list',
+      get loading() {
+        return loading.value
+      },
+      get stations() {
+        return list.value
+      },
+      get error() {
+        return failed.value
+      },
+    })
+    await button(mounted.wrapper).trigger('click')
+    await flushPromises()
+    return { ...mounted, loading, list }
+  }
+
+  it('waits for a list that is on its way, and picks from it once it is in', async () => {
+    const { wrapper, picked, loading, list } = await pressWhileLoading()
+    expect(status(wrapper).text()).toBe('Loading stations …')
+    expect(problem(wrapper).exists()).toBe(false)
+    list.value = stations
+    loading.value = false
+    await vi.waitFor(() => expect(picked.value).toEqual([hamburg]))
+    expect(status(wrapper).text()).toMatch(/^Nearest station: Hamburg-Fuhlsbüttel/)
+  })
+
+  it('says that the list could not be loaded where it could not, and picks none', async () => {
+    const failed = ref(false)
+    const { wrapper, picked, loading } = await pressWhileLoading(failed)
+    failed.value = true
+    loading.value = false
+    await vi.waitFor(() => expect(problem(wrapper).text()).not.toBe(''))
+    expect(problem(wrapper).text()).not.toBe('No station was found near your position.')
+    expect(status(wrapper).text()).toBe('')
+    expect(picked.value).toEqual([])
+  })
+
+  it('drops the line of the nearest station where the list changes', async () => {
+    mockBrowser({ fix: { latitude: 53.6, longitude: 10.05 } })
+    const list = shallowRef(stations)
+    const { wrapper } = await mountPage({
+      locate: 'list',
+      get stations() {
+        return list.value
+      },
+    })
+    await button(wrapper).trigger('click')
+    await vi.waitFor(() => expect(status(wrapper).text()).toContain('Nearest station'))
+    list.value = [berlin]
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('')
+  })
+
   it('takes the word of a station too far back with another network or another list', async () => {
     mockBrowser({ fix: { latitude: 48.14, longitude: 11.58 } })
     const list = shallowRef([potsdam])

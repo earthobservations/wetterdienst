@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Bar } from '~/utils/answers'
 import { chooseLabels, estimateLabelWidth, labelLeft, PLOT_HEIGHT_REM, valueLabels, yearSteps } from '~/utils/axis-labels'
-import { formatNumber } from '~/utils/format'
+import { amountDigits, formatNumber } from '~/utils/format'
 
 // The chart that backs an answer (GH-3518): one bar per hour, day or year, the one asked about marked. Bars of HTML, not
 // a plotting library: a chart of thirty bars needs no axes to zoom, it reflows with the page and its text, it follows the
@@ -25,13 +25,15 @@ const props = withDefaults(defineProps<{
   every?: number
   /** All bars in the colour of action (the hours of a day), or only the one asked about (a year among years) */
   emphasis?: 'all' | 'one'
-}>(), { diverging: false, every: 1, emphasis: 'all' })
+  /** The least value the top of the axis stands for, in the unit of the bars: drizzle then draws short bars, not full ones (GH-4870) */
+  floor?: number
+}>(), { diverging: false, every: 1, emphasis: 'all', floor: 0 })
 
 const { t, locale } = useI18n()
 const id = useId()
 
 const values = computed(() => props.bars.map(bar => bar.value ?? 0))
-const top = computed(() => Math.max(0, ...values.value))
+const top = computed(() => Math.max(0, props.floor, ...values.value))
 const bottom = computed(() => Math.min(0, ...values.value))
 const span = computed(() => (top.value - bottom.value) || 1)
 /** Where zero is, from the top of the plot, as a share of its height */
@@ -46,10 +48,13 @@ function barStyle(bar: Bar) {
     : { height: `${size * 100}%`, top: `${zero.value * 100}%` }
 }
 
-const format = (value: number | null) => value === null ? '–' : formatNumber(value, locale.value, 1)
+// values that are all under 0.1 (drizzle: 0.03 mm in an hour) are written with a second decimal, not all as 0.0
+const digits = computed(() => amountDigits(Math.max(0, ...values.value.map(Math.abs))))
+const format = (value: number | null) => value === null ? '–' : formatNumber(value, locale.value, digits.value)
 const valueAxis = computed(() => valueLabels(top.value, bottom.value, props.diverging).map(label => ({
   ...label,
-  text: `${label.value === 0 ? '0' : format(label.value)} ${props.unit}`,
+  // by the label's own value, so that a floored top reads "1.0 mm"
+  text: `${label.value === 0 ? '0' : formatNumber(label.value, locale.value, amountDigits(Math.abs(label.value)))} ${props.unit}`,
 })))
 
 // The labels under the axis are placed by position and chosen by what the width allows: by year where the bars are
