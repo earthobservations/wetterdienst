@@ -23,6 +23,13 @@ Types of changes:
   then, and a client that takes nothing for `WD_RESTAPI_STALL_TIMEOUT` is cut off. Before, the server
   buffered it whole and gave both back at once (GH-5018)
 
+### Added
+
+- The search by station name (`filter_by_name`, `name` of REST, MCP and the command line) also finds a
+  station by the other names of its place: "Munich" finds `München`, "Warsaw" `Warschau`. Stations
+  whose own name matches come first. The names are from GeoNames (CC BY 4.0, see `NOTICE.md`), so the
+  package's licence expression is now `MIT AND CC-BY-4.0` (GH-5106)
+
 ### Fixed
 
 - `hungaromet/observation`: a window is judged by `stuck` as the whole archives it reaches are. A run

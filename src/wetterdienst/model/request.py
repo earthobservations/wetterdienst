@@ -88,6 +88,7 @@ from wetterdienst.util.geo import require_finite, require_location_in_range
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.names import match_names
 from wetterdienst.util.network import dropping_unreadable_downloads
+from wetterdienst.util.place_names import match_place_names
 from wetterdienst.util.python import to_list
 from wetterdienst.util.response_warnings import POSITIONS_UNAVAILABLE, records_warnings, warn_response
 
@@ -1525,7 +1526,10 @@ class TimeseriesRequest:
                 whole name first, a tie on both ordered by `station_id`.
             threshold: Threshold for the fuzzy search, by keyword. The name and the station names are compared
                 without regard to case and diacritics, an umlaut written out counting as the umlaut:
-                "koeln", "Koln" and "Köln" all find "Köln" (`wetterdienst.util.names`).
+                "koeln", "Koln" and "Köln" all find "Köln" (`wetterdienst.util.names`). After the stations whose
+                own name matches come, at any threshold below 1, those of a place that is also called that
+                ("Munich" finds "München"), where the station stands within 50 km of the place
+                (`wetterdienst.util.place_names`).
 
         The window of the request (`start` and `end`) is applied to the stations first, by the rule of
         `limit_to_window`: a station whose record ends before the window or begins after it is not matched, so that
@@ -1617,6 +1621,12 @@ class TimeseriesRequest:
         matches = match_names(name, candidates.get_column("name").to_list(), threshold)
         station_ids = candidates.get_column("station_id")
         found = list(dict.fromkeys(station_ids[index] for index, _ in matches))
+        # after the stations that have the name themselves, those of a place that goes by it as well ("Munich" for
+        # "München", "Warsaw" for "Warschau", GH-5106), so that a search that found something finds the same first.
+        # A threshold of 1 asks for the exact name
+        if threshold < 1:
+            by_place = match_place_names(name, df_all.select("station_id", "name", "latitude", "longitude"))
+            found = list(dict.fromkeys([*found, *by_place]))
         selected = found[:rank]
 
         if selected:
