@@ -34,6 +34,8 @@ The `rr1`, `rr3`, `rad1h` and `rads3` of ICON, which the model writes a little b
 `suspect:floor`. Only round-off is clipped (down to -0.2 mm of precipitation, -0.01 MJ/m2, that is -1 J/cm2, of radiation):
 a value further below is no round-off, is not set to 0 and is flagged `suspect:range`.
 
+The [station names](../mosmix/index.md#station-names) are written as for MOSMIX.
+
 ```{toctree}
 :hidden:
 

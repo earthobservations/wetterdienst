@@ -31,7 +31,7 @@ RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
 
 # Copy source code
 COPY src ./src
-COPY README.md LICENSE.md ./
+COPY README.md LICENSE.md NOTICE.md ./
 
 # Install wetterdienst itself with all extras using uv
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
@@ -69,7 +69,7 @@ RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
     --extra bufr --extra cratedb --extra duckdb --extra export --extra influxdb --extra interpolation --extra plotting --extra postgresql --extra radar --extra radarplus --extra restapi --extra mcp --extra metrics
 
 COPY src ./src
-COPY README.md LICENSE.md ./
+COPY README.md LICENSE.md NOTICE.md ./
 
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
     uv sync --frozen --active \

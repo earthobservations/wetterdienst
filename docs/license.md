@@ -12,6 +12,10 @@ Natural Earth 1:50m, in the TopoJSON of [world-atlas](https://github.com/topojso
 is public domain, "Made with Natural Earth. Free vector and raster map data at
 [naturalearthdata.com](https://www.naturalearthdata.com)".
 
+The written station names of MOSMIX, DMO and POI (`wetterdienst/provider/dwd/station_names.csv` and
+`station_name_words.txt`) are made of data of Deutscher Wetterdienst and of [GeoNames](https://www.geonames.org), both
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Pictures of the app
 
 The pictures in `app/public/about/` (the About panels of the app) are not covered by the MIT licence above: they are files

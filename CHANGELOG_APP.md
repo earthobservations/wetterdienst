@@ -31,6 +31,11 @@ Types of changes:
   to them (GH-5030)
 ### Fixed
 
+- `[Docs]` A page's description (in search results, `llms.txt` and the search of the header) keeps
+  the underscores of names such as `station_id` and `quality_flags` (GH-5056)
+- `[Explorer]` The station list of the forecast, compare, stripes, history and explorer pages and the map's
+  search find a station name with or without umlauts and accents: `muenchen` finds `München`,
+  `lodz` finds `Łódź` (GH-5105)
 - `[Docs]` The text of a warning, tip or caution callout is now readable in the light theme (it was
   2.7 to 4.1:1 on its tint): callouts are written in the page's own text colour, and the tint, the
   edge and the icon say their kind (GH-5038)

@@ -26,8 +26,10 @@ the place to look when a series has a jump that the weather does not explain.
   which is the source's answer and no warning. A connection that cannot be made, a failing server and a 200 page that is
   no index of a directory are errors as before.
 - **Compact text.** `format=compact` (`--format=compact`, `to_compact()`) is [a text of a header and tables](compact.md#history):
-  a table for each section, a row for each record, in a quarter to two thirds of the characters of the JSON. An empty `valid_to`
-  is a record that still holds. The MCP tool answers it unless a call asks for `format=json`.
+  a table for each section, a row for each record, with all sections usually in under a third of the characters of the
+  JSON that the REST API and the command line answer. (Python's `to_json()` has no metadata block unless asked, and for
+  a few records it can be shorter than the text.) An empty `valid_to` is a name, operator or position that still holds.
+  The MCP tool answers it unless a call asks for `format=json`.
 - **No snapshots.** The history is what the provider lists today. It cannot be asked for "the station as it was
   on a date"; to find the entry that applies on a date, filter a section by its `valid_from` and `valid_to`.
 

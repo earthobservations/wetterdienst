@@ -34,7 +34,7 @@ def test_dwd_mosmix_l(options_humanize_false_drop_nulls_false: Options) -> None:
 
     # Verify list of stations.
     station_names = response.stations.df.get_column("name").unique().to_list()
-    assert station_names == ["JAN MAYEN"]
+    assert station_names == ["Jan Mayen"]
 
     # Verify mosmix data.
     station_ids = response.df.get_column("station_id").unique().to_list()
@@ -187,7 +187,7 @@ def test_dwd_mosmix_s(options_humanize_false_drop_nulls_false: Options) -> None:
     response = next(request.values().query())
     # Verify list of stations.
     station_names = response.stations.df.get_column("name").unique().to_list()
-    assert station_names == ["BJORNOYA"]
+    assert station_names == ["Bjornoya"]
     # Verify mosmix data.
     station_ids = response.df.get_column("station_id").unique().to_list()
     assert station_ids == ["01028"]
@@ -390,7 +390,7 @@ def _stub_mosmix_stations(issue: str | dt.datetime = "latest") -> StationsResult
                 "latitude": 70.93,
                 "longitude": -8.67,
                 "elevation": 10.0,
-                "name": "JAN MAYEN",
+                "name": "Jan Mayen",
                 "region": None,
             },
         ],

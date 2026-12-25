@@ -462,6 +462,51 @@ function link(href: string, opts: ConvertOptions, problems: string[]): string {
   return route ? `${route}${anchor ? `#${anchor}` : ''}` : pageUrl(resolved, anchor)
 }
 
+/** A backslash escape, or a run of backticks */
+const ESCAPE_OR_TICKS = /(\\[\\`*_{}[\]()<>#+\-.!|~"'$%&,/:;=?@^]|`+)/
+/** Emphasis of asterisks, and of underscores, which mark it only where they do not stand inside a word */
+const ASTERISKS = /(\*{1,3})(?=\S)([\s\S]*?[^\s*])\1/g
+const UNDERSCORES = /(?<![\p{L}\p{N}_])(_{1,3})(?=\S)([\s\S]*?[^\s_])\1(?![\p{L}\p{N}_])/gu
+/** Stands for a piece that is set aside, around its number: a character of the private use area, which no page has */
+const ASIDE = '\uE000'
+
+/** A line of Markdown as the text a reader sees: links as their words, code and emphasis without their marks, every other sign as written */
+function plainText(markdown: string): string {
+  // what is written literally is set aside: the marks in it are its text (GH-5056)
+  const literal: string[] = []
+  const aside = (piece: string) => `${ASIDE}${literal.push(piece) - 1}${ASIDE}`
+  // text at the even places, an escape or a run of backticks at the odd ones
+  const tokens = markdown.split(ESCAPE_OR_TICKS)
+  let text = ''
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!
+    if (i % 2 === 0) {
+      text += token
+    }
+    else if (token.startsWith('\\')) {
+      text += aside(token.slice(1))
+    }
+    else {
+      // a code span ends at the next run of as many backticks; without one they are text
+      const end = tokens.findIndex((other, k) => k > i && k % 2 === 1 && other === token)
+      if (end < 0) {
+        text += token
+      }
+      else {
+        text += aside(tokens.slice(i + 1, end).join('').trim())
+        i = end
+      }
+    }
+  }
+  text = text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+  // emphasis inside emphasis takes a second pass
+  for (let before = ''; before !== text;) {
+    before = text
+    text = text.replace(ASTERISKS, '$2').replace(UNDERSCORES, '$2')
+  }
+  return text.replace(/\uE000(\d+)\uE000/g, (_, index) => literal[Number(index)]!)
+}
+
 /** The first paragraph of a page as plain text, for a description */
 function describe(lines: string[]): string {
   const paragraph: string[] = []
@@ -493,7 +538,7 @@ function describe(lines: string[]): string {
     }
     paragraph.push(line.trim())
   }
-  const text = paragraph.join(' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*_]/g, '')
+  const text = plainText(paragraph.join(' '))
   return text.length > 200 ? `${text.slice(0, text.lastIndexOf(' ', 197))}...` : text
 }
 

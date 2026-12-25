@@ -30,9 +30,29 @@ Types of changes:
   is handed to the connection as the client takes it, so it keeps its request's place and rows until
   then, and a client that takes nothing for `WD_RESTAPI_STALL_TIMEOUT` is cut off. Before, the server
   buffered it whole and gave both back at once (GH-5018)
+- `mcp` needs `fastmcp>=4.2.11` (was 4.2.10) and `authlib>=1.10.0` (was 1.9.12) for advisories that
+  no part of this server reaches: GHSA-6hqr-xhrp-282v (authentication with stateless HTTP),
+  GHSA-c2xp-w798-5c6j, GHSA-7mhg-vrpr-rxvq and GHSA-qj57-rjw3-rgx3 (the FastMCP client and OAuth)
+  and GHSA-7wgf-r6fq-5h3c (a crafted RSA key, in authlib, which wetterdienst never imports). The
+  tools are as before. An existing installation must upgrade them itself
+  (`pip install -U "fastmcp>=4.2.11" "authlib>=1.10.0"`) (GH-5009)
+
+### Changed
+
+- **Breaking**: the station names of `dwd/mosmix`, `dwd/dmo` and `dwd/poi` are written properly
+  (`MUENCHEN STADT` is `München Stadt`, `LODZ` is `Łódź`) instead of in DWD's capitals, and some
+  names cut at 20 characters are completed. Code that compares names must compare the `station_id`
+  instead, which has not changed. Accents abroad are from GeoNames (CC BY 4.0, see `NOTICE.md`),
+  so the package's licence expression is now `MIT AND CC-BY-4.0` (GH-5105)
 
 ### Fixed
 
+- Docs: the compact text of a station history is not always "a quarter to two thirds" of its JSON
+  (with all sections usually under a third of the JSON of the REST API and the command line), and
+  only a name, operator or position can have an empty `valid_to`, not an instrument in use (GH-5057)
+- Docs: a snapshot of the DWD weather warnings is not "100 to 370 KB": its size follows the weather,
+  270 KB to 1.8 MB as JSON over the 48 hours up to 2026-12-24 (GH-5092)
+- Docs: only interpolation needs the `interpolation` extra, not a summary (GH-5069)
 - `[Docs]` the REST API pages: only images have a side limit (not the `html` chart); an unknown
   dataset in `parameters` is a 400, not a 404; a warning does not always list ten stations; the
   tags, the replacements for `sql` and the formats in the chart refusal were incomplete; a chart
