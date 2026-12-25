@@ -9,13 +9,9 @@ nearest one that has a value. `interpolate` needs the `interpolation` extra, `su
 Daily rain at a point near Frankfurt, on 30 June 2020. `summarize` takes station `04411`:
 
 ```bash
-wetterdienst summarize \
-  --provider=dwd \
-  --network=observation \
+wetterdienst summarize --provider=dwd --network=observation \
   --parameters=daily/climate_summary/precipitation_amount \
-  --timestamp=2020-06-30 \
-  --latitude=49.9195 \
-  --longitude=8.9671 \
+  --timestamp=2020-06-30 --latitude=49.9195 --longitude=8.9671 \
   --format=csv
 ```
 
@@ -31,7 +27,8 @@ station_id,resolution,dataset,parameter,timestamp,value,distance,taken_station_i
 
 ```bash
 wetterdienst interpolate --provider=dwd --network=observation \
-  --parameters=daily/climate_summary/precipitation_amount --timestamp=2020-06-30 --station=01048
+  --parameters=daily/climate_summary/precipitation_amount \
+  --timestamp=2020-06-30 --station=01048
 ```
 
 </details>

@@ -8,16 +8,10 @@ Count, average or add up the values of each station per year, month, day or hour
 Days with a minimum below 0 °C at Potsdam (`03987`), 2018 to 2020:
 
 ```bash
-wetterdienst statistics \
-  --provider=dwd \
-  --network=observation \
+wetterdienst statistics --provider=dwd --network=observation \
   --parameters=daily/climate_summary/temperature_air_min_2m \
-  --stations=03987 \
-  --timestamp=2018/2020 \
-  --filter='value<0' \
-  --aggregate=count \
-  --by=year \
-  --format=csv
+  --stations=03987 --timestamp=2018/2020 --filter='value<0' \
+  --aggregate=count --by=year --format=csv
 ```
 
 ```text
@@ -35,12 +29,15 @@ over, has no mean or sum unless `--max-missing` allows it.
 
 ```bash
 # the five warmest years of the record
-wetterdienst statistics --provider=dwd --network=observation --parameters=daily/climate_summary/temperature_air_mean_2m \
+wetterdienst statistics --provider=dwd --network=observation \
+  --parameters=daily/climate_summary/temperature_air_mean_2m \
   --stations=03987 --aggregate=mean --by=year --sort=-mean --first=5
 
 # the three coldest winters; a winter is named by the year it ends in
-wetterdienst statistics --provider=dwd --network=observation --parameters=daily/climate_summary/temperature_air_mean_2m \
-  --stations=03987 --filter='month=12|1|2' --year-start=12 --aggregate=mean --by=year --sort=mean --first=3
+wetterdienst statistics --provider=dwd --network=observation \
+  --parameters=daily/climate_summary/temperature_air_mean_2m \
+  --stations=03987 --filter='month=12|1|2' --year-start=12 \
+  --aggregate=mean --by=year --sort=mean --first=3
 
 # the wettest months, as CSV
 wetterdienst statistics --provider=dwd --network=observation \

@@ -10,8 +10,10 @@ have:
       What it does.
 
 An entry may name several options that share type and default. The commands of the block all take each option in it,
-with that type and default, and every option of every command is listed exactly once. An option that is added, renamed or
-retyped fails here until the page follows. The sentences are written by hand.
+with that type and default, and every option of every command is listed exactly once. An option that is added, renamed
+or retyped fails here until the page follows. The sentences are written by hand.
+
+The pages of options that several commands share say under each entry which commands take it, as `Commands: ...`.
 """
 
 import re
@@ -29,7 +31,9 @@ INDEX = USAGE / "cli.md"
 PAGES = (INDEX, *sorted((USAGE / "cli").glob("*.md")))
 
 _BLOCK = re.compile(r"^<!-- options: ([\w -]+) -->\n(.*?)^<!-- /options -->$", re.MULTILINE | re.DOTALL)
-_ENTRY = re.compile(r"^- (?P<names>\*\*`--[\w-]+`\*\*(?:, \*\*`--[\w-]+`\*\*)*) · (?P<type>[^·\n]+) · (?P<default>[^\n]+)$")
+_ENTRY = re.compile(
+    r"^- (?P<names>\*\*`--[\w-]+`\*\*(?:, \*\*`--[\w-]+`\*\*)*) · (?P<type>[^·\n]+) · (?P<default>[^\n]+)$"
+)
 _NAME = re.compile(r"`(--[\w-]+)`")
 
 
@@ -71,7 +75,9 @@ def _listed() -> dict[str, list[tuple[str, tuple[str, str], Path]]]:
     for page in PAGES:
         text = page.read_text(encoding="utf8")
         blocks = _BLOCK.findall(text)
-        assert len(blocks) == len(re.findall(r"^<!-- options:", text, re.MULTILINE)), f"{page.name}: a block is not closed"
+        assert len(blocks) == len(re.findall(r"^<!-- options:", text, re.MULTILINE)), (
+            f"{page.name}: a block is not closed"
+        )
         for commands, block in blocks:
             items = [line for line in block.splitlines() if line.startswith("- ")]
             assert items, f"{page.name}: a block of {commands} lists nothing"
@@ -98,6 +104,17 @@ def test_the_pages_list_the_options_of_the_command(command: str) -> None:
         f"no option of {command}: {sorted(set(names) - set(documented))}"
     )
     assert {name: said for name, said, _ in entries} == documented
+
+
+@pytest.mark.parametrize("name", ["output.md", "stations.md"])
+def test_a_shared_option_names_its_commands(name: str) -> None:
+    """Test that each entry of a page of shared options names the commands of its block, so a reader sees them."""
+    for commands, block in _BLOCK.findall((USAGE / "cli" / name).read_text(encoding="utf8")):
+        entries = re.split(r"^(?=- \*\*)", block.split("<!-- /parameters -->")[0], flags=re.MULTILINE)[1:]
+        assert entries
+        for entry in entries:
+            (named,) = re.findall(r"^  Commands: ([^.]+)\.$", entry, re.MULTILINE | re.DOTALL)
+            assert re.findall(r"`([\w-]+)`", named) == commands.split(), entry
 
 
 def test_the_start_page_has_a_row_and_a_toctree_entry_for_each() -> None:

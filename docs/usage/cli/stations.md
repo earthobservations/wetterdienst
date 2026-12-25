@@ -6,12 +6,8 @@ Find stations and their ids, and say which stations and which time a command rea
 ## Find a station by name
 
 ```bash
-wetterdienst stations \
-  --provider=dwd \
-  --network=observation \
-  --parameters=daily/kl \
-  --name=Dresden-Klotzsche \
-  --format=csv
+wetterdienst stations --provider=dwd --network=observation \
+  --parameters=daily/kl --name=Dresden-Klotzsche --format=csv
 ```
 
 ```text
@@ -27,18 +23,22 @@ says so on stderr and exits with `0`.
 
 ```bash
 # the five stations nearest to a point, with a record in May 2020
-wetterdienst stations --provider=dwd --network=observation --parameters=daily/kl \
-  --latitude=49.9195 --longitude=8.9671 --rank=5 --timestamp=2020-05
+wetterdienst stations --provider=dwd --network=observation \
+  --parameters=daily/kl --latitude=49.9195 --longitude=8.9671 --rank=5 \
+  --timestamp=2020-05
 
 # the stations within 25 km of the point
-wetterdienst stations --provider=dwd --network=observation --parameters=daily/kl \
-  --latitude=49.9195 --longitude=8.9671 --distance=25
+wetterdienst stations --provider=dwd --network=observation \
+  --parameters=daily/kl --latitude=49.9195 --longitude=8.9671 \
+  --distance=25
 
 # every station of a region, as GeoJSON
-wetterdienst stations --provider=dwd --network=observation --parameters=daily/kl --region=Hamburg --format=geojson
+wetterdienst stations --provider=dwd --network=observation \
+  --parameters=daily/kl --region=Hamburg --format=geojson
 
 # MOSMIX forecast stations by WMO number
-wetterdienst stations --provider=dwd --network=mosmix --parameters=hourly/large --wmo-id=10381
+wetterdienst stations --provider=dwd --network=mosmix \
+  --parameters=hourly/large --wmo-id=10381
 ```
 
 </details>
@@ -52,9 +52,15 @@ wetterdienst stations --provider=dwd --network=mosmix --parameters=hourly/large 
 
   The weather service, such as `dwd`. [`providers`](discover.md#providers) lists them.
 
+  Commands: `coverage`, `auth`, `fields`, `stations`, `issues`, `history`, `values`, `interpolate`, `summarize`,
+  `statistics`.
+
 - **`--network`** · text · required
 
   The network of that service, such as `observation` or `mosmix`.
+
+  Commands: `coverage`, `auth`, `fields`, `stations`, `issues`, `history`, `values`, `interpolate`, `summarize`,
+  `statistics`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -67,6 +73,8 @@ wetterdienst stations --provider=dwd --network=mosmix --parameters=hourly/large 
   Datasets or single parameters, such as `daily/kl` or `daily/climate_summary/precipitation_amount`, comma-separated.
   [`coverage`](discover.md#coverage) lists them.
 
+  Commands: `stations`, `history`, `values`, `interpolate`, `summarize`, `statistics`.
+
 <!-- /parameters -->
 <!-- /options -->
 
@@ -77,6 +85,8 @@ wetterdienst stations --provider=dwd --network=mosmix --parameters=hourly/large 
 
   Which releases to read, such as `historical`, `recent` or `now`. Left out, it follows from `--timestamp`; without a
   window it is every release the datasets have.
+
+  Commands: `stations`, `values`, `interpolate`, `summarize`, `statistics`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -95,9 +105,13 @@ Name the stations in exactly one way. None, or two, is a usage error (exit `2`) 
 
   Every station.
 
+  Commands: `stations`, `history`, `values`, `statistics`.
+
 - **`--stations`** · text · optional
 
   Station ids, comma-separated. An id the network has no station for is left out and named in a warning.
+
+  Commands: `stations`, `history`, `values`, `statistics`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -109,18 +123,26 @@ Name the stations in exactly one way. None, or two, is a usage error (exit `2`) 
 
   A region as the provider writes it, such as `Hamburg`, comma-separated. An unknown one is refused.
 
+  Commands: `stations`, `values`, `statistics`.
+
 - **`--name`** · text · optional
 
   Stations by name, matched loosely. `stations` gives the best five, `values` and `statistics` the best one. With
   `--timestamp`, only stations with a record in it are matched.
 
+  Commands: `stations`, `values`, `statistics`.
+
 - **`--rank`** · whole number · optional
 
   The N stations nearest to the point, or the N best matches of `--name`, best first.
 
+  Commands: `stations`, `values`, `statistics`.
+
 - **`--distance`** · number · optional
 
   The stations within this many km of the point.
+
+  Commands: `stations`, `values`, `statistics`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -132,6 +154,8 @@ Name the stations in exactly one way. None, or two, is a usage error (exit `2`) 
 
   A point. Give both.
 
+  Commands: `stations`, `values`, `interpolate`, `summarize`, `statistics`.
+
 <!-- /parameters -->
 <!-- /options -->
 
@@ -142,29 +166,43 @@ Name the stations in exactly one way. None, or two, is a usage error (exit `2`) 
 
   WMO numbers (five digits), comma-separated: every station that has one of them.
 
+  Commands: `stations`, `values`.
+
 - **`--wigos-id`** · text · optional
 
   WIGOS station identifiers, comma-separated: every station that has one of them.
+
+  Commands: `stations`, `values`.
 
 - **`--icao-id`** · text · optional
 
   ICAO codes (four letters, any case), comma-separated: every station that has one of them.
 
+  Commands: `stations`, `values`.
+
 - **`--left`**, **`--bottom`**, **`--right`**, **`--top`** · number · optional
 
   A box, as its west longitude, south latitude, east longitude and north latitude. Give all four.
+
+  Commands: `stations`, `values`.
 
 - **`--sql`** · text · optional
 
   A SQL `WHERE` clause over the station list, such as `region='Sachsen'`. It needs the `sql` extra.
 
+  Commands: `stations`, `values`.
+
 - **`--name-threshold`** · number, 0 to 1 · default `0.8`
 
   How close a `--name` match has to be: 0 takes any, 1 only an exact one.
 
+  Commands: `stations`, `values`.
+
 - **`--station-window-end-buffer`** · whole number, 0 to 3660 · optional
 
   Days a station stays listed after the end its list states, because lists lag behind. `0` takes the end as written.
+
+  Commands: `stations`, `values`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -191,6 +229,8 @@ A date covers everything it names: `2020-05-01` is that day, `2020-05` the month
 
   A date or a range, in ISO 8601. On `stations` it lists only the stations with a record in it.
 
+  Commands: `stations`, `values`, `interpolate`, `summarize`, `statistics`.
+
 <!-- /parameters -->
 <!-- /options -->
 
@@ -200,6 +240,8 @@ A date covers everything it names: `2020-05-01` is that day, `2020-05` the month
 - **`--start`**, **`--end`** · text · optional
 
   The two ends of a window, instead of `--timestamp`. One of them alone is read as `--timestamp`.
+
+  Commands: `stations`, `values`, `interpolate`, `summarize`.
 
 <!-- /parameters -->
 <!-- /options -->

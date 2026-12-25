@@ -1164,7 +1164,6 @@ NOT_RUN: dict[tuple[str, str], str] = {
 }
 
 
-
 def _page_namespace_key(path: Path) -> str:
     return path.relative_to(ROOT).as_posix()
 

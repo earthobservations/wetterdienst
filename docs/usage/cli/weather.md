@@ -8,7 +8,8 @@ the radar list, which covers Europe. The formats and `--target` are on [Output a
 The rain that falls in one hour once in 100 years, at a point in Berlin:
 
 ```bash
-wetterdienst kostra --latitude=52.52 --longitude=13.40 --duration=60 --return-period=100 --format=csv
+wetterdienst kostra --latitude=52.52 --longitude=13.40 --duration=60 \
+  --return-period=100 --format=csv
 ```
 
 ```text
@@ -71,7 +72,8 @@ point, both must hold. An edge counts as inside an area.
 The thunderstorm cells of the newest radar scan, with their forecast tracks. Most scans have none.
 
 ```bash
-wetterdienst storm-cells --latitude=52.52 --longitude=13.40 --distance=25 --track=false
+wetterdienst storm-cells --latitude=52.52 --longitude=13.40 --distance=25 \
+  --track=false
 ```
 
 <!-- options: storm-cells -->

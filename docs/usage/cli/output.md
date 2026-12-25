@@ -9,13 +9,9 @@ otherwise.
 [first page](../cli.md#your-first-command):
 
 ```bash
-wetterdienst values \
-  --provider=dwd \
-  --network=observation \
+wetterdienst values --provider=dwd --network=observation \
   --parameters=daily/climate_summary/temperature_air_mean_2m \
-  --stations=01048 \
-  --timestamp=2020-01-01/2020-01-03 \
-  --format=compact
+  --stations=01048 --timestamp=2020-01-01/2020-01-03 --format=compact
 ```
 
 ```text
@@ -46,6 +42,8 @@ timestamp,temperature_air_mean_2m(°C)
 
   `ndjson` is the `metadata` line, a line per row, then an `end` line.
 
+  Commands: `stations`, `values`.
+
 <!-- /parameters -->
 <!-- /options -->
 
@@ -55,6 +53,8 @@ timestamp,temperature_air_mean_2m(°C)
 - **`--format`** · one of `json`, `geojson`, `csv`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` · default `json`
 
   Data or a chart. There is no `ndjson`.
+
+  Commands: `interpolate`, `summarize`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -66,6 +66,8 @@ timestamp,temperature_air_mean_2m(°C)
 
   With `--target`, the file's extension decides the format.
 
+  Commands: `alerts`, `storm-cells`.
+
 <!-- /parameters -->
 <!-- /options -->
 
@@ -75,6 +77,8 @@ timestamp,temperature_air_mean_2m(°C)
 - **`--format`** · one of `json`, `csv`, `ndjson`, `compact` · default `json`
 
   `csv` is a row per group.
+
+  Commands: `statistics`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -86,6 +90,8 @@ timestamp,temperature_air_mean_2m(°C)
 
   `csv` is the table alone.
 
+  Commands: `station-ids`, `kostra`.
+
 <!-- /parameters -->
 <!-- /options -->
 
@@ -95,6 +101,8 @@ timestamp,temperature_air_mean_2m(°C)
 - **`--format`** · one of `json`, `compact` · default `json`
 
   JSON or compact text.
+
+  Commands: `coverage`, `providers`, `glossary`, `issues`, `history`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -130,8 +138,9 @@ The values above were measured on the data of the time, and the pages linked say
 ## Write to a file or a database
 
 ```bash
-wetterdienst values --provider=dwd --network=observation --parameters=daily/kl --stations=01048 \
-  --timestamp=2020-05 --target=file://values.csv
+wetterdienst values --provider=dwd --network=observation \
+  --parameters=daily/kl --stations=01048 --timestamp=2020-05 \
+  --target=file://values.csv
 ```
 
 The extension of a file decides its format, and a database target is a connection string such as
@@ -145,6 +154,8 @@ The extension of a file decides its format, and a database target is a connectio
   Write here instead of stdout. `history` writes a `.json` file (`.txt` for compact text). `alerts` and `storm-cells`
   write `.json`, `.geojson` or `.csv` files only.
 
+  Commands: `stations`, `history`, `values`, `interpolate`, `summarize`, `alerts`, `storm-cells`.
+
 <!-- /parameters -->
 <!-- /options -->
 
@@ -154,6 +165,8 @@ The extension of a file decides its format, and a database target is a connectio
 - **`--if-exists`** · one of `replace`, `append`, `fail`, `skip` · default `replace`
 
   What to do if the target already holds data. A file takes no `append`.
+
+  Commands: `stations`, `values`, `interpolate`, `summarize`, `alerts`, `storm-cells`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -165,6 +178,9 @@ The extension of a file decides its format, and a database target is a connectio
 
   Indent JSON.
 
+  Commands: `stations`, `history`, `values`, `interpolate`, `summarize`, `alerts`, `storm-cells`, `station-ids`,
+  `kostra`, `statistics`.
+
 <!-- /parameters -->
 <!-- /options -->
 
@@ -173,8 +189,10 @@ The extension of a file decides its format, and a database target is a connectio
 
 - **`--with-metadata`** · true or false · default `false`
 
-  Add the units, the timing of the parameters and the quality flags to the `metadata` block. With a file `--target`,
-  write the block beside it as `<file>.metadata.json`. On `history` it only adds to the block.
+  Add units, timestamp positions and quality flags to the `metadata` block. With a file `--target`, also write the
+  block beside it.
+
+  Commands: `stations`, `history`, `values`, `interpolate`, `summarize`, `alerts`, `storm-cells`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -186,9 +204,13 @@ The extension of a file decides its format, and a database target is a connectio
 
   The size of a chart in pixels.
 
+  Commands: `stations`, `values`, `interpolate`, `summarize`.
+
 - **`--scale`** · number, above 0 · optional
 
   Scales a chart image.
+
+  Commands: `stations`, `values`, `interpolate`, `summarize`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -197,7 +219,7 @@ The extension of a file decides its format, and a database target is a connectio
 <summary>Metadata beside a file, and databases</summary>
 
 - A `.csv`, `.xlsx`, `.json`, `.jsonl`, `.geojson` or `.feather` file is bare. With `--with-metadata` the block is in
-  `<file>.metadata.json`. A `.parquet`, `.nc` or `.zarr` file holds it itself, see
+  `<file>.metadata.json`. `history` writes no such file. A `.parquet`, `.nc` or `.zarr` file holds it itself, see
   [licence and date in a file](../export.md#licence-credit-and-date-in-a-file).
 - A database target with `--with-metadata` is refused: exit `1`, and exit `2` for `alerts` and `storm-cells`.
 - InfluxDB refuses `fail` and `skip`. For InfluxDB, `replace` and `append` both add points.

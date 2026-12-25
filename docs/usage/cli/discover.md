@@ -38,7 +38,8 @@ request must give a date and its number of parameters. A network's `copyright` i
 The datasets and parameters of one network, with the unit of each. `--provider` and `--network` are required.
 
 ```bash
-wetterdienst coverage --provider=dwd --network=observation --datasets=climate_summary --resolutions=daily
+wetterdienst coverage --provider=dwd --network=observation \
+  --datasets=climate_summary --resolutions=daily
 ```
 
 <!-- options: coverage -->
@@ -63,7 +64,8 @@ The columns of DWD's observation files, in DWD's own words. It works for DWD obs
 extra.
 
 ```bash
-wetterdienst fields --provider=dwd --network=observation --resolution=daily --dataset=climate_summary --period=recent
+wetterdienst fields --provider=dwd --network=observation \
+  --resolution=daily --dataset=climate_summary --period=recent
 ```
 
 <!-- options: fields -->
@@ -153,7 +155,8 @@ command fails. More in [Find a station by id](../station_ids.md).
 The model runs a station has, for DWD MOSMIX, DMO and SWSMOS.
 
 ```bash
-wetterdienst issues --provider=dwd --network=mosmix --station=10147 --format=compact
+wetterdienst issues --provider=dwd --network=mosmix --station=10147 \
+  --format=compact
 ```
 
 <!-- options: issues -->
@@ -182,7 +185,8 @@ How a station changed: its names, parameters, instruments, position and gaps. Ch
 `--stations`.
 
 ```bash
-wetterdienst history --provider=dwd --network=observation --parameters=daily/kl --stations=01048 --sections=name
+wetterdienst history --provider=dwd --network=observation \
+  --parameters=daily/kl --stations=01048 --sections=name
 ```
 
 <!-- options: history -->

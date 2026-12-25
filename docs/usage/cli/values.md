@@ -8,14 +8,9 @@ Read measurements and forecasts with `values`. Which stations and which time are
 Hamburg-Fuhlsbüttel, station `01975`, 1900 to 2024, the lowest daily minimum:
 
 ```bash
-wetterdienst values \
-  --provider=dwd \
-  --network=observation \
+wetterdienst values --provider=dwd --network=observation \
   --parameters=daily/climate_summary/temperature_air_min_2m \
-  --stations=01975 \
-  --timestamp=1900/2024 \
-  --sort=value \
-  --first=1 \
+  --stations=01975 --timestamp=1900/2024 --sort=value --first=1 \
   --format=csv
 ```
 
@@ -29,8 +24,8 @@ station_id,resolution,dataset,parameter,timestamp,value,quality_flags
 
 ```bash
 # a month of daily data for two stations
-wetterdienst values --provider=dwd --network=observation --parameters=daily/kl \
-  --stations=01048,04411 --timestamp=2020-05
+wetterdienst values --provider=dwd --network=observation \
+  --parameters=daily/kl --stations=01048,04411 --timestamp=2020-05
 
 # two parameters from two datasets, hourly, one column each
 wetterdienst values --provider=dwd --network=observation \
@@ -38,7 +33,8 @@ wetterdienst values --provider=dwd --network=observation \
   --stations=01048 --timestamp=2020-06-15T12/2020-06-16T12 --shape=wide
 
 # a MOSMIX forecast
-wetterdienst values --provider=dwd --network=mosmix --parameters=hourly/large/ttt,hourly/large/ff --stations=65510
+wetterdienst values --provider=dwd --network=mosmix \
+  --parameters=hourly/large/ttt,hourly/large/ff --stations=65510
 ```
 
 </details>
@@ -102,7 +98,7 @@ wetterdienst values --provider=dwd --network=mosmix --parameters=hourly/large/tt
 
 - **`--convert-units`** · true or false · default `true`
 
-  Convert values to the unit targets, not the source's units.
+  Convert values to the unit targets. With `false` they keep the source's units.
 
 - **`--unit-targets`** · text · optional
 
@@ -159,16 +155,21 @@ time, see [parameters as columns](../restapi/choose-the-rows.md#parameters-as-co
 
 ```bash
 # the coldest day of every year
-wetterdienst values --provider=dwd --network=observation --parameters=daily/climate_summary/temperature_air_min_2m \
-  --stations=01975 --timestamp=1900/2024 --sort=value --first=1 --by=station_id,year
+wetterdienst values --provider=dwd --network=observation \
+  --parameters=daily/climate_summary/temperature_air_min_2m \
+  --stations=01975 --timestamp=1900/2024 --sort=value --first=1 \
+  --by=station_id,year
 
 # the days at or below -20 degrees, latest first
-wetterdienst values --provider=dwd --network=observation --parameters=daily/climate_summary/temperature_air_min_2m \
-  --stations=01975 --timestamp=1900/2024 --filter='value<=-20' --sort=-timestamp
+wetterdienst values --provider=dwd --network=observation \
+  --parameters=daily/climate_summary/temperature_air_min_2m \
+  --stations=01975 --timestamp=1900/2024 --filter='value<=-20' \
+  --sort=-timestamp
 
 # the days with a gust above 20 m/s, filtered by SQL
-wetterdienst values --provider=dwd --network=observation --parameters=daily/kl --periods=recent \
-  --stations=01048 --sql-values="parameter='wind_gust_max' AND value > 20.0"
+wetterdienst values --provider=dwd --network=observation \
+  --parameters=daily/kl --periods=recent --stations=01048 \
+  --sql-values="parameter='wind_gust_max' AND value > 20.0"
 ```
 
 </details>
@@ -214,8 +215,10 @@ adds `suspect:<check>`. See [plausibility checks](../../data/plausibility.md).
 
 ```bash
 # null a mean temperature outside -30 to 45 degrees and a daily rain above 200 mm
-wetterdienst values --provider=dwd --network=observation --parameters=daily/kl --stations=01048 \
-  --timestamp=2024-01 --limits=temperature_air_mean_2m=-30:45 --limits=precipitation_amount=:200
+wetterdienst values --provider=dwd --network=observation \
+  --parameters=daily/kl --stations=01048 --timestamp=2024-01 \
+  --limits=temperature_air_mean_2m=-30:45 \
+  --limits=precipitation_amount=:200
 ```
 
 <details>
@@ -248,7 +251,8 @@ wetterdienst values --provider=dwd --network=observation --parameters=daily/kl -
 
 ```bash
 # the same bounds in degrees Fahrenheit, for the daily dataset only, as JSON
-wetterdienst values --provider=dwd --network=observation --parameters=daily/kl --stations=01048 --timestamp=2024-01 \
+wetterdienst values --provider=dwd --network=observation \
+  --parameters=daily/kl --stations=01048 --timestamp=2024-01 \
   --unit-targets='{"temperature": "degree_fahrenheit"}' \
   --limits='{"daily/climate_summary/temperature_air_mean_2m": [-22, 113]}'
 ```
