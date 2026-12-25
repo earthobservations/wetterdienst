@@ -188,9 +188,8 @@ The extension of a file decides its format, and a database target is a connectio
 
 - **`--with-metadata`** · true or false · default `false`
 
-  For `stations`, `values`, `interpolate`, `summarize` and `history`: add more to the `metadata` block, such as units
-  and what the quality flags mean. `values`, `interpolate` and `summarize` also add a `settings` block. For `alerts` and `storm-cells` it needs `--target`, and
-  only writes the block to a file beside it.
+  Add units and what the quality flags mean to the `metadata` block; `values`, `interpolate` and `summarize` add a
+  `settings` block too. `alerts` and `storm-cells` need `--target` with it and only write a file beside it.
 
   Commands: `stations`, `history`, `values`, `interpolate`, `summarize`, `alerts`, `storm-cells`.
 

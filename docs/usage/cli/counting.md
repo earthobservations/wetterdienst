@@ -99,7 +99,8 @@ with `--rank` or `--distance`. Choose the time with
 
 - **`--per`** · one of `station`, `none` · default `station`
 
-  `station`: the first N groups of each station. `none`: the first N over all stations, with a rank.
+  `station`: the first N groups of each station and parameter. `none`: the first N of each parameter over all
+  stations, with a rank.
 
 - **`--max-rows`** · whole number, 1 or more · optional
 

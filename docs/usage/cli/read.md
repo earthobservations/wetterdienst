@@ -93,7 +93,8 @@ How the rows come back. `--shape`, `--drop-nulls` and the skip options are for `
 
 - **`--with-stations`** · true or false · default `false`
 
-  Add the stations and their details to JSON and GeoJSON output. `history` takes it too.
+  Add the stations and their details to JSON; GeoJSON and compact text have them anyway, and `ndjson` refuses the
+  option. `history` takes it too.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -144,7 +145,7 @@ The whole time window is read first, then the rows you ask for are kept, as in t
 - **`--by`** · text · optional
 
   What `--first` counts per: `station_id` (default), `year`, `month`, `day`, `hour`, combined with commas, or `none`
-  for the whole answer. It needs `--first`.
+  for all stations together. Each parameter is counted apart. It needs `--first`.
 
 - **`--max-rows`** · whole number · optional
 

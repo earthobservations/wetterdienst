@@ -141,7 +141,8 @@ The [rules for names, ids and regions](../restapi/requests.md#which-stations) ar
 
 - **`--rank`** · whole number · optional
 
-  The N stations nearest to the point, or the N best matches of `--name`, best first.
+  The N stations nearest to the point (`values` and `statistics` count only those that have values), or the N best
+  matches of `--name`, best first.
 
   Commands: `stations`, `values`, `statistics`.
 
