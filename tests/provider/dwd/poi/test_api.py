@@ -105,7 +105,7 @@ def test_dwd_poi_stations() -> None:
     assert 500 < df.height < 2000
     hamburg = df.filter(pl.col("station_id") == "10147")
     # the catalogue truncates names to its 19-character column ("HAMBURG-FU." here)
-    assert hamburg.get_column("name").item().startswith("HAMBURG")
+    assert hamburg.get_column("name").item().startswith("Hamburg")
     assert hamburg.get_column("latitude").item() == pytest.approx(53.63, abs=0.1)
     assert hamburg.get_column("longitude").item() == pytest.approx(9.99, abs=0.1)
 

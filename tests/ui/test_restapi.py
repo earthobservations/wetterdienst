@@ -1462,7 +1462,7 @@ def test_stations_missing_null(client: TestClient) -> None:
         "latitude": 69.68,
         "longitude": 18.92,
         "elevation": 10.0,
-        "name": "TROMSOE",
+        "name": "Tromsø",
         "region": None,
         "wmo_id": "01025",
         "wigos_id": None,
