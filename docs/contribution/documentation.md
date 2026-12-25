@@ -23,8 +23,8 @@ is that provider's. The files stay where they are (most of the pages of the firs
 
 A page is a tutorial, a how-to, a reference or an explanation, and says which by what it opens with; do not mix them
 within a page where a link will do. A fact is told once and linked from the other places: the REST API's pages of
-topics own the problem types and the limits, the settings page the settings and options, the CLI page the options that hold for
-every command (the options of one command are `wetterdienst <command> --help`). A page that moves leaves a heading
+topics own the problem types and the limits, the settings page the settings and options, the CLI pages the options of each
+command. A page that moves leaves a heading
 behind, so that the links to its sections still land somewhere: `usage/restapi.md` keeps the headings it had, each as a
 fourth-level heading (which the search and "On this page" leave out) with a link to where its text went
 (`tests/test_docs_topic_pages.py`), and the README and PyPI link to the pages by name.
@@ -50,6 +50,28 @@ The parameters stand between `<!-- parameters -->` and `<!-- /parameters -->`, o
 (`tests/ui/openapi.snapshot.json`) and each example to the request model: add the page to its `PAGES`. A parameter
 that `values` has as well has the same words there, unless `OWN_WORDS` of the test says the endpoint treats it
 differently. A test cannot judge a sentence, so read each against the code.
+
+## The pages of the command line
+
+`usage/cli.md` is the start, and the commands are grouped on the pages under `usage/cli/`, named in its hidden toctree
+and in its table of commands. An option stands once, on the page where a reader looks for it, in a block that names
+every command that has it:
+
+```markdown
+<!-- options: values statistics -->
+<!-- parameters -->
+
+- **`--region`** · text · optional
+
+  A region as the provider writes it.
+
+<!-- /parameters -->
+<!-- /options -->
+```
+
+An entry may name several options that share type and default. `tests/test_docs_cli_pages.py` holds the names, types,
+allowed values, bounds and defaults to the command line, and requires every option of every command once. A test cannot
+judge a sentence, so read each against the code.
 
 ## One request in several ways
 

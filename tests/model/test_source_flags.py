@@ -431,7 +431,7 @@ _LISTING_FILES: dict[str, int | None] = {
     "docs/data/plausibility.md": 2,
     "docs/data/quality-flags.md": 1,
     "docs/data/special_values.md": 1,
-    "docs/usage/cli.md": 1,
+    "docs/usage/cli/values.md": 1,
     "docs/usage/python-api.md": 1,
     "src/wetterdienst/model/plausibility.py": 1,
     "src/wetterdienst/model/plausibility_modes.py": 1,

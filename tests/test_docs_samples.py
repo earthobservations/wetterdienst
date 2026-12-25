@@ -1163,10 +1163,6 @@ NOT_RUN: dict[tuple[str, str], str] = {
     ): "reads the file of the curl command above it: `test_docs_large_requests.py` makes that request",
 }
 
-#: the pages that cannot run as a whole, with the reason
-PAGES_NOT_RUN: dict[str, str] = {
-    "docs/usage/cli.md": "prints the help of the commands, which `test_cli_samples_are_commands_the_cli_parses` holds",
-}
 
 
 def _page_namespace_key(path: Path) -> str:
@@ -1208,8 +1204,6 @@ def _run_page(path: Path, *, outputs: list[CellOutput] | None = None, key: str |
     import polars as pl  # noqa: PLC0415
 
     key = key or _page_namespace_key(path)
-    if key in PAGES_NOT_RUN:
-        pytest.skip(PAGES_NOT_RUN[key])
     namespace: dict[str, Any] = {"__name__": "__docs__"}
     failures = []
     page = path.relative_to(DOCS).as_posix() if path.is_relative_to(DOCS) else path.name

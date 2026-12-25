@@ -1,0 +1,216 @@
+# Output and files on the command line
+
+Choose the format of an answer, or write it to a file or a database. Data goes to stdout as JSON unless you say
+otherwise.
+
+## Ask for compact text
+
+[Compact text](../compact.md) is a header and plain tables, much shorter than JSON. The same three days as on the
+[first page](../cli.md#your-first-command):
+
+```bash
+wetterdienst values \
+  --provider=dwd \
+  --network=observation \
+  --parameters=daily/climate_summary/temperature_air_mean_2m \
+  --stations=01048 \
+  --timestamp=2020-01-01/2020-01-03 \
+  --format=compact
+```
+
+```text
+# wetterdienst-compact/1 values
+# provider: German Weather Service (dwd/observation)
+# license: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
+# attribution: Source: Deutscher Wetterdienst
+...
+## values daily/climate_summary station=01048
+# flags: 10 (all rows)
+timestamp,temperature_air_mean_2m(°C)
+2020-01-01,2.4
+2020-01-02,0.2
+2020-01-03,3.6
+
+# end rows=3
+```
+
+## Formats
+
+`--format` has the choices below. `values`, `stations`, `interpolate` and `summarize` can also draw a
+[chart](../restapi/charts.md) (`html`, `png`, `jpg`, `svg`, `pdf`), which needs the `plotting` extra.
+
+<!-- options: stations values -->
+<!-- parameters -->
+
+- **`--format`** · one of `json`, `geojson`, `csv`, `ndjson`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` · default `json`
+
+  `ndjson` is the `metadata` line, a line per row, then an `end` line.
+
+<!-- /parameters -->
+<!-- /options -->
+
+<!-- options: interpolate summarize -->
+<!-- parameters -->
+
+- **`--format`** · one of `json`, `geojson`, `csv`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` · default `json`
+
+  Data or a chart. There is no `ndjson`.
+
+<!-- /parameters -->
+<!-- /options -->
+
+<!-- options: alerts storm-cells -->
+<!-- parameters -->
+
+- **`--format`** · one of `json`, `geojson`, `csv`, `compact` · default `json`
+
+  With `--target`, the file's extension decides the format.
+
+<!-- /parameters -->
+<!-- /options -->
+
+<!-- options: statistics -->
+<!-- parameters -->
+
+- **`--format`** · one of `json`, `csv`, `ndjson`, `compact` · default `json`
+
+  `csv` is a row per group.
+
+<!-- /parameters -->
+<!-- /options -->
+
+<!-- options: station-ids kostra -->
+<!-- parameters -->
+
+- **`--format`** · one of `json`, `csv`, `compact` · default `json`
+
+  `csv` is the table alone.
+
+<!-- /parameters -->
+<!-- /options -->
+
+<!-- options: coverage providers glossary issues history -->
+<!-- parameters -->
+
+- **`--format`** · one of `json`, `compact` · default `json`
+
+  JSON or compact text.
+
+<!-- /parameters -->
+<!-- /options -->
+
+For `values`, `stations`, `interpolate` and `summarize`, the command line and the REST API render the same request
+the same way, the [`metadata` block](../restapi.md#response-metadata) included. With `--with-metadata` there is also a
+`settings` block.
+
+<details>
+<summary>How much shorter compact text is</summary>
+
+| Command | Characters, against the JSON | Layout |
+| --- | --- | --- |
+| `values` | about a tenth: the header and a table per station and dataset, the unit in its column line | [values](../compact.md#an-answer) |
+| `interpolate`, `summarize` | a fifth to a tenth | [estimates](../compact.md#interpolate-and-summarize) |
+| `stations` | a half to a quarter: one table, a row per station and dataset | [stations](../compact.md#stations) |
+| `providers` | about 60 %: providers, licences (each once) and networks | [providers](../compact.md#providers) |
+| `coverage` | a half to two thirds: a table per dataset, a row per parameter | [coverage](../compact.md#coverage) |
+| `statistics` | about half: the groups of each parameter, the series and their statistics | [statistics](../compact.md#statistics) |
+| `station-ids` | about half: the stations, providers, licences and networks asked | [station ids](../compact.md#station-ids) |
+| `alerts` | the warnings, their areas, parameters and polygon as tables | [alerts](../compact.md#alerts) |
+| `history` | usually under a third with all sections | [history](../compact.md#history) |
+| `glossary` | a fifth to two fifths smaller, larger for a single entry | [glossary](../compact.md#glossary) |
+| `kostra` | a fifth to three quarters | [kostra](../compact.md#kostra) |
+| `storm-cells` | 35 to 73 % smaller | [storm cells](../compact.md#storm-cells) |
+| `issues` | about half | [issues](../compact.md#issues) |
+
+No other command writes compact text. `fields`, `auth`, `radar`, `cache`, `info` and `restapi` have no `--format`.
+The values above were measured on the data of the time, and the pages linked say how.
+
+</details>
+
+## Write to a file or a database
+
+```bash
+wetterdienst values --provider=dwd --network=observation --parameters=daily/kl --stations=01048 \
+  --timestamp=2020-05 --target=file://values.csv
+```
+
+The extension of a file decides its format, and a database target is a connection string such as
+`duckdb:///obs.duckdb?table=weather`. [Export](../export.md) lists every target.
+
+<!-- options: stations history values interpolate summarize alerts storm-cells -->
+<!-- parameters -->
+
+- **`--target`** · text · optional
+
+  Write here instead of stdout. `history` writes a `.json` file (`.txt` for compact text). `alerts` and `storm-cells`
+  write `.json`, `.geojson` or `.csv` files only.
+
+<!-- /parameters -->
+<!-- /options -->
+
+<!-- options: stations values interpolate summarize alerts storm-cells -->
+<!-- parameters -->
+
+- **`--if-exists`** · one of `replace`, `append`, `fail`, `skip` · default `replace`
+
+  What to do if the target already holds data. A file takes no `append`.
+
+<!-- /parameters -->
+<!-- /options -->
+
+<!-- options: stations history values interpolate summarize alerts storm-cells station-ids kostra statistics -->
+<!-- parameters -->
+
+- **`--pretty`** · true or false · default `false`
+
+  Indent JSON.
+
+<!-- /parameters -->
+<!-- /options -->
+
+<!-- options: stations history values interpolate summarize alerts storm-cells -->
+<!-- parameters -->
+
+- **`--with-metadata`** · true or false · default `false`
+
+  Add the units, the timing of the parameters and the quality flags to the `metadata` block. With a file `--target`,
+  write the block beside it as `<file>.metadata.json`. On `history` it only adds to the block.
+
+<!-- /parameters -->
+<!-- /options -->
+
+<!-- options: stations values interpolate summarize -->
+<!-- parameters -->
+
+- **`--width`**, **`--height`** · whole number, 1 or more · optional
+
+  The size of a chart in pixels.
+
+- **`--scale`** · number, above 0 · optional
+
+  Scales a chart image.
+
+<!-- /parameters -->
+<!-- /options -->
+
+<details>
+<summary>Metadata beside a file, and databases</summary>
+
+- A `.csv`, `.xlsx`, `.json`, `.jsonl`, `.geojson` or `.feather` file is bare. With `--with-metadata` the block is in
+  `<file>.metadata.json`. A `.parquet`, `.nc` or `.zarr` file holds it itself, see
+  [licence and date in a file](../export.md#licence-credit-and-date-in-a-file).
+- A database target with `--with-metadata` is refused: exit `1`, and exit `2` for `alerts` and `storm-cells`.
+- InfluxDB refuses `fail` and `skip`. For InfluxDB, `replace` and `append` both add points.
+- `alerts` and `storm-cells` write the file even when nothing was active.
+- Another command that finds no data writes nothing: the target is left as it was, and stderr says so.
+
+</details>
+
+## What can go wrong
+
+| What you see | Why | Exit |
+| --- | --- | --- |
+| a directory that does not exist | create it first; the command does not | `1` |
+| an export is refused, such as `append` to a file | the target does not take it | `1` |
+| `--format` does not match the extension (`alerts`, `storm-cells`) | the extension decides what is written | `2` |
+| a missing extra | files such as Excel need `export` or `excel`, databases their own | `1` |
