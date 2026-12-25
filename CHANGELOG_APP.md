@@ -31,6 +31,8 @@ Types of changes:
   `storm-cells`, `kostra`, the two radar routes and the server's routes (`version`, `settings`,
   `auth`, `/health`, `/ready`); the old sections of the REST API page are short summaries that link
   to them (GH-5030)
+- `[Docs]` a page on the usage metrics of your own server, for Prometheus and Grafana; they come
+  with backend 0.210.0 (GH-5103)
 
 ### Fixed
 
