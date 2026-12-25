@@ -1,7 +1,7 @@
 # Usage metrics
 
 For who runs the REST API: it counts requests and MCP tool calls, Prometheus collects the numbers and
-Grafana draws them. It is off by default. The Docker image brings what it needs; a `pip` install gets it with the
+Grafana draws them. It is off by default, and comes with backend 0.210.0. The Docker image brings what it needs; a `pip` install gets it with the
 `metrics` extra.
 
 ## What is counted

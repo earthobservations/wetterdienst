@@ -39,7 +39,7 @@ pip install "wetterdienst[interpolation,export]"
 | `radar` | the DWD radar products that are HDF5 or NetCDF |
 | `radarplus` | the packages that radar data is worked with (wradlib, xradar), as in the radar examples |
 | `bufr`, `eccodes` | decoding BUFR, which DWD road weather is (`bufr` brings the reader, `eccodes` only the library bindings). pip also installs the compiled ecCodes library, as the `eccodeslib` wheel with `eccodes` 2.43 or newer, where one exists; the lock of uv (`uv add`, `uv sync`) does not, because it locks `eccodes` without that library ([ecmwf/eccodes-python#150](https://github.com/ecmwf/eccodes-python/issues/150)), so after `uv add "wetterdienst[bufr]"` run `uv add "eccodeslib; sys_platform != 'win32'"` (a requirement of your project then; wheels for x86-64 and arm64 Linux with glibc 2.28 or newer and macOS 15 or newer, CPython 3.11 to 3.15, not free-threaded) or, on any other system and for any installer, install the system's ecCodes (`apt install libeccodes0 libeccodes-data`, `brew install eccodes`) |
-| `metrics` | the [usage metrics](metrics.md) of your own REST API, for Prometheus |
+| `metrics` | the [usage metrics](metrics.md) of your own REST API, for Prometheus (from 0.210.0) |
 | `pdf` | reading the field descriptions of DWD's PDF documents (`describe_fields`) |
 
 Check the installation with `wetterdienst --help`. The [Docker image](docker.md) ships with most of them. A request that
