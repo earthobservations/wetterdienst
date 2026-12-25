@@ -16,27 +16,20 @@ Types of changes:
 
 ## [Unreleased]
 
-### Security
-
-- REST API: an answer sent as one body of more than 256 KiB (`json`, `geojson`, `compact` and so on)
-  is handed to the connection as the client takes it, so it keeps its request's place and rows until
-  then, and a client that takes nothing for `WD_RESTAPI_STALL_TIMEOUT` is cut off. Before, the server
-  buffered it whole and gave both back at once (GH-5018)
-- `mcp` needs `fastmcp>=4.2.11` (was 4.2.10) and `authlib>=1.10.0` (was 1.9.12) for advisories that
-  no part of this server reaches: GHSA-6hqr-xhrp-282v (authentication with stateless HTTP),
-  GHSA-c2xp-w798-5c6j, GHSA-7mhg-vrpr-rxvq and GHSA-qj57-rjw3-rgx3 (the FastMCP client and OAuth)
-  and GHSA-7wgf-r6fq-5h3c (a crafted RSA key, in authlib, which wetterdienst never imports). The
-  tools are as before. An existing installation must upgrade them itself
-  (`pip install -U "fastmcp>=4.2.11" "authlib>=1.10.0"`) (GH-5009)
-
 ### Added
 
-- The search by station name (`filter_by_name`, `name` of REST, MCP and the command line) also finds
-  a station by the other names of its place: "Munich" finds `München`, "Warsaw" `Warschau`. Those
-  stations come after the names that hold the query as whole words and before names that are only
-  similar, so the first match of a search can be a different station than before: "Cologne" gives
-  Köln, not Boulogne. To ask for one station, use its `station_id`. The names are from GeoNames (CC
-  BY 4.0, see `NOTICE.md`) (GH-5106)
+- REST API: usage metrics for Prometheus, off by default. Set `WD_RESTAPI_METRICS_LISTEN`
+  (`host:port`): requests, MCP tool calls, providers, durations and load are then served at
+  `/metrics` of that port, never under `/api` or `/mcp`. The Docker image has what it needs; with
+  `pip`, install the new `metrics` extra, which no other extra brings. A Grafana dashboard is in
+  `docker/grafana/` (GH-5103)
+
+### Fixed
+
+- `[Docs]` the alerts endpoint page said an answer is "hundreds of KB"; every warning of Germany
+  can be 1.8 MB (GH-5104)
+
+## [0.209.0] - 2026-12-25
 
 ### Changed
 
@@ -45,42 +38,15 @@ Types of changes:
   names cut at 20 characters are completed. Code that compares names must compare the `station_id`
   instead, which has not changed. Accents abroad are from GeoNames (CC BY 4.0, see `NOTICE.md`),
   so the package's licence expression is now `MIT AND CC-BY-4.0` (GH-5105)
+- **Breaking**: the search by station name (`filter_by_name`, `name` of REST, MCP and the command
+  line) also finds a station by the other names of its place: "Munich" finds `München`, "Warsaw"
+  `Warschau`. Those stations come after the names that hold the query as whole words and before names
+  that are only similar, so the first match of a search can be a different station than before:
+  "Cologne" gives Köln, not Boulogne. To ask for one station, use its `station_id`. The names are from
+  GeoNames (CC BY 4.0, see `NOTICE.md`) (GH-5106)
 
 ### Fixed
 
-- `[Docs]` the alerts endpoint page said an answer is "hundreds of KB"; every warning of Germany
-  can be 1.8 MB (GH-5104)
-- Docs: the compact text of a station history is not always "a quarter to two thirds" of its JSON
-  (with all sections usually under a third of the JSON of the REST API and the command line), and
-  only a name, operator or position can have an empty `valid_to`, not an instrument in use (GH-5057)
-- Docs: a snapshot of the DWD weather warnings is not "100 to 370 KB": its size follows the weather,
-  270 KB to 1.8 MB as JSON over the 48 hours up to 2026-12-24 (GH-5092)
-- Docs: only interpolation needs the `interpolation` extra, not a summary (GH-5069)
-- `[Docs]` the REST API pages: only images have a side limit (not the `html` chart); an unknown
-  dataset in `parameters` is a 400, not a 404; a warning does not always list ten stations; the
-  tags, the replacements for `sql` and the formats in the chart refusal were incomplete; a chart
-  has no time limit of its own (GH-5030)
-- `hungaromet/observation`: a window is judged by `stuck` as the whole archives it reaches are. A run
-  whose readings have gaps could be missed, and the step a series is reported at was read from the
-  rows beside the window instead of the calendar year. A short window now parses more rows beside it
-  (GH-5027)
-- `rmi/observation`: a long window of 10-minute or hourly values completes: it is read in queries
-  of three months or of a year, and no page is larger than 100,000 rows. One query of the whole
-  window, with a page of 500,000 rows, was answered with a 502 or cut short by the server for a few
-  years of 10-minute data. Its pages are held to the ordinary download ceiling of 256 MiB (GH-4958)
-- `interpolate` and `summarize`: a request that also names a parameter they do not cover, of another
-  dataset, no longer counts the stations of that dataset against `WD_RESTAPI_MAX_STATIONS` or reads
-  their files (GH-4827)
-- `eccc/observation`: `filter_by_name`, `values` by `name` and the `stations` listing with a
-  `timestamp` no longer leave out a station because the window lies before the first date of its
-  collection, which is after the first value of most stations; only its `FIRST_DATE` after the
-  window does; a name or a listing can so give a station whose collection starts after the window,
-  which may hold no reading in it (GH-4884)
-- `[Docs]` the examples of `statistics` for Potsdam's frost and summer days from 1893 to 2024 named
-  133 years; the answer has 132 (GH-5030)
-- REST API: a `csv` stream that ran into the request timeout while its station had rows kept what its
-  walk over the stations had read in memory until Python's next full garbage collection; the walk is
-  now freed as soon as that station is read (GH-5046)
 - `dwd/observation`: a station read from several periods now has the earliest start and latest end
   that their station lists give, not those of the newest period alone. A window before the `recent`
   start no longer drops a station that has `historical` data in it. With all periods read,
@@ -91,33 +57,76 @@ Types of changes:
 - `dwd/observation` 10 minute urban extreme wind: the `now` station list was a leftover file of
   July 2026, so its `end_timestamp` was five months old (GH-5026)
 - The warning for a station list without a station names the periods that were read (GH-4990)
-- Docs: the REST API page said that `history` takes every network with stations (only
-  `dwd/observation` has one), that only `get_glossary` takes `unit_targets` (`get_glossary_compact`
-  does too), and gave old sizes for the warnings without a place and for compact `providers`
-  (GH-5030)
-- Docs: `/api/values` has a page of its own, and it corrects the REST page: the plausibility check
-  `floor` sets a value to 0.0 in `hard` mode, it does not remove it, and `stuck` is `soft` by default
-  (GH-5030)
-- Docs: the plausibility and run-your-own pages said that `dwd/observation` parses a station's whole
-  files. Since 0.208.0 it keeps of them the calendar years that a window needs; the files are still
-  downloaded whole and counted whole against the server's row budget (GH-5021)
-- `Settings.model_copy(update=...)` counts the settings in `update` as arguments: a later
-  assignment to the copy no longer registers a `cache_max_bytes` or `max_download_bytes` given
-  there as the environment's, which the next plain `Settings()` then replaced (GH-4994)
+- `rmi/observation`: a long window of 10-minute or hourly values completes. It is read in queries of
+  three months or of a year, with no page over 100,000 rows. Before, one query for the whole window
+  was answered with a 502 or cut short by the server for a few years of 10-minute data. Its pages
+  are held to the ordinary download ceiling of 256 MiB (GH-4958)
+- `hungaromet/observation`: a window is judged by `stuck` as the whole archives it reaches are. A run
+  whose readings have gaps could be missed, and the step a series is reported at was read from the
+  rows beside the window instead of the calendar year. A short window now parses more rows beside it
+  (GH-5027)
+- `eccc/observation`: `filter_by_name`, `values` by `name` and the `stations` listing with a
+  `timestamp` no longer leave out a station because the window lies before the first date of its
+  collection, which is after the first value of most stations. At the start of the record, only a
+  `FIRST_DATE` after the window now leaves a station out; one whose collection ended before the
+  window is left out as before. So a name or a listing can give a station whose collection starts
+  after the window, which may hold no reading in it (GH-4884)
+- `interpolate` and `summarize`: a request that also names a parameter they do not cover, of another
+  dataset, no longer counts the stations of that dataset against `WD_RESTAPI_MAX_STATIONS` or reads
+  their files (GH-4827)
+- REST API: a `csv` stream that ran into the request timeout while its station had rows kept what it
+  had read in memory until Python's next full garbage collection. That memory is now freed as soon
+  as the station is read (GH-5046)
 - A cache that cannot keep a file (a full disk, a directory that cannot be made) no longer has
   values of several stations download the files of each twice: fetching ahead stops at the first
   file not kept (10 one-file DWD stations: 19 requests before, now 14 with the default of 4) (GH-4972)
 - `File.from_cache` is False, and the log says `Downloaded file`, where a copy was found and was
-  gone or expired by the time it was read, so it was fetched; `dwd/kostra` and `dwd/storm_cells` no
+  gone or expired by the time it was read, so it was fetched. `dwd/kostra` and `dwd/storm_cells` no
   longer ask once more for such a file that does not parse (GH-4971)
-- A process forked while another thread was using the cache no longer hangs at its own first use of
-  it, and `GET /ready` in it probes the disk again (GH-4975)
 - A database of directory listings that another process holds locked for more than a minute no
-  longer moves the whole cache to a temporary directory: listings are asked of the source and the
+  longer moves the whole cache to a temporary directory. Listings are asked of the source and the
   database is tried again every minute, and this is logged once. Where the cache directory's file
   system cannot lock, it is used without listings for good (GH-4986)
+- A process forked while another thread was using the cache no longer hangs at its own first use of
+  it, and `GET /ready` in it probes the disk again (GH-4975)
 - A process forked while another thread built a `Settings` with a limit, or fetched ahead, no
   longer hangs at its own first such use (GH-5075)
+- `Settings.model_copy(update=...)` counts the settings in `update` as arguments: a later
+  assignment to the copy no longer registers a `cache_max_bytes` or `max_download_bytes` given
+  there as the environment's, which the next plain `Settings()` then replaced (GH-4994)
+- Docs corrections (GH-5021, GH-5030, GH-5057, GH-5069, GH-5092):
+  - REST API: `/api/values` has a page of its own. The plausibility check `floor` sets a value to
+    0.0 in `hard` mode, it does not remove it, and `stuck` is `soft` by default. An unknown dataset
+    in `parameters` is a 400, not a 404. `history` does not take every network with stations (only
+    `dwd/observation` has one), and `get_glossary_compact` takes `unit_targets` too. Only images
+    have a side limit (not the `html` chart), and a chart has no time limit of its own. A warning
+    does not always list ten stations. The tags, the replacements for `sql`, the formats in the
+    chart refusal and the sizes of the warnings without a place and of compact `providers` are
+    corrected
+  - `statistics`: the examples for Potsdam's frost and summer days from 1893 to 2024 named 133
+    years; the answer has 132
+  - The compact text of a station history is not always "a quarter to two thirds" of its JSON (with
+    all sections usually under a third of the JSON of the REST API and the command line), and only a
+    name, operator or position can have an empty `valid_to`, not an instrument in use
+  - A snapshot of the DWD weather warnings is not "100 to 370 KB": its size follows the weather,
+    270 KB to 1.8 MB as JSON over the 48 hours up to 2026-12-24
+  - Only interpolation needs the `interpolation` extra, not a summary
+  - The plausibility and run-your-own pages said that `dwd/observation` parses a station's whole
+    files. Since 0.208.0 it keeps of them the calendar years that a window needs; the files are still
+    downloaded whole and counted whole against the server's row budget
+
+### Security
+
+- REST API: an answer sent as one body of more than 256 KiB (`json`, `geojson`, `compact` and so on)
+  keeps its request's place and rows until the client has taken it, and a client that takes nothing
+  for `WD_RESTAPI_STALL_TIMEOUT` is cut off. Before, the server buffered it whole and gave both back
+  at once (GH-5018)
+- `mcp` needs `fastmcp>=4.2.11` (was 4.2.10) and `authlib>=1.10.0` (was 1.9.12) for advisories that
+  no part of this server reaches: GHSA-6hqr-xhrp-282v (authentication with stateless HTTP),
+  GHSA-c2xp-w798-5c6j, GHSA-7mhg-vrpr-rxvq and GHSA-qj57-rjw3-rgx3 (the FastMCP client and OAuth)
+  and GHSA-7wgf-r6fq-5h3c (a crafted RSA key, in authlib, which wetterdienst never imports). The
+  tools are as before. An existing installation must upgrade them itself
+  (`pip install -U "fastmcp>=4.2.11" "authlib>=1.10.0"`) (GH-5009)
 
 ## [0.208.0] - 2026-12-23
 
@@ -9906,7 +9915,8 @@ Types of changes:
 - Add Gh Action for release
 - Rename library
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.208.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.209.0...HEAD
+[0.209.0]: https://github.com/earthobservations/wetterdienst/compare/v0.208.0...v0.209.0
 [0.208.0]: https://github.com/earthobservations/wetterdienst/compare/v0.207.0...v0.208.0
 [0.207.0]: https://github.com/earthobservations/wetterdienst/compare/v0.206.0...v0.207.0
 [0.206.0]: https://github.com/earthobservations/wetterdienst/compare/v0.205.0...v0.206.0

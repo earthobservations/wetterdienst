@@ -27,7 +27,7 @@ COPY uv.lock pyproject.toml ./
 # layer cache of the CI, the layer itself does.
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
     uv sync --frozen --active --no-install-project \
-    --extra bufr --extra cratedb --extra duckdb --extra export --extra influxdb --extra interpolation --extra plotting --extra postgresql --extra radar --extra radarplus --extra restapi --extra mcp
+    --extra bufr --extra cratedb --extra duckdb --extra export --extra influxdb --extra interpolation --extra plotting --extra postgresql --extra radar --extra radarplus --extra restapi --extra mcp --extra metrics
 
 # Copy source code
 COPY src ./src
@@ -36,7 +36,7 @@ COPY README.md LICENSE.md NOTICE.md ./
 # Install wetterdienst itself with all extras using uv
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
     uv sync --frozen --active \
-    --extra bufr --extra cratedb --extra duckdb --extra export --extra influxdb --extra interpolation --extra plotting --extra postgresql --extra radar --extra radarplus --extra restapi --extra mcp
+    --extra bufr --extra cratedb --extra duckdb --extra export --extra influxdb --extra interpolation --extra plotting --extra postgresql --extra radar --extra radarplus --extra restapi --extra mcp --extra metrics
 
 # Dev stage: editable install so uvicorn --reload picks up source changes.
 # Installs the same extras and OS packages as the final stage for feature parity.
@@ -66,14 +66,14 @@ COPY uv.lock pyproject.toml ./
 # Dependencies before the source, as in the build stage (GH-2952)
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
     uv sync --frozen --active --no-install-project \
-    --extra bufr --extra cratedb --extra duckdb --extra export --extra influxdb --extra interpolation --extra plotting --extra postgresql --extra radar --extra radarplus --extra restapi --extra mcp
+    --extra bufr --extra cratedb --extra duckdb --extra export --extra influxdb --extra interpolation --extra plotting --extra postgresql --extra radar --extra radarplus --extra restapi --extra mcp --extra metrics
 
 COPY src ./src
 COPY README.md LICENSE.md NOTICE.md ./
 
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
     uv sync --frozen --active \
-    --extra bufr --extra cratedb --extra duckdb --extra export --extra influxdb --extra interpolation --extra plotting --extra postgresql --extra radar --extra radarplus --extra restapi --extra mcp
+    --extra bufr --extra cratedb --extra duckdb --extra export --extra influxdb --extra interpolation --extra plotting --extra postgresql --extra radar --extra radarplus --extra restapi --extra mcp --extra metrics
 
 EXPOSE 7890
 CMD ["wetterdienst", "restapi", "--listen", "0.0.0.0:7890", "--reload"]
@@ -119,11 +119,11 @@ WORKDIR /home/wetterdienst
 EXPOSE 7890
 
 # `/health` answers as long as the server does and reads nothing else, from any Host (GH-3346). A platform
-# that defines a health check of its own replaces this one; where it defines none (Coolify's default), this
-# is what a proxy such as Traefik routes by: it sends traffic to containers that are healthy or have no
-# health state. The probe is `wetterdienst.ui.healthcheck` (GH-4602), Python of the standard library, so the
-# image has no curl, awk or shell for it. It asks the port the server listens on (Coolify starts it on 3000,
-# the image on 7890), for a server on all interfaces or on loopback: it reads the listening TCP sockets of the
+# that defines a health check of its own replaces this one; where it defines none (the default of some hosting
+# platforms), this is what a proxy such as Traefik routes by: it sends traffic to containers that are healthy or
+# have no health state. The probe is `wetterdienst.ui.healthcheck` (GH-4602), Python of the standard library, so the
+# image has no curl, awk or shell for it. It asks the port the server listens on (some hosting platforms start it
+# on 3000, the image on 7890), for a server on all interfaces or on loopback: it reads the listening TCP sockets of the
 # container (state 0A in /proc/net/tcp and tcp6, the port is hex), tries them from the lowest port up,
 # and is healthy when `/health` answers 2xx on any of them, so a socket of another process that
 # is no HTTP server is skipped. A server bound to one container address is not reached as `localhost`,

@@ -44,7 +44,7 @@ from wetterdienst.options import (
     Options,
     _decode_nested_as_json_would,
 )
-from wetterdienst.util.hosts import normalize_host
+from wetterdienst.util.hosts import normalize_host, split_listen_address
 from wetterdienst.util.limits import DEFAULT_MAX_DOWNLOAD_BYTES, parse_bytes, register
 
 log = logging.getLogger(__name__)
@@ -597,6 +597,9 @@ class Settings(BaseSettings):
     # a chart takes the server's time and memory: vl-convert draws one at a time (GH-3238). The library, the command
     # line and the app, which draws its own, are not affected, and the MCP tools offer no chart
     restapi_plotting: bool = Field(default=False)
+    # the address (`host:port`) the REST API serves the usage metrics for Prometheus at, on a port of their own
+    # (GH-5103). Unset: nothing is counted or served. Needs the `metrics` extra
+    restapi_metrics_listen: str | None = Field(default=None)
 
     # whether the settings were given a key of KNMI's Open Data API, which is dropped (`note_the_open_data_key`)
     _open_data_key_set: bool = PrivateAttr(default=False)
@@ -663,6 +666,7 @@ class Settings(BaseSettings):
             restapi_max_concurrent: int = ...,
             restapi_allowed_hosts: str | list[str] | tuple[str, ...] = ...,
             restapi_plotting: bool = ...,
+            restapi_metrics_listen: str | None = ...,
         ) -> None:
             """Build the settings from the fields, which the environment and `.env` fill where they are not given."""
 
@@ -776,6 +780,18 @@ class Settings(BaseSettings):
     def read_bytes(cls, value: object) -> object:
         """Read a size as it is written in an environment variable: `268435456`, `256MiB`, `10 GB` (GH-4903)."""
         return parse_bytes(value)
+
+    @field_validator("restapi_metrics_listen")
+    @classmethod
+    def check_metrics_listen(cls, value: str | None) -> str | None:
+        """Refuse what is no `host:port` with a port a server can be found at."""
+        if value is None:
+            return None
+        _, port = split_listen_address(value)
+        if not 0 < port < 65536:
+            msg = f"the port of {value!r} is not between 1 and 65535"
+            raise ValueError(msg)
+        return value
 
     @field_validator("restapi_allowed_hosts", mode="before")
     @classmethod

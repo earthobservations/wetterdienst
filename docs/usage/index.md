@@ -41,6 +41,7 @@ to do.
 | Page | What it is for |
 | --- | --- |
 | [Docker](docker.md) | the image, the REST API in a container, the cache volume |
+| [Usage metrics](metrics.md) | count the requests of your server, for Prometheus and Grafana |
 | [Scheduling](scheduling.md) | a recurring acquisition with systemd, launchd or cron |
 | [Troubleshooting](troubleshooting.md) | what a failure means and what to do |
 | [Known issues](../known_issues.md) | problems of one machine: a proxy, a certificate, ecCodes on Linux, a Raspberry Pi |

@@ -234,5 +234,5 @@
   "point_lookup_exports": {
     "dwd/kostra": "wetterdienst.provider.dwd.kostra.DwdKostraRequest"
   },
-  "x-release": "0.208.0"
+  "x-release": "0.209.0"
 }

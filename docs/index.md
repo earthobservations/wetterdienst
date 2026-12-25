@@ -246,6 +246,7 @@ usage/warnings.md
 :caption: Run and fix
 
 usage/docker.md
+usage/metrics.md
 usage/scheduling.md
 usage/troubleshooting.md
 known_issues.md

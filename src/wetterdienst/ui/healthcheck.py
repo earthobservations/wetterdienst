@@ -2,8 +2,8 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """The container's health probe, `python -P -m wetterdienst.ui.healthcheck [URL]` (GH-4602).
 
-The image's `HEALTHCHECK` runs it, and so can a platform's command check (Coolify's "Container command" allows only
-letters, digits, spaces and ``- _ . / : = @ , +``, so no `python -c` one-liner passes, but this passes):
+The image's `HEALTHCHECK` runs it, and so can a platform's command check (some hosting platforms allow only letters,
+digits, spaces and ``- _ . / : = @ , +`` in one, so no `python -c` one-liner passes, but this passes):
 
 - with no argument it reads the listening TCP sockets of the container (`/proc/net/tcp` and `/proc/net/tcp6`, state
   `0A`, the port is the hex after the last `:` of the local address), asks `http://localhost:<port>/health` of each,

@@ -375,6 +375,8 @@ def problem_response(
     from wetterdienst.ui.mcp import is_tool_request  # noqa: PLC0415
 
     request_id = (scope.get("state") or {}).get("request_id") or current_request_id() or new_request_id()
+    # for the metrics, which count a request by the kind of its problem (`ui.metrics`)
+    scope.setdefault("state", {})["problem"] = (kind or default_kind(status_code)).value
     given = problem_headers(status_code, request_id, headers)
     if status_code >= 500:
         # the id is what ties the log to the answer a caller reports

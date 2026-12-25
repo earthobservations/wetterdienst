@@ -137,8 +137,8 @@ EXPOSE 4000
 # reported unhealthy while the backend restarts or hangs: the page at `/` is drawn by the server since GH-4668 and waits for the backend's
 # catalogue for up to 8 s) and is outside the rate limit (`isLimited` counts only `/api` and `/mcp`), so a probe every 30 s never counts
 # against a client (GH-3346). The server starts in about a second. It asks the port the server listens on (`PORT`). A platform that
-# defines a health check of its own replaces this one; where it defines none (Coolify's default), a proxy such as Traefik routes by
-# this one, as it sends traffic to containers that are healthy or have no health state.
+# defines a health check of its own replaces this one; where it defines none (the default of some hosting platforms), a proxy such as
+# Traefik routes by this one, as it sends traffic to containers that are healthy or have no health state.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --start-interval=1s --retries=3 \
     CMD ["sh", "-c", "curl --fail --silent --output /dev/null http://127.0.0.1:$PORT/robots.txt"]
 

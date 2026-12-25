@@ -8,6 +8,7 @@ The wetterdienst Docker image comes with several extras installed so you can use
 - influxdb
 - interpolation
 - mcp
+- metrics
 - plotting
 - postgresql
 - radar
@@ -77,8 +78,8 @@ server's user can write to, off `sys.path`, so that a stray `json.py` there cann
 probe. With an `http` or `https` URL it asks that URL only, so it also
 serves where you want another path or a fixed port. The image has no curl: it was installed for the health
 check only, and the probe needs nothing but Python. A platform's command check that used to run curl in the
-container runs the probe instead. Coolify's "Container command" accepts only letters, digits, spaces and
-`- _ . / : = @ , +`, which this passes (a `python -c` one-liner does not):
+container runs the probe instead. Some hosting platforms accept only letters, digits, spaces and
+`- _ . / : = @ , +` in such a command, which this passes (a `python -c` one-liner does not):
 
 ```text
 python -P -m wetterdienst.ui.healthcheck http://localhost:3000/health
@@ -104,7 +105,7 @@ services:
 ```
 
 When a platform defines a health check of its own, it replaces the image's. Where it defines none
-(Coolify's default), the image's check is what a proxy such as Traefik routes by: it sends traffic only
+(the default of some hosting platforms), the image's check is what a proxy such as Traefik routes by: it sends traffic only
 to containers that are healthy or have no health state. `docker run --no-healthcheck` or, in a Compose
 file, `healthcheck: { disable: true }` switches the image's check off.
 

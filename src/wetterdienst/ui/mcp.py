@@ -1194,6 +1194,9 @@ _TOOL_NAMES = {
     "statistics_api_statistics_get": "statistics",
 }
 
+#: the names of the tools the server offers
+TOOL_NAMES = frozenset(_TOOL_NAMES.values())
+
 # The title of every tool, and whether it reaches a service outside wetterdienst (the ``openWorldHint``).
 # Every tool is a GET that only reads, so the other hints are the same for all. A tool without an entry here
 # is a tool the server must not ship: `_annotate_tool` raises for it, and FastMCP, which logs and swallows the
