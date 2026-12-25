@@ -1317,19 +1317,21 @@ defineExpose({
               {{ t('mapTool.noStationNear', { distance: reach }) }}
             </p>
             <!-- the layer's list of the warnings, and for a click that found no station the warnings of the place (GH-4295) -->
-            <WarningsBanner v-if="warningsOn && noStationNear && anchor" :point="anchor" :source="warnings" id-prefix="map-place-banner" />
-            <UButton
-              v-if="image"
-              type="button"
-              :label="t('share.copyImage')"
-              icon="i-ph-image"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              class="-ms-2 self-start"
-              data-testid="copy-image-address"
-              @click="copyImageAddress"
-            />
+            <template v-if="warningsOn && noStationNear && anchor">
+              <WarningsBanner :point="anchor" :source="warnings" id-prefix="map-place-banner" />
+              <UButton
+                v-if="image"
+                type="button"
+                :label="t('share.copyImage')"
+                icon="i-ph-image"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="-ms-2 self-start"
+                data-testid="copy-image-address"
+                @click="copyImageAddress"
+              />
+            </template>
             <WarningsPanel v-if="warningsOn" :source="warnings" :focused="focusedWarning" @focus="onWarningFocus" />
             <p v-if="listStatus === 'success'" class="text-sm text-muted sm:hidden" data-testid="map-count-panel">
               {{ countLabel }}

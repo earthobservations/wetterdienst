@@ -84,4 +84,4 @@ Each warning shows the time DWD issued it, and the page the time it last asked. 
 where DWD writes them (German, English, Spanish and French as products of their own, Polish from the multilingual one);
 in any other language DWD's German text is shown, with a note. The link carries the chip (`warnings=1`).
 
-The warnings for a place are also a badge, an image for a README or a status page: see [Weather warnings as a badge](embedding.md#weather-warnings-as-a-badge) (`/warnings.svg`). With a place picked on the map and the warnings on, **Copy image address** under the place's warnings copies its address.
+The warnings for a place are also a badge, an image for a README or a status page: see [Weather warnings as a badge](embedding.md#weather-warnings-as-a-badge) (`/warnings.svg`). With a place picked on the map (a click on a station's dot names none) and the warnings on, **Copy image address** under the place's warnings copies its address.

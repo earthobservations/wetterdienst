@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
-import { mockBackend } from './accessibility/mock-backend'
+import { ApiFailure, mockBackend } from './accessibility/mock-backend'
 import { copiedText, stubClipboard } from './clipboard'
 import { gotoWaitsForHydration } from './hydration'
 
@@ -138,6 +138,15 @@ test.describe('on a wide screen', () => {
     expect(await clipboard(page)).toMatch(new RegExp(`^${baseURL}/warnings\\.svg\\?lat=53\\.5500&lon=9\\.9900$`))
     await page.getByTestId('map-warnings-chip').click()
     await expect(copy).toHaveCount(0)
+  })
+
+  test('has no badge address on the Map while there are no warnings of the place to put it under: the station list failed', async ({ page, baseURL }) => {
+    await stubShare(page)
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
+    await mockBackend(page, baseURL!, { stations: () => new ApiFailure(503, 'busy') })
+    await page.goto('/map?warnings=1&lat=53.5500&lon=9.9900')
+    await expect(page.getByTestId('map-failure')).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByTestId('copy-image-address')).toHaveCount(0)
   })
 
   // outside DWD's area the panel shows no warnings for the place, and there is no badge of them to copy
