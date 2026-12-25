@@ -1353,7 +1353,7 @@ Compact text: tables of providers, licenses, networks and credentials.""",
     ),
     _ToolDescription(
         "glossary",
-        "c284a8e472c3",
+        "43600a5a1046",
         """\
 Look up what a parameter measures and which unit it is returned in.
 
@@ -1364,8 +1364,7 @@ entries.
 
 The quality marks of the sources (`quality`, `quality_wind`, ...) are not parameters: they come back in the \
 `quality_flags` column of the values. It knows nothing of providers (`coverage` says which parameters a network \
-offers); the unit is the one `values` returns by default (`unit_targets` override it); with `convert_units=false` \
-it returns the source's, `coverage`'s `unit_source`. `aggregation` \
+offers); `unit` is of converted values, unconverted: `coverage`'s `unit_source` or `unit`. `aggregation` \
 is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`, ...), `null` \
 for a plain name that states none: it is the canonical value, `coverage` has each provider's and the \
 `timestamp_position`.

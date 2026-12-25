@@ -3067,7 +3067,8 @@ def get_glossary(
     The unit reported is the one a values request returns with unit conversion on (the default), so the
     `unit_targets` option is honoured -- reporting the built-in default while `values` hands back Fahrenheit would
     make this worse than saying nothing. `convert_units` is not: with it off a values request answers in the unit of
-    its source, which differs between providers and which `coverage` gives as `unit_source`.
+    its source, which differs between providers and which `coverage` gives as `unit_source` (absent where it is its
+    `unit`).
     """
     from wetterdienst.metadata.parameter_table import PARAMETER_TABLE, PARAMETERS  # noqa: PLC0415
     from wetterdienst.model.unit import UnitConverter  # noqa: PLC0415
