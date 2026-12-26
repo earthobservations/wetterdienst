@@ -40,12 +40,12 @@ with `result.stations.to_csv()` or `.to_target(...)`.
   value at any timestamp.
 - **Stations of unknown height were left out for an elevation, and the rest cannot answer.** An `elevation-unknown`
   warning names the parameters. If nothing at all is answered and a parameter is left with no station, the request
-  fails with `NoStationsWithElevationError` instead. With fewer than four stations in reach, all of unknown height, an
-  interpolation is empty with no warning ([#5170](https://github.com/earthobservations/wetterdienst/issues/5170)).
-- **Gaps (an interpolation).** A timestamp at which no surrounding group of four has all its readings is null, and
-  that can be every timestamp. No warning is given.
-- **Gaps (a summary).** It stops reading stations once enough have values, so a timestamp can be null although a
-  station farther out has a reading ([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
+  fails with `NoStationsWithElevationError` instead. With fewer than four stations in reach, an interpolation can
+  answer empty or null with neither ([#5170](https://github.com/earthobservations/wetterdienst/issues/5170)).
+- **Gaps (an interpolation).** A timestamp at which no surrounding group of four of the stations read has all its
+  readings is null, and that can be every timestamp. No warning is given.
+- **The search stopped early.** Both estimates stop reading stations once enough have values, so a timestamp can be
+  null although stations farther out have readings ([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
 - **The stations in reach hold nothing for the window.** Neither of these warnings is given. A file or value that was
   let go is told as [left out](#what-the-source-left-out).
 

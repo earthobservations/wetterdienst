@@ -139,10 +139,12 @@ Every row names them, and the stations can differ from one timestamp to the next
   network. Raise the radius, or use `summarize`.
 - **Missing or null with an elevation, `elevation-unknown`:** stations of unknown height were left out, and the rest
   cannot answer. If none is left for any parameter asked for, the request fails with
-  `NoStationsWithElevationError`.
-- **Null at some or all timestamps, no warning:** no surrounding group of four stations has all its readings then.
-- **A summary is null at some timestamps:** it stops reading stations once enough have values, so one farther out may
-  still have a reading ([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
+  `NoStationsWithElevationError`. With fewer than four stations in reach, an interpolation can instead answer empty
+  or null with no warning ([#5170](https://github.com/earthobservations/wetterdienst/issues/5170)).
+- **Null at some or all timestamps, no warning:** no surrounding group of four among the stations read has all its
+  readings then.
+- **Null although a station farther out has a reading:** both estimates stop reading stations once enough have values
+  ([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
 - **Null values or no rows otherwise:** the stations hold nothing for the window.
 
 The [details](interpolation/answers.md#empty-or-null) say more.

@@ -8,8 +8,8 @@ the point and dry stations change.
 The stations are read nearest first, out to [the search radius](../interpolation.md#the-search-radius). A station
 needs a reading at a timestamp to count at it.
 
-**Interpolation** takes, at each timestamp, the first group of four stations, nearest first, that surrounds the point
-and in which all four have a value. That need not be the four closest, which may all lie on one side. The value is
+**Interpolation** takes, at each timestamp, the first group of four of the stations read, nearest first, that surrounds
+the point and in which all four have a value. That need not be the four closest, which may all lie on one side. The value is
 linear within a triangle (scipy's `LinearNDInterpolator`): the three corners of the triangle the point lies in are
 weighted, the nearer the more. The fourth station has the weight 0, though it is named and counts in `distance_mean`.
 
@@ -20,8 +20,8 @@ A station nearer than 1 km (`geo_use_nearby_station_distance`) that has a value 
 An illustration of a daily temperature at 50.0° N, 8.9° E, in kelvin.
 
 **Summary** takes, at each timestamp, the value of the nearest station read that has one. Reading stops as described
-below, so a timestamp can be null although a station farther out, within the radius, has a reading
-([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
+below (the condition of surrounding groups is the interpolation's alone), so in either estimate a timestamp can be null
+although stations farther out, within the radius, have readings ([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
 
 ![A summary takes the value of one station at each timestamp](../../assets/summary.png)
 
@@ -115,7 +115,8 @@ vapour pressure. The answer says what was done in `metadata.request.elevation` a
 A station of unknown height is left out for these quantities. So is a `noaa/ghcn` station listed at 0.0, which GHCN
 writes for an unknown height. If that leaves a parameter with no station, and nothing else in the request can be
 answered, the request fails with `NoStationsWithElevationError`. Otherwise the rest is answered and an
-`elevation-unknown` warning names what is missing. For pressure, a height outside -500 to 9000 m is refused.
+`elevation-unknown` warning names what is missing. With fewer than four stations in reach, an interpolation can
+instead answer empty or null without either ([#5170](https://github.com/earthobservations/wetterdienst/issues/5170)). For pressure, a height outside -500 to 9000 m is refused.
 
 A station named as the point (`*_by_station_id`) is answered at its own height unless you give another. For readings
 as they were taken, pass its coordinates to `interpolate` instead.
@@ -127,7 +128,7 @@ as they were taken, pass its coordinates to `interpolate` instead.
   of pressure at one time. Blending them uncorrected treats a difference in height as one in place.
 - The height is not taken from the stations: one interpolated from them would cancel out of the correction.
 - Some providers list no height at all (FMI, IPMA, the Environment Agency among them), so a corrected quantity with
-  an elevation is refused there.
+  an elevation is refused there, or for an interpolation with few stations answered empty (see above).
 - A `noaa/ghcn` station at 0.0 keeps its height if the list of another resolution of the request gives one. Named as
   the point, a station at 0.0 asks without an elevation. A 0.0 of any other provider is a height.
 - A station with a height outside -500 to 9000 m is left out for pressure; named as the point, it gives no elevation.
