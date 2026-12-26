@@ -4,6 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { getQuery, setHeader, setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MeteogramPage from '~/components/MeteogramTool.vue'
+import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 
 // The Forecast when what a link names, or what it shows, could not be read (GH-4964). The station of a link that no answer came to (a 503, a 504) is told as that,
 // "The station in the link could not be looked up just now.", with the address as it is, no other station in its place and a Retry that asks again and then loads
@@ -388,5 +389,64 @@ describe('the forecast page, a forecast whose values could not be read', () => {
     await vi.waitFor(() => expect(failed().exists()).toBe(true))
     expect(retry().exists()).toBe(true)
     expect(failed().text()).toContain('Backend error 504')
+  })
+})
+
+// Reads that neither answer nor fail are given up, and told as the ones that failed are (GH-5137)
+describe('the forecast page, a server that hangs', () => {
+  let wrapper: VueWrapper | undefined
+  let remove: (() => void) | undefined
+  beforeEach(() => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ values: [] }), { status: 200, headers: { 'content-type': 'application/json' } }))
+    remove = registerEndpoint('/api/stations', () => new Promise(() => {}))
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+  })
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = undefined
+    remove?.()
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+  })
+
+  const mount = async (route: string) => {
+    wrapper = await mountSuspended(MeteogramPage, { route, attachTo: document.body })
+    return wrapper.vm as any
+  }
+
+  it('gives up the lookup of the link\'s station, and says it could not be looked up, with a Retry', async () => {
+    const vm = await mount('/meteogram?station=M0818')
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(vm.stationOutage).toBe(true))
+    expect(wrapper!.find('[data-testid="forecast-station-retry"]').exists()).toBe(true)
+  })
+
+  it('gives up the stations near a place', async () => {
+    const vm = await mount(`/meteogram?${LINK}`)
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(vm.nearState).toBe('failed'))
+  })
+
+  it('changes nothing when the lookup of a place picked before is given up after another one', async () => {
+    const vm = await mount('/meteogram')
+    const place = { name: 'Bad Tölz', region: 'Bayern', latitude: 47.761, longitude: 11.5596 }
+    void vm.onPlace(place)
+    await vi.advanceTimersByTimeAsync(1000)
+    remove!()
+    remove = registerEndpoint('/api/stations', () => ({ stations: [STATIONS.M0814, STATIONS.M0818] }))
+    await vm.onPlace(place)
+    expect(vm.selectedStation?.station_id).toBe('M0814')
+    vm.onPickNear(STATIONS.M0818)
+
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    expect(vm.selectedStation?.station_id).toBe('M0818')
+  })
+
+  it('gives up the list of the stations', async () => {
+    const vm = await mount('/meteogram')
+    vm.onPickerWants(true)
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(vm.stationsFailed).toBe(true))
+    expect(vm.stationsLoading).toBe(false)
   })
 })

@@ -1879,6 +1879,19 @@ describe('stripes Page NOAA GHCN daily (GH-4078)', () => {
     expect(wrapper!.find('[data-testid="stripes-source"]').exists()).toBe(true)
   })
 
+  it('gives up the link\'s station that no answer comes to, says so without the browser\'s words and offers a Retry (GH-5137)', async () => {
+    stationDelay = 10 * CATALOGUE_TIMEOUT_MS
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    await open('/stripes?kind=temperature&provider=noaa&network=ghcn&station=AYM00089009')
+    await vi.waitFor(() => expect(stationQueries).toHaveLength(1))
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    const failure = () => wrapper!.find('[data-testid="stripes-linked-failure"]')
+    await vi.waitFor(() => expect(failure().exists()).toBe(true))
+    expect(failure().find('[role="alert"]').text()).toBe('The stations could not be loaded (AYM00089009)')
+    expect(wrapper!.find('[data-testid="stripes-linked-retry"]').exists()).toBe(true)
+  })
+
   it('takes the source from the link, and asks the app\'s own server for the stations and the years of the network', async () => {
     const vm = await show(LINK)
     expect(vm.source).toBe('ghcn')
@@ -2064,7 +2077,7 @@ describe('stripes Page NOAA GHCN daily (GH-4078)', () => {
     stationFailures = 1
     const vm = await open(`/stripes?kind=temperature&provider=noaa&network=ghcn&station=${stoppedStation.station_id}`)
     await vi.waitFor(() => expect(wrapper!.find('[data-testid="stripes-linked-failure"]').exists()).toBe(true))
-    expect(wrapper!.find('[data-testid="stripes-linked-failure"]').text()).toContain(`The stations could not be loaded (${stoppedStation.station_id})`)
+    expect(wrapper!.find('[data-testid="stripes-linked-failure"]').text()).toContain(`The stations could not be loaded (${stoppedStation.station_id}): `)
     expect(vm.selectedStation).toBeNull()
     await wrapper!.find('[data-testid="stripes-linked-retry"]').trigger('click')
     await vi.waitFor(() => expect(vm.selectedStation?.station_id).toBe(stoppedStation.station_id))
