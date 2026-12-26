@@ -18,5 +18,9 @@ repository:
 
   They were changed: matched to DWD's forecast stations, and their letters put into DWD's names.
   `scripts/build_station_names.py` says how.
+- The OPERA radar sites that the library ships (`src/wetterdienst/provider/eumetnet/opera/sites.json.gz`) are from
+  EUMETNET OPERA's database. EUMETNET OPERA gave permission in November 2026 to use the list and pass it on, credit
+  "EUMETNET OPERA"; the source page states no licence and OPERA has not decided one. The numbers were converted from
+  text; `docs/data/provider/data-use.md` says more.
 - The data of the providers, in the test fixtures and in the documentation, keeps its own terms; see
   `docs/data/provider/data-use.md`.

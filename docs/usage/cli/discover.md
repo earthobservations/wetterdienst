@@ -1,7 +1,7 @@
 # Explore the data on the command line
 
 Find out what there is before you read values. These commands write JSON by default, and all but `fields` can
-write [compact text](output.md#formats). `fields` prints plain text.
+write [compact text](output.md#formats) instead.
 
 ## providers
 
@@ -93,7 +93,9 @@ wetterdienst fields --provider=dwd --network=observation \
 
 ## glossary
 
-What a parameter measures and which unit `values` returns it in, including a `WD_TS_UNIT_TARGETS` of yours.
+What a parameter measures and which unit `values` returns it in, including a `WD_TS_UNIT_TARGETS` of yours. With unit
+conversion off, values keep the source's unit, which [`coverage`](#coverage) names as `unit_source`, or as `unit` where
+it has no `unit_source`.
 
 ```bash
 wetterdienst glossary --parameter=radiation --limit=3 --format=compact

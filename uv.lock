@@ -305,20 +305,6 @@ wheels = [
 ]
 
 [[package]]
-name = "authlib"
-version = "1.10.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "cryptography" },
-    { name = "joserfc" },
-    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/98/bd/b9a04743846979e3c35dfe06cabebc9ad5ab918d2bc1d97dd850467b0ba6/authlib-1.10.0.tar.gz", hash = "sha256:8c233b38d02c2fbae1da0c88b57f7b2333b433e25f930e06468d96f9c6570db7", size = 285775, upload-time = "2026-12-21T21:01:44.396Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/9c/a2/eac4b72d1519d48490ad74bf1132321301331d861677efbb8153f29e65f2/authlib-1.10.0-py3-none-any.whl", hash = "sha256:6bd720624b7c8ff9ac2bf31ef88d7e957be6f2f0feccea5062a0aae713abe701", size = 395457, upload-time = "2026-12-21T21:01:42.621Z" },
-]
-
-[[package]]
 name = "beartype"
 version = "0.23.1"
 source = { registry = "https://pypi.org/simple" }
@@ -5997,7 +5983,6 @@ interpolation = [
     { name = "utm" },
 ]
 mcp = [
-    { name = "authlib" },
     { name = "fastapi" },
     { name = "fastmcp" },
     { name = "httpx2" },
@@ -6073,7 +6058,6 @@ eccodes-library = [
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.14.4,<4" },
     { name = "altair", marker = "extra == 'plotting'", specifier = ">=6.3,<7" },
-    { name = "authlib", marker = "extra == 'mcp'", specifier = ">=1.10.0,<2" },
     { name = "certifi", specifier = ">=2026.10.19" },
     { name = "click", specifier = ">=8.3.2,<9" },
     { name = "crate", marker = "extra == 'cratedb'", specifier = ">=2.5.0,<3" },
