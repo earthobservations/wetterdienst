@@ -23,7 +23,7 @@ import { dwdStripesQuery, fetchStripes, fetchStripesStations, stripesFetch } fro
 import { stripesCsv, stripesTableColumns, stripesTableYears } from '~/utils/stripes-table'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { stripesUnitTargets, unitSymbol } from '~/utils/unit-targets'
-import { GHCN_STRIPES_LIST_TIMEOUT_MS, withinDeadline } from '~/utils/within-deadline'
+import { GHCN_LIST_TIMEOUT_MS, withinDeadline } from '~/utils/within-deadline'
 
 // The tour's own copy of the tool (GH-5035): it starts from the example in place of the address, writes no address, and asks for its list under a key of its
 // own, so that the reader's tool beside it keeps what it holds
@@ -90,7 +90,7 @@ const showSource = ref(settings.value.stripes.showSource)
 const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData(
   computed(() => `stripes-stations-${source.value}-${kind.value}-${props.fetchScope ?? ''}`),
   // a list that no answer comes to is given up, and is a failure like any other (GH-5094)
-  () => withinDeadline(signal => fetchStripesStations((url, options) => stripesFetch(url, { ...options, signal }), source.value, kind.value), source.value === 'ghcn' ? GHCN_STRIPES_LIST_TIMEOUT_MS : undefined),
+  () => withinDeadline(signal => fetchStripesStations((url, options) => stripesFetch(url, { ...options, signal }), source.value, kind.value), source.value === 'ghcn' ? GHCN_LIST_TIMEOUT_MS : undefined),
 )
 // what failed for want of an answer is offered again by the picker's Retry, as the explorer's list is
 const stationsOutage = computed(() => !!stationsError.value && isOutage(stationsError.value))

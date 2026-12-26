@@ -15,7 +15,7 @@ import StripesPage from '~/components/StripesTool.vue'
 import { SERIES_LABEL } from '~/utils/chart-theme'
 import { stripeBand } from '~/utils/stripes'
 import { stripeColour } from '~/utils/stripes-look'
-import { CATALOGUE_TIMEOUT_MS, GHCN_STRIPES_LIST_TIMEOUT_MS } from '~/utils/within-deadline'
+import { CATALOGUE_TIMEOUT_MS, GHCN_LIST_TIMEOUT_MS } from '~/utils/within-deadline'
 import { stripesAnswer } from '../../helpers/stripes-answer'
 import { asGhcnAnnual, asValues } from '../../helpers/stripes-backend'
 
@@ -926,7 +926,7 @@ describe('stripes Page list of GHCN daily that is slow to be made (GH-5094)', ()
     await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS * 2)
     expect(hung).toBe(1)
     expect(wrapper.find('[data-testid="station-list-retry"]').exists()).toBe(false)
-    await vi.advanceTimersByTimeAsync(GHCN_STRIPES_LIST_TIMEOUT_MS)
+    await vi.advanceTimersByTimeAsync(GHCN_LIST_TIMEOUT_MS)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="station-list-retry"]').exists()).toBe(true))
   })
 })

@@ -57,5 +57,21 @@ export function useStationList(key: () => string, load: (signal: AbortSignal) =>
     }
   }
 
-  return { stations, status, error, ensure }
+  /**
+   * The list reads as on its way while the caller waits for something before it asks for it again, so that a Retry pressed
+   * is seen and not pressed again. What it returns gives that up where the list is then not asked for: it reads as not asked.
+   */
+  function hold() {
+    const mine = ++generation
+    listKey.value = key()
+    state.value = 'pending'
+    error.value = null
+    items.value = []
+    return () => {
+      if (mine === generation)
+        listKey.value = null
+    }
+  }
+
+  return { stations, status, error, ensure, hold }
 }

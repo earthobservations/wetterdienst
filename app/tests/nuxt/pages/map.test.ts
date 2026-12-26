@@ -376,6 +376,35 @@ describe('the map tool', () => {
     await vi.waitFor(() => expect(stage.props.stations).toHaveLength(5))
   })
 
+  it('is loading again from the press of Retry, while the coverage that never comes is waited for first, and asks for the list once (GH-5094)', async () => {
+    let listAsks = 0
+    registerEndpoint('/api/stations', (event) => {
+      if (getQuery(event).network !== 'observation')
+        return stationsOf(event)
+      listAsks++
+      return new Promise(() => {})
+    })
+    coverageHangs = true
+    onTestFinished(() => {
+      coverageHangs = false
+      registerEndpoint('/api/stations', stationsOf)
+    })
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    await chooseLayer(wrapper, 'measured')
+    await vi.advanceTimersByTimeAsync(2 * CATALOGUE_TIMEOUT_MS + 2000)
+    const failure = () => wrapper.find('[data-testid="map-failure"]')
+    await vi.waitFor(() => expect(failure().exists()).toBe(true))
+    await failure().findAll('button').find(button => button.text() === 'Retry')!.trigger('click')
+    // no card to press again while the coverage is waited for
+    expect(failure().exists()).toBe(false)
+    expect(listAsks).toBe(1)
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(listAsks).toBe(2))
+  })
+
   it('draws the stations that have a position, the forecast points only, and not the one that has none', async () => {
     const wrapper = await mountMap()
     await vi.waitFor(() => expect(stage.props.stations).toHaveLength(4))
