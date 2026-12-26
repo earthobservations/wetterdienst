@@ -112,7 +112,10 @@ function valuesAnswer(query: Record<string, string>) {
   return {
     metadata: {
       provider: { name_local: 'Deutscher Wetterdienst', license: { spdx_id: 'CC-BY-4.0', name: 'Creative Commons Attribution 4.0 International', url: 'https://creativecommons.org/licenses/by/4.0/' }, attribution: 'Source: Deutscher Wetterdienst' },
-      warnings: [{ code: 'x', message: 'one station has a gap' }],
+      warnings: [
+        { code: 'x', message: 'one `station` has a gap' },
+        { code: 'station-without-rows', message: 'No rows of `stations`', stations: ['01975'] },
+      ],
     },
     values,
   }
@@ -286,7 +289,13 @@ describe('the query page', () => {
     expect(rows).toEqual([['Hamburg-Fuhlsbüttel', '12'], ['Potsdam', '22']])
     expect(byId(wrapper, 'query-credit').text()).toContain('Source: Deutscher Wetterdienst')
     expect(byId(wrapper, 'query-credit').text()).toContain('Creative Commons Attribution 4.0 International')
-    expect(byId(wrapper, 'query-answer-warnings').text()).toContain('one station has a gap')
+    const warnings = byId(wrapper, 'query-answer-warnings')
+    expect(warnings.text()).toContain('The server said: one station has a gap')
+    expect(warnings.find('span[lang="en"]').text()).toBe('one station has a gap')
+    // a code the app knows is worded, with the station's name from the list, and no control of the Explorer
+    expect(warnings.text()).toContain('Some chosen stations have no data in this result')
+    expect(warnings.text()).toContain('Hamburg-Fuhlsbüttel (01975)')
+    expect(warnings.text()).not.toContain('Date Range')
   })
 
   it('reads the stations list once for the visit, and the coverage of a network once', async () => {

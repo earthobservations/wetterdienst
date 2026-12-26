@@ -1643,6 +1643,108 @@
       "years": "{count} rok | {count} lata | {count} lat"
     }
   },
+  "serverWarnings": {
+    "stations": "Dotyczy to między innymi tych stacji: {stations}.",
+    "stationsNotRead": "Nie odczytano między innymi tych stacji: {stations}.",
+    "unknown-station": {
+      "text": "Jedna z wybranych stacji nie udostępnia tych danych i została pominięta. Wybierz inną stację."
+    },
+    "station-without-rows": {
+      "text": "Niektóre wybrane stacje nie mają danych w tym wyniku. Spróbuj innego lub dłuższego okresu.",
+      "explorer": "Okres ustawisz w polu „{dateRange}”.",
+      "unwindowed": "Niektóre wybrane stacje nie mają danych w tym wyniku. Spróbuj innych stacji."
+    },
+    "no-station-read": {
+      "text": "Nie udało się odczytać żadnej stacji, więc wynik jest pusty. Być może wybrane stacje zaczęły mierzyć dopiero po twoim okresie albo żadna stacja nie pasuje do wyboru. Wybierz inny okres lub inne stacje.",
+      "unwindowed": "Nie udało się odczytać żadnej stacji, więc wynik jest pusty. Wybierz inne stacje."
+    },
+    "station-skipped": {
+      "text": "Co najmniej jedna stacja została pominięta, ponieważ ma wypełnionych zbyt mało wartości.",
+      "explorer": "Jeśli ma jakieś wartości, wyłącz „{skipEmpty}” lub obniż „{threshold}” w sekcji „{valuesOptions}”, aby ją zobaczyć."
+    },
+    "positions-unavailable": {
+      "text": "Źródło nie podaje, gdzie leżą stacje z tymi danymi, więc nie da się znaleźć żadnej w pobliżu miejsca.",
+      "explorer": "Ustaw „{mode}” na „{modeStation}” i samodzielnie wybierz stacje."
+    },
+    "position-unplaced": {
+      "text": "Źródło podaje błędne położenie jednej ze stacji, więc wyszukiwanie w pobliżu miejsca jej nie znajdzie. Po wybraniu jej po nazwie dane są nadal dostępne."
+    },
+    "step-without-resolution": {
+      "text": "Niektórych stacji nie ma na liście, ponieważ odstęp, w jakim raportują, nie odpowiada żadnej z oferowanych tu rozdzielczości."
+    },
+    "parameter-without-rows": {
+      "text": "Dla tego okresu nie znaleziono wartości na odczytanych stacjach. Spróbuj dłuższego lub innego okresu. W przypadku wartości miesięcznych i rocznych okres musi obejmować pierwszy dzień miesiąca lub roku.",
+      "unwindowed": "Na odczytanych stacjach nie znaleziono wartości. Spróbuj innej stacji lub innego parametru."
+    },
+    "parameter-ended": {
+      "text": "Źródło przestało publikować te wartości, więc brakuje późniejszych lat z twojego okresu. Wybierz okres, który kończy się wcześniej."
+    },
+    "deprecated-parameter": {
+      "text": "Jeden z wybranych parametrów ma nową nazwę. Stara nazwa na razie nadal działa.",
+      "explorer": "Wybierz parametr ponownie w polu „{parametersLabel}”."
+    },
+    "file-skipped": {
+      "text": "Nie udało się odczytać niektórych plików źródła, więc może brakować wartości. Spróbuj później. Jeśli to się utrzyma, problem leży zapewne po stronie źródła."
+    },
+    "source-fallback": {
+      "text": "Nie udało się odczytać głównego źródła niektórych stacji, więc ich dane pochodzą z kopii, która może być starsza. Może brakować najnowszych dni. Spróbuj później."
+    },
+    "unreadable-timestamp": {
+      "text": "Kilka wpisów źródła ma niemożliwą datę i zostało pominiętych. Sąsiednich wartości to nie dotyczy."
+    },
+    "other-window-left-out": {
+      "text": "Brakuje niektórych terminów, ponieważ źródło nie ma dla nich wartości obejmującej właściwy przedział czasu."
+    },
+    "window-not-closed": {
+      "text": "Niektóre wartości należą do dnia, miesiąca lub roku, którego źródło nie ma jeszcze w całości. Zostały pominięte lub oznaczone jako niepełne. Zapytaj ponownie później."
+    },
+    "missing-value-marker": {
+      "text": "Źródło oznaczyło niektóre wartości jako brakujące, więc są puste lub pominięte.",
+      "explorer": "O tym, czy są pomijane, czy pokazywane jako puste, decyduje „{dropNulls}” w sekcji „{valuesOptions}”."
+    },
+    "calm-wind-direction": {
+      "text": "W niektórych momentach panowała cisza, więc nie ma kierunku wiatru: te wartości są puste lub pominięte. Niczego nie brakuje.",
+      "explorer": "O tym, czy są pomijane, czy pokazywane jako puste, decyduje „{dropNulls}” w sekcji „{valuesOptions}”."
+    },
+    "rejected-by-plausibility": {
+      "text": "Niektóre wartości są fizycznie niewiarygodne i zostały odrzucone, więc są puste lub pominięte.",
+      "explorer": "O tym, czy są pomijane, czy pokazywane jako puste, decyduje „{dropNulls}” w sekcji „{valuesOptions}”."
+    },
+    "timeout-partial": {
+      "text": "Serwerowi zabrakło czasu i zwrócił tylko część stacji. Wybierz mniej stacji lub krótszy okres."
+    },
+    "source-data-left-out": {
+      "text": "Oszacowanie opiera się na mniejszej ilości danych, niż ma źródło: niektórych plików lub wartości pobliskich stacji nie dało się użyć. Może być mniej dokładne. Jeśli nie udało się odczytać pliku, ponowna próba później może pomóc."
+    },
+    "no-station-within-distance": {
+      "text": "Żadna stacja z danymi dla tego okresu nie leży dość blisko miejsca, więc nie ma wartości.",
+      "explorer": "Zwiększ odległość stacji w sekcji „{interpolationOptions}”, „{advancedSettings}”, lub wybierz inny okres.",
+      "dataset": "Niektóre parametry tego zbioru danych nie mają wartości, ponieważ żadna stacja z danymi dla tego okresu nie leży dość blisko miejsca."
+    },
+    "point-not-surrounded": {
+      "text": "Interpolacja wymaga stacji z kilku stron miejsca, a te w zasięgu go nie otaczają, więc wartości są puste.",
+      "explorer": "Zwiększ odległość stacji w sekcji „{interpolationOptions}”, „{advancedSettings}”, lub ustaw „{mode}” na „{modeSummary}”, które bierze najbliższą stację.",
+      "dataset": "Niektóre parametry tego zbioru danych są puste, ponieważ interpolacja wymaga stacji z kilku stron miejsca, a te w zasięgu go nie otaczają."
+    },
+    "parameter-not-estimated": {
+      "text": "W tym trybie nie da się tego oszacować dla miejsca, więc nie ma wartości.",
+      "general": "Niektórych wybranych parametrów nie da się w tym trybie oszacować dla miejsca i zostały pominięte.",
+      "explorer": "Aby uzyskać wartości zmierzone, ustaw „{mode}” na „{modeStation}”."
+    },
+    "elevation-unknown": {
+      "text": "Trzeba było pominąć stacje o nieznanej wysokości, a bez nich niektórych parametrów nie da się oszacować na tej wysokości.",
+      "explorer": "Wyczyść pole „{elevation}”, aby je uwzględnić."
+    },
+    "wmo-ids-unavailable": {
+      "text": "Nie udało się dodać numerów WMO do stacji. Nie ma to wpływu na wartości."
+    },
+    "wigos-ids-unavailable": {
+      "text": "Nie udało się dodać identyfikatorów WIGOS do stacji. Nie ma to wpływu na wartości."
+    },
+    "station-codes-unavailable": {
+      "text": "Nie udało się dodać krótkich kodów stacji. Nie ma to wpływu na wartości."
+    }
+  },
   "query": {
     "enable": "Przekształć zapytaniem SQL",
     "title": "Przekształcenie zapytaniem SQL",

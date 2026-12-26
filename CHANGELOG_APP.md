@@ -30,6 +30,8 @@ Types of changes:
   is gone. The picture's address is now copied beside the picture: by the icon next to the widget's
   on the Forecast, in the Download image menu of the Climate stripes, and under the warnings of a
   place on the Map (GH-5128)
+- `[Explorer]` `[Query]` the server's warnings about an answer are written for readers of the page,
+  in its language, instead of the server's English text with option names (GH-5066)
 
 ### Fixed
 

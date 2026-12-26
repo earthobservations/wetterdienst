@@ -1643,6 +1643,108 @@
       "years": "{count} Jahr | {count} Jahre"
     }
   },
+  "serverWarnings": {
+    "stations": "Betroffen sind unter anderem diese Stationen: {stations}.",
+    "stationsNotRead": "Nicht gelesen wurden unter anderem diese Stationen: {stations}.",
+    "unknown-station": {
+      "text": "Eine gewählte Station bietet diese Daten nicht an und fehlt. Wähle eine andere Station."
+    },
+    "station-without-rows": {
+      "text": "Einige gewählte Stationen haben in diesem Ergebnis keine Daten. Versuch einen anderen oder längeren Zeitraum.",
+      "explorer": "Den Zeitraum stellst du unter „{dateRange}“ ein.",
+      "unwindowed": "Einige gewählte Stationen haben in diesem Ergebnis keine Daten. Versuch andere Stationen."
+    },
+    "no-station-read": {
+      "text": "Es konnte keine Station gelesen werden, deshalb ist das Ergebnis leer. Vielleicht messen die gewählten Stationen erst nach deinem Zeitraum, oder keine Station passt zu deiner Auswahl. Wähle einen anderen Zeitraum oder andere Stationen.",
+      "unwindowed": "Es konnte keine Station gelesen werden, deshalb ist das Ergebnis leer. Wähle andere Stationen."
+    },
+    "station-skipped": {
+      "text": "Mindestens eine Station fehlt, weil zu wenige ihrer Werte belegt sind.",
+      "explorer": "Hat sie überhaupt Werte, schalte unter „{valuesOptions}“ die Option „{skipEmpty}“ aus oder senke den Wert „{threshold}“, um sie zu sehen."
+    },
+    "positions-unavailable": {
+      "text": "Die Quelle gibt nicht an, wo die Stationen dieser Daten liegen. Deshalb lässt sich keine in der Nähe eines Ortes finden.",
+      "explorer": "Stelle „{mode}“ auf „{modeStation}“ und wähle die Stationen selbst aus."
+    },
+    "position-unplaced": {
+      "text": "Die Quelle gibt für eine Station eine falsche Position an, deshalb findet eine Suche in der Nähe eines Ortes sie nicht. Über ihren Namen bekommst du ihre Daten trotzdem."
+    },
+    "step-without-resolution": {
+      "text": "Einige Stationen stehen nicht in der Liste, weil ihr Meldeintervall zu keiner der hier angebotenen Auflösungen passt."
+    },
+    "parameter-without-rows": {
+      "text": "Für diesen Zeitraum wurden bei den gelesenen Stationen keine Werte gefunden. Versuch einen längeren oder anderen Zeitraum. Bei Monats- und Jahreswerten muss der Zeitraum den ersten Tag des Monats oder Jahres enthalten.",
+      "unwindowed": "Bei den gelesenen Stationen wurden keine Werte gefunden. Versuch eine andere Station oder einen anderen Parameter."
+    },
+    "parameter-ended": {
+      "text": "Die Quelle veröffentlicht diese Werte nicht mehr, deshalb fehlen die späteren Jahre deines Zeitraums. Wähle einen Zeitraum, der früher endet."
+    },
+    "deprecated-parameter": {
+      "text": "Ein gewählter Parameter hat einen neuen Namen. Der alte Name funktioniert vorerst weiter.",
+      "explorer": "Wähle den Parameter unter „{parametersLabel}“ neu aus."
+    },
+    "file-skipped": {
+      "text": "Einige Dateien der Quelle konnten nicht gelesen werden, deshalb fehlen möglicherweise Werte. Versuch es später noch einmal. Bleibt es so, liegt das Problem wahrscheinlich bei der Quelle."
+    },
+    "source-fallback": {
+      "text": "Die Hauptquelle einiger Stationen konnte nicht gelesen werden. Die Daten dieser Stationen stammen aus einer Kopie, die älter sein kann, sodass die neuesten Tage fehlen können. Versuch es später noch einmal."
+    },
+    "unreadable-timestamp": {
+      "text": "Einige Einträge der Quelle haben ein unmögliches Datum und wurden weggelassen. Die Werte davor und danach sind nicht betroffen."
+    },
+    "other-window-left-out": {
+      "text": "Einige Tage oder Zeitpunkte fehlen, weil die Quelle dort keinen Wert für die passende Zeitspanne hat."
+    },
+    "window-not-closed": {
+      "text": "Einige Werte gehören zu einem Tag, Monat oder Jahr, das die Quelle noch nicht vollständig hat. Solche Werte fehlen oder sind als unvollständig markiert. Frag später noch einmal."
+    },
+    "missing-value-marker": {
+      "text": "Die Quelle hat einige Werte als fehlend gekennzeichnet; sie sind leer oder weggelassen.",
+      "explorer": "Ob sie weggelassen oder leer angezeigt werden, legt „{dropNulls}“ unter „{valuesOptions}“ fest."
+    },
+    "calm-wind-direction": {
+      "text": "Zu manchen Zeiten herrschte Windstille, deshalb gibt es keine Windrichtung: Diese Werte sind leer oder weggelassen. Es fehlt nichts.",
+      "explorer": "Ob sie weggelassen oder leer angezeigt werden, legt „{dropNulls}“ unter „{valuesOptions}“ fest."
+    },
+    "rejected-by-plausibility": {
+      "text": "Einige Werte sind physikalisch unplausibel und wurden verworfen; sie sind leer oder weggelassen.",
+      "explorer": "Ob sie weggelassen oder leer angezeigt werden, legt „{dropNulls}“ unter „{valuesOptions}“ fest."
+    },
+    "timeout-partial": {
+      "text": "Dem Server ging die Zeit aus, er hat nur einen Teil der Stationen geliefert. Wähle weniger Stationen oder einen kürzeren Zeitraum."
+    },
+    "source-data-left-out": {
+      "text": "Die Schätzung beruht auf weniger Daten, als die Quelle hat: Einige Dateien oder Werte umliegender Stationen konnten nicht verwendet werden. Die Schätzung kann ungenauer sein. Konnte eine Datei nicht gelesen werden, hilft vielleicht ein späterer Versuch."
+    },
+    "no-station-within-distance": {
+      "text": "Keine Station mit Daten für diesen Zeitraum liegt nah genug am Ort, deshalb gibt es keine Werte.",
+      "explorer": "Erhöhe die Stationsentfernung unter „{interpolationOptions}“, „{advancedSettings}“, oder wähle einen anderen Zeitraum.",
+      "dataset": "Einige Parameter dieses Datensatzes haben keine Werte, weil keine Station mit Daten für diesen Zeitraum nah genug am Ort liegt."
+    },
+    "point-not-surrounded": {
+      "text": "Für die Interpolation braucht es Stationen auf mehreren Seiten des Ortes. Die erreichbaren umschließen ihn nicht, deshalb sind die Werte leer.",
+      "explorer": "Erhöhe die Stationsentfernung unter „{interpolationOptions}“, „{advancedSettings}“, oder stelle „{mode}“ auf „{modeSummary}“; dann wird die nächstgelegene Station genommen.",
+      "dataset": "Einige Parameter dieses Datensatzes sind leer, weil die Interpolation Stationen auf mehreren Seiten des Ortes braucht und die erreichbaren ihn nicht umschließen."
+    },
+    "parameter-not-estimated": {
+      "text": "Das lässt sich in diesem Modus für einen Ort nicht schätzen, deshalb gibt es keine Werte.",
+      "general": "Einige gewählte Parameter lassen sich in diesem Modus für einen Ort nicht schätzen und fehlen.",
+      "explorer": "Für Messwerte stelle „{mode}“ auf „{modeStation}“."
+    },
+    "elevation-unknown": {
+      "text": "Stationen ohne bekannte Höhe mussten weggelassen werden, und ohne sie lassen sich einige Parameter für diese Höhe nicht schätzen.",
+      "explorer": "Leere das Feld „{elevation}“, um sie einzubeziehen."
+    },
+    "wmo-ids-unavailable": {
+      "text": "Die WMO-Stationsnummern konnten den Stationen nicht zugeordnet werden. Die Werte sind nicht betroffen."
+    },
+    "wigos-ids-unavailable": {
+      "text": "Die WIGOS-Stationsnummern konnten den Stationen nicht zugeordnet werden. Die Werte sind nicht betroffen."
+    },
+    "station-codes-unavailable": {
+      "text": "Die Kurzkennungen der Stationen konnten nicht ergänzt werden. Die Werte sind nicht betroffen."
+    }
+  },
   "query": {
     "enable": "Mit SQL-Abfrage transformieren",
     "title": "SQL-Abfrage-Transformation",
