@@ -85,8 +85,10 @@ DwdObservationRequest(parameters=["daily/kl"], periods="recent")
 DwdObservationRequest(parameters=["daily/kl"], periods=[Period.HISTORICAL, Period.RECENT])
 ```
 
-You rarely need it. Left out, DWD observation, DWD phenology and HungaroMet take the periods that hold your window,
-and other providers take every period the datasets publish. With a window too, `periods` limits what is read.
+You rarely need it. Only DWD observation, DWD derived, DWD phenology and HungaroMet read just the periods asked
+for, also inside a window. Other networks with several periods read them all and warn `period-not-narrowing`. Left
+out, DWD observation, DWD phenology and HungaroMet take the periods that hold your window, and other providers take
+every period the datasets publish.
 
 A value that is no period is an `InvalidEnumerationError` (`foo could not be parsed from Period. Valid values:
 historical, recent, now, future`). Periods that none of the requested datasets publishes are a `NoPeriodsFoundError`

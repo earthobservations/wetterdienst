@@ -19,7 +19,7 @@ request = DwdObservationRequest(
 stations = request.filter_by_station_id(["01048", "01975"])
 
 df = stations.values().all().df
-df
+df.select("station_id", "parameter", "value")
 ```
 
 For a long record or many stations, `query()` gives one result per station and holds one at a time:
@@ -45,7 +45,8 @@ One row per reading, the same columns for every provider:
 Rows whose value is null are left out. `Options(drop_nulls=False)` keeps them, and so does the wide shape.
 
 An empty result has the same columns, so results concatenate and join with `stations.df` on `station_id`. With
-`Options(shape="wide")` each parameter is a column, with its flags in `<parameter>_quality_flags`. The schemas are objects to assert against:
+`Options(shape="wide")` each parameter is a column, with its flags in `<parameter>_quality_flags`; where you ask for
+several datasets the dataset leads the name (`solar_radiation_global`). The schemas are objects to assert against:
 
 | Schema in `wetterdienst.model.schema` | Frame |
 | --- | --- |
@@ -133,7 +134,7 @@ record = DwdObservationRequest(
 )
 reader = record.filter_by_station_id("03987").values()
 
-reader.all(sort="value", first=1).df  # the lowest value of the window
+reader.all(sort="value", first=1).df.select("timestamp", "value")  # the lowest value of the window
 ```
 
 ```python
@@ -175,7 +176,7 @@ without keeping the rows:
 
 ```{code-cell}
 frost = reader.statistics("count", by="year", filter="value<0")  # frost days of each year
-frost.df.head()
+frost.df.select("year", "count", "complete").head()
 ```
 
 ```python

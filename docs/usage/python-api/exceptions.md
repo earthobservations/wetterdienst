@@ -64,9 +64,9 @@ Catching `RequestError` covers both.
 
 ## Warnings
 
-Something that did not stop the request, such as an unknown station id or stations outside the window, is a log
-line at level `WARNING` and a `warnings` entry on the result. The codes and what to do about each are on
-[Warning codes](../warnings.md).
+Something that did not stop the request, such as an unknown station id or stations outside the window, is mostly a
+log line at level `WARNING` and an entry in the `warnings` of the result. Not every code is in both:
+[Warning codes](../warnings.md) says where each is, and what to do about it.
 
 ## Offline
 

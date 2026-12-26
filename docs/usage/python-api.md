@@ -29,7 +29,7 @@ request = DwdObservationRequest(
 )
 stations = request.filter_by_station_id("01048")
 values = stations.values().all()
-values.df
+values.df.select("timestamp", "value", "quality_flags")
 ```
 
 Every request has the same three steps:

@@ -38,9 +38,9 @@ print(values.to_csv())
 | `to_ogc_feature_collection()` | a GeoJSON `FeatureCollection` as a `dict` |
 | `to_csv()` | a CSV string (`**kwargs` of polars' `write_csv`) |
 | `to_compact()` | the [compact text](../compact.md) |
-| `to_format("json")` | any of these by name |
+| `to_format("json")` | by name: `json`, `geojson`, `csv`, `ndjson`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` |
 
-```{code-cell}
+```python
 print(values.to_geojson())
 ```
 
@@ -107,8 +107,7 @@ include axes and legend; `scale` multiplies them.
 - A series of many thousand rows is drawn; no pandas and no file are needed.
 - A `pdf` page is that many points at 96 pixels to the inch. A picture too small for its legend grows to hold it.
 - Text is set in Liberation Sans, which vl-convert carries.
-- A theme, locale or font set through `vl_convert.configure()` applies to these images too. A chart of your own
-  with data from a URL is refused (`ValueError`).
+- A theme, locale or font set through `vl_convert.configure()` applies to these images too.
 
 </details>
 
@@ -124,7 +123,7 @@ station. Targets and `if_exists` modes are on [Export](../export.md).
 extra (DuckDB 1.5.3 or newer):
 
 ```{code-cell}
-values.filtered_by_sql("value < 3").df
+values.filtered_by_sql("value < 3").df.select("timestamp", "value")
 ```
 
 A second statement, `ORDER BY` and `LIMIT` are refused: sort or slice the returned frame. The condition cannot read

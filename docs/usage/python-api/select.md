@@ -117,7 +117,8 @@ A region is compared whole, ignoring case, accents and whether words are joined 
 (`baden wuerttemberg` finds `Baden-Württemberg`). It is not translated: `Hesse` is not `Hessen`. Several regions are
 a list: `["Hamburg", "Bremen"]`. The whole station list is searched, whatever the window.
 
-A region that is not there raises `UnknownRegionError`, which names the closest ones and all there are.
+A region that is not there raises `UnknownRegionError`, which names the closest ones and up to twenty of those there are; `known`
+of the error has them all.
 
 | Error | When |
 | --- | --- |
