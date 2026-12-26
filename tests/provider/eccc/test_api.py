@@ -1721,7 +1721,7 @@ def test_eccc_rows_are_estimated_between_the_dates_of_the_station(
 def test_eccc_rows_without_a_window_are_estimated_from_the_station_s_first_date(
     monkeypatch: pytest.MonkeyPatch, options_convert_units_false: Options, resolution: str
 ) -> None:
-    """A request without dates reads from the first row of the collection, which may be before the collection's date."""
+    """The estimate without dates, which the server refuses for ECCC: the walk reads from the first row of the data."""
     station = _PICTON_STATION | {"HLY_FIRST_DATE": "1960-01-01 00:00:00", "HLY_LAST_DATE": "1960-01-31 00:00:00"}
     station |= {"MLY_FIRST_DATE": None}
     _serve_eccc(monkeypatch, [], station)
