@@ -420,7 +420,7 @@ or `first` is the larger of the two, as over REST). `interpolate` and
 refusal, over REST as through a tool, names a shorter `timestamp` window or fewer `parameters` only (GH-3576).
 
 A tool's answer that is not refused but long is cut to 40,000 characters of what the assistant receives, `metadata` and
-the sentence of a CSV included (see [The size of an answer](mcp.md#the-size-of-an-answer)). A `values` answer keeps the
+the sentence of a CSV included (see [The size of an answer](mcp/answers.md#the-size-of-an-answer)). A `values` answer keeps the
 end nearest to now, or the start of a `timestamp` window, and its `answer-truncated` warning names the window to ask for
 next; a `stations` list that is no `name` keeps its first stations (the nearest, for a `rank` or a `distance`) and
 says how many match, or how many the `rank` asked for; an `alerts` answer leaves the polygon and the areas out of each

@@ -69,22 +69,26 @@ The command line and the REST API render the same request the same way, the
 
 | Command | Size of compact text, JSON = 100 % | Layout |
 | --- | --- | --- |
-| `values` | about 10 %: the header and a table per station and dataset, the unit in its column line | [values](../compact.md#an-answer) |
-| `interpolate`, `summarize` | 10 to 20 % | [estimates](../compact.md#interpolate-and-summarize) |
-| `stations` | 23 to 57 %: one table, a row per station and dataset | [stations](../compact.md#stations) |
-| `providers` | about 60 %: providers, licences (each once) and networks | [providers](../compact.md#providers) |
-| `coverage` | 57 to 69 %: a table per dataset, a row per parameter | [coverage](../compact.md#coverage) |
-| `statistics` | about 50 %: the groups of each parameter, the series and their statistics | [statistics](../compact.md#statistics) |
-| `station-ids` | about 50 %: the stations, providers, licences and networks asked | [station ids](../compact.md#station-ids) |
-| `alerts` | 71 to 93 %: the polygons are written alike | [alerts](../compact.md#alerts) |
-| `history` | usually under 33 % with all sections of a long history | [history](../compact.md#history) |
-| `glossary` | 40 to 75 % | [glossary](../compact.md#glossary) |
-| `kostra` | 20 to 75 % | [kostra](../compact.md#kostra) |
-| `storm-cells` | 27 to 65 % | [storm cells](../compact.md#storm-cells) |
-| `issues` | about 50 % | [issues](../compact.md#issues) |
+| `values` | 3 to 16 % from a month of daily readings up, 30 to 42 % for a few days | [values](../compact.md#an-answer) |
+| `interpolate`, `summarize` | 7 to 18 % | [estimates](../compact.md#interpolate-and-summarize) |
+| `stations` | 23 to 54 % | [stations](../compact.md#stations) |
+| `providers` | 34 to 60 %; 37 % for all providers | [providers](../compact.md#providers) |
+| `coverage` | 34 to 42 % | [coverage](../compact.md#coverage) |
+| `statistics` | 35 to 54 % | [statistics](../compact.md#statistics) |
+| `station-ids` | 47 to 76 % | [station ids](../compact.md#station-ids) |
+| `alerts` | 59 to 80 % | [alerts](../compact.md#alerts) |
+| `history` | 21 to 43 % | [history](../compact.md#history) |
+| `glossary` | 28 to 59 % | [glossary](../compact.md#glossary) |
+| `kostra` | 19 to 67 % | [kostra](../compact.md#kostra) |
+| `storm-cells` | 43 to 66 %; down to 21 % with `--geometry=centroid --track=false` | [storm cells](../compact.md#storm-cells) |
+| `issues` | about 33 % | [issues](../compact.md#issues) |
 
 No other command writes compact text. `fields`, `auth`, `radar`, `cache`, `info` and `restapi` have no `--format`.
-The figures are examples; the linked pages say how they were measured.
+
+The figures are those of example calls, and another call can fall outside them. They are measured in characters on the
+command line against the JSON the same command prints without `--pretty`: `coverage`, `providers`, `glossary` and
+`issues` indent theirs, the others write it on one line. The linked pages show the layout; their sizes compare with
+the JSON of the REST API or the MCP tools, so they differ.
 
 </details>
 

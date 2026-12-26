@@ -37,6 +37,9 @@ Types of changes:
 
 ### Fixed
 
+- `[Docs]` the MCP page said only `values` and `stations` offer `ndjson` (`statistics` does too),
+  and the usage metrics page named a `wetterdienst mcp` server on stdio, which does not exist
+  (GH-5104)
 - The `--help` of `--with-stations` and of `--rank` of `values` and `statistics` said more than the
   commands do (GH-5122)
 - `glossary` (command line, REST API, MCP, `get_glossary`) says that its unit is that of converted
@@ -46,6 +49,9 @@ Types of changes:
 - `NOTICE.md` and the licence page name the OPERA radar site list that the package ships (GH-5113)
 - `[Docs]` the alerts endpoint page said an answer is "hundreds of KB"; every warning of Germany
   can be 1.8 MB (GH-5104)
+- `[Docs]` the command line's table of compact text sizes gave the figures of the MCP tools; it now
+  gives those measured on the command line, shorter against `coverage`, `providers`, `glossary` and
+  `issues`, whose JSON is indented there (GH-5130)
 - `eccc/observation`: the row estimate counts a station between its `FIRST_DATE` and `LAST_DATE`, not
   the dates of its collection, which bound no rows: a station with rows before or after them was counted
   as none. The server's row limits can now refuse such a request. A station whose collection is much
