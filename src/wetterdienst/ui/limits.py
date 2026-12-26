@@ -469,6 +469,8 @@ def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tup
     if df.is_empty() or not stations.parameters:
         return {}, {}
     df = df.filter(df.get_column("station_id").is_in(_station_ids_read(stations).implode()))
+    # the dates a station's rows lie between, where those of the list do not say it (`eccc/observation`)
+    df = stations.request._record_bounds(df)  # noqa: SLF001
     parameters_of: dict[tuple[str, str], list[ParameterModel]] = {}
     for parameter in stations.parameters:
         key = (parameter.dataset.resolution.name, parameter.dataset.name.lower())
