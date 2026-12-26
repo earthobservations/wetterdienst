@@ -139,4 +139,4 @@ directory that cannot be written to is replaced, with one warning, by a temporar
 ## Proxy and certificates
 
 Downloads use fsspec and aiohttp, which may swallow proxy and SSL errors. Pass a proxy, a timeout, headers or a CA
-bundle with `fsspec_client_kwargs` (`WD_FSSPEC_CLIENT_KWARGS`) and `use_certifi`: see [Settings](../settings.md#python).
+bundle with `fsspec_client_kwargs` (`WD_FSSPEC_CLIENT_KWARGS`) and `use_certifi`: see [Settings](../settings/cache.md#proxy-and-certificates).

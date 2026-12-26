@@ -161,7 +161,7 @@ something the code knows; prefer that to a sentence that has to be remembered.
 
 ## Links
 
-Link pages by their path (`[Settings](settings.md#python)`), and to a heading no deeper than the third level, which
+Link pages by their path (`[Settings](settings.md#options)`), and to a heading no deeper than the third level, which
 are the ones with an anchor. External links are checked weekly by `docs.yml` (lychee, over `docs/**/*.md` and the
 README; the address of your own machine and the hosts of examples are left out there); a pull request converts every
 page, so a broken link to a page or an anchor, or an unreadable directive, is a red check.
