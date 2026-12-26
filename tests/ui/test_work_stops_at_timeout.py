@@ -20,7 +20,6 @@ import asyncio
 import datetime as dt
 import gc
 import logging
-import logging
 import sys
 import threading
 import time
