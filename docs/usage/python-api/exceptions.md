@@ -8,27 +8,28 @@ kernelspec:
 
 Every class of `wetterdienst.exceptions` derives from `WetterdienstError`. Catch the class that says what to do:
 
-| Class | Raised when | Also a |
-| --- | --- | --- |
-| `RequestError` | the request can be rephrased: an invalid parameter, period, date, window, point, region or output format | `ValueError` |
-| `NotFoundError` | what you name does not exist: a provider, network, resolution, dataset, station or forecast run | `LookupError` |
-| `ConfigurationError` | this installation cannot serve it: a missing credential or optional package | |
-| `UpstreamError` | the provider failed, or sent what cannot be read | |
-| `ExportRefusedError` | a target will not take the export, for a reason you can act on | |
+| Class | Raised when |
+| --- | --- |
+| `RequestError` | the request can be rephrased: an invalid parameter, period, date, window, point, region or output format. A `ValueError` too |
+| `NotFoundError` | what you name does not exist: a provider, network, resolution, dataset, station or forecast run. A `LookupError` too |
+| `ConfigurationError` | this installation cannot serve it: a missing credential or optional package |
+| `UpstreamError` | the provider failed, or sent what cannot be read |
+| `ExportRefusedError` | a target will not take the export, for a reason you can act on |
 
 The subclasses you may want to catch:
 
-| Class | Under | When |
-| --- | --- | --- |
-| `InvalidParameterError` | `RequestError` | an [unknown parameter](#unknown-parameters) |
-| `UnknownRegionError`, `NoRegionsError` | `RequestError` | [a region](select.md#by-region) the station list does not have, or a network without regions |
-| `UnknownFormatError` | `RequestError` (and a `KeyError`) | a format nothing renders |
-| `StationLacksParametersError` | `RequestError` | a station asked for by id has none of the parameters (`noaa/ghcn` daily) |
-| `MetadataNotFoundError` | `NotFoundError` | an unknown resolution or dataset |
-| `NoInternetError` | `UpstreamError` (and an `OSError`) | no network connection, see [Offline](#offline) |
-| `DownloadError` | `UpstreamError` | a failed download; `ProviderRateLimitError` below it: a 429 or a used-up quota, retry after `retry_after` seconds |
-| `MetaFileNotFoundError` | `UpstreamError` (and a `FileNotFoundError`) | a description file the provider does not publish |
-| `StationListingIncompleteError` | `UpstreamError` | a station or region is not found, but a directory of the station list could not be read (`dwd/observation`, `dwd/derived`, `hungaromet/observation`) |
+| Subclass | When |
+| --- | --- |
+| `InvalidParameterError` | `RequestError`: an [unknown parameter](#unknown-parameters) |
+| `UnknownRegionError`, `NoRegionsError` | `RequestError`: [a region](select.md#by-region) the station list does not have, or a network without regions |
+| `UnknownFormatError` | `RequestError` and `KeyError`: a format nothing renders |
+| `StationLacksParametersError` | `RequestError`: a station asked for by id has none of the parameters (`noaa/ghcn` daily) |
+| `MetadataNotFoundError` | `NotFoundError`: an unknown resolution or dataset |
+| `NoInternetError` | `UpstreamError` and `OSError`: no network connection, see [Offline](#offline) |
+| `DownloadError` | `UpstreamError`: a failed download |
+| `ProviderRateLimitError` | `DownloadError`: a 429 or a used-up quota, retry after `retry_after` seconds |
+| `MetaFileNotFoundError` | `UpstreamError` and `FileNotFoundError`: a description file the provider does not publish |
+| `StationListingIncompleteError` | `UpstreamError`: a station or region is not found, but a directory of the station list could not be read (`dwd/observation`, `dwd/derived`, `hungaromet/observation`) |
 
 ```python
 from wetterdienst import RequestError, UpstreamError, WetterdienstError
