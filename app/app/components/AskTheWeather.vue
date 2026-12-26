@@ -135,6 +135,17 @@ function toggle(id: string) {
 // whole: it sets no place (so it takes nothing out of the browser either) and no status, and the button names the place chosen last.
 // shared by the mounts of the page: an answer that comes after the reader has left still makes the place, unless one that came after it has been chosen since
 const latestPlace = useState('ask-place-ticket', () => 0)
+// how many look-ups of a place are under way, the ones a page that was left began among them
+const lookingUp = useState('ask-place-lookups', () => 0)
+// the ticket of the look-up that a check of a saved station has begun (`checkSavedStation`)
+let gone = false
+let followUp: number | null = null
+onBeforeUnmount(() => {
+  gone = true
+  // the answer to the look-up a check began is dropped with the page: the check is made again
+  if (followUp === latestPlace.value)
+    latestPlace.value++
+})
 /** The place or town of the link, or the default entry at the page's start, is being looked up: no question is asked about the place before it, which is not its */
 const townPending = ref(false)
 /** The name of the default entry that the page starts at while its station is looked up: the button names it, not the place before */
@@ -245,6 +256,15 @@ const TOWN_CANDIDATES = 20
  * stale (`ticket` is no longer the latest) and was dropped. `label` is the reader's name for it (a renamed entry), the town's own name is `town.name`.
  */
 async function resolveTown(town: PlaceInLink, ticket: number, label?: string): Promise<boolean | null> {
+  lookingUp.value++
+  try {
+    return await findTown(town, ticket, label)
+  }
+  finally {
+    lookingUp.value--
+  }
+}
+async function findTown(town: PlaceInLink, ticket: number, label?: string): Promise<boolean | null> {
   const response = await $fetch<{ stations: Station[] }>('/api/stations', {
     // the nearest stations, the nearest first: the nearest one may have stopped reporting, and the town's station is the nearest that still does
     query: { ...PLACE_NETWORK, latitude: town.latitude, longitude: town.longitude, rank: TOWN_CANDIDATES },
@@ -342,6 +362,7 @@ async function onPosition(point: { latitude: number, longitude: number }) {
   locating.value = true
   locatedText.value = ''
   locateProblem.value = ''
+  lookingUp.value++
   try {
     const response = await $fetch<{ stations: Station[] }>('/api/stations', {
       query: { ...PLACE_NETWORK, latitude: point.latitude, longitude: point.longitude, rank: 1 },
@@ -374,6 +395,7 @@ async function onPosition(point: { latitude: number, longitude: number }) {
     }
   }
   finally {
+    lookingUp.value--
     if (mine === locateRequest)
       locating.value = false
   }
@@ -487,9 +509,13 @@ async function checkSavedStation(entry: SavedPlace, id: string, ticket: number, 
   catch {
     return
   }
-  // unless the reader has moved on meanwhile
-  if (ticket === latestPlace.value && place.value.id === id && !place.value.town)
-    await applyAsTown(entry, writeLink)
+  // unless the reader has moved on meanwhile, or a place chosen before the page was left is still being looked up. A page that has been left looks up nothing:
+  // the place stays the station, which the page checks again when it is opened, and whose link it then answers
+  if (gone || lookingUp.value || ticket !== latestPlace.value || place.value.id !== id || place.value.town)
+    return
+  const lookedUp = applyAsTown(entry, writeLink)
+  followUp = latestPlace.value
+  await lookedUp
 }
 /** An entry whose place is the nearest station of the questions to its position */
 async function applyAsTown(entry: SavedPlace, writeLink: boolean): Promise<boolean> {
@@ -543,7 +569,7 @@ if (import.meta.client && saved.defaultPlace.value && !placeOfQuery(route.query)
   const entry = saved.defaultPlace.value
   const direct = placeOfEntry(entry)
   const named = route.query.place
-  if (!direct && !named && toRaw(place.value) === DEFAULT_PLACE)
+  if (!direct && !named && toRaw(place.value) === DEFAULT_PLACE && !lookingUp.value)
     void applyEntry(entry, false)
   else if (direct && !direct.town && (!named || named === direct.id) && !place.value.town && !place.value.fromPosition && place.value.id === direct.id)
     // (with the ticket as it is, and none of its own: a check is no choice, and an answer that is still awaited from before the page was left keeps its place)

@@ -1,6 +1,7 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import en from '~~/i18n/locales/en.json'
 import { clearNuxtData, clearNuxtState, useRouter } from '#app'
 import AskTheWeather from '~/components/AskTheWeather.vue'
 import { DEFAULT_PLACE, PLACE_STORAGE_KEY } from '~/composables/usePlace'
@@ -577,19 +578,17 @@ describe('a saved station without the daily climate summary (GH-4881)', () => {
     expect(usePlace().place.value).toMatchObject({ id: '01975', name: 'Hamburg-Fuhlsbüttel' })
   })
 
-  it('writes no address where the answer comes after the reader has left the page', async () => {
-    const { wrapper } = await mountAsk('/', [hamburgEntry, gaugeEntry])
-    const late = hold(query => query.get('stations') === '02600')
-    await choose(wrapper, 'Kirchheim gauge')
-    await vi.waitFor(() => expect(useRoute().query.place).toBe('02600'))
+  it('writes no address where the answer comes after the reader has left the page, and keeps the town chosen', async () => {
+    const { wrapper, list } = await mountAsk('/', [hamburgEntry, toelzEntry])
+    const late = hold(query => query.has('latitude'))
+    await choose(wrapper, 'Bad Tölz')
+    await vi.waitFor(() => expect(asked('stations').some(request => request.query.has('latitude'))).toBe(true))
     wrapper.unmount()
     mounted.splice(0)
     late.release()
-    await vi.waitFor(() => expect(late.answered).toBe(true))
-    await new Promise(resolve => setTimeout(resolve, 50))
-    expect(useRoute().query.lat).toBeUndefined()
     // the place and the default are the reader's choice all the same, as they were before the page was left
-    await vi.waitFor(() => expect(usePlace().place.value.id).toBe('00125'))
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Bad Tölz' }))
+    await vi.waitFor(() => expect(list.defaultPlace.value?.name).toBe('Bad Tölz'))
     expect(useRoute().query.lat).toBeUndefined()
   })
 
@@ -656,6 +655,45 @@ describe('a saved station without the daily climate summary (GH-4881)', () => {
     await mountSuspended(AskTheWeather, { attachTo: document.body, route: '/' }).then(again => mounted.push(again))
     await flushPromises()
     late.release()
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Bad Tölz' }))
+  })
+
+  it.each([
+    ['the check', (query: URLSearchParams) => query.get('stations') === '02600'],
+    ['the look-up of the nearest station', (query: URLSearchParams) => query.has('latitude')],
+  ])('left while %s is open, the station stays the place, and Back to its link answers it', async (_, matches) => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    const late = hold(matches)
+    await choose(wrapper, 'Kirchheim gauge')
+    await vi.waitFor(() => expect(useRoute().query.place).toBe('02600'))
+    await vi.waitFor(() => expect(asked('stations').some(request => matches(request.query))).toBe(true))
+    wrapper.unmount()
+    mounted.splice(0)
+    late.release()
+    await vi.waitFor(() => expect(late.answered).toBe(true))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(usePlace().place.value.id).toBe('02600')
+    const again = await mountSuspended(AskTheWeather, { attachTo: document.body, route: '/?place=02600' })
+    mounted.push(again)
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125' }))
+    expect(again.text()).not.toContain(en.ask.placeNotFound)
+  })
+
+  it('keeps a town still awaited where the default station, checked when the page is opened again, lacks the summary', async () => {
+    const { wrapper, list } = await mountAsk('/', [hamburgEntry, gaugeEntry, toelzEntry])
+    const check = hold(query => query.get('stations') === '02600')
+    await choose(wrapper, 'Kirchheim gauge')
+    await vi.waitFor(() => expect(usePlace().place.value.id).toBe('02600'))
+    const town = hold(query => query.has('latitude'))
+    await choose(wrapper, 'Bad Tölz')
+    wrapper.unmount()
+    mounted.splice(0)
+    check.release()
+    // the gauge is the default until the town's answer has come
+    list.setDefault(list.places.value.find(entry => entry.name === 'Kirchheim gauge')!.id)
+    mounted.push(await mountSuspended(AskTheWeather, { attachTo: document.body, route: '/' }))
+    await new Promise(resolve => setTimeout(resolve, 100))
+    town.release()
     await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Bad Tölz' }))
   })
 })
