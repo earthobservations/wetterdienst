@@ -4,14 +4,12 @@ import type { PlaceMatch } from '#shared/utils/places'
 import type { PlaceInLink } from '~/utils/place-link'
 import type { NearStation } from '~/utils/place-stations'
 import SavePlace from '~/components/SavePlace.vue'
+import { STATION_LIST_PARAMETERS } from '~/utils/compare-measures'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { PLACE_REACH_KM, stationForPlace, withinReach } from '~/utils/place-stations'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { stationShortLabel } from '~/utils/station'
 
-// One side of the comparison (GH-4826): the station picker (a station by its name or on the map, or a place by its name, which the page turns into the nearest station that
-// has the monthly values, within `PLACE_REACH_KM`), and under it what was chosen, named: the station, how high it stands and, for a place, how far it is and the other
-// stations near it, which a reader can choose instead. A place with no station in reach is told, never stretched to the nearest.
 const props = defineProps<{
   letter: 'A' | 'B'
   stations: Station[]
@@ -27,6 +25,7 @@ const props = defineProps<{
   /** What was made of the place: the station in use is not the closest because its record is too short, or none has a record long enough (GH-4826) */
   note?: { kind: 'closer', closer: NearStation<Station>, from: number, to: number } | { kind: 'short', from: number, to: number } | null
 }>()
+
 const emit = defineEmits<{
   /** A station chosen in the picker: the place before it, if any, is no longer the side's */
   pickStation: [station: Station | null]
@@ -35,6 +34,12 @@ const emit = defineEmits<{
   pickPlace: [place: PlaceMatch]
 }>()
 
+/** What the list of the stations is asked for, for the other names of a place (GH-5108) */
+const NAME_QUERY = { provider: 'dwd', network: 'observation', parameters: STATION_LIST_PARAMETERS }
+
+// One side of the comparison (GH-4826): the station picker (a station by its name or on the map, or a place by its name, which the page turns into the nearest station that
+// has the monthly values, within `PLACE_REACH_KM`), and under it what was chosen, named: the station, how high it stands and, for a place, how far it is and the other
+// stations near it, which a reader can choose instead. A place with no station in reach is told, never stretched to the nearest.
 const { t, locale } = useI18n()
 const headingId = useId()
 
@@ -107,6 +112,7 @@ function chooseNear(station: Station) {
       :loading="loading"
       :error="failed"
       locate="list"
+      :name-query="NAME_QUERY"
       :network="{ provider: 'dwd', network: 'observation' }"
       places
       :stations-label="t('place.stationsGroup')"

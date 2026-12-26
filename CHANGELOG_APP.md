@@ -16,6 +16,13 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Map, Forecast, Explorer, History, Climate stripes, Compare]` the search of a station list finds
+  a station by another name of its place too ("Munich" for München), where the text matches fewer
+  than five stations itself: the backend is then asked for the text (backend 0.209.0 or later), and
+  what it finds is listed behind the list's own matches (GH-5108)
+
 ### Changed
 
 - `[Share]` the Share button does the same in every tool: with a mouse one press copies the link, on
