@@ -488,7 +488,7 @@ async function checkSavedStation(entry: SavedPlace, id: string, ticket: number, 
     return
   }
   // unless the reader has moved on meanwhile
-  if (ticket === latestPlace.value)
+  if (ticket === latestPlace.value && place.value.id === id && !place.value.town)
     await applyAsTown(entry, writeLink)
 }
 /** An entry whose place is the nearest station of the questions to its position */
@@ -546,7 +546,8 @@ if (import.meta.client && saved.defaultPlace.value && !placeOfQuery(route.query)
   if (!direct && !named && toRaw(place.value) === DEFAULT_PLACE)
     void applyEntry(entry, false)
   else if (direct && !direct.town && (!named || named === direct.id) && !place.value.town && !place.value.fromPosition && place.value.id === direct.id)
-    void checkSavedStation(entry, direct.id, claim(), named === direct.id)
+    // (with the ticket as it is, and none of its own: a check is no choice, and an answer that is still awaited from before the page was left keeps its place)
+    void checkSavedStation(entry, direct.id, latestPlace.value, named === direct.id)
 }
 
 /** Where the place of the questions is a town: the station it is read at and how far it is, in a line (the answers say it too), and that none is near where none is */

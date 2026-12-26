@@ -102,9 +102,25 @@ describe('a write that no click made (GH-5147)', () => {
     const write = vi.fn()
     const done = whenStill(write)
     wrapper.unmount()
-    await done
-    expect(write).not.toHaveBeenCalled()
     german.release()
     await move
+    await done
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['another language', '/fr/map'],
+    ['another query of the page it is on', '/map?layer=ghcn'],
+  ])('does not stay held where a change of language is overtaken by %s, and its messages come late', async (_, next) => {
+    const { whenStill } = await harness('/map')
+    const german = holdGerman()
+    const overtaken = navigateTo('/de/map', { replace: true })
+    await german.started()
+    await navigateTo(next, { replace: true })
+    german.release()
+    await overtaken
+    const write = vi.fn()
+    await whenStill(write)
+    expect(write).toHaveBeenCalledOnce()
   })
 })

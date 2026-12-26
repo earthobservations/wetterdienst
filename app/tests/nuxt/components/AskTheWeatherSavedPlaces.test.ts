@@ -643,4 +643,19 @@ describe('a saved station without the daily climate summary (GH-4881)', () => {
     await choose(wrapper, 'Kirchheim gauge')
     await vi.waitFor(() => expect(router.currentRoute.value.query.lat).toBe('48.1700'), { timeout: 10_000 })
   })
+
+  it('keeps a town whose answer is still awaited when the page is left and opened again', async () => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, toelzEntry])
+    // the page is at the default station, which it checks when it opens
+    await choose(wrapper, 'Hamburg-Fuhlsbüttel')
+    await vi.waitFor(() => expect(usePlace().place.value.id).toBe('01975'))
+    const late = hold(query => query.has('latitude'))
+    await choose(wrapper, 'Bad Tölz')
+    wrapper.unmount()
+    mounted.splice(0)
+    await mountSuspended(AskTheWeather, { attachTo: document.body, route: '/' }).then(again => mounted.push(again))
+    await flushPromises()
+    late.release()
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Bad Tölz' }))
+  })
 })
