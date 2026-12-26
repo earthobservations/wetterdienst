@@ -23,7 +23,8 @@ from urllib.parse import quote
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from wetterdienst.metadata.parameter_table import PARAMETERS, Aggregation
+from wetterdienst.core.util import falls_with_height
+from wetterdienst.metadata.parameter_table import Aggregation  # noqa: TC001 -- pydantic reads it at run time
 from wetterdienst.model.metadata import TimestampPosition, quality_flags_of
 from wetterdienst.model.partial_answer import header_note
 from wetterdienst.model.processing_note import STATION_IDS_NOTE, processing_note
@@ -822,14 +823,14 @@ def _with_elevation(
     """Give the block of an estimate the elevation it was made at, and what of it was corrected for (GH-4473).
 
     The elevation is the one the result was made at, which a point named by a station has without being given one.
-    What is corrected is the parameter's own: the table declares a `lapse_rate` for the quantities that fall with
-    height, and the correction is made where there is an elevation.
+    What is corrected is the parameter's own: the table declares a `lapse_rate` or `barometric` for the quantities that
+    fall with height (`falls_with_height`), and the correction is made where there is an elevation.
     """
     elevation = result.elevation
     corrected = _unique(
         f"{p.dataset.resolution.name}/{p.dataset.name}/{p.name}"
         for p in result.stations.parameters
-        if elevation is not None and PARAMETERS[p.name].lapse_rate
+        if elevation is not None and falls_with_height(p.name)
     )
     request = EstimateRequest(**block.request.model_dump(), elevation=elevation, elevation_corrected=corrected)
     return EstimateMetadata.model_validate({**dict(block), "request": request})

@@ -247,7 +247,7 @@ def test_the_count_and_the_normal_of_the_mean_of_the_daily_extremes_are_named_fo
     assert monthly["days_with_valid_mean_temp"] == "count_days_valid_temperature_air_mean_minmax_2m"
     assert monthly["normal_mean_temperature"] == "temperature_air_mean_minmax_2m_normal"
     new, mean = PARAMETERS["temperature_air_mean_minmax_2m_normal"], PARAMETERS["temperature_air_mean_2m"]
-    for field in ("unit_type", "interpolation", "zero_inflated", "lapse_rate"):
+    for field in ("unit_type", "interpolation", "zero_inflated", "lapse_rate", "barometric"):
         assert getattr(new, field) == getattr(mean, field), field
     count, beside = (
         PARAMETERS["count_days_valid_temperature_air_mean_minmax_2m"],
@@ -259,7 +259,7 @@ def test_the_count_and_the_normal_of_the_mean_of_the_daily_extremes_are_named_fo
 def test_the_mean_of_the_daily_extremes_behaves_as_the_mean_beside_it() -> None:
     """It is the same field spatially: the unit type, interpolation and lapse rate of `temperature_air_mean_2m`."""
     new, mean = PARAMETERS["temperature_air_mean_minmax_2m"], PARAMETERS["temperature_air_mean_2m"]
-    for field in ("unit_type", "interpolation", "zero_inflated", "lapse_rate"):
+    for field in ("unit_type", "interpolation", "zero_inflated", "lapse_rate", "barometric"):
         assert getattr(new, field) == getattr(mean, field), field
 
 
@@ -550,7 +550,7 @@ def test_a_spot_name_behaves_as_the_mean_name_beside_it() -> None:
             continue
         wrong.extend(
             f"{name}: {field} differs from {counterpart}"
-            for field in ("unit_type", "interpolation", "zero_inflated", "lapse_rate")
+            for field in ("unit_type", "interpolation", "zero_inflated", "lapse_rate", "barometric")
             if getattr(PARAMETERS[name], field) != getattr(PARAMETERS[counterpart], field)
         )
     assert not wrong, "\n".join(wrong)

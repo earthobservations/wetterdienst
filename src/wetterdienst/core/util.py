@@ -7,14 +7,14 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, NamedTuple, cast
+from typing import TYPE_CHECKING, Final, Literal, NamedTuple, cast
 
 import polars as pl
 
-from wetterdienst.exceptions import NoStationsWithElevationError
+from wetterdienst.exceptions import NoStationsWithElevationError, RequestError
 from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.metadata.resolution import Frequency
-from wetterdienst.model.judge import ELEVATION_ZERO_IS_UNKNOWN
+from wetterdienst.model.judge import ELEVATION_ZERO_IS_UNKNOWN, STATION_ELEVATIONS, standard_station_pressure
 from wetterdienst.model.metadata import ParameterModel
 from wetterdienst.util.geo import EARTH_RADIUS_IN_KM
 from wetterdienst.util.response_warnings import warn_response
@@ -124,6 +124,56 @@ def lapse_rate_for(
     return lapse_rate * unit_converter.increment_factor("degree_celsius", unit)
 
 
+#: stands for the correction of a pressure at station height, which is a factor and no rate (`barometric` of the table)
+BAROMETRIC: Final = "barometric"
+
+#: what a quantity that falls with height is corrected by: a rate per metre in the values' unit, or the barometric
+#: formula. None for a quantity that does not fall with height
+HeightCorrection = float | Literal["barometric"] | None
+
+
+def falls_with_height(name: str) -> bool:
+    """Tell whether a canonical parameter is brought to the elevation asked about, by a rate or a formula."""
+    parameter = PARAMETERS[name]
+    return bool(parameter.lapse_rate) or parameter.barometric
+
+
+def height_correction_for(
+    parameter: ParameterModel,
+    unit_converter: UnitConverter,
+    *,
+    convert_units: bool,
+) -> HeightCorrection:
+    """Give what brings the values of a parameter to another elevation: a rate (`lapse_rate_for`) or the formula."""
+    if PARAMETERS[parameter.name].barometric:
+        return BAROMETRIC
+    return lapse_rate_for(parameter, unit_converter, convert_units=convert_units)
+
+
+def require_elevation_for_pressure(names: Iterable[str], elevation: float | None) -> None:
+    """Refuse an elevation the barometric formula is not used for, where a station pressure is to be brought to it.
+
+    Args:
+        names: the canonical names of the parameters the estimate reads
+        elevation: elevation of the point in metres
+
+    Raises:
+        RequestError: where one of them is a pressure at station height and the elevation is outside
+            `STATION_ELEVATIONS`, which no place on land has
+
+    """
+    low, high = STATION_ELEVATIONS
+    if elevation is None or low <= elevation <= high:
+        return
+    pressures = sorted({name for name in names if PARAMETERS[name].barometric})
+    if pressures:
+        msg = (
+            f"elevation must be from {low:g} to {high:g} m for {', '.join(pressures)}, which is brought to it with "
+            f"the barometric formula, got {elevation}"
+        )
+        raise RequestError(msg)
+
+
 def decimals_for(
     parameter: ParameterModel,
     unit_converter: UnitConverter,
@@ -181,15 +231,21 @@ def open_parameter_data(
 
 
 def can_answer_at_elevation(
-    station_elevation: float | None, lapse_rate: float | None, target_elevation: float | None
+    station_elevation: float | None, correction: HeightCorrection, target_elevation: float | None
 ) -> bool:
     """Whether a station has anything to say about a quantity at a given elevation.
 
     It has not when the quantity falls with height, an elevation was asked about, and the station's own
     is unknown: its reading cannot be placed against the target, and letting it through would put
-    it at its own altitude among neighbours moved to the caller's.
+    it at its own altitude among neighbours moved to the caller's. For a pressure, an elevation outside
+    `STATION_ELEVATIONS` (a missing-value code of a station list) is unknown too.
     """
-    return not (target_elevation is not None and lapse_rate and station_elevation is None)
+    if target_elevation is None or not correction:
+        return True
+    if station_elevation is None:
+        return False
+    low, high = STATION_ELEVATIONS
+    return correction != BAROMETRIC or low <= station_elevation <= high
 
 
 class DroppedForElevation(NamedTuple):
@@ -455,7 +511,7 @@ def unanswerable_at_elevation(
     return {
         param_key
         for param_key, in_reach in counts.items()
-        if not in_reach.with_elevation and stations_needed <= in_reach.total and PARAMETERS[param_key[2]].lapse_rate
+        if not in_reach.with_elevation and stations_needed <= in_reach.total and falls_with_height(param_key[2])
     }
 
 
@@ -486,7 +542,7 @@ def parameters_awaiting_a_station(
             continue
         if station_distance > options.geo_station_distance_for(param_key[2], param_key[0]):
             continue
-        if elevation is not None and PARAMETERS[param_key[2]].lapse_rate:
+        if elevation is not None and falls_with_height(param_key[2]):
             furthest = in_reach.furthest_with_elevation
             if furthest is None or station_distance > furthest:
                 continue
@@ -704,7 +760,7 @@ def report_elevation_exclusions(
 
 def reduce_to_elevation(
     values: pl.Series,
-    lapse_rate: float | None,
+    correction: HeightCorrection,
     station_elevation: float | None,
     target_elevation: float | None,
 ) -> pl.Series | None:
@@ -715,6 +771,14 @@ def reduce_to_elevation(
     two as they come fits that vertical difference as though it were horizontal. Around Garmisch
     the stations within 40 km span 630 m to 2956 m, which is 15 K of air temperature; even the flat
     country around Frankfurt spans 495 m, or 3.2 K.
+
+    A pressure at station height falls by about 1 hPa per 8 m, so around Garmisch the stations read
+    300 hPa apart on one and the same day. It does not fall by a rate but by the barometric formula,
+    the pressure at one height being that at another times a factor. The factor is taken from the
+    standard atmosphere (`standard_station_pressure`), which costs no reading of a temperature: left
+    out one at a time, stations in Switzerland were met within 1.6 hPa on average in winter and 2.4
+    in summer, where the temperature of the station would have met them within 1.0 and 0.8, and the
+    pressures as they came within 60 hPa (GH-5153). Being a factor, it holds in every unit.
 
     The correction needs an elevation for the target, which the interpolation cannot supply itself: an
     elevation taken from the same linear interpolation cancels out of it exactly, leaving the result
@@ -730,7 +794,8 @@ def reduce_to_elevation(
 
     Args:
         values: the station's readings
-        lapse_rate: the rate the quantity falls at, in the values' own unit per metre
+        correction: the rate the quantity falls at, in the values' own unit per metre, `BAROMETRIC` for a
+            pressure at station height, or None for a quantity that does not fall with height
         station_elevation: the elevation the station stands at, in metres
         target_elevation: the elevation asked about, in metres
 
@@ -739,11 +804,13 @@ def reduce_to_elevation(
         placed against it
 
     """
-    if target_elevation is None or not lapse_rate:
+    if target_elevation is None or not correction:
         return values
-    if station_elevation is None:
+    if station_elevation is None or not can_answer_at_elevation(station_elevation, correction, target_elevation):
         return None
-    return values - lapse_rate * (target_elevation - station_elevation)
+    if correction == BAROMETRIC:
+        return values * (standard_station_pressure(target_elevation) / standard_station_pressure(station_elevation))
+    return values - cast("float", correction) * (target_elevation - station_elevation)
 
 
 def extract_station_values(

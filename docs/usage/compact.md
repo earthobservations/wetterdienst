@@ -244,8 +244,8 @@ timestamp,precipitation_amount(mm)
 `basis_format`, which says once what a `basis` cell holds. **`point`** is `latitude=` and `longitude=` of the point asked
 for and, where an elevation was asked about (or the point was named by a station, which has one), `elevation_m=`; a line
 `elevation_corrected: <resolution>/<dataset>/<parameter> ...` follows only where parameters were brought from each
-station's height to the point's (air temperature and dew point, and only with an elevation); without it nothing was
-corrected, and without `elevation_m` the readings are those of the stations as they came. With `with_metadata` the
+station's height to the point's (air temperature, dew point and pressure at station height, and only with an
+elevation); without it nothing was corrected, and without `elevation_m` the readings are those of the stations as they came. With `with_metadata` the
 header has `settings` and `unit_targets` as for `values`, which carry the distances the estimate was made with
 (`interpolation_station_distance*` or `summary_station_distance*`), and the table `parameters`; there is no legend of
 quality flags, for an estimate has none.

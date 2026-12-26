@@ -40,6 +40,16 @@ Types of changes:
 
 ### Fixed
 
+- `interpolate` and `summarize` bring a pressure at station height (`pressure_air_site` and its
+  `_mean`, `_max`, `_min`) to the elevation of the point, with the barometric formula. Values
+  change where you pass `elevation` or name a station as the point: before, they could be off by
+  100 hPa and more in the mountains. As for temperature, a station of unknown height is left out, so
+  a request can now be refused for it (`NoStationsWithElevationError`); an elevation outside -500 to
+  9000 m is refused for these parameters. For the readings as they came, ask by coordinates without
+  an elevation (GH-5153)
+- `[Docs]` interpolation is not "bilinear" over the four closest stations: each timestamp is linear
+  within a triangle of the first four stations, nearest first, that surround the point and have a
+  value, and precipitation is 0 where the interpolated yes/no is below 0.5 (GH-5155)
 - `[Docs]` the MCP page said only `values` and `stations` offer `ndjson` (`statistics` does too),
   and the usage metrics page named a `wetterdienst mcp` server on stdio, which does not exist
   (GH-5104)

@@ -655,7 +655,7 @@ def test_the_road_and_ipma_rows_are_named_for_what_the_source_states() -> None:
         ("temperature_air_2m", "temperature_air"),
         ("temperature_dew_point_2m", "temperature_dew_point"),
     ):
-        for field in ("unit_type", "interpolation", "zero_inflated", "lapse_rate"):
+        for field in ("unit_type", "interpolation", "zero_inflated", "lapse_rate", "barometric"):
             assert getattr(PARAMETERS[plain], field) == getattr(PARAMETERS[height], field), (plain, field)
     # the sensor height is said where the name does not: the road descriptions
     descriptions = {p.name_original: p.description for p in DwdRoadMetadata["15_minutes"]["data"]}
