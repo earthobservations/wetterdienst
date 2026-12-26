@@ -226,4 +226,27 @@ describe('the search of the picker and other names of a place', () => {
     }
     expect(asked).toHaveLength(2)
   })
+
+  it('says that the places could not be searched while the lookup is out, and again after a Retry that fails', async () => {
+    let failures = 0
+    let release: (() => void) | null = null
+    registerEndpoint('/_search/places', async () => {
+      failures++
+      if (failures > 1)
+        await new Promise<void>(resolve => release = resolve)
+      throw createError({ statusCode: 502 })
+    })
+    respond = () => new Promise(() => {})
+    const { wrapper, picker } = await mountPicker({ places: true })
+    await type(picker, 'Monaco')
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.waitFor(() => expect(announced(wrapper)).toBe('Places could not be searched just now.'))
+    picker.retryPlaces()
+    await vi.advanceTimersByTimeAsync(100)
+    await vi.waitFor(() => expect(announced(wrapper)).toBe(''))
+    await vi.waitFor(() => expect(release).not.toBeNull())
+    release!()
+    await vi.advanceTimersByTimeAsync(700)
+    await vi.waitFor(() => expect(announced(wrapper)).toBe('Places could not be searched just now.'))
+  })
 })

@@ -336,8 +336,9 @@ const searchAnnounced = useSettledAnnouncement(() => {
     return ''
   // once, with the stations of another name in it: a slow lookup is not waited for where there is something to tell meanwhile, and "0 results" is not said while it is asked
   // (a failure of the places is said meanwhile, with no count)
+  // not the failure of the text before this one, and nothing during a Retry, so that a second failure is said again
   if (nameLookup.pending.value && !resultCount.value)
-    return placesFailed.value ? t('shell.placesFailed') : ''
+    return placesDown.value && !placesPending.value ? t('shell.placesFailed') : ''
   if (nameLookup.pending.value && !nameLookup.overdue.value)
     return ''
   // the greyed places of the text before are listed until its own are there: no count until then, which would say "0 results" for a text that is being searched (GH-4775)
