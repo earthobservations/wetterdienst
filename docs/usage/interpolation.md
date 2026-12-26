@@ -6,8 +6,9 @@ kernelspec:
 
 # Interpolation & Summary
 
-Get a series for a point that has no station, from the stations around it. These are estimates: no instrument stands at the point. For the weather at a town or a station, read a [station's values](python-api.md) instead. Both work with the
-observation data of any provider.
+Get a series for a point that has no station, from the stations around it. These are estimates: no instrument stands
+at the point. For the weather at a town or a station, read a [station's values](python-api.md) instead. Both work with
+the observation data of any provider.
 
 ## Which one to use
 
