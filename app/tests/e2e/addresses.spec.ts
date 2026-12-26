@@ -117,6 +117,8 @@ test.describe('the search of the Map (GH-4843)', () => {
     await expect.poll(() => param(page, 'q')).toBe('Hamburg')
     expect(param(page, 'lat')).toBe('52.5200')
     release()
+    // the linked position is picked once the list is there
+    await expect(page.getByRole('heading', { name: 'BERLIN-TEMPELHOF' }).first()).toBeVisible()
     // as the header's search opens a station
     await push(page, '/map?station=10865')
     await expect.poll(() => param(page, 'station')).toBe('10865')
@@ -164,7 +166,8 @@ test('a link in the documentation\'s text takes a visitor who picked German to t
   await open(page, baseURL!, '/docs/web-app/explorer')
   // the page around the documentation is in the pick's language once the app has mounted
   await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
-  await page.locator('main a[href^="/explorer"]').first().click()
+  // the link is written with the language or without, by whether the page has hydrated over what the server sent
+  await page.locator('main a[href*="/explorer?"]').first().click()
   await expect.poll(() => new URL(page.url()).pathname).toBe('/de/explorer')
   await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
 })

@@ -146,6 +146,16 @@ function claim(): number {
   currentTicket.value = ++latestPlace
   return latestPlace
 }
+// the reader is on the way to another page, or there: an address written now would cancel that move while the page's code loads, or land on its address
+const ownPath = router.currentRoute.value.path
+let leaving = false
+onScopeDispose(router.beforeEach((to) => {
+  leaving = to.path !== ownPath
+}))
+onScopeDispose(router.afterEach((_, __, failure) => {
+  if (failure)
+    leaving = router.currentRoute.value.path !== ownPath
+}))
 // an answer that comes after the reader has left the page is nobody's: what it would do to the address it would do to the next page's
 onBeforeUnmount(() => {
   latestPlace++
@@ -426,7 +436,7 @@ async function chooseTown(town: PlaceInLink, label?: string, again: () => Promis
     return false
   townPending.value = false
   townProblem.value = !found
-  if (found)
+  if (found && !leaving)
     void router.replace({ query: queryWithChanges({ place: null, ...queryOfPlace(town) }) }).catch(() => {})
   return found
 }

@@ -325,4 +325,9 @@ describe('the tab bar of the narrow layout', () => {
     await vi.waitFor(() => expect(wrapper.find('[aria-current="page"]').attributes('href')).toBe('/stripes?station=00433&kind=temperature'))
     expect(wrapper.find('a[href="/explorer"]').exists()).toBe(true)
   })
+
+  it('is the open tool also where its address was typed with a slash at the end (GH-4853)', async () => {
+    const wrapper = await mountSuspended(AppTabBar, { route: '/stripes/?station=00433' })
+    await vi.waitFor(() => expect(wrapper.find('a[href="/stripes/?station=00433"]').exists()).toBe(true))
+  })
 })

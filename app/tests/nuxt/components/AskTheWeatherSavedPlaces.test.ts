@@ -1,7 +1,7 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { clearNuxtData, clearNuxtState } from '#app'
+import { clearNuxtData, clearNuxtState, useRouter } from '#app'
 import AskTheWeather from '~/components/AskTheWeather.vue'
 import { DEFAULT_PLACE, PLACE_STORAGE_KEY } from '~/composables/usePlace'
 import { SAVED_PLACES_STORAGE_KEY } from '~/utils/saved-places'
@@ -613,4 +613,21 @@ describe('a saved station without the daily climate summary (GH-4881)', () => {
     await retry().trigger('click')
     await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125' }), { timeout: 10_000 })
   }, 40_000)
+
+  it('writes no address while the reader is on the way to another page, which it would cancel', async () => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    const late = hold(query => query.get('stations') === '02600')
+    await choose(wrapper, 'Kirchheim gauge')
+    await vi.waitFor(() => expect(useRoute().query.place).toBe('02600'))
+    const router = useRouter()
+    let arrive!: () => void
+    const code = new Promise<void>(resolve => (arrive = resolve))
+    onTestFinished(router.beforeResolve(to => to.path === '/glossary' ? code : undefined))
+    const move = router.push('/glossary')
+    late.release()
+    await vi.waitFor(() => expect(usePlace().place.value.id).toBe('00125'), { timeout: 10_000 })
+    arrive()
+    expect(await move).toBeUndefined()
+    expect(router.currentRoute.value.fullPath).toBe('/glossary')
+  })
 })
