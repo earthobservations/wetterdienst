@@ -1643,6 +1643,108 @@
       "years": "{count} år | {count} år"
     }
   },
+  "serverWarnings": {
+    "stations": "Det drejer sig blandt andet om disse stationer: {stations}.",
+    "stationsNotRead": "Blandt andet disse stationer blev ikke læst: {stations}.",
+    "unknown-station": {
+      "text": "En valgt station har ikke disse data og er udeladt. Vælg en anden station."
+    },
+    "station-without-rows": {
+      "text": "Nogle valgte stationer har ingen data i dette resultat. Prøv en anden eller længere periode.",
+      "explorer": "Perioden indstiller du under “{dateRange}”.",
+      "unwindowed": "Nogle valgte stationer har ingen data i dette resultat. Prøv andre stationer."
+    },
+    "no-station-read": {
+      "text": "Ingen station kunne læses, så resultatet er tomt. Måske begyndte de valgte stationer først at måle efter din periode, eller ingen station passer til dit valg. Vælg en anden periode eller andre stationer.",
+      "unwindowed": "Ingen station kunne læses, så resultatet er tomt. Vælg andre stationer."
+    },
+    "station-skipped": {
+      "text": "Mindst én station er udeladt, fordi for få af dens værdier er udfyldt.",
+      "explorer": "Har den overhovedet værdier, så slå “{skipEmpty}” fra eller sænk “{threshold}” under “{valuesOptions}” for at se den."
+    },
+    "positions-unavailable": {
+      "text": "Kilden oplyser ikke, hvor stationerne for disse data ligger, så ingen kan findes nær et sted.",
+      "explorer": "Sæt “{mode}” til “{modeStation}”, og vælg selv stationerne."
+    },
+    "position-unplaced": {
+      "text": "Kilden angiver en forkert position for en station, så en søgning nær et sted finder den ikke. Vælger du den efter navn, får du stadig dens data."
+    },
+    "step-without-resolution": {
+      "text": "Nogle stationer står ikke på listen, fordi det interval, de melder med, ikke svarer til nogen af opløsningerne her."
+    },
+    "parameter-without-rows": {
+      "text": "Der blev ikke fundet værdier for denne periode ved de læste stationer. Prøv en længere eller anden periode. Ved måneds- og årsværdier skal perioden omfatte den første dag i måneden eller året.",
+      "unwindowed": "Der blev ikke fundet værdier ved de læste stationer. Prøv en anden station eller parameter."
+    },
+    "parameter-ended": {
+      "text": "Kilden udgiver ikke længere disse værdier, så de senere år i din periode mangler. Vælg en periode, der slutter tidligere."
+    },
+    "deprecated-parameter": {
+      "text": "En valgt parameter har fået nyt navn. Det gamle navn virker stadig indtil videre.",
+      "explorer": "Vælg parameteren igen under “{parametersLabel}”."
+    },
+    "file-skipped": {
+      "text": "Nogle filer fra kilden kunne ikke læses, så der kan mangle værdier. Prøv igen senere. Bliver det ved, ligger problemet sandsynligvis hos kilden."
+    },
+    "source-fallback": {
+      "text": "Hovedkilden for nogle stationer kunne ikke læses, så deres data kommer fra en kopi, der kan være ældre. De nyeste dage kan mangle. Prøv igen senere."
+    },
+    "unreadable-timestamp": {
+      "text": "Nogle få poster fra kilden har en umulig dato og er udeladt. Værdierne omkring dem er ikke berørt."
+    },
+    "other-window-left-out": {
+      "text": "Nogle datoer er udeladt, fordi kilden ikke har en værdi der, som dækker det rigtige tidsrum."
+    },
+    "window-not-closed": {
+      "text": "Nogle værdier hører til en dag, måned eller et år, som kilden endnu ikke har i sin helhed. De er udeladt eller markeret som ufuldstændige. Spørg igen senere."
+    },
+    "missing-value-marker": {
+      "text": "Kilden har markeret nogle værdier som manglende, så de er tomme eller udeladt.",
+      "explorer": "“{dropNulls}” under “{valuesOptions}” afgør, om de udelades eller vises tomme."
+    },
+    "calm-wind-direction": {
+      "text": "På nogle tidspunkter var det vindstille, så der er ingen vindretning: de værdier er tomme eller udeladt. Intet mangler.",
+      "explorer": "“{dropNulls}” under “{valuesOptions}” afgør, om de udelades eller vises tomme."
+    },
+    "rejected-by-plausibility": {
+      "text": "Nogle værdier er ikke fysisk plausible og er blevet afvist, så de er tomme eller udeladt.",
+      "explorer": "“{dropNulls}” under “{valuesOptions}” afgør, om de udelades eller vises tomme."
+    },
+    "timeout-partial": {
+      "text": "Serveren løb tør for tid og har kun leveret en del af stationerne. Vælg færre stationer eller en kortere periode."
+    },
+    "source-data-left-out": {
+      "text": "Skønnet bygger på færre data, end kilden har: nogle filer eller værdier fra stationer i nærheden kunne ikke bruges. Det kan være mindre præcist. Kunne en fil ikke læses, kan det hjælpe at prøve igen senere."
+    },
+    "no-station-within-distance": {
+      "text": "Ingen station med data for denne periode ligger tæt nok på stedet, så der er ingen værdier.",
+      "explorer": "Øg stationsafstanden under “{interpolationOptions}”, “{advancedSettings}”, eller vælg en anden periode.",
+      "dataset": "Nogle parametre i dette datasæt har ingen værdier, fordi ingen station med data for denne periode ligger tæt nok på stedet."
+    },
+    "point-not-surrounded": {
+      "text": "Interpolation kræver stationer på flere sider af stedet, og dem inden for rækkevidde omgiver det ikke, så værdierne er tomme.",
+      "explorer": "Øg stationsafstanden under “{interpolationOptions}”, “{advancedSettings}”, eller sæt “{mode}” til “{modeSummary}”, som tager den nærmeste station.",
+      "dataset": "Nogle parametre i dette datasæt er tomme, fordi interpolation kræver stationer på flere sider af stedet, og dem inden for rækkevidde omgiver det ikke."
+    },
+    "parameter-not-estimated": {
+      "text": "Dette kan ikke skønnes for et sted i denne tilstand, så der er ingen værdier.",
+      "general": "Nogle valgte parametre kan ikke skønnes for et sted i denne tilstand og er udeladt.",
+      "explorer": "Vil du have målte værdier, så sæt “{mode}” til “{modeStation}”."
+    },
+    "elevation-unknown": {
+      "text": "Stationer med ukendt højde måtte udelades, og uden dem kan nogle parametre ikke skønnes i denne højde.",
+      "explorer": "Tøm feltet “{elevation}” for at tage dem med."
+    },
+    "wmo-ids-unavailable": {
+      "text": "WMO-stationsnumrene kunne ikke føjes til stationerne. Værdierne er ikke berørt."
+    },
+    "wigos-ids-unavailable": {
+      "text": "WIGOS-stationsnumrene kunne ikke føjes til stationerne. Værdierne er ikke berørt."
+    },
+    "station-codes-unavailable": {
+      "text": "Stationernes korte koder kunne ikke føjes til. Værdierne er ikke berørt."
+    }
+  },
   "query": {
     "enable": "Transformér med SQL-forespørgsel",
     "title": "SQL-forespørgselstransformation",

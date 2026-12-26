@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { ref } from 'vue'
 import { useStationList } from '~/composables/useStationList'
+import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 
 // The list of stations a layer of the map is made of (GH-3650): asked for once for its key, and never another key's.
 
@@ -132,5 +133,23 @@ describe('a list of stations', () => {
     answers[0]!.release([station('old')])
     await first
     expect(list.stations.value.map(entry => entry.station_id)).toEqual(['new'])
+  })
+
+  it('gives up a list that no answer comes to, aborts its request, and asks again (GH-5094)', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    const signals: AbortSignal[] = []
+    const list = useStationList(() => 'a', (signal) => {
+      signals.push(signal)
+      return signals.length === 1 ? new Promise(() => {}) : Promise.resolve([station('1')])
+    })
+    void list.ensure()
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS - 1000)
+    expect(list.status.value).toBe('pending')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(list.status.value).toBe('error')
+    expect(signals[0]!.aborted).toBe(true)
+    await list.ensure()
+    expect(list.stations.value.map(entry => entry.station_id)).toEqual(['1'])
   })
 })

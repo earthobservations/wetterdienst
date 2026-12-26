@@ -28,6 +28,9 @@ Types of changes:
 
 - **Breaking**: `wetterdienst fields` prints JSON instead of a Python repr (double quotes, other
   escapes and line breaks). Code that reads it must use a JSON parser (GH-5115)
+- **Breaking**: `parameters` no longer takes a `Resolution` member: `(Resolution.DAILY, "kl")` is a
+  `TypeError` that gives the string to write, `"daily/kl"`. `discover(resolutions=...)`, `periods=`
+  and the exports are as before (GH-5139)
 
 ### Removed
 
@@ -61,6 +64,12 @@ Types of changes:
   such a request can be refused where it passed, or wait for the rows in flight (GH-5086)
 - REST API: a `csv` stream that timed out, or whose station failed after its client left, no longer keeps
   what it had read until a full garbage collection (GH-5068)
+- REST API: a `csv` stream whose station failed while its client still waited no longer keeps what it
+  had read until a full garbage collection; the server logs the failure as before (GH-5134)
+- REST API: the rows of a `rank` request were estimated from the `rank` nearest stations, though it
+  reads farther ones where those have no record in the window. Where the nearest stations closed
+  before the window, or before the releases read, the estimate is higher now (also 0 before), so such
+  a request can be refused for its rows where it passed, or wait for the rows in flight (GH-5002)
 
 ## [0.209.0] - 2026-12-25
 

@@ -17,6 +17,7 @@ import { fetchCompareRecords, fetchCompareStations } from '~/utils/compare-sourc
 import { distanceKm } from '~/utils/map-tool'
 import { isReporting } from '~/utils/place-stations'
 import { processingNote } from '~/utils/processing-note'
+import { withinDeadline } from '~/utils/within-deadline'
 
 // The comparison of two stations or places (GH-4826): the climate summary of each side over the years both have. A side is a station of DWD's observations that has the
 // monthly values, or a place found by its name, which stands for the closest such station within 50 km (named, with its distance and height). One request for both
@@ -108,7 +109,11 @@ watch([sides, view, period], () => {
 // ---- the stations -----------------------------------------------------------------------------------------------------------
 
 const compareFetch: CompareFetch = (url, options) => $fetch<never>(url, { ...options, ...API_FETCH })
-const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData('compare-stations', () => fetchCompareStations(compareFetch))
+const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData(
+  'compare-stations',
+  // a list that no answer comes to is given up, and is a failure like any other (GH-5094)
+  () => withinDeadline(signal => fetchCompareStations((url, options) => compareFetch(url, { ...options, signal }))),
+)
 /** The list could not be had, or DWD did not deliver all of it: no station is then said not to be in it, and none is said to be missing near a place */
 const listFailed = computed(() => !!stationsError.value || !!stationsData.value?.outage)
 // asked again when the connection returns, as the Retry would (GH-4866)

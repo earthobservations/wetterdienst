@@ -9,6 +9,7 @@ import MapStationsNotLoaded from '~/components/MapStationsNotLoaded.vue'
 import MapStripes from '~/components/MapStripes.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
+import { lookedUp, useSettledAnnouncement, useStationNameLookup } from '~/composables/useStationNameLookup'
 import { describeFetchError } from '~/utils/api-error'
 import { comparePath } from '~/utils/compare-link'
 import { formatNumber } from '~/utils/format'
@@ -54,7 +55,7 @@ import { shareImage } from '~/utils/share'
 import { fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { drawn, drawnOf, inWarningBox, withoutOutline } from '~/utils/warnings'
-import { withinDeadline } from '~/utils/within-deadline'
+import { gaveUpWaiting, GHCN_LIST_TIMEOUT_MS, withinDeadline } from '~/utils/within-deadline'
 
 // The map tool (GH-3650), from the design of #3580: the stations of the layer chosen in the panel of the layers button over the map, and a
 // panel beside it (a sheet under it on a phone) that finds a station by name, lists the ones near the centre of the
@@ -150,28 +151,33 @@ const sameStation = ref<string | null>(null)
 
 // ---- the lists of stations ------------------------------------------------------------------------------------
 
-const forecast = useStationList(() => 'forecast', async () =>
-  (await $fetch<{ stations: Station[] }>('/api/stations', { query: FORECAST_STATIONS_QUERY, ...API_FETCH })).stations ?? [])
+const forecast = useStationList(() => 'forecast', async signal =>
+  (await $fetch<{ stations: Station[] }>('/api/stations', { query: FORECAST_STATIONS_QUERY, ...API_FETCH, signal })).stations ?? [])
 // the stations that have climate stripes, which the panel asks the nearest of; no layer of the map
-const stripes = useStationList(() => STRIPES_KIND, async () =>
-  (await fetchStripesStations(stripesFetch, 'dwd', STRIPES_KIND))
+const stripes = useStationList(() => STRIPES_KIND, async signal =>
+  (await fetchStripesStations((url, options) => stripesFetch(url, { ...options, signal }), 'dwd', STRIPES_KIND))
     .map(station => ({ ...station, elevation: station.elevation ?? null })))
-const measured = useStationList(() => `${source.value.resolution}/${source.value.dataset}`, async () =>
+const measured = useStationList(() => `${source.value.resolution}/${source.value.dataset}`, async signal =>
   (await $fetch<{ stations: Station[] }>('/api/stations', {
     query: { ...MEASURED_NETWORK, parameters: `${source.value.resolution}/${source.value.dataset}`, all: 'true' },
     ...API_FETCH,
+    signal,
   })).stations ?? [])
 
 // GHCN daily: all 133k stations, from the app's server as columns (`stationsOfColumns` makes the stations of them)
 // (its names are folded once the list is there, so that a keystroke of the search does not fold 133k of them)
-const ghcn = useStationList(() => 'ghcn', async () =>
-  stationsOfColumns(await $fetch<GhcnStationColumns>(GHCN_STATIONS_ROUTE, API_FETCH)), prepareSearch)
+const ghcn = useStationList(() => 'ghcn', async signal =>
+  stationsOfColumns(await $fetch<GhcnStationColumns>(GHCN_STATIONS_ROUTE, { ...API_FETCH, signal })), prepareSearch, GHCN_LIST_TIMEOUT_MS)
 
 const lists = { forecast, measured, ghcn }
 const current = computed(() => lists[layer.value])
 const stations = computed(() => current.value.stations.value)
 const listStatus = computed(() => current.value.status.value)
-const listFailure = computed(() => current.value.error.value ? describeFetchError(current.value.error.value) : '')
+// the message of a list that was given up (GH-5094) is in English and names nothing the reader can use: the title and the Retry say it
+const listFailure = computed(() => {
+  const error = current.value.error.value
+  return error && !gaveUpWaiting(error) ? describeFetchError(error) : ''
+})
 
 const sourceKey = computed(() => `${source.value.resolution}/${source.value.dataset}`)
 
@@ -237,13 +243,16 @@ function validSource(wanted: MeasuredSource): MeasuredSource {
  * view as it was written, stays picked in the view as it is made right), and no request is made for it.
  */
 async function ensureMeasured(force = false) {
+  // a list asked for again after a failure is on its way from here: the coverage may be waited for first (GH-5094)
+  const release = force && measured.status.value === 'error' ? measured.hold() : undefined
   await loadCoverage()
   // the reader has left the layer, and no station needs the list, while the coverage was on its way
   if (layer.value !== 'measured' && !selectedId.value)
-    return
+    return release?.()
   const valid = validSource(source.value)
   if (valid.resolution === source.value.resolution && valid.dataset === source.value.dataset)
     return measured.ensure(force)
+  release?.()
   const pickedHere = pickedIn === viewKey.value
   // the watch of the source asks again, for the source that exists
   source.value = valid
@@ -293,7 +302,29 @@ const SEARCH_SHOWN = 20
 const searching = computed(() => search.value.trim().length > 0)
 const near = computed(() => nearestStations(stations.value, view.value, 8).map(entry => ({ ...entry, distance: entry.distance as number | null })))
 const searched = computed(() => searchStationsCounted(stations.value, search.value, SEARCH_SHOWN))
-const found = computed(() => searched.value.stations.map(station => ({ station, distance: null as number | null })))
+// the stations of another name of the place ("Munich" for München), which the backend knows, behind the list's own (GH-5108)
+const nameLookup = useStationNameLookup({
+  text: search,
+  query: () => {
+    if (props.example)
+      return undefined
+    if (layer.value === 'ghcn')
+      return GHCN_STATIONS_QUERY
+    return layer.value === 'forecast'
+      ? { provider: FORECAST_STATIONS_QUERY.provider, network: FORECAST_STATIONS_QUERY.network, parameters: FORECAST_STATIONS_QUERY.parameters }
+      : { ...MEASURED_NETWORK, parameters: sourceKey.value }
+  },
+  own: () => searched.value.total,
+  listed: () => stations.value.length > 0,
+})
+const others = computed(() => lookedUp(stations.value, searched.value.stations, nameLookup.ids.value))
+const found = computed(() => [...searched.value.stations, ...others.value].slice(0, SEARCH_SHOWN).map(station => ({ station, distance: null as number | null })))
+/** How many stations answer the search */
+const resultsTotal = computed(() => searched.value.total + others.value.length)
+// what a screen reader is told where the backend was asked: how many there are, once, with the other names in (none is told by the note that there is none)
+const resultsAnnounced = useSettledAnnouncement(() => nameLookup.searched.value && (!nameLookup.pending.value || nameLookup.overdue.value) && found.value.length
+  ? t('shell.resultsCount', resultsTotal.value)
+  : '', () => search.value.trim())
 const entries = computed(() => searching.value ? found.value : near.value)
 const countLabel = computed(() => t('mapTool.count', { count: stations.value.length, shown: formatNumber(stations.value.length, formatLanguage.value, 0) }))
 const mapLabel = computed(() => t('mapTool.mapLabel', { layer: layerLabel.value }))
@@ -1364,6 +1395,9 @@ defineExpose({
               <p v-else-if="!stations.length" class="text-sm text-muted" data-testid="map-empty">
                 {{ t('mapTool.noStations') }}
               </p>
+              <p v-else-if="searching && !found.length && nameLookup.pending.value" class="text-sm text-muted">
+                {{ t('common.loading') }}
+              </p>
               <p v-else-if="searching && !found.length" class="text-sm text-muted" role="status" data-testid="map-no-results">
                 {{ t('mapTool.noResults') }}
               </p>
@@ -1379,8 +1413,11 @@ defineExpose({
                 </li>
               </ul>
               <!-- the list shows the best few: how many there are in all is said, as the header's "N more" counts the same stations -->
-              <p v-if="searching && searched.total > found.length" class="mt-2 text-sm text-muted" data-testid="map-results-of">
-                {{ t('mapTool.resultsOf', { shown: found.length, total: searched.total }) }}
+              <p v-if="searching && resultsTotal > found.length" class="mt-2 text-sm text-muted" data-testid="map-results-of">
+                {{ t('mapTool.resultsOf', { shown: found.length, total: resultsTotal }) }}
+              </p>
+              <p class="sr-only" role="status" data-testid="map-search-results">
+                {{ resultsAnnounced }}
               </p>
               <!-- a click on the map, by keyboard: the place at the centre of the map, which the arrow keys move -->
               <template v-if="!searching && stations.length">
@@ -1471,7 +1508,7 @@ defineExpose({
                   variant="outline"
                   icon="i-ph-warning-circle"
                   :title="t('mapTool.stationsFailed')"
-                  :description="listFailure"
+                  :description="listFailure || undefined"
                   :actions="[{ label: t('common.retry'), onClick: () => retryList() }]"
                   data-testid="map-failure"
                 />

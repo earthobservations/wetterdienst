@@ -16,6 +16,13 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Map, Forecast, Explorer, History, Climate stripes, Compare]` the search of a station list finds
+  a station by another name of its place too ("Munich" for München), where the text matches fewer
+  than five stations itself: the backend is then asked for the text (backend 0.209.0 or later), and
+  what it finds is listed behind the list's own matches (GH-5108)
+
 ### Changed
 
 - `[Share]` the Share button does the same in every tool: with a mouse one press copies the link, on
@@ -23,9 +30,15 @@ Types of changes:
   is gone. The picture's address is now copied beside the picture: by the icon next to the widget's
   on the Forecast, in the Download image menu of the Climate stripes, and under the warnings of a
   place on the Map (GH-5128)
+- `[Explorer]` `[Query]` the server's warnings about an answer are written for readers of the page,
+  in its language, instead of the server's English text with option names (GH-5066)
 
 ### Fixed
 
+- `[Map, Climate stripes, Compare]` a list of stations that no answer comes to is given up after 90
+  seconds (the NOAA GHCN daily lists, which take longer to make, after 6 minutes) and can be
+  asked for again with Retry, as are the server's settings by whatever needs them next. The station
+  list of Climate stripes has a Retry now where it failed for want of an answer (GH-5094)
 - `[Docs]` a command in a shell sample that is too long for a narrow screen breaks between its
   words, not inside or after the `--` of an option (GH-5104)
 - `[Docs]` a link to a section that a documentation page folds away opens the fold and scrolls to

@@ -10,18 +10,20 @@ import { downloadBlob } from '~/utils/chart-image'
 import { comparePath } from '~/utils/compare-link'
 import { formatNumber, formatSigned } from '~/utils/format'
 import { ghcnCountryName } from '~/utils/ghcn-country'
-import { GHCN_NETWORK } from '~/utils/map-tool'
+import { GHCN_NETWORK, GHCN_STATIONS_QUERY } from '~/utils/map-tool'
 import { processingNote } from '~/utils/processing-note'
+import { isOutage } from '~/utils/request-error'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { shareImage } from '~/utils/share'
 import { stripesMethodNote, stripesMirrorNote, stripesReferenceShort, stripesReferenceText, stripesSummaryParams, stripeYears } from '~/utils/stripes'
 import { isStripesDrawing, STRIPES_VIEW_QUERY, stripesViewFromQuery, stripesYearFromQuery } from '~/utils/stripes-model'
 import { MENU_SCALE } from '~/utils/stripes-option'
 import { MIN_RECORD_YEARS, StripesRefusedError } from '~/utils/stripes-scale'
-import { dwdStripesQuery, fetchStripes, fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
+import { DWD_STRIPES_PARAMETER, dwdStripesQuery, fetchStripes, fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { stripesCsv, stripesTableColumns, stripesTableYears } from '~/utils/stripes-table'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { stripesUnitTargets, unitSymbol } from '~/utils/unit-targets'
+import { GHCN_LIST_TIMEOUT_MS, withinDeadline } from '~/utils/within-deadline'
 
 // The tour's own copy of the tool (GH-5035): it starts from the example in place of the address, writes no address, and asks for its list under a key of its
 // own, so that the reader's tool beside it keeps what it holds
@@ -87,8 +89,12 @@ const showSource = ref(settings.value.stripes.showSource)
 // the source and kind chosen, which the key says so that a change of either is a new list and not the one before
 const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData(
   computed(() => `stripes-stations-${source.value}-${kind.value}-${props.fetchScope ?? ''}`),
-  () => fetchStripesStations(stripesFetch, source.value, kind.value),
+  // a list that no answer comes to is given up, and is a failure like any other (GH-5094)
+  () => withinDeadline(signal => fetchStripesStations((url, options) => stripesFetch(url, { ...options, signal }), source.value, kind.value), source.value === 'ghcn' ? GHCN_LIST_TIMEOUT_MS : undefined),
 )
+// what failed for want of an answer is offered again by the picker's Retry, as the explorer's list is
+const stationsOutage = computed(() => !!stationsError.value && isOutage(stationsError.value))
+const { busy: stationsRetrying, retry: retryStations } = useRetry(() => refreshStations())
 
 // A station of GHCN daily that a link names and the list has not: the list is the stations that still report and span ten years (which the
 // 133,041 of the layer would be too many for a picker without), and a link from the map may be to one that has
@@ -133,8 +139,13 @@ async function takeLinkedStation(id: string) {
 }
 
 // what of the stations failed is asked for again when the connection returns (GH-4866)
-useRetryWhenOnline(() => !!stationsError.value && !stationsPending.value, () => refreshStations())
+useRetryWhenOnline(() => !!stationsError.value && !stationsPending.value, retryStations)
 useRetryWhenOnline(() => !!linkedFailure.value, () => takeLinkedStation(linkedFailure.value!.id))
+
+// what the list is of, for the backend to look up other names of a place in it (GH-5108)
+const nameQuery = computed(() => source.value === 'ghcn'
+  ? GHCN_STATIONS_QUERY
+  : { provider: 'dwd', network: 'observation', parameters: DWD_STRIPES_PARAMETER[kind.value] })
 
 // The station picker's selection, one array per chosen station: a new array on every render read to the map
 // as a new selection, which turned centring on it back on.
@@ -604,9 +615,13 @@ defineExpose({
               :selected="pickedStations"
               :loading="stationsPending"
               :error="!!stationsError"
+              :retryable="stationsOutage"
+              :retrying="stationsRetrying"
               locate="list"
+              :name-query="nameQuery"
               :network="source === 'ghcn' ? GHCN_NETWORK : { provider: 'dwd', network: 'observation' }"
               @update:selected="onPick"
+              @retry="retryStations"
             />
 
             <!-- the station of the link could not be asked for: said as the failure it is, not as a station that is not there -->

@@ -135,6 +135,9 @@ let stripesStations: Array<typeof STRIPES_STATIONS[number]> = STRIPES_STATIONS
 
 async function stationsOf(event: H3Event) {
   const query = getQuery(event) as Record<string, string>
+  // a lookup by another name of a place (GH-5108): none, but where a test says otherwise. It is no read of a list
+  if (query.name)
+    return { stations: [] }
   asked.stations.push(query)
   if (stationsFailures > 0 && query.network === 'mosmix') {
     stationsFailures--
@@ -343,6 +346,68 @@ describe('the map tool', () => {
     expect(asked.stations[0]).toMatchObject({ provider: 'dwd', network: 'mosmix', parameters: 'hourly/large', all: 'true' })
   })
 
+  it('gives up a list of stations that never comes, says so without the browser\'s words, and asks again with Retry (GH-5094)', async () => {
+    let hangs = true
+    registerEndpoint('/api/stations', event => hangs ? new Promise(() => {}) : stationsOf(event))
+    onTestFinished(() => void registerEndpoint('/api/stations', stationsOf))
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    const wrapper = await mountMap()
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    const failure = () => wrapper.find('[data-testid="map-failure"]')
+    await vi.waitFor(() => expect(failure().exists()).toBe(true))
+    expect(failure().text()).toContain('The stations could not be loaded')
+    expect(failure().text()).not.toContain('No answer came')
+    hangs = false
+    await failure().findAll('button').find(button => button.text() === 'Retry')!.trigger('click')
+    await vi.waitFor(() => expect(stage.props.stations).toHaveLength(4))
+  })
+
+  it('waits for the list of GHCN daily past what the app\'s server waits for the backend (GH-5094)', async () => {
+    ghcnListDelay = 100_000
+    onTestFinished(() => {
+      ghcnListDelay = 0
+    })
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    await chooseLayer(wrapper, 'ghcn')
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 5000)
+    expect(wrapper.find('[data-testid="map-failure"]').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await vi.waitFor(() => expect(stage.props.stations).toHaveLength(5))
+  })
+
+  it('is loading again from the press of Retry, while the coverage that never comes is waited for first, and asks for the list once (GH-5094)', async () => {
+    let listAsks = 0
+    registerEndpoint('/api/stations', (event) => {
+      if (getQuery(event).network !== 'observation')
+        return stationsOf(event)
+      listAsks++
+      return new Promise(() => {})
+    })
+    coverageHangs = true
+    onTestFinished(() => {
+      coverageHangs = false
+      registerEndpoint('/api/stations', stationsOf)
+    })
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    await chooseLayer(wrapper, 'measured')
+    await vi.advanceTimersByTimeAsync(2 * CATALOGUE_TIMEOUT_MS + 2000)
+    const failure = () => wrapper.find('[data-testid="map-failure"]')
+    await vi.waitFor(() => expect(failure().exists()).toBe(true))
+    await failure().findAll('button').find(button => button.text() === 'Retry')!.trigger('click')
+    // no card to press again while the coverage is waited for
+    expect(failure().exists()).toBe(false)
+    expect(listAsks).toBe(1)
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(listAsks).toBe(2))
+  })
+
   it('draws the stations that have a position, the forecast points only, and not the one that has none', async () => {
     const wrapper = await mountMap()
     await vi.waitFor(() => expect(stage.props.stations).toHaveLength(4))
@@ -417,6 +482,20 @@ describe('the map tool', () => {
 })
 
 describe('the list beside the map', () => {
+  it('finds a station by another name of its place, which the backend knows, behind the list\'s own matches (GH-5108)', async () => {
+    registerEndpoint('/api/stations', (event) => {
+      const query = getQuery(event) as Record<string, string>
+      return query.name === 'Munich' ? { stations: [FORECAST_STATIONS[2]] } : stationsOf(event)
+    })
+    onTestFinished(() => void registerEndpoint('/api/stations', stationsOf))
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    await wrapper.find('#map-search').setValue('Munich')
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="map-list"] [data-station-id]').map(row => row.attributes('data-station-id'))).toEqual(['10865']))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="map-search-results"]').text()).toBe('1 result'))
+    expect(wrapper.find('[data-testid="map-no-results"]').exists()).toBe(false)
+  })
+
   it('lists the stations nearest the centre of the map, nearest first, each with its distance, and follows the map as it moves', async () => {
     const wrapper = await mountMap()
     await listed(wrapper)
@@ -470,7 +549,8 @@ describe('the list beside the map', () => {
     await search.setValue('10147')
     expect(wrapper.findAll('[data-testid="map-list"] li').map(item => item.find('.font-semibold').text())).toEqual(['HAMBURG-FUHLSBUETTEL'])
     await search.setValue('nowhere')
-    expect(wrapper.find('[data-testid="map-no-results"]').text()).toBe('No station matches this search.')
+    // said once the backend has found none by another name either (GH-5108)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="map-no-results"]').text()).toBe('No station matches this search.'))
     expect(wrapper.find('[data-testid="map-list"]').exists()).toBe(false)
   })
 })
