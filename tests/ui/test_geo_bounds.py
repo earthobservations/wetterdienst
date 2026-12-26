@@ -457,16 +457,14 @@ def test_the_readings_are_taken_in_the_order_of_the_group() -> None:
     groups = Queue()
     groups.put(("c", "a", "d", "b"))
 
-    result = apply_interpolation(
-        row,
+    df = apply_interpolation(
+        pl.DataFrame({station_id: [value] for station_id, value in row.items()}),
         stations,
         groups,
-        resolution="daily",
-        dataset="climate_summary",
         parameter="temperature_air_mean_2m",
         utm_x=0.0,
         utm_y=0.0,
         nearby_stations=[],
     )
 
-    assert result[3] == pytest.approx(100.0)
+    assert df.get_column("value").to_list() == [pytest.approx(100.0)]
