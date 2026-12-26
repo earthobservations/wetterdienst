@@ -29,7 +29,7 @@ MCP tools do the same.
 
 The command line (`--sql`, `--sql-values`) and the library (`filter_by_sql`, `filtered_by_sql`) keep their SQL filters:
 there the caller is the host's own user, who could run the SQL in their own DuckDB. See [Python
-API](../python-api.md#sql).
+API](../python-api/results.md#sql).
 
 > [!WARNING]
 > The condition runs on a DuckDB connection that cannot reach files or the network, with a memory limit. That is defence

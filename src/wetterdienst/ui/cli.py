@@ -831,7 +831,7 @@ elevation_opt = click.option(
     type=click.FLOAT,
     help=(
         "Elevation of the reference point in metres above sea level. Given, a quantity that "
-        "falls with height -- air temperature, dew point -- is brought from each station's "
+        "falls with height -- air temperature, dew point, pressure at station height -- is brought from each station's "
         "altitude to this one, which is what tells a valley reading from a summit one. "
         "Applies to --station as well, where it is the elevation asked about rather than "
         "the station's own. A station of unknown elevation is left out for such a quantity."

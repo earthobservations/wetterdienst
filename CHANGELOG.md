@@ -34,6 +34,13 @@ Types of changes:
 - `interpolate` is much faster on long series, as the calculation now takes a fraction of the time
   it did: with its data cached, a year of two hourly parameters takes about 40 % less, sixteen
   years of them about 80 % less. The results are the same (GH-4858)
+- **Breaking**: `interpolate` and `summarize` bring a pressure at station height
+  (`pressure_air_site` and its `_mean`, `_max`, `_min`) to the elevation of the point, with the
+  barometric formula. Values change, by 100 hPa and more in the mountains, where you pass
+  `elevation` or name a station as the point: fetch a series you stored that way again. As for
+  temperature, a station of unknown height is left out, so a request can now be refused
+  (`NoStationsWithElevationError`), and an elevation outside -500 to 9000 m is refused for these
+  parameters. For the readings as they came, ask by coordinates without an elevation (GH-5153)
 
 ### Removed
 
@@ -43,6 +50,11 @@ Types of changes:
 
 ### Fixed
 
+- `[Docs]` interpolation is not "bilinear" over the four closest stations: each timestamp is linear
+  within a triangle of the first four stations, nearest first, that surround the point and have a
+  value, and precipitation is 0 where the interpolated yes/no is below 0.5 (GH-5155)
+- `[Docs]` the Python API page showed `filter_by_wigos_id` on `dwd/mosmix`, which has no WIGOS ids
+  and finds nothing; the example is on `dwd/observation` now (GH-5104)
 - `[Docs]` the MCP page said only `values` and `stations` offer `ndjson` (`statistics` does too),
   and the usage metrics page named a `wetterdienst mcp` server on stdio, which does not exist
   (GH-5104)

@@ -33,8 +33,8 @@ from wetterdienst.core.util import (
     count_stations_in_reach,
     decimals_for,
     extract_station_values,
+    height_correction_for,
     hold_stations_in_reach,
-    lapse_rate_for,
     no_elevation_in_reach_error,
     one_row_per_station,
     open_parameter_data,
@@ -43,6 +43,7 @@ from wetterdienst.core.util import (
     place_station,
     reduce_to_elevation,
     report_elevation_exclusions,
+    require_elevation_for_pressure,
     unanswerable_at_elevation,
     walk_was_done_at,
     widest_station_distance,
@@ -246,6 +247,7 @@ def request_stations(  # noqa: C901
         # network whose stations have no position is told so all the same, which needs no station list
         request._warn_no_positions()  # noqa: SLF001
         return {}, {}, {}, set()
+    require_elevation_for_pressure((p.name for p in estimated_parameters(request, "interpolation")), elevation)
     param_dict = {}
     stations_dict = {}
     dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation] = {}
@@ -460,13 +462,13 @@ def apply_station_values_per_parameter(
         )
         if result_series_param.drop_nulls("value").is_empty():
             continue
-        lapse_rate = lapse_rate_for(parameter, unit_converter, convert_units=options.convert_units)
-        if not can_answer_at_elevation(station.get("elevation"), lapse_rate, elevation):
+        correction = height_correction_for(parameter, unit_converter, convert_units=options.convert_units)
+        if not can_answer_at_elevation(station.get("elevation"), correction, elevation):
             # asked before the parameter gets an entry of its own: an entry with no station column
             # in it comes back as rows with no resolution, dataset or parameter either, the date
             # grid padded out with nulls where the values would have been
             log.info(
-                f"station {station['station_id']} has no elevation, so it says nothing about "
+                f"station {station['station_id']} has no usable elevation, so it says nothing about "
                 f"{parameter.name} at {elevation} m and is left out",
             )
             # noted, not only logged: where this empties a parameter the caller is owed the
@@ -493,7 +495,7 @@ def apply_station_values_per_parameter(
             result_series_param, on="timestamp", how="left"
         )
         result_series_param = result_series_param.get_column("value")
-        reduced = reduce_to_elevation(result_series_param, lapse_rate, station.get("elevation"), elevation)
+        reduced = reduce_to_elevation(result_series_param, correction, station.get("elevation"), elevation)
         if reduced is None:  # pragma: no cover - the check above turns such a station away already
             continue
         result_series_param = reduced.rename(station["station_id"])

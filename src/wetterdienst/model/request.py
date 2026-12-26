@@ -1906,9 +1906,9 @@ class TimeseriesRequest:
         Args:
             latlon: Latitude and longitude for the requested point.
             elevation: Elevation of the requested point in metres above sea level. Given, the quantities that fall with
-                elevation -- air temperature, dew point -- are brought from each station's altitude to
-                this one before being interpolated, which is what tells a valley reading from a
-                summit one. Left out, the readings are interpolated as they come.
+                elevation -- air temperature, dew point, pressure at station height -- are brought from
+                each station's altitude to this one before being interpolated, which is what tells a
+                valley reading from a summit one. Left out, the readings are interpolated as they come.
 
         Returns:
             InterpolatedValuesResult: Interpolated values.
@@ -1917,7 +1917,8 @@ class TimeseriesRequest:
             NoStationsWithElevationError: Where an elevation is asked about and leaving out the
                 stations whose elevation the provider does not report leaves nothing that can answer
                 it. A few providers report no elevation for any station.
-            RequestError: Where the elevation is NaN or infinite.
+            RequestError: Where the elevation is NaN or infinite, or, for a pressure at station height, outside -500 to
+                9000 m.
 
         """
         return self._interpolate(latlon, elevation)
@@ -2035,11 +2036,13 @@ class TimeseriesRequest:
 
         """
         _require_finite_elevation(elevation)
+        from wetterdienst.core.util import named_station_elevation  # noqa: PLC0415
+
         df_all = self._stations_to_select_among()
         latitude, longitude, station_elevation = self._get_position_by_station_id(station_id, df_all=df_all)
         return self._interpolate(
             (latitude, longitude),
-            elevation if elevation is not None else station_elevation,
+            elevation if elevation is not None else named_station_elevation(self.parameters, station_elevation),
             df_all=df_all,
         )
 
@@ -2065,7 +2068,8 @@ class TimeseriesRequest:
             NoStationsWithElevationError: Where an elevation is asked about and leaving out the
                 stations whose elevation the provider does not report leaves nothing that can answer
                 it. A few providers report no elevation for any station.
-            RequestError: Where the elevation is NaN or infinite.
+            RequestError: Where the elevation is NaN or infinite, or, for a pressure at station height, outside -500 to
+                9000 m.
             LocationOutOfRangeError: Where the latitude or longitude is NaN or infinite.
 
         """
@@ -2175,11 +2179,13 @@ class TimeseriesRequest:
 
         """
         _require_finite_elevation(elevation)
+        from wetterdienst.core.util import named_station_elevation  # noqa: PLC0415
+
         df_all = self._stations_to_select_among()
         latitude, longitude, station_elevation = self._get_position_by_station_id(station_id, df_all=df_all)
         return self._summarize(
             (latitude, longitude),
-            elevation if elevation is not None else station_elevation,
+            elevation if elevation is not None else named_station_elevation(self.parameters, station_elevation),
             df_all=df_all,
         )
 

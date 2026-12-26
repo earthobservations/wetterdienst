@@ -147,7 +147,7 @@ for (const mode of ['light', 'dark'] as const) {
     useColorMode(mode)
 
     test('has 4.5:1 of its text and 3:1 of its icon, of every kind, on screen and on paper', async ({ page }) => {
-      for (const path of ['/docs/usage/python-api', '/docs/data/provider/dwd/phenology', '/docs/data/provider/nws/observation']) {
+      for (const path of ['/docs/usage/python-api/select', '/docs/data/provider/dwd/phenology', '/docs/data/provider/nws/observation']) {
         await page.goto(path)
         await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${mode}\\b`))
         // the callout and its icon fade from one colour to the other, which a reading in between is not to see

@@ -109,7 +109,7 @@ def request_weather_data(
 
 def interpolate_data(latitude: float, longitude: float, data: Data) -> None:
     """Interpolate the weather data for a given location."""
-    # function for bilinear interpolation
+    # function for linear interpolation within a triangle
     f = interpolate.LinearNDInterpolator(points=list(zip(data.utm_x, data.utm_y, strict=False)), values=data.values)
     x, y, _, _ = utm.from_latlon(latitude, longitude)
     interpolated = f(x, y)

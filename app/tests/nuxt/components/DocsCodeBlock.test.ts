@@ -22,4 +22,10 @@ describe('the code block of the documentation', () => {
     expect(wrapper.find('pre').text()).toBe('print(1)')
     wrapper.unmount()
   })
+
+  it('marks a recorded output, which the style sheet joins to the code above it', async () => {
+    const wrapper = await mountSuspended(DocsCodeBlock, { attrs: { filename: 'Output' }, slots: { default: () => '1' } })
+    expect(wrapper.classes()).toContain('docs-output')
+    wrapper.unmount()
+  })
 })

@@ -154,7 +154,8 @@ The answer, shortened:
     - `request.elevation`: the elevation in metres of the point the values were made for. It is the one given, or that
       of the `station` naming the point; `null` for none.
     - `request.elevation_corrected`: the parameters (`resolution/dataset/parameter`) whose readings were brought from
-      each station's height to it. Only quantities that fall with height (air temperature at 2 m, the dew point) are.
+      each station's height to it. Only quantities that fall with height (air temperature at 2 m, the dew point, pressure at station
+      height) are.
     - A parameter that is not listed was not corrected, whatever `elevation` says.
 - `counts.rows` counts the items of `values` (one per timestamp in the wide shape), the stations listed, or the
   histories.
