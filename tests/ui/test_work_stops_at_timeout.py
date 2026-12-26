@@ -68,6 +68,8 @@ class SlowProvider:
         self._holds: dict[str, threading.Event] = {}
         #: the stations whose readings lie outside the window asked for, so that they yield no chunk of a stream
         self._outside: set[str] = set()
+        #: the stations whose collection raises once it is let go
+        self._failing: set[str] = set()
         self._arrived: dict[str, threading.Event] = {}
         #: the cancellation each station was collected under: that of the request, seen from the thread of its walk
         self.cancellations: dict[str, Cancellation | None] = {}
@@ -106,6 +108,9 @@ class SlowProvider:
                 hold = provider._holds.get(station_id)
                 if hold is not None:
                     hold.wait(_HANG)
+                if station_id in provider._failing:
+                    msg = "the station failed"
+                    raise ValueError(msg)
                 year = 1990 if station_id in provider._outside else 2000
                 return pl.DataFrame(
                     {
@@ -149,6 +154,10 @@ class SlowProvider:
     def outside_window(self, *stations: str) -> None:
         """Give `stations` readings the window does not hold: the walk passes over them without a result."""
         self._outside.update(stations)
+
+    def fail(self, station: str) -> None:
+        """Have the collection of `station` raise, once it is no longer held."""
+        self._failing.add(station)
 
     def release(self) -> None:
         """Let every held station go."""

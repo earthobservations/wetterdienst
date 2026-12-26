@@ -824,6 +824,107 @@ def test_the_walk_of_a_stream_whose_late_chunk_has_rows_is_freed_without_a_colle
     assert slow.snapshot() == STATIONS[:2]
 
 
+@pytest.mark.parametrize("fmt", ["ndjson", "csv"])
+def test_the_walk_of_a_stream_whose_late_station_raises_is_freed_without_a_collection(
+    live_port: int,
+    slow: SlowProvider,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    fmt: str,
+) -> None:
+    """The station in hand fails: its exception has the frames of the walk, and nothing may keep it (GH-5068)."""
+    time_out_at(slow, monkeypatch, "00001", module=streaming)
+    slow.fail("00001")
+    gc.collect()
+    gc.disable()
+    # a captured record keeps the traceback it was logged with, and through it the walk
+    logging.disable(logging.CRITICAL)
+    try:
+        with _Connection(live_port) as connection:
+            connection.get(_target(STATIONS[:6], format=fmt, timestamp="2000-01-01/2000-12-31"))
+            while not connection.buffer.endswith(b"0\r\n\r\n"):
+                chunk = connection.socket.recv(65536)
+                if not chunk:
+                    break
+                connection.buffer += chunk
+        assert slow.ended == 0
+        slow.release()
+        _wait(lambda: _middleware().in_flight == 0, "the place given back")
+        _wait(slow.walk_is_freed, "the walk freed")
+        _wait(lambda: slow.ended == 1, "the walk closed")
+    finally:
+        logging.disable(logging.NOTSET)
+        gc.enable()
+    assert slow.snapshot() == STATIONS[:2]
+
+
+def test_the_walk_of_a_csv_stream_whose_station_raises_after_its_client_left_is_freed_without_a_collection(
+    live_port: int,
+    slow: SlowProvider,  # noqa: F811
+) -> None:
+    """The response is gone when the station fails: its exception may keep nothing either (GH-5068)."""
+    slow.hold("00001")
+    slow.fail("00001")
+    gc.collect()
+    gc.disable()
+    logging.disable(logging.CRITICAL)
+    try:
+        with _Connection(live_port) as connection:
+            connection.get(_target(STATIONS[:6], format="csv", timestamp="2000-01-01/2000-12-31"))
+            assert slow.arrived("00001").wait(_HANG), "the walk did not reach the second station"
+        walk = slow.cancellations["00001"]
+        assert walk is not None
+        _wait(walk.is_set, "the client told to have left")
+        slow.release()
+        _wait(lambda: _middleware().in_flight == 0, "the place given back")
+        _wait(slow.walk_is_freed, "the walk freed")
+    finally:
+        logging.disable(logging.NOTSET)
+        gc.enable()
+
+
+@pytest.mark.usefixtures("slow")
+def test_the_last_chunk_sent_of_a_csv_stream_that_timed_out_is_freed_without_a_collection(
+    live_port: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The traceback of the `TimeoutError` holds the frames that had the chunk in hand (GH-5068)."""
+
+    class Chunk(bytearray):
+        pass
+
+    held: list[weakref.ref] = []
+    reading, release = threading.Event(), threading.Event()
+
+    def chunks(*_args: object, **_kwargs: object) -> Iterator[bytes]:
+        chunk = Chunk(b"sent\n")
+        held.append(weakref.ref(chunk))
+        # Starlette sends `bytes` and `memoryview` only, and a `bytes` cannot be referenced weakly
+        yield memoryview(chunk)
+        del chunk
+        reading.set()
+        assert release.wait(_HANG)
+
+    monkeypatch.setattr(restapi, "csv_stream", chunks)
+    time_out_when(monkeypatch, streaming, reading.is_set)
+    gc.collect()
+    gc.disable()
+    logging.disable(logging.CRITICAL)
+    try:
+        with _Connection(live_port) as connection:
+            connection.get(_target(STATIONS[:2], format="csv", timestamp="2000-01-01/2000-12-31"))
+            # until the connection is cut
+            while chunk := connection.socket.recv(65536):
+                connection.buffer += chunk
+        release.set()
+        _wait(lambda: _middleware().in_flight == 0, "the place given back")
+        _wait(lambda: bool(held) and held[0]() is None, "the chunk sent freed")
+    finally:
+        release.set()
+        logging.disable(logging.NOTSET)
+        gc.enable()
+
+
 @pytest.mark.usefixtures("slow")
 def test_the_late_chunk_of_a_csv_stream_that_timed_out_is_freed_without_a_collection(
     live_port: int,
