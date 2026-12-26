@@ -35,6 +35,8 @@ Types of changes:
 
 ### Fixed
 
+- `[Docs]` a recorded output of a code example keeps its lines whole and scrolls sideways where it
+  is wider than the text, instead of wrapping its tables apart; it still wraps in print (GH-5104)
 - `[Explorer]` interpolation and summary at a chosen station no longer take a listed 0 m or a
   missing-value code such as -999 as its height, which corrected the readings to sea level or below.
   The elevation box then stays empty and says that the height is not given; a shared link holding

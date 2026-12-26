@@ -5,10 +5,11 @@
 // `aria-label` there is dropped), and reads its locale through a composable that the first component to ask shares with all, so a locale given to this
 // block alone is not heard in the browser: the block draws its copy button itself, placed as Nuxt UI places its own (`prose/pre` of its theme).
 // The documentation has no catalogue of its own, so the words are here.
+// A recorded output is a table drawn with characters: its lines do not wrap, and a box that scrolls sideways for it takes the focus, with a name (WCAG 2.1.1).
 // In a shell sample each word of a line is held together, so that it breaks between the words (`app/utils/docs-shell-words.ts`, GH-5104).
 import type { VNode } from 'vue'
 import type { ShellPiece } from '~/utils/docs-shell-words'
-import { useClipboard } from '@vueuse/core'
+import { useClipboard, useResizeObserver } from '@vueuse/core'
 
 defineOptions({ inheritAttrs: false })
 const slots = defineSlots<{ default?: () => VNode[] }>()
@@ -21,6 +22,20 @@ function copyCode() {
 }
 
 const attrs = useAttrs()
+const isOutput = computed(() => attrs.filename === 'Output')
+
+const scrolls = ref(false)
+function measure() {
+  const pre = root.value?.querySelector('pre')
+  scrolls.value = isOutput.value && !!pre && pre.scrollWidth > pre.clientWidth + 1
+}
+// the box changes with the window, the text in it with the arrival of the font
+useResizeObserver(() => isOutput.value ? [root.value, root.value?.querySelector('code')] : [], measure)
+onMounted(() => {
+  measure()
+  void document.fonts?.ready.then(measure)
+})
+const reachable = computed(() => scrolls.value ? { 'tabindex': '0', 'role': 'group', 'aria-label': 'Output' } : {})
 
 /** The children of a node of the rendered Markdown: an array, or the slot a renderer passes them in */
 function childrenOf(node: VNode): VNode[] {
@@ -67,7 +82,7 @@ function content(): VNode[] {
 </script>
 
 <template>
-  <div ref="root" class="docs-code group relative isolate" :class="{ 'docs-output': attrs.filename === 'Output' }">
+  <div ref="root" class="docs-code group relative isolate" :class="{ 'docs-output': isOutput }">
     <UButton
       :icon="copied ? appConfig.ui.icons.copyCheck : appConfig.ui.icons.copy"
       color="neutral"
@@ -78,7 +93,7 @@ function content(): VNode[] {
       data-print="hide"
       @click="copyCode"
     />
-    <ProsePre v-bind="$attrs" :copy="false">
+    <ProsePre v-bind="{ ...$attrs, ...reachable }" :copy="false">
       <component :is="content" />
     </ProsePre>
   </div>

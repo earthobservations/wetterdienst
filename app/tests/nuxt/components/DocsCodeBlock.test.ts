@@ -28,4 +28,26 @@ describe('the code block of the documentation', () => {
     expect(wrapper.classes()).toContain('docs-output')
     wrapper.unmount()
   })
+
+  it.each([
+    ['an output wider than its box takes the focus, with a name', 'Output', 500, '0'],
+    ['an output that fits its box does not', 'Output', 300, undefined],
+    ['a wide block that is no output does not', undefined, 500, undefined],
+  ])('%s', async (_, filename, width, tabindex) => {
+    // happy-dom lays nothing out, so the widths are given
+    Object.defineProperty(HTMLPreElement.prototype, 'scrollWidth', { configurable: true, get: () => width })
+    Object.defineProperty(HTMLPreElement.prototype, 'clientWidth', { configurable: true, get: () => 300 })
+    try {
+      const wrapper = await mountSuspended(DocsCodeBlock, { attrs: { filename }, slots: { default: () => '1' } })
+      await flushPromises()
+      const pre = wrapper.find('pre')
+      expect(pre.attributes('tabindex')).toBe(tabindex)
+      expect(pre.attributes('aria-label')).toBe(tabindex ? 'Output' : undefined)
+      wrapper.unmount()
+    }
+    finally {
+      delete (HTMLPreElement.prototype as { scrollWidth?: number }).scrollWidth
+      delete (HTMLPreElement.prototype as { clientWidth?: number }).clientWidth
+    }
+  })
 })

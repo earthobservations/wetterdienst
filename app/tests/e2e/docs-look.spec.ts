@@ -190,6 +190,25 @@ test.describe('on a phone', () => {
   })
 })
 
+test('keeps the lines of a recorded output whole, in a box that scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/docs/usage/python-api')
+  // the build of the suite has no recorded outputs, so a block of the page is made one, with a line of a table
+  const block = page.locator('.docs-prose .docs-code').first()
+  const pre = block.locator('pre')
+  await block.evaluate((element) => {
+    element.classList.add('docs-output')
+    element.querySelector('pre code')!.textContent = `│ ${'─'.repeat(40)} ┆ ${'value '.repeat(20)}│`
+  })
+  await expect(pre).toHaveCSS('white-space', 'pre')
+  expect(await pre.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  // paper cannot scroll
+  await page.emulateMedia({ media: 'print' })
+  await expect(pre).toHaveCSS('white-space', 'pre-wrap')
+  expect(await pre.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1)
+})
+
 test('shows the title a link names, below the table of contents of a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/docs/usage/quickstart#quickstart')

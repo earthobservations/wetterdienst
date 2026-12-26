@@ -6,6 +6,9 @@ kernelspec:
 
 # Settings and options
 
+This page shows how to change what wetterdienst does, for the whole installation or for a single request, and lists
+every setting and option with its default.
+
 There are two kinds of configuration:
 
 - A **setting** (`Settings`) belongs to the installation: cache, network, keys, the limits of a server.
@@ -15,7 +18,7 @@ Everything has a default, so you only name what you want to change.
 
 ## Change one for a request
 
-Daily values of Dresden-Klotzsche, one column per parameter, the temperature in °F:
+Daily values of Dresden-Klotzsche from 1 to 3 January 2020, one column per parameter, the temperature in °F:
 
 ```{code-cell}
 from wetterdienst import Options
@@ -37,7 +40,6 @@ request = DwdObservationRequest(
 )
 values = request.filter_by_station_id("01048").values().all()
 values.df.select(
-    "timestamp",
     "temperature_air_mean_2m",
     "precipitation_amount",
 )
@@ -63,10 +65,18 @@ DwdObservationRequest(
 - **Command line:** an option as `--shape=wide`; a setting through the environment only.
 - **REST API:** an option as `&shape=wide`; a setting through the environment of the server only.
 
-What a request names wins over the environment, the environment over `.env`, and `.env` over the default. `.env` is
-read from the folder the process is started in. A misspelt variable is ignored, but a wrong name after the `__` of
-an option, as in `WD_TS_PLAUSIBILITY__RNAGE`, is an error. So are a misspelt keyword, such as
-`Settings(cache_disabled=True)`, and a value that is out of range.
+Where a value is set more than once, the first of these wins:
+
+1. what the request names
+2. the environment
+3. the `.env` file in the folder the process is started in
+4. the default
+
+A spelling mistake is not always reported:
+
+- A misspelt variable is ignored.
+- A wrong name after the `__` of an option, as in `WD_TS_PLAUSIBILITY__RNAGE`, is an error.
+- A misspelt keyword, such as `Settings(cache_disabled=True)`, and a value out of range are errors.
 
 <details>
 <summary>Nested names, dictionaries and copies</summary>
