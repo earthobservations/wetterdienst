@@ -375,6 +375,15 @@ phenology date: it takes the nearest station's value). The ranking is cut to the
 (`hold_stations_in_reach`) on every surface; the REST API and MCP also set a check (`TimeseriesRequest._check_reach`) that
 refuses a point with too many of them in reach before the first download.
 
+Why the radius of precipitation follows the resolution (`Options.geo_station_distance_resolution_factors`): a quantity
+that differs much in space does so less the longer it is accumulated. Gauge studies put the correlation length of
+precipitation at roughly 8 km over ten minutes, 27 km over three hours and 33 to 94 km over a day, the upper end for
+the stratiform rain of north-western Europe. The factor stops at 2.0 rather than following that up: past a day terrain
+binds, not correlation (`apply_interpolation` works on UTM x/y and never reads station heights), so precipitation
+reaches no farther than temperature. It stops short at the fine end because an interpolation needs four surrounding
+stations, and even DWD rarely has four rain gauges within 8 km of a point. The factors multiply whatever
+`geo_station_distance_heterogeneous` is set to, with nothing clipping the product.
+
 **Export** (`wetterdienst/io/export.py`) is `ExportMixin`, shared by the stations and values results. It renders to a
 dictionary, JSON, an OGC feature collection and GeoJSON, CSV, a plot and an image, and writes to a target named by a
 connection string with `to_target`: a `file://` path (CSV, Excel, JSON, JSON lines, Feather, Parquet, Zarr or NetCDF,

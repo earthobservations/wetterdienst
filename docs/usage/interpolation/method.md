@@ -1,0 +1,183 @@
+# How an estimate is made
+
+Which stations `interpolate` and `summarize` use, how they are weighted, and what the search radius, the height of
+the point and dry stations change.
+
+## Which stations are used
+
+The stations are read nearest first, out to [the search radius](../interpolation.md#the-search-radius). A station
+needs a reading at a timestamp to count at it.
+
+**Interpolation** takes, at each timestamp, the first group of four of the stations read, nearest first, that surrounds
+the point and in which all four have a value. That need not be the four closest, which may all lie on one side. The value is
+linear within a triangle (scipy's `LinearNDInterpolator`): the three corners of the triangle the point lies in are
+weighted, the nearer the more. The fourth station has the weight 0, though it is named and counts in `distance_mean`.
+
+A station nearer than 1 km (`geo_use_nearby_station_distance`) that has a value answers alone.
+
+![Four stations and the point between them, with their values](../../assets/interpolation.png)
+
+An illustration of a daily temperature at 50.0° N, 8.9° E, in kelvin.
+
+**Summary** takes, at each timestamp, the value of the nearest station read that has one. Reading stops as described
+below (the condition of surrounding groups is the interpolation's alone), so in either estimate a timestamp can be null
+although stations farther out, within the radius, have readings ([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
+
+![A summary takes the value of one station at each timestamp](../../assets/summary.png)
+
+<details>
+<summary>How many stations are read</summary>
+
+Once four stations have values, a further one is read as a matter of course if it adds at least 10 % more timestamps
+with four values (`geo_min_gain_of_value_pairs`). Three more that add less are read as well
+(`geo_num_additional_stations`), and more while none of the groups surrounds the point. The search for surrounding
+groups looks at the nearest 30 stations of a parameter at most; if none of their groups surrounds the point, it takes
+the group of the triangle the point lies in.
+
+</details>
+
+## Rain and new snow
+
+Precipitation amounts, intensities and durations, and new snow, are zero when nothing fell. For these, an
+interpolation also blends "something fell" (1) or "nothing fell" (0) with the same weights, and answers 0 where that
+is below 0.5.
+
+Measured by leaving out one DWD station at a time (`daily/precipitation_more`, 2018 to 2020, 90 stations around
+Berlin, in the Harz and around Garmisch, 98,061 station days). Mean error in mm a day:
+
+| Method | Mean error | Days with rain |
+| --- | --- | --- |
+| measured | | 45.2 % |
+| the library | 0.72 | 46.0 % |
+| without the zero rule | 0.73 | 49.8 % |
+| nearest station | 0.87 | 45.9 % |
+
+By region, the library's error was 0.38 around Berlin, 0.66 in the Harz and 1.00 around Garmisch.
+
+The totals over the period were 0.7 % higher than measured. Precipitation depends on the terrain, and the library does
+not adjust for it: scaling the amounts by long-term averages brought the error to 0.68 mm, but that test used the
+left-out station's own average, which a point without a station does not have, so the real gain would be smaller
+([#5154](https://github.com/earthobservations/wetterdienst/issues/5154)). Hourly amounts were not tested.
+
+## The radius and the resolution
+
+Rain differs most over short times: a sum of ten minutes changes within a few kilometres, a daily one far less. So the
+radius for precipitation, new snow and visibility is multiplied by a factor of the resolution. The summarized codes and day
+counts of these (`weather_significant*`, `precipitation_form`, `visibility_index` and others) use the same radius:
+
+| Resolution | Factor | Radius |
+| --- | --- | --- |
+| minutes (`1_minute` to `15_minutes`) | 0.75 | 15 km |
+| `hourly` | 1.0 | 20 km |
+| `6_hours`, `subdaily` | 1.5 | 30 km |
+| `daily`, `monthly`, `annual` | 2.0 | 40 km |
+
+`geo_station_distance_heterogeneous` is the radius that is multiplied. The other one,
+`geo_station_distance_homogeneous` (40 km), is the same at every resolution. A distance given for one parameter in
+`geo_station_distance` is used as it is. The factors are `geo_station_distance_resolution_factors`, set in Python or
+the environment only:
+
+```python
+from wetterdienst import Options
+
+options = Options(
+    geo_station_distance_resolution_factors={"10_minutes": 1.0}
+)
+options.geo_station_distance_for(
+    "precipitation_amount",
+    "10_minutes",
+)
+# 20.0
+```
+
+Raising `geo_station_distance_heterogeneous` moves every resolution with it. In a sparse network, 15 km may not reach
+four stations.
+
+A key of `geo_station_distance` must be a parameter name, and a distance must not be negative. A radius for a
+parameter that neither estimate covers is a warning. A name renamed in one dataset only (`wind_speed`, which is
+`wind_speed_mean_last_10min` in some hourly data) is still a key for the datasets that keep it, so use the new name for
+the renamed parameter.
+
+## Height and pressure
+
+With the height of the point, a reading of a quantity that falls with height (29
+parameters: air temperature, the dew points and the pressures at station height) is brought to it before it is
+blended or taken:
+
+- **Air temperature** at 2 m by 0.65 K per 100 m, **dew point** by about 0.2 K per 100 m.
+- **Pressure at station height** (`pressure_air_site` and its `_mean`, `_max`, `_min`) by the ratio the
+  [standard atmosphere](https://en.wikipedia.org/wiki/International_Standard_Atmosphere) has at the two heights (the
+  barometric formula). No temperature is read for it.
+
+Nothing else is corrected: not temperatures at 5 or 10 cm or in the ground, not pressure reduced to sea level, not
+vapour pressure. The answer says what was done in `metadata.request.elevation` and `elevation_corrected`.
+
+A station of unknown height is left out for these quantities. So is a `noaa/ghcn` station listed at 0.0, which GHCN
+writes for an unknown height. If that leaves a parameter with no station, and nothing else in the request can be
+answered, the request fails with `NoStationsWithElevationError`. Otherwise the rest is answered and an
+`elevation-unknown` warning names what is missing. With fewer than four stations in reach, an interpolation can
+instead answer empty or null without either ([#5170](https://github.com/earthobservations/wetterdienst/issues/5170)). For pressure, a height outside -500 to 9000 m is refused.
+
+A station named as the point (`*_by_station_id`) is answered at its own height unless you give another. For readings
+as they were taken, pass its coordinates to `interpolate` instead.
+
+<details>
+<summary>Why it matters, and special cases</summary>
+
+- Around Garmisch the stations within 40 km span 630 m to 2956 m, which is 15 K of air temperature and some 250 hPa
+  of pressure at one time. Blending them uncorrected treats a difference in height as one in place.
+- The height is not taken from the stations: one interpolated from them would cancel out of the correction.
+- Some providers list no height at all (FMI, IPMA, the Environment Agency among them), so a corrected quantity with
+  an elevation is refused there, or for an interpolation with few stations answered empty (see above).
+- A `noaa/ghcn` station at 0.0 keeps its height if the list of another resolution of the request gives one. Named as
+  the point, a station at 0.0 asks without an elevation. A 0.0 of any other provider is a height.
+- A station with a height outside -500 to 9000 m is left out for pressure; named as the point, it gives no elevation.
+
+</details>
+
+### How good the pressure correction is
+
+Hourly pressure of one MeteoSwiss station, brought to the height of another at most 40 km away and compared with what
+that one read, in winter 2022/23 and summer 2023. Mean error, and the error 95 % of the hours stay within, in hPa:
+
+| Height difference | Winter | Summer | Not corrected |
+| --- | --- | --- | --- |
+| below 100 m | 0.6 (2.1) | 0.5 (2.0) | 5 |
+| 100 to 300 m | 1.1 (4.8) | 1.3 (5.7) | 21 |
+| 300 to 600 m | 1.5 (3.4) | 1.8 (3.7) | 49 |
+| 600 to 1000 m | 2.2 (5.3) | 3.2 (6.2) | 84 |
+| 1000 to 1500 m | 2.9 (7.0) | 5.1 (9.1) | 129 |
+| 1500 to 2000 m | 4.2 (10) | 6.3 (11) | 176 |
+| over 2000 m | 5.6 (14) | 8.1 (16) | 235 |
+
+Beyond about 1000 m it is off by several hPa, as much as a change of the weather, so it then tells the level and not
+small differences from day to day. An interpolation from the surrounding stations was off by 1.6 hPa (winter) and
+2.4 hPa (summer), and by 1.3 hPa where all stations are within a few hundred metres of one another, as around Berlin.
+The height is the ground's: a barometer mounted higher or lower is off by about 1 hPa per 10 m. To compare places,
+ask for pressure reduced to sea level.
+
+## What is left out
+
+Neither `interpolate` nor `summarize` covers what says nothing about a point when taken from a station elsewhere:
+
+- quality marks (they are the `quality_flags` column of `values`);
+- the error or uncertainty of a station's own reading or forecast (`error_absolute_*`, `*_uncertainty`);
+- quantities of one body of water (discharge, stage, water temperature, groundwater, waves, flow) and of a road
+  (`road_surface_condition*`);
+- the layers of a station's own sky or ground (`cloud_*_layer1` to `4`, `frozen_ground_layer_*`,
+  `thawing_thickness_*`);
+- wind directions: a blend of 350° and 10° gives south, and a calm is null, so a summary would take a bearing from a
+  station farther out;
+- events and codes a source writes only where they happened (`weather_type_*`, `count_days_multiday_*` of NOAA GHCN,
+  the observed `weather`, `weather_past`, `weather_secondary_past`);
+- the classes of pollen load, which are given for regions without a position;
+- values computed from a station's position or kept for the record (`sun_zenith_angle`, `true_local_time_offset`,
+  `count_days_valid_*`, `count_days_in_month`, `count_hours_in_month`, `*_measurement_method`,
+  `climate_correction_factor`);
+- a running total since a date of the source's own (`precipitation_amount_water_year`);
+- soil temperatures of an unrecorded cover (`temperature_soil_*_unknown_*`), leaf wetness and the optical density of
+  a cloud.
+
+**Summarized only**, never averaged: `precipitation_form`, `precipitation_index`, `precipitation_type_flags`,
+`weather_significant*`, `weather_last_6h`, `visibility_index`, `soil_state_index`, the `count_days_*`,
+`count_weather_type_*` and `count_hours_cooling_degree` of a station, `phenology_*` and `uv_index_max`.

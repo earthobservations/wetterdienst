@@ -155,7 +155,7 @@ def test_the_docs_count_the_quantities_that_are_corrected() -> None:
     """The number the docs give is the number of the table."""
     corrected = [name for name in PARAMETERS if falls_with_height(name)]
 
-    docs = Path(__file__).parents[2] / "docs" / "usage" / "interpolation.md"
+    docs = Path(__file__).parents[2] / "docs" / "usage" / "interpolation" / "method.md"
     assert f"({len(corrected)}\nparameters:" in docs.read_text(encoding="utf-8")
 
 
