@@ -269,7 +269,7 @@ without that proxy (`docs/web-app/run-your-own.md`, `app/tests/unit/rate-limit.t
 not taken (`exclude-newer`). A pull request that changes `pyproject.toml` or `uv.lock` fails where the lock does not
 match the manifest (`uv lock --check` in `vulnerable.yml`; the other jobs run `uv sync`, which resolves a stale lock
 again on the runner). What the lock does not pin: the build requirements of the packages the Docker image compiles
-(h5py, numcodecs and pyyaml have no wheel for its Python yet), which `build-constraint-dependencies` of
+(h5py and the locked pyyaml have no wheel for its Python), which `build-constraint-dependencies` of
 `pyproject.toml` fixes to a version each, without hashes and out of reach of `uv audit` and Dependabot, and the
 Debian packages the image installs with `apt-get` (its compiler, the HDF5 and ecCodes libraries) and the app image's
 `curl` (`apk`), which are the base image's release at the build, not a version of ours; the base images, `uv` and the

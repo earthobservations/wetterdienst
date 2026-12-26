@@ -630,28 +630,29 @@ omit = [
 ]
 
 [tool.uv]
-# The build requirements of what the image compiles (GH-4906). h5py, numcodecs and pyyaml have no wheel for Python 3.15
-# on Linux yet (GH-2568, x86_64 and aarch64), so `uv sync` in the build stage of docker/Dockerfile builds them from their sdists:
-# it first installs what each pyproject.toml asks for (setuptools, Cython, numpy, meson-python and what those need) into a
-# throwaway environment. Those are not in uv.lock, and without these pins they are the newest release the cooldown below
-# allows on the day of the build. This table fixes them to the versions the build resolved on 2026-12-21 (versions only: uv
-# takes no hashes for build requirements). It applies to every build from source, the Python 3.15 legs of CI and a
-# developer's machine too, not only the image's. `ninja` and `patchelf` are added by meson-python where the system has none.
+# The build requirements of what the image compiles (GH-4906). h5py and the locked pyyaml (6.0.3) have no wheel for
+# Python 3.15 on Linux (GH-2568, x86_64 and aarch64), so `uv sync` in the build stage of docker/Dockerfile builds them
+# from their sdists: it first installs what each pyproject.toml asks for (setuptools, Cython, numpy, pkgconfig and what
+# those need) into a throwaway environment. Those are not in uv.lock, and without these pins they are the newest release
+# the cooldown below allows on the day of the build. This table fixes them to the versions the build resolved on
+# 2026-12-26 (versions only: uv takes no hashes for build requirements). It applies to every build from source, the
+# Python 3.15 legs of CI and a developer's machine too, not only the image's.
 #
 # The image's `uv sync --frozen` takes the pins from the `[manifest]` of uv.lock, not from this table (checked with a pin
 # that disagrees with the lock: the build used the lock's), so a change here is `uv lock` too, and `uv lock --check`
 # (`vulnerable.yml`) fails where it was forgotten.
 #
-# Dependabot does not read this table, so it is kept by hand. A new h5py, numcodecs or pyyaml in the lock that asks for
+# Dependabot does not read this table, so it is kept by hand. A new h5py or pyyaml in the lock that asks for
 # something newer than a pin (or something the pin set does not allow) fails the Docker build of its pull request
-# (`docker-publish.yml` runs it on a change of uv.lock) with a resolution error that names the requirement: raise the pin. To read
-# off the whole set again, build the stage with the pins taken out and read the lines `Installing build requirements:` of
-# `uv sync -v --frozen --no-install-project --extra ...` (the `uv sync --no-install-project` RUN of the build stage). A requirement that a new release
-# adds is not noticed by anything: look at that list when h5py, numcodecs or pyyaml gets a new major or minor release.
+# (`docker-publish.yml` runs it on a change of uv.lock) with a resolution error that names the requirement: raise the pin.
+# To read off the whole set again, build the stage with the pins taken out and read the lines
+# `Installing build requirements:` of `uv sync -v --frozen --no-install-project --extra ...` (the
+# `uv sync --no-install-project` RUN of the build stage). A requirement that a new release adds is not noticed by
+# anything: look at that list when h5py or pyyaml gets a new major or minor release.
 # `uv audit` reads the lock, so it checks none of these pins at the version pinned here (the lock holds other versions
 # of numpy and packaging, and numpy 2.4.6 for Python below 3.12 is the one that is the same): an advisory against a build
 # tool is for whoever reads the releases of these. numpy has two pins, split at Python 3.12 like the lock (2.5.5 needs it).
-# When all three have wheels for the Python of the image, nothing is built and this table can go.
+# When both have wheels for the Python of the image, nothing is built and this table can go.
 build-constraint-dependencies = [
     "setuptools==84.2.1",
     "cython==3.3.2",
@@ -659,13 +660,6 @@ build-constraint-dependencies = [
     "numpy==2.4.6 ; python_full_version < '3.12'",
     "packaging==26.4",
     "pkgconfig==1.6.0",
-    "meson==1.12.1",
-    "meson-python==0.22.1",
-    "pyproject-metadata==0.12.1",
-    "setuptools-scm==10.3.4",
-    "vcs-versioning==2.6.0",
-    "ninja==1.13.2",
-    "patchelf==0.19.3.0",
 ]
 # Cooldown: ignore releases younger than this, so freshly published (and possibly
 # yanked or broken) versions never enter the lockfile.
