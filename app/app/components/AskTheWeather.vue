@@ -449,14 +449,38 @@ const saveDraft = computed(() => townPending.value || toRaw(place.value) === DEF
 async function applyEntry(entry: SavedPlace, writeLink = true): Promise<boolean> {
   const direct = placeOfEntry(entry)
   if (direct) {
-    claim()
+    const ticket = claim()
     placeFailed.value = false
     townProblem.value = false
     setPlace(direct)
     if (writeLink)
       void router.replace({ query: queryWithChanges(direct.town ? { place: null, ...queryOfPlace({ ...direct, name: direct.origin ?? direct.name }) } : { place: direct.id, ...NO_TOWN }) }).catch(() => {})
+    if (!direct.town)
+      void checkSavedStation(entry, direct.id, ticket, writeLink)
     return true
   }
+  return applyAsTown(entry, writeLink)
+}
+/**
+ * A saved entry does not say which data its station has, and one saved in another tool may be a station without the daily climate summary, which the questions read
+ * (a precipitation gauge, a 10-minute station, GH-4881). The station is the place at once, as the list saved it; where the climate summary's list turns out not
+ * to have it, the place is looked up by its position as a town is. A request that fails says nothing, and leaves the station.
+ */
+async function checkSavedStation(entry: SavedPlace, id: string, ticket: number, writeLink: boolean) {
+  try {
+    const response = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, stations: id }, ...API_FETCH })
+    if (response.stations?.length !== 0)
+      return
+  }
+  catch {
+    return
+  }
+  // unless the reader has moved on meanwhile
+  if (ticket === latestPlace)
+    await applyAsTown(entry, writeLink)
+}
+/** An entry whose place is the nearest station of the questions to its position */
+async function applyAsTown(entry: SavedPlace, writeLink: boolean): Promise<boolean> {
   const town: PlaceInLink = { name: originOf(entry), region: entry.region, ...pinnedPosition(entry.latitude, entry.longitude) }
   const label = entry.name === town.name ? undefined : entry.name
   // the Retry of a lookup that failed makes the entry the default as well, as the choice that failed would have
@@ -496,9 +520,16 @@ async function onSavedChoose(entry: SavedPlace) {
 }
 
 // The page starts at the default entry where the link names no place and nothing else has been chosen in the visit: an entry that
-// needs a look-up of its station (a town saved in another tool) holds the questions back, as a link's town does
-if (import.meta.client && toRaw(place.value) === DEFAULT_PLACE && saved.defaultPlace.value && !placeOfEntry(saved.defaultPlace.value) && !route.query.place && !placeOfQuery(route.query))
-  void applyEntry(saved.defaultPlace.value, false)
+// needs a look-up of its station (a town saved in another tool) holds the questions back, as a link's town does. A station the page starts at is checked
+// as a chosen one is (`checkSavedStation`)
+if (import.meta.client && saved.defaultPlace.value && !route.query.place && !placeOfQuery(route.query)) {
+  const entry = saved.defaultPlace.value
+  const direct = placeOfEntry(entry)
+  if (!direct && toRaw(place.value) === DEFAULT_PLACE)
+    void applyEntry(entry, false)
+  else if (direct && !direct.town && !place.value.town && !place.value.fromPosition && place.value.id === direct.id)
+    void checkSavedStation(entry, direct.id, claim(), false)
+}
 
 /** Where the place of the questions is a town: the station it is read at and how far it is, in a line (the answers say it too), and that none is near where none is */
 const stationLine = computed(() => {

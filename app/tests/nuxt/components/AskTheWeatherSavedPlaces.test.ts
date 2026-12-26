@@ -46,8 +46,14 @@ registerEndpoint('/api/stations', async (event) => {
   if (query.get('network') === 'mosmix')
     return { stations: [] }
   const id = query.get('stations')
-  if (id)
+  if (id) {
+    const waiting = held.find(entry => !entry.answered && entry.matches(query))
+    if (waiting) {
+      await waiting.gate
+      waiting.answered = true
+    }
     return { stations: byId[id] ? [byId[id]] : [] }
+  }
   // the station nearest to Tuttlingen is Donaueschingen, anywhere else it is `nearest`
   const answer = Math.abs(Number(query.get('longitude')) - 8.8186) < 0.01 ? [DONAUESCHINGEN] : nearest
   const wait = held.find(entry => !entry.answered && entry.matches(query))
@@ -67,6 +73,8 @@ registerEndpoint('/api/values', (event) => {
   return { values: parameters.startsWith('monthly/') ? summerValues(station) : dayValues(station, query.get('timestamp')) }
 })
 
+/** A precipitation gauge, saved in another tool: the daily climate summary's list has no station of its id */
+const gaugeEntry = { kind: 'station' as const, name: 'Kirchheim gauge', region: 'Bayern', latitude: 48.17, longitude: 11.75, station: { provider: 'dwd', network: 'observation', id: '02600' } }
 const hamburgEntry = { kind: 'station' as const, name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.63, longitude: 10, station: { provider: 'dwd', network: 'observation', id: '01975' } }
 const toelzEntry = { kind: 'town' as const, name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596 }
 const toelzWithStation = { ...toelzEntry, nearest: { id: '00125', name: 'Andechs-Rothenfeld', latitude: 47.9794, longitude: 11.1888, distanceKm: 37.2 } }
@@ -117,12 +125,28 @@ describe('the place it starts at', () => {
     expect(wrapper.find('[data-testid="save-place"]').exists()).toBe(false)
   })
 
-  it('is the default entry, a station of DWD\'s observations as it is, with nothing asked of the backend', async () => {
+  it('is the default entry, a station of DWD\'s observations as it is, at once: the climate summary\'s list is only asked whether it has the station', async () => {
     clearNuxtState('place')
     useSavedPlaces().save(hamburgEntry)
     const { wrapper } = await mountAsk()
     expect(placeButton(wrapper).text()).toContain('Hamburg-Fuhlsbüttel')
-    expect(asked('stations')).toEqual([])
+    await vi.waitFor(() => expect(asked('stations')).toHaveLength(1))
+    await flushPromises()
+    expect(Object.fromEntries(asked('stations')[0]!.query)).toMatchObject({ parameters: 'daily/climate_summary', stations: '01975' })
+    expect(usePlace().place.value).toMatchObject({ id: '01975', name: 'Hamburg-Fuhlsbüttel' })
+    expect(asked('stations')).toHaveLength(1)
+  })
+
+  it('is read at the nearest climate station where the default is a station without the daily climate summary, under its own name (GH-4881)', async () => {
+    clearNuxtState('place')
+    useSavedPlaces().save(gaugeEntry)
+    const { wrapper } = await mountAsk()
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125', town: { station: { name: 'Andechs-Rothenfeld' } } }))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Andechs-Rothenfeld'))
+    expect(Object.fromEntries(asked('stations').at(-1)!.query)).toMatchObject({ latitude: '48.17', longitude: '11.75', rank: '20' })
+    // the start writes no link, and the list is as it was saved
+    expect(useRoute().fullPath).toBe('/')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'station', station: { id: '02600' } })
   })
 
   it('is the first entry where the reader chose no default, the chosen one where they did', async () => {
@@ -183,7 +207,8 @@ describe('choosing an entry', () => {
     await vi.waitFor(() => expect(useRoute().fullPath).toContain('place=01975'))
     // nothing of the list is in the address
     expect(useRoute().fullPath).not.toMatch(/Tölz|T%C3%B6lz|saved/)
-    expect(asked('stations')).toEqual([])
+    // no nearest station is looked for: the climate summary's list is only asked whether it has this one (GH-4881)
+    expect(asked('stations').map(request => request.query.get('stations'))).toEqual(['01975'])
   })
 
   it('looks up the station nearest to a town that has none, says which it is and how far, and names the town in the link', async () => {
@@ -523,5 +548,27 @@ describe('the choice of the reader and a remembered position', () => {
     await flushPromises()
     expect(usePlace().place.value.id).toBe('03987')
     expect(localStorage.getItem('wd-place')).toBeNull()
+  })
+})
+
+describe('a saved station without the daily climate summary (GH-4881)', () => {
+  it('chosen from the list, gives its position to the nearest climate station, and the link names the place by that position', async () => {
+    const { wrapper, list } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    await choose(wrapper, 'Kirchheim gauge')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125', town: { station: { name: 'Andechs-Rothenfeld' } } }))
+    await vi.waitFor(() => expect(useRoute().query).toMatchObject({ lat: '48.1700', lon: '11.7500', placeName: 'Kirchheim gauge' }))
+    expect(useRoute().query.place).toBeUndefined()
+    expect(list.defaultPlace.value?.name).toBe('Kirchheim gauge')
+  })
+
+  it('stays the place chosen after it, where the list\'s answer for it comes late', async () => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    const late = hold(query => query.get('stations') === '02600')
+    await choose(wrapper, 'Kirchheim gauge')
+    await choose(wrapper, 'Hamburg-Fuhlsbüttel')
+    late.release()
+    await vi.waitFor(() => expect(late.answered).toBe(true))
+    await flushPromises()
+    expect(usePlace().place.value).toMatchObject({ id: '01975', name: 'Hamburg-Fuhlsbüttel' })
   })
 })
