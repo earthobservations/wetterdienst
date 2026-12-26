@@ -5,6 +5,7 @@ import * as process from 'node:process'
 import tailwindcss from '@tailwindcss/vite'
 import { YR_SYMBOLS_ASSET, YR_SYMBOLS_DIR } from './app/utils/weather-symbols'
 import { ICON_SCAN } from './icon-scan'
+import rehypeDocs from './modules/docs/rehype.mjs'
 import { RATE_LIMIT_DEFAULTS } from './server/utils/rateLimit'
 import { DOCS_CODE_DAY, DOCS_CODE_NIGHT } from './shared/utils/docs-code-theme'
 import { DEFAULT_LOCALE, LOCALES } from './shared/utils/locales'
@@ -264,6 +265,8 @@ export default defineNuxtConfig({
     build: {
       markdown: {
         toc: { depth: 3, searchDepth: 3 },
+        // the space of a line break between two words, and the paragraphs of a callout (GH-5100, GH-5109)
+        rehypePlugins: { '~~/modules/docs/rehype.mjs': { instance: rehypeDocs } },
         highlight: {
           // all three keys Nuxt UI sets (it gives Material's pale themes to any that is left out, GH-5029)
           theme: { default: DOCS_CODE_DAY, light: DOCS_CODE_DAY, dark: DOCS_CODE_NIGHT },

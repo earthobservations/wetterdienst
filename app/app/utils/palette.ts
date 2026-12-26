@@ -123,11 +123,20 @@ const AREA_KINDS: ReadonlySet<string> = new Set(['city', 'town', 'village', 'ham
  * the tie is `GROUP_ORDER`'s, so that `Hamburg` has the place first; one whose name starts with the text 0.9, the rest 0.3. Any other kind of place is 0.3 at most.
  */
 export function rankOfPlace(place: Pick<PlaceMatch, 'name' | 'kind'>, query: string): number {
-  const whole = fold(query).trim().split(/\s+/).join(' ')
-  const name = fold(place.name).trim().split(/\s+/).join(' ')
+  const whole = oneSpaced(fold(query))
   if (!AREA_KINDS.has(place.kind) || !whole)
     return 0.3
-  return name === whole ? 1 : name.startsWith(whole) ? 0.9 : 0.3
+  const names = spellings(place.name)
+  return names.includes(whole) ? 1 : names.some(name => name.startsWith(whole)) ? 0.9 : 0.3
+}
+
+function oneSpaced(text: string): string {
+  return text.trim().split(/\s+/).join(' ')
+}
+
+/** The ways a name is typed, folded: without its accents (`zurich`), and with its umlauts and Nordic letters written out (`zuerich`, GH-5114) */
+function spellings(name: string): string[] {
+  return [oneSpaced(fold(name)), oneSpaced(foldSpelled(name))]
 }
 
 /** The rank of a group of places: the best of them */
@@ -143,14 +152,14 @@ export function rankOfHits(hits: ReadonlyArray<Pick<Hit, 'score'>>, words: numbe
 
 /** Whether a text is the whole name of an item (folded): `Dark` for `dark` */
 function isName(item: PaletteItem, query: string): boolean {
-  const whole = fold(query).trim().split(/\s+/).join(' ')
-  return !!whole && fold(item.label).trim() === whole
+  const whole = oneSpaced(fold(query))
+  return !!whole && spellings(item.label).includes(whole)
 }
 
 /** The rank of a group of the pages and actions for a text: the best of its items, and `RANK.exact` where the text names an item or the group */
 export function rankOfItems(group: PaletteGroup, query: string): number {
-  const whole = fold(query).trim().split(/\s+/).join(' ')
-  if (group.names?.some(name => fold(name) === whole) || group.items.some(item => isName(item, query)))
+  const whole = oneSpaced(fold(query))
+  if (group.names?.some(name => spellings(name).includes(whole)) || group.items.some(item => isName(item, query)))
     return RANK.exact
   return Math.max(...group.items.map(item => rankOfScore(scoreOf(item, query) ?? 0)))
 }

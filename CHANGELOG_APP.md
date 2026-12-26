@@ -22,6 +22,14 @@ Types of changes:
   words, not inside or after the `--` of an option (GH-5104)
 - `[Docs]` a link to a section that a documentation page folds away opens the fold and scrolls to
   it (GH-5104)
+- `[Docs]` a line break between two words, such as two words of code, no longer shows them run
+  together (GH-5100)
+- `[Docs]` the paragraphs of a note or warning are shown apart, no longer run into one (GH-5109)
+- `[Docs]` a printed page no longer starts with the folded "On this page" bar (GH-5101)
+- `[Docs]` the cards of the previous and next page show a whole first sentence, or end with an
+  ellipsis at a word, instead of cutting the text off at two lines (GH-5123)
+- `[Search]` a place or page typed with its umlaut written out (`zuerich`) ranks as its exact name,
+  as `zurich` does (GH-5114)
 
 ## [0.70.0] - 2026-12-25
 

@@ -49,7 +49,7 @@ const { data: surround } = await useAsyncData(() => `docs:surround:${path.value}
   const [before, after] = around.value
   const paths = [before?.path, after?.path].filter((value): value is string => !!value)
   const described = paths.length ? await queryCollection('docs').where('path', 'IN', paths).select('path', 'description').all() : []
-  const link = (page: { title: string, path: string } | null) => page ? { ...page, description: described.find(row => row.path === page.path)?.description } : undefined
+  const link = (page: { title: string, path: string } | null) => page ? { ...page, description: cardDescription(described.find(row => row.path === page.path)?.description ?? '') } : undefined
   return [link(before), link(after)] as ContentSurroundLink[]
 })
 
@@ -271,12 +271,13 @@ const pageActions = computed(() => [
         </div>
         <template v-else>
           <USeparator class="my-8" />
-          <UContentSurround :surround="surround ?? []" />
+          <!-- the description is a sentence (`cardDescription`), which no line limit cuts -->
+          <UContentSurround :surround="surround ?? []" :ui="{ linkDescription: 'line-clamp-none' }" />
         </template>
       </UPageBody>
 
       <template v-if="links.length && !home" #right>
-        <UContentToc :links="links" :title="WORDS.toc" :aria-label="WORDS.toc" highlight class="docs-toc" :class="{ 'xl:hidden': example }" />
+        <UContentToc :links="links" :title="WORDS.toc" :aria-label="WORDS.toc" highlight class="docs-toc" :class="{ 'xl:hidden': example }" data-print="hide" />
       </template>
     </UPage>
   </div>
