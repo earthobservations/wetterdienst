@@ -189,7 +189,7 @@ function warningText(warning: { code: string, params: Record<string, string | nu
 // several answers that come to the same words are one line
 const warningLinesOf = useWarningLines()
 const serverLines = computed(() => {
-  const lines = answerWarnings.value.flatMap(({ warning, names }) => warningLinesOf([warning], { page: 'query', subject: path => path, station: stationWords(names) }))
+  const lines = answerWarnings.value.flatMap(({ warning, names, unwindowed }) => warningLinesOf([warning], { page: 'query', unwindowed, subject: path => path, station: stationWords(names) }))
   return [...new Map(lines.map(line => [line.text, line])).values()]
 })
 

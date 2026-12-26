@@ -1651,10 +1651,12 @@
     },
     "station-without-rows": {
       "text": "Nogle valgte stationer har ingen data i dette resultat. Prøv en anden eller længere periode.",
-      "explorer": "Perioden indstiller du under “{dateRange}”."
+      "explorer": "Perioden indstiller du under “{dateRange}”.",
+      "unwindowed": "Nogle valgte stationer har ingen data i dette resultat. Prøv andre stationer."
     },
     "no-station-read": {
-      "text": "Ingen station kunne læses, så resultatet er tomt. Måske begyndte de valgte stationer først at måle efter din periode, eller ingen station passer til dit valg. Vælg en anden periode eller andre stationer."
+      "text": "Ingen station kunne læses, så resultatet er tomt. Måske begyndte de valgte stationer først at måle efter din periode, eller ingen station passer til dit valg. Vælg en anden periode eller andre stationer.",
+      "unwindowed": "Ingen station kunne læses, så resultatet er tomt. Vælg andre stationer."
     },
     "station-skipped": {
       "text": "Mindst én station er udeladt, fordi for få af dens værdier er udfyldt.",
@@ -1671,7 +1673,8 @@
       "text": "Nogle stationer står ikke på listen, fordi det interval, de melder med, ikke svarer til nogen af opløsningerne her."
     },
     "parameter-without-rows": {
-      "text": "Der blev ikke fundet værdier for denne periode ved de læste stationer. Prøv en længere eller anden periode. Ved måneds- og årsværdier skal perioden omfatte den første dag i måneden eller året."
+      "text": "Der blev ikke fundet værdier for denne periode ved de læste stationer. Prøv en længere eller anden periode. Ved måneds- og årsværdier skal perioden omfatte den første dag i måneden eller året.",
+      "unwindowed": "Der blev ikke fundet værdier ved de læste stationer. Prøv en anden station eller parameter."
     },
     "parameter-ended": {
       "text": "Kilden udgiver ikke længere disse værdier, så de senere år i din periode mangler. Vælg en periode, der slutter tidligere."
@@ -1693,7 +1696,7 @@
       "text": "Nogle datoer er udeladt, fordi kilden ikke har en værdi der, som dækker det rigtige tidsrum."
     },
     "window-not-closed": {
-      "text": "Nogle værdier hører til en dag, måned eller et år, der ikke er slut endnu. De er udeladt eller markeret som ufuldstændige. Spørg igen senere."
+      "text": "Nogle værdier hører til en dag, måned eller et år, som kilden endnu ikke har i sin helhed. De er udeladt eller markeret som ufuldstændige. Spørg igen senere."
     },
     "missing-value-marker": {
       "text": "Kilden har markeret nogle værdier som manglende, så de er tomme eller udeladt.",
@@ -1726,8 +1729,7 @@
     "parameter-not-estimated": {
       "text": "Dette kan ikke skønnes for et sted i denne tilstand, så der er ingen værdier.",
       "general": "Nogle valgte parametre kan ikke skønnes for et sted i denne tilstand og er udeladt.",
-      "explorer": "Sæt “{mode}” til “{modeSummary}”, som dækker flere af dem, eller til “{modeStation}” for målte værdier.",
-      "explorerSummary": "Vil du have målte værdier, så sæt “{mode}” til “{modeStation}”."
+      "explorer": "Vil du have målte værdier, så sæt “{mode}” til “{modeStation}”."
     },
     "elevation-unknown": {
       "text": "Stationer med ukendt højde måtte udelades, og uden dem kan nogle parametre ikke skønnes i denne højde.",

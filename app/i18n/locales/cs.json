@@ -1651,10 +1651,12 @@
     },
     "station-without-rows": {
       "text": "Některé vybrané stanice v tomto výsledku nemají data. Zkus jiné nebo delší období.",
-      "explorer": "Období nastavíš v poli „{dateRange}“."
+      "explorer": "Období nastavíš v poli „{dateRange}“.",
+      "unwindowed": "Některé vybrané stanice v tomto výsledku nemají data. Zkus jiné stanice."
     },
     "no-station-read": {
-      "text": "Nepodařilo se načíst žádnou stanici, proto je výsledek prázdný. Vybrané stanice možná začaly měřit až po tvém období, nebo tvému výběru žádná stanice neodpovídá. Vyber jiné období nebo jiné stanice."
+      "text": "Nepodařilo se načíst žádnou stanici, proto je výsledek prázdný. Vybrané stanice možná začaly měřit až po tvém období, nebo tvému výběru žádná stanice neodpovídá. Vyber jiné období nebo jiné stanice.",
+      "unwindowed": "Nepodařilo se načíst žádnou stanici, proto je výsledek prázdný. Vyber jiné stanice."
     },
     "station-skipped": {
       "text": "Alespoň jedna stanice je vynechána, protože má vyplněno příliš málo hodnot.",
@@ -1662,7 +1664,7 @@
     },
     "positions-unavailable": {
       "text": "Zdroj neuvádí, kde stanice s těmito daty leží, takže žádnou nelze najít v okolí místa.",
-      "explorer": "Přepni „{mode}“ na „{modeStation}“ a stanice si vyber sám."
+      "explorer": "Přepni „{mode}“ na „{modeStation}“ a vyber si stanice ručně."
     },
     "position-unplaced": {
       "text": "Zdroj uvádí u některé stanice chybnou polohu, proto ji hledání v okolí místa nenajde. Když ji vybereš podle názvu, data dostaneš."
@@ -1671,7 +1673,8 @@
       "text": "Některé stanice v seznamu nejsou, protože interval, v němž hlásí, neodpovídá žádnému zde nabízenému rozlišení."
     },
     "parameter-without-rows": {
-      "text": "Pro toto období se u načtených stanic nenašly žádné hodnoty. Zkus delší nebo jiné období. U měsíčních a ročních hodnot musí období obsahovat první den měsíce nebo roku."
+      "text": "Pro toto období se u načtených stanic nenašly žádné hodnoty. Zkus delší nebo jiné období. U měsíčních a ročních hodnot musí období obsahovat první den měsíce nebo roku.",
+      "unwindowed": "U načtených stanic se nenašly žádné hodnoty. Zkus jinou stanici nebo jiný parametr."
     },
     "parameter-ended": {
       "text": "Zdroj tyto hodnoty přestal zveřejňovat, takže pozdější roky tvého období chybí. Vyber období, které končí dřív."
@@ -1693,7 +1696,7 @@
       "text": "Některé termíny chybí, protože zdroj pro ně nemá hodnotu za správné časové rozpětí."
     },
     "window-not-closed": {
-      "text": "Některé hodnoty patří ke dni, měsíci nebo roku, který ještě neskončil. Jsou vynechány nebo označeny jako neúplné. Zeptej se znovu později."
+      "text": "Některé hodnoty patří ke dni, měsíci nebo roku, který zdroj zatím nemá celý. Jsou vynechány nebo označeny jako neúplné. Zeptej se znovu později."
     },
     "missing-value-marker": {
       "text": "Zdroj některé hodnoty označil jako chybějící, takže jsou prázdné nebo vynechané.",
@@ -1726,8 +1729,7 @@
     "parameter-not-estimated": {
       "text": "V tomto režimu to pro místo nelze odhadnout, takže nejsou žádné hodnoty.",
       "general": "Některé vybrané parametry nelze v tomto režimu pro místo odhadnout a jsou vynechány.",
-      "explorer": "Přepni „{mode}“ na „{modeSummary}“, kde jich je k dispozici víc, nebo na „{modeStation}“ pro naměřené hodnoty.",
-      "explorerSummary": "Naměřené hodnoty získáš, když přepneš „{mode}“ na „{modeStation}“."
+      "explorer": "Naměřené hodnoty získáš, když přepneš „{mode}“ na „{modeStation}“."
     },
     "elevation-unknown": {
       "text": "Stanice s neznámou nadmořskou výškou bylo nutné vynechat a bez nich nelze pro tuto výšku některé parametry odhadnout.",

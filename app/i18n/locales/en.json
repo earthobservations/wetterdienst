@@ -1651,10 +1651,12 @@
     },
     "station-without-rows": {
       "text": "Some chosen stations have no data in this result. Try a different or longer period.",
-      "explorer": "You set the period under “{dateRange}”."
+      "explorer": "You set the period under “{dateRange}”.",
+      "unwindowed": "Some chosen stations have no data in this result. Try other stations."
     },
     "no-station-read": {
-      "text": "No station could be read, so the result is empty. The chosen stations may have started measuring after your period, or no station fits your choice. Choose another period or other stations."
+      "text": "No station could be read, so the result is empty. The chosen stations may have started measuring after your period, or no station fits your choice. Choose another period or other stations.",
+      "unwindowed": "No station could be read, so the result is empty. Choose other stations."
     },
     "station-skipped": {
       "text": "At least one station is left out because too few of its values are filled in.",
@@ -1671,7 +1673,8 @@
       "text": "Some stations are not listed, because the interval at which they report is none of the resolutions offered here."
     },
     "parameter-without-rows": {
-      "text": "No values were found for this period at the stations read. Try a longer or different period. For monthly and yearly values, the period must include the first day of the month or year."
+      "text": "No values were found for this period at the stations read. Try a longer or different period. For monthly and yearly values, the period must include the first day of the month or year.",
+      "unwindowed": "No values were found at the stations read. Try another station or parameter."
     },
     "parameter-ended": {
       "text": "The source has stopped publishing this, so the later years of your period have no values. Choose a period that ends earlier."
@@ -1693,7 +1696,7 @@
       "text": "Some dates are left out, because the source has no value there that covers the right time span."
     },
     "window-not-closed": {
-      "text": "Some values belong to a day, month or year that is not complete yet. They are left out or marked as incomplete. Ask again later."
+      "text": "Some values belong to a day, month or year that the source does not have completely yet. They are left out or marked as incomplete. Ask again later."
     },
     "missing-value-marker": {
       "text": "The source marked some values as missing, so they are empty or left out.",
@@ -1726,8 +1729,7 @@
     "parameter-not-estimated": {
       "text": "This cannot be estimated for a place in this mode, so there are no values.",
       "general": "Some chosen parameters cannot be estimated for a place in this mode and are left out.",
-      "explorer": "Set “{mode}” to “{modeSummary}”, which covers more of them, or to “{modeStation}” for measured values.",
-      "explorerSummary": "To get measured values, set “{mode}” to “{modeStation}”."
+      "explorer": "To get measured values, set “{mode}” to “{modeStation}”."
     },
     "elevation-unknown": {
       "text": "Stations of unknown height had to be left out, and without them some parameters cannot be estimated at this height.",

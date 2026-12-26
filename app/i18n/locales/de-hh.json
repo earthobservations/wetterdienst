@@ -1651,10 +1651,12 @@
     },
     "station-without-rows": {
       "text": "En poor utwählte Stationen hebbt in dit Resultat keen Daten. Versöök en annern oder längern Tietruum.",
-      "explorer": "Den Tietruum stellst du ünner „{dateRange}“ in."
+      "explorer": "Den Tietruum stellst du ünner „{dateRange}“ in.",
+      "unwindowed": "En poor utwählte Stationen hebbt in dit Resultat keen Daten. Versöök annere Stationen."
     },
     "no-station-read": {
-      "text": "Dat kunn keen Station leest warrn, dorüm is dat Resultat leddig. Villicht meet de utwählten Stationen eerst na dien Tietruum, oder keen Station passt to dien Utwahl. Wähl en annern Tietruum oder annere Stationen."
+      "text": "Dat kunn keen Station leest warrn, dorüm is dat Resultat leddig. Villicht meet de utwählten Stationen eerst na dien Tietruum, oder keen Station passt to dien Utwahl. Wähl en annern Tietruum oder annere Stationen.",
+      "unwindowed": "Dat kunn keen Station leest warrn, dorüm is dat Resultat leddig. Wähl annere Stationen."
     },
     "station-skipped": {
       "text": "Tominnst een Station fehlt, wiel to wenig vun ehr Weerten dor sünd.",
@@ -1671,7 +1673,8 @@
       "text": "En poor Stationen staht nich in de List, wiel de Afstand, in den se mellt, to keen vun de Oplösungen hier passt."
     },
     "parameter-without-rows": {
-      "text": "För dissen Tietruum sünd bi de leesten Stationen keen Weerten funnen worrn. Versöök en längern oder annern Tietruum. Bi Maand- un Johrsweerten mutt de Tietruum den eersten Dag vun'n Maand oder Johr binnen hebben."
+      "text": "För dissen Tietruum sünd bi de leesten Stationen keen Weerten funnen worrn. Versöök en längern oder annern Tietruum. Bi Maand- un Johrsweerten mutt de Tietruum den eersten Dag vun'n Maand oder Johr binnen hebben.",
+      "unwindowed": "Bi de leesten Stationen sünd keen Weerten funnen worrn. Versöök en annere Station oder en annern Parameter."
     },
     "parameter-ended": {
       "text": "De Born gifft disse Weerten nich mehr rut, dorüm fehlt de latern Johren vun dien Tietruum. Wähl en Tietruum, de fröher to Enn is."
@@ -1693,7 +1696,7 @@
       "text": "En poor Daag oder Tietpunkten fehlt, wiel de Born dor keen Weert för de passen Tietspann hett."
     },
     "window-not-closed": {
-      "text": "En poor Weerten höört to en Dag, Maand oder Johr, dat noch nich to Enn is. Se fehlt oder sünd as nich vullstännig kennteekent. Fraag later noch mal."
+      "text": "En poor Weerten höört to en Dag, Maand oder Johr, dat de Born noch nich ganz hett. Se fehlt oder sünd as nich vullstännig kennteekent. Fraag later noch mal."
     },
     "missing-value-marker": {
       "text": "De Born hett en poor Weerten as fehlen kennteekent; se sünd leddig oder wegloten.",
@@ -1708,7 +1711,7 @@
       "explorer": "Of se wegloten oder leddig wiest warrt, leggt „{dropNulls}“ ünner „{valuesOptions}“ fast."
     },
     "timeout-partial": {
-      "text": "De Server hett de Tiet nich langt, he hett bloots en Deel vun de Stationen levert. Wähl weniger Stationen oder en körtern Tietruum."
+      "text": "Den Server hett de Tiet nich langt, he hett bloots en Deel vun de Stationen levert. Wähl weniger Stationen oder en körtern Tietruum."
     },
     "source-data-left-out": {
       "text": "De Schätzen steiht op weniger Daten, as de Born hett: En poor Dateien oder Weerten vun Stationen in de Neegde kunnen nich bruukt warrn. Se kann minner nau ween. Kunn en Datei nich leest warrn, helpt villicht en latern Versöök."
@@ -1726,8 +1729,7 @@
     "parameter-not-estimated": {
       "text": "Dat lett sik in dissen Modus för en Oort nich schätzen, dorüm gifft dat keen Weerten.",
       "general": "En poor utwählte Parameter laat sik in dissen Modus för en Oort nich schätzen un fehlt.",
-      "explorer": "Stell „{mode}“ op „{modeSummary}“, wat mehr dorvun afdeckt, oder op „{modeStation}“ för meten Weerten.",
-      "explorerSummary": "För meten Weerten stell „{mode}“ op „{modeStation}“."
+      "explorer": "För meten Weerten stell „{mode}“ op „{modeStation}“."
     },
     "elevation-unknown": {
       "text": "Stationen, vun de de Hööchd nich bekannt is, mussen wegloten warrn, un ahn se laat sik en poor Parameter för disse Hööchd nich schätzen.",

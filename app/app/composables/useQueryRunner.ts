@@ -83,6 +83,8 @@ export interface Plan {
 export interface AnswerWarning {
   warning: ResponseWarning
   names: ReadonlyMap<string, string | null | undefined>
+  /** The answer's request had no period */
+  unwindowed: boolean
 }
 
 export interface Answered extends QueryResult {
@@ -336,7 +338,7 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () =
         const rows = stationRows.get(networkKey(request.table.provider, request.table.network)) ?? []
         const names = new Map(rows.map(station => [station.station_id, station.name]))
         for (const warning of (answer.metadata as { warnings?: ResponseWarning[] } | undefined)?.warnings ?? [])
-          notes.push({ warning, names })
+          notes.push({ warning, names, unwindowed: !request.window })
       }
 
       phase.value = 'running'

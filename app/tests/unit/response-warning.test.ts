@@ -2,7 +2,7 @@ import type { ResponseWarning } from '#shared/types/api'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { CONTROL_LABELS, DATASET_CODES, EXPLORER_HINTS, warningLines, WORDED_CODES } from '../../app/utils/response-warning'
+import { CONTROL_LABELS, DATASET_CODES, EXPLORER_HINTS, PERIOD_CODES, warningLines, WORDED_CODES } from '../../app/utils/response-warning'
 
 const localesDir = new URL('../../i18n/locales/', import.meta.url)
 const locales = readdirSync(localesDir).filter(file => file.endsWith('.json')).map(file => file.slice(0, -'.json'.length))
@@ -69,7 +69,8 @@ describe('the words of the server\'s warnings (GH-5066)', () => {
         'text',
         ...(EXPLORER_HINTS.has(code) ? ['explorer'] : []),
         ...(DATASET_CODES.has(code) ? ['dataset'] : []),
-        ...(code === 'parameter-not-estimated' ? ['general', 'explorerSummary'] : []),
+        ...(code === 'parameter-not-estimated' ? ['general'] : []),
+        ...(PERIOD_CODES.has(code) ? ['unwindowed'] : []),
       ]
       expect(Object.keys(block[code]).sort(), code).toEqual(expected.sort())
     }
@@ -104,10 +105,8 @@ describe('the words of the server\'s warnings (GH-5066)', () => {
     const dropNulls = catalogues.en.explorer[key]
     expect(warningLines([warning('missing-value-marker')], wordsIn('en'))[0]!.text).toContain(dropNulls)
     expect(warningLines([warning('missing-value-marker')], { ...wordsIn('en'), wide: true })[0]!.text).not.toContain(dropNulls)
-    const summary = catalogues.en.explorer.modeSummary
-    const notEstimated = [warning('parameter-not-estimated')]
-    expect(warningLines(notEstimated, { ...wordsIn('en'), mode: 'interpolation' })[0]!.text).toContain(summary)
-    expect(warningLines(notEstimated, { ...wordsIn('en'), mode: 'summary' })[0]!.text).not.toContain(summary)
+    // a summary covers some parameters an interpolation does not, but not all of them, and no field says which: it is not offered
+    expect(warningLines([warning('parameter-not-estimated')], wordsIn('en'))[0]!.text).not.toContain(catalogues.en.explorer.modeSummary)
   })
 
   it('says of a dataset that some of its parameters have no values, not that it has none', () => {
@@ -115,6 +114,15 @@ describe('the words of the server\'s warnings (GH-5066)', () => {
       const [line] = warningLines([warning(code, { parameter: 'daily/kl' })], wordsIn('en', 'query'))
       expect(line!.text).toBe(`<daily/kl>: ${catalogues.en.serverWarnings[code].dataset}`)
     }
+  })
+
+  it.each(locales)('%s speaks of no period where the request had none', (locale) => {
+    const block = catalogues[locale].serverWarnings
+    for (const code of PERIOD_CODES) {
+      const [line] = warningLines([warning(code)], { ...wordsIn(locale), unwindowed: true })
+      expect(line!.text, code).toBe(block[code].unwindowed)
+    }
+    expect(warningLines([warning('station-without-rows')], wordsIn(locale))[0]!.text).not.toContain(block['station-without-rows'].unwindowed)
   })
 
   it('shows a code it does not know by the server\'s text, without its markup and marked as English', () => {

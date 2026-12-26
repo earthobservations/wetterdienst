@@ -1651,10 +1651,12 @@
     },
     "station-without-rows": {
       "text": "Sommige gekozen stations hebben geen gegevens in dit resultaat. Probeer een andere of langere periode.",
-      "explorer": "De periode stel je in bij “{dateRange}”."
+      "explorer": "De periode stel je in bij “{dateRange}”.",
+      "unwindowed": "Sommige gekozen stations hebben geen gegevens in dit resultaat. Probeer andere stations."
     },
     "no-station-read": {
-      "text": "Er kon geen station worden gelezen, dus het resultaat is leeg. Misschien begonnen de gekozen stations pas na je periode met meten, of past geen station bij je keuze. Kies een andere periode of andere stations."
+      "text": "Er kon geen station worden gelezen, dus het resultaat is leeg. Misschien begonnen de gekozen stations pas na je periode met meten, of past geen station bij je keuze. Kies een andere periode of andere stations.",
+      "unwindowed": "Er kon geen station worden gelezen, dus het resultaat is leeg. Kies andere stations."
     },
     "station-skipped": {
       "text": "Minstens één station is weggelaten omdat te weinig van zijn waarden zijn ingevuld.",
@@ -1671,7 +1673,8 @@
       "text": "Sommige stations staan niet in de lijst, omdat het interval waarmee ze melden bij geen van de hier aangeboden resoluties past."
     },
     "parameter-without-rows": {
-      "text": "Voor deze periode zijn bij de gelezen stations geen waarden gevonden. Probeer een langere of andere periode. Bij maand- en jaarwaarden moet de periode de eerste dag van de maand of het jaar bevatten."
+      "text": "Voor deze periode zijn bij de gelezen stations geen waarden gevonden. Probeer een langere of andere periode. Bij maand- en jaarwaarden moet de periode de eerste dag van de maand of het jaar bevatten.",
+      "unwindowed": "Bij de gelezen stations zijn geen waarden gevonden. Probeer een ander station of een andere parameter."
     },
     "parameter-ended": {
       "text": "De bron publiceert deze waarden niet meer, dus de latere jaren van je periode ontbreken. Kies een periode die eerder eindigt."
@@ -1693,7 +1696,7 @@
       "text": "Sommige data ontbreken, omdat de bron daar geen waarde over de juiste tijdspanne heeft."
     },
     "window-not-closed": {
-      "text": "Sommige waarden horen bij een dag, maand of jaar dat nog niet voorbij is. Ze zijn weggelaten of als onvolledig gemarkeerd. Vraag het later opnieuw."
+      "text": "Sommige waarden horen bij een dag, maand of jaar dat de bron nog niet volledig heeft. Ze zijn weggelaten of als onvolledig gemarkeerd. Vraag het later opnieuw."
     },
     "missing-value-marker": {
       "text": "De bron heeft sommige waarden als ontbrekend gemarkeerd, dus ze zijn leeg of weggelaten.",
@@ -1726,8 +1729,7 @@
     "parameter-not-estimated": {
       "text": "Dit kan in deze modus niet voor een plaats worden geschat, dus er zijn geen waarden.",
       "general": "Sommige gekozen parameters kunnen in deze modus niet voor een plaats worden geschat en zijn weggelaten.",
-      "explorer": "Zet “{mode}” op “{modeSummary}”, dat er meer van dekt, of op “{modeStation}” voor gemeten waarden.",
-      "explorerSummary": "Zet voor gemeten waarden “{mode}” op “{modeStation}”."
+      "explorer": "Zet voor gemeten waarden “{mode}” op “{modeStation}”."
     },
     "elevation-unknown": {
       "text": "Stations met onbekende hoogte moesten worden weggelaten, en zonder die stations kunnen sommige parameters op deze hoogte niet worden geschat.",

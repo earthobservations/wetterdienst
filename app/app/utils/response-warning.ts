@@ -77,15 +77,18 @@ const NULL_CODES: ReadonlySet<string> = new Set<WordedCode>(['missing-value-mark
 /** The codes of a parameter's missing values, which have a sentence for several parameters of a dataset (a `parameter` that is `resolution/dataset`) */
 export const DATASET_CODES: ReadonlySet<string> = new Set<WordedCode>(['no-station-within-distance', 'point-not-surrounded'])
 
+/** The codes whose sentence speaks of the period, with one of its own for a request that has none */
+export const PERIOD_CODES: ReadonlySet<string> = new Set<WordedCode>(['station-without-rows', 'parameter-without-rows', 'no-station-read'])
+
 /** How many stations a sentence names; the server's list is itself cut, so the sentence never counts them */
 export const STATIONS_NAMED = 5
 
-export interface WarningWords {
+export interface ServerWarningWords {
   t: (key: string, named?: Record<string, string>) => string
   /** The page the words are for: the Explorer's hints name controls the Query page does not have */
   page: 'explorer' | 'query'
-  /** The Explorer's mode of the request */
-  mode?: 'station' | 'interpolation' | 'summary'
+  /** A request with no period, which asks for the whole record: no sentence speaks of one */
+  unwindowed?: boolean
   /** A table with a column for each parameter, which keeps its empty values whatever "Drop null values" says */
   wide?: boolean
   /** A `resolution/dataset[/parameter]` of the warning as the page writes it */
@@ -102,7 +105,7 @@ export interface WarningLine {
 
 const isWorded = (code: string): code is WordedCode => (WORDED_CODES as readonly string[]).includes(code)
 
-function lineOf(warning: ResponseWarning, words: WarningWords): WarningLine {
+function lineOf(warning: ResponseWarning, words: ServerWarningWords): WarningLine {
   const { code, parameter, stations } = warning
   if (!isWorded(code))
     return { text: warning.message.replaceAll('`', ''), lang: 'en' }
@@ -114,14 +117,16 @@ function lineOf(warning: ResponseWarning, words: WarningWords): WarningLine {
     sentence = 'general'
   else if (parameter?.split('/').length === 2 && DATASET_CODES.has(code))
     sentence = 'dataset'
+  else if (words.unwindowed && PERIOD_CODES.has(code))
+    sentence = 'unwindowed'
   let text = t(`${key}.${sentence}`)
   if (parameter)
     text = `${words.subject(parameter)}${t('common.colon')} ${text}`
-  if (words.page === 'explorer' && EXPLORER_HINTS.has(code) && !(words.wide && NULL_CODES.has(code))) {
+  // the hint of `station-without-rows` names the period's control, which is nothing to say of a request without one
+  const noHint = (words.wide && NULL_CODES.has(code)) || (words.unwindowed && PERIOD_CODES.has(code))
+  if (words.page === 'explorer' && EXPLORER_HINTS.has(code) && !noHint) {
     const labels = Object.fromEntries(Object.entries(CONTROL_LABELS).map(([name, label]) => [name, t(label)]))
-    // a summary is the mode that covers the most parameters, so it is not offered to itself
-    const hint = code === 'parameter-not-estimated' && words.mode === 'summary' ? 'explorerSummary' : 'explorer'
-    text = `${text} ${t(`${key}.${hint}`, labels)}`
+    text = `${text} ${t(`${key}.explorer`, labels)}`
   }
   if (stations?.length) {
     const named = stations.slice(0, STATIONS_NAMED).map(words.station).join('; ')
@@ -131,7 +136,7 @@ function lineOf(warning: ResponseWarning, words: WarningWords): WarningLine {
 }
 
 /** The warnings as lines of the page, in their order; warnings that come to the same words (one for each station left out) are told once */
-export function warningLines(warnings: readonly ResponseWarning[], words: WarningWords): WarningLine[] {
+export function warningLines(warnings: readonly ResponseWarning[], words: ServerWarningWords): WarningLine[] {
   const lines = new Map<string, WarningLine>()
   for (const warning of warnings) {
     const line = lineOf(warning, words)

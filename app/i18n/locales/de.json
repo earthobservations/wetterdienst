@@ -1651,10 +1651,12 @@
     },
     "station-without-rows": {
       "text": "Einige gewählte Stationen haben in diesem Ergebnis keine Daten. Versuch einen anderen oder längeren Zeitraum.",
-      "explorer": "Den Zeitraum stellst du unter „{dateRange}“ ein."
+      "explorer": "Den Zeitraum stellst du unter „{dateRange}“ ein.",
+      "unwindowed": "Einige gewählte Stationen haben in diesem Ergebnis keine Daten. Versuch andere Stationen."
     },
     "no-station-read": {
-      "text": "Es konnte keine Station gelesen werden, deshalb ist das Ergebnis leer. Vielleicht messen die gewählten Stationen erst nach deinem Zeitraum, oder keine Station passt zu deiner Auswahl. Wähle einen anderen Zeitraum oder andere Stationen."
+      "text": "Es konnte keine Station gelesen werden, deshalb ist das Ergebnis leer. Vielleicht messen die gewählten Stationen erst nach deinem Zeitraum, oder keine Station passt zu deiner Auswahl. Wähle einen anderen Zeitraum oder andere Stationen.",
+      "unwindowed": "Es konnte keine Station gelesen werden, deshalb ist das Ergebnis leer. Wähle andere Stationen."
     },
     "station-skipped": {
       "text": "Mindestens eine Station fehlt, weil zu wenige ihrer Werte belegt sind.",
@@ -1671,7 +1673,8 @@
       "text": "Einige Stationen stehen nicht in der Liste, weil ihr Meldeintervall zu keiner der hier angebotenen Auflösungen passt."
     },
     "parameter-without-rows": {
-      "text": "Für diesen Zeitraum wurden bei den gelesenen Stationen keine Werte gefunden. Versuch einen längeren oder anderen Zeitraum. Bei Monats- und Jahreswerten muss der Zeitraum den ersten Tag des Monats oder Jahres enthalten."
+      "text": "Für diesen Zeitraum wurden bei den gelesenen Stationen keine Werte gefunden. Versuch einen längeren oder anderen Zeitraum. Bei Monats- und Jahreswerten muss der Zeitraum den ersten Tag des Monats oder Jahres enthalten.",
+      "unwindowed": "Bei den gelesenen Stationen wurden keine Werte gefunden. Versuch eine andere Station oder einen anderen Parameter."
     },
     "parameter-ended": {
       "text": "Die Quelle veröffentlicht diese Werte nicht mehr, deshalb fehlen die späteren Jahre deines Zeitraums. Wähle einen Zeitraum, der früher endet."
@@ -1693,7 +1696,7 @@
       "text": "Einige Tage oder Zeitpunkte fehlen, weil die Quelle dort keinen Wert für die passende Zeitspanne hat."
     },
     "window-not-closed": {
-      "text": "Einige Werte gehören zu einem Tag, Monat oder Jahr, das noch nicht abgeschlossen ist. Solche Werte fehlen oder sind als unvollständig markiert. Frag später noch einmal."
+      "text": "Einige Werte gehören zu einem Tag, Monat oder Jahr, das die Quelle noch nicht vollständig hat. Solche Werte fehlen oder sind als unvollständig markiert. Frag später noch einmal."
     },
     "missing-value-marker": {
       "text": "Die Quelle hat einige Werte als fehlend gekennzeichnet; sie sind leer oder weggelassen.",
@@ -1726,8 +1729,7 @@
     "parameter-not-estimated": {
       "text": "Das lässt sich in diesem Modus für einen Ort nicht schätzen, deshalb gibt es keine Werte.",
       "general": "Einige gewählte Parameter lassen sich in diesem Modus für einen Ort nicht schätzen und fehlen.",
-      "explorer": "Stelle „{mode}“ auf „{modeSummary}“, das mehr davon abdeckt, oder auf „{modeStation}“ für Messwerte.",
-      "explorerSummary": "Für Messwerte stelle „{mode}“ auf „{modeStation}“."
+      "explorer": "Für Messwerte stelle „{mode}“ auf „{modeStation}“."
     },
     "elevation-unknown": {
       "text": "Stationen ohne bekannte Höhe mussten weggelassen werden, und ohne sie lassen sich einige Parameter für diese Höhe nicht schätzen.",
