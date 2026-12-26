@@ -50,8 +50,8 @@ Give either `--station`, or both [`--latitude` and `--longitude`](select.md#whic
 
 - **`--elevation`** · number · optional
 
-  The height of the point in metres. Temperature and dew point are then corrected for the height
-  difference to each station.
+  The height of the point in metres. Temperature, dew point and pressure at station height are then
+  corrected for the height difference to each station.
 
 - **`--min-gain-of-value-pairs`** · number, 0 or more · default `0.1`
 
@@ -71,8 +71,8 @@ Give either `--station`, or both [`--latitude` and `--longitude`](select.md#whic
 <details>
 <summary>Elevation and defaults</summary>
 
-- With `--station`, `--elevation` replaces the station's own height. For temperature and dew point, a station of
-  unknown height is left out.
+- With `--station`, `--elevation` replaces the station's own height. For temperature, dew point and station
+  pressure, a station of unknown height is left out.
 - `--min-gain-of-value-pairs` and `--num-additional-stations` have the defaults of
   `WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS` and `WD_TS_GEO_NUM_ADDITIONAL_STATIONS`.
 

@@ -106,7 +106,7 @@ STATION_PRESSURE_LOW_SHARE = 870.0 / STANDARD_SEA_LEVEL_PRESSURE
 STATION_PRESSURE_HIGH_MARGIN = 75.0
 # the elevations the check is made for, in metres: a catalogue that gives another (a missing-value code, a typo) tells
 # nothing, and the formula is the standard atmosphere's to 11 km
-_STATION_ELEVATIONS = (-500.0, 9000.0)
+STATION_ELEVATIONS = (-500.0, 9000.0)
 # how far below 0 a model's amount is round-off (check ``floor``), in the canonical unit of the quantity: a value from 0
 # down to the tolerance is set to 0.0 (the number as written kept as ``raw:``), and one further below is no round-off,
 # so it is no business of ``floor`` and the range judges it (a model that writes -15 m of snow depth has not rounded).
@@ -222,7 +222,7 @@ def station_pressure_bounds(elevation: float | None) -> tuple[float, float] | No
         The bounds, or ``None`` where the station has no elevation or one outside -500 to 9000 m.
 
     """
-    if elevation is None or not _STATION_ELEVATIONS[0] <= elevation <= _STATION_ELEVATIONS[1]:
+    if elevation is None or not STATION_ELEVATIONS[0] <= elevation <= STATION_ELEVATIONS[1]:
         return None
     expected = standard_station_pressure(elevation)
     return expected * STATION_PRESSURE_LOW_SHARE, expected + STATION_PRESSURE_HIGH_MARGIN
@@ -1062,9 +1062,7 @@ def _related(
         sun = readings.filter(pl.col("parameter").is_in(plan.daylight))
         # an elevation the catalogue gives that is no height on Earth (a missing-value code) lowers no horizon
         height = (
-            elevation
-            if elevation is not None and _STATION_ELEVATIONS[0] <= elevation <= _STATION_ELEVATIONS[1]
-            else 0.0
+            elevation if elevation is not None and STATION_ELEVATIONS[0] <= elevation <= STATION_ELEVATIONS[1] else 0.0
         )
         # the day length is a function of the date: computed once for each date there is, and not for every reading
         date = pl.col("timestamp").dt.truncate("1d")
