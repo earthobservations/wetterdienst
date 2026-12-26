@@ -489,8 +489,13 @@ async function applyAsTown(entry: SavedPlace, writeLink: boolean): Promise<boole
   const town: PlaceInLink = { name: originOf(entry), region: entry.region, ...pinnedPosition(entry.latitude, entry.longitude) }
   const label = entry.name === town.name ? undefined : entry.name
   // the Retry of a lookup that failed makes the entry the default as well, as the choice that failed would have
-  if (writeLink)
-    return chooseTown(town, label, () => onSavedChoose(entry))
+  // the Retry asks for the town again, and not for the entry: a station that was found to lack the climate summary would be taken as the place once more
+  if (writeLink) {
+    return chooseTown(town, label, async () => {
+      if (await applyAsTown(entry, true))
+        saved.setDefault(entry.id)
+    })
+  }
   const ticket = claim()
   townProblemName.value = town.name
   startingName.value = entry.name
@@ -505,7 +510,7 @@ async function applyAsTown(entry: SavedPlace, writeLink: boolean): Promise<boole
   catch (error) {
     if (ticket === latestPlace) {
       if (isOutage(error))
-        outage.value = { kind: 'town', holdsAnswer: true, again: () => applyEntry(entry, false) }
+        outage.value = { kind: 'town', holdsAnswer: true, again: () => applyAsTown(entry, false) }
       else
         townProblem.value = true
     }
@@ -526,14 +531,15 @@ async function onSavedChoose(entry: SavedPlace) {
 
 // The page starts at the default entry where the link names no place and nothing else has been chosen in the visit: an entry that
 // needs a look-up of its station (a town saved in another tool) holds the questions back, as a link's town does. A station the page starts at is checked
-// as a chosen one is (`checkSavedStation`)
-if (import.meta.client && saved.defaultPlace.value && !route.query.place && !placeOfQuery(route.query)) {
+// as a chosen one is (`checkSavedStation`), also where the link names it: a reload before the check was answered
+if (import.meta.client && saved.defaultPlace.value && !placeOfQuery(route.query)) {
   const entry = saved.defaultPlace.value
   const direct = placeOfEntry(entry)
-  if (!direct && toRaw(place.value) === DEFAULT_PLACE)
+  const named = route.query.place
+  if (!direct && !named && toRaw(place.value) === DEFAULT_PLACE)
     void applyEntry(entry, false)
-  else if (direct && !direct.town && !place.value.town && !place.value.fromPosition && place.value.id === direct.id)
-    void checkSavedStation(entry, direct.id, claim(), false)
+  else if (direct && !direct.town && (!named || named === direct.id) && !place.value.town && !place.value.fromPosition && place.value.id === direct.id)
+    void checkSavedStation(entry, direct.id, claim(), named === direct.id)
 }
 
 /** Where the place of the questions is a town: the station it is read at and how far it is, in a line (the answers say it too), and that none is near where none is */

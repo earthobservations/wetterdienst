@@ -41,6 +41,8 @@ function hold(matches: Held['matches']): Held {
 const POTSDAM = { station_id: '03987', name: 'Potsdam', region: 'Brandenburg', latitude: 52.38, longitude: 13.06, elevation: 81, start_timestamp: null, end_timestamp: null }
 const byId: Record<string, unknown> = { '01975': HAMBURG, '03987': POTSDAM }
 
+/** The search for the nearest station fails as an outage does */
+let nearestDown = false
 registerEndpoint('/api/stations', async (event) => {
   const query = record(event, 'stations')
   if (query.get('network') === 'mosmix')
@@ -54,6 +56,8 @@ registerEndpoint('/api/stations', async (event) => {
     }
     return { stations: byId[id] ? [byId[id]] : [] }
   }
+  if (nearestDown)
+    throw createError({ statusCode: 503, statusMessage: 'Service Unavailable' })
   // the station nearest to Tuttlingen is Donaueschingen, anywhere else it is `nearest`
   const answer = Math.abs(Number(query.get('longitude')) - 8.8186) < 0.01 ? [DONAUESCHINGEN] : nearest
   const wait = held.find(entry => !entry.answered && entry.matches(query))
@@ -101,6 +105,7 @@ async function choose(wrapper: Awaited<ReturnType<typeof mountAsk>>['wrapper'], 
 
 beforeEach(() => {
   nearest = [ANDECHS]
+  nearestDown = false
   held.length = 0
   clearNuxtState('saved-places')
   clearNuxtState('saved-places-kept')
@@ -585,4 +590,27 @@ describe('a saved station without the daily climate summary (GH-4881)', () => {
     expect(useRoute().query.lat).toBeUndefined()
     expect(asked('stations').some(request => request.query.has('latitude'))).toBe(false)
   })
+
+  it('is checked also where the link already names the saved station the page starts at, as a reload does', async () => {
+    useSavedPlaces().save(gaugeEntry)
+    clearNuxtState('place')
+    await mountAsk('/?place=02600')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125' }))
+    await vi.waitFor(() => expect(useRoute().query).toMatchObject({ lat: '48.1700', placeName: 'Kirchheim gauge' }))
+    expect(useRoute().query.place).toBeUndefined()
+  })
+
+  it('keeps the notice and its Retry where the nearest station cannot be asked for, and the Retry asks for that', async () => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    nearestDown = true
+    await choose(wrapper, 'Kirchheim gauge')
+    const retry = () => wrapper.find('[data-testid="place-outage-retry"]')
+    await vi.waitFor(() => expect(retry().exists()).toBe(true), { timeout: 10_000 })
+    await retry().trigger('click')
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    await vi.waitFor(() => expect(retry().exists()).toBe(true), { timeout: 10_000 })
+    nearestDown = false
+    await retry().trigger('click')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125' }), { timeout: 10_000 })
+  }, 40_000)
 })

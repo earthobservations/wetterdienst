@@ -1034,11 +1034,17 @@ watch(() => route.query.warnings, (value) => {
 // An address that names another map than the one shown, from outside the page (the header's search while the map is
 // open, a link): the page takes it. What the page wrote itself names what it shows already. Its station is a station
 // of the layer it names.
-watch(() => route.query, (query) => {
+/** An address without the text of the search: what the map itself is read from */
+const mapQuery = ({ q: _, ...rest }: Record<string, unknown>) => JSON.stringify(rest)
+watch(() => route.query, (query, before) => {
   if (props.example)
     return
-  takeAddress(query)
-  takeAddressPoint(query)
+  // an address that differs in the text of the search alone says nothing new of the map: read again, it could say more than the map shows yet (a position
+  // whose stations are on their way), and be written back without it
+  if (mapQuery(query) !== mapQuery(before)) {
+    takeAddress(query)
+    takeAddressPoint(query)
+  }
   // the search of the panel follows the text of an address from outside, none as well; the page's own writes bring back what it wrote. What the reader has
   // typed since the last write is kept where the address has no text of its own
   const typed = searchFromQuery(query)
