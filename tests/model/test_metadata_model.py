@@ -40,12 +40,6 @@ from wetterdienst.provider.dwd.observation.metadata import DwdObservationMetadat
         # other separators
         ("daily.climate_summary", ParameterSearch("daily", "climate_summary")),
         ("daily:climate_summary", ParameterSearch("daily", "climate_summary")),
-        # the resolution as the member the package exports (GH-2636)
-        ((Resolution.DAILY, "climate_summary"), ParameterSearch("daily", "climate_summary")),
-        (
-            (Resolution.MINUTE_10, "solar", "radiation_global"),
-            ParameterSearch("10_minutes", "solar", "radiation_global"),
-        ),
     ],
 )
 def test_parameter_search(value: str | ParameterModel, expected: ParameterModel) -> None:
@@ -134,9 +128,15 @@ class _Unnamed(Enum):
         # parts that are not names
         (("daily", 1), TypeError, "expected the parts as strings, got int '1'"),
         (("daily", _Unnamed.ONE), TypeError, "expected the parts as strings, got _Unnamed"),
-        # only Resolution is read as its value: another enumeration's would be searched for and not found
+        # an enumeration is no name, `Resolution` included (GH-5139), which says the string to write
         ((Frequency.HOURLY, "kl"), TypeError, "expected the parts as strings, got Frequency"),
-        (Resolution.DAILY, TypeError, "got Resolution"),
+        ((Resolution.DAILY, "kl"), TypeError, "got Resolution 'Resolution.DAILY'. Write 'daily/kl' instead."),
+        (
+            (Resolution.MINUTE_10, "solar", "radiation_global"),
+            TypeError,
+            "Write '10_minutes/solar/radiation_global' instead.",
+        ),
+        (Resolution.DAILY, TypeError, "got Resolution. Write 'daily/<dataset>' instead."),
     ],
 )
 def test_parameter_search_invalid(value: str | tuple, error: type[Exception], message: str) -> None:
@@ -214,16 +214,46 @@ def test_parse_parameters_refuses_an_unknown_on_unknown() -> None:
 
 
 @pytest.mark.parametrize(
-    "value",
+    ("value", "written"),
     [
-        (Resolution.DAILY, "climate_summary"),
-        [(Resolution.DAILY, "climate_summary")],
-        [Resolution.DAILY, "climate_summary"],
+        ((Resolution.DAILY, "climate_summary"), "daily/climate_summary"),
+        ([(Resolution.DAILY, "climate_summary")], "daily/climate_summary"),
+        ([Resolution.DAILY, "climate_summary"], "daily/climate_summary"),
+        (iter([Resolution.DAILY, "climate_summary"]), "daily/climate_summary"),
+        ((Resolution.DAILY, "kl", "temperature_air_mean_2m"), "daily/kl/temperature_air_mean_2m"),
+        (["daily/kl", (Resolution.HOURLY, "solar")], "hourly/solar"),
+        (Resolution.DAILY, "daily/<dataset>"),
+        ([Resolution.DAILY], "daily/<dataset>"),
+        ([Resolution.DAILY, "daily/kl"], "daily/<dataset>"),
     ],
 )
-def test_parse_parameters_accepts_enum_members(value: object) -> None:
-    """Test that the resolution may be given as its member, in a tuple or in a list of its parts (GH-2636)."""
-    assert parse_parameters(value, DwdObservationMetadata) == [*DwdObservationMetadata.daily.climate_summary]  # ty: ignore[invalid-argument-type]
+def test_parse_parameters_refuses_a_resolution_member(value: object, written: str) -> None:
+    """Test that a `Resolution` member is no name, and that the refusal gives the string to write (GH-5139)."""
+    with pytest.raises(TypeError, match=re.escape(f"Write '{written}' instead.")):
+        parse_parameters(value, DwdObservationMetadata, on_unknown="warn")  # ty: ignore[invalid-argument-type]
+
+
+def test_parse_parameters_gives_the_tuple_for_a_name_with_a_separator() -> None:
+    """Test that a source name holding a separator is told as a tuple, which the request takes (GH-5139)."""
+    value = [(Resolution.MONTHLY, "climate_indices/kl")]
+    with pytest.raises(TypeError, match=re.escape('Write [("monthly", "climate_indices/kl")] instead.')):
+        parse_parameters(value, DwdObservationMetadata)  # ty: ignore[invalid-argument-type]
+    assert parse_parameters([("monthly", "climate_indices/kl")], DwdObservationMetadata)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        (Resolution.DAILY, "a", "b", "c"),
+        (Resolution.DAILY, ""),
+        ("kl", Resolution.DAILY),
+    ],
+)
+def test_parse_parameters_gives_no_string_it_cannot_tell(value: object) -> None:
+    """Test that nothing is suggested where the parts are not a resolution and its names."""
+    with pytest.raises(TypeError) as excinfo:
+        parse_parameters(value, DwdObservationMetadata)  # ty: ignore[invalid-argument-type]
+    assert "Write '" not in str(excinfo.value)
 
 
 def test_parse_parameters_deduplicated() -> None:

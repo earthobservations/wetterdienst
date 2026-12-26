@@ -4,6 +4,7 @@
 
 import datetime as dt
 import inspect
+import re
 from zoneinfo import ZoneInfo
 
 import polars as pl
@@ -684,12 +685,10 @@ def test_request_refuses_an_on_unknown_it_does_not_know() -> None:
         DwdObservationRequest(parameters="daily/kl", on_unknown="skip")  # ty: ignore[invalid-argument-type]
 
 
-def test_request_accepts_the_resolution_as_its_member() -> None:
-    """Test that `Resolution`, which the package exports, works in the parameter tuple (GH-2636)."""
-    by_member = DwdObservationRequest(parameters=(Resolution.DAILY, "kl"))
-    by_name = DwdObservationRequest(parameters=("daily", "kl"))
-    assert by_member.parameters == by_name.parameters
-    assert by_member.parameters
+def test_request_refuses_the_resolution_as_its_member() -> None:
+    """Test that a request takes a resolution as a string alone, and says which one to write (GH-5139)."""
+    with pytest.raises(TypeError, match=re.escape("Write 'daily/kl' instead.")):
+        DwdObservationRequest(parameters=(Resolution.DAILY, "kl"))  # ty: ignore[invalid-argument-type]
 
 
 def test_request_periods_error_lists_the_valid_values() -> None:
