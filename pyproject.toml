@@ -630,13 +630,13 @@ omit = [
 ]
 
 [tool.uv]
-# The build requirements of what the image compiles (GH-4906). h5py and pyyaml have no wheel for Python 3.15
-# on Linux yet (GH-2568, x86_64 and aarch64), so `uv sync` in the build stage of docker/Dockerfile builds them from their
-# sdists: it first installs what each pyproject.toml asks for (setuptools, Cython, numpy, pkgconfig and what those need)
-# into a throwaway environment. Those are not in uv.lock, and without these pins they are the newest release the cooldown
-# below allows on the day of the build. This table fixes them to the versions the build resolved on 2026-12-26 (versions
-# only: uv takes no hashes for build requirements). It applies to every build from source, the Python 3.15 legs of CI and
-# a developer's machine too, not only the image's.
+# The build requirements of what the image compiles (GH-4906). h5py and the locked pyyaml (6.0.3) have no wheel for
+# Python 3.15 on Linux (GH-2568, x86_64 and aarch64), so `uv sync` in the build stage of docker/Dockerfile builds them
+# from their sdists: it first installs what each pyproject.toml asks for (setuptools, Cython, numpy, pkgconfig and what
+# those need) into a throwaway environment. Those are not in uv.lock, and without these pins they are the newest release
+# the cooldown below allows on the day of the build. This table fixes them to the versions the build resolved on
+# 2026-12-26 (versions only: uv takes no hashes for build requirements). It applies to every build from source, the
+# Python 3.15 legs of CI and a developer's machine too, not only the image's.
 #
 # The image's `uv sync --frozen` takes the pins from the `[manifest]` of uv.lock, not from this table (checked with a pin
 # that disagrees with the lock: the build used the lock's), so a change here is `uv lock` too, and `uv lock --check`
