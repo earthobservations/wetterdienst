@@ -58,6 +58,22 @@ describe('the point an interpolation answers for', () => {
     expect(wrapper.vm.modelValue.latitude).toBe(47.9)
   })
 
+  it.each([0, -999, -999.9, 9999])('takes no height from a station listed at %d m, which is no height (GH-5158)', async (elevation) => {
+    const wrapper = await mountSuspended(harness({ source: 'station', elevation: 250 }))
+    wrapper.vm.fromStation({ ...station, elevation } as never)
+    await settle()
+    expect(wrapper.vm.modelValue.elevation).toBeUndefined()
+    expect(wrapper.vm.elevationInput).toBe('')
+    expect(wrapper.vm.modelValue.latitude).toBe(47.9)
+  })
+
+  it('takes a height below sea level that can be one', async () => {
+    const wrapper = await mountSuspended(harness({ source: 'station' }))
+    wrapper.vm.fromStation({ ...station, elevation: -430 } as never)
+    await settle()
+    expect(wrapper.vm.modelValue.elevation).toBe(-430)
+  })
+
   it('takes a typed elevation without disturbing the coordinates', async () => {
     const wrapper = await mountSuspended(harness())
     wrapper.vm.latitudeInput = '52.52'

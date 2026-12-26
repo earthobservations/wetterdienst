@@ -81,9 +81,15 @@ describe('the pages that are sent with the script', () => {
     expect(sent('/Glossary/')).toBe(true)
   })
 
-  it('are the settings, which are in no index, and the pages of the providers of the list', () => {
+  it('are the settings, which are in no index, and the pages of the providers', () => {
     expect(sent('/settings')).toBe(true)
     expect(sent('/providers/dwd', 'en', [DWD])).toBe(true)
+  })
+
+  it('are the page of a provider also where the server has no list yet, or the list has it not (GH-4909)', () => {
+    expect(sent('/providers/dwd')).toBe(true)
+    expect(sent('/providers/nowhere', 'en', [DWD])).toBe(true)
+    expect(sent('/providers/dwd', 'de')).toBe(false)
   })
 
   it('are not an address that has a prefix, so the script cannot run twice', () => {
@@ -92,10 +98,9 @@ describe('the pages that are sent with the script', () => {
     expect(sent('/settings', 'de')).toBe(false)
   })
 
-  it('are not the documentation, the widget, a provider the list has not, or an address that is no page', () => {
-    for (const path of ['/docs', '/docs/usage/python-api', '/widget', '/providers/nowhere', '/nothing-here', '/api/values', '/mcp/v1', '/robots.txt', '/sitemap.xml', '/llms.txt', '/stripes.svg'])
+  it('are not the documentation, the widget, or an address that is no page', () => {
+    for (const path of ['/docs', '/docs/usage/python-api', '/widget', '/nothing-here', '/api/values', '/mcp/v1', '/robots.txt', '/sitemap.xml', '/llms.txt', '/stripes.svg'])
       expect(sent(path), path).toBe(false)
-    expect(sent('/providers/nowhere', 'en', [DWD])).toBe(false)
     expect(Object.keys(NOT_INDEXED)).toContain('/widget')
   })
 

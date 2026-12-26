@@ -68,14 +68,15 @@ const initialStationIds = ref<string[]>(
 
 // Reset stations when resolution or dataset changes via ParameterSelection
 // (the stations of the link go with them: a picker mounted again must not restore them, GH-4773)
-watch(() => paramSel.value.resolution, () => {
+// A first choice is not a change: a link without a resolution or a dataset keeps its stations until one is chosen (GH-4909)
+function forgetStations(_: string, before: string) {
+  if (!before)
+    return
   stationSelectionState.value.selection.stations = []
   initialStationIds.value = []
-})
-watch(() => paramSel.value.dataset, () => {
-  stationSelectionState.value.selection.stations = []
-  initialStationIds.value = []
-})
+}
+watch(resolution, forgetStations)
+watch(dataset, forgetStations)
 
 // Compute parameters string from selection
 const parametersString = computed(() => {

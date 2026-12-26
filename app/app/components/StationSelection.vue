@@ -16,7 +16,7 @@ const props = defineProps<{
   tool: StationPickerTool
 }>()
 
-const emit = defineEmits(['update:modelValue', 'update:selectedStations', 'update:initialStationIds'])
+const emit = defineEmits(['update:modelValue', 'update:initialStationIds'])
 
 const selectedStations = ref<Station[]>(props.modelValue?.stations ?? [])
 
@@ -193,7 +193,6 @@ function onPick(val: Station[]) {
   retireInitialStations()
   selectedStations.value = val
   // the parent is told by the watcher of the selection, once
-  emit('update:selectedStations', val)
 }
 </script>
 

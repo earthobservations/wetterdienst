@@ -1242,12 +1242,20 @@ describe('the command palette as the search of a place', () => {
     await vi.waitFor(() => expect(wrapper.findAll('[role="option"]')).toHaveLength(1))
     // the backend does not answer the next text: the rows of `ark` are greyed, and it is looked for
     hangStations = true
+    // the deadline's timer is the test's to move: it is 15 s long
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     await input.setValue('dresden')
     await vi.waitFor(() => expect(stationQueries).toEqual(['ark', 'dresden']))
     expect(wrapper.find('[role="option"]').attributes('aria-disabled')).toBe('true')
     expect(wrapper.find('[role="status"]').text()).toBe('Looking for places …')
-    // the deadline is the request's own (4 s, as the pickers'); the stand-in answers only when it is let go, which is no answer of the request that was given up
-    await new Promise(resolve => setTimeout(resolve, 4300))
+    // the backend's first answer after a start has taken 5 s: it is waited for past that (GH-4909)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(wrapper.find('[role="status"]').text()).toBe('Looking for places …')
+    // the deadline is the request's own; the stand-in answers only when it is let go, which is no answer of the request that was given up
+    await vi.advanceTimersByTimeAsync(5_100)
     releaseStations?.()
     await vi.waitFor(() => expect(wrapper.find('[role="status"]').text()).toContain('could not be searched'), { timeout: 3000 })
     expect(wrapper.findAll('[role="option"]')).toHaveLength(0)

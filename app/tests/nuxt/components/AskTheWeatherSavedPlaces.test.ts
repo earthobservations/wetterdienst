@@ -1,7 +1,7 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { clearNuxtData, clearNuxtState } from '#app'
+import { clearNuxtData, clearNuxtState, useRouter } from '#app'
 import AskTheWeather from '~/components/AskTheWeather.vue'
 import { DEFAULT_PLACE, PLACE_STORAGE_KEY } from '~/composables/usePlace'
 import { SAVED_PLACES_STORAGE_KEY } from '~/utils/saved-places'
@@ -41,13 +41,23 @@ function hold(matches: Held['matches']): Held {
 const POTSDAM = { station_id: '03987', name: 'Potsdam', region: 'Brandenburg', latitude: 52.38, longitude: 13.06, elevation: 81, start_timestamp: null, end_timestamp: null }
 const byId: Record<string, unknown> = { '01975': HAMBURG, '03987': POTSDAM }
 
+/** The search for the nearest station fails as an outage does */
+let nearestDown = false
 registerEndpoint('/api/stations', async (event) => {
   const query = record(event, 'stations')
   if (query.get('network') === 'mosmix')
     return { stations: [] }
   const id = query.get('stations')
-  if (id)
+  if (id) {
+    const waiting = held.find(entry => !entry.answered && entry.matches(query))
+    if (waiting) {
+      await waiting.gate
+      waiting.answered = true
+    }
     return { stations: byId[id] ? [byId[id]] : [] }
+  }
+  if (nearestDown)
+    throw createError({ statusCode: 503, statusMessage: 'Service Unavailable' })
   // the station nearest to Tuttlingen is Donaueschingen, anywhere else it is `nearest`
   const answer = Math.abs(Number(query.get('longitude')) - 8.8186) < 0.01 ? [DONAUESCHINGEN] : nearest
   const wait = held.find(entry => !entry.answered && entry.matches(query))
@@ -67,6 +77,8 @@ registerEndpoint('/api/values', (event) => {
   return { values: parameters.startsWith('monthly/') ? summerValues(station) : dayValues(station, query.get('timestamp')) }
 })
 
+/** A precipitation gauge, saved in another tool: the daily climate summary's list has no station of its id */
+const gaugeEntry = { kind: 'station' as const, name: 'Kirchheim gauge', region: 'Bayern', latitude: 48.17, longitude: 11.75, station: { provider: 'dwd', network: 'observation', id: '02600' } }
 const hamburgEntry = { kind: 'station' as const, name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.63, longitude: 10, station: { provider: 'dwd', network: 'observation', id: '01975' } }
 const toelzEntry = { kind: 'town' as const, name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596 }
 const toelzWithStation = { ...toelzEntry, nearest: { id: '00125', name: 'Andechs-Rothenfeld', latitude: 47.9794, longitude: 11.1888, distanceKm: 37.2 } }
@@ -93,6 +105,7 @@ async function choose(wrapper: Awaited<ReturnType<typeof mountAsk>>['wrapper'], 
 
 beforeEach(() => {
   nearest = [ANDECHS]
+  nearestDown = false
   held.length = 0
   clearNuxtState('saved-places')
   clearNuxtState('saved-places-kept')
@@ -117,12 +130,28 @@ describe('the place it starts at', () => {
     expect(wrapper.find('[data-testid="save-place"]').exists()).toBe(false)
   })
 
-  it('is the default entry, a station of DWD\'s observations as it is, with nothing asked of the backend', async () => {
+  it('is the default entry, a station of DWD\'s observations as it is, at once: the climate summary\'s list is only asked whether it has the station', async () => {
     clearNuxtState('place')
     useSavedPlaces().save(hamburgEntry)
     const { wrapper } = await mountAsk()
     expect(placeButton(wrapper).text()).toContain('Hamburg-Fuhlsbüttel')
-    expect(asked('stations')).toEqual([])
+    await vi.waitFor(() => expect(asked('stations')).toHaveLength(1))
+    await flushPromises()
+    expect(Object.fromEntries(asked('stations')[0]!.query)).toMatchObject({ parameters: 'daily/climate_summary', stations: '01975' })
+    expect(usePlace().place.value).toMatchObject({ id: '01975', name: 'Hamburg-Fuhlsbüttel' })
+    expect(asked('stations')).toHaveLength(1)
+  })
+
+  it('is read at the nearest climate station where the default is a station without the daily climate summary, under its own name (GH-4881)', async () => {
+    clearNuxtState('place')
+    useSavedPlaces().save(gaugeEntry)
+    const { wrapper } = await mountAsk()
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125', town: { station: { name: 'Andechs-Rothenfeld' } } }))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Andechs-Rothenfeld'))
+    expect(Object.fromEntries(asked('stations').at(-1)!.query)).toMatchObject({ latitude: '48.17', longitude: '11.75', rank: '20' })
+    // the start writes no link, and the list is as it was saved
+    expect(useRoute().fullPath).toBe('/')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'station', station: { id: '02600' } })
   })
 
   it('is the first entry where the reader chose no default, the chosen one where they did', async () => {
@@ -183,7 +212,8 @@ describe('choosing an entry', () => {
     await vi.waitFor(() => expect(useRoute().fullPath).toContain('place=01975'))
     // nothing of the list is in the address
     expect(useRoute().fullPath).not.toMatch(/Tölz|T%C3%B6lz|saved/)
-    expect(asked('stations')).toEqual([])
+    // no nearest station is looked for: the climate summary's list is only asked whether it has this one (GH-4881)
+    expect(asked('stations').map(request => request.query.get('stations'))).toEqual(['01975'])
   })
 
   it('looks up the station nearest to a town that has none, says which it is and how far, and names the town in the link', async () => {
@@ -524,4 +554,166 @@ describe('the choice of the reader and a remembered position', () => {
     expect(usePlace().place.value.id).toBe('03987')
     expect(localStorage.getItem('wd-place')).toBeNull()
   })
+})
+
+describe('a saved station without the daily climate summary (GH-4881)', () => {
+  it('chosen from the list, gives its position to the nearest climate station, and the link names the place by that position', async () => {
+    const { wrapper, list } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    await choose(wrapper, 'Kirchheim gauge')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125', town: { station: { name: 'Andechs-Rothenfeld' } } }))
+    await vi.waitFor(() => expect(useRoute().query).toMatchObject({ lat: '48.1700', lon: '11.7500', placeName: 'Kirchheim gauge' }))
+    expect(useRoute().query.place).toBeUndefined()
+    expect(list.defaultPlace.value?.name).toBe('Kirchheim gauge')
+  })
+
+  it('stays the place chosen after it, where the list\'s answer for it comes late', async () => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    const late = hold(query => query.get('stations') === '02600')
+    await choose(wrapper, 'Kirchheim gauge')
+    await choose(wrapper, 'Hamburg-Fuhlsbüttel')
+    late.release()
+    await vi.waitFor(() => expect(late.answered).toBe(true))
+    await flushPromises()
+    expect(usePlace().place.value).toMatchObject({ id: '01975', name: 'Hamburg-Fuhlsbüttel' })
+  })
+
+  it('sets no place, no default and no address where the answer comes after the reader has left the page', async () => {
+    const { wrapper, list } = await mountAsk('/', [hamburgEntry, toelzEntry])
+    const before = usePlace().place.value
+    const late = hold(query => query.has('latitude'))
+    await choose(wrapper, 'Bad Tölz')
+    await vi.waitFor(() => expect(asked('stations').some(request => request.query.has('latitude'))).toBe(true))
+    wrapper.unmount()
+    mounted.splice(0)
+    late.release()
+    await vi.waitFor(() => expect(late.answered).toBe(true))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(usePlace().place.value).toEqual(before)
+    expect(list.defaultPlace.value?.name).toBe('Hamburg-Fuhlsbüttel')
+    expect(useRoute().query.lat).toBeUndefined()
+  })
+
+  it('is checked also where the link already names the saved station the page starts at, as a reload does', async () => {
+    useSavedPlaces().save(gaugeEntry)
+    clearNuxtState('place')
+    await mountAsk('/?place=02600')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125' }))
+    await vi.waitFor(() => expect(useRoute().query).toMatchObject({ lat: '48.1700', placeName: 'Kirchheim gauge' }))
+    expect(useRoute().query.place).toBeUndefined()
+  })
+
+  it('keeps the notice and its Retry where the nearest station cannot be asked for, and the Retry asks for that', async () => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    nearestDown = true
+    await choose(wrapper, 'Kirchheim gauge')
+    const retry = () => wrapper.find('[data-testid="place-outage-retry"]')
+    await vi.waitFor(() => expect(retry().exists()).toBe(true), { timeout: 10_000 })
+    await retry().trigger('click')
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    await vi.waitFor(() => expect(retry().exists()).toBe(true), { timeout: 10_000 })
+    nearestDown = false
+    await retry().trigger('click')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125' }), { timeout: 10_000 })
+  }, 40_000)
+
+  it('writes no address while the reader is on the way to another page, which it would cancel', async () => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    const late = hold(query => query.get('stations') === '02600')
+    await choose(wrapper, 'Kirchheim gauge')
+    await vi.waitFor(() => expect(useRoute().query.place).toBe('02600'))
+    const router = useRouter()
+    let arrive!: () => void
+    const code = new Promise<void>(resolve => (arrive = resolve))
+    onTestFinished(router.beforeResolve(to => to.path === '/glossary' ? code : undefined))
+    const move = router.push('/glossary')
+    late.release()
+    await vi.waitFor(() => expect(usePlace().place.value.id).toBe('00125'), { timeout: 10_000 })
+    arrive()
+    expect(await move).toBeUndefined()
+    expect(router.currentRoute.value.fullPath).toBe('/glossary')
+  })
+
+  it('still writes the address after the page is in another language, which is the same page', async () => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    const router = useRouter()
+    onTestFinished(async () => {
+      await router.replace('/')
+    })
+    await router.replace('/de')
+    await choose(wrapper, 'Kirchheim gauge')
+    await vi.waitFor(() => expect(router.currentRoute.value.query.lat).toBe('48.1700'), { timeout: 10_000 })
+  })
+
+  it.each([
+    ['the check', (query: URLSearchParams) => query.get('stations') === '02600'],
+    ['the look-up of the nearest station', (query: URLSearchParams) => query.has('latitude')],
+  ])('left while %s is open, the station stays the place, and Back to its link answers it', async (_, matches) => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    const late = hold(matches)
+    await choose(wrapper, 'Kirchheim gauge')
+    await vi.waitFor(() => expect(useRoute().query.place).toBe('02600'))
+    await vi.waitFor(() => expect(asked('stations').some(request => matches(request.query))).toBe(true))
+    wrapper.unmount()
+    mounted.splice(0)
+    late.release()
+    await vi.waitFor(() => expect(late.answered).toBe(true))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(usePlace().place.value.id).toBe('02600')
+    const again = await mountSuspended(AskTheWeather, { attachTo: document.body, route: '/?place=02600' })
+    mounted.push(again)
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125' }))
+    expect(again.text()).not.toContain('The place in the link was not found.')
+  })
+
+  it('asks for its default town again when opened after it was left, also with another choice pending then', async () => {
+    useSavedPlaces().save(toelzEntry)
+    useSavedPlaces().save({ kind: 'town', name: 'Tuttlingen', region: null, latitude: 47.985, longitude: 8.8186 })
+    clearNuxtState('place')
+    const toelz = (query: URLSearchParams) => query.get('latitude')?.startsWith('47.76') === true
+    const first = hold(toelz)
+    const other = hold(query => query.get('longitude')?.startsWith('8.81') === true)
+    const { wrapper } = await mountAsk('/')
+    await vi.waitFor(() => expect(asked('stations').filter(request => toelz(request.query))).toHaveLength(1))
+    await choose(wrapper, 'Tuttlingen')
+    wrapper.unmount()
+    mounted.splice(0)
+    mounted.push(await mountSuspended(AskTheWeather, { attachTo: document.body, route: '/' }))
+    await vi.waitFor(() => expect(asked('stations').filter(request => toelz(request.query))).toHaveLength(2))
+    first.release()
+    other.release()
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Bad Tölz' }))
+  })
+
+  it('answers the link of a saved station the summary lacks, as after Back, instead of saying it was not found', async () => {
+    useSavedPlaces().save(hamburgEntry)
+    useSavedPlaces().save(gaugeEntry)
+    const { wrapper } = await mountAsk('/?place=02600')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125' }))
+    expect(wrapper.text()).not.toContain('The place in the link was not found.')
+  })
+
+  it('drops the look-up behind a saved station\'s link when the link goes', async () => {
+    useSavedPlaces().save(hamburgEntry)
+    useSavedPlaces().save(gaugeEntry)
+    const late = hold(query => query.has('latitude'))
+    await mountAsk('/?place=02600')
+    await vi.waitFor(() => expect(asked('stations').some(request => request.query.has('latitude'))).toBe(true))
+    await useRouter().replace('/')
+    await flushPromises()
+    late.release()
+    await vi.waitFor(() => expect(late.answered).toBe(true))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(usePlace().place.value.name).not.toBe('Kirchheim gauge')
+  })
+
+  it('takes the notice of that look-up away with the link', async () => {
+    useSavedPlaces().save(hamburgEntry)
+    useSavedPlaces().save(gaugeEntry)
+    nearestDown = true
+    const { wrapper } = await mountAsk('/?place=02600')
+    const notice = () => wrapper.find('[data-testid="place-outage"]')
+    await vi.waitFor(() => expect(notice().exists()).toBe(true), { timeout: 10_000 })
+    await useRouter().replace('/')
+    await vi.waitFor(() => expect(notice().exists()).toBe(false))
+  }, 30_000)
 })

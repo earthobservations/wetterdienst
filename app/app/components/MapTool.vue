@@ -297,6 +297,10 @@ const datasetChoice = computed({
 const view = ref<Point & { zoom: number }>({ ...HOME_VIEW })
 // the search of the panel starts on the text the address brings (`?q=`, GH-3790: the "more" of the header's search leads here)
 const search = ref(searchFromQuery(initialQuery))
+/** The text as the address holds it: without the spaces around it, and no longer than what an address is read for */
+const searchText = () => search.value.trim().slice(0, 100)
+/** The text the page wrote into the address, or took from it: an address that says it again brings nothing new */
+let addressText = searchText()
 /** How many of the stations that answer the search the panel lists */
 const SEARCH_SHOWN = 20
 const searching = computed(() => search.value.trim().length > 0)
@@ -1017,7 +1021,7 @@ const addressPlace = computed(() => place.value ?? (!selectedId.value && noStati
 const state = computed<MapState>(() => ({ layer: layer.value, source: source.value, stationId: selectedId.value, place: origin.value.kind === 'position' ? null : addressPlace.value }))
 const queryOf = (map: MapState) => JSON.stringify(stateToQuery(map))
 
-watch(state, (shown) => {
+function writeAddress() {
   if (props.example)
     return
   // the keys that are the map's are replaced, any other the address has stays
@@ -1025,8 +1029,23 @@ watch(state, (shown) => {
   // always asked, even where the address already says it: a write of an earlier state that is still on its way is then
   // replaced by this one (the router lets the newer navigation cancel the older), and does not land after it. A
   // rejected or duplicate navigation is no error of the page
-  void router.replace({ query: { ...rest, ...stateToQuery(shown), ...(warningsOn.value ? { warnings: '1' } : {}) } }).catch(() => {})
-})
+  addressText = searchText()
+  void router.replace({ query: { ...rest, ...stateToQuery(state.value), ...(addressText ? { q: addressText } : {}), ...(warningsOn.value ? { warnings: '1' } : {}) } }).catch(() => {})
+}
+watch(state, writeAddress)
+// the text of the panel's search is in the address too (`?q=`, GH-4843), written once the typing pauses, and never a history entry of its own
+// the text alone is changed in the address: the rest is what `writeAddress` or a link put there, and a position a link names may still be waiting for its stations
+function writeSearch() {
+  if (props.example || searchText() === addressText)
+    return
+  const { q: _, ...rest } = router.currentRoute.value.query
+  addressText = searchText()
+  void router.replace({ query: { ...rest, ...(addressText ? { q: addressText } : {}) } }).catch(() => {})
+}
+// a pause that ends while the reader is changing the language or leaving does not cancel that move: the write waits for it, and is not made on another page
+const whenStill = useWhenStill()
+const searchWrite = useTimeoutFn(() => void whenStill(writeSearch), 300, { immediate: false })
+watch(search, () => searchWrite.start())
 // the chip is in the address too (`?warnings=1`), so that a link opens the map with the warnings on, as the Ask the weather question's does
 watch(warningsOn, (on) => {
   if (props.example)
@@ -1043,15 +1062,25 @@ watch(() => route.query.warnings, (value) => {
 // An address that names another map than the one shown, from outside the page (the header's search while the map is
 // open, a link): the page takes it. What the page wrote itself names what it shows already. Its station is a station
 // of the layer it names.
-watch(() => route.query, (query) => {
+/** An address without the text of the search: what the map itself is read from */
+const mapQuery = ({ q: _, ...rest }: Record<string, unknown>) => JSON.stringify(rest)
+watch(() => route.query, (query, before) => {
   if (props.example)
     return
-  takeAddress(query)
-  takeAddressPoint(query)
-  // a text the address brings starts the search of the panel; the page's own writes carry none
+  // an address that differs in the text of the search alone says nothing new of the map: read again, it could say more than the map shows yet (a position
+  // whose stations are on their way), and be written back without it
+  if (mapQuery(query) !== mapQuery(before)) {
+    takeAddress(query)
+    takeAddressPoint(query)
+  }
+  // the search of the panel follows the text of an address from outside, none as well; the page's own writes bring back what it wrote. What the reader has
+  // typed since the last write is kept where the address has no text of its own
   const typed = searchFromQuery(query)
-  if (typed)
-    search.value = typed
+  if (typed.trim() !== addressText) {
+    if (typed || searchText() === addressText)
+      search.value = typed
+    addressText = typed.trim()
+  }
 })
 function takeAddress(query: Record<string, unknown>) {
   const named = stateFromQuery(query)
