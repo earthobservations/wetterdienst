@@ -56,6 +56,7 @@ import { retryRow } from '~/utils/retry-row'
 import { isStationOf } from '~/utils/saved-places'
 import { readStationPickerMode, writeStationPickerMode } from '~/utils/station-picker-mode'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
+import { withinDeadline } from '~/utils/within-deadline'
 
 const props = defineProps<{
   /** The tool whose picker it is: each remembers its own mode */
@@ -424,10 +425,8 @@ async function nearestTo(point: Point): Promise<S | null> {
   // the list in hand has the closed stations too: a closed one has no weather now, and is passed over, as for a saved place (GH-4848)
   if (props.locate === 'list')
     return nearestReporting(point, props.stations)?.station ?? null
-  const answer = await $fetch<{ stations: S[] }>('/api/stations', {
-    query: { ...props.locate, latitude: point.latitude, longitude: point.longitude, rank: 1 },
-    ...API_FETCH,
-  })
+  const query = { ...props.locate, latitude: point.latitude, longitude: point.longitude, rank: 1 }
+  const answer = await withinDeadline(signal => $fetch<{ stations: S[] }>('/api/stations', { query, ...API_FETCH, signal }))
   return answer.stations?.find(station => station.latitude != null && station.longitude != null) ?? null
 }
 
@@ -538,7 +537,8 @@ async function stationById(id: string): Promise<S | null> {
     return known
   if (!props.locate || props.locate === 'list')
     return null
-  const answer = await $fetch<{ stations: S[] }>('/api/stations', { query: { ...props.locate, stations: id }, ...API_FETCH })
+  const query = { ...props.locate, stations: id }
+  const answer = await withinDeadline(signal => $fetch<{ stations: S[] }>('/api/stations', { query, ...API_FETCH, signal }))
   return answer.stations?.find(station => station.station_id === id) ?? null
 }
 

@@ -839,7 +839,7 @@ async function loadGhcnDetails() {
   ghcnDetails.value = null
   let found: PlacedStation | undefined
   try {
-    found = placed((await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...GHCN_STATIONS_QUERY, stations: id }, ...API_FETCH })).stations ?? [])[0]
+    found = placed((await withinDeadline(signal => $fetch<{ stations: Station[] }>('/api/stations', { query: { ...GHCN_STATIONS_QUERY, stations: id }, ...API_FETCH, signal }))).stations ?? [])[0]
   }
   catch {
     // the panel has the list's name and place without them

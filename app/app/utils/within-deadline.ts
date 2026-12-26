@@ -14,6 +14,14 @@ export const CATALOGUE_TIMEOUT_MS = 90_000
  */
 export const GHCN_LIST_TIMEOUT_MS = 360_000
 
+/**
+ * How long a list of stations read from `/api/stations` is waited for (GH-5137): the backend's own list of NOAA GHCN names some 130,000 stations, and takes
+ * what the app's own lists of it do
+ */
+export function stationListTimeout(query: { provider?: string, network?: string }): number {
+  return query.provider === 'noaa' && query.network === 'ghcn' ? GHCN_LIST_TIMEOUT_MS : CATALOGUE_TIMEOUT_MS
+}
+
 /** Whether a read's error is that it was given up, by `useFetch`'s `timeout` or by `withinDeadline`: its message is in English, and is not one to show */
 export function gaveUpWaiting(error: unknown): boolean {
   return (error as { cause?: { name?: string } } | null | undefined)?.cause?.name === 'TimeoutError'
