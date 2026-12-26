@@ -174,7 +174,7 @@ Options(limits={"temperature_air_mean_2m": (-30, 45)})
 
 - A check in mode `hard` removes the value (the check `floor` sets it to 0.0) and keeps the number in
   `quality_flags`; `soft` keeps the value and flags it. An interpolation and a summary leave a flagged value out in
-  either mode.
+  either mode, but use the 0.0 of a `hard` `floor`.
 - `plausibility="soft"` sets every check. One check is `Options(plausibility={"range": "soft"})`,
   `WD_TS_PLAUSIBILITY__RANGE=soft`, `--plausibility-range=soft` or `&plausibility_range=soft`. A check you do not name
   keeps its mode.

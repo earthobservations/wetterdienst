@@ -145,10 +145,10 @@ default address of the API, `localhost:7890`.
 ## What is tested, so that it need not be re-read
 
 `tests/test_docs.py` holds the provider pages to the metadata (resolutions, datasets, parameters, units, descriptions),
-the settings and options tables to `Settings` and `Options` (names and defaults), the limits table to the settings, the
-environment variables and extras named to those that exist, the formatter table to the signatures and the overview to
-the registry. `tests/test_docs_samples.py` holds the samples. Add a check to one of them when you write a table of
-something the code knows; prefer that to a sentence that has to be remembered.
+the limits table to the settings, the environment variables and extras named to those that exist, the formatter table
+to the signatures and the overview to the registry. `tests/test_docs_settings_pages.py` holds the lists of settings and
+options to `Settings` and `Options` (names, variables and defaults), and `tests/test_docs_samples.py` the samples. Add
+a check to one of them when you write a table of something the code knows; prefer that to a sentence that has to be remembered.
 
 ## Numbers and names
 
