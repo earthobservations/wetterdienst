@@ -643,6 +643,7 @@ _YOUNG = (dt.datetime(2020, 1, 1, tzinfo=_UTC), dt.datetime(2026, 1, 1, tzinfo=_
 def test_the_rows_of_a_rank_are_those_of_the_stations_its_walk_reads(
     records: list[tuple[dt.datetime, dt.datetime]], rank: int, years: tuple[int, int], counted: int
 ) -> None:
+    """Count the stations up to the `rank`-th with a record in the window, each by what it can return."""
     assert estimate_rows(_ranked(records, rank, years)) == counted
 
 
