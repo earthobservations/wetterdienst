@@ -111,12 +111,15 @@ const availableYears = computed(() => {
 
 /** The station of the link that could not be asked for (an outage): told with Retry, and never taken for a station that is not there */
 const linkedFailure = ref<{ id: string, message: string } | null>(null)
+/** The station of the link that is being asked for by its id: still the address's (GH-4909) */
+const linkedAsked = ref<string | null>(null)
 
 /** Whether the reader has picked a station that is not the one of the link: its answer, late, is not taken in place of the pick */
 const pickedOtherThan = (id: string) => selectedStation.value !== null && selectedStation.value.station_id !== id
 
 async function takeLinkedStation(id: string) {
   linkedFailure.value = null
+  linkedAsked.value = id
   try {
     const answer = await $fetch<StationsResponse>('/api/stations', { query: { ...GHCN_NETWORK, parameters: 'daily/data', stations: id }, ...API_FETCH })
     const found = answer.stations?.[0]
@@ -130,6 +133,10 @@ async function takeLinkedStation(id: string) {
     if (source.value === 'ghcn' && !pickedOtherThan(id))
       linkedFailure.value = { id, message: describeFetchError(failure) }
   }
+  finally {
+    if (linkedAsked.value === id)
+      linkedAsked.value = null
+  }
 }
 
 // what of the stations failed is asked for again when the connection returns (GH-4866)
@@ -142,6 +149,7 @@ const pickedStations = computed(() => selectedStation.value ? [selectedStation.v
 
 function onPick(picked: StripesStation[]) {
   selectedStation.value = picked[0] ?? null
+  linkedAsked.value = null
   // a station picked is not the one of the link, whose failure (and Retry) are no longer about this page's choice
   linkedFailure.value = null
 }
@@ -444,6 +452,7 @@ watch(() => selectedStation.value?.station_id, () => {
 watch([kind, source], () => {
   linkedStation.value = null
   linkedFailure.value = null
+  linkedAsked.value = null
   selectedStation.value = null
   clearStripes()
 })
@@ -515,8 +524,10 @@ function stripesToQuery(): Record<string, string> {
     q.network = GHCN_NETWORK.network
   }
   q.variant = STRIPES_VIEW_QUERY[variant.value]
-  if (selectedStation.value)
-    q.station = selectedStation.value.station_id
+  // the link's station is written as it came until it is chosen (the list is on its way, or the station is asked for by its id), as the Explorer and the History do (GH-4909)
+  const station = selectedStation.value?.station_id ?? initialStationId.value ?? linkedAsked.value ?? linkedFailure.value?.id
+  if (station)
+    q.station = station
   if (showTitle.value !== undefined)
     q.show_title = String(showTitle.value)
   if (showYears.value !== undefined)

@@ -209,8 +209,9 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
     + `${needsScript(path) ? `<p>${escapeHtml(message(locale, 'seo.noscript'))}</p>` : ''}</div></noscript>`
 
   const known = (providerIdOfPath(path) === undefined || provider !== undefined) && (!/^\/docs(?:\/|$)/.test(normalizePath(path)) || docsPage !== undefined)
-  // the page of an address with no prefix that is a page with a URL for each language: the index's pages, a provider's of the list, and the settings
-  const moves = locale === DEFAULT_LOCALE && isLocalizedPath(normalizePath(path)) && (route !== undefined || provider !== undefined || noindex)
+  // the page of an address with no prefix that is a page with a URL for each language: the index's pages, a provider's, and the settings. A provider's
+  // whether or not the list has it: right after a start the server may have no list yet, and the visitor's language is not the list's to decide (GH-4909)
+  const moves = locale === DEFAULT_LOCALE && isLocalizedPath(normalizePath(path)) && (route !== undefined || providerIdOfPath(path) !== undefined || noindex)
   return { lang: localeOf(locale).tag, title, tags, jsonLd, noscript, noindex, earlyScript: moves ? languageMoveScript() : '', known }
 }
 
