@@ -9,7 +9,9 @@ kernelspec:
 Select the stations of a request, then read `stations.df` or go on to their [values](read.md).
 
 ```{code-cell}
-from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.provider.dwd.observation import (
+    DwdObservationRequest,
+)
 
 request = DwdObservationRequest(
     parameters=["daily/precipitation_more"],
@@ -35,7 +37,9 @@ A station appears once for each requested dataset.
 ## By id
 
 ```{code-cell}
-request.filter_by_station_id(["01048", "04411"]).df.select("station_id", "name", "region")
+request.filter_by_station_id(["01048", "04411"]).df.select(
+    "station_id", "name", "region"
+)
 ```
 
 An id the request has no station for is left out with an `unknown-station` [warning](../warnings.md); if none
@@ -47,7 +51,9 @@ The match is fuzzy: case, accents, umlaut spellings (`Koln`, `koeln`), typos and
 names of a place are known (`Munich` finds `München`).
 
 ```{code-cell}
-request.filter_by_name("dresden", rank=3).df.select("station_id", "name")
+request.filter_by_name("dresden", rank=3).df.select(
+    "station_id", "name"
+)
 ```
 
 | Argument | Default | Meaning |
@@ -80,13 +86,17 @@ Without a window all stations are searched.
 
 ```{code-cell}
 hamburg = (53.551086, 9.993682)
-request.filter_by_distance(latlon=hamburg, distance=20, unit="km").df.select("station_id", "name", "distance")
+request.filter_by_distance(
+    latlon=hamburg, distance=20, unit="km"
+).df.select("station_id", "name", "distance")
 ```
 
 `unit` is `"km"` (default) or `"mi"`.
 
 ```{code-cell}
-request.filter_by_bbox(left=9.9, bottom=53.5, right=10.1, top=53.7).df.select("station_id", "name")
+request.filter_by_bbox(
+    left=9.9, bottom=53.5, right=10.1, top=53.7
+).df.select("station_id", "name")
 ```
 
 ```{note}
@@ -96,7 +106,9 @@ are read nearest first until `rank` of them had data, and `df_stations` of the v
 
 ```{code-cell}
 stations = request.filter_by_rank(latlon=hamburg, rank=2)
-stations.values().all().df_stations.select("station_id", "name", "distance")
+stations.values().all().df_stations.select(
+    "station_id", "name", "distance"
+)
 ```
 
 `Options(skip_empty=True)` also passes over a station with too little data, as `skip_threshold` and `skip_criteria`
@@ -111,15 +123,17 @@ canton, in its own spelling. A name search cannot answer "all stations of Hambur
 three North Sea stations under Hamburg for `daily/kl` (`UFS Deutsche Bucht`, `UFS TW Ems`, `Nordseeboje 2`).
 
 ```{code-cell}
-request.filter_by_region("Hamburg").df.select("station_id", "name", "latitude", "longitude")
+request.filter_by_region("Hamburg").df.select(
+    "station_id", "name", "latitude", "longitude"
+)
 ```
 
 A region is compared whole, ignoring case, accents and whether words are joined by a hyphen or a space
 (`baden wuerttemberg` finds `Baden-Württemberg`). It is not translated: `Hesse` is not `Hessen`. Several regions are
 a list: `["Hamburg", "Bremen"]`. The whole station list is searched, whatever the window.
 
-A region that is not there raises `UnknownRegionError`, which names the closest ones and up to twenty of those there are; `known`
-of the error has them all.
+A region that is not there raises `UnknownRegionError`, which names the closest ones and up to twenty of those there
+are; `known` of the error has them all.
 
 | Error | When |
 | --- | --- |
@@ -184,10 +198,13 @@ the WMO number.
 from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest
 
 mosmix = DwdMosmixRequest(parameters=["hourly/large"])
-mosmix.filter_by_wmo_id(10381)  # "10381" and ["10381", "10147"] work too
+# "10381" and ["10381", "10147"] work too
+mosmix.filter_by_wmo_id(10381)
 mosmix.filter_by_icao_id("eddh")
 # MOSMIX has no WIGOS ids; DWD's observations do
-DwdObservationRequest(parameters=["daily/kl"]).filter_by_wigos_id("0-276-3-11")  # Donaueschingen
+# Donaueschingen
+observation = DwdObservationRequest(parameters=["daily/kl"])
+observation.filter_by_wigos_id("0-276-3-11")
 ```
 
 The input is brought to the column's notation first (`1001` finds `01001`). An id that cannot be one (`"abc"`,

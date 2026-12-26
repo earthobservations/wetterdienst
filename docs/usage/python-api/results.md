@@ -20,7 +20,9 @@ it in a variable to use it twice.
 ## Write it as text
 
 ```{code-cell}
-from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.provider.dwd.observation import (
+    DwdObservationRequest,
+)
 
 request = DwdObservationRequest(
     parameters=["daily/kl/temperature_air_mean_2m"],
@@ -92,7 +94,8 @@ map of stations, or a chart of values), and `to_image()` draws it without a brow
 ```python
 chart = values.to_plot()
 chart.save("values.html")  # an interactive page
-png = values.to_image(fmt="png", width=1000, height=600, scale=2)  # bytes, 2000 x 1200 pixels
+# bytes, 2000 x 1200 pixels
+png = values.to_image(fmt="png", width=1000, height=600, scale=2)
 ```
 
 The formats are `png`, `jpg`, `svg`, `pdf` and `html`. `width` and `height` (700 and 500, or 300 per parameter row)

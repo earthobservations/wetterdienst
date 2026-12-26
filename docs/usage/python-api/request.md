@@ -47,10 +47,15 @@ The data of each provider is described under [Data](../../data/overview.md).
 `discover()` of a request class lists what you can ask for. Narrow it with `resolutions` and `datasets`:
 
 ```{code-cell}
-from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.provider.dwd.observation import (
+    DwdObservationRequest,
+)
 
-found = DwdObservationRequest.discover(resolutions="daily", datasets="kl")
-[parameter["name"] for parameter in found["daily"]["datasets"]["climate_summary"]["parameters"]]
+found = DwdObservationRequest.discover(
+    resolutions="daily", datasets="kl"
+)
+dataset = found["daily"]["datasets"]["climate_summary"]
+[parameter["name"] for parameter in dataset["parameters"]]
 ```
 
 A resolution or dataset the network does not have is a `MetadataNotFoundError` that lists the ones it has. A
@@ -82,7 +87,10 @@ string, a `Period` or a list of either:
 from wetterdienst import Period
 
 DwdObservationRequest(parameters=["daily/kl"], periods="recent")
-DwdObservationRequest(parameters=["daily/kl"], periods=[Period.HISTORICAL, Period.RECENT])
+DwdObservationRequest(
+    parameters=["daily/kl"],
+    periods=[Period.HISTORICAL, Period.RECENT],
+)
 ```
 
 You rarely need it. Only DWD observation, DWD derived, DWD phenology and HungaroMet read just the periods asked
@@ -102,7 +110,10 @@ How the answer looks (long or wide, units, which stations are skipped) is in the
 ```python
 from wetterdienst import Options
 
-DwdObservationRequest(parameters=["daily/kl"], options=Options(shape="wide"))  # or options={"shape": "wide"}
+# or options={"shape": "wide"}
+DwdObservationRequest(
+    parameters=["daily/kl"], options=Options(shape="wide")
+)
 ```
 
 All options and the settings of the installation are on [Settings](../settings.md). Every argument of a request is

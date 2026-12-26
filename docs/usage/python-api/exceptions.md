@@ -16,26 +16,42 @@ Every class of `wetterdienst.exceptions` derives from `WetterdienstError`. Catch
 | `UpstreamError` | the provider failed, or sent what cannot be read |
 | `ExportRefusedError` | a target will not take the export, for a reason you can act on |
 
-The subclasses you may want to catch:
+The subclasses you may want to catch, under the class they belong to.
 
-| Subclass | When |
-| --- | --- |
-| `InvalidParameterError` | `RequestError`: an [unknown parameter](#unknown-parameters) |
-| `UnknownRegionError`, `NoRegionsError` | `RequestError`: [a region](select.md#by-region) the station list does not have, or a network without regions |
-| `UnknownFormatError` | `RequestError` and `KeyError`: a format nothing renders |
-| `StationLacksParametersError` | `RequestError`: a station asked for by id has none of the parameters (`noaa/ghcn` daily) |
-| `MetadataNotFoundError` | `NotFoundError`: an unknown resolution or dataset |
-| `NoInternetError` | `UpstreamError` and `OSError`: no network connection, see [Offline](#offline) |
-| `DownloadError` | `UpstreamError`: a failed download |
-| `ProviderRateLimitError` | `DownloadError`: a 429 or a used-up quota, retry after `retry_after` seconds |
-| `MetaFileNotFoundError` | `UpstreamError` and `FileNotFoundError`: a description file the provider does not publish |
-| `StationListingIncompleteError` | `UpstreamError`: a station or region is not found, but a directory of the station list could not be read (`dwd/observation`, `dwd/derived`, `hungaromet/observation`) |
+**`RequestError`**
+
+- `InvalidParameterError`: an [unknown parameter](#unknown-parameters)
+- `UnknownRegionError`, `NoRegionsError`: [a region](select.md#by-region) the station list does not have, or a network
+  without regions
+- `UnknownFormatError` (also a `KeyError`): a format nothing renders
+- `StationLacksParametersError`: a station asked for by id has none of the parameters (`noaa/ghcn` daily)
+
+**`NotFoundError`**
+
+- `MetadataNotFoundError`: an unknown resolution or dataset
+
+**`UpstreamError`**
+
+- `NoInternetError` (also an `OSError`): no network connection, see [Offline](#offline)
+- `DownloadError`: a failed download
+- `ProviderRateLimitError` (also a `DownloadError`): a 429 or a used-up quota, retry after `retry_after` seconds
+- `MetaFileNotFoundError` (also a `FileNotFoundError`): a description file the provider does not publish
+- `StationListingIncompleteError`: a station or region is not found, but a directory of the station list could not be
+  read (`dwd/observation`, `dwd/derived`, `hungaromet/observation`)
 
 ```python
-from wetterdienst import RequestError, UpstreamError, WetterdienstError
-from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst import (
+    RequestError,
+    UpstreamError,
+    WetterdienstError,
+)
+from wetterdienst.provider.dwd.observation import (
+    DwdObservationRequest,
+)
 
-request = DwdObservationRequest(parameters=["daily/kl"], start="2020-01-01", end="2020-01-02")
+request = DwdObservationRequest(
+    parameters=["daily/kl"], start="2020-01-01", end="2020-01-02"
+)
 
 try:
     values = request.filter_by_station_id("01048").values().all()
@@ -70,9 +86,16 @@ An unknown parameter is an `InvalidParameterError` naming every such entry, and 
 `on_unknown="warn"` they are logged and the others are requested:
 
 ```python
-# raises InvalidParameterError: daily/klx not found in DwdObservationMetadata: 'klx'. Did you mean 'kl'? ...
-DwdObservationRequest(parameters=["daily/kl/temperature_air_mean_2m", "daily/klx"])
-DwdObservationRequest(parameters=["daily/kl/temperature_air_mean_2m", "daily/klx"], on_unknown="warn")
+# daily/klx not found in DwdObservationMetadata: 'klx'.
+# Did you mean 'kl'? ...
+# raises InvalidParameterError
+DwdObservationRequest(
+    parameters=["daily/kl/temperature_air_mean_2m", "daily/klx"]
+)
+DwdObservationRequest(
+    parameters=["daily/kl/temperature_air_mean_2m", "daily/klx"],
+    on_unknown="warn",
+)
 ```
 
 If nothing resolves it is `NoParametersFoundError` with `on_unknown="warn"`, and `InvalidParameterError` without.
@@ -102,16 +125,14 @@ except NoInternetError:
 
 ## Cache
 
-Downloads are cached on disk. Find the directory:
+Downloads are cached on disk, by default in:
 
-```{code-cell}
-from wetterdienst import Settings
+- Linux: `~/.cache/wetterdienst`, or below `$XDG_CACHE_HOME`
+- macOS: `~/Library/Caches/wetterdienst`
+- Windows: `%LOCALAPPDATA%\wetterdienst\wetterdienst\Cache`
 
-Settings().cache_dir
-```
-
-or `wetterdienst cache` in a shell. Set `WD_CACHE_DIR` to move it. A directory that cannot be written to is replaced,
-with one warning, by a temporary one for that process.
+`Settings().cache_dir`, or `wetterdienst cache` in a shell, says which one you have. Set `WD_CACHE_DIR` to move it. A
+directory that cannot be written to is replaced, with one warning, by a temporary one for that process.
 
 ## Proxy and certificates
 

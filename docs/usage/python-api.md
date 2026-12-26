@@ -20,7 +20,9 @@ a key. Some features need an [extra](quickstart.md#installation).
 The daily mean air temperature at Dresden-Klotzsche, station `01048`, on the first three days of 2020:
 
 ```{code-cell}
-from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.provider.dwd.observation import (
+    DwdObservationRequest,
+)
 
 request = DwdObservationRequest(
     parameters=["daily/kl/temperature_air_mean_2m"],
@@ -43,7 +45,9 @@ Every request has the same three steps:
 You do not know the station id? Search by name:
 
 ```{code-cell}
-request.filter_by_name("Dresden-Klotzsche").df.select("station_id", "name", "region")
+request.filter_by_name("Dresden-Klotzsche").df.select(
+    "station_id", "name", "region"
+)
 ```
 
 ## Name your parameters
@@ -53,7 +57,12 @@ for one parameter:
 
 ```python
 DwdObservationRequest(parameters=["daily/kl"])
-DwdObservationRequest(parameters=["daily/kl/temperature_air_mean_2m", "daily/precipitation_more"])
+DwdObservationRequest(
+    parameters=[
+        "daily/kl/temperature_air_mean_2m",
+        "daily/precipitation_more",
+    ]
+)
 ```
 
 The other forms that are accepted:
@@ -78,8 +87,12 @@ A name the provider does not have raises `InvalidParameterError`, which names ev
 match, and nothing is requested:
 
 ```python
-# raises InvalidParameterError: daily/klx not found in DwdObservationMetadata: 'klx'. Did you mean 'kl'? ...
-DwdObservationRequest(parameters=["daily/kl/temperature_air_mean_2m", "daily/klx"])
+# daily/klx not found in DwdObservationMetadata: 'klx'.
+# Did you mean 'kl'? ...
+# raises InvalidParameterError
+DwdObservationRequest(
+    parameters=["daily/kl/temperature_air_mean_2m", "daily/klx"]
+)
 ```
 
 Pass `on_unknown="warn"` to have the unknown names logged and the others read. All errors of the library, and what to

@@ -9,7 +9,9 @@ kernelspec:
 `stations.values()` builds a reader for the selected stations. Read all of them at once, or one by one.
 
 ```{code-cell}
-from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.provider.dwd.observation import (
+    DwdObservationRequest,
+)
 
 request = DwdObservationRequest(
     parameters=["daily/kl/temperature_air_mean_2m", "daily/solar"],
@@ -26,7 +28,9 @@ For a long record or many stations, `query()` gives one result for each station 
 
 ```{code-cell}
 for result in stations.values().query():
-    print(result.df.get_column("station_id").first(), result.df.height)
+    print(
+        result.df.get_column("station_id").first(), result.df.height
+    )
 ```
 
 The library has no row or station limits, unlike the [REST API](../large-requests.md#leave-the-server).
@@ -109,9 +113,15 @@ What each check looks at is on [plausibility checks](../../data/plausibility.md)
   ```python
   Options(
       limits={
-          "temperature_air_mean_2m": (-30, 45),  # every dataset that serves it
-          "precipitation_amount": (None, 200),  # one end may be None
-          "daily/climate_summary/temperature_air_max_2m": (-25, 45),  # this dataset only, which wins
+          # every dataset that serves it
+          "temperature_air_mean_2m": (-30, 45),
+          # one end may be None
+          "precipitation_amount": (None, 200),
+          # this dataset only, which wins
+          "daily/climate_summary/temperature_air_max_2m": (
+              -25,
+              45,
+          ),
       },
       plausibility={"limits": "soft"},
   )
@@ -131,17 +141,22 @@ They choose rows as the stations are read, so only the chosen rows are held:
 
 ```{code-cell}
 record = DwdObservationRequest(
-    parameters=["daily/kl/temperature_air_min_2m"], start="1961", end="1990"
+    parameters=["daily/kl/temperature_air_min_2m"],
+    start="1961",
+    end="1990",
 )
 reader = record.filter_by_station_id("03987").values()
 
-reader.all(sort="value", first=1).df.select("timestamp", "value")  # the lowest value of the window
+# the lowest value of the window
+reader.all(sort="value", first=1).df.select("timestamp", "value")
 ```
 
 ```python
-reader.all(sort="value", first=1, by="station_id,year")  # the coldest day of every year
+# the coldest day of every year
+reader.all(sort="value", first=1, by="station_id,year")
 reader.all(filter="value<=-20", sort="-timestamp")
-reader.all(sort="value", first=1, max_rows=20)  # keep 20 of the ties at most
+# keep 20 of the ties at most
+reader.all(sort="value", first=1, max_rows=20)
 ```
 
 A held result takes the same words: `result.selected_rows(sort="value", first=1)`. A name of a parameter is a column
@@ -149,9 +164,16 @@ too, so two parameters can be compared:
 
 ```python
 two = DwdObservationRequest(
-    parameters=["daily/kl/temperature_air_min_2m", "daily/kl/wind_gust_max"], start="1961", end="1990"
+    parameters=[
+        "daily/kl/temperature_air_min_2m",
+        "daily/kl/wind_gust_max",
+    ],
+    start="1961",
+    end="1990",
 )
-two.filter_by_station_id("03987").values().all(filter="temperature_air_min_2m<0,wind_gust_max>=17.2")
+two.filter_by_station_id("03987").values().all(
+    filter="temperature_air_min_2m<0,wind_gust_max>=17.2"
+)
 ```
 
 The grammar, the columns and the errors are on [Choose the rows](../restapi/choose-the-rows.md). `values().all()`
@@ -176,13 +198,18 @@ also reports what was searched, in `result.search.to_dict()` (`None` without the
 without keeping the rows:
 
 ```{code-cell}
-frost = reader.statistics("count", by="year", filter="value<0")  # frost days of each year
+# frost days of each year
+frost = reader.statistics("count", by="year", filter="value<0")
 frost.df.select("year", "count", "complete").head()
 ```
 
 ```python
-reader.statistics("count", by="year", filter="value<0", sort="-count", first=5)  # the five years with the most
-frost.series[0].over_groups["count"]  # the statistics over the years
+# the five years with the most
+reader.statistics(
+    "count", by="year", filter="value<0", sort="-count", first=5
+)
+# the statistics over the years
+frost.series[0].over_groups["count"]
 ```
 
 A held result has it too: `values.statistics("count", by="year")`. The result has `df`, `series` and `to_dict()`,

@@ -867,7 +867,8 @@ def test_the_sentences_the_pages_quote_are_the_ones_the_library_writes() -> None
             if fragment not in source:
                 wrong.append(f"{page} quotes {fragment!r}, which the library does not write")
     for page, errors in QUOTED_ERRORS.items():
-        text = " ".join((ROOT / page).read_text(encoding="utf8").split())  # a quoted line is wrapped in the page
+        # a quoted line is wrapped in the page, in a sample with a comment mark on each line
+        text = " ".join(re.sub(r"(?m)^\s*#", "", (ROOT / page).read_text(encoding="utf8")).split())
         for raise_it, quoted in errors:
             if quoted not in text:
                 wrong.append(f"{page} no longer quotes {quoted!r}")
