@@ -31,6 +31,7 @@ from wetterdienst.settings import RESTAPI_MAX_ROWS_IN_FLIGHT
 from wetterdienst.ui import restapi
 from wetterdienst.ui.limits import (
     READ_CELL_WEIGHT,
+    _station_ids_read,
     check_rows,
     estimate_largest_station_rows_read,
     estimate_rows,
@@ -598,3 +599,101 @@ def test_the_whole_5_minute_dataset_counts_more_than_one_of_its_parameters() -> 
 
     assert whole >= 1.2 * 266 * 1_000
     assert whole > one
+
+
+# --- a ranked walk reads past a station without data (GH-5002) ------------------------------------------------------
+
+
+def _ranked(records: list[tuple[dt.datetime, dt.datetime]], rank: int, window: tuple[int, int]) -> StationsResult:
+    """Give stations by distance with these records, for a window of the years `window` of daily temperature."""
+    request = DwdObservationRequest(
+        parameters="daily/climate_summary/temperature_air_mean_2m",
+        start=dt.datetime(window[0], 1, 1, tzinfo=_UTC),
+        end=dt.datetime(window[1], 12, 31, tzinfo=_UTC),
+    )
+    stations = _stations_of(request, len(records), **_RECORD)
+    df = stations.df.with_columns(
+        pl.Series("start_timestamp", [start for start, _ in records], dtype=stations.df.schema["start_timestamp"]),
+        pl.Series("end_timestamp", [end for _, end in records], dtype=stations.df.schema["end_timestamp"]),
+    )
+    return replace(stations, df=df, _stations_filter=StationsFilter.BY_RANK, _rank=rank)
+
+
+_CLOSED = (dt.datetime(1937, 1, 1, tzinfo=_UTC), dt.datetime(1986, 6, 30, tzinfo=_UTC))
+_OPEN = (dt.datetime(1950, 1, 1, tzinfo=_UTC), dt.datetime(2026, 1, 1, tzinfo=_UTC))
+_YOUNG = (dt.datetime(2020, 1, 1, tzinfo=_UTC), dt.datetime(2026, 1, 1, tzinfo=_UTC))
+
+
+@pytest.mark.parametrize(
+    ("records", "rank", "years", "counted"),
+    [
+        # the nearest closed before the window: the next one is read and counted
+        ([_CLOSED, _OPEN, _OPEN], 1, (2000, 2000), 366),
+        # the nearest began after it, which the walk skips
+        ([_YOUNG, _OPEN, _OPEN], 1, (2000, 2000), 366),
+        # two places, of which the closed station takes none
+        ([_OPEN, _CLOSED, _OPEN, _OPEN], 2, (2000, 2000), 2 * 366),
+        # fewer stations with data than places
+        ([_CLOSED, _OPEN], 2, (2000, 2000), 366),
+        # none
+        ([_CLOSED, _CLOSED], 1, (2000, 2000), 0),
+        # a window every station has a record in: the first `rank`
+        ([_OPEN, _OPEN, _OPEN], 2, (2000, 2000), 2 * 366),
+    ],
+)
+def test_the_rows_of_a_rank_are_those_of_the_stations_its_walk_reads(
+    records: list[tuple[dt.datetime, dt.datetime]], rank: int, years: tuple[int, int], counted: int
+) -> None:
+    """Count the stations up to the `rank`-th with a record in the window, each by what it can return."""
+    assert estimate_rows(_ranked(records, rank, years)) == counted
+
+
+def test_the_files_of_a_station_past_the_rank_are_counted() -> None:
+    """The station the walk reads for the closed one has the longer record, and so the larger file."""
+    stations = _ranked([_CLOSED, _OPEN], 1, (2000, 2000))
+    dataset = stations.request.parameters[0].dataset
+
+    assert estimate_largest_station_rows_read(stations) == _cells(
+        len(dataset.parameters), _OPEN[0], _OPEN[1], dataset.resolution.value
+    )
+
+
+_JUST_CLOSED = (dt.datetime(1950, 1, 1, tzinfo=_UTC), dt.datetime(1999, 12, 31, tzinfo=_UTC))
+
+
+def test_a_station_that_closed_just_before_the_window_takes_no_place() -> None:
+    """A listing keeps it for two days, but the rows are counted to its end: the next station is the one counted."""
+    assert estimate_rows(_ranked([_JUST_CLOSED, _OPEN], 1, (2000, 2000))) == 366
+
+
+def test_a_station_whose_list_end_lags_takes_a_place() -> None:
+    """A list that ends yesterday is of a station that still reports: a window of today counts no station past it."""
+    now = dt.datetime.now(dt.UTC)
+    lagging = (_OPEN[0], now - dt.timedelta(days=1))
+    stations = _ranked([lagging, _OPEN], 1, (2000, 2000))
+    request = DwdObservationRequest(
+        parameters="daily/climate_summary/temperature_air_mean_2m", start=now, end=now + dt.timedelta(days=1)
+    )
+
+    today = replace(stations, request=request)
+
+    assert _station_ids_read(today, today.df).len() == 1
+
+
+def test_without_a_window_a_station_closed_before_the_release_takes_no_place() -> None:
+    """`periods=recent` has no file of it: the walk reads the next one, and only that one returns rows."""
+    request = DwdObservationRequest(parameters="daily/climate_summary/temperature_air_mean_2m", periods="recent")
+    open_ = (_OPEN[0], dt.datetime.now(_UTC).replace(hour=0, minute=0, second=0, microsecond=0))
+    stations = replace(_ranked([_CLOSED, _CLOSED, open_], 1, (2000, 2000)), request=request)
+    alone = replace(_ranked([open_], 1, (2000, 2000)), request=request)
+
+    assert _station_ids_read(stations, stations.df).len() == 3
+    assert estimate_rows(stations) == estimate_rows(alone) > 0
+
+
+def test_a_station_with_several_datasets_does_not_cut_the_walk_short() -> None:
+    """The first row of a station that has a record may come after another station's in the list."""
+    stations = _ranked([_CLOSED, _OPEN, _OPEN], 2, (2000, 2000))
+    df = stations.df.with_columns(pl.Series("station_id", ["x", "y", "x"]))
+
+    assert _station_ids_read(stations, df).to_list() == ["x", "y"]

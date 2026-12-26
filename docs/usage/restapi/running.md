@@ -187,9 +187,9 @@ together, as an answer is built in memory at about 1 KB a row (a quarter for `cs
   whole dataset about 320,000, the 1 minute data 1,000,000 or more (served alone). A week of 10 minute data of 2005
   counts
   as its decade (about 0.26 GB): twenty at once took 5.2 GB over idle before the budget and 0.3 GB with it, 13 served.
-- `rows` stays on the rows returned: no request is refused for what it reads. A `rank` request is counted from its first
-  `rank` stations though it may read farther ones
-  ([#5002](https://github.com/earthobservations/wetterdienst/issues/5002)).
+- `rows` stays on the rows returned: no request is refused for what it reads. A `rank` request is counted from the
+  stations up to the `rank`-th that has a record in what is read
+  ([How rows are estimated](limits.md#how-rows-are-estimated)).
   Other providers are counted only by what they return
   ([#4997](https://github.com/earthobservations/wetterdienst/issues/4997)).
 
