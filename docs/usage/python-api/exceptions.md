@@ -127,9 +127,11 @@ except NoInternetError:
 
 Downloads are cached on disk, by default in:
 
-- Linux: `~/.cache/wetterdienst`, or below `$XDG_CACHE_HOME`
+- Linux: `~/.cache/wetterdienst`
 - macOS: `~/Library/Caches/wetterdienst`
 - Windows: `%LOCALAPPDATA%\wetterdienst\wetterdienst\Cache`
+
+On Linux and macOS, `$XDG_CACHE_HOME` moves it to `$XDG_CACHE_HOME/wetterdienst`.
 
 `Settings().cache_dir`, or `wetterdienst cache` in a shell, says which one you have. Set `WD_CACHE_DIR` to move it. A
 directory that cannot be written to is replaced, with one warning, by a temporary one for that process.

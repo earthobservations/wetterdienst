@@ -161,12 +161,14 @@ describe('the previous and next page', () => {
     expect(neighbours(GROUPS, '/docs/nowhere')).toEqual([null, null])
   })
 
-  it('begin a part of the header without a previous page, which would be named by its own title alone', () => {
+  it('do not lead back into another part of the header, whose last page would be named by its own title alone', () => {
     const before = (path: string) => neighbours(GROUPS, path)[0]?.path ?? null
     expect(before('/docs/usage/python-api')).toBeNull()
     expect(before('/docs/data')).toBeNull()
     expect(before('/docs/web-app')).toBeNull()
     expect(before('/docs/library')).toBe('/docs/usage/python-api')
+    // the home is in no part, and has a title of its own
+    expect(before('/docs/usage/quickstart')).toBe('/docs')
   })
 
   it('name the overview of a part of what: the walk says "Overview of the web app"', () => {
