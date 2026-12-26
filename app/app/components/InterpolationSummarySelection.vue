@@ -2,8 +2,8 @@
 import type { PlaceMatch } from '#shared/utils/places'
 import type { ParameterSelectionState } from '~/types/parameter-selection-state.type'
 import type { InterpolationSelection, InterpolationSource } from '~/types/station-selection-state.type'
-import { stationListTimeout } from '~/utils/within-deadline'
 import { listedHeight, useInterpolationPoint } from '~/composables/useInterpolationPoint'
+import { stationListTimeout } from '~/utils/within-deadline'
 
 const props = defineProps<{
   parameterSelection: ParameterSelectionState['selection']
