@@ -53,6 +53,8 @@ Types of changes:
   such a request can be refused where it passed, or wait for the rows in flight (GH-5086)
 - REST API: a `csv` stream that timed out, or whose station failed after its client left, no longer keeps
   what it had read until a full garbage collection (GH-5068)
+- REST API: a `csv` stream whose station failed while its client still waited no longer keeps what it
+  had read until a full garbage collection; the server logs the failure as before (GH-5134)
 
 ## [0.209.0] - 2026-12-25
 

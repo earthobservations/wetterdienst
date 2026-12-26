@@ -20,6 +20,7 @@ import asyncio
 import datetime as dt
 import gc
 import logging
+import logging
 import sys
 import threading
 import time
@@ -610,6 +611,33 @@ def test_the_walk_of_a_stream_that_timed_out_is_freed_without_a_collection(
 
     client.get("/api/v1/values", params=_params(STATIONS[:6], format=fmt))
     slow.release()
+
+    async def freed() -> None:
+        await slow.until_ended()
+        await _until(slow.walk_is_freed, "the walk freed", 10)
+
+    asyncio.run(freed())
+
+
+@pytest.fixture
+def no_log_records() -> Iterator[None]:
+    """Make no log records: pytest keeps each with its exception, and with it the frames of what raised it."""
+    logging.disable(logging.CRITICAL)
+    try:
+        yield
+    finally:
+        logging.disable(logging.NOTSET)
+
+
+@pytest.mark.usefixtures("no_collector", "no_log_records")
+@pytest.mark.parametrize("fmt", ["ndjson", "csv"])
+def test_the_walk_of_a_stream_whose_station_fails_is_freed_without_a_collection(slow: SlowProvider, fmt: str) -> None:
+    """The client still waits: the failure of a later station is raised to the server, which logs it (GH-5134)."""
+    slow.fail("00002")
+    slow.outside_window(*STATIONS[3:6])
+    client = TestClient(restapi.app, raise_server_exceptions=False)
+
+    client.get("/api/v1/values", params=_params(STATIONS[:6], format=fmt))
 
     async def freed() -> None:
         await slow.until_ended()
