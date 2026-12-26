@@ -28,9 +28,9 @@ Types of changes:
 
 - **Breaking**: `wetterdienst fields` prints JSON instead of a Python repr (double quotes, other
   escapes and line breaks). Code that reads it must use a JSON parser (GH-5115)
-- `interpolate` is much faster on long series: the calculation takes a fraction of the time it did,
-  so a request whose data is cached takes about half as long for a year of hourly values, and less
-  than a fifth for sixteen years. The results are the same (GH-4858)
+- `interpolate` is much faster on long series, as the calculation now takes a fraction of the time
+  it did: with its data cached, a year of two hourly parameters takes about 40 % less, sixteen
+  years of them about 80 % less. The results are the same (GH-4858)
 
 ### Removed
 

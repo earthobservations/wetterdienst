@@ -11,7 +11,7 @@ from itertools import combinations
 from queue import Queue
 from typing import TYPE_CHECKING, cast
 
-import numpy as np
+import numpy as np  # deptry: ignore[DEP003] -- scipy, which the `interpolation` extra brings, needs it
 import polars as pl
 import utm
 from scipy.interpolate import LinearNDInterpolator
