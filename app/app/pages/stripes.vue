@@ -4,6 +4,8 @@ const { t } = useI18n()
 const chosen = ref(false)
 const { tour, start, end } = useTourStart(() => import('~/components/StripesTour.vue'), { endsOnLink: true })
 useHead({ title: () => t('stripes.title') })
+// the tool reads its address at setup: it is made anew for a new entry of the history with another view (GH-4853)
+const visit = useToolVisit()
 </script>
 
 <template>
@@ -21,8 +23,8 @@ useHead({ title: () => t('stripes.title') })
     <!-- the tool itself is the browser's alone (GH-4668): the page, its title and its About are the server's -->
     <ClientOnly>
       <!-- kept while the tour shows a copy of its own, so that the reader finds everything as it was -->
-      <KeepAlive>
-        <StripesTool v-if="!tour" @selection="chosen = $event" @tour="start" />
+      <KeepAlive :max="1">
+        <StripesTool v-if="!tour" :key="visit" @selection="chosen = $event" @tour="start" />
       </KeepAlive>
       <component :is="tour.component" v-if="tour" @end="end" />
       <template #fallback>

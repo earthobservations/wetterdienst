@@ -14,6 +14,7 @@ const { t } = useI18n()
 const { headerTools } = useTabBar()
 // every link carries the prefix of the page's language (GH-4669); the lists of pages are written without it
 const localePath = useAppLocalePath()
+const navTarget = useNavTarget()
 const pagePath = usePagePath()
 // the search is labelled, and the support heart shown, from 90 rem, where the header has room for the word beside
 // the six tools; in rem, so that a reader who has set a larger text size gets the shorter header sooner, as
@@ -64,10 +65,10 @@ function fit() {
   })
   if (inMore && moreTools.value.length < before.length) {
     // the item the focus was on, or the first that left the menu where it was on the menu's button
-    const target = before.find(tool => localePath(tool.to) === focused && !moreTools.value.includes(tool)) ?? (focused === null ? before.find(tool => !moreTools.value.includes(tool)) : undefined)
+    const target = before.find(tool => navTarget(tool.to) === focused && !moreTools.value.includes(tool)) ?? (focused === null ? before.find(tool => !moreTools.value.includes(tool)) : undefined)
     // the button stays while some tabs are in the menu: only an item or a button that is gone loses the focus
     if (target && (focused !== null || !moreTools.value.length))
-      void nextTick(() => room.querySelector<HTMLElement>(`ul a[href="${localePath(target.to)}"]`)?.focus())
+      void nextTick(() => room.querySelector<HTMLElement>(`ul a[href="${navTarget(target.to)}"]`)?.focus())
   }
 }
 let revealCap: ReturnType<typeof setTimeout> | undefined
@@ -108,7 +109,7 @@ watch([headerTools, () => t('shell.more'), tabsShown], () => void nextTick(fit))
         <ul class="flex h-full items-center gap-1">
           <li v-for="tool in visibleTools" :key="tool.key" class="h-full flex items-center">
             <NuxtLink
-              :to="localePath(tool.to)"
+              :to="navTarget(tool.to)"
               class="nav-tab"
               :aria-current="inSection(tool, pagePath) ? 'page' : undefined"
             >

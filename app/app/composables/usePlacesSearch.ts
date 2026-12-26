@@ -42,15 +42,6 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
 
   const enabled = () => options.enabled === undefined || toValue(options.enabled)
 
-  function reset() {
-    ticket++
-    request?.abort()
-    places.value = []
-    answeredFor.value = ''
-    failed.value = false
-    pending.value = false
-  }
-
   onBeforeUnmount(() => {
     closed = true
     request?.abort()
@@ -121,5 +112,5 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
   }
   useRetryWhenOnline(() => failed.value && current.value, retry)
 
-  return { places, current, failed, pending, off, reset, retry }
+  return { places, current, failed, pending, off, retry }
 }

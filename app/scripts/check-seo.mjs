@@ -8,8 +8,8 @@
 // URL given, by its path, so a server on a local port is checked as it is. It fails (exit code 1) on an answer that is not 200, a page with no
 // canonical link, a canonical link with a query string or a fragment, one whose origin and path are not those of the sitemap's entry, structured data
 // that is not JSON, a sitemap that lists a URL twice or with a query string, and a page out of the index (`/settings`, `/de/settings`, `/widget`)
-// whose title is the home page's (GH-4777). A page of fewer than 300 words is a warning only: the
-// threshold is that of the server-side rendering of the pages (GH-4668), which is not in yet.
+// whose title is the home page's (GH-4777). A page of fewer than 300 words is a warning only: the server renders the content pages (GH-4668), and a tool is the
+// browser's alone, so that the words of a tool's page are those around it.
 import process from 'node:process'
 
 const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'

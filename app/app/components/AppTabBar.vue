@@ -20,6 +20,7 @@ import { EXTERNAL, inSection, PROJECT, REFERENCE_MENU } from '~/utils/sections'
 // fixed and stands under the header (main.css, `.app-tabbar`), so it never covers what it would scroll over.
 const { t } = useI18n()
 const localePath = useAppLocalePath()
+const navTarget = useNavTarget()
 const route = useRoute()
 const pagePath = usePagePath()
 const open = ref(false)
@@ -73,7 +74,7 @@ const inSheet = computed(() => [...menuTools.value, ...REFERENCE_MENU, ...PROJEC
   <nav :aria-label="t('shell.mainNav')" class="app-tabbar lg:hidden" data-print="hide">
     <ul class="grid h-full grid-cols-5">
       <li v-for="tool in barTools" :key="tool.key">
-        <NuxtLink :to="localePath(tool.to)" class="tabbar-item" :aria-current="isCurrent(tool.to) ? 'page' : undefined">
+        <NuxtLink :to="navTarget(tool.to)" class="tabbar-item" :aria-current="isCurrent(tool.to) ? 'page' : undefined">
           <ToolTile :tile="tool.tile" :icon="tool.icon" size="1.625rem" />
           <span class="tabbar-label">{{ t(tool.label) }}</span>
         </NuxtLink>
@@ -129,7 +130,7 @@ const inSheet = computed(() => [...menuTools.value, ...REFERENCE_MENU, ...PROJEC
               </NuxtLink>
             </li>
             <li v-for="tool in sheetTools" :key="tool.key" :data-tool="tool.key">
-              <NuxtLink :to="localePath(tool.to)" class="sheet-link sheet-tool" :data-group="tool.group" :aria-current="isCurrent(tool.to) ? 'page' : undefined" @click="open = false">
+              <NuxtLink :to="navTarget(tool.to)" class="sheet-link sheet-tool" :data-group="tool.group" :aria-current="isCurrent(tool.to) ? 'page' : undefined" @click="open = false">
                 <span class="tool-mark" aria-hidden="true" />
                 <ToolTile :tile="tool.tile" :icon="tool.icon" size="2rem" />
                 {{ t(tool.label) }}<span class="sr-only">, {{ t(tool.group === 'bar' ? 'shell.toolInBar' : 'shell.toolMenuOnly') }}</span>

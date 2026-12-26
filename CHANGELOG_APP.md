@@ -39,6 +39,13 @@ Types of changes:
   station that no answer comes to are given up after 90 seconds (6 minutes for the Explorer's and
   History's NOAA GHCN lists) instead of loading for ever; where the failure is shown, it can be
   retried (GH-5137)
+- `[Explorer]` interpolation and summary at a chosen station no longer take a listed 0 m or a
+  missing-value code such as -999 as its height, which corrected the readings to sea level or below.
+  The elevation box then stays empty and says that the height is not given; a shared link holding
+  such a height is read the same way. For a station that really stands at 0 m, type 0, which a
+  reload of the link does not keep (GH-5158)
+- `[Explorer]` the description of the interpolation says that it needs 4 stations around the point,
+  not 3, and how it uses them (GH-5156)
 - `[Map, Climate stripes, Compare]` a list of stations that no answer comes to is given up after 90
   seconds (the NOAA GHCN daily lists, which take longer to make, after 6 minutes) and can be
   asked for again with Retry, as are the server's settings by whatever needs them next. The station
@@ -59,6 +66,28 @@ Types of changes:
   its own title alone ("hourly") (GH-5104)
 - `[Search]` a place or page typed with its umlaut written out (`zuerich`) ranks as its exact name,
   as `zurich` does (GH-5114)
+- `[Navigation]` the link to the tool that is open (its tab, the menu's, the footer's) leaves the
+  view and its address as they are, on every tool. It emptied the address while the Forecast, the
+  Explorer, the Climate stripes and the History kept their view, so that a reload or a shared link
+  showed an empty tool. On the Map and Heavy rainfall it started the tool over (GH-4853)
+- `[Navigation]` Back, Forward and a search result that leads to the tool that is open now show what
+  the address says in the Explorer, the Climate stripes and the History (GH-4853)
+- `[Map]` the text of the panel's search is in the address (`?q=`), so that a shared link lists the
+  same stations, and it stays there when a station is picked (GH-4843)
+- `[Ask]` a saved station without the daily climate summary, such as a precipitation gauge, is now
+  answered by the nearest station that has it, under its saved name. The questions stayed empty
+  (GH-4881)
+- `[Ask]` the search for a town or station waits longer for the server's first answer after a
+  restart, instead of saying that places could not be searched (GH-4909)
+- `[Ask]` an answer about a town that arrives while a picked language is still loading no longer
+  cancels the change of language (GH-5147)
+- `[Ask]` a place chosen and left before its answer arrives is no longer kept; choose it again. Its
+  answer also wrote its address onto the page the reader had gone to (GH-5147)
+- `[History]` a link with stations and no resolution keeps the stations (GH-4909)
+- `[Stripes]` a setting changed before the station list has arrived no longer drops the linked
+  station from the address (GH-4909)
+- `[Providers]` a visitor who picked a language gets a provider's page in it also right after the
+  server has started (GH-4909)
 
 ## [0.70.0] - 2026-12-25
 

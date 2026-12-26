@@ -5,6 +5,7 @@
 import dataclasses
 import datetime as dt
 import logging
+import math
 import random
 from collections.abc import Iterator
 from queue import Queue
@@ -14,6 +15,7 @@ from zoneinfo import ZoneInfo
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
+from scipy.interpolate import LinearNDInterpolator
 
 from wetterdienst import Options, Settings
 from wetterdienst.core.interpolate import (
@@ -32,6 +34,29 @@ from wetterdienst.provider.dwd.observation import (
 pytest.importorskip("shapely")
 
 pytestmark = pytest.mark.slow
+
+
+def _interpolate_row(
+    row: dict,
+    stations_dict: dict,
+    valid_station_groups: Queue,
+    *,
+    parameter: str,
+    utm_x: float,
+    utm_y: float,
+    nearby_stations: list[str],
+) -> tuple[float | None, list[str]]:
+    """Interpolate the readings of one timestamp, and give the value and the stations taken."""
+    df = apply_interpolation(
+        pl.DataFrame({station_id: [value] for station_id, value in row.items()}),
+        stations_dict,
+        valid_station_groups,
+        parameter=parameter,
+        utm_x=utm_x,
+        utm_y=utm_y,
+        nearby_stations=nearby_stations,
+    )
+    return df.item(0, "value"), df.get_column("taken_station_ids").to_list()[0]
 
 
 # ---------------------------------------------------------------------------
@@ -63,12 +88,10 @@ def test_occurrence_threshold_zeroes_sparse_precipitation() -> None:
     valid_groups = get_valid_station_groups(_STATIONS_DICT, _UTM_X, _UTM_Y)
     # Only 1 of 4 stations has precipitation → occurrence index ≈ 0.25 at centre
     row = {"A": 0.0, "B": 0.0, "C": 0.0, "D": 5.0}
-    _, _, _, value, _, _ = apply_interpolation(
+    value, _ = _interpolate_row(
         row,
         _STATIONS_DICT,
         valid_groups,
-        resolution="daily",
-        dataset="climate_summary",
         parameter="precipitation_amount",
         utm_x=_UTM_X,
         utm_y=_UTM_Y,
@@ -85,12 +108,10 @@ def test_occurrence_threshold_preserves_majority_precipitation() -> None:
     valid_groups = get_valid_station_groups(_STATIONS_DICT, _UTM_X, _UTM_Y)
     # 3 of 4 stations have precipitation → occurrence index ≈ 0.75 at centre
     row = {"A": 5.0, "B": 5.0, "C": 5.0, "D": 0.0}
-    _, _, _, value, _, _ = apply_interpolation(
+    value, _ = _interpolate_row(
         row,
         _STATIONS_DICT,
         valid_groups,
-        resolution="daily",
-        dataset="climate_summary",
         parameter="precipitation_amount",
         utm_x=_UTM_X,
         utm_y=_UTM_Y,
@@ -107,12 +128,10 @@ def test_occurrence_threshold_not_applied_to_temperature() -> None:
     """
     valid_groups = get_valid_station_groups(_STATIONS_DICT, _UTM_X, _UTM_Y)
     row = {"A": 0.0, "B": 0.0, "C": 0.0, "D": 5.0}
-    _, _, _, value, _, _ = apply_interpolation(
+    value, _ = _interpolate_row(
         row,
         _STATIONS_DICT,
         valid_groups,
-        resolution="daily",
-        dataset="climate_summary",
         parameter="temperature_air_mean_2m",
         utm_x=_UTM_X,
         utm_y=_UTM_Y,
@@ -129,12 +148,10 @@ def test_occurrence_threshold_applies_to_snow_depth_new() -> None:
     """
     valid_groups = get_valid_station_groups(_STATIONS_DICT, _UTM_X, _UTM_Y)
     row = {"A": 0.0, "B": 0.0, "C": 0.0, "D": 3.0}
-    _, _, _, value, _, _ = apply_interpolation(
+    value, _ = _interpolate_row(
         row,
         _STATIONS_DICT,
         valid_groups,
-        resolution="daily",
-        dataset="climate_summary",
         parameter="snow_depth_new",
         utm_x=_UTM_X,
         utm_y=_UTM_Y,
@@ -389,12 +406,10 @@ def test_valid_station_groups_ignore_the_order_the_stations_are_held_in() -> Non
     assert groups.empty()
     groups.put(("a", "b", "c", "d"))
     row = {"a": 1.0, "b": 3.0, "c": 4.0, "d": 2.0}
-    _, _, _, value, _, taken = apply_interpolation(
+    value, taken = _interpolate_row(
         row,
         stations,
         groups,
-        resolution="daily",
-        dataset="kl",
         parameter="temperature_air_mean_2m",
         utm_x=0.0,
         utm_y=0.0,
@@ -602,19 +617,116 @@ def test_apply_interpolation_with_collinear_stations_gives_no_value() -> None:
     groups = Queue()
     groups.put(("a", "b", "c", "d"))
     row = {"a": 1.0, "b": 2.0, "c": 3.0, "d": 4.0}
-    result = apply_interpolation(
+    value, station_ids = _interpolate_row(
         row,
         stations,
         groups,
-        resolution="daily",
-        dataset="kl",
         parameter="temperature_air_mean_2m",
         utm_x=1.5,
         utm_y=0.0,
         nearby_stations=[],
     )
-    assert result[3] is None
-    assert result[5] == []
+    assert value is None
+    assert station_ids == []
+
+
+def _interpolate_one_by_one(
+    frame: pl.DataFrame,
+    stations: dict,
+    groups: Queue,
+    *,
+    parameter: str,
+    point: tuple[float, float],
+    nearby_stations: list[str],
+) -> list[tuple[float | None, float | None, list[str]]]:
+    """Interpolate each row on its own, with a scipy interpolator for every one of them."""
+    rows = []
+    for row in frame.iter_rows(named=True):
+        readings = {station_id: value for station_id, value in row.items() if value is not None}
+        nearby = [station_id for station_id in readings if station_id in nearby_stations]
+        if nearby:
+            rows.append((readings[nearby[0]], stations[nearby[0]][2], [nearby[0]]))
+            continue
+        group = next((list(group) for group in groups.queue if set(group) <= set(readings)), None)
+        if group is None:
+            rows.append((None, None, []))
+            continue
+        points = [stations[station_id][:2] for station_id in group]
+        values = [readings[station_id] for station_id in group]
+        value = float(LinearNDInterpolator(points, values)(*point))
+        if math.isnan(value):
+            rows.append((None, None, []))
+            continue
+        if PARAMETERS[parameter].zero_inflated:
+            occurrence = LinearNDInterpolator(points, [float(v > 0) for v in values])(*point)
+            value = value if occurrence >= 0.5 else 0.0
+        rows.append((value, sum(stations[station_id][2] for station_id in group) / len(group), group))
+    return rows
+
+
+@pytest.mark.parametrize("parameter", ["temperature_air_mean_2m", "precipitation_amount"])
+@pytest.mark.parametrize("seed", range(30))
+def test_apply_interpolation_gives_what_scipy_gives_row_by_row(parameter: str, seed: int) -> None:
+    """The rows share their triangulation by the stations that have a reading, and no value may change by that.
+
+    Random stations, some of them at one place or with the point on one of them, and readings with gaps, so that
+    the stations differ from one row to the next.
+    """
+    r = random.Random(seed)  # noqa: S311
+    stations = {}
+    for i in range(r.randint(4, 9)):
+        x, y = r.uniform(-1e4, 1e4), r.uniform(-1e4, 1e4)
+        if stations and r.random() < 0.2:
+            x, y, _ = r.choice(list(stations.values()))
+        stations[f"s{i}"] = (x, y, math.hypot(x, y) / 1000)
+    point = r.choice([(0.0, 0.0), r.choice(list(stations.values()))[:2]])
+    groups = get_valid_station_groups(stations, *point)
+    nearby_stations = [s for s, (_, _, distance) in stations.items() if distance < r.choice([0.0, 5.0])]
+    gap = r.choice([0.02, 0.2, 0.5])
+    frame = pl.DataFrame(
+        {
+            station_id: pl.Series(
+                [None if r.random() < gap else r.choice([0.0, r.uniform(-30, 30)]) for _ in range(100)],
+                dtype=pl.Float64,
+            )
+            for station_id in stations
+        }
+    )
+
+    df = apply_interpolation(
+        frame,
+        stations,
+        groups,
+        parameter=parameter,
+        utm_x=point[0],
+        utm_y=point[1],
+        nearby_stations=nearby_stations,
+    )
+
+    # exact, not approximate: the same weights in the same order
+    assert df.rows() == _interpolate_one_by_one(
+        frame, stations, groups, parameter=parameter, point=point, nearby_stations=nearby_stations
+    )
+
+
+def test_apply_interpolation_of_no_rows_gives_no_rows() -> None:
+    """A window that holds no timestamp has a column of each station and nothing in it."""
+    frame = pl.DataFrame(schema=dict.fromkeys(_STATIONS_DICT, pl.Float64))
+
+    df = apply_interpolation(
+        frame,
+        _STATIONS_DICT,
+        get_valid_station_groups(_STATIONS_DICT, _UTM_X, _UTM_Y),
+        parameter="temperature_air_mean_2m",
+        utm_x=_UTM_X,
+        utm_y=_UTM_Y,
+        nearby_stations=[],
+    )
+
+    assert df.is_empty()
+    assert df.schema == pl.Schema(
+        {"value": pl.Float64, "distance_mean": pl.Float64, "taken_station_ids": pl.List(pl.String)}
+    )
 
 
 def test_valid_station_groups_still_reject_a_point_outside_them() -> None:
@@ -631,27 +743,23 @@ def test_apply_interpolation_without_an_answer_gives_no_value() -> None:
     NaN came back as a confident zero -- a precipitation of exactly none, at a point the
     interpolation could not answer for at all.
     """
-    from queue import Queue  # noqa: PLC0415
-
     stations = {"a": (1.0, 1.0, 1.0), "b": (2.0, 1.0, 2.0), "c": (3.0, 2.0, 3.0), "d": (2.0, 3.0, 2.5)}
     groups = Queue()
     groups.put(("a", "b", "c", "d"))
     row = {"a": 1.0, "b": 2.0, "c": 3.0, "d": 4.0}
     # the point lies well outside the four, so the interpolation has nothing to say
-    result = apply_interpolation(
+    value, station_ids = _interpolate_row(
         row,
         stations,
         groups,
-        resolution="daily",
-        dataset="kl",
         parameter="precipitation_amount",
         utm_x=-50.0,
         utm_y=-50.0,
         nearby_stations=[],
     )
     assert PARAMETERS["precipitation_amount"].zero_inflated
-    assert result[3] is None
-    assert result[5] == []
+    assert value is None
+    assert station_ids == []
 
 
 @pytest.mark.remote
