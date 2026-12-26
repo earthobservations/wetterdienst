@@ -1542,6 +1542,20 @@ describe('explorer Page point given by a station in a link (GH-2392)', () => {
     expect((await written()).interpolationStation).toBe('01975')
   })
 
+  // a link made before GH-5158 holds the listed 0 or missing-value code as the station's height
+  it.each([0, -999])('leaves out the listed %d m a link holds, and keeps a height typed over it', async (listed) => {
+    const { vm } = await open(() => ({ stations: [{ ...HAMBURG, elevation: listed }] }), { elevation: String(listed) })
+    await vi.waitFor(() => expect(vm.stationSelectionState.interpolation.station?.station_id).toBe('01975'))
+    expect(vm.stationSelectionState.interpolation.elevation).toBeUndefined()
+    await vi.waitFor(() => expect(query().elevation).toBeUndefined())
+  })
+
+  it('keeps a typed height at a station whose list gives none', async () => {
+    const { vm } = await open(() => ({ stations: [{ ...HAMBURG, elevation: 0 }] }), { elevation: '830' })
+    await vi.waitFor(() => expect(vm.stationSelectionState.interpolation.station?.station_id).toBe('01975'))
+    expect(await written()).toMatchObject({ elevation: '830' })
+  })
+
   it('keeps the elevation the link was copied with, typed over the station\'s', async () => {
     const { vm } = await open(() => ({ stations: [HAMBURG] }), { elevation: '500' })
 

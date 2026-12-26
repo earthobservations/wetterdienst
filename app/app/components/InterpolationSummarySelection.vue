@@ -2,6 +2,7 @@
 import type { PlaceMatch } from '#shared/utils/places'
 import type { ParameterSelectionState } from '~/types/parameter-selection-state.type'
 import type { InterpolationSelection, InterpolationSource } from '~/types/station-selection-state.type'
+import { listedHeight, useInterpolationPoint } from '~/composables/useInterpolationPoint'
 
 const props = defineProps<{
   parameterSelection: ParameterSelectionState['selection']
@@ -84,7 +85,7 @@ const noStationToOffer = computed(() => stationsStatus.value === 'success' && !s
 // restores it; given up once the list has answered, and when the user switches to coordinates.
 // Nothing else can be picked before then, the select showing no list until one has answered. The
 // elevation stays the link's, which is the one the link was copied with: the station's own, or one
-// typed over it
+// typed over it. Except a listed 0 or missing-value code, which links made before GH-5158 hold as the station's own
 const initialStationId = defineModel<string | undefined>('initialStationId')
 
 // A place found by its name (GH-3791) fills the point with its position, to the four decimals a link keeps. It has no height, so no elevation comes with it, and
@@ -113,8 +114,11 @@ watch(stationsStatus, (status) => {
     ? allStations.value.find(s => s.station_id === id)
     : undefined
   // the point first, so the link is never written with neither the station nor its id
-  if (station)
-    modelValue.value = { ...modelValue.value, ...pointFromStation(station), elevation: modelValue.value.elevation }
+  if (station) {
+    const { elevation } = modelValue.value
+    const noHeight = elevation === station.elevation && listedHeight(station) === undefined
+    modelValue.value = { ...modelValue.value, ...pointFromStation(station), elevation: noHeight ? undefined : elevation }
+  }
   initialStationId.value = undefined
 })
 
@@ -167,6 +171,9 @@ function setSource(source: InterpolationSource) {
     // the elevation came from wherever the point did, so it goes with it
     : { ...modelValue.value, source, elevation: undefined }
 }
+
+// a station chosen as the point whose list gives no height, which the empty box says
+const heightNotGiven = computed(() => modelValue.value.source === 'station' && !!modelValue.value.station && listedHeight(modelValue.value.station) === undefined)
 
 // Display coordinates, with a point in every language: a position is an identifier, copied into a map
 // or a query, not prose (GH-2971)
@@ -287,7 +294,7 @@ const displayCoords = computed(() => {
         v-model="elevationInput"
         type="number"
         step="1"
-        :placeholder="t('interpolation.example', { value: '34' })"
+        :placeholder="heightNotGiven ? t('place.heightUnknown') : t('interpolation.example', { value: '34' })"
         class="w-full"
       />
     </UFormField>

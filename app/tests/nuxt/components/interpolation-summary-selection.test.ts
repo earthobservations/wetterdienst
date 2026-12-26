@@ -115,6 +115,23 @@ describe('choosing the point an interpolation answers for', () => {
   })
 })
 
+describe('a chosen station whose list gives no height (GH-5158)', () => {
+  it('says so in the empty elevation box, and takes a height typed there', async () => {
+    const { wrapper, model, vm } = await selection('station')
+    onTestFinished(() => wrapper.unmount())
+    expect(wrapper.find('input[placeholder="e.g. 34"]').exists()).toBe(true)
+    vm.selectedStation = { ...feldberg, elevation: 0 }
+    await settle()
+    const box = wrapper.find('input[placeholder="Height not given"]')
+    expect((box.element as HTMLInputElement).value).toBe('')
+    expect(model.value.elevation).toBeUndefined()
+
+    await box.setValue('830')
+    await settle()
+    expect(model.value.elevation).toBe(830)
+  })
+})
+
 describe('the source of the point tells which button is chosen (GH-3989)', () => {
   it('is a group named Source, whose pressed button follows the source', async () => {
     const { wrapper, model } = await selection('manual')

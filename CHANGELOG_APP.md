@@ -35,6 +35,13 @@ Types of changes:
 
 ### Fixed
 
+- `[Explorer]` interpolation and summary at a chosen station no longer take a listed 0 m or a
+  missing-value code such as -999 as its height, which corrected the readings to sea level or below.
+  The elevation box then stays empty and says that the height is not given; a shared link holding
+  such a height is read the same way. For a station that really stands at 0 m, type 0, which a
+  reload of the link does not keep (GH-5158)
+- `[Explorer]` the description of the interpolation says that it needs 4 stations around the point,
+  not 3, and how it uses them (GH-5156)
 - `[Map, Climate stripes, Compare]` a list of stations that no answer comes to is given up after 90
   seconds (the NOAA GHCN daily lists, which take longer to make, after 6 minutes) and can be
   asked for again with Retry, as are the server's settings by whatever needs them next. The station
