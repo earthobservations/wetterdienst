@@ -11,7 +11,7 @@ import { monthValuesOfGroups } from './compare-rollup'
 // `unit_targets`, so the values come in the default unit of each type (degrees Celsius, millimetres, hours).
 
 /** Reads an address of the API, and gives its JSON; a failure it throws (the page gives `$fetch` with the options every read has) */
-export type CompareFetch = <T>(url: string, options?: { query?: Record<string, string> }) => Promise<T>
+export type CompareFetch = <T>(url: string, options?: { query?: Record<string, string>, signal?: AbortSignal }) => Promise<T>
 
 const DWD = { provider: 'dwd', network: 'observation' } as const
 

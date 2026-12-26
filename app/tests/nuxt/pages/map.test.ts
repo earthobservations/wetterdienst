@@ -343,6 +343,23 @@ describe('the map tool', () => {
     expect(asked.stations[0]).toMatchObject({ provider: 'dwd', network: 'mosmix', parameters: 'hourly/large', all: 'true' })
   })
 
+  it('gives up a list of stations that never comes, says so without the browser\'s words, and asks again with Retry (GH-5094)', async () => {
+    let hangs = true
+    registerEndpoint('/api/stations', event => hangs ? new Promise(() => {}) : stationsOf(event))
+    onTestFinished(() => void registerEndpoint('/api/stations', stationsOf))
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    const wrapper = await mountMap()
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    const failure = () => wrapper.find('[data-testid="map-failure"]')
+    await vi.waitFor(() => expect(failure().exists()).toBe(true))
+    expect(failure().text()).toContain('The stations could not be loaded')
+    expect(failure().text()).not.toContain('No answer came')
+    hangs = false
+    await failure().findAll('button').find(button => button.text() === 'Retry')!.trigger('click')
+    await vi.waitFor(() => expect(stage.props.stations).toHaveLength(4))
+  })
+
   it('draws the stations that have a position, the forecast points only, and not the one that has none', async () => {
     const wrapper = await mountMap()
     await vi.waitFor(() => expect(stage.props.stations).toHaveLength(4))

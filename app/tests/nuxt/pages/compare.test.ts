@@ -1,7 +1,7 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { getQuery, setResponseStatus } from 'h3'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { clearNuxtData, clearNuxtState, useRouter } from '#imports'
 import CompareSide from '~/components/CompareSide.vue'
@@ -11,6 +11,7 @@ import { COMPARE_MEASURES } from '~/utils/compare-measures'
 import { overlapOf, rollUpAll } from '~/utils/compare-rollup'
 import { recordsOfAnswer } from '~/utils/compare-source'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
+import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 import { compareStationsAnswer, statisticsAnswer } from '../../helpers/compare-answer'
 import { providersAnswer } from '../fixtures/providers'
 
@@ -528,6 +529,19 @@ describe('a failure', () => {
     window.dispatchEvent(new Event('online'))
     await shown(wrapper)
     expect(byId(wrapper, 'compare-partial').exists()).toBe(false)
+  })
+
+  it('gives up a list of stations that never comes, and asks again with Retry (GH-5094)', async () => {
+    gate = new Promise(() => {})
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    const wrapper = await mountCompare()
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-stations-failed').exists()).toBe(true))
+    expect(wrapper.text()).not.toContain('No answer came')
+    gate = null
+    await byId(wrapper, 'compare-stations-failed').find('button').trigger('click')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-stations-failed').exists()).toBe(false))
   })
 
   it('tells that the list of stations could not be loaded, with Retry', async () => {

@@ -26,6 +26,10 @@ Types of changes:
 
 ### Fixed
 
+- `[Map, Climate stripes, Compare]` a list of stations that no answer comes to is given up after 90
+  seconds and can be asked for again with Retry, as are the server's settings by whatever needs them
+  next. The station list of Climate stripes has a Retry now where it failed for want of an answer
+  (GH-5094)
 - `[Docs]` a command in a shell sample that is too long for a narrow screen breaks between its
   words, not inside or after the `--` of an option (GH-5104)
 - `[Docs]` a link to a section that a documentation page folds away opens the fold and scrolls to

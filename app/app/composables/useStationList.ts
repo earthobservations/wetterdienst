@@ -1,6 +1,7 @@
 import type { Station } from '#shared/types/api'
 import type { PlacedStation } from '~/utils/map-tool'
 import { placed } from '~/utils/map-tool'
+import { withinDeadline } from '~/utils/within-deadline'
 
 export type ListStatus = 'idle' | 'pending' | 'success' | 'error'
 
@@ -14,8 +15,11 @@ export type ListStatus = 'idle' | 'pending' | 'success' | 'error'
  * never taken for the new one's, and an answer that comes after the key has moved on is not the list wanted and is
  * dropped. `prepare` is told the stations of a list that has come, before it is shown: a list of 133k is made ready for the
  * search there, once (`prepareSearch`).
+ *
+ * A list that no answer comes to is given up after `CATALOGUE_TIMEOUT_MS` (GH-5094), and is a failure like any other:
+ * `load` is handed the signal that gives it up.
  */
-export function useStationList(key: () => string, load: () => Promise<Station[]>, prepare?: (stations: PlacedStation[]) => void) {
+export function useStationList(key: () => string, load: (signal: AbortSignal) => Promise<Station[]>, prepare?: (stations: PlacedStation[]) => void) {
   const items = shallowRef<PlacedStation[]>([])
   const state = ref<ListStatus>('idle')
   const error = shallowRef<unknown>(null)
@@ -37,7 +41,7 @@ export function useStationList(key: () => string, load: () => Promise<Station[]>
     error.value = null
     items.value = []
     try {
-      const list = await load()
+      const list = await withinDeadline(load)
       if (mine !== generation)
         return
       const stations = placed(list)

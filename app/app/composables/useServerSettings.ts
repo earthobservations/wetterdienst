@@ -1,5 +1,6 @@
 import type { ServerSettings } from '#shared/types/api'
 import { API_FETCH } from '~/utils/api-answer'
+import { withinDeadline } from '~/utils/within-deadline'
 
 /** An answer of `GET /api/settings` as the settings it reports, `null` where it is no object. */
 function asServerSettings(settings: unknown): ServerSettings | null {
@@ -13,11 +14,12 @@ function asServerSettings(settings: unknown): ServerSettings | null {
  * `null` where there is no answer to start from: a backend without the endpoint (404), one that
  * failed, or one whose answer is no object. A caller then keeps its own defaults. A failure other
  * than the 404 is not kept, so the next caller asks again: a backend that was still starting
- * answers it. A backend without the endpoint won't have it later in the app load either.
+ * answers it. A request that no answer comes to is given up after `CATALOGUE_TIMEOUT_MS`, and is
+ * such a failure (GH-5094). A backend without the endpoint won't have it later in the app load either.
  */
 export function useServerSettings(): Promise<ServerSettings | null> {
   const answer = useState<Promise<ServerSettings | null> | undefined>('server-settings', () => undefined)
-  answer.value ??= $fetch<unknown>('/api/settings', { ...API_FETCH })
+  answer.value ??= withinDeadline(signal => $fetch<unknown>('/api/settings', { ...API_FETCH, signal }))
     .then(asServerSettings)
     .catch((error: { statusCode?: number }) => {
       if (error?.statusCode !== 404)
@@ -31,10 +33,10 @@ export function useServerSettings(): Promise<ServerSettings | null> {
  * The settings in effect for a request naming `query`, as `GET /api/settings` reports them with
  * those query parameters (GH-2383). Asked afresh each time. `null` where there is no answer: a
  * backend without the endpoint, one that refuses the parameters, one that fails, or one whose
- * answer is no object.
+ * answer is no object, or where none comes in time.
  */
 export function serverSettingsFor(query: Record<string, string>): Promise<ServerSettings | null> {
-  return $fetch<unknown>('/api/settings', { query, ...API_FETCH })
+  return withinDeadline(signal => $fetch<unknown>('/api/settings', { query, ...API_FETCH, signal }))
     .then(asServerSettings)
     .catch(() => null)
 }

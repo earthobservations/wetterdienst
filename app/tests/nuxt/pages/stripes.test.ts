@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { createError, getQuery, setResponseStatus } from 'h3'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { UApp } from '#components'
 import { clearNuxtData, useRouter, useSettings, useToast } from '#imports'
@@ -15,6 +15,7 @@ import StripesPage from '~/components/StripesTool.vue'
 import { SERIES_LABEL } from '~/utils/chart-theme'
 import { stripeBand } from '~/utils/stripes'
 import { stripeColour } from '~/utils/stripes-look'
+import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 import { stripesAnswer } from '../../helpers/stripes-answer'
 import { asGhcnAnnual, asValues } from '../../helpers/stripes-backend'
 
@@ -883,6 +884,30 @@ describe('stripes Page units', () => {
     expect(JSON.parse(asked[1]!.unit_targets!)).toEqual({ temperature: 'degree_kelvin' })
     await vi.waitFor(() => expect(sentence()).toContain('K in 2019'))
     expect(await tableHead()).toContain('Value (K)')
+  })
+})
+
+describe('stripes Page list of stations that never comes (GH-5094)', () => {
+  const tempelhof = { station_id: '1048', name: 'Berlin-Tempelhof', region: 'Berlin', latitude: 52.47, longitude: 13.4, start_timestamp: '1950-01-01', end_timestamp: '2020-01-01' }
+
+  it('is given up, told as a failure, and asked for again with the picker\'s Retry', async () => {
+    // the list another test of this file had is kept under the same key
+    clearNuxtData()
+    let hangs = true
+    registerEndpoint('/api/stations', () => hangs ? new Promise(() => {}) : { stations: [tempelhof] })
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    const wrapper = await mountSuspended(StripesPage, { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    expect(wrapper.find('[data-testid="station-list-retry"]').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="station-list-retry"]').exists()).toBe(true))
+    expect(wrapper.find('[data-testid="station-list-failed"]').text()).toContain('The stations could not be loaded.')
+    expect(wrapper.text()).not.toContain('No answer came')
+    hangs = false
+    await wrapper.find('[data-testid="station-list-retry"]').trigger('click')
+    await vi.waitFor(() => expect((wrapper.vm as any).stations).toHaveLength(1))
+    expect(wrapper.find('[data-testid="station-list-failed"]').exists()).toBe(false)
   })
 })
 
