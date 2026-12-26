@@ -51,6 +51,8 @@ Types of changes:
   (GH-4881)
 - `[Ask]` the search for a town or station waits longer for the server's first answer after a
   restart, instead of saying that places could not be searched (GH-4909)
+- `[Ask]` an answer about a town that arrives while a picked language is still loading no longer
+  cancels the change of language (GH-5147)
 - `[History]` a link with stations and no resolution keeps the stations (GH-4909)
 - `[Stripes]` a setting changed before the station list has arrived no longer drops the linked
   station from the address (GH-4909)

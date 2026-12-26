@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { RouteLocationNormalized } from 'vue-router'
 import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
 import type { PlaceInLink } from '~/utils/place-link'
 import type { SavedPlace } from '~/utils/saved-places'
 import { DateTime } from 'luxon'
+import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 import { splitLocalePath } from '#shared/utils/locales'
 import SavedPlaces from '~/components/SavedPlaces.vue'
 import SavePlace from '~/components/SavePlace.vue'
@@ -148,22 +148,37 @@ function claim(): number {
   currentTicket.value = ++latestPlace
   return latestPlace
 }
-// where the router is heading while a move is under way. An address written once the reader is on the way to another page would cancel that move while the
-// page's code loads, or land on its address; the same page in another language, or with a slash at its end, is this one still
-let heading: RouteLocationNormalized | null = null
+// What an answer writes into the address waits while the router is moving: the write would cancel the move, a pick of the language among them. It goes onto the
+// address the move ended at, where that is still this page (in another language too). The move is noticed by Nuxt's hook, which is called before the middleware
+// that loads a language's messages: a guard of this component would run only after it.
+const nuxtApp = useNuxtApp()
 const pageOf = (path: string) => splitLocalePath(path).path.replace(/\/+$/, '') || '/'
 const ownPage = pageOf(router.currentRoute.value.path)
-const onThisPage = () => pageOf((heading ?? router.currentRoute.value).path) === ownPage
-onScopeDispose(router.beforeEach((to) => {
-  heading = to
-}))
-// the end of a move that another has replaced says nothing about the one under way
-function arrived(to: RouteLocationNormalized) {
-  if (to === heading)
-    heading = null
+let moving: Promise<void> | null = null
+let arrive = () => {}
+function arrived() {
+  moving = null
+  arrive()
 }
-onScopeDispose(router.afterEach(arrived))
-onScopeDispose(router.onError((_, to) => arrived(to)))
+onScopeDispose(nuxtApp.hook('page:loading:start', () => {
+  moving ??= new Promise<void>((resolve) => {
+    arrive = resolve
+  })
+}))
+onScopeDispose(router.afterEach((_, __, failure) => {
+  // a cancelled move has another behind it, which is still under way
+  if (!isNavigationFailure(failure, NavigationFailureType.cancelled))
+    arrived()
+}))
+onScopeDispose(router.onError(arrived))
+/** Calls `write` once the router is still and on this page: at once, where no move is under way */
+async function writeWhenStill(write: () => void) {
+  // (again after each one: a move that began as another ended is waited for too)
+  for (let move = moving; move; move = moving)
+    await move
+  if (pageOf(router.currentRoute.value.path) === ownPage)
+    write()
+}
 // an answer that comes after the reader has left the page is nobody's: what it would do to the address it would do to the next page's
 onBeforeUnmount(() => {
   latestPlace++
@@ -377,8 +392,11 @@ async function onPosition(point: { latitude: number, longitude: number }) {
     placeFailed.value = false
     townProblem.value = false
     locatedText.value = t('location.here', { name: found.name, distance: formatDistance(distanceKm(point, found), locale.value) })
-    if (route.query.place || PLACE_QUERY_KEYS.some(key => route.query[key]))
-      void router.replace({ query: queryWithChanges({ place: null, ...NO_TOWN }) }).catch(() => {})
+    void writeWhenStill(() => {
+      const { query } = router.currentRoute.value
+      if (ticket === latestPlace && (query.place || PLACE_QUERY_KEYS.some(key => query[key])))
+        void router.replace({ query: queryWith(query, { place: null, ...NO_TOWN }) }).catch(() => {})
+    })
   }
   catch (error) {
     if (mine === locateRequest && ticket === latestPlace) {
@@ -444,8 +462,13 @@ async function chooseTown(town: PlaceInLink, label?: string, again: () => Promis
     return false
   townPending.value = false
   townProblem.value = !found
-  if (found && onThisPage())
-    void router.replace({ query: queryWithChanges({ place: null, ...queryOfPlace(town) }) }).catch(() => {})
+  if (found) {
+    void writeWhenStill(() => {
+      // the reader may have chosen another place, or left, while it waited
+      if (ticket === latestPlace)
+        void router.replace({ query: queryWith(router.currentRoute.value.query, { place: null, ...queryOfPlace(town) }) }).catch(() => {})
+    })
+  }
   return found
 }
 function onTown(match: PlaceMatch) {
