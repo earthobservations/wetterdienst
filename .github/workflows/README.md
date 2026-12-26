@@ -252,7 +252,7 @@ A secret goes in the `env:` of the step that reads it, never of the job or the w
 the package managers and third-party actions run code that is not ours and would be handed it. The
 provider keys (`WD_AUTH__*`) are therefore on the test steps of `tests.yml` and `coverage.yml`
 only, and those steps run with `UV_NO_SYNC: "1"`: `uv run` would otherwise sync the environment first, which builds
-packages of the lock (h5py, numcodecs and pyyaml from source on Python 3.15) with the keys in its environment (GH-4949).
+packages of the lock (h5py and pyyaml from source on Python 3.15) with the keys in its environment (GH-4949).
 The step of `coverage.yml` that runs after a failed step is conditioned on the outcome of the install step, not on
 `always()`. In `release.yml` the `build` job runs the project's build code and has no `id-token`; the
 `publish` job has it and runs only the PyPA publish action (which signs a PEP 740 attestation of
