@@ -65,7 +65,7 @@ An MCP tool's answer for a `name` that matches no area of any warning in force h
 (GH-4338): the name found nothing to filter by, which is no all-clear for the place, so ask by point. It is told when
 the snapshot holds warnings and none lists the name; the REST API, the command line and Python tell
 `no-alerts-for-place` alone. A tool's answer is also cut to 40,000 characters (see
-[The size of an answer](../../../../usage/mcp.md#the-size-of-an-answer)): a warning is mostly its polygon and the list
+[The size of an answer](../../../../usage/mcp/answers.md#the-size-of-an-answer)): a warning is mostly its polygon and the list
 of its areas, which are left out of each warning where the answer is over, and then the least severe warnings.
 
 Its code is in the `X-Wetterdienst-Warnings` header of a CSV answer, which has no block, and the text in the `metadata`
