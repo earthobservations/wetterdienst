@@ -20,7 +20,6 @@ import asyncio
 import datetime as dt
 import gc
 import logging
-import sys
 import threading
 import time
 import types
@@ -34,6 +33,8 @@ from fastapi.testclient import TestClient
 
 from tests.ui.test_operations import _HANG, _async_client, _first_served, _no_ambient_settings, _until  # noqa: F401
 from tests.ui.test_row_budget import _middleware
+from wetterdienst.model import values
+from wetterdienst.model.parameter_rows import ParameterRows
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
 from wetterdienst.ui import middleware, restapi, streaming
@@ -100,11 +101,6 @@ class SlowProvider:
                     provider.read.append(station_id)
                     provider.cancellations[station_id] = cancellation.current()
                 provider.arrived(station_id).set()
-                frame = sys._getframe()  # noqa: SLF001
-                while frame is not None and frame.f_code.co_name != "_query_stations":
-                    frame = frame.f_back  # ty: ignore[invalid-assignment]
-                if frame is not None and not provider.walks:
-                    provider.walks.append(weakref.ref(frame.f_locals["rows"]))
                 hold = provider._holds.get(station_id)
                 if hold is not None:
                     hold.wait(_HANG)
@@ -121,6 +117,19 @@ class SlowProvider:
                     },
                     schema_overrides={"timestamp": pl.Datetime("us", "UTC")},
                 )
+
+        def parameter_rows(*args: Any, **kwargs: Any) -> ParameterRows:  # noqa: ANN401
+            """Make what the walk holds in its frame, and keep a weak reference to the first.
+
+            Not taken from the frame: reading its `f_locals` makes a dict that keeps the locals on Python 3.11,
+            which `traceback.clear_frames` does not empty.
+            """
+            rows = ParameterRows(*args, **kwargs)
+            if not provider.walks:
+                provider.walks.append(weakref.ref(rows))
+            return rows
+
+        monkeypatch.setattr(values, "ParameterRows", parameter_rows)
 
         utc = ZoneInfo("UTC")
         size = len(STATIONS)
@@ -610,6 +619,33 @@ def test_the_walk_of_a_stream_that_timed_out_is_freed_without_a_collection(
 
     client.get("/api/v1/values", params=_params(STATIONS[:6], format=fmt))
     slow.release()
+
+    async def freed() -> None:
+        await slow.until_ended()
+        await _until(slow.walk_is_freed, "the walk freed", 10)
+
+    asyncio.run(freed())
+
+
+@pytest.fixture
+def no_log_records() -> Iterator[None]:
+    """Make no log records: pytest keeps each with its exception, and with it the frames of what raised it."""
+    logging.disable(logging.CRITICAL)
+    try:
+        yield
+    finally:
+        logging.disable(logging.NOTSET)
+
+
+@pytest.mark.usefixtures("no_collector", "no_log_records")
+@pytest.mark.parametrize("fmt", ["ndjson", "csv"])
+def test_the_walk_of_a_stream_whose_station_fails_is_freed_without_a_collection(slow: SlowProvider, fmt: str) -> None:
+    """The client still waits: the failure of a later station is raised to the server, which logs it (GH-5134)."""
+    slow.fail("00002")
+    slow.outside_window(*STATIONS[3:6])
+    client = TestClient(restapi.app, raise_server_exceptions=False)
+
+    client.get("/api/v1/values", params=_params(STATIONS[:6], format=fmt))
 
     async def freed() -> None:
         await slow.until_ended()
