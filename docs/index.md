@@ -119,7 +119,7 @@ No code? The [web app](web-app/index.md) has the same data on a map, with foreca
 
 <!-- tasks -->
 
-- **[Find a station](usage/python-api.md#stations)**
+- **[Find a station](usage/python-api/select.md)**
 
   By name, id, distance or area.
 

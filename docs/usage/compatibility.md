@@ -160,7 +160,7 @@ The frozen surface is the one a script is written against:
   (`from wetterdienst.provider.dwd.observation import DwdObservationRequest`), which `Wetterdienst.resolve` is the
   other way to. The `api.py`, `values.py` and the other modules behind it are not frozen;
 - **the results**, `StationsResult`, `ValuesResult`, `InterpolatedValuesResult`, `SummarizedValuesResult` and
-  `HistoryResult`: their fields, their public methods and the signatures the [guide](python-api.md#results) shows.
+  `HistoryResult`: their fields, their public methods and the signatures the [guide](python-api/results.md) shows.
   A result is frozen, built by keyword only, compares by what it holds and is unhashable; what the library keeps for
   itself (`_df_all`, `_stations_filter`, `_rank`) is private. Its `warnings` (the list of `{"code", "message"}` the
   request told, [Warning codes](warnings.md)) is a field and is not compared; the `metadata` block that

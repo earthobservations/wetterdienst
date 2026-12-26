@@ -67,7 +67,7 @@ function content(): VNode[] {
 </script>
 
 <template>
-  <div ref="root" class="docs-code group relative isolate">
+  <div ref="root" class="docs-code group relative isolate" :class="{ 'docs-output': attrs.filename === 'Output' }">
     <UButton
       :icon="copied ? appConfig.ui.icons.copyCheck : appConfig.ui.icons.copy"
       color="neutral"

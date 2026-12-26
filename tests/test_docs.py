@@ -2025,12 +2025,12 @@ def test_docs_api_reference_lists_the_class_of_every_network() -> None:
 
 
 def test_docs_formatter_table_gives_the_keywords_of_each_formatter() -> None:
-    """Test that the table of formatters on the Python API page is the keywords the results' methods take."""
+    """Test that the table of formatters on the page of the results is the keywords the results' methods take."""
     import inspect  # noqa: PLC0415
 
     from wetterdienst.model import result  # noqa: PLC0415
 
-    text = (DOCS / "usage" / "python-api.md").read_text(encoding="utf8")
+    text = (DOCS / "usage" / "python-api" / "results.md").read_text(encoding="utf8")
     _, _, rest = text.partition("| Method | `StationsResult` |")
     rows = list(takewhile(lambda line: line.startswith("|"), rest.splitlines()[2:]))
     groups = (
