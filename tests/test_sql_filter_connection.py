@@ -84,21 +84,41 @@ class _Listener:
 
     A process of its own because DuckDB may hold the GIL while it connects, and a thread here could not answer. A
     client that does connect is closed on and fails, so a restriction that fails fails its test and does not hang it.
-    The process names the port each connection came from, so that a probe of our own, made last, tells when every
-    connection before it has been counted: `sync` waits for that instead of for a pause.
+    A second socket is for probes of our own, which tell when every connection made before one has been counted:
+    `sync` waits for that instead of for a pause. A probe is told apart by the socket it asks, not by its port, which
+    is free again once it is answered and may be that of a later connection (GH-5097).
     """
 
     code = """
+import select
 import socket
 
-server = socket.socket()
-server.bind(("127.0.0.1", 0))
-server.listen(16)
-print(server.getsockname()[1], flush=True)
+server, probes = socket.socket(), socket.socket()
+for each in (server, probes):
+    each.bind(("127.0.0.1", 0))
+    each.listen(16)
+server.setblocking(False)
+print(server.getsockname()[1], probes.getsockname()[1], flush=True)
+
+
+def count():
+    while True:
+        try:
+            connection, _ = server.accept()
+        except BlockingIOError:
+            return
+        print("connection", flush=True)
+        connection.close()
+
+
 while True:
-    connection, peer = server.accept()
-    print("connection", peer[1], flush=True)
-    connection.close()
+    ready, _, _ = select.select([server, probes], [], [])
+    probe = probes.accept()[0] if probes in ready else None
+    # after a probe was accepted: the connections made before it was are all waiting to be, and counted first
+    count()
+    if probe is not None:
+        print("probe", flush=True)
+        probe.close()
 """
 
     def __init__(self) -> None:
@@ -106,20 +126,19 @@ while True:
             [sys.executable, "-I", "-c", self.code], stdout=subprocess.PIPE, text=True
         )
         assert self.process.stdout is not None
-        self.port = int(self.process.stdout.readline())
+        self.port, self._probe_port = map(int, self.process.stdout.readline().split())
         self.count = 0
-        self._probes: set[int] = set()
-        self._seen: set[int] = set()
+        self._asked = 0
+        self._answered = 0
         self._changed = threading.Condition()
         threading.Thread(target=self._count, daemon=True).start()
 
     def _count(self) -> None:
         assert self.process.stdout is not None
         for line in self.process.stdout:
-            port = int(line.split()[1])
             with self._changed:
-                if port in self._probes:
-                    self._seen.add(port)
+                if line.strip() == "probe":
+                    self._answered += 1
                 else:
                     self.count += 1
                 self._changed.notify_all()
@@ -130,18 +149,12 @@ while True:
 
     def sync(self) -> int:
         """Give the connections counted so far, after every one made before this call has been counted."""
-        probe = socket.socket()
-        try:
-            probe.bind(("127.0.0.1", 0))
-            port = probe.getsockname()[1]
+        with socket.create_connection(("127.0.0.1", self._probe_port), timeout=30):
             with self._changed:
-                self._probes.add(port)
-            probe.connect(("127.0.0.1", self.port))
-            with self._changed:
-                assert self._changed.wait_for(lambda: port in self._seen, timeout=30), "the listener did not answer"
+                self._asked += 1
+                asked = self._asked
+                assert self._changed.wait_for(lambda: self._answered >= asked, timeout=30), "no answer of the listener"
                 return self.count
-        finally:
-            probe.close()
 
     def close(self) -> None:
         self.process.kill()
@@ -198,6 +211,29 @@ def test_the_listener_counts_the_connections_made_to_it(loopback: _Loopback) -> 
         with socket.create_connection(("127.0.0.1", loopback.listener.port), timeout=10):
             pass
         assert loopback.hits() == made
+
+
+def test_the_listener_counts_a_connection_from_the_port_of_a_probe(
+    loopback: _Loopback, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A probe's port is free again once it is answered, and the system may give it to a connection to count."""
+    loopback.expected = True
+    ports: list[int] = []
+    real_connect = socket.socket.connect
+
+    def connect(sock: socket.socket, address: tuple[str, int]) -> None:
+        real_connect(sock, address)
+        ports.append(sock.getsockname()[1])
+
+    with monkeypatch.context() as patched:
+        patched.setattr(socket.socket, "connect", connect)
+        assert loopback.hits() == 0
+    (port,) = ports
+    with socket.socket() as client:
+        client.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        client.bind(("127.0.0.1", port))
+        client.connect(("127.0.0.1", loopback.listener.port))
+    assert loopback.hits() == 1
 
 
 def test_a_connection_that_may_fetch_what_it_lacks_asks_the_listener(loopback: _Loopback) -> None:
