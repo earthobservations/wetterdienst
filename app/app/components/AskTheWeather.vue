@@ -221,8 +221,7 @@ async function lookUpPlace(id: string) {
       setPlace(found)
     }
     else if (entry) {
-      void applyAsTown(entry, false)
-      followUp = latestPlace.value
+      void answerLinkByEntry(entry)
     }
     else {
       placeFailed.value = true
@@ -241,6 +240,12 @@ async function lookUpPlace(id: string) {
     if (ticket === latestPlace.value)
       townPending.value = linkLooking.value = false
   }
+}
+// the look-up is the link's as much as the one by its id was: a link that goes takes it, and its notice, along
+function answerLinkByEntry(entry: SavedPlace) {
+  const lookedUp = applyAsTown(entry, false, 'link')
+  linkTicket = followUp = latestPlace.value
+  return lookedUp
 }
 watch(() => route.query.place, (id) => {
   if (typeof id !== 'string' || !/^\w+$/.test(id) || id === place.value.id) {
@@ -529,7 +534,7 @@ async function checkSavedStation(entry: SavedPlace, id: string, ticket: number, 
   await lookedUp
 }
 /** An entry whose place is the nearest station of the questions to its position */
-async function applyAsTown(entry: SavedPlace, writeLink: boolean): Promise<boolean> {
+async function applyAsTown(entry: SavedPlace, writeLink: boolean, asked: 'town' | 'link' = 'town'): Promise<boolean> {
   const town: PlaceInLink = { name: originOf(entry), region: entry.region, ...pinnedPosition(entry.latitude, entry.longitude) }
   const label = entry.name === town.name ? undefined : entry.name
   // the Retry of a lookup that failed makes the entry the default as well, as the choice that failed would have
@@ -554,7 +559,7 @@ async function applyAsTown(entry: SavedPlace, writeLink: boolean): Promise<boole
   catch (error) {
     if (ticket === latestPlace.value) {
       if (isOutage(error))
-        outage.value = { kind: 'town', holdsAnswer: true, again: () => applyAsTown(entry, false) }
+        outage.value = { kind: asked, holdsAnswer: true, again: () => asked === 'link' ? answerLinkByEntry(entry) : applyAsTown(entry, false) }
       else
         townProblem.value = true
     }

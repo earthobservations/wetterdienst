@@ -731,4 +731,29 @@ describe('a saved station without the daily climate summary (GH-4881)', () => {
     await vi.waitFor(() => expect(town.answered).toBe(true))
     expect(usePlace().place.value.name).toBe('Kirchheim gauge')
   })
+
+  it('drops the look-up behind a saved station\'s link when the link goes', async () => {
+    useSavedPlaces().save(hamburgEntry)
+    useSavedPlaces().save(gaugeEntry)
+    const late = hold(query => query.has('latitude'))
+    await mountAsk('/?place=02600')
+    await vi.waitFor(() => expect(asked('stations').some(request => request.query.has('latitude'))).toBe(true))
+    await useRouter().replace('/')
+    await flushPromises()
+    late.release()
+    await vi.waitFor(() => expect(late.answered).toBe(true))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(usePlace().place.value.name).not.toBe('Kirchheim gauge')
+  })
+
+  it('takes the notice of that look-up away with the link', async () => {
+    useSavedPlaces().save(hamburgEntry)
+    useSavedPlaces().save(gaugeEntry)
+    nearestDown = true
+    const { wrapper } = await mountAsk('/?place=02600')
+    const notice = () => wrapper.find('[data-testid="place-outage"]')
+    await vi.waitFor(() => expect(notice().exists()).toBe(true), { timeout: 10_000 })
+    await useRouter().replace('/')
+    await vi.waitFor(() => expect(notice().exists()).toBe(false))
+  }, 30_000)
 })
