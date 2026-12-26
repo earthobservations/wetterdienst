@@ -8,6 +8,7 @@ import pkg from '../../package.json'
 // navigation is the header's.
 const { t } = useI18n()
 const localePath = useAppLocalePath()
+const navTarget = useNavTarget()
 
 // Deliberately not awaited, and not asked on the server (GH-4668): the version is no part of what a page says, so a page the server draws does not wait for
 // the backend for it, and does not fail with it. The browser asks once the page is its own, and the footer has nothing to show for the backend until the
@@ -67,7 +68,7 @@ const year = new Date().getFullYear()
         </h2>
         <ul class="footer-list">
           <li v-for="tool in TOOLS" :key="tool.key">
-            <NuxtLink :to="localePath(tool.to)" class="footer-link">
+            <NuxtLink :to="navTarget(tool.to)" class="footer-link">
               {{ t(tool.label) }}
             </NuxtLink>
           </li>
