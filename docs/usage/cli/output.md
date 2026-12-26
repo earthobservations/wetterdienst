@@ -69,10 +69,10 @@ The command line and the REST API render the same request the same way, the
 
 | Command | Size of compact text, JSON = 100 % | Layout |
 | --- | --- | --- |
-| `values` | 3 to 16 % from a month of daily readings up, 30 to 40 % for a few days | [values](../compact.md#an-answer) |
+| `values` | 3 to 16 % from a month of daily readings up, 30 to 42 % for a few days | [values](../compact.md#an-answer) |
 | `interpolate`, `summarize` | 7 to 18 % | [estimates](../compact.md#interpolate-and-summarize) |
 | `stations` | 23 to 54 % | [stations](../compact.md#stations) |
-| `providers` | about 35 % for every provider, up to 60 % for one | [providers](../compact.md#providers) |
+| `providers` | 34 to 60 %; 37 % for all providers | [providers](../compact.md#providers) |
 | `coverage` | 34 to 42 % | [coverage](../compact.md#coverage) |
 | `statistics` | 35 to 54 % | [statistics](../compact.md#statistics) |
 | `station-ids` | 47 to 76 % | [station ids](../compact.md#station-ids) |
@@ -81,7 +81,7 @@ The command line and the REST API render the same request the same way, the
 | `glossary` | 36 to 52 % | [glossary](../compact.md#glossary) |
 | `kostra` | 19 to 67 % | [kostra](../compact.md#kostra) |
 | `storm-cells` | 49 to 66 % | [storm cells](../compact.md#storm-cells) |
-| `issues` | about 35 % | [issues](../compact.md#issues) |
+| `issues` | about 33 % | [issues](../compact.md#issues) |
 
 No other command writes compact text. `fields`, `auth`, `radar`, `cache`, `info` and `restapi` have no `--format`.
 
