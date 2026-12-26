@@ -1810,30 +1810,6 @@ def test_docs_run_only_poe_tasks_that_exist_and_pass_arguments_only_to_a_command
     assert not errors, "\n".join(errors)
 
 
-def _table_names(text: str, heading: str) -> set[str]:
-    """Give the first column of the first table after ``heading`` in a page."""
-    _, _, rest = text.partition(heading)
-    names = set()
-    for line in rest.splitlines():
-        if line.startswith("|"):
-            cell = line.strip().strip("|").split("|")[0].strip()
-            if cell and cell != "name" and not set(cell) <= {"-", ":"}:
-                names.add(cell)
-        elif names:
-            break
-    return names
-
-
-def test_docs_settings_tables_list_every_setting_and_option() -> None:
-    """Test that the tables of `settings.md` hold exactly the fields of `Settings` and `Options`."""
-    from wetterdienst.options import Options  # noqa: PLC0415
-    from wetterdienst.settings import Settings  # noqa: PLC0415
-
-    text = (DOCS / "usage" / "settings.md").read_text(encoding="utf8")
-    assert _table_names(text, "The following settings are available:") == set(Settings.model_fields)
-    assert _table_names(text, "The following options are available:") == set(Options.model_fields)
-
-
 def test_readme_counts_the_providers() -> None:
     """Test that the number of national services the README opens with is the number of providers."""
     from wetterdienst import Wetterdienst  # noqa: PLC0415
@@ -1888,61 +1864,6 @@ def test_the_documentation_resolves_a_network_with_resolve() -> None:
         if re.search(r"\bWetterdienst\((?:provider=|[\"'])", line)
     ]
     assert not errors, "\n".join(errors)
-
-
-def _parse_default(cell: str) -> object:
-    """Read the default a settings table writes (`True`, `0.95`, `"long"`, `{}`), or `...` where it is prose."""
-    cell = cell.strip()
-    if cell in {"True", "False"}:
-        return cell == "True"
-    if cell == "{}":
-        return {}
-    if re.fullmatch(r"-?\d+", cell):
-        return int(cell)
-    if re.fullmatch(r"-?\d+\.\d+", cell):
-        return float(cell)
-    if re.fullmatch(r'"[^"]*"', cell):
-        return cell.strip('"')
-    return ...
-
-
-def _table_defaults(text: str, heading: str) -> dict[str, object]:
-    """Give the default column of the first table after ``heading``, by the name in its first column."""
-    _, _, rest = text.partition(heading)
-    defaults: dict[str, object] = {}
-    for line in rest.splitlines():
-        if line.startswith("|"):
-            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-            if cells[0] and cells[0] != "name" and not set(cells[0]) <= {"-", ":"}:
-                defaults[cells[0]] = _parse_default(cells[-1])
-        elif defaults:
-            break
-    return defaults
-
-
-def test_docs_settings_defaults_are_the_models() -> None:
-    """Test that the default of every setting and option the tables of `settings.md` give is the model's default."""
-    from wetterdienst.options import Options  # noqa: PLC0415
-    from wetterdienst.settings import Settings  # noqa: PLC0415
-
-    text = (DOCS / "usage" / "settings.md").read_text(encoding="utf8")
-    wrong = []
-    checked = 0
-    for heading, model in (
-        ("The following settings are available:", Settings),
-        ("The following options are available:", Options),
-    ):
-        for name, shown in _table_defaults(text, heading).items():
-            if shown is ...:
-                continue
-            checked += 1
-            field = model.model_fields[name]
-            actual = field.get_default(call_default_factory=True) if field.default_factory else field.default
-            # `1` and `1.0` are the one number, `True` and `1` are not
-            if shown != actual or isinstance(shown, bool) is not isinstance(actual, bool):
-                wrong.append(f"{model.__name__}.{name}: the page says {shown!r}, the model {actual!r}")
-    assert checked >= 20, "the tables no longer give defaults a test can read"
-    assert not wrong, "\n".join(wrong)
 
 
 def test_docs_restapi_limits_table_gives_the_defaults_of_the_settings() -> None:

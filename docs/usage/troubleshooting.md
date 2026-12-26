@@ -172,7 +172,7 @@ say which:
 - **`NoInternetError`** (command line: exit 1 with `No internet connection: could not reach <url>`; REST 503): the
   connection could not be made. The message names the URL without its query or credentials, and the connection error
   is the exception's `__cause__`. Check the network, the proxy (`Settings(fsspec_client_kwargs={"trust_env": True})`,
-  see [Settings](settings.md#python)) and, on the server, its own connection. Nothing was written to a `--target`.
+  see [Proxy](settings/cache.md#proxy-and-certificates)) and, on the server, its own connection. Nothing was written to a `--target`.
 - **`DownloadError`** (REST 502, 504 when it timed out): the provider answered with an error status, cut the answer
   short, or sent a file in a layout the parser does not know. The request was valid; try again later. If a provider has
   changed its files, that is a [bug to report](#reporting-a-problem).
