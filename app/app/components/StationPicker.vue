@@ -9,6 +9,7 @@ import { isPlaceQuery } from '#shared/utils/places'
 import SavedPlaces from '~/components/SavedPlaces.vue'
 import SegmentedControl from '~/components/SegmentedControl.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
+import { lookedUp, useStationNameLookup } from '~/composables/useStationNameLookup'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 // The one way to pick stations, for the explorer, the history, the forecast and the stripes (GH-3877): a toggle
 // "List | Map" over the one place where the choice is made, and the stations picked under it, so that a switch never
@@ -17,7 +18,7 @@ import { distanceKm, formatDistance } from '~/utils/map-tool'
 // no search (GH-4151). The list is the search field, the map is the map of the stations. A station picked in one
 // shows in the other: both read the same `selected`.
 //
-// The picker holds no list of its own and fetches nothing: the caller hands it the stations, and learns by
+// The picker holds no list of its own: the caller hands it the stations, and learns by
 // `update:open` (the search is open) and `update:mode` (the map is shown, which is also said once for the mode
 // remembered) when it is worth fetching a list that is large. `multiple` is the explorer's and the history's
 // choice of any number of stations; without it a pick replaces the one before, as the forecast and the stripes
@@ -29,6 +30,10 @@ import { distanceKm, formatDistance } from '~/utils/map-tool'
 // from three letters, after a pause, never a position, with the credit under the list), in a group before the stations. A place is no station: choosing one
 // is handed to the caller (`update:place`), which shows the stations closest to it and picks one. The list of stations is filtered here (case and accents
 // apart, umlauts also written out), not by the menu's own filter, which would drop the places.
+//
+// Other names (GH-5108): where the text matches few stations of the list, the backend is asked for the stations of the
+// caller's `names` network whose place is also called that ("Munich" for München), and those of the list are put behind
+// the list's own matches (`useStationNameLookup`).
 //
 // "Use my location" (GH-3651): with `locate`, a row under the toggle offers to pick the station nearest to the reader
 // (components/UseMyLocation.vue; the position is rounded to about 1 km, and asked for on the press alone). `locate` is
@@ -78,6 +83,8 @@ const props = defineProps<{
   places?: boolean
   /** The heading of the stations beside the places: "Forecast stations" where the caller says nothing else (GH-4850) */
   stationsLabel?: string
+  /** The query of the `stations` request the list is of (provider, network, parameters), to look up other names of a place with (GH-5108) */
+  nameQuery?: Record<string, string | undefined>
   /** The network whose stations these are: a saved station of it is picked as it is (GH-4618) */
   network?: { provider: string, network: string }
 }>()
@@ -255,10 +262,10 @@ const downRows = computed(() => !placesDown.value
 // each label folded once, without accents and with the umlauts written out, so that `lodz` finds `Łódź` and `muenchen` finds `München`
 const foldedItems = computed(() => stationItems.value.map(item => ({ item, plain: fold(item.label), spelled: foldSpelled(item.label) })))
 /**
- * The stations the typed text keeps. The menu's own filter is off: it knows no `muenchen` for `München`, and with places it would drop a place whose
- * name is not in the text.
+ * The stations the typed text keeps of the list itself. The menu's own filter is off: it knows no `muenchen` for `München`, and with places it would
+ * drop a place whose name is not in the text.
  */
-const shownStations = computed(() => {
+const matchedStations = computed(() => {
   const text = searchTerm.value.trim()
   if (!text)
     return stationItems.value
@@ -272,6 +279,19 @@ const shownStations = computed(() => {
   }
   return found.map(entry => entry.item)
 })
+// the stations of another name of the place, which the backend knows (GH-5108): not in the tool a tour shows, which asks for nothing of its own
+const nameLookup = useStationNameLookup({
+  text: searchTerm,
+  query: () => mode.value === 'list' && !inTour ? props.nameQuery : undefined,
+  own: () => matchedStations.value.length,
+  listed: () => props.stations.length > 0,
+})
+const lookedUpItems = computed(() => {
+  const own = matchedStations.value.map(item => ({ station_id: item.value }))
+  // a station the backend names and the list has not (a closed one, where the caller lists none) is none of this list's
+  return lookedUp(props.stations, own, nameLookup.ids.value).map(station => ({ label: stationLabel(station), value: station.station_id }))
+})
+const shownStations = computed(() => lookedUpItems.value.length ? [...matchedStations.value, ...lookedUpItems.value] : matchedStations.value)
 /**
  * Whether the list has headings ("Places", "Forecast stations"): the menu then draws it as named groups (role group, labelled by its heading) and is not virtualised, which is
  * only for a list that is short: the text of three letters has narrowed the stations, and a text that still keeps over `HEADED_LIST_MAX` of them has the places and the stations
@@ -296,6 +316,11 @@ watch(choosablePlaces, (now) => {
   if (now)
     void highlightFirst()
 }, { flush: 'post' })
+// stations of another name that arrive are highlighted where nothing else is: Enter takes the first row
+watch(() => lookedUpItems.value.map(item => item.value).join('\n'), (now) => {
+  if (now)
+    void highlightFirst()
+}, { flush: 'post' })
 // a search of the places that failed, or a Retry that found none, draws the list anew (with headings, or without): the highlight is put back (GH-4829)
 watch(() => `${headed.value} ${placesDown.value}`, () => void highlightFirst(), { flush: 'post' })
 
@@ -306,7 +331,11 @@ watch(() => `${headed.value} ${placesDown.value}`, () => void highlightFirst(), 
 // the rows that are a choice: the greyed rows of the text before are no result of this text (GH-4775)
 const resultCount = computed(() => placeItems.value.filter(item => !item.disabled).length + shownStations.value.length)
 const searchAnnounced = refDebounced(computed(() => {
-  if (!props.places || !open.value || !searchTerm.value.trim())
+  // told where the text has places, or stations that the backend was asked for (GH-5108)
+  if ((!props.places && !nameLookup.searched.value) || !open.value || !searchTerm.value.trim())
+    return ''
+  // once, with the stations of another name in it
+  if (nameLookup.waiting.value)
     return ''
   // the greyed places of the text before are listed until its own are there: no count until then, which would say "0 results" for a text that is being searched (GH-4775)
   if (placeItems.value.some(item => item.disabled) || (placesDown.value && placesPending.value))
@@ -671,8 +700,8 @@ async function clearAll() {
         :aria-describedby="selectedForLabel ? selectedLineId : undefined"
       >
         <!-- a list that could not be fetched is told so, not as "No matching data" (GH-4866): the stations are not missing, they are not there yet -->
-        <template v-if="error && !loading" #empty>
-          {{ loadErrorText }}
+        <template v-if="(error && !loading) || nameLookup.waiting.value" #empty>
+          {{ error && !loading ? loadErrorText : t('common.loading') }}
         </template>
         <template v-if="places" #content-bottom>
           <PlacesCredit v-if="placeItems.length" class="border-t border-default px-3 py-2" />
@@ -757,7 +786,7 @@ async function clearAll() {
       {{ announcement }}
     </p>
     <!-- how many results the text of the search has, with the places (GH-3791) -->
-    <p v-if="places" class="sr-only" role="status" aria-live="polite" data-testid="station-picker-results">
+    <p v-if="places || nameQuery" class="sr-only" role="status" aria-live="polite" data-testid="station-picker-results">
       {{ searchAnnounced }}
     </p>
   </div>

@@ -10,7 +10,7 @@ import { downloadBlob } from '~/utils/chart-image'
 import { comparePath } from '~/utils/compare-link'
 import { formatNumber, formatSigned } from '~/utils/format'
 import { ghcnCountryName } from '~/utils/ghcn-country'
-import { GHCN_NETWORK } from '~/utils/map-tool'
+import { GHCN_NETWORK, GHCN_STATIONS_QUERY } from '~/utils/map-tool'
 import { processingNote } from '~/utils/processing-note'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { shareImage } from '~/utils/share'
@@ -18,7 +18,7 @@ import { stripesMethodNote, stripesMirrorNote, stripesReferenceShort, stripesRef
 import { isStripesDrawing, STRIPES_VIEW_QUERY, stripesViewFromQuery, stripesYearFromQuery } from '~/utils/stripes-model'
 import { MENU_SCALE } from '~/utils/stripes-option'
 import { MIN_RECORD_YEARS, StripesRefusedError } from '~/utils/stripes-scale'
-import { dwdStripesQuery, fetchStripes, fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
+import { DWD_STRIPES_PARAMETER, dwdStripesQuery, fetchStripes, fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { stripesCsv, stripesTableColumns, stripesTableYears } from '~/utils/stripes-table'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { stripesUnitTargets, unitSymbol } from '~/utils/unit-targets'
@@ -135,6 +135,11 @@ async function takeLinkedStation(id: string) {
 // what of the stations failed is asked for again when the connection returns (GH-4866)
 useRetryWhenOnline(() => !!stationsError.value && !stationsPending.value, () => refreshStations())
 useRetryWhenOnline(() => !!linkedFailure.value, () => takeLinkedStation(linkedFailure.value!.id))
+
+// what the list is of, for the backend to look up other names of a place in it (GH-5108)
+const nameQuery = computed(() => source.value === 'ghcn'
+  ? GHCN_STATIONS_QUERY
+  : { provider: 'dwd', network: 'observation', parameters: DWD_STRIPES_PARAMETER[kind.value] })
 
 // The station picker's selection, one array per chosen station: a new array on every render read to the map
 // as a new selection, which turned centring on it back on.
@@ -605,6 +610,7 @@ defineExpose({
               :loading="stationsPending"
               :error="!!stationsError"
               locate="list"
+              :name-query="nameQuery"
               :network="source === 'ghcn' ? GHCN_NETWORK : { provider: 'dwd', network: 'observation' }"
               @update:selected="onPick"
             />
