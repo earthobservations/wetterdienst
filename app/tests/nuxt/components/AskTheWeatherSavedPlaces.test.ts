@@ -571,4 +571,18 @@ describe('a saved station without the daily climate summary (GH-4881)', () => {
     await flushPromises()
     expect(usePlace().place.value).toMatchObject({ id: '01975', name: 'Hamburg-Fuhlsbüttel' })
   })
+
+  it('writes no address where the answer comes after the reader has left the page', async () => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    const late = hold(query => query.get('stations') === '02600')
+    await choose(wrapper, 'Kirchheim gauge')
+    await vi.waitFor(() => expect(useRoute().query.place).toBe('02600'))
+    wrapper.unmount()
+    mounted.splice(0)
+    late.release()
+    await vi.waitFor(() => expect(late.answered).toBe(true))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(useRoute().query.lat).toBeUndefined()
+    expect(asked('stations').some(request => request.query.has('latitude'))).toBe(false)
+  })
 })

@@ -146,6 +146,10 @@ function claim(): number {
   currentTicket.value = ++latestPlace
   return latestPlace
 }
+// an answer that comes after the reader has left the page is nobody's: what it would do to the address it would do to the next page's
+onBeforeUnmount(() => {
+  latestPlace++
+})
 
 // A link that names a place (`?place=02564`) asks about that station: it is looked up once, by its id, and is the
 // place of the visit (it writes nothing)
@@ -398,7 +402,6 @@ function onPlace(chosen: { id: string }) {
  * the town is the place now.
  */
 async function chooseTown(town: PlaceInLink, label?: string, again: () => Promise<unknown> = () => chooseTown(town, label)): Promise<boolean> {
-  placeOpen.value = false
   const ticket = claim()
   placeFailed.value = false
   townProblem.value = false
@@ -428,6 +431,7 @@ async function chooseTown(town: PlaceInLink, label?: string, again: () => Promis
   return found
 }
 function onTown(match: PlaceMatch) {
+  placeOpen.value = false
   return chooseTown({ name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) })
 }
 
@@ -459,6 +463,7 @@ async function applyEntry(entry: SavedPlace, writeLink = true): Promise<boolean>
       void checkSavedStation(entry, direct.id, ticket, writeLink)
     return true
   }
+  placeOpen.value = false
   return applyAsTown(entry, writeLink)
 }
 /**

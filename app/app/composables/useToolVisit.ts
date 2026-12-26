@@ -14,6 +14,11 @@ export function useToolVisit(readsAddress: (query: LocationQuery) => boolean = (
   // the router keeps the place of the entry in the history's state: a push counts it up, a step back or forward moves it, a replace leaves it
   const entry = (): unknown => import.meta.client ? window.history.state?.position : undefined
   let shown = { entry: entry(), query: JSON.stringify(route.query) }
+  // a step between two entries with the same address changes nothing to watch: the entry is noted all the same, or the next write would read as an arrival
+  onScopeDispose(useRouter().afterEach((to, from, failure) => {
+    if (!failure && to.fullPath === from.fullPath)
+      shown.entry = entry()
+  }))
   watch(() => route.fullPath, () => {
     const now = { entry: entry(), query: JSON.stringify(route.query) }
     const arrived = now.entry !== shown.entry && now.query !== shown.query

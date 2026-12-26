@@ -449,7 +449,10 @@ watch(() => selectedStation.value?.station_id, () => {
   isLoading.value = false
 })
 
-watch([kind, source], () => {
+watch([kind, source], (_, [, sourceBefore]) => {
+  // a station of the link that is still awaited is one of the source it was named for
+  if (source.value !== sourceBefore)
+    initialStationId.value = null
   linkedStation.value = null
   linkedFailure.value = null
   linkedAsked.value = null

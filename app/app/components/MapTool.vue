@@ -1003,12 +1003,21 @@ function writeAddress() {
 }
 watch(state, writeAddress)
 // the text of the panel's search is in the address too (`?q=`, GH-4843), written once the typing pauses, and never a history entry of its own
-// (a timer of the component's own, which leaving the page stops: a write that came late would put the map's keys on the next page's address)
-const searchWrite = useTimeoutFn(() => {
-  if (searchText() !== addressText)
-    writeAddress()
-}, 300, { immediate: false })
+// the text alone is changed in the address: the rest is what `writeAddress` or a link put there, and a position a link names may still be waiting for its stations
+function writeSearch() {
+  if (props.example || searchText() === addressText)
+    return
+  const { q: _, ...rest } = route.query
+  addressText = searchText()
+  void router.replace({ query: { ...rest, ...(addressText ? { q: addressText } : {}) } }).catch(() => {})
+}
+const searchWrite = useTimeoutFn(writeSearch, 300, { immediate: false })
 watch(search, () => searchWrite.start())
+// nothing is written once the reader is on the way to another page: it would cancel that move while the page's code is loading, or land on its address
+onScopeDispose(router.beforeEach((to, from) => {
+  if (to.path !== from.path)
+    searchWrite.stop()
+}))
 // the chip is in the address too (`?warnings=1`), so that a link opens the map with the warnings on, as the Ask the weather question's does
 watch(warningsOn, (on) => {
   if (props.example)
@@ -1030,11 +1039,13 @@ watch(() => route.query, (query) => {
     return
   takeAddress(query)
   takeAddressPoint(query)
-  // a text the address brings starts the search of the panel; the page's own writes bring back what it wrote, which the reader may have typed past by now
+  // the search of the panel follows the text of an address from outside, none as well; the page's own writes bring back what it wrote. What the reader has
+  // typed since the last write is kept where the address has no text of its own
   const typed = searchFromQuery(query)
-  if (typed && typed.trim() !== addressText) {
+  if (typed.trim() !== addressText) {
+    if (typed || searchText() === addressText)
+      search.value = typed
     addressText = typed.trim()
-    search.value = typed
   }
 })
 function takeAddress(query: Record<string, unknown>) {

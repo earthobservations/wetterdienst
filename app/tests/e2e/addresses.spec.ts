@@ -104,6 +104,26 @@ test.describe('the search of the Map (GH-4843)', () => {
     expect(param(page, 'q')).toBeNull()
   })
 
+  test('leaves a linked position in the address while the stations are on their way, and goes with an address that has none', async ({ page, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    let release!: () => void
+    const listed = new Promise<void>(resolve => (release = resolve))
+    await page.route('**/api/stations?**', async (route) => {
+      await listed
+      await route.fallback()
+    })
+    await page.goto('/map?lat=52.5200&lon=13.4000')
+    await page.locator('#map-search').pressSequentially('Hamburg')
+    await expect.poll(() => param(page, 'q')).toBe('Hamburg')
+    expect(param(page, 'lat')).toBe('52.5200')
+    release()
+    // as the header's search opens a station
+    await push(page, '/map?station=10865')
+    await expect.poll(() => param(page, 'station')).toBe('10865')
+    await expect(page.getByRole('heading', { name: 'MUENCHEN-STADT' }).first()).toBeVisible()
+    expect(param(page, 'q')).toBeNull()
+  })
+
   test('of a link stays in the address when a station is picked, and leaves it when it is cleared', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/map?q=berlin')
     await expect(page.locator('#map-search')).toHaveValue('berlin')
