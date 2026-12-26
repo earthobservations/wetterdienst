@@ -150,6 +150,20 @@ def height_correction_for(
     return lapse_rate_for(parameter, unit_converter, convert_units=convert_units)
 
 
+def named_station_elevation(parameters: Iterable[object], elevation: float | None) -> float | None:
+    """Give the elevation a station named as the point asks at.
+
+    Where a pressure at station height is asked for and the listed elevation is outside `STATION_ELEVATIONS`, a
+    missing-value code of a station list, the station states none: the caller gave no elevation to be refused for.
+    """
+    low, high = STATION_ELEVATIONS
+    if elevation is None or low <= elevation <= high:
+        return elevation
+    if any(isinstance(p, ParameterModel) and PARAMETERS[p.name].barometric for p in parameters):
+        return None
+    return elevation
+
+
 def require_elevation_for_pressure(names: Iterable[str], elevation: float | None) -> None:
     """Refuse an elevation the barometric formula is not used for, where a station pressure is to be brought to it.
 
@@ -479,6 +493,9 @@ def count_stations_in_reach(
             pl.col("distance").le(radius),
         )
         with_elevation = in_radius.drop_nulls("elevation")
+        if PARAMETERS[parameter.name].barometric:
+            # as the walk turns a station away (`can_answer_at_elevation`)
+            with_elevation = with_elevation.filter(pl.col("elevation").is_between(*STATION_ELEVATIONS))
         furthest = with_elevation.get_column("distance").max()
         counts[(dataset.resolution.name, dataset.name, parameter.name)] = StationsInReach(
             total=in_radius.height,
@@ -773,7 +790,7 @@ def reduce_to_elevation(
     country around Frankfurt spans 495 m, or 3.2 K.
 
     A pressure at station height falls by about 1 hPa per 8 m, so around Garmisch the stations read
-    300 hPa apart on one and the same day. It does not fall by a rate but by the barometric formula,
+    some 250 hPa apart on one and the same day. It does not fall by a rate but by the barometric formula,
     the pressure at one height being that at another times a factor. The factor is taken from the
     standard atmosphere (`standard_station_pressure`), which costs no reading of a temperature: left
     out one at a time, stations in Switzerland were met within 1.6 hPa on average in winter and 2.4

@@ -2036,11 +2036,13 @@ class TimeseriesRequest:
 
         """
         _require_finite_elevation(elevation)
+        from wetterdienst.core.util import named_station_elevation  # noqa: PLC0415
+
         df_all = self._stations_to_select_among()
         latitude, longitude, station_elevation = self._get_position_by_station_id(station_id, df_all=df_all)
         return self._interpolate(
             (latitude, longitude),
-            elevation if elevation is not None else station_elevation,
+            elevation if elevation is not None else named_station_elevation(self.parameters, station_elevation),
             df_all=df_all,
         )
 
@@ -2177,11 +2179,13 @@ class TimeseriesRequest:
 
         """
         _require_finite_elevation(elevation)
+        from wetterdienst.core.util import named_station_elevation  # noqa: PLC0415
+
         df_all = self._stations_to_select_among()
         latitude, longitude, station_elevation = self._get_position_by_station_id(station_id, df_all=df_all)
         return self._summarize(
             (latitude, longitude),
-            elevation if elevation is not None else station_elevation,
+            elevation if elevation is not None else named_station_elevation(self.parameters, station_elevation),
             df_all=df_all,
         )
 

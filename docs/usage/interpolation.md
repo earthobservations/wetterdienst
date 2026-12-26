@@ -343,7 +343,30 @@ none there, unless the other resolution's list of the station, where the request
 a height. A station named as the point (`*_by_station_id`) at 0.0 asks without an elevation. The
 stations frame keeps the 0.0 as GHCN writes it, and a 0.0 of any other provider, a coast, is a
 height like any other. For a pressure, an elevation outside -500 to 9000 m is no height: a station with one is left
-out, and a request for a station pressure at a point with one is refused (`RequestError`, a 400 over REST).
+out (the list of stations still gives its `elevation_difference` from the number listed), a station named as the point
+with one gives no elevation where a pressure is asked for, and a request for a station pressure at a point with one is refused (`RequestError`, a 400 over REST).
+
+Where that leaves a parameter with no station at all — every station of a few providers reports no
+elevation, FMI's, IPMA's and the Environment Agency's among them — the request is refused rather
+than answered empty, and `NoStationsWithElevationError` names it. Where every quantity asked for
+falls with height, enough stations stand near the point for their elevations to have mattered, and
+none of them reports one, that much is settled off the station list alone, without downloading a
+reading. Ask for such a quantity beside one that does not fall with height and the readings are
+fetched for the second, the first being named once the answer is in.
+
+A parameter that kept some stations and still answered nothing is named in the log rather than
+raised. Whether the stations it lost would have completed the four an interpolation wants is not
+something a count can say — they may not have surrounded the point either — and the readings that
+are there stay with the caller either way.
+
+Asking by coordinates and without an elevation takes each station's readings as they came. A request
+named by a station id answers at that station's own elevation, so it has no form that asks about no
+elevation at all: pass the station's coordinates to `interpolate` for that. Over the REST API both
+endpoints report the refusal as a 400, and the CLI prints it without a traceback.
+
+Left out, nothing is corrected. The elevation cannot be taken from the stations themselves: one
+derived from the same linear interpolation cancels out of the correction exactly, leaving the
+result unchanged, so it has to come from the caller.
 
 #### Pressure
 
@@ -374,28 +397,6 @@ to the next. An interpolation of the same station from the stations around it (t
 1.6 hPa on average in winter and 2.4 hPa in summer. Where all stations are within a few hundred metres of one another,
 as around Berlin, it was off by 1.3 hPa. A pressure reduced to sea level needs no elevation and is what to ask for to
 compare places.
-
-Where that leaves a parameter with no station at all — every station of a few providers reports no
-elevation, FMI's, IPMA's and the Environment Agency's among them — the request is refused rather
-than answered empty, and `NoStationsWithElevationError` names it. Where every quantity asked for
-falls with height, enough stations stand near the point for their elevations to have mattered, and
-none of them reports one, that much is settled off the station list alone, without downloading a
-reading. Ask for such a quantity beside one that does not fall with height and the readings are
-fetched for the second, the first being named once the answer is in.
-
-A parameter that kept some stations and still answered nothing is named in the log rather than
-raised. Whether the stations it lost would have completed the four an interpolation wants is not
-something a count can say — they may not have surrounded the point either — and the readings that
-are there stay with the caller either way.
-
-Asking by coordinates and without an elevation takes each station's readings as they came. A request
-named by a station id answers at that station's own elevation, so it has no form that asks about no
-elevation at all: pass the station's coordinates to `interpolate` for that. Over the REST API both
-endpoints report the refusal as a 400, and the CLI prints it without a traceback.
-
-Left out, nothing is corrected. The elevation cannot be taken from the stations themselves: one
-derived from the same linear interpolation cancels out of the correction exactly, leaving the
-result unchanged, so it has to come from the caller.
 
 ### The search radius
 

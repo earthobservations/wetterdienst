@@ -7474,7 +7474,7 @@
             },
             "type": "array",
             "title": "Elevation Corrected",
-            "description": "The parameters (`resolution/dataset/parameter`) whose readings were brought from each station's elevation to `elevation` before they were used: the quantities that fall with height (air temperature at 2 m and the dew point), and only where `elevation` is not null. Empty where there are none, which says that the values are the stations' readings as they came. The other parameters are not corrected whatever `elevation` says."
+            "description": "The parameters (`resolution/dataset/parameter`) whose readings were brought from each station's elevation to `elevation` before they were used: the quantities that fall with height (air temperature at 2 m, the dew point and pressure at station height), and only where `elevation` is not null. Empty where there are none, which says that the values are the stations' readings as they came. The other parameters are not corrected whatever `elevation` says."
           }
         },
         "type": "object",

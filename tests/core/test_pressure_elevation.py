@@ -20,7 +20,7 @@ import polars as pl
 import pytest
 
 from wetterdienst.core.util import falls_with_height, reduce_to_elevation
-from wetterdienst.exceptions import RequestError
+from wetterdienst.exceptions import NoStationsWithElevationError, RequestError
 from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.model.judge import ELEVATION_PRESSURE, standard_station_pressure
 from wetterdienst.model.result import StationsFilter, StationsResult
@@ -194,6 +194,31 @@ def test_an_elevation_no_place_has_is_refused_for_a_station_pressure(estimate: s
     """The formula is not used outside the elevations of the land."""
     with pytest.raises(RequestError, match="barometric formula"):
         getattr(_request(), estimate)((LATITUDE, LONGITUDE), elevation=elevation)
+
+
+@pytest.mark.parametrize("estimate", ["interpolate", "summarize"])
+def test_stations_of_a_missing_value_height_are_refused_before_any_is_read(
+    estimate: str, elevations: dict[str, float | None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The count off the station list takes a height no land has for none, as the walk does."""
+    elevations.update(dict.fromkeys(elevations, -999.0))
+    monkeypatch.setattr(DwdObservationValues, "query", lambda _: pytest.fail("a station was read"))
+    request = DwdObservationRequest(parameters=[("hourly", "pressure", NAMES[0])], start=HOUR, end=HOUR)
+
+    with pytest.raises(NoStationsWithElevationError):
+        getattr(request, estimate)((LATITUDE, LONGITUDE), elevation=1000.0)
+
+
+@pytest.mark.parametrize("estimate", ["interpolate_by_station_id", "summarize_by_station_id"])
+def test_a_named_station_of_a_missing_value_height_asks_without_an_elevation(
+    estimate: str, elevations: dict[str, float | None]
+) -> None:
+    """The caller gave no elevation, so there is none to refuse: the readings stand as they came."""
+    elevations["00001"] = -999.0
+    result = getattr(_request(), estimate)("00001")
+
+    assert result.elevation is None
+    assert _values(result.df)["pressure_air_site"] == pytest.approx(_reading("00001", "pressure_air_site"), abs=0.001)
 
 
 def test_the_table_and_the_plausibility_check_name_the_same_station_pressures() -> None:

@@ -292,7 +292,7 @@ def apply_station_values_per_parameter(
             # in it comes back as rows with no resolution, dataset or parameter either, the date
             # grid padded out with nulls where the values would have been
             log.info(
-                f"station {station['station_id']} has no elevation, so it says nothing about "
+                f"station {station['station_id']} has no usable elevation, so it says nothing about "
                 f"{parameter.name} at {elevation} m and is left out",
             )
             # noted, not only logged: where this empties a parameter the caller is owed the
