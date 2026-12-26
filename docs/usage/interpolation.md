@@ -374,7 +374,9 @@ A temperature or a dew point is moved by its rate. A pressure is multiplied by t
 [standard atmosphere](https://en.wikipedia.org/wiki/International_Standard_Atmosphere) has at the two elevations (the
 barometric formula), which holds in any unit of pressure. The air above a station is warmer or colder than the
 standard atmosphere, so the further a reading is moved, the further off it can be. No temperature is read for it:
-a request for pressure reads pressure alone.
+a request for pressure reads pressure alone. The reading is moved from the elevation the station list states, which is
+the ground's: a barometer mounted higher or lower (16 m at the Col du Grand St-Bernard of MeteoSwiss) is off by about
+1 hPa for every 10 m.
 
 Measured by bringing the hourly pressure of a MeteoSwiss station to the height of another one at most 40 km away and
 comparing it with what that one read, for winter (December 2022 to February 2023) and summer (June to August 2023).

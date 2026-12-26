@@ -277,8 +277,8 @@ class StationPlacement(NamedTuple):
     #: how far the station is from the point, in km: the distance the answer's rows are made from
     distance: float
     #: the elevation of the point minus the station's, in metres, where an elevation was asked about and the station
-    #: has one for the answer's purposes; None otherwise. A reading of a quantity that falls with height was moved by
-    #: the rate of the quantity times this, and the others were not
+    #: has one for the answer's purposes; None otherwise. A reading of a quantity that falls with height at a rate was
+    #: moved by the rate times this, a station pressure by the barometric formula of the two elevations, the others not
     elevation_difference: float | None
 
 

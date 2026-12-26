@@ -31,6 +31,13 @@ Types of changes:
 - **Breaking**: `parameters` no longer takes a `Resolution` member: `(Resolution.DAILY, "kl")` is a
   `TypeError` that gives the string to write, `"daily/kl"`. `discover(resolutions=...)`, `periods=`
   and the exports are as before (GH-5139)
+- **Breaking**: `interpolate` and `summarize` bring a pressure at station height
+  (`pressure_air_site` and its `_mean`, `_max`, `_min`) to the elevation of the point, with the
+  barometric formula. Values change, by 100 hPa and more in the mountains, where you pass
+  `elevation` or name a station as the point: fetch a series you stored that way again. As for
+  temperature, a station of unknown height is left out, so a request can now be refused
+  (`NoStationsWithElevationError`), and an elevation outside -500 to 9000 m is refused for these
+  parameters. For the readings as they came, ask by coordinates without an elevation (GH-5153)
 
 ### Removed
 
@@ -40,13 +47,6 @@ Types of changes:
 
 ### Fixed
 
-- `interpolate` and `summarize` bring a pressure at station height (`pressure_air_site` and its
-  `_mean`, `_max`, `_min`) to the elevation of the point, with the barometric formula. Values
-  change where you pass `elevation` or name a station as the point: before, they could be off by
-  100 hPa and more in the mountains. As for temperature, a station of unknown height is left out, so
-  a request can now be refused for it (`NoStationsWithElevationError`); an elevation outside -500 to
-  9000 m is refused for these parameters. For the readings as they came, ask by coordinates without
-  an elevation (GH-5153)
 - `[Docs]` interpolation is not "bilinear" over the four closest stations: each timestamp is linear
   within a triangle of the first four stations, nearest first, that surround the point and have a
   value, and precipitation is 0 where the interpolated yes/no is below 0.5 (GH-5155)
