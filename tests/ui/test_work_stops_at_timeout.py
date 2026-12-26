@@ -816,7 +816,7 @@ def test_a_thread_that_copies_the_context_sees_its_request_and_one_that_does_not
 def test_the_rows_of_an_interpolation_are_not_all_calculated_once_the_answer_is_gone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The interpolation of a long series is one calculation per timestamp: it ends between two of them."""
+    """The rows with a reading at the same stations are calculated together: the work ends between two such groups."""
     from tests.ui.test_geo_bounds import _ring_of_stations  # noqa: PLC0415
     from wetterdienst.core import interpolate  # noqa: PLC0415
     from wetterdienst.core.util import _ParameterData  # noqa: PLC0415
@@ -824,32 +824,37 @@ def test_the_rows_of_an_interpolation_are_not_all_calculated_once_the_answer_is_
     stations = _ring_of_stations(6)
     rows = 60
     timestamps = [dt.datetime(2020, 1, 1, tzinfo=dt.UTC) + dt.timedelta(days=day) for day in range(rows)]
+    # six groups of rows: in each of them another of the stations has no reading
+    readings = {
+        station: [None if row % len(stations) == column else 1.0 for row in range(rows)]
+        for column, station in enumerate(stations)
+    }
     param_dict = {
         ("daily", "climate_summary", "temperature_air_mean_2m"): _ParameterData(
-            values=pl.DataFrame({"timestamp": timestamps, **{station: [1.0] * rows for station in stations}})
+            values=pl.DataFrame({"timestamp": timestamps, **readings})
         )
     }
-    calculated: list[int] = []
+    searched: list[int] = []
     cancel = Cancellation()
-    apply = interpolate.apply_interpolation
+    search = interpolate.get_station_group_ids
 
     def counting(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
-        calculated.append(1)
-        if len(calculated) == 3:
+        searched.append(1)
+        if len(searched) == 3:
             cancel.set("timeout")
-        return apply(*args, **kwargs)
+        return search(*args, **kwargs)
 
-    monkeypatch.setattr(interpolate, "apply_interpolation", counting)
+    monkeypatch.setattr(interpolate, "get_station_group_ids", counting)
 
     with cancellation.cancellable(cancel), pytest.raises(WorkAbandoned):
         interpolate.calculate_interpolation(0.0, 0.0, stations, param_dict, None)
 
-    # the one in hand when it was set was finished, and the 56 that were left were not begun
-    assert len(calculated) == 3
-    # and with no cancellation every row is calculated
-    calculated.clear()
+    # the one in hand when it was set was finished, and the three that were left were not begun
+    assert len(searched) == 3
+    # and with no cancellation every group is calculated
+    searched.clear()
     assert interpolate.calculate_interpolation(0.0, 0.0, stations, param_dict, None).height == rows
-    assert len(calculated) == rows
+    assert len(searched) == len(stations)
 
 
 def test_a_listing_is_not_begun_for_a_request_whose_answer_is_gone(tmp_path: Path) -> None:
