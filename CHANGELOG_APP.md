@@ -35,6 +35,10 @@ Types of changes:
 
 ### Fixed
 
+- `[Forecast, Explorer, History, Climate stripes, Map]` station lists and lookups of a single
+  station that no answer comes to are given up after 90 seconds (6 minutes for the Explorer's and
+  History's NOAA GHCN lists) instead of loading for ever; where the failure is shown, it can be
+  retried (GH-5137)
 - `[Map, Climate stripes, Compare]` a list of stations that no answer comes to is given up after 90
   seconds (the NOAA GHCN daily lists, which take longer to make, after 6 minutes) and can be
   asked for again with Retry, as are the server's settings by whatever needs them next. The station

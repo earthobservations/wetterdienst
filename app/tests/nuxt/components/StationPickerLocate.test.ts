@@ -7,6 +7,7 @@ import { defineComponent, h, ref, shallowRef } from 'vue'
 import { clearNuxtState } from '#app'
 import StationPicker from '~/components/StationPicker.vue'
 import { LOCATION_STORAGE_KEY } from '~/utils/geolocation'
+import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 import { LOCATION_STATE } from '../fixtures/state'
 
 // "Use my location" in the station picker (GH-3651): the button under the toggle, the nearest station that the ranked
@@ -502,5 +503,20 @@ describe('"Forget my position" during a lookup', () => {
     expect(picked.value).toEqual([])
     expect(status(wrapper).text()).toBe('')
     expect(problem(wrapper).exists()).toBe(false)
+  })
+})
+
+describe('a lookup that no answer comes to (GH-5137)', () => {
+  it('is given up, and said', async () => {
+    mockBrowser({})
+    hold = new Promise(() => {})
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    const { wrapper, picked } = await mountPage({ locate: { provider: 'dwd', network: 'mosmix', parameters: 'hourly/large' } })
+    await button(wrapper).trigger('click')
+    await vi.waitFor(() => expect(requests).toHaveLength(1))
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('The nearest station could not be looked up.'))
+    expect(picked.value).toEqual([])
   })
 })

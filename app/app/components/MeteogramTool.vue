@@ -24,6 +24,7 @@ import { snowStationIds } from '~/utils/snow-stations'
 import { zoneOfPosition } from '~/utils/station-zone'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { unitsOfAnswer } from '~/utils/units'
+import { withinDeadline } from '~/utils/within-deadline'
 
 // The tour's own copy of the tool (GH-5035): it starts from the example in place of the address and writes no address
 const props = defineProps<{
@@ -187,7 +188,7 @@ async function loadStations() {
   stationsLoading.value = true
   stationsFailed.value = false
   try {
-    const res = await $fetch<{ stations: Station[] }>('/api/stations', {
+    const res = await withinDeadline(signal => $fetch<{ stations: Station[] }>('/api/stations', {
       query: {
         provider: MOSMIX.provider,
         network: MOSMIX.network,
@@ -195,7 +196,8 @@ async function loadStations() {
         all: 'true',
       },
       ...API_FETCH,
-    })
+      signal,
+    }))
     stations.value = res.stations ?? []
   }
   catch {
@@ -240,10 +242,11 @@ async function loadNear(): Promise<void> {
   nearState.value = 'loading'
   stationsNearPlace.value = []
   try {
-    const res = await $fetch<{ stations: Station[] }>('/api/stations', {
+    const res = await withinDeadline(signal => $fetch<{ stations: Station[] }>('/api/stations', {
       query: { ...locateNearest, latitude: here.latitude, longitude: here.longitude, rank: NEAR_STATIONS_COUNT },
       ...API_FETCH,
-    })
+      signal,
+    }))
     if (ticket !== nearTicket)
       return
     stationsNearPlace.value = stationsNear(here, res.stations ?? [])
@@ -302,7 +305,7 @@ async function fetchSnow(station: Station, ticket: number, signal: AbortSignal) 
   let found: Value[] = []
   let units: Record<string, string> = {}
   try {
-    const ids = await snowStationIds(() => $fetch<{ stations: Station[] }>('/api/stations', { query: snowStationsQuery(), ...API_FETCH }))
+    const ids = await snowStationIds(() => withinDeadline(signal => $fetch<{ stations: Station[] }>('/api/stations', { query: snowStationsQuery(), ...API_FETCH, signal })))
     if (ticket === valuesTicket && ids.has(station.station_id)) {
       const rawParams = meteogramSnowQuery(station.station_id, unitSettings.value)
       if (selectedIssue.value)
@@ -539,7 +542,7 @@ async function restoreFromUrl() {
   isRestoringFromUrl.value = true
   stationOutage.value = false
   try {
-    const res = await $fetch<{ stations: Station[] }>('/api/stations', {
+    const res = await withinDeadline(signal => $fetch<{ stations: Station[] }>('/api/stations', {
       query: {
         provider: MOSMIX.provider,
         network: MOSMIX.network,
@@ -547,7 +550,8 @@ async function restoreFromUrl() {
         stations: stationId,
       },
       ...API_FETCH,
-    })
+      signal,
+    }))
     if (ticket !== restoreTicket)
       return
     const station = (res.stations ?? [])[0]

@@ -4,6 +4,7 @@ import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import InterpolationSummarySelection from '~/components/InterpolationSummarySelection.vue'
+import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 
 const parameterSelection = {
   provider: 'dwd',
@@ -657,5 +658,28 @@ describe('a place found by its name as the point', () => {
     vm.setSource('station')
     await settle()
     expect(wrapper.find('[data-testid="place-field"]').exists()).toBe(false)
+  })
+})
+
+describe('the interpolation\'s station list from a server that hangs (GH-5137)', () => {
+  it('is given up, says so and offers a Retry that asks again', async () => {
+    const deadline = new AbortController()
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal)
+    onTestFinished(() => spy.mockRestore())
+    let asked = 0
+    onTestFinished(registerEndpoint('/api/stations', () => ++asked === 1 ? new Promise(() => {}) : { stations: [feldberg] }))
+    // a dataset of its own, so the list is not one the tests above leave mounted
+    const wrapper = await mountSuspended(InterpolationSummarySelection, {
+      props: { parameterSelection: { ...parameterSelection, dataset: 'wind' }, modelValue: { source: 'station' } },
+      attachTo: document.body,
+    })
+    onTestFinished(() => wrapper.unmount())
+    await vi.waitFor(() => expect(asked).toBe(1))
+    expect(spy).toHaveBeenCalledWith(CATALOGUE_TIMEOUT_MS)
+
+    deadline.abort(new DOMException('The operation timed out.', 'TimeoutError'))
+    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').text()).toBe('Failed to load stations.'))
+    await wrapper.findAll('button').find(b => b.text() === 'Retry')!.trigger('click')
+    await vi.waitFor(() => expect((wrapper.vm as any).stationItems).toHaveLength(1))
   })
 })

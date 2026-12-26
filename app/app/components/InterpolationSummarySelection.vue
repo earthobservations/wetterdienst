@@ -2,6 +2,7 @@
 import type { PlaceMatch } from '#shared/utils/places'
 import type { ParameterSelectionState } from '~/types/parameter-selection-state.type'
 import type { InterpolationSelection, InterpolationSource } from '~/types/station-selection-state.type'
+import { stationListTimeout } from '~/utils/within-deadline'
 
 const props = defineProps<{
   parameterSelection: ParameterSelectionState['selection']
@@ -62,8 +63,13 @@ const { data: stationsData, pending: stationsPending, error: stationsError, stat
 
 const allStations = computed(() => stationsData.value?.stations ?? [])
 
+// given up where no answer comes (GH-5137), by the time the network's list may take: passed with each request, as `useFetch`'s own option is read once
+function askStations(dedupe?: 'defer') {
+  return refreshStations({ timeout: stationListTimeout(props.parameterSelection), dedupe })
+}
+
 // a list that failed is asked for again when the connection returns, as its Retry would (GH-4866)
-useRetryWhenOnline(() => !!stationsError.value && !stationsPending.value, () => refreshStations({ dedupe: 'defer' }))
+useRetryWhenOnline(() => !!stationsError.value && !stationsPending.value, () => askStations('defer'))
 
 // A station offers the point it stands at, so one without a position, e.g. a postcode of
 // dwd/derived climate_correction_factor, has none to offer and is left out.
@@ -144,7 +150,7 @@ const stationsWanted = computed(() =>
 
 watch(stationsWanted, (wanted) => {
   if (wanted)
-    refreshStations()
+    askStations()
   else
     clearStations()
 }, { immediate: true })
@@ -275,7 +281,7 @@ const displayCoords = computed(() => {
           <p v-if="!stationsPending" role="alert" class="text-sm text-error">
             {{ t('interpolation.loadError') }}
           </p>
-          <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="refreshStations({ dedupe: 'defer' })" />
+          <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="askStations('defer')" />
         </div>
       </UFormField>
     </div>

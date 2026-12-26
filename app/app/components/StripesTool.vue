@@ -23,7 +23,7 @@ import { DWD_STRIPES_PARAMETER, dwdStripesQuery, fetchStripes, fetchStripesStati
 import { stripesCsv, stripesTableColumns, stripesTableYears } from '~/utils/stripes-table'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { stripesUnitTargets, unitSymbol } from '~/utils/unit-targets'
-import { GHCN_LIST_TIMEOUT_MS, withinDeadline } from '~/utils/within-deadline'
+import { gaveUpWaiting, GHCN_LIST_TIMEOUT_MS, withinDeadline } from '~/utils/within-deadline'
 
 // The tour's own copy of the tool (GH-5035): it starts from the example in place of the address, writes no address, and asks for its list under a key of its
 // own, so that the reader's tool beside it keeps what it holds
@@ -124,7 +124,7 @@ const pickedOtherThan = (id: string) => selectedStation.value !== null && select
 async function takeLinkedStation(id: string) {
   linkedFailure.value = null
   try {
-    const answer = await $fetch<StationsResponse>('/api/stations', { query: { ...GHCN_NETWORK, parameters: 'daily/data', stations: id }, ...API_FETCH })
+    const answer = await withinDeadline(signal => $fetch<StationsResponse>('/api/stations', { query: { ...GHCN_NETWORK, parameters: 'daily/data', stations: id }, ...API_FETCH, signal }))
     const found = answer.stations?.[0]
     // the page has moved to another source or kind, or the reader has picked another station, while the station was asked for
     if (found && source.value === 'ghcn' && !pickedOtherThan(id)) {
@@ -134,7 +134,8 @@ async function takeLinkedStation(id: string) {
   }
   catch (failure) {
     if (source.value === 'ghcn' && !pickedOtherThan(id))
-      linkedFailure.value = { id, message: describeFetchError(failure) }
+      // a read that was given up has no words of the server's, and the browser's are English
+      linkedFailure.value = { id, message: gaveUpWaiting(failure) ? '' : describeFetchError(failure) }
   }
 }
 
@@ -627,7 +628,9 @@ defineExpose({
             <!-- the station of the link could not be asked for: said as the failure it is, not as a station that is not there -->
             <div v-if="linkedFailure" class="flex flex-col items-start gap-2" data-testid="stripes-linked-failure">
               <p role="alert" class="text-sm text-red-600 dark:text-red-400">
-                {{ t('mapTool.stationsFailed') }} ({{ linkedFailure.id }}): {{ linkedFailure.message }}
+                {{ t('mapTool.stationsFailed') }} ({{ linkedFailure.id }})<template v-if="linkedFailure.message">
+                  : {{ linkedFailure.message }}
+                </template>
               </p>
               <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" data-testid="stripes-linked-retry" @click="takeLinkedStation(linkedFailure.id)" />
             </div>
