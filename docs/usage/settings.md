@@ -281,11 +281,11 @@ A key is kept secret and never printed. The page of a provider says where to get
 
 - **`auth.metno_frost`** · `WD_AUTH__METNO_FROST` · no default
 
-  Id and secret for [MET Norway](../data/provider/metno/index.md).
+  Client id of [MET Norway's Frost](../data/provider/metno/frost/index.md), such as `<client_id>`; a secret is not needed.
 
 - **`auth.ceda`** · `WD_AUTH__CEDA` · no default
 
-  Account for the [Met Office](../data/provider/metoffice/index.md) archive.
+  `<username>:<password>` of CEDA, for the [Met Office archive](../data/provider/metoffice/observation/index.md).
 
 `auth.aemet` is read in Python as `Settings().auth.aemet`, and given as `Settings(auth={"aemet": "..."})`.
 `wetterdienst auth --provider=aemet --network=observation` says whether a key is accepted.

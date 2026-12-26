@@ -53,8 +53,11 @@ settings = Settings(fsspec_client_kwargs={"trust_env": True})
 ```
 
 or set `WD_FSSPEC_CLIENT_KWARGS='{"trust_env": true}'`. What you give is added to the defaults, a User-Agent header and
-a `timeout` of 30, and your value wins for the same key. If certificates fail to verify, try `use_certifi=True`
-(`WD_USE_CERTIFI=true`), which uses the certificates of [certifi](https://pypi.org/project/certifi/).
+a `timeout` of 30, and your value wins for the same key. `headers` is added header by header: your own header is sent
+beside the User-Agent, and only a `User-Agent` of your own, in any capitalisation, replaces it.
+
+If certificates fail to verify, try `use_certifi=True` (`WD_USE_CERTIFI=true`), which uses the certificates of
+[certifi](https://pypi.org/project/certifi/).
 
 <details>
 <summary>What the timeout measures</summary>
