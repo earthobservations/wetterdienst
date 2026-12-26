@@ -73,14 +73,12 @@ def test_the_page_says_which_tools_default_to_compact() -> None:
     } == {"compact"}
 
 
-def test_the_list_of_options_left_out_is_the_server_s() -> None:
-    """Test that the list names every option that no tool takes, and no other."""
-    page = (USAGE / "mcp/arguments.md").read_text(encoding="utf8")
-    block = page.partition("<!-- not-taken -->")[2].partition("<!-- /not-taken -->")[0]
+def test_the_table_of_options_left_out_is_the_server_s() -> None:
+    """Test that the table names every option that no tool takes, and no other."""
     named = {
         name
-        for item in block.strip().split("\n- ")
-        for name in re.findall(r"`(\w+)`", item.partition(":")[0])
+        for options, _ in _rows("mcp/arguments.md", "<!-- not-taken -->")
+        for name in re.findall(r"`(\w+)`", options)
         if name != "format"
     }
     assert named == set(mcp_module._REST_ONLY_ARGUMENTS) | set(mcp_module._CHART_FORMATS)  # noqa: SLF001

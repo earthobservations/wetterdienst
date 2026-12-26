@@ -49,7 +49,8 @@ not streamed.
 Configure `/mcp/v1`; it stays. A breaking change of a tool (its name, an argument, the answer) comes with `/mcp/v2`, and
 `/mcp/v1` keeps the old tools for at least two minor releases, announced in the changelog. `/mcp` is an alias of the
 current version and moves with it (it is not deprecated), so a client that must not move uses `/mcp/v1`. Until `/mcp/v2`
-exists it is a 404. A new tool, an optional argument or a new member of an answer is not breaking. The
+exists it is a 404. A new tool, an optional argument or a new member of an answer is not breaking. The instructions and descriptions
+that a tool carries are written for assistants and improve without a new version. The
 [Compatibility](../compatibility.md) page has the rules of every surface.
 
 ## Metrics

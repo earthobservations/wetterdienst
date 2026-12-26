@@ -3,6 +3,27 @@
 A tool takes the arguments of its REST route under the same names. This page says where a tool differs, and what you
 see when a call is wrong. The route pages list the arguments: start at [the tools](../mcp.md#the-tools).
 
+## Errors
+
+A wrong call answers with a message that names the argument and says what is wrong. It is the text of the REST API's
+[problem](../restapi/errors.md):
+
+```text
+HTTP error 422: Unprocessable Content - limit: Input should be greater than or equal to 1
+```
+
+| What you sent | Why it fails | What to do |
+| --- | --- | --- |
+| a value that is not allowed | the message says which | correct the value |
+| an argument the tool does not have | the message lists those it has, or the new name of an old one | use one of those |
+| `debug` | the log level belongs to the server's operator | leave it out |
+| `sql` or `sql_values` | they were removed | do what the message says |
+| an [option a tool does not take](#what-a-tool-does-not-take) | it would change the answer | do what the message says |
+| too much at once | the server has [limits](#when-a-call-is-too-big-or-takes-too-long) | ask for less |
+
+All arguments that the tool itself refuses are named in one message. A wrong value of an argument it does take is
+reported after that.
+
 ## Lists and objects
 
 `parameters` and `stations` are lists. A text is read as a list too:
@@ -14,68 +35,63 @@ see when a call is wrong. The route pages list the arguments: start at [the tool
 | `"01975,00433"` | `["01975", "00433"]` |
 | a text that is the JSON of a list of texts | that list |
 
-This holds for `parameters`, and for `stations` of `stations`, `values`, `statistics` and `history`. `interpolate` and
-`summarize` take one `station`. `stations` may be left out, and any other text is sent as it is. The REST API, the command
-line and Python are unchanged.
+- This holds for `parameters`, and for `stations` of `stations`, `values`, `statistics` and `history`.
+- `interpolate` and `summarize` take one `station`.
+- `stations` may be left out. Any other text is sent as it is.
 
-`unit_targets`, `interpolation_station_distance` and `summary_station_distance` are mappings, given as an object:
-`unit_targets={"temperature": "degree_fahrenheit"}`. The server sends its JSON text to the REST API, so the object and
-its JSON text are the same argument.
+`unit_targets`, `interpolation_station_distance` and `summary_station_distance` are mappings. Give an object, such as
+`unit_targets={"temperature": "degree_fahrenheit"}`, or its JSON text.
 
-## What the server tells the assistant
+The REST API, the command line and Python are unchanged.
 
-The server sends a block of instructions with its tools:
+## When a call is too big or takes too long
 
-- the way to read: find the station, then read its values;
-- not to start with `interpolate` or `summarize`, which add an error and are for when they are asked for;
-- how to write a parameter (`daily/climate_summary/temperature_air_mean_2m`);
-- how to read a result, including what the compact text is, said once for all tools (GH-4622).
+A tool has the same [limits](../restapi/limits.md), [timeout](../restapi/limits.md#timeout) and
+[concurrency](../restapi/running.md#concurrency) as any request. If it is refused for its size:
 
-The `country` of a provider is where its agency sits, not where its data are. The instructions tell the assistant to
-look at a network's `kind`, its [`extent`](../restapi/providers.md#extent) (in `providers`; `coverage` has the extent of
-each dataset) and what `stations` returns near the place. The same two steps work for a network of any `kind`, for a place
-given by name or by coordinates. `providers` also tells which networks reach a place, and each provider's country,
-licence and credit line.
+- ask for a shorter window;
+- ask for fewer stations;
+- for `interpolate` and `summarize`, which name no stations: ask for fewer parameters or a smaller radius;
+- or use the [library](../large-requests.md#from-an-assistant).
 
-Every tool has a `title` and says that it only reads (`readOnlyHint` true, `destructiveHint` false, `idempotentHint`
-true), so a client may run it without asking. `openWorldHint` is false for `coverage`, `glossary` and `providers`, which
-answer from wetterdienst's own data, and true for the others, which ask a provider (`auth` checks it).
+<details>
+<summary>Which row limit holds for a tool</summary>
 
-## Errors
+- A tool's `ndjson` and `csv` answers are one text block. They are held to the `rows` limit, like every other format,
+  not to the higher `stream_rows` of the REST API.
+- A call with `filter` or `first` may read as many rows as the larger of the two, as over REST. What it returns is held
+  to `rows`.
 
-An error comes back as the text of the REST [problem](../restapi/errors.md), such as:
+</details>
 
-```text
-HTTP error 422: Unprocessable Content - limit: Input should be greater than or equal to 1
-```
+<details>
+<summary>A call that runs out of time after some stations</summary>
 
-| You give | You get |
-| --- | --- |
-| an argument the tool does not have | a refusal that lists the arguments it takes, or gives the new name of an old one ("station was renamed to stations") |
-| `debug` | refused: the log level is for the server's operator |
-| `sql` or `sql_values` | told they were removed, and what to do instead |
-| an argument that is left out below | let go where it changes nothing, else refused, with what the server does instead |
+A `values` or `statistics` call that times out after it has read a station is no failure. It answers what was read, with a
+`timeout-partial` warning (a header line in compact text; for `csv` and `ndjson` the `X-Wetterdienst-Timeout-Partial`
+header and "Partial:" in the sentence). It says how many of how many stations were read and names the rest as the
+`stations=` to call next. With `sort` and `first` the rows are the best of the stations read, and it says so.
 
-All arguments that the tool itself refuses are named in one error. A wrong value of an argument it does take is
-reported after that.
+Call again with that `stations` in place of the `rank`, point, `name`, box or other selection (a call takes one; the
+warning names the one to drop), with the same other arguments. A `rank` call is not told how many stations there are, so
+it names the next candidates, which may fill fewer places. See
+[An answer in part](../restapi/limits.md#an-answer-in-part).
+
+</details>
 
 ## What a tool does not take
 
-A tool leaves out options that a model reading JSON cannot use, or that no plain request needs, to keep the tool list
-small. The REST API, the command line and Python take them all.
+A tool leaves out some options, to keep the tool list small. The REST API, the command line and Python take them all.
 
 <!-- not-taken -->
 
-- `pretty`, `width`, `height`, `scale`: they change how JSON or an image looks.
-- `html`, `png`, `jpg`, `svg`, `pdf` as `format`: a chart is not data.
-- `skip_empty`, `skip_threshold`, `skip_criteria`: models did not use them.
-- `station_window_end_buffer`: no plain request needs it.
-- `limits`: no plain request needs your own bounds.
-- `plausibility_limits`: it only works with `limits`.
-- `plausibility_consistency`, `plausibility_elevation`, `plausibility_floor`, `plausibility_relations`,
-  `plausibility_source`, `plausibility_step`, `plausibility_stuck`: `plausibility` sets all checks.
-- `min_gain_of_value_pairs`: no plain request needs it.
-- `use_nearby_station_distance`: no plain request needs it.
+| Options | Why they are left out |
+| --- | --- |
+| `pretty`, `width`, `height`, `scale` | they change only how JSON or an image looks |
+| `html`, `png`, `jpg`, `svg`, `pdf` as `format` | a chart is not data |
+| `skip_empty`, `skip_threshold`, `skip_criteria` | models did not use them |
+| `plausibility_consistency`, `plausibility_elevation`, `plausibility_floor`, `plausibility_relations`, `plausibility_source`, `plausibility_step`, `plausibility_stuck` | `plausibility` sets every check |
+| `station_window_end_buffer`, `limits`, `plausibility_limits`, `min_gain_of_value_pairs`, `use_nearby_station_distance` | no plain request needs them |
 
 <!-- /not-taken -->
 
@@ -123,43 +139,40 @@ that says what the server does and, for an option the REST API takes, how to use
 
 </details>
 
-## When a call is too big or takes too long
+## What the server tells the assistant
 
-A tool is held to the [limits](../restapi/limits.md), the [timeout](../restapi/limits.md#timeout) and the
-[concurrency](../restapi/running.md#concurrency) of the server like any request. A tool's `ndjson` and `csv` answers are
-one text block, held to the `rows` limit of every other format, not the higher `stream_rows` of the REST API. What a call
-with `filter` or `first` reads is held to the larger of the two, as over REST, and what it returns to `rows`.
+The server sends a block of instructions with its tools:
 
-If a request is refused for its size, ask for a shorter window or fewer stations (for `interpolate` and `summarize`,
-which name no stations, a shorter window, fewer parameters or a smaller radius), or use the
-[library](../large-requests.md#from-an-assistant).
+- the way to read: find the station, then read its values;
+- not to start with `interpolate` or `summarize`, which add an error and are for when they are asked for;
+- how to write a parameter (`daily/climate_summary/temperature_air_mean_2m`);
+- how to read a result, including what the compact text is.
 
 <details>
-<summary>A call that runs out of time after some stations</summary>
+<summary>How an assistant finds out whether a network covers a place</summary>
 
-A `values` or `statistics` call that times out after it has read a station is no failure. It answers what was read, with a
-`timeout-partial` warning (a header line in compact text; for `csv` and `ndjson` the `X-Wetterdienst-Timeout-Partial`
-header and "Partial:" in the sentence). It says how many of how many stations were read and names the rest as the
-`stations=` to call next. With `sort` and `first` the rows are the best of the stations read, and it says so.
+The `country` of a provider is where its agency sits, not where its data are. So the instructions say to look at:
 
-Call again with that `stations` in place of the `rank`, point, `name`, box or other selection (a call takes one; the
-warning names the one to drop), with the same other arguments. A `rank` call is not told how many stations there are, so
-it names the next candidates, which may fill fewer places. See
-[An answer in part](../restapi/limits.md#an-answer-in-part).
+- a network's `kind`;
+- its [`extent`](../restapi/providers.md#extent), in `providers` (`coverage` has the extent of each dataset);
+- what `stations` returns near the place.
+
+The same two steps, `stations` and then `values`, work for a network of any `kind` and for a place given by name or by
+coordinates. `providers` also tells which networks reach a place, and each provider's country, licence and credit line.
 
 </details>
 
-## Descriptions of the options
+<details>
+<summary>What a client may run without asking</summary>
 
-The options of a tool keep their types, defaults and bounds, but long descriptions are shorter than the REST API's: the
-form of the value, an example, what is refused and what changes the answer. The defaults shown are the library's; a
-server may set others (`WD_TS_*`), which an option left out then takes. The REST API, its OpenAPI document and the command
-line keep the full text.
+Every tool only reads, and says so:
 
-## Descriptions of the tools
+| Each tool carries | Value |
+| --- | --- |
+| `title` | a short name |
+| `readOnlyHint` | true |
+| `destructiveHint` | false |
+| `idempotentHint` | true |
+| `openWorldHint` | false for `coverage`, `glossary` and `providers`, which answer from wetterdienst's own data; true for the others, which ask a provider (`auth` checks it) |
 
-A tool's description is its own text too (`_TOOL_DESCRIPTIONS` in `ui/mcp.py`), about a quarter shorter than the REST
-route's. It leaves out what the instructions and options say already and keeps what only it says: how to read a `values`
-answer, what `coverage`, `auth` and `providers` return, what an empty or a cut answer means. The REST API and its OpenAPI
-document keep the route's text. The instructions and descriptions are written for agents and improved without a new
-version.
+</details>

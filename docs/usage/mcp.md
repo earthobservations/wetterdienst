@@ -147,11 +147,11 @@ from the [app](../web-app/run-your-own.md): an app of your own serves them too, 
 
 #### Descriptions of the options
 
-[Descriptions](mcp/arguments.md#descriptions-of-the-options).
+For contributors: [what a tool says about itself](../contribution/architecture.md#what-a-tool-says-about-itself).
 
 #### Descriptions of the tools
 
-[Descriptions](mcp/arguments.md#descriptions-of-the-tools).
+For contributors: [what a tool says about itself](../contribution/architecture.md#what-a-tool-says-about-itself).
 
 #### A forecast starts at now
 

@@ -37,9 +37,9 @@ A client that reads an answer as JSON passes `format=json`. Then the structured 
 - Compact text is the whole structured content, with no sentence in front. Its header carries the licence, the credit
   line, the processing note and the warnings (also in `_meta`). The `providers` text has each provider's terms in its
   tables, as its JSON does.
-- Since GH-4513 (`providers`, `coverage`), GH-4622 (`history`, `issues`) and GH-4890 (`glossary`), these tools answer
-  compact text unless asked for `format=json`, which gives `{"result": {...}}`. Before, `history` and `issues` gave
-  the object without `result`, and `glossary` gave `{"result": [...]}`.
+- `providers`, `coverage`, `history`, `issues` and `glossary` used to answer an object without `format`. Now pass
+  `format=json` for one, which gives `{"result": {...}}`. Before, `history` and `issues` gave the object without
+  `result`, and `glossary` gave `{"result": [...]}`.
 
 </details>
 
@@ -115,7 +115,7 @@ characters of long JSON, a window of 48 hours about 20,000. To get more than a t
 </details>
 
 <details>
-<summary>values, interpolate and summarize</summary>
+<summary>Which rows of values, interpolate and summarize are kept</summary>
 
 - A `values` answer keeps at least one timestamp. Without a `timestamp` it keeps the end nearest to now: the start of a
   forecast (which [starts at now](#a-forecast-starts-at-now)) or the latest part of a `recent` or `historical` record.
@@ -142,7 +142,7 @@ characters of long JSON, a window of 48 hours about 20,000. To get more than a t
 </details>
 
 <details>
-<summary>stations</summary>
+<summary>Which stations of a long list are kept</summary>
 
 - A `stations` call with `name` is never cut: it asks for a few stations.
 - Otherwise (`all`, a box, ids) the first stations that fit stay, in the order of the list. The note says how many
@@ -162,7 +162,7 @@ characters of long JSON, a window of 48 hours about 20,000. To get more than a t
 </details>
 
 <details>
-<summary>storm_cells</summary>
+<summary>Which storm cells are kept</summary>
 
 - The longest run of the most severe cells that fits is kept (cells of one severity in the order of the answer). A
   cell's outline and its `track` go with it, and the `track` rows of cells left out are gone.
@@ -176,7 +176,7 @@ characters of long JSON, a window of 48 hours about 20,000. To get more than a t
 </details>
 
 <details>
-<summary>alerts</summary>
+<summary>How long warnings are shortened</summary>
 
 A warning for a coast is 80,000 characters, and three warnings for Kiel were 184,612 characters of REST JSON (live on
 2026-11-23; the 34 of Germany were 1,290,282), so warnings cannot be kept whole. An answer over the budget is cut in
@@ -203,7 +203,7 @@ warning.
 </details>
 
 <details>
-<summary>history</summary>
+<summary>Which parts of a station history are kept</summary>
 
 - A station with 400 missing periods is 27,000 characters of compact text and 115,000 of JSON, three of them 80,000 and
   350,000. Where an answer is over the budget, sections are left out of every history, in this order: `missing_data`,
@@ -221,7 +221,7 @@ warning.
 </details>
 
 <details>
-<summary>coverage</summary>
+<summary>What a long parameter list of coverage loses</summary>
 
 `coverage` is not rows but resolutions, datasets and parameters with a description each. Some networks are over the
 budget, for example `noaa/ghcn` (59,000 characters of JSON, 34,000 compact, so cut only as JSON), `dwd/observation`
@@ -235,14 +235,14 @@ budget, for example `noaa/ghcn` (59,000 characters of JSON, 34,000 compact, so c
 The note names the datasets left out as `resolution/dataset`. Ask for one with `datasets=<name>` and
 `resolutions=<resolution>` to get its full detail. Where a dataset is over the budget even alone (`noaa/ghcn`
 `daily/data`, 210 parameters) no request can give its descriptions, so the note names `glossary` instead. The answer keeps
-its shape: the warning is in `metadata` of the JSON (GH-4890) or in the header of the compact text.
+its shape: the warning is in `metadata` of the JSON or in the header of the compact text.
 
 `providers` is not cut: 12,000 characters as compact text (the default) or 20,000 as JSON.
 
 </details>
 
 <details>
-<summary>glossary</summary>
+<summary>How much of the glossary one call gets</summary>
 
 The whole table of 656 parameters is 150,313 characters of JSON or 97,392 of compact text.
 
@@ -261,7 +261,7 @@ order, and how to get the rest:
 </details>
 
 <details>
-<summary>The with_metadata block, and the 40,000 characters</summary>
+<summary>How the 40,000 characters are counted, with the with_metadata block</summary>
 
 The budget is a constant of the server and applies to tools only. It counts the answer as the client gets it:
 
@@ -279,15 +279,6 @@ It is left out only where not even one timestamp or station fits with it, and on
 
 A `name` and a single station are not cut. There the block is left out where it is what makes the answer too long: a
 60,000-character block (`noaa/ghcn` with `with_metadata`) is left out, and nothing else.
-
-</details>
-
-<details>
-<summary>A test holds the size of issues</summary>
-
-`issues` is not cut because DWD lists at most about 48 runs (MOSMIX-S, MOSMIX-SNOW and SWSMOS; 8 for MOSMIX-L and DMO
-icon): a tenth of the budget. 1,000 runs would be 19,662 characters as text and 36,255 as JSON. A test holds that size,
-which guards the size of a run and of the header, not the length of DWD's listing.
 
 </details>
 
