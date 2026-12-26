@@ -107,7 +107,8 @@ define ([options](../settings.md#options)).
 ## By region
 
 `filter_by_region` selects every station that *the source* lists under a region: a state, province, county or
-canton, in its own spelling. A name search cannot answer "all stations of Hamburg"; this can.
+canton, in its own spelling. A name search cannot answer "all stations of Hamburg"; this can. It is the source's filing, not the map: DWD files
+three North Sea stations under Hamburg for `daily/kl` (`UFS Deutsche Bucht`, `UFS TW Ems`, `Nordseeboje 2`).
 
 ```{code-cell}
 request.filter_by_region("Hamburg").df.select("station_id", "name", "latitude", "longitude")

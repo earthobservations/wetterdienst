@@ -44,9 +44,10 @@ print(values.to_csv())
 print(values.to_geojson())
 ```
 
-`with_metadata=True` adds the `metadata` block of the [REST API](../restapi/answers.md): provider, licence,
-request, counts, warnings, units and quality legend. `with_stations=True` adds a `stations` block with the stations
-that have rows. `history` results are JSON or compact only.
+`to_dict()` and `to_json()` take `with_metadata=True`, which adds the `metadata` block of the
+[REST API](../restapi/answers.md) (provider, licence, request, counts, warnings, units and quality legend), and
+`with_stations=True`, which adds the stations that have rows. GeoJSON and compact text take `with_metadata` too;
+`to_csv(with_metadata=True, file=...)` writes it beside the file. `history` results are JSON or compact only.
 
 <details>
 <summary>The keywords of each method</summary>
@@ -65,7 +66,7 @@ The arguments are keyword-only, and a keyword a method does not take is a `TypeE
 | `to_plot` | none | none | none |
 | `to_format` | `fmt`, `**kwargs` | the same | `fmt`, `**kwargs`: JSON or compact only |
 
-`indent` defaults to 4 (`True` is 4, `False` or `None` writes one line). `with_metadata` and `with_stations` default
+`to_csv` also takes `with_metadata=True`, only together with `file=`. `indent` defaults to 4 (`True` is 4, `False` or `None` writes one line). `with_metadata` and `with_stations` default
 to `False`.
 
 - `to_format(fmt, **kwargs)` takes one set of arguments for any format and gives each format the ones it takes. A

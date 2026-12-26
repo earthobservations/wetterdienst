@@ -22,7 +22,7 @@ df = stations.values().all().df
 df.select("station_id", "parameter", "value")
 ```
 
-For a long record or many stations, `query()` gives one result per station and holds one at a time:
+For a long record or many stations, `query()` gives one result for each station that has rows and holds one at a time:
 
 ```{code-cell}
 for result in stations.values().query():
@@ -46,7 +46,8 @@ Rows whose value is null are left out. `Options(drop_nulls=False)` keeps them, a
 
 An empty result has the same columns, so results concatenate and join with `stations.df` on `station_id`. With
 `Options(shape="wide")` each parameter is a column, with its flags in `<parameter>_quality_flags`; where you ask for
-several datasets the dataset leads the name (`solar_radiation_global`). The schemas are objects to assert against:
+several datasets the dataset leads the name (`solar_radiation_global`). Only parameters that were delivered get a
+column, so concatenate the wide results of `query()` with `pl.concat(..., how="diagonal")`. The schemas are objects to assert against:
 
 | Schema in `wetterdienst.model.schema` | Frame |
 | --- | --- |

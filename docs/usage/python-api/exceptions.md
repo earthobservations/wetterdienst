@@ -6,15 +6,29 @@ kernelspec:
 
 # Exceptions and offline use
 
-Every error of the library derives from `WetterdienstError`. Catch the class that says what to do:
+Every class of `wetterdienst.exceptions` derives from `WetterdienstError`. Catch the class that says what to do:
 
 | Class | Raised when | Also a |
 | --- | --- | --- |
-| `RequestError` | the request cannot be served as phrased and can be rephrased: an invalid parameter (`InvalidParameterError`), period, date, window or point, a region the station list does not have (`UnknownRegionError`; `NoRegionsError` for a network that has none), an output format nothing renders (`UnknownFormatError`, also a `KeyError`), or a station asked for by id that exists and has none of the requested parameters (`StationLacksParametersError`, `noaa/ghcn` daily) | `ValueError` |
-| `NotFoundError` | what the request names does not exist: a provider, network, resolution or dataset (`MetadataNotFoundError`), station or forecast run | `LookupError` |
+| `RequestError` | the request can be rephrased: an invalid parameter, period, date, window, point, region or output format | `ValueError` |
+| `NotFoundError` | what you name does not exist: a provider, network, resolution, dataset, station or forecast run | `LookupError` |
 | `ConfigurationError` | this installation cannot serve it: a missing credential or optional package | |
-| `UpstreamError` | the provider's side failed or sent what the parser does not expect: `MetaFileNotFoundError` (a description or meta file the provider does not publish; also a `FileNotFoundError`), `DownloadError` (`ProviderRateLimitError`: the provider answered 429 or the quota of the key is used up, retry later after `retry_after` seconds), `NoInternetError`, `StationListingIncompleteError` (a station is not found, and the lookup of the stations of `dwd/observation`, `dwd/derived` or `hungaromet/observation` went without a directory it may be in; `RegionListingIncompleteError` for a region, or a list without regions, that a skipped directory may hold) | |
-| `ExportRefusedError` | a sink will not perform the export, for a reason the caller can act on | |
+| `UpstreamError` | the provider failed, or sent what cannot be read | |
+| `ExportRefusedError` | a target will not take the export, for a reason you can act on | |
+
+The subclasses you may want to catch:
+
+| Class | Under | When |
+| --- | --- | --- |
+| `InvalidParameterError` | `RequestError` | an [unknown parameter](#unknown-parameters) |
+| `UnknownRegionError`, `NoRegionsError` | `RequestError` | [a region](select.md#by-region) the station list does not have, or a network without regions |
+| `UnknownFormatError` | `RequestError` (and a `KeyError`) | a format nothing renders |
+| `StationLacksParametersError` | `RequestError` | a station asked for by id has none of the parameters (`noaa/ghcn` daily) |
+| `MetadataNotFoundError` | `NotFoundError` | an unknown resolution or dataset |
+| `NoInternetError` | `UpstreamError` (and an `OSError`) | no network connection, see [Offline](#offline) |
+| `DownloadError` | `UpstreamError` | a failed download; `ProviderRateLimitError` below it: a 429 or a used-up quota, retry after `retry_after` seconds |
+| `MetaFileNotFoundError` | `UpstreamError` (and a `FileNotFoundError`) | a description file the provider does not publish |
+| `StationListingIncompleteError` | `UpstreamError` | a station or region is not found, but a directory of the station list could not be read (`dwd/observation`, `dwd/derived`, `hungaromet/observation`) |
 
 ```python
 from wetterdienst import RequestError, UpstreamError, WetterdienstError
@@ -32,7 +46,8 @@ except WetterdienstError as e:
     print(f"wetterdienst refused: {e}")
 ```
 
-Some bad arguments are still a plain `ValueError` or `KeyError`. An `except ValueError`, `OSError`,
+Some bad arguments are not a `WetterdienstError` yet: a plain `ValueError` or `KeyError`, a `TypeError` for a wrong
+type (`start=2020`), and pydantic's `ValidationError` for bad `Options`. An `except ValueError`, `OSError`,
 `FileNotFoundError` or `IndexError` that caught an error before still does.
 
 <details>
