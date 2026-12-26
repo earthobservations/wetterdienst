@@ -46,6 +46,9 @@ Types of changes:
 - `NOTICE.md` and the licence page name the OPERA radar site list that the package ships (GH-5113)
 - `[Docs]` the alerts endpoint page said an answer is "hundreds of KB"; every warning of Germany
   can be 1.8 MB (GH-5104)
+- `[Docs]` the command line's table of compact text sizes gave the figures of the MCP tools; it now
+  gives those measured on the command line, shorter against `coverage`, `providers` and `glossary`,
+  whose JSON is indented there (GH-5130)
 
 ## [0.209.0] - 2026-12-25
 
