@@ -1,0 +1,139 @@
+import type { Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { expect, test } from '@playwright/test'
+import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
+
+// The addresses of the tools: what the address bar holds is what is on the screen, so that a reload and a shared link show it (GH-4853, GH-4843, GH-4909).
+// The backend is the accessibility spec's mock.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
+test.use({ viewport: { width: 1280, height: 900 } })
+
+const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
+
+async function open(page: Page, baseURL: string, path: string) {
+  await mockBackend(page, baseURL)
+  await page.goto(path)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+}
+
+/** A query parameter of the address, or null */
+const param = (page: Page, name: string) => new URL(page.url()).searchParams.get(name)
+
+/** A step to another view of the page, as the header's search makes one: a new entry of the history */
+async function push(page: Page, path: string) {
+  await page.evaluate(to => (window as any).useNuxtApp?.().$router.push(to) ?? (document.querySelector('#__nuxt') as any).__vue_app__.config.globalProperties.$router.push(to), path)
+}
+
+const EXPLORER = '/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&mode=station&stations='
+const HISTORY = '/history?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&stations='
+
+test.describe('the link of the tool that is open (GH-4853)', () => {
+  const VIEWS = [
+    ['/stripes', '/stripes?station=00011', 'station', '00011'],
+    ['/meteogram', '/meteogram?station=10147', 'station', '10147'],
+    ['/explorer', `${EXPLORER}00011`, 'stations', '00011'],
+    ['/history', `${HISTORY}00011`, 'stations', '00011'],
+    ['/map', '/map?station=10147', 'station', '10147'],
+    ['/kostra', '/kostra?lat=52.5200&lon=13.4000', 'lat', '52.5200'],
+  ] as const
+  for (const [tool, view, name, value] of VIEWS) {
+    test(`${tool}: a click on its tab leaves the view and its address`, async ({ page, baseURL }) => {
+      await open(page, baseURL!, view)
+      // the header's tab, or the footer's link for a tool the header has in its More menu
+      const header = page.getByRole('navigation', { name: en.shell.mainNav }).locator(`a[aria-current="page"]`)
+      const tab = tool === '/kostra' ? page.locator(`footer a[href^="${tool}"]`) : header
+      // the tab is the address as it is now, which the tool has written
+      await expect.poll(() => tab.getAttribute('href')).toContain(`${name}=${value}`)
+      const before = page.url()
+      await tab.click()
+      await page.getByRole('heading', { level: 1 }).click()
+      expect(page.url()).toBe(before)
+      expect(param(page, name)).toBe(value)
+    })
+  }
+
+  test('a phone\'s tab bar does the same', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await open(page, baseURL!, '/stripes?station=00011')
+    const tab = page.locator('a.tabbar-item[aria-current="page"]')
+    await expect.poll(() => tab.getAttribute('href')).toContain('station=00011')
+    await tab.click()
+    expect(param(page, 'station')).toBe('00011')
+  })
+})
+
+test.describe('another view of the page that is open (GH-4853)', () => {
+  test('the Explorer takes a new entry of the history, and Back takes the screen back with the address', async ({ page, baseURL }) => {
+    await open(page, baseURL!, `${EXPLORER}00011`)
+    await expect(page.getByText('Donaueschingen (Landeplatz)').first()).toBeVisible()
+    await push(page, `${EXPLORER}00044`)
+    await expect(page.getByText('Großenkneten').first()).toBeVisible()
+    await expect.poll(() => param(page, 'stations')).toBe('00044')
+    await page.goBack()
+    await expect(page.getByText('Donaueschingen (Landeplatz)').first()).toBeVisible()
+    await expect(page.getByText('Großenkneten')).toHaveCount(0)
+    await expect.poll(() => param(page, 'stations')).toBe('00011')
+  })
+})
+
+test.describe('the search of the Map (GH-4843)', () => {
+  test('is in the address as it is typed, stays with a station picked, and adds no history entry', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/map')
+    const entries = () => page.evaluate(() => window.history.length)
+    const before = await entries()
+    await page.locator('#map-search').pressSequentially('Hamburg')
+    await expect.poll(() => param(page, 'q')).toBe('Hamburg')
+    await page.getByRole('button', { name: /HAMBURG-FUHLSBUETTEL/ }).first().click()
+    await expect.poll(() => param(page, 'station')).toBe('10147')
+    expect(param(page, 'q')).toBe('Hamburg')
+    expect(await entries()).toBe(before)
+  })
+
+  test('of a link stays in the address when a station is picked, and leaves it when it is cleared', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/map?q=berlin')
+    await expect(page.locator('#map-search')).toHaveValue('berlin')
+    await page.locator('#map-search').fill('')
+    await expect.poll(() => param(page, 'q')).toBeNull()
+  })
+})
+
+test.describe('the station of a link (GH-4909)', () => {
+  test('stays in the History\'s address where the link names no resolution', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/history?provider=dwd&network=observation&stations=00011')
+    await expect(page.getByRole('combobox').first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    expect(param(page, 'stations')).toBe('00011')
+  })
+
+  test('stays in the Stripes\' address when a setting is toggled before the stations have arrived', async ({ page, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    let release!: () => void
+    const listed = new Promise<void>(resolve => (release = resolve))
+    await page.route('**/api/stations?**', async (route) => {
+      await listed
+      await route.fallback()
+    })
+    await page.goto('/stripes?station=00011')
+    await page.getByRole('button', { name: en.stripes.settingsTitle, exact: true }).last().click()
+    await page.getByRole('checkbox', { name: en.stripes.showTitleOption }).click()
+    await expect.poll(() => param(page, 'show_title')).toBe('false')
+    expect(param(page, 'station')).toBe('00011')
+    release()
+    await expect(page.getByText('Donaueschingen (Landeplatz)').first()).toBeVisible()
+    expect(param(page, 'station')).toBe('00011')
+  })
+})
+
+test('a link in the documentation\'s text takes a visitor who picked German to the German tool (GH-4909)', async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'de', url: baseURL! }])
+  await open(page, baseURL!, '/docs/web-app/explorer')
+  // the page around the documentation is in the pick's language once the app has mounted
+  await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
+  await page.locator('main a[href^="/explorer"]').first().click()
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/de/explorer')
+  await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
+})

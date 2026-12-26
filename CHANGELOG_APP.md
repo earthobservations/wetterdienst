@@ -38,6 +38,24 @@ Types of changes:
   ellipsis at a word, instead of cutting the text off at two lines (GH-5123)
 - `[Search]` a place or page typed with its umlaut written out (`zuerich`) ranks as its exact name,
   as `zurich` does (GH-5114)
+- `[Navigation]` the link to the tool that is open (its tab, the menu's, the footer's) leaves the
+  view and its address as they are, on every tool. It emptied the address while the Forecast, the
+  Explorer, the Climate stripes and the History kept their view, so that a reload or a shared link
+  showed an empty tool. On the Map and Heavy rainfall it started the tool over (GH-4853)
+- `[Navigation]` Back, Forward and a search result that leads to the tool that is open now show what
+  the address says in the Explorer, the Climate stripes and the History (GH-4853)
+- `[Map]` the text of the panel's search is in the address (`?q=`), so that a shared link lists the
+  same stations, and it stays there when a station is picked (GH-4843)
+- `[Ask]` a saved station without the daily climate summary, such as a precipitation gauge, is now
+  answered by the nearest station that has it, under its saved name. The questions stayed empty
+  (GH-4881)
+- `[Ask]` the search for a town or station waits longer for the server's first answer after a
+  restart, instead of saying that places could not be searched (GH-4909)
+- `[History]` a link with stations and no resolution keeps the stations (GH-4909)
+- `[Stripes]` a setting changed before the station list has arrived no longer drops the linked
+  station from the address (GH-4909)
+- `[Providers]` a visitor who picked a language gets a provider's page in it also right after the
+  server has started (GH-4909)
 
 ## [0.70.0] - 2026-12-25
 
