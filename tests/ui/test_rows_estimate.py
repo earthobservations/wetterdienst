@@ -681,11 +681,14 @@ def test_a_station_whose_list_end_lags_takes_a_place() -> None:
 
 
 def test_without_a_window_a_station_closed_before_the_release_takes_no_place() -> None:
-    """`periods=recent` has no file of it, so the walk reads the next one and parses that one's."""
+    """`periods=recent` has no file of it: the walk reads the next one, and only that one returns rows."""
     request = DwdObservationRequest(parameters="daily/climate_summary/temperature_air_mean_2m", periods="recent")
-    stations = replace(_ranked([_CLOSED, _OPEN], 1, (2000, 2000)), request=request)
+    open_ = (_OPEN[0], dt.datetime.now(_UTC).replace(hour=0, minute=0, second=0, microsecond=0))
+    stations = replace(_ranked([_CLOSED, _CLOSED, open_], 1, (2000, 2000)), request=request)
+    alone = replace(_ranked([open_], 1, (2000, 2000)), request=request)
 
-    assert _station_ids_read(stations, stations.df).len() == 2
+    assert _station_ids_read(stations, stations.df).len() == 3
+    assert estimate_rows(stations) == estimate_rows(alone) > 0
 
 
 def test_a_station_with_several_datasets_does_not_cut_the_walk_short() -> None:

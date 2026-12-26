@@ -521,12 +521,18 @@ def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tup
     nothing for the others (their rows are the first). A dataset of `future` periods alone, which has no record, is
     counted from the horizon of its forecast where the request names no window (`_forecast_horizon_of`, GH-4939).
     """
+    from wetterdienst.model.result import StationsFilter  # noqa: PLC0415
+
     df = stations.df
     if df.is_empty() or not stations.parameters:
         return {}, {}
     # the dates a station's rows lie between, where those of the list do not say it (`eccc/observation`)
     df = stations.request._record_bounds(df)  # noqa: SLF001
     df = df.filter(df.get_column("station_id").is_in(_station_ids_read(stations, df).implode()))
+    # of a rank's stations, those that take no place are read and return no rows: by the list they have none
+    returning = None
+    if stations._stations_filter is StationsFilter.BY_RANK:  # noqa: SLF001
+        returning = set(_ids_taking_a_place(stations, df))
     parameters_of: dict[tuple[str, str], list[ParameterModel]] = {}
     for parameter in stations.parameters:
         key = (parameter.dataset.resolution.name, parameter.dataset.name.lower())
@@ -564,7 +570,7 @@ def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tup
         read_rows = 0 if station_id in unread else _rows_read_of(request, parameters, record, window, now=now)
         if read_rows:
             read[station_id] = read.get(station_id, 0) + read_rows
-        if not starts:
+        if not starts or (returning is not None and station_id not in returning):
             continue
         readings = count_readings(dataset.resolution.value, max(starts), end)
         per_reading = len(parameters) if tidy else (max(1, round(len(parameters) * WIDE_CELL_WEIGHT)) if held else 1)
