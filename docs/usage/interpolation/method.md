@@ -57,7 +57,8 @@ left-out station's own average, which a point without a station does not have, s
 ## The radius and the resolution
 
 Rain differs most over short times: a sum of ten minutes changes within a few kilometres, a daily one far less. So the
-radius for precipitation, new snow and visibility is multiplied by a factor of the resolution:
+radius for precipitation, new snow and visibility is multiplied by a factor of the resolution. The summarized codes and day
+counts of these (`weather_significant*`, `precipitation_form`, `visibility_index` and others) use the same radius:
 
 | Resolution | Factor | Radius |
 | --- | --- | --- |
@@ -107,8 +108,9 @@ Nothing else is corrected: not temperatures at 5 or 10 cm or in the ground, not 
 vapour pressure. The answer says what was done in `metadata.request.elevation` and `elevation_corrected`.
 
 A station of unknown height is left out for these quantities. So is a `noaa/ghcn` station listed at 0.0, which GHCN
-writes for an unknown height. Where no station near the point has a height, the request fails with
-`NoStationsWithElevationError`. For pressure, a height outside -500 to 9000 m is refused.
+writes for an unknown height. If that leaves a parameter with no station, and nothing else in the request can be
+answered, the request fails with `NoStationsWithElevationError`. Otherwise the rest is answered and an
+`elevation-unknown` warning names what is missing. For pressure, a height outside -500 to 9000 m is refused.
 
 A station named as the point (`*_by_station_id`) is answered at its own height unless you give another. For readings
 as they were taken, pass its coordinates to `interpolate` instead.

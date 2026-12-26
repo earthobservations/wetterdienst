@@ -288,7 +288,7 @@ for (const width of [320, 360, 390, 430]) {
   test(`cuts a long word of inline code at its signs, not inside a part, at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     // the MOSMIX elements and DMI's pages have names of `_` alone that are wider than a phone's line
-    for (const path of ['/docs/usage/concepts', '/docs/usage/interpolation', '/docs/usage/station_history', '/docs/data/provider/dwd/mosmix/elements', '/docs/data/provider/dmi/observation']) {
+    for (const path of ['/docs/usage/concepts', '/docs/usage/interpolation/method', '/docs/usage/station_history', '/docs/data/provider/dwd/mosmix/elements', '/docs/data/provider/dmi/observation']) {
       await page.goto(path)
       expect(await cutParts(page), path).toEqual([])
     }

@@ -7,7 +7,8 @@ kernelspec:
 # Interpolation & Summary
 
 Get a series for a point that has no station, from the stations around it. These are estimates that no instrument
-measured. For the weather at a town or a station, read a [station's values](python-api.md) instead.
+measured. For the weather at a town or a station, read a [station's values](python-api.md) instead. Both work with the
+observation data of any provider.
 
 ## Which one to use
 
@@ -58,7 +59,7 @@ A station may be at most this far from the point:
 | Quantity | Hourly | Other resolutions |
 | --- | --- | --- |
 | temperature, humidity, pressure, wind speed, radiation and others that vary slowly | 40 km | 40 km |
-| precipitation, new snow and visibility | 20 km | 15 km for minutes, 30 km for 6 hours and subdaily, 40 km for daily and coarser |
+| precipitation, new snow, visibility and their codes and day counts | 20 km | 15 km for minutes, 30 km for 6 hours and subdaily, 40 km for daily and coarser |
 
 Change it for a request, in km:
 
@@ -136,7 +137,9 @@ Every row names them, and the stations can differ from one timestamp to the next
   the option to raise.
 - **Null values, `point-not-surrounded`:** no four stations surround the point, such as at a coast or the edge of a
   network. Raise the radius, or use `summarize`.
-- **Null values or no rows, no such warning:** the stations hold nothing for the window.
+- **Missing or null with an elevation, `elevation-unknown`:** the stations left have no known height.
+- **Null at some timestamps only:** no surrounding group of four stations has all its readings then. No warning.
+- **Null values or no rows otherwise:** the stations hold nothing for the window.
 
 The [details](interpolation/answers.md#empty-or-null) say more.
 
