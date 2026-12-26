@@ -160,12 +160,9 @@ def limit_to_window(
 # types
 # either of
 # str: "daily/kl" or "daily/kl/temperature_air_mean_2m"  # noqa: ERA001
-# tuple of strings: ("daily", "kl") or ("daily", "kl", "temperature_air_mean_2m"), the resolution
-# also as its member, Resolution.DAILY
+# tuple of strings: ("daily", "kl") or ("daily", "kl", "temperature_air_mean_2m")
 # Parameter: DwdObservationMetadata.daily.kl.temperature_air_mean_2m or DwdObservationMetadata["daily"]["kl"]["temperature_air_mean_2m"]  # noqa: E501, ERA001
-_PARAMETER_TYPE_SINGULAR = (
-    str | tuple[str | Resolution, str] | tuple[str | Resolution, str, str] | ParameterModel | DatasetModel
-)
+_PARAMETER_TYPE_SINGULAR = str | tuple[str, str] | tuple[str, str, str] | ParameterModel | DatasetModel
 _PARAMETER_TYPE = _PARAMETER_TYPE_SINGULAR | Sequence[_PARAMETER_TYPE_SINGULAR]
 _DATETIME_TYPE = str | dt.date | dt.datetime | None
 # what `start` and `end` accept, for the error that refuses one
