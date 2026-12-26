@@ -2129,9 +2129,10 @@
   },
   "share": {
     "button": "Del",
-    "copyLink": "Kopiér link",
-    "shareVia": "Del…",
     "copyImage": "Kopiér billedadresse",
+    "copyForecastImage": "Kopiér adressen på udsigtsbilledet",
+    "copyStripesImage": "Kopiér adressen på stribebilledet",
+    "copyWarningsImage": "Kopiér adressen på varselbilledet",
     "linkCopied": "Link kopieret",
     "linkCopiedHint": "Det åbner denne side med de valg, adressen indeholder.",
     "linkCopiedPosition": "Det åbner denne side med de valg, adressen indeholder, og punktet for din position.",

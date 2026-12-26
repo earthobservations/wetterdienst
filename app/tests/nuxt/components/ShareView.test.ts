@@ -1,11 +1,11 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick, ref } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { ShareView } from '#components'
 import { provideShareAddition } from '~/composables/useShareView'
 
-// The Share control of a tool (GH-4786): the link of the view as the address holds it, the device's share sheet where there is one, and the picture of the
-// view where the tool has one. One thing to do is a button that does it; more is a list.
+// The Share control of a tool (GH-4786, GH-5128): one press hands on the link of the view as the address holds it, copied with a mouse, through the device's
+// share sheet on a touch screen that has one.
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
 const { toastRemove } = vi.hoisted(() => ({ toastRemove: vi.fn() }))
@@ -15,6 +15,7 @@ const writes: string[] = []
 let clipboardFails = false
 const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
 const originalShare = Object.getOwnPropertyDescriptor(navigator, 'share')
+const matchMedia = window.matchMedia
 const mounted: Array<{ unmount: () => void }> = []
 
 beforeEach(() => {
@@ -34,6 +35,7 @@ beforeEach(() => {
   })
 })
 afterEach(() => {
+  window.matchMedia = matchMedia
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
   if (originalClipboard)
     Object.defineProperty(navigator, 'clipboard', originalClipboard)
@@ -52,14 +54,8 @@ async function mountShare(route: string, props: Record<string, unknown> = {}) {
 }
 
 const origin = () => window.location.origin
-const menuItems = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-async function openMenu(wrapper: Awaited<ReturnType<typeof mountShare>>) {
-  await wrapper.find('button[aria-haspopup="menu"]').trigger('keydown', { key: 'Enter' })
-  await vi.waitFor(() => expect(menuItems().length).toBeGreaterThan(0))
-  return menuItems()
-}
 
-describe('a tool with no picture', () => {
+describe('with a mouse', () => {
   it('is one button that copies the address as it is, and says so', async () => {
     const wrapper = await mountShare('/explorer?provider=dwd&network=observation&stations=00011')
     const button = wrapper.get('[data-testid="share-button"]')
@@ -121,10 +117,6 @@ describe('a tool with no picture', () => {
 })
 
 describe('where the device has a share sheet', () => {
-  const matchMedia = window.matchMedia
-  afterEach(() => {
-    window.matchMedia = matchMedia
-  })
   /** A window whose primary pointer is a finger, or a mouse */
   function pointer(coarse: boolean) {
     window.matchMedia = ((query: string) => ({
@@ -137,27 +129,39 @@ describe('where the device has a share sheet', () => {
     })) as unknown as typeof window.matchMedia
   }
 
-  it('is one button that opens it on a touch screen, with the title of the page and the link, for a tool with no picture', async () => {
-    pointer(true)
-    const share = vi.fn(async () => {})
-    Object.defineProperty(navigator, 'share', { configurable: true, value: share })
-    const wrapper = await mountShare('/explorer?stations=00011')
-    await vi.waitFor(() => expect(wrapper.get('[data-testid="share-button"]').attributes('aria-haspopup')).toBeUndefined())
-    await wrapper.get('[data-testid="share-button"]').trigger('click')
-    await vi.waitFor(() => expect(share).toHaveBeenCalledWith({ title: document.title, url: `${origin()}/explorer?stations=00011` }))
-    expect(writes).toEqual([])
-  })
+  /** The page with the sheet's button pressed once, after the pointer is known */
+  async function press(wrapper: Awaited<ReturnType<typeof mountShare>>) {
+    await nextTick()
+    const button = wrapper.get('[data-testid="share-button"]')
+    expect(button.attributes('aria-haspopup')).toBeUndefined()
+    await button.trigger('click')
+  }
 
-  it('is a list of the link and the sheet with a mouse, so that the link is the first thing it does', async () => {
+  for (const route of ['/explorer?stations=00011', '/meteogram?station=10147', '/stripes?station=02290', '/map?warnings=1&lat=53.5500&lon=9.9900']) {
+    it(`is one button that opens it on a touch screen, with the title of the page and the link: ${route}`, async () => {
+      pointer(true)
+      const share = vi.fn(async () => {})
+      Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+      await press(await mountShare(route))
+      await vi.waitFor(() => expect(share).toHaveBeenCalledWith({ title: document.title, url: `${origin()}${route}` }))
+      expect(writes).toEqual([])
+    })
+  }
+
+  it('copies the link with a mouse, and does not open the sheet', async () => {
     pointer(false)
     const share = vi.fn(async () => {})
     Object.defineProperty(navigator, 'share', { configurable: true, value: share })
-    const wrapper = await mountShare('/explorer?stations=00011')
-    await vi.waitFor(() => expect(wrapper.get('[data-testid="share-button"]').attributes('aria-haspopup')).toBe('menu'))
-    const items = await openMenu(wrapper)
-    expect(items.map(item => item.textContent?.trim())).toEqual(['Copy link', 'Share…'])
-    items[1]!.click()
-    await vi.waitFor(() => expect(share).toHaveBeenCalledWith({ title: document.title, url: `${origin()}/explorer?stations=00011` }))
+    await press(await mountShare('/explorer?stations=00011'))
+    await vi.waitFor(() => expect(writes).toEqual([`${origin()}/explorer?stations=00011`]))
+    expect(share).not.toHaveBeenCalled()
+  })
+
+  it('copies the link on a touch screen that has none', async () => {
+    pointer(true)
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })
+    await press(await mountShare('/stripes?station=02290'))
+    await vi.waitFor(() => expect(writes).toEqual([`${origin()}/stripes?station=02290`]))
   })
 
   it('takes a closed sheet for no failure, and any other refusal for a reason to copy the link', async () => {
@@ -185,83 +189,6 @@ describe('where the device has a share sheet', () => {
     })
     await wrapper.get('[data-testid="share-button"]').trigger('click')
     await vi.waitFor(() => expect(writes).toEqual([`${origin()}/explorer?stations=00011`]))
-  })
-})
-
-describe('a tool with a picture', () => {
-  /** The tool whose picture is on the screen, or not yet (`drawn`) */
-  const drawn = ref(true)
-  const Tool = defineComponent({
-    setup() {
-      provideShareAddition({ imageShown: () => drawn.value })
-      return () => null
-    },
-  })
-  async function mountWithTool(route: string, props: Record<string, unknown> = {}) {
-    const share = await mountShare(route, props)
-    mounted.push(await mountSuspended(Tool, { route }))
-    return share
-  }
-  beforeEach(() => {
-    drawn.value = true
-  })
-
-  it('is a list of the link and the picture of the stripes once they are drawn', async () => {
-    const wrapper = await mountWithTool('/stripes?kind=precipitation&station=02290&start_year=1900')
-    const button = wrapper.get('[data-testid="share-button"]')
-    expect(button.attributes('aria-haspopup')).toBe('menu')
-    const items = await openMenu(wrapper)
-    expect(items.map(item => item.textContent?.trim())).toEqual(['Copy link', 'Copy image address'])
-    items[1]!.click()
-    await vi.waitFor(() => expect(writes).toEqual([`${origin()}/stripes.svg?station=02290&kind=precipitation&start_year=1900`]))
-    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: 'Image address copied', color: 'success' }))
-  })
-
-  it('does not offer the picture before there is one on the screen: with no station, or a station that is not drawn (the route would answer an error picture)', async () => {
-    drawn.value = false
-    const wrapper = await mountWithTool('/stripes?station=02290')
-    // still a list, so that the control does not change under a reader\'s focus when the picture comes
-    expect(wrapper.get('[data-testid="share-button"]').attributes('aria-haspopup')).toBe('menu')
-    const items = await openMenu(wrapper)
-    expect(items.map(item => item.textContent?.trim())).toEqual(['Copy link'])
-    items[0]!.click()
-    await vi.waitFor(() => expect(writes).toEqual([`${origin()}/stripes?station=02290`]))
-  })
-
-  it('does not offer the picture of a tool that registered no picture at all', async () => {
-    const wrapper = await mountShare('/meteogram?station=10147')
-    const items = await openMenu(wrapper)
-    expect(items.map(item => item.textContent?.trim())).toEqual(['Copy link'])
-  })
-
-  it('has the share sheet in the list too, between the two', async () => {
-    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn(async () => {}) })
-    const wrapper = await mountWithTool('/meteogram?station=10147&horizon=72')
-    await vi.waitFor(() => expect(wrapper.get('[data-testid="share-button"]').attributes('aria-haspopup')).toBe('menu'))
-    await nextTick()
-    const items = await openMenu(wrapper)
-    expect(items.map(item => item.textContent?.trim())).toEqual(['Copy link', 'Share…', 'Copy image address'])
-    items[2]!.click()
-    await vi.waitFor(() => expect(writes).toEqual([`${origin()}/meteogram.svg?station=10147&hours=72`]))
-  })
-
-  it('gives the badge of the map where the warnings are on and a place is in the address (it needs nothing drawn)', async () => {
-    const wrapper = await mountShare('/map?warnings=1&lat=53.5500&lon=9.9900')
-    const items = await openMenu(wrapper)
-    items[1]!.click()
-    await vi.waitFor(() => expect(writes).toEqual([`${origin()}/warnings.svg?lat=53.5500&lon=9.9900`]))
-  })
-
-  it('follows the address as the tool writes it, and offers the picture when the tool draws it', async () => {
-    drawn.value = false
-    const wrapper = await mountWithTool('/stripes')
-    await useRouter().replace({ query: { station: '00433' } })
-    expect((await openMenu(wrapper)).map(item => item.textContent?.trim())).toEqual(['Copy link'])
-    // the picture comes: the same control, now with the picture of the address as it is
-    drawn.value = true
-    await vi.waitFor(() => expect(menuItems().map(item => item.textContent?.trim())).toEqual(['Copy link', 'Copy image address']))
-    menuItems()[1]!.click()
-    await vi.waitFor(() => expect(writes).toEqual([`${origin()}/stripes.svg?station=00433`]))
   })
 })
 
@@ -293,6 +220,7 @@ describe('what a tool adds to its link', () => {
   })
 
   it('says that the link holds the position before the share sheet opens with it', async () => {
+    window.matchMedia = ((query: string) => ({ matches: query === '(pointer: coarse)', media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} })) as unknown as typeof window.matchMedia
     const order: string[] = []
     toastAdd.mockImplementation(() => order.push('toast'))
     const sheet = vi.fn(async () => {
@@ -302,8 +230,8 @@ describe('what a tool adds to its link', () => {
     const share = await mountShare('/kostra')
     const tool = await mountSuspended(Tool, { route: '/kostra' })
     mounted.push(tool)
-    const items = await openMenu(share)
-    items[1]!.click()
+    await nextTick()
+    await share.get('[data-testid="share-button"]').trigger('click')
     await vi.waitFor(() => expect(order).toEqual(['toast', 'sheet']))
     expect(toastAdd).toHaveBeenCalledWith({ title: 'The link holds your position', color: 'info' })
   })

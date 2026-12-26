@@ -18,4 +18,4 @@ Ja. Een plaats heeft geen metingen en geen eigen verwachting, dus de pagina toon
 
 ### Kan ik de verwachting op mijn website of in een README zetten?
 
-Ja, als frame (`/widget`) of als afbeelding (`/meteogram.svg`). Zie [Insluiten](/docs/web-app/embedding).
+Ja, als frame (`/widget`) of als afbeelding (`/meteogram.svg`). Zie [Insluiten](/docs/web-app/embedding). Op de pagina geeft het pictogram “Adres van de verwachtingsafbeelding kopiëren” naast de naam van het station je het adres van de afbeelding.

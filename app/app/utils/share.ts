@@ -1,12 +1,12 @@
 /**
- * What the Share control of a tool offers beside the link (GH-4786): the address of the tool's picture where the app's server draws one
- * (`/stripes.svg`, `/meteogram.svg`, `/warnings.svg`, see `docs/web-app/embedding.md`). The picture is worked out from the address of the
- * page (its query), never from the tool's own state: the link and the picture then name the same view, and a tool that keeps its state in
- * the address (all of them do) needs no code of its own for it. Pure, so that a unit test can call it with plain values.
+ * The address of a tool's picture, where the app's server draws one (`/stripes.svg`, `/meteogram.svg`, `/warnings.svg`, see
+ * `docs/web-app/embedding.md`), which the tool offers to copy (GH-4786, GH-5128). The picture is worked out from the address of the
+ * page (its query), never from the tool's own state: the page's link and the picture then name the same view, and a tool that keeps its
+ * state in the address (all of them do) needs no code of its own for it. Pure, so that a unit test can call it with plain values.
  */
 
 /** The tools whose view has a picture of its own */
-export type ShareImageTool = 'forecast' | 'stripes' | 'map'
+type ShareImageTool = 'forecast' | 'stripes' | 'map'
 
 export interface ShareImage {
   /** The address of the picture, from the origin: `/stripes.svg?station=02290` */
@@ -114,11 +114,4 @@ export function shareImage(tool: ShareImageTool, query: Query, language: string)
   if (tool === 'stripes')
     return stripesImage(query)
   return warningsImage(query)
-}
-
-/** The tools that have a picture, by the path of their page (without the language's prefix) */
-export const SHARE_IMAGE_TOOLS: Record<string, ShareImageTool> = {
-  '/meteogram': 'forecast',
-  '/stripes': 'stripes',
-  '/map': 'map',
 }

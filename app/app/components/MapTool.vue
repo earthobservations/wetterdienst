@@ -50,6 +50,7 @@ import {
   yearOf,
 } from '~/utils/map-tool'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
+import { shareImage } from '~/utils/share'
 import { fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { drawn, drawnOf, inWarningBox, withoutOutline } from '~/utils/warnings'
@@ -91,7 +92,7 @@ const emit = defineEmits<{
 }>()
 provide(TOUR_FETCH_SCOPE, props.fetchScope)
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const localePath = useAppLocalePath()
 const creditLine = useCreditLine()
 const formatLanguage = useFormatLanguage()
@@ -967,6 +968,16 @@ function stationName(station: Station) {
   return station.name ?? station.station_id
 }
 
+// The address of the warnings' badge (`/warnings.svg`, GH-4786), offered under the warnings of the place where the address names one and has the warnings on:
+// it needs nothing drawn. None where no warnings are shown for the place, which is outside DWD's area (`WarningsBanner`). The tour's copy has none: the address is
+// the reader's
+const image = computed(() => props.example || !bannerPoint.value || !inWarningBox(bannerPoint.value) ? null : shareImage('map', route.query, locale.value))
+const copyAddress = useCopyAddress()
+function copyImageAddress() {
+  if (image.value)
+    void copyAddress(new URL(image.value.path, window.location.origin).href, 'image')
+}
+
 // ---- the address follows what is shown, and what the address says from outside is taken ---------------------------
 
 // the reader's own position is not written into the address, which is copied and shared: the station is
@@ -1143,6 +1154,19 @@ defineExpose({
 
             <!-- DWD's warnings whose polygon contains the place picked (GH-4295): with the layer on or off, for the station or the place of the pick -->
             <WarningsBanner v-if="bannerPoint" :point="bannerPoint" :source="warnings" id-prefix="map-banner" data-testid="map-warnings-banner" />
+            <UButton
+              v-if="image"
+              type="button"
+              :label="t('share.copyWarningsImage')"
+              icon="i-ph-image"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              class="-ms-2 self-start"
+              :ui="{ label: 'overflow-visible whitespace-normal text-clip text-start' }"
+              data-testid="copy-image-address"
+              @click="copyImageAddress"
+            />
 
             <!-- the forecast, at the nearest forecast point -->
             <section class="map-card" aria-labelledby="map-forecast-title" data-testid="map-card-forecast">
@@ -1294,7 +1318,22 @@ defineExpose({
               {{ t('mapTool.noStationNear', { distance: reach }) }}
             </p>
             <!-- the layer's list of the warnings, and for a click that found no station the warnings of the place (GH-4295) -->
-            <WarningsBanner v-if="warningsOn && noStationNear && anchor" :point="anchor" :source="warnings" id-prefix="map-place-banner" />
+            <template v-if="warningsOn && noStationNear && anchor">
+              <WarningsBanner :point="anchor" :source="warnings" id-prefix="map-place-banner" />
+              <UButton
+                v-if="image"
+                type="button"
+                :label="t('share.copyWarningsImage')"
+                icon="i-ph-image"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="-ms-2 self-start"
+                :ui="{ label: 'overflow-visible whitespace-normal text-clip text-start' }"
+                data-testid="copy-image-address"
+                @click="copyImageAddress"
+              />
+            </template>
             <WarningsPanel v-if="warningsOn" :source="warnings" :focused="focusedWarning" @focus="onWarningFocus" />
             <p v-if="listStatus === 'success'" class="text-sm text-muted sm:hidden" data-testid="map-count-panel">
               {{ countLabel }}

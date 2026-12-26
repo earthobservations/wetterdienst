@@ -2,6 +2,14 @@
 
 Three things of the app can be put on another page: the forecast of a station, as a frame or as an image, the climate stripes of a station, as an image, and the DWD weather warnings of a place, as a badge. An image needs no script and no frame, so it works in a README, a wiki, an e-mail or a chat message.
 
+The app hands you the address of each image, for what is on your screen:
+
+| Image | Where the button is |
+|---|---|
+| Forecast, `/meteogram.svg` | on the Forecast page, the icon **Copy address of the forecast image** beside the station's name, next to the one that opens the frame. It has the station, and the hours and panels the address names, once the forecast is loaded; not for an earlier run chosen from the list, or with the snow panel alone |
+| Climate stripes, `/stripes.svg` | on the Climate stripes page, **Copy image address** in the **Download image** menu under the stripes (**Copy address of the stripes image** in the views with bars), once they are drawn, with their kind and window (not in the table view) |
+| Weather warnings, `/warnings.svg` | on the Map, **Copy address of the warnings image** under the warnings of the place, while **Warnings** is on and the address names a place (`lat` and `lon`) in the area the Map shows warnings for (Germany and its surroundings): a point clicked on the map away from its station, or one a link names. A station clicked on the map has no place in the address, and your own position is never in it |
+
 ## Embed the forecast on another site
 
 The forecast of a station can be put on another page in two ways: as a **frame** (`/widget`) on a website, and as an

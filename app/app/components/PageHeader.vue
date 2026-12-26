@@ -59,7 +59,7 @@ function closeAbout() {
 }
 if (import.meta.client) {
   useEventListener(document, 'keydown', (event: KeyboardEvent) => {
-    // a menu that is open (the Share list) is closed by this key first: it listens on the window, after this
+    // a menu that is open is closed by this key first: it listens on the window, after this
     if (event.key === 'Escape' && phone.value && showAbout.value && !event.defaultPrevented && !document.querySelector('[role="menu"]')) {
       // the key is answered: a full screen that is under it (the map's) is left by the next one, not by this
       event.preventDefault()

@@ -2129,9 +2129,10 @@
   },
   "share": {
     "button": "Partager",
-    "copyLink": "Copier le lien",
-    "shareVia": "Partager…",
     "copyImage": "Copier l'adresse de l'image",
+    "copyForecastImage": "Copier l'adresse de l'image des prévisions",
+    "copyStripesImage": "Copier l'adresse de l'image des bandes",
+    "copyWarningsImage": "Copier l'adresse de l'image des avertissements",
     "linkCopied": "Lien copié",
     "linkCopiedHint": "Il ouvre cette page avec les choix que contient l'adresse.",
     "linkCopiedPosition": "Il ouvre cette page avec les choix que contient l'adresse et le point de ta position.",

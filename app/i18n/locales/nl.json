@@ -2129,9 +2129,10 @@
   },
   "share": {
     "button": "Delen",
-    "copyLink": "Link kopiëren",
-    "shareVia": "Delen…",
     "copyImage": "Afbeeldingsadres kopiëren",
+    "copyForecastImage": "Adres van de verwachtingsafbeelding kopiëren",
+    "copyStripesImage": "Adres van de strepenafbeelding kopiëren",
+    "copyWarningsImage": "Adres van de waarschuwingsafbeelding kopiëren",
     "linkCopied": "Link gekopieerd",
     "linkCopiedHint": "Hij opent deze pagina met de keuzes die in het adres staan.",
     "linkCopiedPosition": "Hij opent deze pagina met de keuzes die in het adres staan en het punt van je positie.",

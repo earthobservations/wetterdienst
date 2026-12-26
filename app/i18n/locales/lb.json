@@ -2129,9 +2129,10 @@
   },
   "share": {
     "button": "Deelen",
-    "copyLink": "Link kopéieren",
-    "shareVia": "Deelen…",
     "copyImage": "Bildadress kopéieren",
+    "copyForecastImage": "Adress vum Prognosebild kopéieren",
+    "copyStripesImage": "Adress vum Sträifebild kopéieren",
+    "copyWarningsImage": "Adress vum Warnungsbild kopéieren",
     "linkCopied": "Link kopéiert",
     "linkCopiedHint": "Et mécht dës Säit op mat där Auswiel, déi an der Adress steet.",
     "linkCopiedPosition": "Et mécht dës Säit op mat där Auswiel, déi an der Adress steet, an dem Punkt vun denger Positioun.",

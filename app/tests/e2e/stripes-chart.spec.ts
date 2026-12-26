@@ -966,7 +966,8 @@ test.describe('the table as a view', () => {
   test('keeps the image downloads in the views that draw', async ({ page, baseURL }) => {
     await showStripes(page, baseURL!)
     await page.getByRole('button', { name: 'Download image' }).click()
-    await expect(page.getByRole('menuitem')).toHaveText(['Download as PNG', 'Download as JPG', 'Download as SVG'])
+    // the picture's address is beside the downloads (GH-5128)
+    await expect(page.getByRole('menuitem')).toHaveText(['Download as PNG', 'Download as JPG', 'Download as SVG', 'Copy image address'])
   })
 
   test('prints as a table, whole, and not as the chart', async ({ page, baseURL }) => {
