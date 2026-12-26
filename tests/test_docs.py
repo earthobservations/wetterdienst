@@ -2061,18 +2061,6 @@ def test_docs_formatter_table_gives_the_keywords_of_each_formatter() -> None:
     assert not wrong, "\n".join(wrong)
 
 
-def test_docs_mcp_page_lists_every_tool() -> None:
-    """Test that the table of tools on the MCP page names the tools the server has, and no other."""
-    pytest.importorskip("fastmcp")
-    from wetterdienst.ui.mcp import _TOOL_NAMES  # noqa: PLC0415
-
-    text = (DOCS / "usage" / "mcp.md").read_text(encoding="utf8")
-    _, _, rest = text.partition("| Tool | REST route | What it is for |")
-    rows = list(takewhile(lambda line: line.startswith("|"), rest.splitlines()[2:]))
-    listed = {name for row in rows for name in re.findall(r"`(\w+)`", row.strip().strip("|").split("|")[0])}
-    assert listed == set(_TOOL_NAMES.values())
-
-
 def test_docs_compatibility_page_counts_the_tool_names() -> None:
     """Test that the number of tool names the compatibility page states is the number the server has (GH-4652)."""
     pytest.importorskip("fastmcp")

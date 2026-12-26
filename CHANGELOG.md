@@ -37,6 +37,9 @@ Types of changes:
 
 ### Fixed
 
+- `[Docs]` the MCP page said only `values` and `stations` offer `ndjson` (`statistics` does too),
+  and the usage metrics page named a `wetterdienst mcp` server on stdio, which does not exist
+  (GH-5104)
 - The `--help` of `--with-stations` and of `--rank` of `values` and `statistics` said more than the
   commands do (GH-5122)
 - `glossary` (command line, REST API, MCP, `get_glossary`) says that its unit is that of converted

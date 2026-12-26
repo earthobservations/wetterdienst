@@ -326,8 +326,7 @@ provider), `providers.py` (the providers listing). See [REST API](../usage/resta
 
 **The MCP server** (`ui/mcp.py`) has no request logic of its own: the tools are the REST API's. `build_mcp_server(rest_app)` hands the REST app's OpenAPI
 document to FastMCP's `OpenAPIProvider`, with an ASGI client that calls the REST app in-process; each data endpoint is a
-tool (named by `_TOOL_NAMES`, the non-data endpoints excluded), and the endpoint docstrings and the field descriptions of
-the models are the tool descriptions. What it adds is the `INSTRUCTIONS` that tell an assistant the workflow and a
+tool (named by `_TOOL_NAMES`, the non-data endpoints excluded). What it adds is the `INSTRUCTIONS` that tell an assistant the workflow and a
 middleware that refuses an argument a tool does not take (`_refuse_unknown_arguments`). So validation, limits, problems and the metadata block are the REST API's, and a
 change to an endpoint is a change to a tool. `_mount_mcp` in `restapi.py` mounts it at `/mcp/v1` and, as an alias of
 the current version, `/mcp`; it needs the `mcp` extra and the REST API runs without it. See [MCP server](../usage/mcp.md).
@@ -344,6 +343,22 @@ fails where the first render differs from the server's. `NUXT_API_BASE` (private
 
 The surfaces are meant to be one vocabulary ([one vocabulary](../usage/restapi/requests.md#one-vocabulary)): a rename on one is a
 rename on all, and the parity tests below fail when they drift.
+
+### What a tool says about itself
+
+A tool's descriptions are written for assistants, so they are shorter than the REST API's. The REST API, its OpenAPI
+document and the command line keep the full text.
+
+- A tool keeps the types, defaults and bounds of its options. A long option description is replaced by a shorter one:
+  the form of the value, an example, what is refused and what changes the answer. The defaults shown are the library's;
+  a server may set others (`WD_TS_*`), which an option left out then takes.
+- A tool's own description (`_TOOL_DESCRIPTIONS` in `ui/mcp.py`) is about a quarter shorter than the REST route's. It
+  leaves out what the instructions and options say already and keeps what only it says: how to read a `values` answer,
+  what `coverage`, `auth` and `providers` return, what an empty or a cut answer means.
+- `issues` is not cut, because DWD lists at most about 48 runs (8 for MOSMIX-L and DMO icon), a tenth of the
+  [40,000 characters](../usage/mcp/answers.md#the-size-of-an-answer) a tool answer may have.
+  1,000 runs would be 19,662 characters as text and 36,255 as JSON. A test holds that size, which guards the size of a
+  run and of the header, not the length of DWD's listing.
 
 ## Interpolation, summary and export
 

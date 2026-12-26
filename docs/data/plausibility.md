@@ -774,7 +774,7 @@ request winning for a name both give (as the unit targets are); `WD_TS_LIMITS__<
 the environment, and a name with a dataset (it has slashes) can only be set in the JSON of `WD_TS_LIMITS`. The REST API
 takes `limits` (JSON) and `plausibility_limits` on `values`, and `/api/settings` reports both as set; the MCP tools take
 neither (a value that changes nothing is let go: the server's own, the mode the check has anyway, an empty `limits`;
-any other is refused, see [MCP](../usage/mcp.md#what-a-tool-does-not-take)).
+any other is refused, see [MCP](../usage/mcp/arguments.md#what-a-tool-does-not-take)).
 `interpolate` and `summarize` take neither as a parameter, but read `WD_TS_LIMITS` of the server like any option, and
 leave out a value that is `suspect:limits`.
 
