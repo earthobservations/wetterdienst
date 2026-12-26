@@ -16,27 +16,19 @@ from wetterdienst.ui.core import RestInterpolationRequest, RestSummaryRequest
 USAGE = Path(__file__).resolve().parents[1] / "docs" / "usage"
 PAGE = (USAGE / "settings.md").read_text(encoding="utf8")
 
-#: the head of each table of settings and options
-HEAD = "| Name | Environment variable | Default | What it does |"
-
-#: the names the estimating requests give the options they take under other names
-REQUEST_NAMES = {
-    "geo_station_distance": "{kind}_station_distance",
-    "geo_station_distance_homogeneous": "{kind}_station_distance_homogeneous",
-    "geo_station_distance_heterogeneous": "{kind}_station_distance_heterogeneous",
-    "geo_use_nearby_station_distance": "use_nearby_station_distance",
-    "geo_num_additional_stations": "num_additional_stations",
-    "geo_min_gain_of_value_pairs": "min_gain_of_value_pairs",
-}
+#: an entry of the lists: name, environment variable, default; the meaning follows on its own line
+ENTRY = re.compile(
+    r"^- \*\*`(?P<name>[\w.]+)`\*\* · `(?P<variable>\w+)` · (?:default (?P<default>.+)|no default)\n\n  \S",
+    re.MULTILINE,
+)
 
 
-def _rows(section: str) -> list[list[str]]:
-    """Give the cells of the rows of every table of names under a `##` section of the page."""
+def _rows(section: str) -> list[tuple[str, str, str]]:
+    """Give name, variable and default of every entry under a `##` section of the page."""
     text = PAGE.split(f"\n## {section}\n")[1].split("\n## ")[0]
-    rows = []
-    for table in text.split(HEAD + "\n")[1:]:
-        lines = table.split("\n\n")[0].splitlines()[1:]
-        rows += [[cell.strip() for cell in line.strip("|").split(" | ")] for line in lines]
+    rows = [(m["name"], m["variable"], m["default"] or "") for m in ENTRY.finditer(text)]
+    # an entry the pattern does not read is one nobody checks
+    assert len(rows) == len(re.findall(r"^- \*\*`", text, flags=re.MULTILINE))
     return rows
 
 
@@ -60,14 +52,14 @@ def _default(cell: str) -> object:
 )
 def test_every_field_has_its_row(section: str, model: type, prefix: str) -> None:
     """Test that the tables hold each field once, with its environment variable."""
-    rows = {row[0].strip("`"): row for row in _rows(section)}
+    rows = {name: variable for name, variable, _ in _rows(section)}
     assert len(rows) == len(_rows(section))
     expected = set(model.model_fields)
     if model is Settings:
         expected = expected - {"auth"} | {f"auth.{name}" for name in Auth.model_fields}
     assert set(rows) == expected
-    for name, row in rows.items():
-        assert row[1] == f"`{prefix}{name.upper().replace('.', '__')}`", name
+    for name, variable in rows.items():
+        assert variable == f"{prefix}{name.upper().replace('.', '__')}", name
 
 
 @pytest.mark.parametrize(("section", "model"), [("Options", Options), ("Settings", Settings)])
@@ -75,8 +67,8 @@ def test_every_default_is_the_models(section: str, model: type) -> None:
     """Test that a default written as code is the model's own."""
     wrong = []
     checked = 0
-    for row in _rows(section):
-        name, shown = row[0].strip("`"), _default(row[2])
+    for name, _, cell in _rows(section):
+        shown = _default(cell)
         if shown is ... or name.startswith("auth."):
             continue
         checked += 1
@@ -92,30 +84,29 @@ def test_every_default_is_the_models(section: str, model: type) -> None:
 def test_the_defaults_given_in_words_are_the_models() -> None:
     """Test the defaults that are no literal: the size of a download and the client arguments."""
     settings = Settings.model_fields
+    defaults = {name: default for name, _, default in _rows("Settings")}
     assert settings["max_download_bytes"].default == 256 * 1024**2
-    assert "| `WD_MAX_DOWNLOAD_BYTES` | 256 MiB |" in PAGE
+    assert defaults["max_download_bytes"] == "256 MiB"
     assert settings["fsspec_client_kwargs"].get_default(call_default_factory=True)["timeout"] == 30
-    assert "| `WD_FSSPEC_CLIENT_KWARGS` | User-Agent, `timeout` 30 |" in PAGE
+    assert defaults["fsspec_client_kwargs"] == "User-Agent, `timeout` 30"
 
 
 @pytest.mark.parametrize(
-    ("column", "kind", "model"),
-    [(1, "interpolation", RestInterpolationRequest), (2, "summary", RestSummaryRequest)],
+    ("kind", "model"),
+    [("interpolation", RestInterpolationRequest), ("summary", RestSummaryRequest)],
 )
-def test_the_names_of_the_estimates_are_the_requests(column: int, kind: str, model: type) -> None:
-    """Test that the table of other names holds each `geo_*` option under the name the request takes."""
-    table = PAGE.split("| Option | Name of `interpolate` | Name of `summarize` |\n")[1].split("\n\n")[0]
-    rows = {
-        cells[0].strip("`"): cells[column].strip("`")
-        for cells in ([cell.strip() for cell in line.strip("|").split("|")] for line in table.splitlines()[1:])
-    }
-    assert set(rows) == {name for name in Options.model_fields if name.startswith("geo_")}
-    for option, name in rows.items():
-        expected = REQUEST_NAMES.get(option, "").format(kind=kind)
-        if expected in model.model_fields:
-            assert name == expected, option
-        else:
-            assert name in ("none", "environment only"), option
+def test_the_rule_for_the_names_of_the_estimates_holds(kind: str, model: type) -> None:
+    """Test the page's rule: a `geo_station_distance…` takes the name of the estimate, the others drop `geo_`."""
+    for option in (name for name in Options.model_fields if name.startswith("geo_")):
+        if option == "geo_station_distance_resolution_factors" or (
+            option == "geo_use_nearby_station_distance" and kind == "summary"
+        ):
+            # environment and Python only, and `interpolate` only, as their entries say
+            assert option.removeprefix("geo_") not in model.model_fields
+            continue
+        rest = option.removeprefix("geo_")
+        expected = f"{kind}_{rest}" if rest.startswith("station_distance") else rest
+        assert expected in model.model_fields, option
 
 
 def test_the_page_prints_nothing_of_the_machine_that_builds_it() -> None:

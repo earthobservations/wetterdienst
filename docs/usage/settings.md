@@ -57,13 +57,11 @@ DwdObservationRequest(
 
 ## Ways to set it
 
-| Where | A setting | An option |
-| --- | --- | --- |
-| Python | `settings=Settings(cache_disable=True)` | `options=Options(shape="wide")` |
-| Environment | `WD_CACHE_DISABLE=true` | `WD_TS_SHAPE=wide` |
-| File `.env` | the same lines | the same lines |
-| Command line | environment only | `--shape=wide` |
-| REST API | environment of the server only | `&shape=wide` |
+- **Python:** `settings=Settings(cache_disable=True)` and `options=Options(shape="wide")`.
+- **Environment:** `WD_CACHE_DISABLE=true` and `WD_TS_SHAPE=wide`.
+- **A file `.env`:** the same lines.
+- **Command line:** an option as `--shape=wide`; a setting through the environment only.
+- **REST API:** an option as `&shape=wide`; a setting through the environment of the server only.
 
 What a request names wins over the environment, the environment over `.env`, and `.env` over the default. `.env` is
 read from the folder the process is started in. A misspelt variable is ignored; a misspelt keyword, such as
@@ -101,22 +99,43 @@ In the environment, an option is `WD_TS_` and its name in capitals.
 
 ### Shape and units
 
-| Name | Environment variable | Default | What it does |
-| --- | --- | --- | --- |
-| `shape` | `WD_TS_SHAPE` | `"long"` | `"long"`: a row per value. `"wide"`: a column per parameter |
-| `humanize` | `WD_TS_HUMANIZE` | `True` | readable parameter names instead of the source's codes |
-| `convert_units` | `WD_TS_CONVERT_UNITS` | `True` | convert to common units instead of the source's |
-| `unit_targets` | `WD_TS_UNIT_TARGETS` | `{}` | the unit of a quantity, such as `{"speed": "knots"}` |
-| `drop_nulls` | `WD_TS_DROP_NULLS` | `True` | leave out empty values (`shape="long"` only) |
+- **`shape`** · `WD_TS_SHAPE` · default `"long"`
+
+  `"long"`: a row per value. `"wide"`: a column per parameter.
+
+- **`humanize`** · `WD_TS_HUMANIZE` · default `True`
+
+  Readable parameter names instead of the source's codes.
+
+- **`convert_units`** · `WD_TS_CONVERT_UNITS` · default `True`
+
+  Convert to common units instead of the source's.
+
+- **`unit_targets`** · `WD_TS_UNIT_TARGETS` · default `{}`
+
+  The unit of a quantity, such as `{"speed": "knots"}`.
+
+- **`drop_nulls`** · `WD_TS_DROP_NULLS` · default `True`
+
+  Leave out empty values (`shape="long"` only).
 
 ### Which stations count
 
-| Name | Environment variable | Default | What it does |
-| --- | --- | --- | --- |
-| `skip_empty` | `WD_TS_SKIP_EMPTY` | `False` | leave out a station with too many gaps |
-| `skip_threshold` | `WD_TS_SKIP_THRESHOLD` | `0.95` | the share of readings a station must have |
-| `skip_criteria` | `WD_TS_SKIP_CRITERIA` | `"min"` | which parameter's share counts: `"min"`, `"mean"`, `"max"` |
-| `station_window_end_buffer` | `WD_TS_STATION_WINDOW_END_BUFFER` | `None` | days a station still counts after its listed end |
+- **`skip_empty`** · `WD_TS_SKIP_EMPTY` · default `False`
+
+  Leave out a station with too many gaps.
+
+- **`skip_threshold`** · `WD_TS_SKIP_THRESHOLD` · default `0.95`
+
+  The share of readings a station must have.
+
+- **`skip_criteria`** · `WD_TS_SKIP_CRITERIA` · default `"min"`
+
+  Which parameter's share counts: `"min"`, `"mean"`, `"max"`.
+
+- **`station_window_end_buffer`** · `WD_TS_STATION_WINDOW_END_BUFFER` · default `None`
+
+  Days a station still counts after its listed end.
 
 <details>
 <summary>How gaps and the end of a station are counted</summary>
@@ -135,10 +154,13 @@ In the environment, an option is `WD_TS_` and its name in capitals.
 
 ### Quality checks
 
-| Name | Environment variable | Default | What it does |
-| --- | --- | --- | --- |
-| `plausibility` | `WD_TS_PLAUSIBILITY` | per check | what a check does with an implausible value |
-| `limits` | `WD_TS_LIMITS` | `{}` | your own lowest and highest value of a parameter |
+- **`plausibility`** · `WD_TS_PLAUSIBILITY` · default per check
+
+  What a check does with an implausible value.
+
+- **`limits`** · `WD_TS_LIMITS` · default `{}`
+
+  Your own lowest and highest value of a parameter.
 
 ```python
 Options(plausibility={"range": "soft"})
@@ -164,31 +186,40 @@ Options(limits={"temperature_air_mean_2m": (-30, 45)})
 
 These apply to `interpolate` and `summarize` only, see [Interpolation & Summary](interpolation.md). Distances are in km.
 
-| Name | Environment variable | Default | What it does |
-| --- | --- | --- | --- |
-| `geo_station_distance_homogeneous` | `WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS` | `40.0` | farthest station for smooth values such as temperature |
-| `geo_station_distance_heterogeneous` | `WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS` | `20.0` | the same for patchy values such as precipitation, at hourly data |
-| `geo_station_distance` | `WD_TS_GEO_STATION_DISTANCE` | `{}` | the distance of one parameter, used as given |
-| `geo_station_distance_resolution_factors` | `WD_TS_GEO_STATION_DISTANCE_RESOLUTION_FACTORS` | `{}` | how the patchy distance grows with the resolution |
-| `geo_use_nearby_station_distance` | `WD_TS_GEO_USE_NEARBY_STATION_DISTANCE` | `1.0` | a station this near is taken as it is (`interpolate`) |
-| `geo_num_additional_stations` | `WD_TS_GEO_NUM_ADDITIONAL_STATIONS` | `3` | stations still read after one adds too little |
-| `geo_min_gain_of_value_pairs` | `WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS` | `0.1` | the share of new timestamps below which a station adds too little |
+On the command line and the REST API the names differ. A `geo_station_distance…` is `interpolation_station_distance…`
+for `interpolate` and `summary_station_distance…` for `summarize`; the others drop the `geo_`. On the command line
+write dashes: `--use-nearby-station-distance`.
 
-On the command line and the REST API, some of these have other names:
+- **`geo_station_distance_homogeneous`** · `WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS` · default `40.0`
 
-| Option | Name of `interpolate` | Name of `summarize` |
-| --- | --- | --- |
-| `geo_station_distance` | `interpolation_station_distance` | `summary_station_distance` |
-| `geo_station_distance_homogeneous` | `interpolation_station_distance_homogeneous` | `summary_station_distance_homogeneous` |
-| `geo_station_distance_heterogeneous` | `interpolation_station_distance_heterogeneous` | `summary_station_distance_heterogeneous` |
-| `geo_use_nearby_station_distance` | `use_nearby_station_distance` | none |
-| `geo_num_additional_stations` | `num_additional_stations` | `num_additional_stations` |
-| `geo_min_gain_of_value_pairs` | `min_gain_of_value_pairs` | `min_gain_of_value_pairs` |
-| `geo_station_distance_resolution_factors` | environment only | environment only |
+  Farthest station for smooth values such as temperature.
 
-On the command line write dashes: `--use-nearby-station-distance`. The other options above are for `values`;
-`interpolate` and `summarize` also take `humanize`, `convert_units` and `unit_targets`, and `stations` takes
-`station_window_end_buffer`.
+- **`geo_station_distance_heterogeneous`** · `WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS` · default `20.0`
+
+  The same for patchy values such as precipitation, at hourly data.
+
+- **`geo_station_distance`** · `WD_TS_GEO_STATION_DISTANCE` · default `{}`
+
+  The distance of one parameter, used as given.
+
+- **`geo_station_distance_resolution_factors`** · `WD_TS_GEO_STATION_DISTANCE_RESOLUTION_FACTORS` · default `{}`
+
+  How the patchy distance grows with the resolution (environment and Python only).
+
+- **`geo_use_nearby_station_distance`** · `WD_TS_GEO_USE_NEARBY_STATION_DISTANCE` · default `1.0`
+
+  A station this near is taken as it is (`interpolate` only).
+
+- **`geo_num_additional_stations`** · `WD_TS_GEO_NUM_ADDITIONAL_STATIONS` · default `3`
+
+  Stations still read after one adds too little.
+
+- **`geo_min_gain_of_value_pairs`** · `WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS` · default `0.1`
+
+  The share of new timestamps below which a station adds too little.
+
+The options of the three groups before are for `values`. `interpolate` and `summarize` also take `humanize`, `convert_units`
+and `unit_targets`, and `stations` takes `station_window_end_buffer`.
 
 ## Settings
 
@@ -198,31 +229,55 @@ In the environment, a setting is `WD_` and its name in capitals.
 
 More about each on [Cache and downloads](settings/cache.md).
 
-| Name | Environment variable | Default | What it does |
-| --- | --- | --- | --- |
-| `cache_disable` | `WD_CACHE_DISABLE` | `False` | switch the cache off |
-| `cache_dir` | `WD_CACHE_DIR` | per system | where downloaded files are kept |
-| `cache_max_bytes` | `WD_CACHE_MAX_BYTES` | `0` | the size of the cache, such as `5GiB`; `0` for no limit (Docker image: `5GiB`) |
-| `max_download_bytes` | `WD_MAX_DOWNLOAD_BYTES` | 256 MiB | the largest single file that is downloaded |
-| `fetch_ahead` | `WD_FETCH_AHEAD` | `4` | files of the next stations fetched while one is read (0 to 8) |
+- **`cache_disable`** · `WD_CACHE_DISABLE` · default `False`
+
+  Switch the cache off.
+
+- **`cache_dir`** · `WD_CACHE_DIR` · default per system
+
+  Where downloaded files are kept.
+
+- **`cache_max_bytes`** · `WD_CACHE_MAX_BYTES` · default `0`
+
+  The size of the cache, such as `5GiB`; `0` for no limit (Docker image: `5GiB`).
+
+- **`max_download_bytes`** · `WD_MAX_DOWNLOAD_BYTES` · default 256 MiB
+
+  The largest single file that is downloaded.
+
+- **`fetch_ahead`** · `WD_FETCH_AHEAD` · default `4`
+
+  Files of the next stations fetched while one is read (0 to 8).
 
 ### Network
 
-| Name | Environment variable | Default | What it does |
-| --- | --- | --- | --- |
-| `fsspec_client_kwargs` | `WD_FSSPEC_CLIENT_KWARGS` | User-Agent, `timeout` 30 | proxy, headers and timeout of the HTTP client |
-| `use_certifi` | `WD_USE_CERTIFI` | `False` | use the certificates of certifi instead of the system's |
+- **`fsspec_client_kwargs`** · `WD_FSSPEC_CLIENT_KWARGS` · default User-Agent, `timeout` 30
+
+  Proxy, headers and timeout of the HTTP client.
+
+- **`use_certifi`** · `WD_USE_CERTIFI` · default `False`
+
+  Use the certificates of certifi instead of the system's.
 
 ### Keys
 
 A key is kept secret and never printed. The page of a provider says where to get it.
 
-| Name | Environment variable | Default | What it does |
-| --- | --- | --- | --- |
-| `auth.aemet` | `WD_AUTH__AEMET` | none | key for [AEMET](../data/provider/aemet/index.md) (Spain) |
-| `auth.knmi_edr` | `WD_AUTH__KNMI_EDR` | none | key of the EDR API of [KNMI](../data/provider/knmi/index.md) (Netherlands) |
-| `auth.metno_frost` | `WD_AUTH__METNO_FROST` | none | id and secret for [MET Norway](../data/provider/metno/index.md) |
-| `auth.ceda` | `WD_AUTH__CEDA` | none | account for the [Met Office](../data/provider/metoffice/index.md) archive |
+- **`auth.aemet`** · `WD_AUTH__AEMET` · no default
+
+  Key for [AEMET](../data/provider/aemet/index.md) (Spain).
+
+- **`auth.knmi_edr`** · `WD_AUTH__KNMI_EDR` · no default
+
+  Key of the EDR API of [KNMI](../data/provider/knmi/index.md) (Netherlands).
+
+- **`auth.metno_frost`** · `WD_AUTH__METNO_FROST` · no default
+
+  Id and secret for [MET Norway](../data/provider/metno/index.md).
+
+- **`auth.ceda`** · `WD_AUTH__CEDA` · no default
+
+  Account for the [Met Office](../data/provider/metoffice/index.md) archive.
 
 `auth.aemet` is read in Python as `Settings().auth.aemet`, and given as `Settings(auth={"aemet": "..."})`.
 `wetterdienst auth --provider=aemet --network=observation` says whether a key is accepted.
@@ -233,19 +288,49 @@ These hold the REST API and the MCP tools, not the library and the command line.
 refused with a message that says how to narrow it; `0` switches a limit off. See
 [Limits](restapi/limits.md) and [Run it for others](restapi/running.md).
 
-| Name | Environment variable | Default | What it does |
-| --- | --- | --- | --- |
-| `restapi_max_stations` | `WD_RESTAPI_MAX_STATIONS` | `100` | stations one request may read |
-| `restapi_max_rows` | `WD_RESTAPI_MAX_ROWS` | `500000` | rows of an answer sent in one piece |
-| `restapi_max_rows_in_flight` | `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | `500000` | rows of all answers being built at once |
-| `restapi_max_stream_rows` | `WD_RESTAPI_MAX_STREAM_ROWS` | `10000000` | rows of a streamed answer |
-| `restapi_max_groups` | `WD_RESTAPI_MAX_GROUPS` | `50000` | groups of an answer of `statistics` |
-| `restapi_max_concurrent` | `WD_RESTAPI_MAX_CONCURRENT` | `20` | requests worked on at once |
-| `restapi_timeout` | `WD_RESTAPI_TIMEOUT` | `60.0` | seconds until an answer must begin |
-| `restapi_stall_timeout` | `WD_RESTAPI_STALL_TIMEOUT` | `600.0` | seconds a client may read nothing before it is cut off |
-| `restapi_allowed_hosts` | `WD_RESTAPI_ALLOWED_HOSTS` | none | `Host` names the server answers to, comma-separated |
-| `restapi_plotting` | `WD_RESTAPI_PLOTTING` | `False` | allow [charts](restapi/charts.md) over the REST API |
-| `restapi_metrics_listen` | `WD_RESTAPI_METRICS_LISTEN` | none | `host:port` of the [usage metrics](metrics.md) |
+- **`restapi_max_stations`** · `WD_RESTAPI_MAX_STATIONS` · default `100`
+
+  Stations one request may read.
+
+- **`restapi_max_rows`** · `WD_RESTAPI_MAX_ROWS` · default `500000`
+
+  Rows of an answer sent in one piece.
+
+- **`restapi_max_rows_in_flight`** · `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` · default `500000`
+
+  Rows of all answers being built at once.
+
+- **`restapi_max_stream_rows`** · `WD_RESTAPI_MAX_STREAM_ROWS` · default `10000000`
+
+  Rows of a streamed answer.
+
+- **`restapi_max_groups`** · `WD_RESTAPI_MAX_GROUPS` · default `50000`
+
+  Groups of an answer of `statistics`.
+
+- **`restapi_max_concurrent`** · `WD_RESTAPI_MAX_CONCURRENT` · default `20`
+
+  Requests worked on at once.
+
+- **`restapi_timeout`** · `WD_RESTAPI_TIMEOUT` · default `60.0`
+
+  Seconds until an answer must begin.
+
+- **`restapi_stall_timeout`** · `WD_RESTAPI_STALL_TIMEOUT` · default `600.0`
+
+  Seconds a client may read nothing before it is cut off.
+
+- **`restapi_allowed_hosts`** · `WD_RESTAPI_ALLOWED_HOSTS` · no default
+
+  `Host` names the server answers to, comma-separated.
+
+- **`restapi_plotting`** · `WD_RESTAPI_PLOTTING` · default `False`
+
+  Allow [charts](restapi/charts.md) over the REST API.
+
+- **`restapi_metrics_listen`** · `WD_RESTAPI_METRICS_LISTEN` · no default
+
+  `host:port` of the [usage metrics](metrics.md).
 
 <details>
 <summary>Where the old sections went</summary>
