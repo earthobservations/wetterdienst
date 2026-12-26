@@ -1748,10 +1748,14 @@ def _string_to_write(parts: Iterable[object]) -> str:
     ``(Resolution.DAILY, "kl")``. A member on its own names no dataset, so the form is shown.
     """
     first, *rest = list(parts) or [None]
-    if not isinstance(first, Resolution) or len(rest) > 2 or not all(isinstance(part, str) for part in rest):
+    if not isinstance(first, Resolution) or len(rest) > 2 or not all(isinstance(part, str) and part for part in rest):
         return ""
-    written = "/".join([first.value, *cast("list[str]", rest or ["<dataset>"])])
-    return f". Write '{written}' instead."
+    names = [first.value, *cast("list[str]", rest or ["<dataset>"])]
+    if any(sep in name for name in names for sep in POSSIBLE_SEPARATORS):
+        # a source name such as "climate_indices/kl" holds a separator itself, which a joined string would split at
+        written = "[(" + ", ".join(f'"{name}"' for name in names) + ")]"
+        return f". Write {written} instead."
+    return f". Write '{'/'.join(names)}' instead."
 
 
 ON_UNKNOWN = ("raise", "warn")

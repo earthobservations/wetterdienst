@@ -233,10 +233,19 @@ def test_parse_parameters_refuses_a_resolution_member(value: object, written: st
         parse_parameters(value, DwdObservationMetadata, on_unknown="warn")  # ty: ignore[invalid-argument-type]
 
 
+def test_parse_parameters_gives_the_tuple_for_a_name_with_a_separator() -> None:
+    """Test that a source name holding a separator is told as a tuple, which the request takes (GH-5139)."""
+    value = [(Resolution.MONTHLY, "climate_indices/kl")]
+    with pytest.raises(TypeError, match=re.escape('Write [("monthly", "climate_indices/kl")] instead.')):
+        parse_parameters(value, DwdObservationMetadata)  # ty: ignore[invalid-argument-type]
+    assert parse_parameters([("monthly", "climate_indices/kl")], DwdObservationMetadata)
+
+
 @pytest.mark.parametrize(
     "value",
     [
         (Resolution.DAILY, "a", "b", "c"),
+        (Resolution.DAILY, ""),
         ("kl", Resolution.DAILY),
     ],
 )
