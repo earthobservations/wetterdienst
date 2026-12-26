@@ -844,8 +844,13 @@ def _invalid_parameter() -> str:
 #: sentences a page quotes of an error, with how to make the library raise it: the message starts as quoted
 QUOTED_ERRORS = {
     "docs/usage/python-api.md": (
-        (_invalid_enumeration, "foo could not be parsed from Period. Valid values: historical, recent, now, future"),
         (_invalid_parameter, "daily/klx not found in DwdObservationMetadata: 'klx'. Did you mean 'kl'?"),
+    ),
+    "docs/usage/python-api/exceptions.md": (
+        (_invalid_parameter, "daily/klx not found in DwdObservationMetadata: 'klx'. Did you mean 'kl'?"),
+    ),
+    "docs/usage/python-api/request.md": (
+        (_invalid_enumeration, "foo could not be parsed from Period. Valid values: historical, recent, now, future"),
     ),
 }
 
@@ -1147,11 +1152,6 @@ def test_the_outputs_are_one_document_keyed_by_page() -> None:
 #: blocks that are not run, by page and a piece of their code, with the reason
 NOT_RUN: dict[tuple[str, str], str] = {
     ("docs/usage/export.md", "influxdb://"): "writes to an InfluxDB that is not there",
-    (
-        "docs/usage/python-api.md",
-        "from wetterdienst import RequestError, UpstreamError",
-    ): "needs a `request` of its own",
-    ("docs/usage/python-api.md", "except NoInternetError"): "shows how to catch an outage",
     ("docs/usage/python-examples.md", "wradlib"): "needs wradlib, which the project does not install",
     (
         "docs/usage/large-requests.md",

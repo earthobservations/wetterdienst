@@ -37,6 +37,8 @@ Types of changes:
 
 ### Fixed
 
+- `[Docs]` the Python API page showed `filter_by_wigos_id` on `dwd/mosmix`, which has no WIGOS ids
+  and finds nothing; the example is on `dwd/observation` now (GH-5104)
 - `[Docs]` the MCP page said only `values` and `stations` offer `ndjson` (`statistics` does too),
   and the usage metrics page named a `wetterdienst mcp` server on stdio, which does not exist
   (GH-5104)

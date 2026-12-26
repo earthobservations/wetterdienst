@@ -4,7 +4,7 @@ Have the server pick the rows you want out of a long series, such as the ten hot
 
 `filter`, `sort`, `first`, `by` and `max_rows` are parameters of [`GET /api/v1/values`](values.md). They are the same
 in the MCP tool `values`, on the command line (`--filter`, `--sort`, `--first`, `--by`, `--max-rows`) and in Python
-([`values().all(filter=...)`](../python-api.md#choose-the-rows)). The server reads the whole series, as the same request
+([`values().all(filter=...)`](../python-api/read.md#choose-the-rows)). The server reads the whole series, as the same request
 without them does, and sends the rows the options name, with a report of what it looked at.
 
 <!-- example -->

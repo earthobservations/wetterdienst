@@ -381,7 +381,7 @@ wetterdienst values --provider=dwd --network=observation --parameters=daily/clim
 ```
 
 For an answer that must not be held at all, use the library's `query()` loop or `to_target` to a database, as above.
-The [Python API](python-api.md#values) page has the requests.
+The [Python API](python-api/read.md) page has the requests.
 
 ## Run your own server
 
