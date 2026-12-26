@@ -160,7 +160,8 @@ Neither `interpolate` nor `summarize` covers what says nothing about a point whe
   (`road_surface_condition*`);
 - the layers of a station's own sky or ground (`cloud_*_layer1` to `4`, `frozen_ground_layer_*`,
   `thawing_thickness_*`);
-- wind directions, as a blend of 350° and 10° gives south;
+- wind directions: a blend of 350° and 10° gives south, and a calm is null, so a summary would take a bearing from a
+  station farther out;
 - events and codes a source writes only where they happened (`weather_type_*`, `count_days_multiday_*` of NOAA GHCN,
   the observed `weather`, `weather_past`, `weather_secondary_past`);
 - the classes of pollen load, which are given for regions without a position;

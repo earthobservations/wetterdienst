@@ -29,16 +29,19 @@ with `result.stations.to_csv()` or `.to_target(...)`.
   `summarize` for those that it covers.
 - **No station with a record in the window is within the radius.** The answer has no rows, and a
   `no-station-within-distance` warning gives the radius, the option that set it and the nearest station. A wider radius
-  is not sure to give a value: the list does not say that station has this parameter. A station whose record ended
+  is not sure to give a value: the list does not say that station has this parameter. Where no station of the list has
+  a record in the window, the warning names none and says to ask for another window. A station whose record ended
   before the window is not counted, except for ECCC, whose list cannot say.
 - **No four stations surround the point** (an interpolation only). The answer has a row per timestamp with a null
   value, and a `point-not-surrounded` warning says how many stations gave a value. It is told where a parameter has no
   value at any timestamp.
-- **The stations left for an elevation have no known height.** An `elevation-unknown` warning names the parameters,
-  or the request fails with `NoStationsWithElevationError` if nothing else is answered.
-- **Gaps (an interpolation).** A timestamp at which no surrounding group of four has all its readings is null, while
-  others have values. No warning is given.
-- **The stations in reach hold nothing for the window.** No warning is given.
+- **Stations of unknown height were left out for an elevation, and the rest cannot answer.** An `elevation-unknown`
+  warning names the parameters. If nothing at all is answered and a parameter is left with no station, the request
+  fails with `NoStationsWithElevationError` instead.
+- **Gaps (an interpolation).** A timestamp at which no surrounding group of four has all its readings is null, and
+  that can be every timestamp. No warning is given.
+- **The stations in reach hold nothing for the window.** Neither of these warnings is given. A file or value that was
+  let go is told as [left out](#what-the-source-left-out).
 
 ## What the source left out
 

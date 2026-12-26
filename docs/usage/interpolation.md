@@ -134,11 +134,13 @@ Every row names them, and the stations can differ from one timestamp to the next
 
 - **No rows, `parameter-not-estimated`:** the parameter is not estimated. Try `summarize`, or `values` of a station.
 - **No rows, `no-station-within-distance`:** no station is within the radius. The warning names the nearest one and
-  the option to raise.
+  the option to raise, or, if no station has a record in the window, says to ask for another window.
 - **Null values, `point-not-surrounded`:** no four stations surround the point, such as at a coast or the edge of a
   network. Raise the radius, or use `summarize`.
-- **Missing or null with an elevation, `elevation-unknown`:** the stations left have no known height.
-- **Null at some timestamps only:** no surrounding group of four stations has all its readings then. No warning.
+- **Missing or null with an elevation, `elevation-unknown`:** stations of unknown height were left out, and the rest
+  cannot answer. If none is left for any parameter asked for, the request fails with
+  `NoStationsWithElevationError`.
+- **Null at some or all timestamps, no warning:** no surrounding group of four stations has all its readings then.
 - **Null values or no rows otherwise:** the stations hold nothing for the window.
 
 The [details](interpolation/answers.md#empty-or-null) say more.
