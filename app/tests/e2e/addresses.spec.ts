@@ -93,6 +93,17 @@ test.describe('the search of the Map (GH-4843)', () => {
     expect(await entries()).toBe(before)
   })
 
+  test('typed just before leaving the page is not written onto the next page\'s address', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/map')
+    await page.locator('#map-search').pressSequentially('Hamburg')
+    await page.getByRole('navigation', { name: en.shell.mainNav }).getByRole('link', { name: en.nav.history }).click()
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/history')
+    // past the pause the Map waits for before it writes
+    await page.waitForTimeout(800)
+    expect(new URL(page.url()).pathname).toBe('/history')
+    expect(param(page, 'q')).toBeNull()
+  })
+
   test('of a link stays in the address when a station is picked, and leaves it when it is cleared', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/map?q=berlin')
     await expect(page.locator('#map-search')).toHaveValue('berlin')

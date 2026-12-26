@@ -1003,10 +1003,12 @@ function writeAddress() {
 }
 watch(state, writeAddress)
 // the text of the panel's search is in the address too (`?q=`, GH-4843), written once the typing pauses, and never a history entry of its own
-watchDebounced(search, () => {
+// (a timer of the component's own, which leaving the page stops: a write that came late would put the map's keys on the next page's address)
+const searchWrite = useTimeoutFn(() => {
   if (searchText() !== addressText)
     writeAddress()
-}, { debounce: 300 })
+}, 300, { immediate: false })
+watch(search, () => searchWrite.start())
 // the chip is in the address too (`?warnings=1`), so that a link opens the map with the warnings on, as the Ask the weather question's does
 watch(warningsOn, (on) => {
   if (props.example)
