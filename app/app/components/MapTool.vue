@@ -1007,17 +1007,14 @@ watch(state, writeAddress)
 function writeSearch() {
   if (props.example || searchText() === addressText)
     return
-  const { q: _, ...rest } = route.query
+  const { q: _, ...rest } = router.currentRoute.value.query
   addressText = searchText()
   void router.replace({ query: { ...rest, ...(addressText ? { q: addressText } : {}) } }).catch(() => {})
 }
-const searchWrite = useTimeoutFn(writeSearch, 300, { immediate: false })
+// a pause that ends while the reader is changing the language or leaving does not cancel that move: the write waits for it, and is not made on another page
+const whenStill = useWhenStill()
+const searchWrite = useTimeoutFn(() => void whenStill(writeSearch), 300, { immediate: false })
 watch(search, () => searchWrite.start())
-// nothing is written once the reader is on the way to another page: it would cancel that move while the page's code is loading, or land on its address
-onScopeDispose(router.beforeEach((to, from) => {
-  if (to.path !== from.path)
-    searchWrite.stop()
-}))
 // the chip is in the address too (`?warnings=1`), so that a link opens the map with the warnings on, as the Ask the weather question's does
 watch(warningsOn, (on) => {
   if (props.example)

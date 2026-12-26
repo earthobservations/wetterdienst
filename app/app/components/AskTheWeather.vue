@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
-import type { RouteLocationNormalized } from 'vue-router'
 import type { PlaceInLink } from '~/utils/place-link'
 import type { SavedPlace } from '~/utils/saved-places'
 import { DateTime } from 'luxon'
-import { isNavigationFailure, NavigationFailureType } from 'vue-router'
-import { splitLocalePath } from '#shared/utils/locales'
 import SavedPlaces from '~/components/SavedPlaces.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
@@ -136,7 +133,8 @@ function toggle(id: string) {
 // What puts a place on the page is one action at a time (GH-4618): a link, a choice in the search or the list, the page's start at the default
 // entry, "Use my location". Each takes the next ticket (`claim`) as it begins, and an answer whose ticket is no longer the latest is dropped
 // whole: it sets no place (so it takes nothing out of the browser either) and no status, and the button names the place chosen last.
-let latestPlace = 0
+// shared by the mounts of the page: an answer that comes after the reader has left still makes the place, unless one that came after it has been chosen since
+const latestPlace = useState('ask-place-ticket', () => 0)
 /** The place or town of the link, or the default entry at the page's start, is being looked up: no question is asked about the place before it, which is not its */
 const townPending = ref(false)
 /** The name of the default entry that the page starts at while its station is looked up: the button names it, not the place before */
@@ -146,60 +144,11 @@ function claim(): number {
   linkLooking.value = false
   startingName.value = ''
   outage.value = null
-  currentTicket.value = ++latestPlace
-  return latestPlace
+  currentTicket.value = ++latestPlace.value
+  return latestPlace.value
 }
-// What an answer writes into the address must not cancel a move of the reader's, nor land on the next page. A move to another page is seen by the guard below
-// before that page's code loads. A change of language is not: the middleware that loads the messages runs before the guard, so the module's hook tells of it, and
-// the write waits for the move to end. It then goes onto the address the move ended at, where that is still this page (in another language it is). The component's
-// own writes are not waited for: the next one replaces them.
-const pageOf = (path: string) => splitLocalePath(path).path.replace(/\/+$/, '') || '/'
-const ownPage = pageOf(router.currentRoute.value.path)
-// where the router is heading while a move is under way
-let heading: RouteLocationNormalized | null = null
-// resolves once the change of language that is under way has ended
-let switching: Promise<void> | null = null
-let switched = () => {}
-function endSwitch() {
-  switching = null
-  switched()
-}
-onScopeDispose(useNuxtApp().hook('i18n:beforeLocaleSwitch', ({ initialSetup }) => {
-  if (!initialSetup) {
-    switching ??= new Promise<void>((resolve) => {
-      switched = resolve
-    })
-  }
-}))
-onScopeDispose(router.beforeEach((to) => {
-  heading = to
-}))
-// the end of a move that another has replaced says nothing about the one under way
-function arrived(to: RouteLocationNormalized) {
-  if (to === heading)
-    heading = null
-}
-onScopeDispose(router.afterEach((to, _, failure) => {
-  arrived(to)
-  if (!isNavigationFailure(failure, NavigationFailureType.cancelled))
-    endSwitch()
-}))
-onScopeDispose(router.onError((_, to) => {
-  arrived(to)
-  endSwitch()
-}))
-/** Calls `write` once no change of language is under way, and only on this page: at once, where none is */
-async function writeWhenStill(write: () => void) {
-  // (again after each one: a change that began as another ended is waited for too)
-  for (let change = switching; change; change = switching)
-    await change
-  if (pageOf((heading ?? router.currentRoute.value).path) === ownPage)
-    write()
-}
-// an answer that comes after the reader has left the page is nobody's: what it would do to the address it would do to the next page's
-onBeforeUnmount(() => {
-  latestPlace++
-})
+// what an answer writes into the address waits for a move of the reader's to end
+const whenStill = useWhenStill()
 
 // A link that names a place (`?place=02564`) asks about that station: it is looked up once, by its id, and is the
 // place of the visit (it writes nothing)
@@ -246,7 +195,7 @@ async function lookUpPlace(id: string) {
   linkLooking.value = true
   try {
     const response = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, stations: id }, ...API_FETCH })
-    if (ticket !== latestPlace)
+    if (ticket !== latestPlace.value)
       return
     const found = response.stations?.[0] ? placeOf(response.stations[0]) : null
     if (found)
@@ -255,7 +204,7 @@ async function lookUpPlace(id: string) {
       placeFailed.value = true
   }
   catch (error) {
-    if (ticket !== latestPlace)
+    if (ticket !== latestPlace.value)
       return
     // no answer is no "not found": the link may well name a station, which the Retry asks about again
     if (isOutage(error))
@@ -264,7 +213,7 @@ async function lookUpPlace(id: string) {
       placeFailed.value = true
   }
   finally {
-    if (ticket === latestPlace)
+    if (ticket === latestPlace.value)
       townPending.value = linkLooking.value = false
   }
 }
@@ -274,7 +223,7 @@ watch(() => route.query.place, (id) => {
     if (outage.value?.kind === 'link')
       outage.value = null
     // nor is its lookup under way waited for (the reader went back): its answer is dropped, and the answers of the place shown come back
-    if (linkTicket === latestPlace && townPending.value)
+    if (linkTicket === latestPlace.value && townPending.value)
       claim()
     return
   }
@@ -301,7 +250,7 @@ async function resolveTown(town: PlaceInLink, ticket: number, label?: string): P
     query: { ...PLACE_NETWORK, latitude: town.latitude, longitude: town.longitude, rank: TOWN_CANDIDATES },
     ...API_FETCH,
   })
-  if (ticket !== latestPlace)
+  if (ticket !== latestPlace.value)
     return null
   const found = townPlace(town, response.stations ?? [])
   if (!found)
@@ -315,7 +264,7 @@ let townTicket = 0
 function leaveLinkTown() {
   if (outage.value?.kind === 'town')
     outage.value = null
-  if (townTicket === latestPlace && townPending.value)
+  if (townTicket === latestPlace.value && townPending.value)
     claim()
 }
 async function lookUpLinkTown(named: PlaceInLink) {
@@ -331,7 +280,7 @@ async function lookUpLinkTown(named: PlaceInLink) {
       townProblem.value = !found
   }
   catch (error) {
-    if (ticket === latestPlace) {
+    if (ticket === latestPlace.value) {
       if (isOutage(error))
         outage.value = { kind: 'town', holdsAnswer: true, again: () => lookUpLinkTown(named) }
       else
@@ -339,7 +288,7 @@ async function lookUpLinkTown(named: PlaceInLink) {
     }
   }
   finally {
-    if (ticket === latestPlace)
+    if (ticket === latestPlace.value)
       townPending.value = linkLooking.value = false
   }
 }
@@ -398,7 +347,7 @@ async function onPosition(point: { latitude: number, longitude: number }) {
       query: { ...PLACE_NETWORK, latitude: point.latitude, longitude: point.longitude, rank: 1 },
       ...API_FETCH,
     })
-    if (mine !== locateRequest || ticket !== latestPlace)
+    if (mine !== locateRequest || ticket !== latestPlace.value)
       return
     const found = response.stations?.[0] ? placeOf(response.stations[0]) : null
     if (!found) {
@@ -409,14 +358,14 @@ async function onPosition(point: { latitude: number, longitude: number }) {
     placeFailed.value = false
     townProblem.value = false
     locatedText.value = t('location.here', { name: found.name, distance: formatDistance(distanceKm(point, found), locale.value) })
-    void writeWhenStill(() => {
+    void whenStill(() => {
       const { query } = router.currentRoute.value
-      if (ticket === latestPlace && (query.place || PLACE_QUERY_KEYS.some(key => query[key])))
+      if (ticket === latestPlace.value && (query.place || PLACE_QUERY_KEYS.some(key => query[key])))
         void router.replace({ query: queryWith(query, { place: null, ...NO_TOWN }) }).catch(() => {})
     })
   }
   catch (error) {
-    if (mine === locateRequest && ticket === latestPlace) {
+    if (mine === locateRequest && ticket === latestPlace.value) {
       // the position is the reader's, and the place before stays the place: what failed is the lookup of the station, which the Retry asks for again
       if (isOutage(error))
         outage.value = { kind: 'position', holdsAnswer: false, again: () => onPosition(point) }
@@ -465,7 +414,7 @@ async function chooseTown(town: PlaceInLink, label?: string, again: () => Promis
     found = await resolveTown(town, ticket, label)
   }
   catch (error) {
-    if (ticket !== latestPlace)
+    if (ticket !== latestPlace.value)
       return false
     // no answer: the town is not said to have no station, and the link of the place before stays; the Retry chooses it again
     if (isOutage(error)) {
@@ -475,14 +424,14 @@ async function chooseTown(town: PlaceInLink, label?: string, again: () => Promis
     }
     found = false
   }
-  if (found === null || ticket !== latestPlace)
+  if (found === null || ticket !== latestPlace.value)
     return false
   townPending.value = false
   townProblem.value = !found
   if (found) {
-    void writeWhenStill(() => {
+    void whenStill(() => {
       // the reader may have chosen another place, or left, while it waited
-      if (ticket === latestPlace)
+      if (ticket === latestPlace.value)
         void router.replace({ query: queryWith(router.currentRoute.value.query, { place: null, ...queryOfPlace(town) }) }).catch(() => {})
     })
   }
@@ -539,7 +488,7 @@ async function checkSavedStation(entry: SavedPlace, id: string, ticket: number, 
     return
   }
   // unless the reader has moved on meanwhile
-  if (ticket === latestPlace)
+  if (ticket === latestPlace.value)
     await applyAsTown(entry, writeLink)
 }
 /** An entry whose place is the nearest station of the questions to its position */
@@ -566,7 +515,7 @@ async function applyAsTown(entry: SavedPlace, writeLink: boolean): Promise<boole
     return found
   }
   catch (error) {
-    if (ticket === latestPlace) {
+    if (ticket === latestPlace.value) {
       if (isOutage(error))
         outage.value = { kind: 'town', holdsAnswer: true, again: () => applyAsTown(entry, false) }
       else
@@ -575,7 +524,7 @@ async function applyAsTown(entry: SavedPlace, writeLink: boolean): Promise<boole
     return false
   }
   finally {
-    if (ticket === latestPlace) {
+    if (ticket === latestPlace.value) {
       townPending.value = false
       startingName.value = ''
     }

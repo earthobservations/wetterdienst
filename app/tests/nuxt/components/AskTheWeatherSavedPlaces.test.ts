@@ -588,7 +588,9 @@ describe('a saved station without the daily climate summary (GH-4881)', () => {
     await vi.waitFor(() => expect(late.answered).toBe(true))
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(useRoute().query.lat).toBeUndefined()
-    expect(asked('stations').some(request => request.query.has('latitude'))).toBe(false)
+    // the place and the default are the reader's choice all the same, as they were before the page was left
+    await vi.waitFor(() => expect(usePlace().place.value.id).toBe('00125'))
+    expect(useRoute().query.lat).toBeUndefined()
   })
 
   it('is checked also where the link already names the saved station the page starts at, as a reload does', async () => {
