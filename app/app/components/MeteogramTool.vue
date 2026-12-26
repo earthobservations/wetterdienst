@@ -265,8 +265,11 @@ async function onPlace(match: PlaceMatch) {
   // the position to four decimals (about 10 m), as a link keeps it and as it is sent to the backend: Photon's full precision goes nowhere
   place.value = { name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) }
   selectedStation.value = null
-  await loadNear()
-  if (nearState.value === 'ready')
+  const lookup = loadNear()
+  const ticket = nearTicket
+  await lookup
+  // another place or station may have been picked meanwhile: one given up long after (GH-5137) changes nothing
+  if (ticket === nearTicket && nearState.value === 'ready')
     selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
 }
 
@@ -286,8 +289,9 @@ async function applyPlaceFromUrl() {
     return
   }
   placeLookup = loadNear()
+  const ticket = nearTicket
   await placeLookup
-  if (nearState.value === 'ready' && !query.value.station && !selectedStation.value)
+  if (ticket === nearTicket && nearState.value === 'ready' && !query.value.station && !selectedStation.value)
     selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
 }
 

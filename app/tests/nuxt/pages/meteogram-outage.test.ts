@@ -427,6 +427,21 @@ describe('the forecast page, a server that hangs', () => {
     await vi.waitFor(() => expect(vm.nearState).toBe('failed'))
   })
 
+  it('changes nothing when the lookup of a place picked before is given up after another one', async () => {
+    const vm = await mount('/meteogram')
+    const place = { name: 'Bad Tölz', region: 'Bayern', latitude: 47.761, longitude: 11.5596 }
+    void vm.onPlace(place)
+    await vi.advanceTimersByTimeAsync(1000)
+    remove!()
+    remove = registerEndpoint('/api/stations', () => ({ stations: [STATIONS.M0814, STATIONS.M0818] }))
+    await vm.onPlace(place)
+    expect(vm.selectedStation?.station_id).toBe('M0814')
+    vm.onPickNear(STATIONS.M0818)
+
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    expect(vm.selectedStation?.station_id).toBe('M0818')
+  })
+
   it('gives up the list of the stations', async () => {
     const vm = await mount('/meteogram')
     vm.onPickerWants(true)
