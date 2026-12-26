@@ -78,16 +78,17 @@ The command line and the REST API render the same request the same way, the
 | `station-ids` | 47 to 76 % | [station ids](../compact.md#station-ids) |
 | `alerts` | 59 to 80 % | [alerts](../compact.md#alerts) |
 | `history` | 21 to 43 % | [history](../compact.md#history) |
-| `glossary` | 36 to 52 % | [glossary](../compact.md#glossary) |
+| `glossary` | 28 to 59 % | [glossary](../compact.md#glossary) |
 | `kostra` | 19 to 67 % | [kostra](../compact.md#kostra) |
-| `storm-cells` | 49 to 66 % | [storm cells](../compact.md#storm-cells) |
+| `storm-cells` | 43 to 66 %; down to 21 % with `--geometry=centroid --track=false` | [storm cells](../compact.md#storm-cells) |
 | `issues` | about 33 % | [issues](../compact.md#issues) |
 
 No other command writes compact text. `fields`, `auth`, `radar`, `cache`, `info` and `restapi` have no `--format`.
 
-The figures are examples, measured in characters on the command line against the JSON the same command prints without
-`--pretty`: `coverage`, `providers`, `glossary` and `issues` indent theirs, the others write it on one line. The linked
-pages show the layout; their sizes compare with the JSON of the REST API or the MCP tools, so they differ.
+The figures are those of example calls, and another call can fall outside them. They are measured in characters on the
+command line against the JSON the same command prints without `--pretty`: `coverage`, `providers`, `glossary` and
+`issues` indent theirs, the others write it on one line. The linked pages show the layout; their sizes compare with
+the JSON of the REST API or the MCP tools, so they differ.
 
 </details>
 

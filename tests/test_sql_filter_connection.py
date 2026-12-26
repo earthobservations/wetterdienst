@@ -149,7 +149,10 @@ while True:
 
     def sync(self) -> int:
         """Give the connections counted so far, after every one made before this call has been counted."""
-        with socket.create_connection(("127.0.0.1", self._probe_port), timeout=30):
+        with socket.create_connection(("127.0.0.1", self._probe_port), timeout=30) as probe:
+            # until the listener has closed it: the side that closes first keeps the port in TIME_WAIT, and the
+            # probe's is to be free for a later socket
+            assert probe.recv(1) == b""
             with self._changed:
                 self._asked += 1
                 asked = self._asked
