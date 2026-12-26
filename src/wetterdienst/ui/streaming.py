@@ -45,6 +45,7 @@ the next one is made when the last is nearly taken.
 from __future__ import annotations
 
 import asyncio
+import traceback
 from typing import TYPE_CHECKING, Any, cast
 
 import polars as pl
@@ -335,6 +336,11 @@ class _EndsItsWork(StreamingResponse):
             # `ClientDisconnect`. Raised again, so that the server cuts the connection
             drop_tracebacks(gone)
             raise
+        except Exception as failed:
+            # a failure of the walk in a `csv`, raised to the server, which logs it with its traceback: the lines stay,
+            # the locals of the frames that have ended are let go, the walk and what it read among them (GH-5134)
+            clear_frames(failed)
+            raise
         finally:
             if cancellation is not None:
                 cancellation.set("response-ended")
@@ -364,8 +370,11 @@ def cut_stalled(scope: Scope, cancellation: Cancellation | None, seconds: float 
     abort()
 
 
-def drop_tracebacks(error: BaseException) -> None:
-    """Take the traceback from an exception and from every one it was raised from or during."""
+def _raised_with(error: BaseException) -> Iterator[BaseException]:
+    """Give an exception, every one it was raised from or during, and those of a group, each once.
+
+    The links of one are read before it is given, so that the caller may take them from it.
+    """
     pending: list[BaseException | None] = [error]
     seen: set[int] = set()
     while pending:
@@ -374,7 +383,22 @@ def drop_tracebacks(error: BaseException) -> None:
             continue
         seen.add(id(current_))
         pending += [current_.__context__, current_.__cause__, *getattr(current_, "exceptions", ())]
+        yield current_
+
+
+def drop_tracebacks(error: BaseException) -> None:
+    """Take the traceback from an exception and from every one it was raised from or during."""
+    for current_ in _raised_with(error):
         current_.__traceback__ = current_.__context__ = current_.__cause__ = None
+
+
+def clear_frames(error: BaseException) -> None:
+    """Let go of the locals of the frames in the tracebacks of an exception, keeping the tracebacks to be logged.
+
+    A frame that is still running is left as it is.
+    """
+    for current_ in _raised_with(error):
+        traceback.clear_frames(current_.__traceback__)
 
 
 class _ChunkTimeoutError(TimeoutError):
