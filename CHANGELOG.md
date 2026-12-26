@@ -50,6 +50,8 @@ Types of changes:
 - `[Docs]` interpolation is not "bilinear" over the four closest stations: each timestamp is linear
   within a triangle of the first four stations, nearest first, that surround the point and have a
   value, and precipitation is 0 where the interpolated yes/no is below 0.5 (GH-5155)
+- `[Docs]` the Python API page showed `filter_by_wigos_id` on `dwd/mosmix`, which has no WIGOS ids
+  and finds nothing; the example is on `dwd/observation` now (GH-5104)
 - `[Docs]` the MCP page said only `values` and `stations` offer `ndjson` (`statistics` does too),
   and the usage metrics page named a `wetterdienst mcp` server on stdio, which does not exist
   (GH-5104)

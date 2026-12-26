@@ -1588,6 +1588,25 @@ html[data-docs]:not(.dark) {
 .docs-prose .docs-code > div {
   margin-block: 0;
 }
+/* a block with a title (the recorded output of a cell): the title and the text are one box, and an output is one box with the code above it */
+.docs-prose .docs-code > div > div + pre {
+  margin-block-start: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+.docs-prose .docs-code > div > div:has(+ pre) {
+  border-color: var(--ui-border);
+  border-radius: 0.75rem 0.75rem 0 0;
+  background-color: var(--app-canvas);
+}
+.docs-prose .docs-code:has(+ .docs-output) pre {
+  border-block-end: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.docs-prose .docs-code + .docs-output > div > div:has(+ pre) {
+  border-radius: 0;
+}
 /* the copy button shows on hover and keyboard focus where there is a pointer that hovers, and always on touch */
 @media (hover: hover) and (min-width: 64rem) {
   .docs-copy {

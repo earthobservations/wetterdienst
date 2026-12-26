@@ -15,7 +15,7 @@ from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest
 from wetterdienst.ui.core import resolve_network
 from wetterdienst.util.network import File
 
-PYTHON_API = Path(__file__).parents[2] / "docs" / "usage" / "python-api.md"
+PYTHON_API = Path(__file__).parents[2] / "docs" / "usage" / "python-api" / "select.md"
 
 
 def _serve_ghcn_daily(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -70,7 +70,7 @@ def test_a_declared_column_is_not_found(monkeypatch: pytest.MonkeyPatch, station
 def _documented_station_columns() -> set[tuple[str, str]]:
     """Read the `(provider/network, column)` pairs of the table of station columns in the Python API page."""
     text = PYTHON_API.read_text(encoding="utf8")
-    section = text.split("#### Station columns of a provider", 1)[1].split("\n### ", 1)[0]
+    section = text.split("## Columns of a provider", 1)[1].split("\n## ", 1)[0]
     pairs = set()
     for line in section.splitlines():
         if not line.startswith("| `"):
@@ -96,5 +96,5 @@ def test_every_station_column_a_provider_adds_is_in_the_docs() -> None:
                 if column not in TimeseriesRequest._base_columns  # noqa: SLF001
             }
     documented = _documented_station_columns()
-    assert declared - documented == set(), "declared by a provider and not in the table of python-api.md"
-    assert documented - declared == set(), "in the table of python-api.md and declared by no provider"
+    assert declared - documented == set(), "declared by a provider and not in the table of select.md"
+    assert documented - declared == set(), "in the table of select.md and declared by no provider"
