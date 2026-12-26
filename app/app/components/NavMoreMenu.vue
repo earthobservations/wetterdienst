@@ -13,7 +13,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const localePath = useAppLocalePath()
+const navTarget = useNavTarget()
 const pagePath = usePagePath()
 const root = useTemplateRef<HTMLElement>('root')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
@@ -47,7 +47,7 @@ const current = computed(() => props.tools.some(tool => inSection(tool, pagePath
       <ul class="flex flex-col gap-0.5">
         <li v-for="tool in tools" :key="tool.key" :data-tool="tool.key">
           <NuxtLink
-            :to="localePath(tool.to)"
+            :to="navTarget(tool.to)"
             class="flex items-start gap-3 rounded-lg p-3 hover:bg-elevated aria-[current=page]:bg-elevated"
             :aria-current="inSection(tool, pagePath) ? 'page' : undefined"
             @click="open = false"

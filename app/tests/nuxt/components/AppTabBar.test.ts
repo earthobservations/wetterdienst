@@ -27,7 +27,8 @@ afterEach(() => {
 type Bar = Awaited<ReturnType<typeof mountBar>>
 const menuButton = (wrapper: Bar) => wrapper.find('button[aria-haspopup="dialog"]')
 const tabs = (wrapper: Bar) => wrapper.findAll('li').map(item => item.text())
-const current = (wrapper: Bar) => wrapper.findAll('[aria-current="page"]').map(link => link.attributes('href'))
+// the path alone: the link of the tool that is open carries the address's query (GH-4853)
+const current = (wrapper: Bar) => wrapper.findAll('[aria-current="page"]').map(link => link.attributes('href')!.split('?')[0])
 function choose(order: unknown) {
   useSettings().settings.value.tabBar = order as string[]
 }
@@ -317,5 +318,16 @@ describe('the tab bar of the narrow layout', () => {
       expect(menuButton(wrapper).attributes('aria-expanded')).toBe('true')
       expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
     })
+  })
+
+  it('the link of the tool that is open goes to the address it has, the others to the bare page (GH-4853)', async () => {
+    const wrapper = await mountSuspended(AppTabBar, { route: '/stripes?station=00433&kind=temperature#chart' })
+    await vi.waitFor(() => expect(wrapper.find('[aria-current="page"]').attributes('href')).toBe('/stripes?station=00433&kind=temperature'))
+    expect(wrapper.find('a[href="/explorer"]').exists()).toBe(true)
+  })
+
+  it('is the open tool also where its address was typed with a slash at the end (GH-4853)', async () => {
+    const wrapper = await mountSuspended(AppTabBar, { route: '/stripes/?station=00433' })
+    await vi.waitFor(() => expect(wrapper.find('a[href="/stripes/?station=00433"]').exists()).toBe(true))
   })
 })

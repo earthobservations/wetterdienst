@@ -3,9 +3,8 @@
 // authorization server. The wetterdienst MCP server is open (no auth), so those
 // paths must return 404 -- that is how a client concludes "no OAuth here" and connects anonymously.
 //
-// Without this, the Nuxt SPA catch-all answers `/.well-known/oauth-*` with a 200 `index.html`, which
-// the client mistakes for OAuth metadata and then fails Dynamic Client Registration against (the
-// "Registrierung beim Anmeldedienst ... fehlgeschlagen" error). Returning 404 fixes the connect flow.
+// Anything else there, a 200 page above all, is mistaken for OAuth metadata, and the client then fails Dynamic Client Registration against it
+// (the "Registrierung beim Anmeldedienst ... fehlgeschlagen" error). So the paths are answered here, before the app renders a page for them.
 export default defineEventHandler((event) => {
   if (event.path.startsWith('/.well-known/oauth-')) {
     throw createError({ statusCode: 404, statusMessage: 'Not Found' })

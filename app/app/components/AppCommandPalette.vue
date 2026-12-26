@@ -10,7 +10,6 @@ import type { SearchNetwork, StationMatch, StationSearchAnswer } from '~/utils/s
 import { DateTime } from 'luxon'
 import { isPlaceQuery } from '#shared/utils/places'
 import { PLACE_NETWORK, placeOf } from '~/composables/usePlace'
-import { STATION_NAME_TIMEOUT_MS } from '~/composables/useStationNameSearch'
 import { readChoices } from '~/utils/ask/chip'
 import { coordinatesText, hemispheresOf, mapAtPoint, parseCoordinates } from '~/utils/coordinates'
 import { rankOfDocs } from '~/utils/docs-search'
@@ -65,7 +64,7 @@ const emit = defineEmits<{ done: [], place: [place: Place], town: [town: PlaceMa
 
 const { t, locale } = useI18n()
 const { pick: pickLanguage } = useLanguage()
-const localePath = useAppLocalePath()
+const navTarget = useNavTarget()
 const colorMode = useColorMode()
 const { data: providerList } = useProviders()
 const { questionText } = useQuestions()
@@ -100,6 +99,8 @@ let nameRetry: ReturnType<typeof setTimeout> | undefined
 /** How long the search waits before it asks the server again for a network whose list is still being read (GHCN daily's is 3 s when the backend is warm, a minute when it is not), and how often */
 const RETRY_AFTER_MS = 3000
 const MAX_RETRIES = 25
+/** How long the search of the places of "Ask the weather" waits for the backend's answer */
+const PLACE_SEARCH_TIMEOUT_MS = 15_000
 /** The search of every network for an id in flight */
 let idSearchRequest: AbortController | null = null
 /**
@@ -259,7 +260,8 @@ watchDebounced(query, async (value) => {
       stationsSearchedFor.value = text
     return
   }
-  // the search of the places has its own deadline, as that of the picker's stations has (`STATION_NAME_TIMEOUT_MS`): a backend that hangs is a failure that is said, and not rows of the
+  // the search of the places has its own deadline, as that of the picker's stations has, but a longer one: the backend's first answer after a start, or after
+  // its list has expired, reads the whole station list and has taken 5 s (GH-4909). A backend that hangs is a failure that is said, and not rows of the
   // text before that stay greyed for ever (GH-4822). `$fetch` ignores its `timeout` where a `signal` is given, so the deadline is ours
   placeSearch?.abort()
   const controller = placeSearch = new AbortController()
@@ -267,7 +269,7 @@ watchDebounced(query, async (value) => {
   const deadline = setTimeout(() => {
     timedOut = true
     controller.abort()
-  }, STATION_NAME_TIMEOUT_MS)
+  }, PLACE_SEARCH_TIMEOUT_MS)
   try {
     const answer = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, name: text }, signal: controller.signal, retry: 0, ...API_ANSWER })
     // an answer that comes after the deadline is none: the failure has been decided (and a fetch that does not honour its signal returns it)
@@ -794,7 +796,7 @@ function choose(item: PaletteItem | undefined) {
   else if (item.external && item.to)
     window.open(item.to, '_blank', 'noopener')
   else if (item.to)
-    void navigateTo(localePath(item.to))
+    void navigateTo(navTarget(item.to))
 }
 
 /** The pointer is over an option: it is the highlight, and the reader's choice */

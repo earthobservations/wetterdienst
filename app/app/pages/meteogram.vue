@@ -5,6 +5,8 @@ const chosen = ref(false)
 const phone = usePhone()
 const { tour, start, end } = useTourStart(() => import('~/components/MeteogramTour.vue'), { endsOnLink: true })
 useHead({ title: () => t('meteogram.title') })
+// Back to the bare page is the empty tool; a link to a station the tool follows itself (GH-4853)
+const visit = useToolVisit(query => !query.station && !query.lat)
 </script>
 
 <template>
@@ -28,8 +30,8 @@ useHead({ title: () => t('meteogram.title') })
     <!-- the tool itself is the browser's alone (GH-4668): the page, its title and its About are the server's -->
     <ClientOnly>
       <!-- kept while the tour shows a copy of its own, so that the reader finds everything as it was -->
-      <KeepAlive>
-        <MeteogramTool v-if="!tour" @selection="chosen = $event" @tour="start" />
+      <KeepAlive :max="1">
+        <MeteogramTool v-if="!tour" :key="visit" @selection="chosen = $event" @tour="start" />
       </KeepAlive>
       <component :is="tour.component" v-if="tour" @end="end" />
       <template #fallback>
