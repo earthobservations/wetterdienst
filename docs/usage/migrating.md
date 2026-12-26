@@ -1,7 +1,7 @@
 # Migrating from 0.139.0
 
-What to change in your code, scripts and deployment to move from wetterdienst 0.139.0 to 0.209.0, collected from
-the **Breaking** entries of the [changelog](../changelog.md) of the releases in between (0.140.0 to 0.209.0), grouped
+What to change in your code, scripts and deployment to move from wetterdienst 0.139.0 to 0.210.0, collected from
+the **Breaking** entries of the [changelog](../changelog.md) of the releases in between (0.140.0 to 0.210.0), grouped
 by what you touch, and checked against the code. The numbers are the issues the changelog names (`GH-2626`); the
 version says the release that made the change. For what stays stable from 1.0 on, see
 [Compatibility](compatibility.md).
@@ -13,14 +13,14 @@ parameter, column or parameter says `... was renamed to ...`. What cannot be ref
 [Values, units and timestamps](#values-units-and-timestamps) and [Failures](#failures). If you come from a release
 before 0.139.0, read the **Breaking** entries up to it first.
 
-The web app is released as a pair with the backend: `app-v0.70.0` is the app of 0.209.0 and works with 0.208.0, 0.207.0
-and 0.206.0 too; `app-v0.69.0`, `app-v0.68.0` and `app-v0.67.0` are the apps of 0.208.0 and work with 0.209.0, 0.207.0
-and 0.206.0 too; `app-v0.66.0` is the app of 0.207.0 and works with 0.209.0,
+The web app is released as a pair with the backend: `app-v0.70.0` is the app of 0.209.0 and works with 0.210.0, 0.208.0,
+0.207.0 and 0.206.0 too; `app-v0.69.0`, `app-v0.68.0` and `app-v0.67.0` are the apps of 0.208.0 and work with 0.210.0, 0.209.0,
+0.207.0 and 0.206.0 too; `app-v0.66.0` is the app of 0.207.0 and works with 0.210.0, 0.209.0,
 0.208.0 and 0.206.0.
 `app-v0.65.0` is the app of 0.206.0 and needs it: it reads the
 envelope of `coverage` and `glossary` (GH-4890) and the `unit_symbol` of `metadata.parameters` (GH-4893), which no backend
-before 0.206.0 answers (it works with 0.207.0, 0.208.0 and 0.209.0 as well), and every app up to `app-v0.64.0` needs a backend before 0.206.0 for the same reason (the app of
-0.205.0 is `app-v0.64.0`). With 0.209.0 the station searches of `app-v0.65.0` to `app-v0.69.0` no longer find all of the
+before 0.206.0 answers (it works with 0.207.0 to 0.210.0 as well), and every app up to `app-v0.64.0` needs a backend before 0.206.0 for the same reason (the app of
+0.205.0 is `app-v0.64.0`). From 0.209.0 on the station searches of `app-v0.65.0` to `app-v0.69.0` no longer find all of the
 new names typed without umlauts or accents (`muenchen`, `lodz`); `app-v0.70.0` finds them (GH-5105). The older apps: `app-v0.62.0` is the app of 0.204.0 and needs it for the
 Heavy-rainfall tool's choice of KOSTRA version (`version` of `/api/kostra`, 0.204.0), and no route newer than 0.195.0
 otherwise (its UV & pollen panel needs the `dwd/uvi` and `dwd/pollen` networks of 0.192.0); `app-v0.61.1` is the app of
@@ -59,6 +59,7 @@ backend ([Command line](#command-line)). The import path of a request class
 | `bufr` and `eccodes` extras with `findlibs` 0.1.3 or older, on Linux | `findlibs>=0.1.4`: the older ones loaded the PROJ bundled with `eccodes` 2.43+ globally, so a process that loaded `eccodes` and then imported `pyproj` aborted at exit (status 134 or 139) | 0.184.0, GH-2441 |
 | `.env` read in the locale's encoding | read as UTF-8; a `.env` in a Windows code page with a non-ASCII value raises `UnicodeDecodeError` on `Settings()`: save it as UTF-8 | 0.147.0, GH-2568 |
 | the `knmi` extra (`knmi/observation` read NetCDF files) | the extra is gone: KNMI is read from its EDR API, which needs no package. `wetterdienst[radar]` and `[export]` still install `h5netcdf`; drop `knmi` from the extras you ask for | 0.187.0, GH-3928 |
+| the `mcp` extra installed `authlib` | it no longer does, as nothing in it needs it: if your own code imports `authlib`, depend on it yourself | 0.210.0, GH-5117 (not marked Breaking) |
 | `fsspec_client_kwargs` (or `WD_FSSPEC_CLIENT_KWARGS`) replaced the defaults | it is merged into them, `headers` one level deep; give `"timeout": None` for aiohttp's own timeout, a `User-Agent` of your own to replace ours | 0.140.0, GH-2269 |
 
 ## Python API
@@ -94,7 +95,7 @@ backend ([Command line](#command-line)). The import path of a request class
 | `filter_by_name`, `filter_by_rank`, `filter_by_distance` with `df_all=`; `TimeseriesRequest.convert_timestamps(start, end)`; the class attributes `stations_have_positions`, `datasets_without_positions`, `datasets_without_names`, `station_list_bounds_hold`, `station_list_bounds_note` of a request, and `interval` of `dwd/observation` and `dwd/phenology` | private, with a leading underscore (`_convert_timestamps`, `_stations_have_positions`, ...), and `df_all` is no argument of the public filters: they select among the stations of the request. They were helpers of the library that were public by accident; a script has no use for them | 0.206.0, GH-4896 |
 | `filter_by_name` and `filter_by_rank` with a `rank` below 1 or a `threshold` outside 0 to 1, `filter_by_wmo_id`, `filter_by_wigos_id` and `filter_by_icao_id` with an id that cannot be one, `filter_by_region` with a blank or no region, `to_csv(with_metadata=True)` without `file`, `DwdObservationRequest.describe_fields` with a period the dataset lacks or a language other than `en` or `de`, `DwdRadarValues` with a combination DWD does not publish (`RADOLAN_CDC` at 10 minutes, `elevation` for a product without one, `start=LATEST` where there is no latest file, `site` or `subset` missing) | a `RequestError` (still a `ValueError`: `except ValueError` keeps catching it, and the REST API and the command line tell it as a request error) instead of a bare `ValueError` | 0.206.0, GH-4896 |
 | `except ValueError` around `DwdObservationRequest.describe_fields` for a dataset DWD publishes no description of (it raised a bare `ValueError`) | `except MetaFileNotFoundError`, from `wetterdienst.exceptions` (a `FileNotFoundError` and an `UpstreamError`: a gap at DWD, which no other request closes). The `fields` command prints one line and exits 1 for it | 0.206.0, GH-4896 |
-| `parameters=(Resolution.DAILY, "kl")`, the resolution of a tuple as its member | a `TypeError` that gives the string to write: `parameters=["daily/kl"]`, or the tuple of strings `("daily", "kl")`. `discover(resolutions=...)` takes the member as before | after 0.209.0, GH-5139 |
+| `parameters=(Resolution.DAILY, "kl")`, the resolution of a tuple as its member | a `TypeError` that gives the string to write: `parameters=["daily/kl"]`, or the tuple of strings `("daily", "kl")`. `discover(resolutions=...)` takes the member as before | 0.210.0, GH-5139 |
 
 ### The results
 
@@ -211,9 +212,9 @@ this dataset`); the same applies to a name in a request, in a `parameter` filter
 `geo_station_distance` key. A name the source itself uses still selects its row (`wind_speed` of `metno/frost`,
 `wind_direction` of `eccc/observation` and of the Met Office hourly weather) and comes back under the new name. The
 rule is [The statistic in a name](../data/parameters.md#the-statistic-in-a-name), and its page lists every row of the
-0.209.0 renames by network, resolution and dataset.
+0.210.0 renames by network, resolution and dataset.
 
-Moves of the same parameter between 0.145.0 and 0.192.0 are shown from the name of 0.139.0 to the name of 0.209.0.
+Moves of the same parameter between 0.145.0 and 0.192.0 are shown from the name of 0.139.0 to the name of 0.210.0.
 
 A name that went back: the daily `Fmax` of `chmi/observation` was `wind_gust_max` in 0.139.0, `wind_speed_max` from 0.166.0
 to 0.206.0 (GH-3264) and is `wind_gust_max` again since 0.207.0 (GH-4863), so it has no row below. A stored series or a request that
@@ -390,7 +391,7 @@ series you stored before does not join the new one. From 1.0 a correction of thi
 | `values` of a forecast network (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/uvi`, `dwd/pollen`) without a `timestamp`, on the REST API | not counted by `WD_RESTAPI_MAX_ROWS` | counted as one run, up to its horizon, for each parameter and station. Can be a 400 `limit-exceeded`: name fewer stations or parameters, give a shorter `timestamp`, or use `format=ndjson` or `csv` | 0.208.0, GH-4939 |
 | `values` of `dwd/mosmix` with `skip_empty` | every step some station of the file had a value at counted against each station, so a request for a whole dataset skipped every or nearly every station | a station is measured against the hours of the day it gives an element at ([`skip_empty` and the rhythm of a station](../data/provider/dwd/mosmix/elements/index.md#skip_empty-and-the-rhythm-of-a-station)): the request keeps different stations, and a single MOSMIX-L file can now skip one it kept | 0.208.0, GH-5023 (not marked Breaking) |
 | `noaa/ghcn` `interpolate` and `summarize` asked about an elevation (and `*_by_station_id`, for a station at 0.0 m) | a station whose elevation is 0.0 was taken as at sea level: GHCN writes 0.0 for a station it knows no elevation of (54 of its hourly stations at 0.0 stand 150 to 4,329 m), so the readings were corrected from sea level, by up to 28 K of air temperature | such a station is left out as one with no elevation, and `*_by_station_id` of it asks without one; a request that leaves everything out is a `NoStationsWithElevationError`. The stations frame keeps the 0.0. Ask without an elevation to take the readings as they came | 0.182.0, GH-3708 |
-| `interpolate` and `summarize` of a pressure at station height (`pressure_air_site*`) asked about an elevation (and `*_by_station_id`) | the readings were used as read, at the height of each station | they are brought to the elevation with the barometric formula, so values change, by 100 hPa and more in the mountains; a station of unknown height is left out, and an elevation outside -500 to 9000 m is refused. For the readings as they came, ask by coordinates without an elevation | after 0.209.0, GH-5153 |
+| `interpolate` and `summarize` of a pressure at station height (`pressure_air_site*`) asked about an elevation (and `*_by_station_id`) | the readings were used as read, at the height of each station | they are brought to the elevation with the barometric formula, so values change, by 100 hPa and more in the mountains; a station of unknown height is left out, and an elevation outside -500 to 9000 m is refused. For the readings as they came, ask by coordinates without an elevation | 0.210.0, GH-5153 |
 | `nws/observation` `hourly`, a gap of the observation kept for an hour | null where the kept observation had none | filled from the nearest other observation of that hour (a verified 5-minute row for a METAR whose temperature is not controlled yet), with that row's `quality_flags`: temperature, dew point, humidity, both pressures, visibility, wind speed and the three precipitation sums (the temperature in 1.8 % of the hours measured, the wind speed in 5.2 %). The wind direction comes only with a filled speed, from the same row; gust and wind chill stay as the report has them, and a value the kept observation has is never replaced. Nothing to change | 0.179.0, GH-3480 |
 | every provider: a value cell that is the text `nan` or `inf`, or a number padded with blanks | the first became a NaN or an infinity by a cast, the second was null | the text is null and counted in the core's debug line, as any text that is no number is, and the padded number is read: test for null, not for NaN | 0.164.0, GH-3222 |
 | `noaa/ghcn` `daily` with some parameters (`daily/data/precipitation_amount`, not the whole `daily/data`) | the stations of the whole `daily/data` list | the stations whose `ghcnd-inventory.txt` has one of them, with the span of those elements as `start_timestamp` and `end_timestamp`. `values` by id for a station without them answers empty with the `unknown-station` warning; `interpolate` and `summarize` by such an id raise `StationLacksParametersError` (a `RequestError`: 400 `request-refused`, exit 2 on the command line) that names the parameters; a station with no element at all is still not found (a 404). Ask for the whole `daily/data` (its list is unchanged), or give a latitude and longitude instead | 0.194.0, GH-4270, GH-4272 |
@@ -452,6 +453,7 @@ but the strings in `quality_flags` gain a token, and the stuck-sensor check keep
 | `wetterdienst alerts --target` wrote JSON whatever the name: `--target=feed.txt` or a name without an extension exited 0, `--target=x.csv` without `--format` wrote JSON, and `--format=geojson --target=x.json` wrote GeoJSON to a `.json` | the extension decides the format (`.json`, `.geojson`, `.csv`), and `--if-exists` and `--with-metadata` are accepted as for `stations`: `--target=feed.txt`, a name without an extension and `--format=geojson --target=x.json` exit 2; `--target=x.csv` writes CSV. Name the file after the format you want, or leave `--target` out and redirect stdout | 0.184.0, GH-3706 |
 | `wetterdienst about coverage` without `--provider` and `--network` listed every provider and network; `wetterdienst about providers --datasets` listed the resolutions and datasets of each network | **Breaking**: both options of `wetterdienst coverage` are required, and a call without them is a usage error (exit 2) that names `wetterdienst providers`, which is the list of every provider and network, each with `configured`; `--datasets` of `wetterdienst providers` is gone (`No such option`): the resolutions and datasets are `wetterdienst coverage --provider=... --network=...` (see the REST API row) | 0.186.0, GH-3996 |
 | `wetterdienst about auth`, `about coverage`, `about fields`, `about glossary` and `about providers` | **Breaking**: the group `about` is gone; the five are commands of `wetterdienst` itself, with the options and the output they had, named as their REST routes and MCP tools are: `wetterdienst auth`, `wetterdienst coverage`, `wetterdienst fields`, `wetterdienst glossary` and `wetterdienst providers`. `wetterdienst about` and `wetterdienst about <command>` are a usage error (exit 2) that says `` `wetterdienst about providers` moved to `wetterdienst providers` ``, and there is no alias. `info` stays | 0.186.0, GH-4000 |
+| `wetterdienst fields` printed the Python repr of a dictionary | **Breaking**: it prints JSON: double quotes, other escapes and line breaks. Read it with a JSON parser, not `ast.literal_eval` | 0.210.0, GH-5115 |
 | `wetterdienst issues` for DMO listed every lead time | `--lead-time long` for the long runs, short by default | 0.140.0, GH-2009 |
 | a download that failed printed a Python error | one line, exit 1 (`DownloadError`, `NoInternetError`) | 0.155.0 to 0.183.0, as under [Failures](#failures) |
 
