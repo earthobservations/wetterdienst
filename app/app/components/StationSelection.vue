@@ -3,6 +3,7 @@ import type { ParameterSelectionState } from '~/types/parameter-selection-state.
 import type { StationPickerMode, StationPickerTool } from '~/utils/station-picker-mode'
 import StationPicker from '~/components/StationPicker.vue'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
+import { stationListTimeout } from '~/utils/within-deadline'
 
 // The station picker of the explorer and the history, which holds the list of the stations of the dataset chosen
 // (fetched when the search is opened or the map shown, as it is large), the stations chosen, and those of a shared
@@ -76,6 +77,9 @@ const { data: stationsData, pending: stationsPending, error: stationsError, refr
 
 const allStations = computed(() => stationsData.value?.stations ?? [])
 
+// given up where no answer comes (GH-5137), by the time the network's list may take: passed with each request, as `useFetch`'s own option is read once
+const askStations = () => refreshStations({ timeout: stationListTimeout(props.parameterSelection) })
+
 // The list that could not be fetched, because no answer came to the request (GH-4866: nobody answered, a 429 or a 5xx, or an answer that is not the API's), is told as that, with a Retry that asks for it
 // again, and asked for again when the connection returns; an answer that says no (a 400, a 404) is the request's own, which asking again does not change
 // (with no parameter chosen no list is asked for, so there is nothing to retry)
@@ -96,7 +100,7 @@ async function fetchStations() {
   if (!props.parameterSelection.parameters?.length)
     return
   stationsLoaded.value = true
-  await refreshStations()
+  await askStations()
   // A failed request shouldn't count as "loaded" -- otherwise reopening the
   // picker would never retry, and the empty result would misleadingly look
   // like a confirmed "no stations found" instead of a failed request.

@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from '
 import { h, nextTick } from 'vue'
 import StationPicker from '~/components/StationPicker.vue'
 import StationSelection from '~/components/StationSelection.vue'
+import { CATALOGUE_TIMEOUT_MS, GHCN_LIST_TIMEOUT_MS } from '~/utils/within-deadline'
 
 const parameterSelection = {
   provider: 'dwd',
@@ -572,5 +573,29 @@ describe('stationSelection, the Retry of a list that could not be fetched', () =
     window.dispatchEvent(new Event('online'))
     await settle()
     expect(state.asked).toBe(before + 1)
+  })
+})
+
+// A list no answer comes to is given up, with the picker's failure and its Retry (GH-5137)
+describe('stationSelection with a server that hangs', () => {
+  it.each([
+    [parameterSelection, CATALOGUE_TIMEOUT_MS],
+    [{ ...parameterSelection, provider: 'noaa', network: 'ghcn', dataset: 'data' }, GHCN_LIST_TIMEOUT_MS],
+  ])('gives the list of $network up after %#', async (selection, expected) => {
+    const deadline = new AbortController()
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    onTestFinished(() => spy.mockRestore())
+    onTestFinished(registerEndpoint('/api/stations', () => new Promise(() => {})))
+
+    const wrapper = await mountSuspended(StationSelection, { props: { tool: 'explorer', parameterSelection: selection, multiple: true }, attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    const vm = wrapper.vm as any
+    vm.selectOpen = true
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(expected))
+    expect(vm.failed).toBe(false)
+
+    deadline.abort(new DOMException('The operation timed out.', 'TimeoutError'))
+    await vi.waitFor(() => expect(vm.failed).toBe(true))
+    expect(vm.stationsOutage).toBe(true)
   })
 })
