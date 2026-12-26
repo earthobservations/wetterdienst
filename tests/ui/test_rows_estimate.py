@@ -598,3 +598,59 @@ def test_the_whole_5_minute_dataset_counts_more_than_one_of_its_parameters() -> 
 
     assert whole >= 1.2 * 266 * 1_000
     assert whole > one
+
+
+# --- a ranked walk reads past a station without data (GH-5002) ------------------------------------------------------
+
+
+def _ranked(records: list[tuple[dt.datetime, dt.datetime]], rank: int, window: tuple[int, int]) -> StationsResult:
+    """Give stations by distance with these records, for a window of the years `window` of daily temperature."""
+    request = DwdObservationRequest(
+        parameters="daily/climate_summary/temperature_air_mean_2m",
+        start=dt.datetime(window[0], 1, 1, tzinfo=_UTC),
+        end=dt.datetime(window[1], 12, 31, tzinfo=_UTC),
+    )
+    stations = _stations_of(request, len(records), **_RECORD)
+    df = stations.df.with_columns(
+        pl.Series("start_timestamp", [start for start, _ in records], dtype=stations.df.schema["start_timestamp"]),
+        pl.Series("end_timestamp", [end for _, end in records], dtype=stations.df.schema["end_timestamp"]),
+    )
+    return replace(stations, df=df, _stations_filter=StationsFilter.BY_RANK, _rank=rank)
+
+
+_CLOSED = (dt.datetime(1937, 1, 1, tzinfo=_UTC), dt.datetime(1986, 6, 30, tzinfo=_UTC))
+_OPEN = (dt.datetime(1950, 1, 1, tzinfo=_UTC), dt.datetime(2026, 1, 1, tzinfo=_UTC))
+_YOUNG = (dt.datetime(2020, 1, 1, tzinfo=_UTC), dt.datetime(2026, 1, 1, tzinfo=_UTC))
+
+
+@pytest.mark.parametrize(
+    ("records", "rank", "years", "counted"),
+    [
+        # the nearest closed before the window: the next one is read and counted
+        ([_CLOSED, _OPEN, _OPEN], 1, (2000, 2000), 366),
+        # the nearest began after it, which the walk skips
+        ([_YOUNG, _OPEN, _OPEN], 1, (2000, 2000), 366),
+        # two places, of which the closed station takes none
+        ([_OPEN, _CLOSED, _OPEN, _OPEN], 2, (2000, 2000), 2 * 366),
+        # fewer stations with data than places
+        ([_CLOSED, _OPEN], 2, (2000, 2000), 366),
+        # none
+        ([_CLOSED, _CLOSED], 1, (2000, 2000), 0),
+        # a window every station has a record in: the first `rank`
+        ([_OPEN, _OPEN, _OPEN], 2, (2000, 2000), 2 * 366),
+    ],
+)
+def test_the_rows_of_a_rank_are_those_of_the_stations_its_walk_reads(
+    records: list[tuple[dt.datetime, dt.datetime]], rank: int, years: tuple[int, int], counted: int
+) -> None:
+    assert estimate_rows(_ranked(records, rank, years)) == counted
+
+
+def test_the_files_of_a_station_past_the_rank_are_counted() -> None:
+    """The station the walk reads for the closed one has the longer record, and so the larger file."""
+    stations = _ranked([_CLOSED, _OPEN], 1, (2000, 2000))
+    dataset = stations.request.parameters[0].dataset
+
+    assert estimate_largest_station_rows_read(stations) == _cells(
+        len(dataset.parameters), _OPEN[0], _OPEN[1], dataset.resolution.value
+    )

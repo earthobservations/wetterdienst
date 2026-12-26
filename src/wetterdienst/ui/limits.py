@@ -8,7 +8,8 @@ names the limit and says how to narrow the request. The limits are the `WD_RESTA
 one off. They hold for the REST API and the MCP tools, which are its routes; the library and the CLI have none.
 
 - **stations**: how many stations one `values` or `history` request may read. Counted from the selection, which
-  is a lookup in the station list the server already holds: a `rank` counts as that many. For `interpolate` and
+  is a lookup in the station list the server already holds: a `rank` counts as that many. The rows of a `rank` are
+  counted from the stations its walk reads as far as the list tells (`_station_ids_read`). For `interpolate` and
   `summarize`, how many stations with a record in the window lie within the widest radius of the request, which
   is the same lookup.
 - **rows**: how many rows an answer sent as one body (JSON, GeoJSON, a chart) may have, and, for a streamed answer
@@ -398,17 +399,33 @@ def _utc(value: dt.datetime) -> dt.datetime:
     return value if value.tzinfo else value.replace(tzinfo=dt.UTC)
 
 
-def _station_ids_read(stations: StationsResult) -> pl.Series:
-    """Give the ids of the stations a selection reads, in the order of the list: the window's, or a rank's."""
+def _station_ids_read(stations: StationsResult, df: pl.DataFrame) -> pl.Series:
+    """Give the ids of the stations the estimate counts, in the order of the list `df`: the window's, or a rank's.
+
+    A ranked walk reads outwards until `rank` stations have returned data, so it reads past a station that has none.
+    Counted are the stations up to the `rank`-th that the list gives a record in the window (`limit_to_window`, the
+    rule of a listing, on the bounds of `df`), those before it included, as the walk reads them; all of them where
+    fewer than `rank` have one (GH-5002). A station the list gives a record and that is empty all the same is not
+    known before it is read: the walk reads one more then, which this does not count.
+    """
     import polars as pl  # noqa: PLC0415
 
+    from wetterdienst.model.request import limit_to_window  # noqa: PLC0415
+    from wetterdienst.model.result import StationsFilter  # noqa: PLC0415
     from wetterdienst.model.station_window import stations_read  # noqa: PLC0415
 
-    ids = stations.df.get_column("station_id").unique(maintain_order=True)
+    ids = df.get_column("station_id").unique(maintain_order=True)
+    if stations._stations_filter is StationsFilter.BY_RANK and stations._rank:  # noqa: SLF001
+        with_record = df
+        if stations.start and stations.end and {"start_timestamp", "end_timestamp"} <= set(df.columns):
+            with_record = limit_to_window(df, stations.start, stations.end)
+        places = with_record.get_column("station_id").unique(maintain_order=True)
+        if places.len() < stations._rank:  # noqa: SLF001
+            return ids
+        last = places[stations._rank - 1]  # noqa: SLF001
+        return ids.head(cast("int", (ids == last).arg_max()) + 1)
     if (read := stations_read(stations)) is not None:
         return pl.Series(ids.name, read, dtype=ids.dtype)
-    if (count := selected_station_count(stations)) < ids.len():
-        return ids.head(count)
     return ids
 
 
@@ -468,9 +485,9 @@ def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tup
     df = stations.df
     if df.is_empty() or not stations.parameters:
         return {}, {}
-    df = df.filter(df.get_column("station_id").is_in(_station_ids_read(stations).implode()))
     # the dates a station's rows lie between, where those of the list do not say it (`eccc/observation`)
     df = stations.request._record_bounds(df)  # noqa: SLF001
+    df = df.filter(df.get_column("station_id").is_in(_station_ids_read(stations, df).implode()))
     parameters_of: dict[tuple[str, str], list[ParameterModel]] = {}
     for parameter in stations.parameters:
         key = (parameter.dataset.resolution.name, parameter.dataset.name.lower())

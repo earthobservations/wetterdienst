@@ -111,6 +111,10 @@ The estimate is an upper bound: the readings the resolution can hold in the wind
 - It runs between the start and end of the station's record, within the `timestamp`; in the wide `shape` it is one row
   per
   timestamp. For `interpolate` and `summarize` it is the readings of the window for each parameter.
+- A `rank` reads outwards until it has that many stations with values. Its rows are counted from the stations up to the
+  `rank`-th whose list record reaches the window, not from the `rank` nearest: a nearest station that closed before the
+  window takes no place. A station that the list gives a record and that is empty all the same is replaced by the next
+  one, which is not counted.
 - Where the provider reads per period (DWD), `periods=recent` is counted as the last two years, not the whole record,
   and `now` alone as the last four days (10 minute data) or five (1 and 5 minute).
 - A recent release that reaches back further (1 and 5 minute, annual) is counted from further back. A dataset with no
