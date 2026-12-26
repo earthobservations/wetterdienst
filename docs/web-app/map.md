@@ -37,7 +37,7 @@ Where no station is within 100 km, the panel says so.
 
 Changing the layer or the dataset keeps the place, not the number of the station (a forecast point and a measuring station can share a number): the station for the place is picked again in the new list.
 
-The panel finds a station by name or number and lists the ones near the centre of the map. By keyboard the arrow keys move the map and **Pick the centre of the map** picks the station within half a kilometre of the centre, else the station for the place at it (the same as a click of a mouse that is not on a dot).
+The panel finds a station by name or number, or by [another name of its place](search-and-settings.md#other-names-of-a-place), and lists the ones near the centre of the map. By keyboard the arrow keys move the map and **Pick the centre of the map** picks the station within half a kilometre of the centre, else the station for the place at it (the same as a click of a mouse that is not on a dot).
 
 ## The address
 

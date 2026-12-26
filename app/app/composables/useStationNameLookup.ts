@@ -25,10 +25,10 @@ const LOOKUP_QUERY = { name_threshold: '0.99', rank: '1000' }
  * The stations of a list's network that the backend finds for a text by another name of their place ("Munich" finds
  * München, GH-5108), which the search of a loaded list, a match of the name's text, does not.
  *
- * The backend (`GET /api/stations?name=`) is asked only where the list is there, the text can be a name (`isPlaceQuery`),
- * the list matches fewer than `FEW_MATCHES` stations of its own. It is asked only where the browser is online: after a
- * pause in typing, and given up after `CATALOGUE_TIMEOUT_MS` or when the text changes. A lookup that fails says nothing and leaves the list as
- * it is. An answer is kept, so that a text typed again is not asked again.
+ * The backend (`GET /api/stations?name=`) is asked only where the browser is online, the list is there, the text can be
+ * a name (`isPlaceQuery`) and the list matches fewer than `FEW_MATCHES` stations of its own. It is asked after a pause
+ * in typing, and the request is given up after `CATALOGUE_TIMEOUT_MS` or when the text changes. A lookup that fails says
+ * nothing and leaves the list as it is. An answer is kept, so that a text typed again is not asked again.
  *
  * @param options What the lookup is of
  * @param options.text The text of the search

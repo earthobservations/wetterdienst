@@ -28,7 +28,7 @@ Each list is a group of its own, with the provider and the network on every resu
 
 In GHCN daily and DWD's measuring stations the names are matched in either spelling of an umlaut (`Fuhlsbüttel` and `FUHLSBUETTEL`, `München` and `MUENCHEN`), and an id or a WMO number matches as it is written in the lists (`1975` is `01975`).
 
-The map's own search of the panel is the same matcher (one function, `matchStations`), so it finds the same stations in the same order, in either spelling and by WMO number, lists the best 20 and says "Showing the first 20 of N stations" where there are more; the header's "N more" is that total less the three it shows.
+The map's own search of the panel is the same matcher (one function, `matchStations`), so it finds the stations of a layer in the same order, in either spelling and by WMO number, lists the best 20 and says "Showing the first 20 of N stations" where there are more; the header's "N more" is that total less the three it shows. The map's search also finds stations by [other names of their place](#other-names-of-a-place), which the header's does not.
 
 Where the matching runs: the forecast's points are asked of the backend by name (`GET /api/stations?provider=dwd&network=mosmix&name=`, its best five), as they always were, and the server of the app keeps none of them. GHCN daily and DWD's measuring stations are matched by the server of the app, which keeps each in its memory for a day and is told which to look in: `GET /_search/stations?q=hamburg&limit=4&lists=measured,ghcn` answers the best few of each with how many there are, 2 kB for a key, so the browser never downloads a list. The GHCN list is the one the map's own route keeps (`/_ghcn/map-stations`), read once for both as a stream of CSV (`format=csv`) into columns; DWD's measuring stations (1,284 stations, a few hundred kilobytes) are read the same way, but only the first time a search asks for them, which is when someone has turned them on.
 
@@ -59,6 +59,10 @@ A place is no station and has no measurements, so it is used for **the closest s
 A link carries a place as `lat`, `lon`, `placeName` and `placeRegion` (the position to four decimals, its name and where it lies), so that it shows the place without asking OpenStreetMap's search again; the key `place` is not used, since on the home page it names a station.
 
 The places are used in [Forecast](forecast.md#places), [Ask the weather](ask-the-weather.md#places) and the [Explorer](explorer.md#places).
+
+## Other names of a place
+
+The station lists of the tools (Forecast, Map, Climate stripes, Comparison, Explorer, History) match the text against the names they hold, so `Munich` is in none of them. Where a list matches fewer than five stations of its own, the app also asks the backend (`GET /api/stations?name=`, backend 0.209.0 or later) after a short pause in typing, and lists what it finds behind the list's own matches: `Munich` finds the stations of München. A lookup that fails or takes long leaves the list as it is.
 
 ## Saved places
 
