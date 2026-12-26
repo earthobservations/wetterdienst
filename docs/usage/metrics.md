@@ -34,7 +34,6 @@ make up a label value either: anything that is not a known route, method, tool, 
 - `server-busy` refusals are the requests and tool calls with that `problem`.
 - A stream that fails after it began counts as the `200` it started with.
 - The health probes count too (`/health`, `/ready`); the dashboard leaves them out.
-- `wetterdienst mcp`, the server on stdio, is not counted.
 
 </details>
 
