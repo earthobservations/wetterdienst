@@ -89,8 +89,9 @@ Types of changes:
 - The lock file, and so the Docker image, takes numcodecs 0.18.0, zarr 3.5.0, httpx2 2.18.2 and
   filelock 4.7.0 for their advisories. Those of numcodecs and zarr are mostly about reading a crafted
   Zarr store; wetterdienst only writes one, from Python and the command line. The minimum versions
-  are unchanged: in your own environment, upgrade these yourself if you read stores you did not
-  write. numcodecs 0.18.0 and zarr 3.5.0 need Python 3.12, so on 3.11 they cannot be had (GH-5124)
+  are unchanged, so upgrade these in your own environment too, numcodecs and zarr above all if you
+  read stores you did not write. numcodecs 0.18.0 and zarr 3.5.0 need Python 3.12, so on 3.11 they
+  cannot be had (GH-5124)
 
 ## [0.209.0] - 2026-12-25
 
