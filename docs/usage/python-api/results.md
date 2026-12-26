@@ -76,6 +76,7 @@ to `False`.
   protocol of `to_dict`, `to_json` and `to_format` that every result satisfies, the alerts of `dwd/alerts` too.
 - `with_metadata` raises an `ExportRefusedError` for a request the `Wetterdienst` registry does not name.
 - Where the wide shape merged several datasets into one row, `with_stations` lists a station once for each.
+- The stations and values results have `to_compact(with_metadata=False)`.
 - `HistoryResult` and `stations.history()` take `to_compact(with_metadata=False, with_stations=False, sections=None)`;
   `with_stations` lists the stations of the request there. Compact text of other answers:
   [Compact format](../compact.md).
@@ -113,7 +114,7 @@ include axes and legend; `scale` multiplies them.
 
 ## Files and databases
 
-`result.to_target("csv://values.csv")` writes a file (CSV, JSON, Excel, Parquet, Feather, Zarr, NetCDF) or a
+`result.to_target("file://values.csv")` writes a file (CSV, JSON, Excel, Parquet, Feather, Zarr, NetCDF) or a
 database (SQLite, DuckDB, PostgreSQL, MySQL, CrateDB, InfluxDB). `stations.values().to_target(...)` writes station by
 station. Targets and `if_exists` modes are on [Export](../export.md).
 

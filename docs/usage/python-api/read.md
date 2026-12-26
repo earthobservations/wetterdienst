@@ -42,8 +42,10 @@ One row per reading, the same columns for every provider:
 | `value` | `Float64`, null where there is no reading |
 | `quality_flags` | `String`, null where there are none |
 
+Rows whose value is null are left out. `Options(drop_nulls=False)` keeps them, and so does the wide shape.
+
 An empty result has the same columns, so results concatenate and join with `stations.df` on `station_id`. With
-`Options(shape="wide")` each parameter is a column. The schemas are objects to assert against:
+`Options(shape="wide")` each parameter is a column, with its flags in `<parameter>_quality_flags`. The schemas are objects to assert against:
 
 | Schema in `wetterdienst.model.schema` | Frame |
 | --- | --- |
@@ -67,7 +69,8 @@ year, an interval (`"2017-01/2019-12"`) or one instant (`"2020-08-01T12"`).
 between providers: see [quality flags](../../data/quality-flags.md).
 
 The library also checks readings for numbers no sensor can produce. By default most checks make the value null and
-keep the number in `quality_flags` (`rejected:range,raw:4021`). `Options(plausibility="soft")` keeps every value and
+keep the number in `quality_flags` (`rejected:range,raw:4021`); such a row is in the result only with
+`drop_nulls=False` or in the wide shape. `Options(plausibility="soft")` keeps every value and
 flags it `suspect:<check>` instead:
 
 ```python

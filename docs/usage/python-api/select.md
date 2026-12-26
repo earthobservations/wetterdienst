@@ -89,9 +89,10 @@ request.filter_by_distance(latlon=hamburg, distance=20, unit="km").df.select("st
 request.filter_by_bbox(left=9.9, bottom=53.5, right=10.1, top=53.7).df.select("station_id", "name")
 ```
 
-`filter_by_rank` sorts **all** stations by distance into `stations.df`. The `rank` applies while the values are read:
-stations are read nearest first until `rank` of them had data. Read the stations that answered from
-`df_stations`:
+```{note}
+**The rank applies while reading.** `filter_by_rank` sorts **all** stations by distance into `stations.df`. Stations
+are read nearest first until `rank` of them had data, and `df_stations` of the values holds those that answered.
+```
 
 ```{code-cell}
 stations = request.filter_by_rank(latlon=hamburg, rank=2)

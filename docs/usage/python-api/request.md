@@ -85,10 +85,13 @@ DwdObservationRequest(parameters=["daily/kl"], periods="recent")
 DwdObservationRequest(parameters=["daily/kl"], periods=[Period.HISTORICAL, Period.RECENT])
 ```
 
-You rarely need it. Left out, DWD observation and phenology take the periods that hold your window, and other
-providers take every period the datasets publish. With a window too, `periods` limits what is read. An unknown value
-is an `InvalidEnumerationError` (`foo could not be parsed from Period. Valid values: historical, recent, now,
-future`), and so is a period that a dataset published under one period only does not have.
+You rarely need it. Left out, DWD observation, DWD phenology and HungaroMet take the periods that hold your window,
+and other providers take every period the datasets publish. With a window too, `periods` limits what is read.
+
+A value that is no period is an `InvalidEnumerationError` (`foo could not be parsed from Period. Valid values:
+historical, recent, now, future`). Periods that none of the requested datasets publishes are a `NoPeriodsFoundError`
+naming the ones they have; if only some are not published, they are skipped with a `period-not-published`
+[warning](../warnings.md). Both errors are a `RequestError`.
 
 ## Options
 
