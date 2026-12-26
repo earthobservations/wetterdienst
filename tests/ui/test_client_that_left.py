@@ -884,9 +884,11 @@ def test_the_walk_of_a_csv_stream_whose_station_raises_after_its_client_left_is_
 
 
 @pytest.mark.usefixtures("slow")
+@pytest.mark.parametrize("spec_version", ["2.3", "2.4"])
 def test_the_last_chunk_sent_of_a_csv_stream_that_timed_out_is_freed_without_a_collection(
     live_port: int,
     monkeypatch: pytest.MonkeyPatch,
+    spec_version: str,
 ) -> None:
     """The traceback of the `TimeoutError` holds the frames that had the chunk in hand (GH-5068)."""
 
@@ -905,6 +907,14 @@ def test_the_last_chunk_sent_of_a_csv_stream_that_timed_out_is_freed_without_a_c
         reading.set()
         assert release.wait(_HANG)
 
+    # uvicorn says 2.3; from 2.4 on Starlette makes a `ClientDisconnect` of the `TimeoutError`, an `OSError`
+    respond = streaming._EndsItsWork.__call__  # noqa: SLF001
+
+    async def speaking(response: object, scope: dict, receive: object, send: object) -> None:
+        scope["asgi"] = {**scope["asgi"], "spec_version": spec_version}
+        await respond(response, scope, receive, send)
+
+    monkeypatch.setattr(streaming._EndsItsWork, "__call__", speaking)  # noqa: SLF001
     monkeypatch.setattr(restapi, "csv_stream", chunks)
     time_out_when(monkeypatch, streaming, reading.is_set)
     gc.collect()

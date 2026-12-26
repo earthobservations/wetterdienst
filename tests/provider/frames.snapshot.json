@@ -1704,6 +1704,7 @@
   "tests/provider/eccc/test_api.py::test_eccc_rows_are_estimated_between_the_dates_of_the_station[after-the-station]": [["EcccObservationRequest", "f45da934", 1, "d3aa41d95bf91eaa"]],
   "tests/provider/eccc/test_api.py::test_eccc_rows_are_estimated_between_the_dates_of_the_station[before-the-collection]": [["EcccObservationRequest", "f45da934", 1, "2969878a7d4a6957"]],
   "tests/provider/eccc/test_api.py::test_eccc_rows_are_estimated_between_the_dates_of_the_station[before-the-station]": [["EcccObservationRequest", "f45da934", 1, "d3aa41d95bf91eaa"]],
+  "tests/provider/eccc/test_api.py::test_eccc_rows_are_estimated_between_the_dates_of_the_station[monthly-open]": [["EcccObservationRequest", "f45da934", 1, "3991ee4b6d0a3db4"]],
   "tests/provider/eccc/test_api.py::test_eccc_rows_without_a_window_are_estimated_from_the_station_s_first_date[daily]": [["EcccObservationRequest", "f45da934", 1, "d3aa41d95bf91eaa"]],
   "tests/provider/eccc/test_api.py::test_eccc_rows_without_a_window_are_estimated_from_the_station_s_first_date[hourly]": [["EcccObservationRequest", "f45da934", 1, "8ca50f70cf4c776e"]],
   "tests/provider/eccc/test_api.py::test_eccc_rows_without_a_window_are_estimated_from_the_station_s_first_date[monthly]": [["EcccObservationRequest", "f45da934", 1, "0146bb72237e6b67"]],

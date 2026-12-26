@@ -526,8 +526,9 @@ class EcccObservationRequest(TimeseriesRequest):
         """Give the station's FIRST_DATE and LAST_DATE as the bounds of its rows, not the dates of the collection.
 
         The dates of a collection follow the temperature and not every series: 5006 has DLY_LAST_DATE 1957-10-31 and
-        daily minimum temperatures in 1961, White Rock hourly rows from 1994 against a FIRST_DATE of 1929. Neither date
-        of a collection is outside the station's own (read 2026-12-26), so these only widen what is counted.
+        daily minimum temperatures in 1961, White Rock hourly rows from 1994 against a FIRST_DATE of 1929. No date of a
+        collection is outside the station's own (read 2026-12-26), so these only widen what is counted. An end the list
+        does not give, that of monthly (GH-3026), stays open.
         """
         bounds = self._collection_bounds
         if bounds is None or not {"start_timestamp", "end_timestamp"} <= set(df.columns):
@@ -538,7 +539,9 @@ class EcccObservationRequest(TimeseriesRequest):
             df.join(bounds, on=key, how="left", maintain_order="left")
             .with_columns(
                 pl.coalesce("first_date", "start_timestamp").alias("start_timestamp"),
-                pl.coalesce("last_date", "end_timestamp").alias("end_timestamp"),
+                pl.when(pl.col("end_timestamp").is_not_null())
+                .then(pl.coalesce("last_date", "end_timestamp"))
+                .alias("end_timestamp"),
             )
             .drop("first_date", "last_date")
         )

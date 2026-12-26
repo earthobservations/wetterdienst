@@ -1694,8 +1694,10 @@ _PICTON_STATION = _WHITE_ROCK_STATION | {
         # before the station began, and after it ended: the walk has nothing to read
         (_PICTON_STATION, "daily", "1950-07-01", "1950-07-31", 0),
         (_PICTON_STATION, "daily", "1970-07-01", "1970-07-31", 0),
+        # MLY_LAST_DATE says nothing of the rows (GH-3026), nor does LAST_DATE stand in for it
+        (_PICTON_STATION, "monthly", "1970-01-01", "1970-12-31", 12),
     ],
-    ids=["before-the-collection", "after-the-collection", "before-the-station", "after-the-station"],
+    ids=["before-the-collection", "after-the-collection", "before-the-station", "after-the-station", "monthly-open"],
 )
 def test_eccc_rows_are_estimated_between_the_dates_of_the_station(
     monkeypatch: pytest.MonkeyPatch,
@@ -1727,9 +1729,12 @@ def test_eccc_rows_without_a_window_are_estimated_from_the_station_s_first_date(
     stations = EcccObservationRequest(
         parameters=[(resolution, "data", parameter)], options=options_convert_units_false
     ).filter_by_station_id("5006")
-    # 1956-01-01 to 1961-12-01
-    readings = {"hourly": 51_865, "daily": 2162, "monthly": 72}
-    assert estimate_rows(stations) == readings[resolution]
+    # 1956-01-01 to 1961-12-01; the monthly end is not published, so monthly is counted to now
+    readings = {"hourly": 51_865, "daily": 2162}
+    if resolution in readings:
+        assert estimate_rows(stations) == readings[resolution]
+    else:
+        assert estimate_rows(stations) >= 12 * (2026 - 1956)
     # the stations keep the dates of the collection
     start = stations.df["start_timestamp"].item()
     assert (start and start.year) == {"hourly": 1960, "daily": 1956, "monthly": None}[resolution]

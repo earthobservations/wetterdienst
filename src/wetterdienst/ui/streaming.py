@@ -49,6 +49,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import polars as pl
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 from starlette.responses import StreamingResponse
 
 from wetterdienst.ui.problems import current_request_id
@@ -328,10 +329,11 @@ class _EndsItsWork(StreamingResponse):
             # has read: a cycle that only a full collection frees, though the rows are given back now
             drop_tracebacks(stalled)
             cut_stalled(scope, self._cancellation, self._stall_timeout, "stream")
-        except _ChunkTimeoutError as timed_out:
+        except (_ChunkTimeoutError, ClientDisconnect) as gone:
             # its traceback holds the frames of the response, and through them the last chunk that was sent: the same
-            # cycle (GH-5068). Raised again, so that the server cuts the connection
-            drop_tracebacks(timed_out)
+            # cycle (GH-5068). A server of ASGI 2.4 or later has the timeout, an `OSError`, raised from it as a
+            # `ClientDisconnect`. Raised again, so that the server cuts the connection
+            drop_tracebacks(gone)
             raise
         finally:
             if cancellation is not None:

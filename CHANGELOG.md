@@ -48,8 +48,9 @@ Types of changes:
   can be 1.8 MB (GH-5104)
 - `eccc/observation`: the row estimate counts a station between its `FIRST_DATE` and `LAST_DATE`, not
   the dates of its collection, which bound no rows: a station with rows before or after them was counted
-  as none. The server's row limits can now refuse such a request, and one without `timestamp` for a
-  station whose collection is much shorter than the station's own record is counted higher (GH-5086)
+  as none. The server's row limits can now refuse such a request. A station whose collection is much
+  shorter than its own record is counted higher too, without `timestamp` or with a window that reaches
+  beyond the collection, and such a request can be refused where it passed (GH-5086)
 - REST API: a `csv` stream that timed out, or whose station failed after its client left, no longer keeps
   what it had read until a full garbage collection (GH-5068)
 
