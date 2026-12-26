@@ -43,6 +43,9 @@ describe('the code block of the documentation', () => {
       const pre = wrapper.find('pre')
       expect(pre.attributes('tabindex')).toBe(tabindex)
       expect(pre.attributes('aria-label')).toBe(tabindex ? 'Output' : undefined)
+      // the box that scrolls is the only stop of the keyboard, and the only group of that name
+      const stops = [wrapper.element, ...wrapper.element.querySelectorAll('[tabindex="0"]')].filter((element: Element) => element.getAttribute('tabindex') === '0')
+      expect(stops).toHaveLength(tabindex ? 1 : 0)
       wrapper.unmount()
     }
     finally {

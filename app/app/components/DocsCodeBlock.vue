@@ -24,10 +24,19 @@ function copyCode() {
 const attrs = useAttrs()
 const isOutput = computed(() => attrs.filename === 'Output')
 
-const scrolls = ref(false)
+// set on the `pre` itself: what `ProsePre` is given, it puts on its own wrapper too, which would be a second stop of the keyboard
+const REACHABLE = { 'tabindex': '0', 'role': 'group', 'aria-label': 'Output' }
 function measure() {
   const pre = root.value?.querySelector('pre')
-  scrolls.value = isOutput.value && !!pre && pre.scrollWidth > pre.clientWidth + 1
+  if (!isOutput.value || !pre)
+    return
+  const scrolls = pre.scrollWidth > pre.clientWidth + 1
+  for (const [name, value] of Object.entries(REACHABLE)) {
+    if (scrolls)
+      pre.setAttribute(name, value)
+    else
+      pre.removeAttribute(name)
+  }
 }
 // the box changes with the window, the text in it with the arrival of the font
 useResizeObserver(() => isOutput.value ? [root.value, root.value?.querySelector('code')] : [], measure)
@@ -35,7 +44,6 @@ onMounted(() => {
   measure()
   void document.fonts?.ready.then(measure)
 })
-const reachable = computed(() => scrolls.value ? { 'tabindex': '0', 'role': 'group', 'aria-label': 'Output' } : {})
 
 /** The children of a node of the rendered Markdown: an array, or the slot a renderer passes them in */
 function childrenOf(node: VNode): VNode[] {
@@ -93,7 +101,7 @@ function content(): VNode[] {
       data-print="hide"
       @click="copyCode"
     />
-    <ProsePre v-bind="{ ...$attrs, ...reachable }" :copy="false">
+    <ProsePre v-bind="$attrs" :copy="false">
       <component :is="content" />
     </ProsePre>
   </div>
