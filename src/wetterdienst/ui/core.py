@@ -3064,9 +3064,11 @@ def get_glossary(
     `humidity_relative_max` and `humidity_relative_min`, and hiding those would be the more
     surprising behaviour. Use `limit` to bound the result instead.
 
-    The unit reported is the one a values request would actually return, so the `unit_targets` option is
-    honoured -- reporting the built-in default while `values` hands back Fahrenheit would make this
-    worse than saying nothing.
+    The unit reported is the one a values request returns with unit conversion on (the default), so the
+    `unit_targets` option is honoured -- reporting the built-in default while `values` hands back Fahrenheit would
+    make this worse than saying nothing. `convert_units` is not: with it off a values request answers in the unit of
+    its source, which differs between providers and which `coverage` gives as `unit_source`, or as `unit` where it
+    has no `unit_source`.
     """
     from wetterdienst.metadata.parameter_table import PARAMETER_TABLE, PARAMETERS  # noqa: PLC0415
     from wetterdienst.model.unit import UnitConverter  # noqa: PLC0415

@@ -10,7 +10,6 @@ import logging
 import sys
 import textwrap
 from pathlib import Path
-from pprint import pformat
 from typing import TYPE_CHECKING, Any, Literal, TypeVar, get_args
 
 import click
@@ -426,6 +425,12 @@ rank_opt = click.option(
     type=click.INT,
     help="The N stations closest to --latitude/--longitude, or the N best --name matches, best first.",
 )
+# of `values` and `statistics`, which take the closest stations that have values, not the closest of the listing
+data_rank_opt = click.option(
+    "--rank",
+    type=click.INT,
+    help="The N stations closest to --latitude/--longitude that have values, or the N best --name matches, best first.",
+)
 distance_opt = click.option(
     "--distance",
     type=click.FLOAT,
@@ -715,8 +720,8 @@ glossary_format_opt = click.option(
     "fmt",
     type=click.Choice(["json", "compact"], case_sensitive=False),
     default="json",
-    help="Output format: json, or compact (a header and a table of the parameters with a row for each: a fifth to "
-    "two fifths smaller than the JSON for a dozen entries or more, larger for a single one). Default: json",
+    help="Output format: json, or compact (a header and a table of the parameters with a row for each, two fifths to "
+    "three quarters smaller than the JSON). Default: json",
 )
 # the size of a chart, for --format of html, png, jpg, svg or pdf
 width_opt = click.option("--width", type=click.IntRange(min=1), help="Width of a rendered chart in pixels.")
@@ -774,10 +779,19 @@ with_metadata_target_opt = _bool_opt(
         "block in a Parquet, NetCDF or Zarr file; a database --target is refused. Default: false"
     ),
 )
+with_history_stations_opt = _bool_opt(
+    "--with-stations",
+    default=False,
+    help="Include the stations of the request in JSON or compact output. Default: false",
+)
+# of `values`: GeoJSON and the compact text list the stations without it
 with_stations_opt = _bool_opt(
     "--with-stations",
     default=False,
-    help="Include the stations in JSON/GeoJSON output. Default: false",
+    help=(
+        "Include in the JSON written to stdout the stations that have rows, one entry per dataset. GeoJSON and compact "
+        "always list them. Default: false"
+    ),
 )
 # of `interpolate` and `summarize`, whose stations are the ones the rows were made from
 with_estimate_stations_opt = _bool_opt(
@@ -2105,9 +2119,11 @@ def glossary(
 ) -> None:
     """Look up what a parameter measures and which unit it is returned in.
 
-    The unit shown is the one a values request would return, including any WD_TS_UNIT_TARGETS
-    override. `aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `sum`, ...),
-    null for a plain name; `coverage` has the one of each parameter of a network.
+    The unit shown is the one a values request returns with unit conversion on (the default), including any
+    WD_TS_UNIT_TARGETS override. With conversion off (for `values`, or WD_TS_CONVERT_UNITS=false) values are in the
+    source's unit, which `coverage` gives as `unit_source`, or as `unit` where it has no `unit_source`.
+    `aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `sum`, ...), null for
+    a plain name; `coverage` has the one of each parameter of a network.
 
     With --format=compact the same data is a text: a header and a table of the parameters, a row for each.
     """
@@ -2174,7 +2190,7 @@ def fields(
 ) -> None:
     """Describe the fields of a dataset's files, from the provider's own documentation.
 
-    DWD observation only: no other provider publishes such a description.
+    DWD observation only: no other provider publishes such a description. The answer is JSON.
     """
     from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
@@ -2207,9 +2223,7 @@ def fields(
         log.exception(msg)
         sys.exit(1)
 
-    output = pformat(dict(metadata))
-
-    print(output)  # noqa: T201
+    print(json.dumps(metadata, indent=2, ensure_ascii=False))  # noqa: T201
 
 
 @cli.command("stations", epilog=_examples(STATIONS_EXAMPLES))
@@ -2493,7 +2507,7 @@ def issues_cmd(
 )
 @pretty_opt
 @with_metadata_opt
-@with_stations_opt
+@with_history_stations_opt
 @debug_opt
 def history(
     *,
@@ -2607,7 +2621,7 @@ def history(
 @name_threshold_opt
 @latitude_opt
 @longitude_opt
-@rank_opt
+@data_rank_opt
 @distance_opt
 @left_opt
 @bottom_opt
@@ -3874,7 +3888,7 @@ def kostra(
 @name_opt
 @latitude_opt
 @longitude_opt
-@rank_opt
+@data_rank_opt
 @distance_opt
 @click.option(
     "--aggregate",

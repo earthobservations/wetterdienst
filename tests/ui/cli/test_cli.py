@@ -224,6 +224,19 @@ def test_cli_fields_applies_debug(monkeypatch: pytest.MonkeyPatch) -> None:
     assert levels == [True]
 
 
+def test_cli_fields_prints_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fields are JSON as the other listings are, not the Python repr they were (GH-5115)."""
+    described = {"parameters": {"fm": "mean of wind velocity m/s's", "tmk": "°C"}, "quality_information": None}
+    monkeypatch.setattr(
+        "wetterdienst.provider.dwd.observation.DwdObservationRequest.describe_fields",
+        lambda **_kwargs: described,
+    )
+    result = CliRunner().invoke(cli, [*_FIELDS, "--provider=dwd", "--network=observation"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout) == described
+    assert "°C" in result.stdout
+
+
 def test_cli_fields_tells_a_refused_request_as_a_usage_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """A period the dataset lacks is a `RequestError`: one line and exit 2, no traceback (GH-4896)."""
 
