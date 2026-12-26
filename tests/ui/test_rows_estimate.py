@@ -31,6 +31,7 @@ from wetterdienst.settings import RESTAPI_MAX_ROWS_IN_FLIGHT
 from wetterdienst.ui import restapi
 from wetterdienst.ui.limits import (
     READ_CELL_WEIGHT,
+    _station_ids_read,
     check_rows,
     estimate_largest_station_rows_read,
     estimate_rows,
@@ -655,3 +656,41 @@ def test_the_files_of_a_station_past_the_rank_are_counted() -> None:
     assert estimate_largest_station_rows_read(stations) == _cells(
         len(dataset.parameters), _OPEN[0], _OPEN[1], dataset.resolution.value
     )
+
+
+_JUST_CLOSED = (dt.datetime(1950, 1, 1, tzinfo=_UTC), dt.datetime(1999, 12, 31, tzinfo=_UTC))
+
+
+def test_a_station_that_closed_just_before_the_window_takes_no_place() -> None:
+    """A listing keeps it for two days, but the rows are counted to its end: the next station is the one counted."""
+    assert estimate_rows(_ranked([_JUST_CLOSED, _OPEN], 1, (2000, 2000))) == 366
+
+
+def test_a_station_whose_list_end_lags_takes_a_place() -> None:
+    """A list that ends yesterday is of a station that still reports: a window of today counts no station past it."""
+    now = dt.datetime.now(dt.UTC)
+    lagging = (_OPEN[0], now - dt.timedelta(days=1))
+    stations = _ranked([lagging, _OPEN], 1, (2000, 2000))
+    request = DwdObservationRequest(
+        parameters="daily/climate_summary/temperature_air_mean_2m", start=now, end=now + dt.timedelta(days=1)
+    )
+
+    today = replace(stations, request=request)
+
+    assert _station_ids_read(today, today.df).len() == 1
+
+
+def test_without_a_window_a_station_closed_before_the_release_takes_no_place() -> None:
+    """`periods=recent` has no file of it, so the walk reads the next one and parses that one's."""
+    request = DwdObservationRequest(parameters="daily/climate_summary/temperature_air_mean_2m", periods="recent")
+    stations = replace(_ranked([_CLOSED, _OPEN], 1, (2000, 2000)), request=request)
+
+    assert _station_ids_read(stations, stations.df).len() == 2
+
+
+def test_a_station_with_several_datasets_does_not_cut_the_walk_short() -> None:
+    """The first row of a station that has a record may come after another station's in the list."""
+    stations = _ranked([_CLOSED, _OPEN, _OPEN], 2, (2000, 2000))
+    df = stations.df.with_columns(pl.Series("station_id", ["x", "y", "x"]))
+
+    assert _station_ids_read(stations, df).to_list() == ["x", "y"]

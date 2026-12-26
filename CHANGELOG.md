@@ -55,8 +55,8 @@ Types of changes:
   what it had read until a full garbage collection (GH-5068)
 - REST API: the rows of a `rank` request were estimated from the `rank` nearest stations, though it
   reads farther ones where those have no record in the window. Where the nearest stations closed
-  before the window the estimate is higher now (also 0 before), so such a request can be refused for
-  its rows where it passed, or wait for the rows in flight (GH-5002)
+  before the window, or before the releases read, the estimate is higher now (also 0 before), so such
+  a request can be refused for its rows where it passed, or wait for the rows in flight (GH-5002)
 
 ## [0.209.0] - 2026-12-25
 

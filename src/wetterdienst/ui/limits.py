@@ -403,23 +403,19 @@ def _station_ids_read(stations: StationsResult, df: pl.DataFrame) -> pl.Series:
     """Give the ids of the stations the estimate counts, in the order of the list `df`: the window's, or a rank's.
 
     A ranked walk reads outwards until `rank` stations have returned data, so it reads past a station that has none.
-    Counted are the stations up to the `rank`-th that the list gives a record in the window (`limit_to_window`, the
-    rule of a listing, on the bounds of `df`), those before it included, as the walk reads them; all of them where
-    fewer than `rank` have one (GH-5002). A station the list gives a record and that is empty all the same is not
-    known before it is read: the walk reads one more then, which this does not count.
+    Counted are the stations up to the `rank`-th that takes a place (`_ids_taking_a_place`), those before it
+    included, as the walk reads them; all of them where fewer than `rank` take one (GH-5002). A station that takes a
+    place and is empty all the same is not known before it is read: the walk reads one more then, which this does not
+    count.
     """
     import polars as pl  # noqa: PLC0415
 
-    from wetterdienst.model.request import limit_to_window  # noqa: PLC0415
     from wetterdienst.model.result import StationsFilter  # noqa: PLC0415
     from wetterdienst.model.station_window import stations_read  # noqa: PLC0415
 
     ids = df.get_column("station_id").unique(maintain_order=True)
     if stations._stations_filter is StationsFilter.BY_RANK and stations._rank:  # noqa: SLF001
-        with_record = df
-        if stations.start and stations.end and {"start_timestamp", "end_timestamp"} <= set(df.columns):
-            with_record = limit_to_window(df, stations.start, stations.end)
-        places = with_record.get_column("station_id").unique(maintain_order=True)
+        places = ids.filter(ids.is_in(_ids_taking_a_place(stations, df).implode()))
         if places.len() < stations._rank:  # noqa: SLF001
             return ids
         last = places[stations._rank - 1]  # noqa: SLF001
@@ -427,6 +423,49 @@ def _station_ids_read(stations: StationsResult, df: pl.DataFrame) -> pl.Series:
     if (read := stations_read(stations)) is not None:
         return pl.Series(ids.name, read, dtype=ids.dtype)
     return ids
+
+
+def _ids_taking_a_place(stations: StationsResult, df: pl.DataFrame) -> pl.Series:
+    """Give the ids of the stations of `df` that the list leaves data for in what a ranked request reads.
+
+    That is the window, else what the releases read hold where `historical` is not one of them. The end of a station
+    is compared exactly, as the rows are counted to it, but for one that is still reporting, whose list end lags
+    (the lag of `limit_to_window` before now). A list without bounds, or a request with no such start, leaves every
+    station its place.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    from wetterdienst.model.request import limit_to_window  # noqa: PLC0415
+
+    ids = df.get_column("station_id")
+    if not {"start_timestamp", "end_timestamp"} <= set(df.columns):
+        return ids
+    now = dt.datetime.now(dt.UTC)
+    start, end = stations.start, stations.end
+    if start is None or end is None:
+        start, end = _start_of_releases(stations, now), now
+    if start is None:
+        return ids
+    ending_in_it = limit_to_window(df, start, end, end_buffer_days=0)
+    still_reporting = limit_to_window(df, now, end)
+    return pl.concat([ending_in_it, still_reporting]).get_column("station_id")
+
+
+def _start_of_releases(stations: StationsResult, now: dt.datetime) -> dt.datetime | None:
+    """Give where what a request without a window reads begins, None where it reads a record from its start."""
+    request = stations.request
+    if not request._selects_by_period:  # noqa: SLF001
+        return None
+    requested = set(cast("set[Period]", request.periods))
+    starts = []
+    for parameter in stations.parameters:
+        dataset = parameter.dataset
+        periods = requested & set(dataset.periods) or set(dataset.periods)
+        start = _start_of_periods_read(request, dataset, periods, now)
+        if start is None:
+            return None
+        starts.append(start)
+    return min(starts, default=None)
 
 
 #: what a cell of a wide row weighs next to a row of the long shape, measured once (GH-4899): a wide row of 14
