@@ -49,6 +49,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import polars as pl
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 from starlette.responses import StreamingResponse
 
 from wetterdienst.ui.problems import current_request_id
@@ -203,18 +204,20 @@ async def _drive(
         try:
             done, pending = await asyncio.wait({step}, timeout=seconds or None)
         except asyncio.CancelledError as gone:
+            step.add_done_callback(_forget_failure)
             # its traceback holds this frame, and through it the chunks and what they have read, in a cycle
             drop_tracebacks(gone)
             del chunks, step, running
             raise
         if not done:
+            step.add_done_callback(_forget_failure)
             tail = on_timeout()
             if tail is not None:
                 yield tail
                 return
             # as above: the traceback of the error holds this frame, and a cycle would keep what the walk has read
             del chunks, step, running, pending
-            raise TimeoutError
+            raise _ChunkTimeoutError
         chunk: bytes | object = step.result()
         if chunk is _DONE:
             return
@@ -248,6 +251,15 @@ def _retrieve(step: asyncio.Future) -> None:
     """Take the exception of a chunk that may be left behind: the stream has logged it, and the loop must not again."""
     if not step.cancelled():
         step.exception()
+
+
+def _forget_failure(step: asyncio.Future) -> None:
+    """Take the traceback from the exception of a chunk that nobody waits for any more, which `fail` has logged.
+
+    It holds the frames of the walk that raised it, in a cycle with the step that keeps the exception (GH-5068).
+    """
+    if not step.cancelled() and (error := step.exception()) is not None:
+        drop_tracebacks(error)
 
 
 def stream_response(
@@ -317,6 +329,12 @@ class _EndsItsWork(StreamingResponse):
             # has read: a cycle that only a full collection frees, though the rows are given back now
             drop_tracebacks(stalled)
             cut_stalled(scope, self._cancellation, self._stall_timeout, "stream")
+        except (_ChunkTimeoutError, ClientDisconnect) as gone:
+            # its traceback holds the frames of the response, and through them the last chunk that was sent: the same
+            # cycle (GH-5068). A server of ASGI 2.4 or later has the timeout, an `OSError`, raised from it as a
+            # `ClientDisconnect`. Raised again, so that the server cuts the connection
+            drop_tracebacks(gone)
+            raise
         finally:
             if cancellation is not None:
                 cancellation.set("response-ended")
@@ -357,6 +375,10 @@ def drop_tracebacks(error: BaseException) -> None:
         seen.add(id(current_))
         pending += [current_.__context__, current_.__cause__, *getattr(current_, "exceptions", ())]
         current_.__traceback__ = current_.__context__ = current_.__cause__ = None
+
+
+class _ChunkTimeoutError(TimeoutError):
+    """A chunk of a stream ran into the timeout and there is nothing to end the answer with (CSV)."""
 
 
 class Stalled(Exception):  # noqa: N818

@@ -503,9 +503,9 @@ class EcccObservationRequest(TimeseriesRequest):
     )
 
     # What the values read of the station list and the stations do not carry: for each station and dataset the station's
-    # FIRST_DATE and LAST_DATE stamped like the dates of the resolution (GH-2864); the hourly LAST_DATE is null, as the
-    # last hourly row is asked for. They are no column of the stations, whose dates are those of the collection
-    # (GH-2747).
+    # FIRST_DATE and LAST_DATE stamped like the dates of the resolution (GH-2864), which the row estimate counts a
+    # station between too (`_record_bounds`). They are no column of the stations, whose dates are those of the
+    # collection (GH-2747).
     _collection_bounds: pl.DataFrame | None = field(default=None, init=False, repr=False, compare=False)
 
     def _limit_to_window(self, df: pl.DataFrame) -> pl.DataFrame:
@@ -521,6 +521,30 @@ class EcccObservationRequest(TimeseriesRequest):
             return df
         began_after = bounds.filter(pl.col("first_date") > self.end)
         return df.join(began_after, on=["station_id", "resolution", "dataset"], how="anti", maintain_order="left")
+
+    def _record_bounds(self, df: pl.DataFrame) -> pl.DataFrame:
+        """Give the station's FIRST_DATE and LAST_DATE as the bounds of its rows, not the dates of the collection.
+
+        The dates of a collection follow the temperature and not every series: 5006 has DLY_LAST_DATE 1957-10-31 and
+        daily minimum temperatures in 1961, 27174 HLY_FIRST_DATE 2013-12-10 and hourly precipitation from 2007. No date
+        of a collection is outside the station's own (read 2026-12-26), so these only widen what is counted. An end the
+        list does not give, that of monthly (GH-3026), stays open.
+        """
+        bounds = self._collection_bounds
+        if bounds is None or not {"start_timestamp", "end_timestamp"} <= set(df.columns):
+            return df
+        key = ["station_id", "resolution", "dataset"]
+        # a station the list gives no date keeps what it has
+        return (
+            df.join(bounds, on=key, how="left", maintain_order="left")
+            .with_columns(
+                pl.coalesce("first_date", "start_timestamp").alias("start_timestamp"),
+                pl.when(pl.col("end_timestamp").is_not_null())
+                .then(pl.coalesce("last_date", "end_timestamp"))
+                .alias("end_timestamp"),
+            )
+            .drop("first_date", "last_date")
+        )
 
     def _all(self) -> pl.LazyFrame:
 
@@ -674,9 +698,7 @@ class EcccObservationRequest(TimeseriesRequest):
                 .dt.truncate(unit)
                 .dt.replace_time_zone("UTC"),
             )
-        # the last year of the hourly rows is that of the last row (``_years``), so LAST_DATE is not carried
         return df.with_columns(
-            pl.lit(None, dtype=pl.Datetime(time_zone="UTC")).alias("last_date"),
             *(
                 pl.struct([column, "timezone"])
                 .map_elements(
@@ -684,6 +706,6 @@ class EcccObservationRequest(TimeseriesRequest):
                     return_dtype=pl.Datetime(time_zone="UTC"),
                 )
                 .alias(column)
-                for column in ("start_timestamp", "end_timestamp", "first_date")
+                for column in ("start_timestamp", "end_timestamp", "first_date", "last_date")
             ),
         ).select(pl.all().exclude("timezone"))
