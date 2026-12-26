@@ -335,13 +335,16 @@ const searchAnnounced = useSettledAnnouncement(() => {
   if ((!props.places && !nameLookup.searched.value) || !open.value || !searchTerm.value.trim())
     return ''
   // once, with the stations of another name in it: a slow lookup is not waited for where there is something to tell meanwhile, and "0 results" is not said while it is asked
-  if (nameLookup.pending.value && (!nameLookup.overdue.value || !resultCount.value))
+  // (a failure of the places is said meanwhile, with no count)
+  if (nameLookup.pending.value && !resultCount.value)
+    return placesFailed.value ? t('shell.placesFailed') : ''
+  if (nameLookup.pending.value && !nameLookup.overdue.value)
     return ''
   // the greyed places of the text before are listed until its own are there: no count until then, which would say "0 results" for a text that is being searched (GH-4775)
   if (placeItems.value.some(item => item.disabled) || (placesDown.value && placesPending.value))
     return ''
   return `${t('shell.resultsCount', resultCount.value)}${placesFailed.value ? `. ${t('shell.placesFailed')}` : ''}`
-})
+}, () => searchTerm.value.trim())
 
 // The search's model: the picked stations as items, an array for several and one item (or none) for one. A pick is judged by the answers of the text it was made in, so
 // the text is cleared here, once the pick is read, and not by the menu (`reset-search-term-on-select` is off on it): Nuxt UI 4.13 clears it before it hands the pick on

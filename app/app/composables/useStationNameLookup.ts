@@ -107,14 +107,14 @@ export function useStationNameLookup(options: {
 }
 
 /**
- * What a live region is to say: `source`, a moment after it last changed, and nothing from the change until then, so
- * that the same words said of another text are said again.
+ * What a live region is to say: `source`, a moment after it or the text it is about last changed, and nothing from the
+ * change until then, so that the same words said of another text are said again.
  */
-export function useSettledAnnouncement(source: () => string) {
+export function useSettledAnnouncement(source: () => string, about: () => string) {
   const said = ref('')
-  const wanted = computed(source)
+  const wanted = [computed(source), computed(about)]
   watch(wanted, () => said.value = '')
-  watchDebounced(wanted, value => said.value = value, { debounce: 600 })
+  watchDebounced(wanted, ([value]) => said.value = value ?? '', { debounce: 600 })
   return said
 }
 

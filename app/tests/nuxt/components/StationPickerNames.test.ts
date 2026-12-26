@@ -214,4 +214,16 @@ describe('the search of the picker and other names of a place', () => {
     await vi.advanceTimersByTimeAsync(LOOKUP_DEBOUNCE_MS + 800)
     await vi.waitFor(() => expect(announced(wrapper)).toBe('1 result'))
   })
+
+  it('says the count again for a text typed before, whose answer is kept', async () => {
+    respond = () => ({ stations: [muenchen] })
+    const { wrapper, picker } = await mountPicker()
+    for (const text of ['Monac', 'Monaco', 'Monac']) {
+      await type(picker, text)
+      expect(announced(wrapper)).toBe('')
+      await vi.advanceTimersByTimeAsync(LOOKUP_DEBOUNCE_MS + 800)
+      await vi.waitFor(() => expect(announced(wrapper)).toBe('1 result'))
+    }
+    expect(asked).toHaveLength(2)
+  })
 })

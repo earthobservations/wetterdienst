@@ -316,7 +316,7 @@ const resultsTotal = computed(() => searched.value.total + others.value.length)
 // what a screen reader is told where the backend was asked: how many there are, once, with the other names in (none is told by the note that there is none)
 const resultsAnnounced = useSettledAnnouncement(() => nameLookup.searched.value && (!nameLookup.pending.value || nameLookup.overdue.value) && found.value.length
   ? t('shell.resultsCount', resultsTotal.value)
-  : '')
+  : '', () => search.value.trim())
 const entries = computed(() => searching.value ? found.value : near.value)
 const countLabel = computed(() => t('mapTool.count', { count: stations.value.length, shown: formatNumber(stations.value.length, formatLanguage.value, 0) }))
 const mapLabel = computed(() => t('mapTool.mapLabel', { layer: layerLabel.value }))
