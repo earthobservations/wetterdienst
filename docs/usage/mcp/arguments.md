@@ -91,7 +91,7 @@ A tool leaves out some options, to keep the tool list small. The REST API, the c
 | `pretty`, `width`, `height`, `scale` | they change only how JSON or an image looks |
 | `html`, `png`, `jpg`, `svg`, `pdf` as `format` | a chart is not data |
 | `skip_empty`, `skip_threshold`, `skip_criteria` | models did not use them |
-| `plausibility_consistency`, `plausibility_elevation`, `plausibility_floor`, `plausibility_relations`, `plausibility_source`, `plausibility_step`, `plausibility_stuck` | `plausibility` sets every check |
+| `plausibility_consistency`, `plausibility_elevation`, `plausibility_floor`, `plausibility_relations`, `plausibility_source`, `plausibility_step`, `plausibility_stuck` | one mode sets them all |
 | `station_window_end_buffer`, `limits`, `plausibility_limits`, `min_gain_of_value_pairs`, `use_nearby_station_distance` | no plain request needs them |
 
 <!-- /not-taken -->
