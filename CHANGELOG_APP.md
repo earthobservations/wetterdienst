@@ -66,6 +66,8 @@ Types of changes:
   restart, instead of saying that places could not be searched (GH-4909)
 - `[Ask]` an answer about a town that arrives while a picked language is still loading no longer
   cancels the change of language (GH-5147)
+- `[Ask]` a place chosen and left before its answer arrives is no longer kept; choose it again. Its
+  answer also wrote its address onto the page the reader had gone to (GH-5147)
 - `[History]` a link with stations and no resolution keeps the stations (GH-4909)
 - `[Stripes]` a setting changed before the station list has arrived no longer drops the linked
   station from the address (GH-4909)
