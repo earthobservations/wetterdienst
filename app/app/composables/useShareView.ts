@@ -7,11 +7,6 @@
 export interface ShareAddition {
   /** The query keys the link has beside the address's own, or none where the tool has nothing to add now */
   query?: () => Record<string, string>
-  /**
-   * Whether what the tool's picture shows is on the screen: the stripes drawn, the forecast loaded. The picture's address is offered only then, as it
-   * answers the picture of what the reader sees, and an error picture (no such station, a record too short) where there is nothing drawn
-   */
-  imageShown?: () => boolean
   /** Whether what it adds is the reader's own position, which the control says on the press, so that nobody sends it without knowing */
   ownPosition?: () => boolean
 }

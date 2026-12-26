@@ -18,7 +18,7 @@ Sì. L'indirizzo contiene il livello, la risoluzione, il dataset, la stazione e 
 
 ### Da dove vengono gli avvisi?
 
-Dagli avvisi ufficiali del DWD, per tutta la Germania, richiesti di nuovo ogni 5 minuti. Vedi [Avvisi meteo](/docs/web-app/map#weather-warnings).
+Dagli avvisi ufficiali del DWD, per tutta la Germania, richiesti di nuovo ogni 5 minuti. Vedi [Avvisi meteo](/docs/web-app/map#weather-warnings). Con un luogo scelto sulla mappa e gli avvisi attivi, «Copia l'indirizzo dell'immagine degli avvisi» sotto gli avvisi del luogo copia l’indirizzo di un [badge](/docs/web-app/embedding#weather-warnings-as-a-badge) che li mostra, per un README o una pagina.
 
 ### Posso usare la mappa con la tastiera?
 

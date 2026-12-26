@@ -18,4 +18,4 @@ Tak. Miejscowość nie ma pomiarów ani własnej prognozy, więc strona pokazuje
 
 ### Czy mogę umieścić prognozę na swojej stronie lub w README?
 
-Tak, jako ramkę (`/widget`) albo jako obraz (`/meteogram.svg`). Zobacz [Osadzanie](/docs/web-app/embedding).
+Tak, jako ramkę (`/widget`) albo jako obraz (`/meteogram.svg`). Zobacz [Osadzanie](/docs/web-app/embedding). Adres obrazu daje na stronie ikona „Skopiuj adres obrazu prognozy” obok nazwy stacji.

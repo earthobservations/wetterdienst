@@ -46,11 +46,14 @@ While the browser has no connection, a notice "You are offline" stands over the 
 
 ## Share a view
 
-Every tool whose view is kept in its address (Forecast, Explorer, Climate stripes, History, Map, Heavy rainfall and Compare) has a **Share** button in the head of its page, beside **About** where it has one (on a narrow screen an icon in the row of the title, beside the ⓘ). It hands on what is on the screen:
+Every tool whose view is kept in its address (Forecast, Explorer, Climate stripes, History, Map, Heavy rainfall and Compare) has a **Share** button in the head of its page, beside **About** where it has one (on a narrow screen an icon in the row of the title, beside the ⓘ). One press hands on what is on the screen, the same in every tool:
 
-- **Copy link** puts the address of the page on the clipboard, as the address holds the view at that moment. The Heavy rainfall adds the point to it when it is your own position, which the address never holds, and says so.
-- **Share…** opens the share sheet of your device, where the browser has one. On a touch screen the button opens it at once, where the tool has no picture.
-- **Copy image address** is offered by the tools that have a picture of their view for a README, a wiki or a page (see [Embedding](embedding.md)), once the picture is on your screen (stripes drawn, forecast loaded): the Forecast's `/meteogram.svg` with the hours and panels the address names, the climate stripes' `/stripes.svg` with their kind and window, and the Map's `/warnings.svg` badge for the place in the address while the warnings are on. The Radar and the Query keep nothing in their address, so they have no Share button.
+- **With a mouse** it puts the address of the page on the clipboard, as the address holds the view at that moment, and says "Link copied".
+- **On a touch screen** it opens the share sheet of your device; where the browser has none, it copies the link.
+
+The Heavy rainfall adds the point to the link when it is your own position, which the address never holds, and says so. The Radar and the Query keep nothing in their address, so they have no Share button.
+
+The address of a picture of the view, for a README, a wiki or a page, is not the Share button's: it is copied where the tool shows the picture, on the Forecast, the Climate stripes and the Map (see [Embedding](embedding.md)).
 
 ## What is in it
 

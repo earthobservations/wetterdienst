@@ -49,6 +49,13 @@ Types of changes:
 - `[Docs]` the command line's table of compact text sizes gave the figures of the MCP tools; it now
   gives those measured on the command line, shorter against `coverage`, `providers`, `glossary` and
   `issues`, whose JSON is indented there (GH-5130)
+- `eccc/observation`: the row estimate counts a station between its `FIRST_DATE` and `LAST_DATE`, not
+  the dates of its collection, which bound no rows: a station with rows before or after them was counted
+  as none. The server's row limits can now refuse such a request. A station whose collection is much
+  shorter than its own record is counted higher too where the window reaches beyond the collection:
+  such a request can be refused where it passed, or wait for the rows in flight (GH-5086)
+- REST API: a `csv` stream that timed out, or whose station failed after its client left, no longer keeps
+  what it had read until a full garbage collection (GH-5068)
 
 ## [0.209.0] - 2026-12-25
 

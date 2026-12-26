@@ -18,7 +18,7 @@ Ja. Die Adresse enthält die Ebene, die Auflösung, den Datensatz, die Station u
 
 ### Woher kommen die Warnungen?
 
-Aus den amtlichen Warnungen des DWD, für ganz Deutschland, alle 5 Minuten neu abgefragt. Siehe [Wetterwarnungen](/docs/web-app/map#weather-warnings).
+Aus den amtlichen Warnungen des DWD, für ganz Deutschland, alle 5 Minuten neu abgefragt. Siehe [Wetterwarnungen](/docs/web-app/map#weather-warnings). Ist ein Ort auf der Karte gewählt und sind die Warnungen an, kopiert „Adresse des Warnungsbildes kopieren“ unter den Warnungen des Ortes die Adresse einer [Plakette](/docs/web-app/embedding#weather-warnings-as-a-badge) dazu, für eine README oder eine Seite.
 
 ### Kann ich die Karte mit der Tastatur bedienen?
 

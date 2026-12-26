@@ -18,4 +18,4 @@ Ja. Et sted har ingen målinger og ingen egen udsigt, så siden viser udsigten f
 
 ### Kan jeg sætte udsigten på min hjemmeside eller i en README?
 
-Ja, som en ramme (`/widget`) eller som et billede (`/meteogram.svg`). Se [Indlejring](/docs/web-app/embedding).
+Ja, som en ramme (`/widget`) eller som et billede (`/meteogram.svg`). Se [Indlejring](/docs/web-app/embedding). På siden giver ikonet “Kopiér adressen på udsigtsbilledet” ved siden af stationens navn dig billedets adresse.

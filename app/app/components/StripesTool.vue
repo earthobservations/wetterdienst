@@ -13,6 +13,7 @@ import { ghcnCountryName } from '~/utils/ghcn-country'
 import { GHCN_NETWORK } from '~/utils/map-tool'
 import { processingNote } from '~/utils/processing-note'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
+import { shareImage } from '~/utils/share'
 import { stripesMethodNote, stripesMirrorNote, stripesReferenceShort, stripesReferenceText, stripesSummaryParams, stripeYears } from '~/utils/stripes'
 import { isStripesDrawing, STRIPES_VIEW_QUERY, stripesViewFromQuery, stripesYearFromQuery } from '~/utils/stripes-model'
 import { MENU_SCALE } from '~/utils/stripes-option'
@@ -251,20 +252,25 @@ const fetchMirrorNote = ref('')
 // (GH-3980). A unit changed in the settings fetches this again, so that no selection the user has not confirmed is drawn
 interface ShownStripes { station: string, startYear: number | null, endYear: number | null }
 let shown: ShownStripes | null = null
-// the same, as a state the Share control reads: the stripes on the screen are the form's only while the station and the years are those they were fetched for
+// the same, as a state the picture's address reads: the stripes on the screen are the form's only while the station and the years are those they were fetched for
 const shownState = ref<ShownStripes | null>(null)
-// the Share control offers the address of the stripes' picture (`/stripes.svg`, GH-4786) once there are stripes on the screen: for a station that is chosen and not drawn (or has no record
-// the stripes can be made of) it would answer an error picture
-// the Share control's picture is of the reader's tool, not of a tour's copy
-if (!props.example) {
-  provideShareAddition({
-    imageShown: () => hasPlot.value && !plotFailed.value && Boolean(lastFetchedData.value) && shownState.value !== null
-      && selectedStation.value?.station_id === shownState.value.station
-      // and the address says the same (the tool reads it once: a step back in the history, or a link to the page itself, changes the address and not the stripes)
-      && route.query.station?.toString() === shownState.value.station && (route.query.kind?.toString() === 'precipitation' ? 'precipitation' : 'temperature') === kind.value
-      && stripesYearFromQuery(route.query.start_year) === shownState.value.startYear && stripesYearFromQuery(route.query.end_year) === shownState.value.endYear
-      && (startYear.value || null) === (shownState.value.startYear || null) && (endYear.value || null) === (shownState.value.endYear || null),
-  })
+// The address of the stripes' picture (`/stripes.svg`, GH-4786), offered beside the download once there are stripes on the screen: for a station that is chosen and
+// not drawn (or has no record the stripes can be made of) it would answer an error picture. The tour's copy has none: the address is the reader's
+const image = computed(() => {
+  const drawn = !props.example && hasPlot.value && !plotFailed.value && Boolean(lastFetchedData.value) && shownState.value !== null
+    && selectedStation.value?.station_id === shownState.value.station
+    // and the address says the same (the tool reads it once: a step back in the history, or a link to the page itself, changes the address and not the stripes)
+    && route.query.station?.toString() === shownState.value.station && (route.query.kind?.toString() === 'precipitation' ? 'precipitation' : 'temperature') === kind.value
+    && stripesYearFromQuery(route.query.start_year) === shownState.value.startYear && stripesYearFromQuery(route.query.end_year) === shownState.value.endYear
+    && (startYear.value || null) === (shownState.value.startYear || null) && (endYear.value || null) === (shownState.value.endYear || null)
+  return drawn ? shareImage('stripes', route.query, locale.value) : null
+})
+// the picture is the stripes: where the chart shows bars, which the downloads save, the entry says which picture it means
+const copyImageLabel = computed(() => t(variant.value === 'stripes' ? 'share.copyImage' : 'share.copyStripesImage'))
+const copyAddress = useCopyAddress()
+function copyImageAddress() {
+  if (image.value)
+    void copyAddress(new URL(image.value.path, window.location.origin).href, 'image')
 }
 // the unit changed while a fetch was under way: fetched again once it ends
 let refetchShownAfter = false
@@ -765,15 +771,20 @@ defineExpose({
             <div v-if="hasPlot && !plotFailed" class="mt-4 flex flex-col gap-2">
               <!-- not modal: a modal menu hides the page from assistive technology (aria-hidden) while its
              own trigger is still focusable in it -->
+              <!-- the entries wrap, and the menu stays in the window: a picture's address has a long name, and text can be large (WCAG 1.4.4) -->
               <UDropdownMenu
                 :modal="false"
+                :ui="{ content: 'max-w-[calc(100vw-1rem)]', itemLabel: 'overflow-visible whitespace-normal text-clip' }"
                 :items="showsTable
                   ? [[{ label: t('stripes.downloadCsv'), onSelect: () => downloadTable() }]]
-                  : [[
-                    { label: t('stripes.downloadPng'), onSelect: () => downloadStripes('png') },
-                    { label: t('stripes.downloadJpg'), onSelect: () => downloadStripes('jpeg') },
-                    { label: t('stripes.downloadSvg'), onSelect: () => downloadStripes('svg') },
-                  ]]"
+                  : [
+                    [
+                      { label: t('stripes.downloadPng'), onSelect: () => downloadStripes('png') },
+                      { label: t('stripes.downloadJpg'), onSelect: () => downloadStripes('jpeg') },
+                      { label: t('stripes.downloadSvg'), onSelect: () => downloadStripes('svg') },
+                    ],
+                    ...(image ? [[{ label: copyImageLabel, onSelect: () => copyImageAddress() }]] : []),
+                  ]"
               >
                 <UButton
                   data-tour="stripes-take"

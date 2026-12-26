@@ -1171,6 +1171,14 @@ class TimeseriesRequest:
             compare_start=self._station_list_bounds_hold,
         )
 
+    def _record_bounds(self, df: pl.DataFrame) -> pl.DataFrame:
+        """Give the stations with `start_timestamp` and `end_timestamp` as the bounds of their rows.
+
+        What the rows of a request are estimated from (`ui.limits`). A provider whose list dates bound no rows, but
+        which knows dates that do, overrides this.
+        """
+        return df
+
     @records_warnings()
     def all(self) -> StationsResult:
         """Get all stations.

@@ -18,7 +18,7 @@ Yes. The address holds the layer, the resolution, the dataset, the station and t
 
 ### Where do the warnings come from?
 
-From DWD's official warnings, for the whole of Germany, asked for again every 5 minutes. See [Weather warnings](/docs/web-app/map#weather-warnings).
+From DWD's official warnings, for the whole of Germany, asked for again every 5 minutes. See [Weather warnings](/docs/web-app/map#weather-warnings). With a place picked on the map and the warnings on, “Copy address of the warnings image” under the place’s warnings copies the address of a [badge](/docs/web-app/embedding#weather-warnings-as-a-badge) of them, for a README or a page.
 
 ### Can I use the map with the keyboard?
 

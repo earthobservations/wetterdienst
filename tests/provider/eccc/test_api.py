@@ -16,6 +16,7 @@ from wetterdienst.exceptions import NoInternetError, StationNotFoundError
 from wetterdienst.model.result import StationsFilter, StationsResult
 from wetterdienst.provider.eccc.observation import EcccObservationRequest
 from wetterdienst.provider.eccc.observation import api as eccc_api
+from wetterdienst.ui.limits import estimate_rows
 from wetterdienst.util.network import File
 
 
@@ -1664,3 +1665,76 @@ def test_eccc_the_list_start_of_a_collection_cuts_no_station_by_name_or_in_the_l
 
     assert by_name == found
     assert listed == found
+
+
+# PICTON A (STN_ID 5006) as the station list gives it (read 2026-12-26): the daily collection ends 1957-10-31 and the
+# station 1961-12-01, and the daily collection has temperatures of July 1961
+_PICTON_STATION = _WHITE_ROCK_STATION | {
+    "STN_ID": 5006,
+    "STATION_NAME": "PICTON A",
+    "TIMEZONE": "EST",
+    "FIRST_DATE": "1956-01-01 00:00:00",
+    "LAST_DATE": "1961-12-01 00:00:00",
+    "HLY_FIRST_DATE": None,
+    "HLY_LAST_DATE": None,
+    "DLY_FIRST_DATE": "1956-01-01 00:00:00",
+    "DLY_LAST_DATE": "1957-10-31 00:00:00",
+    "MLY_FIRST_DATE": "1956-01-01 00:00:00",
+    "MLY_LAST_DATE": "1961-12-01 00:00:00",
+}
+
+
+@pytest.mark.parametrize(
+    ("station", "resolution", "start", "end", "rows"),
+    [
+        # the hourly collection of White Rock starts 1994, the station 1929: 48 hours of 2 days
+        (_WHITE_ROCK_STATION, "hourly", "1990-06-01", "1990-06-02", 48),
+        # Picton's daily collection ends 1957, the station 1961
+        (_PICTON_STATION, "daily", "1961-07-01", "1961-07-31", 31),
+        # before the station began, and after it ended: the walk has nothing to read
+        (_PICTON_STATION, "daily", "1950-07-01", "1950-07-31", 0),
+        (_PICTON_STATION, "daily", "1970-07-01", "1970-07-31", 0),
+        # MLY_LAST_DATE says nothing of the rows (GH-3026), nor does LAST_DATE stand in for it
+        (_PICTON_STATION, "monthly", "1970-01-01", "1970-12-31", 12),
+    ],
+    ids=["before-the-collection", "after-the-collection", "before-the-station", "after-the-station", "monthly-open"],
+)
+def test_eccc_rows_are_estimated_between_the_dates_of_the_station(
+    monkeypatch: pytest.MonkeyPatch,
+    options_convert_units_false: Options,
+    station: dict,
+    resolution: str,
+    start: str,
+    end: str,
+    rows: int,
+) -> None:
+    """The dates of a collection bound no rows, so the row limits count between the station's (GH-5086)."""
+    _serve_eccc(monkeypatch, [], station)
+    parameter = "temperature_air_2m" if resolution == "hourly" else "temperature_air_mean_minmax_2m"
+    stations = EcccObservationRequest(
+        parameters=[(resolution, "data", parameter)], start=start, end=end, options=options_convert_units_false
+    ).filter_by_station_id(str(station["STN_ID"]))
+    assert estimate_rows(stations) == rows
+
+
+@pytest.mark.parametrize("resolution", ["hourly", "daily", "monthly"])
+def test_eccc_rows_without_a_window_are_estimated_from_the_station_s_first_date(
+    monkeypatch: pytest.MonkeyPatch, options_convert_units_false: Options, resolution: str
+) -> None:
+    """The estimate without dates, which the server refuses for ECCC: the walk reads from the first row of the data."""
+    station = _PICTON_STATION | {"HLY_FIRST_DATE": "1960-01-01 00:00:00", "HLY_LAST_DATE": "1960-01-31 00:00:00"}
+    station |= {"MLY_FIRST_DATE": None}
+    _serve_eccc(monkeypatch, [], station)
+    parameter = "temperature_air_2m" if resolution == "hourly" else "temperature_air_mean_minmax_2m"
+    stations = EcccObservationRequest(
+        parameters=[(resolution, "data", parameter)], options=options_convert_units_false
+    ).filter_by_station_id("5006")
+    # 1956-01-01 to 1961-12-01; the monthly end is not published, so monthly is counted to now
+    readings = {"hourly": 51_865, "daily": 2162}
+    if resolution in readings:
+        assert estimate_rows(stations) == readings[resolution]
+    else:
+        assert estimate_rows(stations) >= 12 * (2026 - 1956)
+    # the stations keep the dates of the collection
+    start = stations.df["start_timestamp"].item()
+    assert (start and start.year) == {"hourly": 1960, "daily": 1956, "monthly": None}[resolution]
