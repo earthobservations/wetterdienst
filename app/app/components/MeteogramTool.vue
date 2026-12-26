@@ -775,8 +775,8 @@ defineExpose({
                     size="xs"
                     variant="ghost"
                     color="neutral"
-                    :title="t('share.copyImage')"
-                    :aria-label="t('share.copyImage')"
+                    :title="t('share.copyForecastImage')"
+                    :aria-label="t('share.copyForecastImage')"
                     data-testid="copy-image-address"
                     @click="copyImageAddress"
                   />

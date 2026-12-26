@@ -18,7 +18,7 @@ Jo. De Adress hett de Ebene, de Oplösung, den Datensatz, de Station un de Posit
 
 ### Woher kamt de Warnungen?
 
-Ut de amtlichen Warnungen vun'n DWD, för heel Düütschland, all 5 Minuten nee afraagt. Kiek [Wedderwarnungen](/docs/web-app/map#weather-warnings). Is en Oort op de Koort utsöcht un sünd de Warnungen an, kopeert „Bildadress koperen“ ünner de Warnungen vun den Oort de Adress vun en [Plakett](/docs/web-app/embedding#weather-warnings-as-a-badge) dorto, för en README oder en Siet.
+Ut de amtlichen Warnungen vun'n DWD, för heel Düütschland, all 5 Minuten nee afraagt. Kiek [Wedderwarnungen](/docs/web-app/map#weather-warnings). Is en Oort op de Koort utsöcht un sünd de Warnungen an, kopeert „Adress vun dat Warnbild koperen“ ünner de Warnungen vun den Oort de Adress vun en [Plakett](/docs/web-app/embedding#weather-warnings-as-a-badge) dorto, för en README oder en Siet.
 
 ### Kann ik de Kaart mit de Tastatur bedenen?
 

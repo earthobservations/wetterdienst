@@ -2130,6 +2130,9 @@
   "share": {
     "button": "Share",
     "copyImage": "Copy image address",
+    "copyForecastImage": "Copy address of the forecast image",
+    "copyStripesImage": "Copy address of the stripes image",
+    "copyWarningsImage": "Copy address of the warnings image",
     "linkCopied": "Link copied",
     "linkCopiedHint": "It opens this page with the choices the address holds.",
     "linkCopiedPosition": "It opens this page with the choices the address holds and the point of your position.",

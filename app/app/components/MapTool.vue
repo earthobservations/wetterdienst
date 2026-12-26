@@ -1157,12 +1157,13 @@ defineExpose({
             <UButton
               v-if="image"
               type="button"
-              :label="t('share.copyImage')"
+              :label="t('share.copyWarningsImage')"
               icon="i-ph-image"
               color="neutral"
               variant="ghost"
               size="xs"
               class="-ms-2 self-start"
+              :ui="{ label: 'overflow-visible whitespace-normal text-clip text-start' }"
               data-testid="copy-image-address"
               @click="copyImageAddress"
             />
@@ -1322,12 +1323,13 @@ defineExpose({
               <UButton
                 v-if="image"
                 type="button"
-                :label="t('share.copyImage')"
+                :label="t('share.copyWarningsImage')"
                 icon="i-ph-image"
                 color="neutral"
                 variant="ghost"
                 size="xs"
                 class="-ms-2 self-start"
+                :ui="{ label: 'overflow-visible whitespace-normal text-clip text-start' }"
                 data-testid="copy-image-address"
                 @click="copyImageAddress"
               />

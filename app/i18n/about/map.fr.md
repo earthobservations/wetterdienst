@@ -18,7 +18,7 @@ Oui. L'adresse contient la couche, la résolution, le jeu de données, la statio
 
 ### D'où viennent les avertissements ?
 
-Des avertissements officiels du DWD, pour toute l'Allemagne, redemandés toutes les 5 minutes. Voir [Avertissements météo](/docs/web-app/map#weather-warnings). Avec un lieu choisi sur la carte et les avertissements activés, « Copier l'adresse de l'image », sous les avertissements du lieu, copie l’adresse d’un [badge](/docs/web-app/embedding#weather-warnings-as-a-badge) de ceux-ci, pour un README ou une page.
+Des avertissements officiels du DWD, pour toute l'Allemagne, redemandés toutes les 5 minutes. Voir [Avertissements météo](/docs/web-app/map#weather-warnings). Avec un lieu choisi sur la carte et les avertissements activés, « Copier l'adresse de l'image des avertissements », sous les avertissements du lieu, copie l’adresse d’un [badge](/docs/web-app/embedding#weather-warnings-as-a-badge) de ceux-ci, pour un README ou une page.
 
 ### Puis-je utiliser la carte au clavier ?
 

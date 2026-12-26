@@ -20,9 +20,9 @@ Types of changes:
 
 - `[Share]` the Share button does the same in every tool: with a mouse one press copies the link, on
   a touch screen it opens the device's share sheet (or copies the link where there is none). Its list
-  is gone. **Copy image address** is now beside the picture: the icon next to the widget's on the
-  Forecast, the Download image menu of the Climate stripes, and under the warnings of a place on the
-  Map (GH-5128)
+  is gone. The picture's address is now copied beside the picture: by the icon next to the widget's
+  on the Forecast, in the Download image menu of the Climate stripes, and under the warnings of a
+  place on the Map (GH-5128)
 
 ### Fixed
 

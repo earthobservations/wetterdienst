@@ -23,7 +23,7 @@ A banner over the chart lists the DWD warnings for the forecast point: see [Weat
 
 ## On another site
 
-The chart can be framed on a website or drawn as an image: see [Embedding](embedding.md). The two icons beside the station's name open the frame and copy the image's address (**Copy image address**).
+The chart can be framed on a website or drawn as an image: see [Embedding](embedding.md). The two icons beside the station's name open the frame and copy the image's address (**Copy address of the forecast image**).
 
 ## The tour
 

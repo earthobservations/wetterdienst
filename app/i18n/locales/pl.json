@@ -2130,6 +2130,9 @@
   "share": {
     "button": "Udostępnij",
     "copyImage": "Skopiuj adres obrazu",
+    "copyForecastImage": "Skopiuj adres obrazu prognozy",
+    "copyStripesImage": "Skopiuj adres obrazu pasków",
+    "copyWarningsImage": "Skopiuj adres obrazu ostrzeżeń",
     "linkCopied": "Skopiowano link",
     "linkCopiedHint": "Otwiera tę stronę z wyborami zapisanymi w adresie.",
     "linkCopiedPosition": "Otwiera tę stronę z wyborami zapisanymi w adresie i punktem twojej pozycji.",

@@ -53,7 +53,7 @@ Every tool whose view is kept in its address (Forecast, Explorer, Climate stripe
 
 The Heavy rainfall adds the point to the link when it is your own position, which the address never holds, and says so. The Radar and the Query keep nothing in their address, so they have no Share button.
 
-The address of a picture of the view, for a README, a wiki or a page, is not the Share button's: **Copy image address** is where the tool shows the picture, on the Forecast, the Climate stripes and the Map (see [Embedding](embedding.md)).
+The address of a picture of the view, for a README, a wiki or a page, is not the Share button's: it is copied where the tool shows the picture, on the Forecast, the Climate stripes and the Map (see [Embedding](embedding.md)).
 
 ## What is in it
 

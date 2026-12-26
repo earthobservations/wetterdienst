@@ -2130,6 +2130,9 @@
   "share": {
     "button": "Teilen",
     "copyImage": "Bildadresse kopieren",
+    "copyForecastImage": "Adresse des Vorhersagebildes kopieren",
+    "copyStripesImage": "Adresse des Streifenbildes kopieren",
+    "copyWarningsImage": "Adresse des Warnungsbildes kopieren",
     "linkCopied": "Link kopiert",
     "linkCopiedHint": "Er öffnet diese Seite mit der Auswahl, die in der Adresse steht.",
     "linkCopiedPosition": "Er öffnet diese Seite mit der Auswahl, die in der Adresse steht, und dem Punkt deiner Position.",

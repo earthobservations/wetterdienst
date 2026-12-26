@@ -265,6 +265,8 @@ const image = computed(() => {
     && (startYear.value || null) === (shownState.value.startYear || null) && (endYear.value || null) === (shownState.value.endYear || null)
   return drawn ? shareImage('stripes', route.query, locale.value) : null
 })
+// the picture is the stripes: where the chart shows bars, which the downloads save, the entry says which picture it means
+const copyImageLabel = computed(() => t(variant.value === 'stripes' ? 'share.copyImage' : 'share.copyStripesImage'))
 const copyAddress = useCopyAddress()
 function copyImageAddress() {
   if (image.value)
@@ -779,7 +781,7 @@ defineExpose({
                       { label: t('stripes.downloadJpg'), onSelect: () => downloadStripes('jpeg') },
                       { label: t('stripes.downloadSvg'), onSelect: () => downloadStripes('svg') },
                     ],
-                    ...(image ? [[{ label: t('share.copyImage'), onSelect: () => copyImageAddress() }]] : []),
+                    ...(image ? [[{ label: copyImageLabel, onSelect: () => copyImageAddress() }]] : []),
                   ]"
               >
                 <UButton

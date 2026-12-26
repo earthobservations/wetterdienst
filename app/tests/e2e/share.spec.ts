@@ -123,7 +123,7 @@ test.describe('on a wide screen', () => {
   test('copies the address of the forecast\'s picture with the icon beside the widget\'s, once the forecast is loaded', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/meteogram?station=10147')
     const copy = page.getByTestId('copy-image-address')
-    await expect(copy).toHaveAccessibleName(en.share.copyImage)
+    await expect(copy).toHaveAccessibleName(en.share.copyForecastImage)
     await copy.click()
     await expect(toastText(page, en.share.imageCopied)).toBeVisible()
     expect(await clipboard(page)).toBe(`${baseURL}/meteogram.svg?station=10147`)
@@ -143,7 +143,7 @@ test.describe('on a wide screen', () => {
   test('copies the address of the warnings\' badge under the warnings of the place on the Map, and has none with the warnings off', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/map?warnings=1&lat=53.5500&lon=9.9900')
     const copy = page.getByTestId('copy-image-address')
-    await expect(copy).toHaveText(en.share.copyImage)
+    await expect(copy).toHaveText(en.share.copyWarningsImage)
     await copy.click()
     await expect(toastText(page, en.share.imageCopied)).toBeVisible()
     expect(await clipboard(page)).toMatch(new RegExp(`^${baseURL}/warnings\\.svg\\?lat=53\\.5500&lon=9\\.9900$`))

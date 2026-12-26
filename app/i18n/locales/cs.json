@@ -2130,6 +2130,9 @@
   "share": {
     "button": "Sdílet",
     "copyImage": "Zkopírovat adresu obrázku",
+    "copyForecastImage": "Zkopírovat adresu obrázku předpovědi",
+    "copyStripesImage": "Zkopírovat adresu obrázku s pruhy",
+    "copyWarningsImage": "Zkopírovat adresu obrázku s výstrahami",
     "linkCopied": "Odkaz zkopírován",
     "linkCopiedHint": "Otevře tuto stránku s volbami, které obsahuje adresa.",
     "linkCopiedPosition": "Otevře tuto stránku s volbami, které obsahuje adresa, a s bodem tvé polohy.",

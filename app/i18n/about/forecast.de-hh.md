@@ -18,4 +18,4 @@ Jo. Een Oort hett keen Meten un keen egen Utsicht, dorüm wiest de Siet de Utsic
 
 ### Kann ik de Utsicht op mien Websiet oder in een README inbinnen?
 
-Jo, as Frame (`/widget`) oder as Bild (`/meteogram.svg`). Kiek [Inbetten](/docs/web-app/embedding). Op de Siet kopeert dat Teken „Bildadress koperen“ blangen den Naam vun de Statschoon de Adress vun dat Bild.
+Jo, as Frame (`/widget`) oder as Bild (`/meteogram.svg`). Kiek [Inbetten](/docs/web-app/embedding). Op de Siet maakt dat dat Teken „Adress vun dat Utsichtbild koperen“ blangen den Naam vun de Statschoon.
