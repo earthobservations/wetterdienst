@@ -71,6 +71,12 @@ export const CONTROL_LABELS = {
   valuesOptions: 'explorer.valuesOptions',
 } as const
 
+/** The codes of empty values, whose hint names "Drop null values", which the wide table does not follow */
+const NULL_CODES: ReadonlySet<string> = new Set<WordedCode>(['missing-value-marker', 'calm-wind-direction', 'rejected-by-plausibility'])
+
+/** The codes of a parameter's missing values, which have a sentence for several parameters of a dataset (a `parameter` that is `resolution/dataset`) */
+export const DATASET_CODES: ReadonlySet<string> = new Set<WordedCode>(['no-station-within-distance', 'point-not-surrounded'])
+
 /** How many stations a sentence names; the server's list is itself cut, so the sentence never counts them */
 export const STATIONS_NAMED = 5
 
@@ -78,6 +84,10 @@ export interface WarningWords {
   t: (key: string, named?: Record<string, string>) => string
   /** The page the words are for: the Explorer's hints name controls the Query page does not have */
   page: 'explorer' | 'query'
+  /** The Explorer's mode of the request */
+  mode?: 'station' | 'interpolation' | 'summary'
+  /** A table with a column for each parameter, which keeps its empty values whatever "Drop null values" says */
+  wide?: boolean
   /** A `resolution/dataset[/parameter]` of the warning as the page writes it */
   subject: (path: string) => string
   /** A station's id as the page names it */
@@ -98,17 +108,24 @@ function lineOf(warning: ResponseWarning, words: WarningWords): WarningLine {
     return { text: warning.message.replaceAll('`', ''), lang: 'en' }
   const { t } = words
   const key = `serverWarnings.${code}`
-  // a warning about several parameters names none of them, and has a sentence that stands without
-  let text = !parameter && code === 'parameter-not-estimated' ? t(`${key}.general`) : t(`${key}.text`)
+  let sentence = 'text'
+  // a warning about several parameters names none of them, or their dataset only, and has a sentence that says so
+  if (!parameter && code === 'parameter-not-estimated')
+    sentence = 'general'
+  else if (parameter?.split('/').length === 2 && DATASET_CODES.has(code))
+    sentence = 'dataset'
+  let text = t(`${key}.${sentence}`)
   if (parameter)
     text = `${words.subject(parameter)}${t('common.colon')} ${text}`
+  if (words.page === 'explorer' && EXPLORER_HINTS.has(code) && !(words.wide && NULL_CODES.has(code))) {
+    const labels = Object.fromEntries(Object.entries(CONTROL_LABELS).map(([name, label]) => [name, t(label)]))
+    // a summary is the mode that covers the most parameters, so it is not offered to itself
+    const hint = code === 'parameter-not-estimated' && words.mode === 'summary' ? 'explorerSummary' : 'explorer'
+    text = `${text} ${t(`${key}.${hint}`, labels)}`
+  }
   if (stations?.length) {
     const named = stations.slice(0, STATIONS_NAMED).map(words.station).join('; ')
     text = `${text} ${t(code === 'timeout-partial' ? 'serverWarnings.stationsNotRead' : 'serverWarnings.stations', { stations: named })}`
-  }
-  if (words.page === 'explorer' && EXPLORER_HINTS.has(code)) {
-    const labels = Object.fromEntries(Object.entries(CONTROL_LABELS).map(([name, label]) => [name, t(label)]))
-    text = `${text} ${t(`${key}.explorer`, labels)}`
   }
   return { text }
 }

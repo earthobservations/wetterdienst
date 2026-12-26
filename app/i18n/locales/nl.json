@@ -1650,7 +1650,7 @@
       "text": "Een gekozen station biedt deze gegevens niet en is weggelaten. Kies een ander station."
     },
     "station-without-rows": {
-      "text": "Sommige gekozen stations hebben geen gegevens in dit resultaat, andere wel. Probeer een andere of langere periode.",
+      "text": "Sommige gekozen stations hebben geen gegevens in dit resultaat. Probeer een andere of langere periode.",
       "explorer": "De periode stel je in bij “{dateRange}”."
     },
     "no-station-read": {
@@ -1658,11 +1658,11 @@
     },
     "station-skipped": {
       "text": "Minstens één station is weggelaten omdat te weinig van zijn waarden zijn ingevuld.",
-      "explorer": "Zet bij “{valuesOptions}” “{skipEmpty}” uit of verlaag “{threshold}” om het te zien."
+      "explorer": "Heeft het wel waarden, zet dan bij “{valuesOptions}” “{skipEmpty}” uit of verlaag “{threshold}” om het te zien."
     },
     "positions-unavailable": {
       "text": "De bron zegt niet waar de stations van deze gegevens staan, dus er kan er geen bij een plaats worden gevonden.",
-      "explorer": "Zet “{mode}” op “{modeStation}” en kies stations op naam."
+      "explorer": "Zet “{mode}” op “{modeStation}” en kies zelf de stations."
     },
     "position-unplaced": {
       "text": "De bron geeft voor een station een verkeerde positie, dus een zoekopdracht bij een plaats vindt het niet. Kies je het op naam, dan krijg je de gegevens wel."
@@ -1671,7 +1671,7 @@
       "text": "Sommige stations staan niet in de lijst, omdat het interval waarmee ze melden bij geen van de hier aangeboden resoluties past."
     },
     "parameter-without-rows": {
-      "text": "Geen waarden in dit resultaat. De bron heeft er voor deze periode geen bij de gelezen stations. Probeer een langere of andere periode. Bij maand- en jaarwaarden moet de periode de eerste dag van de maand of het jaar bevatten."
+      "text": "Voor deze periode zijn bij de gelezen stations geen waarden gevonden. Probeer een langere of andere periode. Bij maand- en jaarwaarden moet de periode de eerste dag van de maand of het jaar bevatten."
     },
     "parameter-ended": {
       "text": "De bron publiceert deze waarden niet meer, dus de latere jaren van je periode ontbreken. Kies een periode die eerder eindigt."
@@ -1711,33 +1711,36 @@
       "text": "De server had niet genoeg tijd en gaf maar een deel van de stations terug. Kies minder stations of een kortere periode."
     },
     "source-data-left-out": {
-      "text": "De schatting berust op minder gegevens dan de bron heeft: sommige bestanden of waarden van stations in de buurt konden niet worden gebruikt. Ze kan minder nauwkeurig zijn. Probeer het later opnieuw."
+      "text": "De schatting berust op minder gegevens dan de bron heeft: sommige bestanden of waarden van stations in de buurt konden niet worden gebruikt. Ze kan minder nauwkeurig zijn. Kon een bestand niet worden gelezen, dan kan later opnieuw proberen helpen."
     },
     "no-station-within-distance": {
       "text": "Geen station met gegevens voor deze periode ligt dicht genoeg bij de plaats, dus er zijn geen waarden.",
-      "explorer": "Vergroot de stationsafstand bij “{interpolationOptions}”, “{advancedSettings}”, of kies een andere periode."
+      "explorer": "Vergroot de stationsafstand bij “{interpolationOptions}”, “{advancedSettings}”, of kies een andere periode.",
+      "dataset": "Sommige parameters van deze dataset hebben geen waarden, omdat geen station met gegevens voor deze periode dicht genoeg bij de plaats ligt."
     },
     "point-not-surrounded": {
       "text": "Interpolatie heeft stations aan meerdere kanten van de plaats nodig, en de stations binnen bereik omsluiten haar niet, dus de waarden zijn leeg.",
-      "explorer": "Vergroot de stationsafstand bij “{interpolationOptions}”, “{advancedSettings}”, of zet “{mode}” op “{modeSummary}”, dat het dichtstbijzijnde station neemt."
+      "explorer": "Vergroot de stationsafstand bij “{interpolationOptions}”, “{advancedSettings}”, of zet “{mode}” op “{modeSummary}”, dat het dichtstbijzijnde station neemt.",
+      "dataset": "Sommige parameters van deze dataset zijn leeg, omdat interpolatie stations aan meerdere kanten van de plaats nodig heeft en de stations binnen bereik haar niet omsluiten."
     },
     "parameter-not-estimated": {
-      "text": "Dit kan niet voor een plaats worden geschat, dus er zijn geen waarden.",
-      "general": "Sommige gekozen parameters kunnen niet voor een plaats worden geschat en zijn weggelaten.",
-      "explorer": "Zet voor gemeten waarden “{mode}” op “{modeStation}”."
+      "text": "Dit kan in deze modus niet voor een plaats worden geschat, dus er zijn geen waarden.",
+      "general": "Sommige gekozen parameters kunnen in deze modus niet voor een plaats worden geschat en zijn weggelaten.",
+      "explorer": "Zet “{mode}” op “{modeSummary}”, dat er meer van dekt, of op “{modeStation}” voor gemeten waarden.",
+      "explorerSummary": "Zet voor gemeten waarden “{mode}” op “{modeStation}”."
     },
     "elevation-unknown": {
       "text": "Stations met onbekende hoogte moesten worden weggelaten, en zonder die stations kunnen sommige parameters op deze hoogte niet worden geschat.",
       "explorer": "Maak het veld “{elevation}” leeg om ze mee te nemen."
     },
     "wmo-ids-unavailable": {
-      "text": "De WMO-stationsnummers konden niet aan de stations worden toegevoegd. De waarden zijn niet geraakt."
+      "text": "De WMO-stationsnummers konden niet aan de stations worden toegevoegd. Dit heeft geen invloed op de waarden."
     },
     "wigos-ids-unavailable": {
-      "text": "De WIGOS-stationsnummers konden niet aan de stations worden toegevoegd. De waarden zijn niet geraakt."
+      "text": "De WIGOS-stationsnummers konden niet aan de stations worden toegevoegd. Dit heeft geen invloed op de waarden."
     },
     "station-codes-unavailable": {
-      "text": "De korte codes van de stations konden niet worden toegevoegd. De waarden zijn niet geraakt."
+      "text": "De korte codes van de stations konden niet worden toegevoegd. Dit heeft geen invloed op de waarden."
     }
   },
   "query": {

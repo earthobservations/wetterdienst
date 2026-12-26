@@ -1650,7 +1650,7 @@
       "text": "Některá vybraná stanice tato data nenabízí a je vynechána. Vyber jinou stanici."
     },
     "station-without-rows": {
-      "text": "Některé vybrané stanice v tomto výsledku nemají data, jiné ano. Zkus jiné nebo delší období.",
+      "text": "Některé vybrané stanice v tomto výsledku nemají data. Zkus jiné nebo delší období.",
       "explorer": "Období nastavíš v poli „{dateRange}“."
     },
     "no-station-read": {
@@ -1658,11 +1658,11 @@
     },
     "station-skipped": {
       "text": "Alespoň jedna stanice je vynechána, protože má vyplněno příliš málo hodnot.",
-      "explorer": "Chceš-li ji vidět, v části „{valuesOptions}“ vypni „{skipEmpty}“ nebo sniž hodnotu „{threshold}“."
+      "explorer": "Pokud nějaké hodnoty má, zobrazíš ji, když v části „{valuesOptions}“ vypneš „{skipEmpty}“ nebo snížíš hodnotu „{threshold}“."
     },
     "positions-unavailable": {
       "text": "Zdroj neuvádí, kde stanice s těmito daty leží, takže žádnou nelze najít v okolí místa.",
-      "explorer": "Přepni „{mode}“ na „{modeStation}“ a vyber stanice podle názvu."
+      "explorer": "Přepni „{mode}“ na „{modeStation}“ a stanice si vyber sám."
     },
     "position-unplaced": {
       "text": "Zdroj uvádí u některé stanice chybnou polohu, proto ji hledání v okolí místa nenajde. Když ji vybereš podle názvu, data dostaneš."
@@ -1671,7 +1671,7 @@
       "text": "Některé stanice v seznamu nejsou, protože interval, v němž hlásí, neodpovídá žádnému zde nabízenému rozlišení."
     },
     "parameter-without-rows": {
-      "text": "V tomto výsledku nejsou žádné hodnoty. Zdroj je pro toto období u načtených stanic nemá. Zkus delší nebo jiné období. U měsíčních a ročních hodnot musí období obsahovat první den měsíce nebo roku."
+      "text": "Pro toto období se u načtených stanic nenašly žádné hodnoty. Zkus delší nebo jiné období. U měsíčních a ročních hodnot musí období obsahovat první den měsíce nebo roku."
     },
     "parameter-ended": {
       "text": "Zdroj tyto hodnoty přestal zveřejňovat, takže pozdější roky tvého období chybí. Vyber období, které končí dřív."
@@ -1711,20 +1711,23 @@
       "text": "Serveru vypršel čas a vrátil jen část stanic. Vyber méně stanic nebo kratší období."
     },
     "source-data-left-out": {
-      "text": "Odhad vychází z menšího množství dat, než zdroj má: některé soubory nebo hodnoty okolních stanic nešlo použít. Může být méně přesný. Zkus to později."
+      "text": "Odhad vychází z menšího množství dat, než zdroj má: některé soubory nebo hodnoty okolních stanic nešlo použít. Může být méně přesný. Pokud se nepodařilo načíst soubor, může pomoci zkusit to později."
     },
     "no-station-within-distance": {
       "text": "Žádná stanice s daty pro toto období není dost blízko místa, takže nejsou žádné hodnoty.",
-      "explorer": "Zvětši vzdálenost stanic v části „{interpolationOptions}“, „{advancedSettings}“, nebo vyber jiné období."
+      "explorer": "Zvětši vzdálenost stanic v části „{interpolationOptions}“, „{advancedSettings}“, nebo vyber jiné období.",
+      "dataset": "Některé parametry této datové sady nemají hodnoty, protože žádná stanice s daty pro toto období není dost blízko místa."
     },
     "point-not-surrounded": {
       "text": "Interpolace potřebuje stanice na více stranách od místa a ty dostupné ho neobklopují, takže hodnoty jsou prázdné.",
-      "explorer": "Zvětši vzdálenost stanic v části „{interpolationOptions}“, „{advancedSettings}“, nebo přepni „{mode}“ na „{modeSummary}“, kde se vezme nejbližší stanice."
+      "explorer": "Zvětši vzdálenost stanic v části „{interpolationOptions}“, „{advancedSettings}“, nebo přepni „{mode}“ na „{modeSummary}“, kde se vezme nejbližší stanice.",
+      "dataset": "Některé parametry této datové sady jsou prázdné, protože interpolace potřebuje stanice na více stranách od místa a ty dostupné ho neobklopují."
     },
     "parameter-not-estimated": {
-      "text": "Pro zvolené místo to nelze odhadnout, takže nejsou žádné hodnoty.",
-      "general": "Některé vybrané parametry nelze pro místo odhadnout a jsou vynechány.",
-      "explorer": "Naměřené hodnoty získáš, když přepneš „{mode}“ na „{modeStation}“."
+      "text": "V tomto režimu to pro místo nelze odhadnout, takže nejsou žádné hodnoty.",
+      "general": "Některé vybrané parametry nelze v tomto režimu pro místo odhadnout a jsou vynechány.",
+      "explorer": "Přepni „{mode}“ na „{modeSummary}“, kde jich je k dispozici víc, nebo na „{modeStation}“ pro naměřené hodnoty.",
+      "explorerSummary": "Naměřené hodnoty získáš, když přepneš „{mode}“ na „{modeStation}“."
     },
     "elevation-unknown": {
       "text": "Stanice s neznámou nadmořskou výškou bylo nutné vynechat a bez nich nelze pro tuto výšku některé parametry odhadnout.",

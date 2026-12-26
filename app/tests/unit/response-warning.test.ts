@@ -2,7 +2,7 @@ import type { ResponseWarning } from '#shared/types/api'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { CONTROL_LABELS, EXPLORER_HINTS, warningLines, WORDED_CODES } from '../../app/utils/response-warning'
+import { CONTROL_LABELS, DATASET_CODES, EXPLORER_HINTS, warningLines, WORDED_CODES } from '../../app/utils/response-warning'
 
 const localesDir = new URL('../../i18n/locales/', import.meta.url)
 const locales = readdirSync(localesDir).filter(file => file.endsWith('.json')).map(file => file.slice(0, -'.json'.length))
@@ -11,6 +11,36 @@ const catalogues = Object.fromEntries(locales.map(locale => [locale, JSON.parse(
 /** The codes the backend documents, which `tests/test_warning_codes_documented.py` holds to the code */
 const backendCodes = [...readFileSync(fileURLToPath(new URL('../../../src/wetterdienst/util/warning_codes.py', import.meta.url)), 'utf8')
   .matchAll(/WarningCode\(\s*"([a-z-]+)",/g)].map(match => match[1])
+
+/** The codes no answer to what the Explorer and the Query page ask for can carry, by why not */
+const NOT_MET = [
+  // stations are asked for by id, and no `periods`, `max_rows` or `sort` is sent
+  'stations-outside-window',
+  'period-not-published',
+  'period-not-narrowing',
+  'rows-capped',
+  'extreme-flagged',
+  // an MCP tool's answers
+  'answer-truncated',
+  'forecast-from-now',
+  'no-area-matched',
+  // `statistics`
+  'incomplete-groups',
+  'gaps-allowed',
+  'no-values-in-groups',
+  'completeness-unknown',
+  'ties-not-shown',
+  // other routes: `station-ids`, `providers`, `alerts`, `storm_cells`, the radar's frames
+  'network-failed',
+  'network-rate-limited',
+  'network-not-configured',
+  'station-file-unchecked',
+  'network-not-importable',
+  'no-alerts-for-place',
+  'no-storm-cells-for-place',
+  'scan-stale',
+  'radar-stale',
+]
 
 function wordsIn(locale: string, page: 'explorer' | 'query' = 'explorer') {
   // the named slots of a message filled in, which is all these messages use of vue-i18n
@@ -25,9 +55,9 @@ function wordsIn(locale: string, page: 'explorer' | 'query' = 'explorer') {
 const warning = (code: string, members: Partial<ResponseWarning> = {}): ResponseWarning => ({ code, message: `the server's \`option\` of ${code}`, ...members })
 
 describe('the words of the server\'s warnings (GH-5066)', () => {
-  it('words only codes the backend has', () => {
-    expect(backendCodes.length).toBeGreaterThan(40)
-    expect(WORDED_CODES.filter(code => !backendCodes.includes(code))).toEqual([])
+  // a code added to the backend fails here until it has words, or is listed as one the pages cannot get
+  it('words or rules out each code the backend has, and no other', () => {
+    expect([...WORDED_CODES, ...NOT_MET].sort()).toEqual([...backendCodes].sort())
   })
 
   it.each(locales)('%s has words for each code, and for no other', (locale) => {
@@ -35,7 +65,12 @@ describe('the words of the server\'s warnings (GH-5066)', () => {
     const codes = Object.keys(block).filter(key => !['stations', 'stationsNotRead'].includes(key))
     expect(codes.sort()).toEqual([...WORDED_CODES].sort())
     for (const code of WORDED_CODES) {
-      const expected = ['text', ...(EXPLORER_HINTS.has(code) ? ['explorer'] : []), ...(code === 'parameter-not-estimated' ? ['general'] : [])]
+      const expected = [
+        'text',
+        ...(EXPLORER_HINTS.has(code) ? ['explorer'] : []),
+        ...(DATASET_CODES.has(code) ? ['dataset'] : []),
+        ...(code === 'parameter-not-estimated' ? ['general', 'explorerSummary'] : []),
+      ]
       expect(Object.keys(block[code]).sort(), code).toEqual(expected.sort())
     }
   })
@@ -62,6 +97,24 @@ describe('the words of the server\'s warnings (GH-5066)', () => {
     }
     const query = warningLines([warning('station-skipped')], wordsIn('en', 'query'))[0]!.text
     expect(query).toBe(catalogues.en.serverWarnings['station-skipped'].text)
+  })
+
+  it('gives each hint only where the control does something', () => {
+    const [, key] = CONTROL_LABELS.dropNulls.split('.') as [string, string]
+    const dropNulls = catalogues.en.explorer[key]
+    expect(warningLines([warning('missing-value-marker')], wordsIn('en'))[0]!.text).toContain(dropNulls)
+    expect(warningLines([warning('missing-value-marker')], { ...wordsIn('en'), wide: true })[0]!.text).not.toContain(dropNulls)
+    const summary = catalogues.en.explorer.modeSummary
+    const notEstimated = [warning('parameter-not-estimated')]
+    expect(warningLines(notEstimated, { ...wordsIn('en'), mode: 'interpolation' })[0]!.text).toContain(summary)
+    expect(warningLines(notEstimated, { ...wordsIn('en'), mode: 'summary' })[0]!.text).not.toContain(summary)
+  })
+
+  it('says of a dataset that some of its parameters have no values, not that it has none', () => {
+    for (const code of DATASET_CODES) {
+      const [line] = warningLines([warning(code, { parameter: 'daily/kl' })], wordsIn('en', 'query'))
+      expect(line!.text).toBe(`<daily/kl>: ${catalogues.en.serverWarnings[code].dataset}`)
+    }
   })
 
   it('shows a code it does not know by the server\'s text, without its markup and marked as English', () => {

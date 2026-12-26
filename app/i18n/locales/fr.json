@@ -1650,7 +1650,7 @@
       "text": "Une station choisie ne propose pas ces données et est laissée de côté. Choisis une autre station."
     },
     "station-without-rows": {
-      "text": "Certaines stations choisies n'ont aucune donnée dans ce résultat, d'autres si. Essaie une période différente ou plus longue.",
+      "text": "Certaines stations choisies n'ont aucune donnée dans ce résultat. Essaie une période différente ou plus longue.",
       "explorer": "La période se règle sous « {dateRange} »."
     },
     "no-station-read": {
@@ -1658,11 +1658,11 @@
     },
     "station-skipped": {
       "text": "Au moins une station est laissée de côté parce que trop peu de ses valeurs sont renseignées.",
-      "explorer": "Pour la voir, désactive « {skipEmpty} » ou baisse « {threshold} » sous « {valuesOptions} »."
+      "explorer": "Si elle a des valeurs, désactive « {skipEmpty} » ou baisse « {threshold} » sous « {valuesOptions} » pour la voir."
     },
     "positions-unavailable": {
       "text": "La source n'indique pas où se trouvent les stations de ces données, aucune ne peut donc être trouvée près d'un lieu.",
-      "explorer": "Mets « {mode} » sur « {modeStation} » et choisis les stations par leur nom."
+      "explorer": "Mets « {mode} » sur « {modeStation} » et choisis toi-même les stations."
     },
     "position-unplaced": {
       "text": "La source donne une position fausse pour une station, une recherche près d'un lieu ne la trouve donc pas. En la choisissant par son nom, tu obtiens quand même ses données."
@@ -1671,7 +1671,7 @@
       "text": "Certaines stations ne figurent pas dans la liste, car l'intervalle auquel elles transmettent ne correspond à aucune des résolutions proposées ici."
     },
     "parameter-without-rows": {
-      "text": "Aucune valeur dans ce résultat. La source n'en a pas pour cette période aux stations lues. Essaie une période plus longue ou différente. Pour les valeurs mensuelles et annuelles, la période doit inclure le premier jour du mois ou de l'année."
+      "text": "Aucune valeur n'a été trouvée pour cette période aux stations lues. Essaie une période plus longue ou différente. Pour les valeurs mensuelles et annuelles, la période doit inclure le premier jour du mois ou de l'année."
     },
     "parameter-ended": {
       "text": "La source ne publie plus ces valeurs, les dernières années de ta période n'en ont donc pas. Choisis une période qui finit plus tôt."
@@ -1711,20 +1711,23 @@
       "text": "Le serveur a manqué de temps et n'a renvoyé qu'une partie des stations. Choisis moins de stations ou une période plus courte."
     },
     "source-data-left-out": {
-      "text": "L'estimation repose sur moins de données que n'en a la source : certains fichiers ou valeurs de stations voisines n'ont pas pu être utilisés. Elle peut être moins précise. Réessaie plus tard."
+      "text": "L'estimation repose sur moins de données que n'en a la source : certains fichiers ou valeurs de stations voisines n'ont pas pu être utilisés. Elle peut être moins précise. Si un fichier n'a pas pu être lu, réessayer plus tard peut aider."
     },
     "no-station-within-distance": {
       "text": "Aucune station ayant des données pour cette période n'est assez proche du lieu, il n'y a donc pas de valeurs.",
-      "explorer": "Augmente la distance des stations sous « {interpolationOptions} », « {advancedSettings} », ou choisis une autre période."
+      "explorer": "Augmente la distance des stations sous « {interpolationOptions} », « {advancedSettings} », ou choisis une autre période.",
+      "dataset": "Certains paramètres de ce jeu de données n'ont pas de valeurs, car aucune station ayant des données pour cette période n'est assez proche du lieu."
     },
     "point-not-surrounded": {
       "text": "L'interpolation a besoin de stations de plusieurs côtés du lieu, et celles à portée ne l'entourent pas : les valeurs sont vides.",
-      "explorer": "Augmente la distance des stations sous « {interpolationOptions} », « {advancedSettings} », ou mets « {mode} » sur « {modeSummary} », qui prend la station la plus proche."
+      "explorer": "Augmente la distance des stations sous « {interpolationOptions} », « {advancedSettings} », ou mets « {mode} » sur « {modeSummary} », qui prend la station la plus proche.",
+      "dataset": "Certains paramètres de ce jeu de données sont vides, car l'interpolation a besoin de stations de plusieurs côtés du lieu et celles à portée ne l'entourent pas."
     },
     "parameter-not-estimated": {
-      "text": "Cela ne peut pas être estimé pour un lieu, il n'y a donc pas de valeurs.",
-      "general": "Certains paramètres choisis ne peuvent pas être estimés pour un lieu et sont laissés de côté.",
-      "explorer": "Pour des valeurs mesurées, mets « {mode} » sur « {modeStation} »."
+      "text": "Cela ne peut pas être estimé pour un lieu dans ce mode, il n'y a donc pas de valeurs.",
+      "general": "Certains paramètres choisis ne peuvent pas être estimés pour un lieu dans ce mode et sont laissés de côté.",
+      "explorer": "Mets « {mode} » sur « {modeSummary} », qui en couvre davantage, ou sur « {modeStation} » pour des valeurs mesurées.",
+      "explorerSummary": "Pour des valeurs mesurées, mets « {mode} » sur « {modeStation} »."
     },
     "elevation-unknown": {
       "text": "Il a fallu écarter les stations d'altitude inconnue, et sans elles certains paramètres ne peuvent pas être estimés à cette altitude.",

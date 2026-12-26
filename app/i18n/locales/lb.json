@@ -1650,7 +1650,7 @@
       "text": "Eng gewielt Statioun bitt dës Daten net un a gouf ewechgelooss. Wiel eng aner Statioun."
     },
     "station-without-rows": {
-      "text": "E puer gewielt Statiounen hunn an dësem Resultat keng Donnéeën, anerer schonn. Probéier eng aner oder méi laang Period.",
+      "text": "E puer gewielt Statiounen hunn an dësem Resultat keng Donnéeën. Probéier eng aner oder méi laang Period.",
       "explorer": "D'Period stells du ënner „{dateRange}“ an."
     },
     "no-station-read": {
@@ -1658,11 +1658,11 @@
     },
     "station-skipped": {
       "text": "Mindestens eng Statioun gouf ewechgelooss, well ze wéineg vun hire Wäerter ausgefëllt sinn.",
-      "explorer": "Fir se ze gesinn, schalt ënner „{valuesOptions}“ „{skipEmpty}“ aus oder setz „{threshold}“ erof."
+      "explorer": "Huet se iwwerhaapt Wäerter, schalt ënner „{valuesOptions}“ „{skipEmpty}“ aus oder setz „{threshold}“ erof, fir se ze gesinn."
     },
     "positions-unavailable": {
       "text": "D'Quell seet net, wou d'Statioune vun dësen Daten leien, dofir kann keng an der Géigend vun enger Plaz fonnt ginn.",
-      "explorer": "Stell „{mode}“ op „{modeStation}“ a wiel d'Statioune no hirem Numm."
+      "explorer": "Stell „{mode}“ op „{modeStation}“ a wiel d'Statioune selwer aus."
     },
     "position-unplaced": {
       "text": "D'Quell gëtt fir eng Statioun eng falsch Positioun un, dofir fënnt eng Sich an der Géigend vun enger Plaz se net. Iwwer hiren Numm kriss du hir Daten awer."
@@ -1671,7 +1671,7 @@
       "text": "E puer Statioune stinn net an der Lëscht, well den Intervall, an deem si mellen, zu kenger vun den hei ugebuedenen Opléisunge passt."
     },
     "parameter-without-rows": {
-      "text": "Keng Wäerter an dësem Resultat. D'Quell huet fir dës Period bei de geliesene Statioune keng. Probéier eng méi laang oder aner Period. Bei Mount- a Joreswäerter muss d'Period den éischten Dag vum Mount oder Joer enthalen."
+      "text": "Fir dës Period goufe bei de geliesene Statioune keng Wäerter fonnt. Probéier eng méi laang oder aner Period. Bei Mount- a Joreswäerter muss d'Period den éischten Dag vum Mount oder Joer enthalen."
     },
     "parameter-ended": {
       "text": "D'Quell verëffentlecht dës Wäerter net méi, dofir feelen déi spéider Jore vun denger Period. Wiel eng Period, déi méi fréi ophält."
@@ -1711,20 +1711,23 @@
       "text": "De Server hat keng Zäit méi an huet nëmmen en Deel vun de Statioune geliwwert. Wiel manner Statiounen oder eng méi kuerz Period."
     },
     "source-data-left-out": {
-      "text": "D'Schätzung baséiert op manner Daten, wéi d'Quell huet: E puer Fichieren oder Wäerter vu Statiounen an der Géigend konnten net benotzt ginn. Si ka manner genee sinn. Probéier et méi spéit nach eng Kéier."
+      "text": "D'Schätzung baséiert op manner Daten, wéi d'Quell huet: E puer Fichieren oder Wäerter vu Statiounen an der Géigend konnten net benotzt ginn. Si ka manner genee sinn. Konnt e Fichier net gelies ginn, hëlleft vläicht e spéidere Versuch."
     },
     "no-station-within-distance": {
       "text": "Keng Statioun mat Daten fir dës Period läit no genuch bei der Plaz, dofir ginn et keng Wäerter.",
-      "explorer": "Setz d'Statiounsdistanz ënner „{interpolationOptions}“, „{advancedSettings}“, erop, oder wiel eng aner Period."
+      "explorer": "Setz d'Statiounsdistanz ënner „{interpolationOptions}“, „{advancedSettings}“, erop, oder wiel eng aner Period.",
+      "dataset": "E puer Parameter vun dësem Datesaz hu keng Wäerter, well keng Statioun mat Daten fir dës Period no genuch bei der Plaz läit."
     },
     "point-not-surrounded": {
       "text": "D'Interpolatioun brauch Statiounen op méi Säite vun der Plaz, an déi erreechbar ëmginn se net, dofir sinn d'Wäerter eidel.",
-      "explorer": "Setz d'Statiounsdistanz ënner „{interpolationOptions}“, „{advancedSettings}“, erop, oder stell „{mode}“ op „{modeSummary}“; dann gëtt déi nootst Statioun geholl."
+      "explorer": "Setz d'Statiounsdistanz ënner „{interpolationOptions}“, „{advancedSettings}“, erop, oder stell „{mode}“ op „{modeSummary}“; dann gëtt déi nootst Statioun geholl.",
+      "dataset": "E puer Parameter vun dësem Datesaz sinn eidel, well d'Interpolatioun Statiounen op méi Säite vun der Plaz brauch an déi erreechbar se net ëmginn."
     },
     "parameter-not-estimated": {
-      "text": "Dat léisst sech fir eng Plaz net schätzen, dofir ginn et keng Wäerter.",
-      "general": "E puer gewielt Parameter loosse sech fir eng Plaz net schätzen a goufen ewechgelooss.",
-      "explorer": "Fir gemoosse Wäerter stell „{mode}“ op „{modeStation}“."
+      "text": "Dat léisst sech an dësem Modus fir eng Plaz net schätzen, dofir ginn et keng Wäerter.",
+      "general": "E puer gewielt Parameter loosse sech an dësem Modus fir eng Plaz net schätzen a goufen ewechgelooss.",
+      "explorer": "Stell „{mode}“ op „{modeSummary}“, wat méi dovun ofdeckt, oder op „{modeStation}“ fir gemoosse Wäerter.",
+      "explorerSummary": "Fir gemoosse Wäerter stell „{mode}“ op „{modeStation}“."
     },
     "elevation-unknown": {
       "text": "Statiounen ouni bekannt Héicht hu missen ewechgelooss ginn, an ouni si loosse sech e puer Parameter fir dës Héicht net schätzen.",

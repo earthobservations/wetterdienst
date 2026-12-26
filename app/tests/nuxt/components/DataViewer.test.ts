@@ -2801,6 +2801,17 @@ describe('dataViewer says what its numbers are (GH-4868, GH-4908)', () => {
     expect(box().find('li span[lang="en"]').exists()).toBe(false)
   })
 
+  it('names the parameter or the dataset of a warning as the chart does', async () => {
+    const about = (parameter: string) => ({ code: 'point-not-surrounded', message: 'm', parameter })
+    registerEndpoint('/api/interpolate', () => answer([row('temperature_air_mean_2m', 1)], [about('daily/climate_summary/temperature_air_mean_2m'), about('daily/climate_summary')]))
+    const { wrapper, viewer } = await mountDataViewer(ref(atPoint('interpolation')))
+    await fetchData(viewer)
+    const lines = () => wrapper.findAll('[data-testid="response-warnings"] li').map(item => item.text())
+    await vi.waitFor(() => expect(lines()).toHaveLength(2))
+    expect(lines()[0]).toMatch(/^Daily \/ Climate summary \/ .+: Interpolation needs stations on several sides/i)
+    expect(lines()[1]).toMatch(/^Daily \/ Climate summary: Some parameters of this dataset are empty/i)
+  })
+
   it('says of an answer with no rows that the request was made, with its warnings', async () => {
     registerEndpoint('/api/values', () => answer([], [warning(1)]))
     const { wrapper, viewer } = await mountDataViewer()

@@ -1650,7 +1650,7 @@
       "text": "Jedna z wybranych stacji nie udostępnia tych danych i została pominięta. Wybierz inną stację."
     },
     "station-without-rows": {
-      "text": "Niektóre wybrane stacje nie mają danych w tym wyniku, a inne mają. Spróbuj innego lub dłuższego okresu.",
+      "text": "Niektóre wybrane stacje nie mają danych w tym wyniku. Spróbuj innego lub dłuższego okresu.",
       "explorer": "Okres ustawisz w polu „{dateRange}”."
     },
     "no-station-read": {
@@ -1658,11 +1658,11 @@
     },
     "station-skipped": {
       "text": "Co najmniej jedna stacja została pominięta, ponieważ ma wypełnionych zbyt mało wartości.",
-      "explorer": "Aby ją zobaczyć, wyłącz „{skipEmpty}” lub obniż „{threshold}” w sekcji „{valuesOptions}”."
+      "explorer": "Jeśli ma jakieś wartości, wyłącz „{skipEmpty}” lub obniż „{threshold}” w sekcji „{valuesOptions}”, aby ją zobaczyć."
     },
     "positions-unavailable": {
       "text": "Źródło nie podaje, gdzie leżą stacje z tymi danymi, więc nie da się znaleźć żadnej w pobliżu miejsca.",
-      "explorer": "Ustaw „{mode}” na „{modeStation}” i wybierz stacje po nazwie."
+      "explorer": "Ustaw „{mode}” na „{modeStation}” i samodzielnie wybierz stacje."
     },
     "position-unplaced": {
       "text": "Źródło podaje błędne położenie jednej ze stacji, więc wyszukiwanie w pobliżu miejsca jej nie znajdzie. Po wybraniu jej po nazwie dane są nadal dostępne."
@@ -1671,7 +1671,7 @@
       "text": "Niektórych stacji nie ma na liście, ponieważ odstęp, w jakim raportują, nie odpowiada żadnej z oferowanych tu rozdzielczości."
     },
     "parameter-without-rows": {
-      "text": "Brak wartości w tym wyniku. Źródło nie ma ich dla tego okresu na odczytanych stacjach. Spróbuj dłuższego lub innego okresu. W przypadku wartości miesięcznych i rocznych okres musi obejmować pierwszy dzień miesiąca lub roku."
+      "text": "Dla tego okresu nie znaleziono wartości na odczytanych stacjach. Spróbuj dłuższego lub innego okresu. W przypadku wartości miesięcznych i rocznych okres musi obejmować pierwszy dzień miesiąca lub roku."
     },
     "parameter-ended": {
       "text": "Źródło przestało publikować te wartości, więc brakuje późniejszych lat z twojego okresu. Wybierz okres, który kończy się wcześniej."
@@ -1711,20 +1711,23 @@
       "text": "Serwerowi zabrakło czasu i zwrócił tylko część stacji. Wybierz mniej stacji lub krótszy okres."
     },
     "source-data-left-out": {
-      "text": "Oszacowanie opiera się na mniejszej ilości danych, niż ma źródło: niektórych plików lub wartości pobliskich stacji nie dało się użyć. Może być mniej dokładne. Spróbuj później."
+      "text": "Oszacowanie opiera się na mniejszej ilości danych, niż ma źródło: niektórych plików lub wartości pobliskich stacji nie dało się użyć. Może być mniej dokładne. Jeśli nie udało się odczytać pliku, ponowna próba później może pomóc."
     },
     "no-station-within-distance": {
       "text": "Żadna stacja z danymi dla tego okresu nie leży dość blisko miejsca, więc nie ma wartości.",
-      "explorer": "Zwiększ odległość stacji w sekcji „{interpolationOptions}”, „{advancedSettings}”, lub wybierz inny okres."
+      "explorer": "Zwiększ odległość stacji w sekcji „{interpolationOptions}”, „{advancedSettings}”, lub wybierz inny okres.",
+      "dataset": "Niektóre parametry tego zbioru danych nie mają wartości, ponieważ żadna stacja z danymi dla tego okresu nie leży dość blisko miejsca."
     },
     "point-not-surrounded": {
       "text": "Interpolacja wymaga stacji z kilku stron miejsca, a te w zasięgu go nie otaczają, więc wartości są puste.",
-      "explorer": "Zwiększ odległość stacji w sekcji „{interpolationOptions}”, „{advancedSettings}”, lub ustaw „{mode}” na „{modeSummary}”, które bierze najbliższą stację."
+      "explorer": "Zwiększ odległość stacji w sekcji „{interpolationOptions}”, „{advancedSettings}”, lub ustaw „{mode}” na „{modeSummary}”, które bierze najbliższą stację.",
+      "dataset": "Niektóre parametry tego zbioru danych są puste, ponieważ interpolacja wymaga stacji z kilku stron miejsca, a te w zasięgu go nie otaczają."
     },
     "parameter-not-estimated": {
-      "text": "Tego nie da się oszacować dla miejsca, więc nie ma wartości.",
-      "general": "Niektórych wybranych parametrów nie da się oszacować dla miejsca i zostały pominięte.",
-      "explorer": "Aby uzyskać wartości zmierzone, ustaw „{mode}” na „{modeStation}”."
+      "text": "W tym trybie nie da się tego oszacować dla miejsca, więc nie ma wartości.",
+      "general": "Niektórych wybranych parametrów nie da się w tym trybie oszacować dla miejsca i zostały pominięte.",
+      "explorer": "Ustaw „{mode}” na „{modeSummary}”, które obejmuje ich więcej, lub na „{modeStation}”, aby uzyskać wartości zmierzone.",
+      "explorerSummary": "Aby uzyskać wartości zmierzone, ustaw „{mode}” na „{modeStation}”."
     },
     "elevation-unknown": {
       "text": "Trzeba było pominąć stacje o nieznanej wysokości, a bez nich niektórych parametrów nie da się oszacować na tej wysokości.",

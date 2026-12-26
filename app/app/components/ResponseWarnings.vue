@@ -7,8 +7,8 @@ import { stationWords, useWarningLines } from '~/composables/useWarningLines'
 
 const props = defineProps<{
   warnings: ResponseWarning[]
-  /** The stations the request named, for their names */
-  stations?: DetailStation[]
+  /** The request the answer is of, as the hints and the station names need it */
+  request?: { mode: 'station' | 'interpolation' | 'summary', query: Record<string, unknown>, stations: DetailStation[] }
 }>()
 
 const FIRST = 2
@@ -31,8 +31,10 @@ function subject(path: string) {
 
 const lines = computed(() => linesOf(props.warnings, {
   page: 'explorer',
+  mode: props.request?.mode,
+  wide: props.request?.query.shape === 'wide',
   subject,
-  station: stationWords(new Map(props.stations?.map(station => [station.id, station.name]))),
+  station: stationWords(new Map(props.request?.stations.map(station => [station.id, station.name]))),
 }))
 const shown = computed(() => open.value ? lines.value : lines.value.slice(0, FIRST))
 </script>

@@ -1650,7 +1650,7 @@
       "text": "A chosen station does not offer this data and is left out. Choose another station."
     },
     "station-without-rows": {
-      "text": "Some chosen stations have no data in this result, while others do. Try a different or longer period.",
+      "text": "Some chosen stations have no data in this result. Try a different or longer period.",
       "explorer": "You set the period under “{dateRange}”."
     },
     "no-station-read": {
@@ -1658,11 +1658,11 @@
     },
     "station-skipped": {
       "text": "At least one station is left out because too few of its values are filled in.",
-      "explorer": "To see it, switch off “{skipEmpty}” or lower “{threshold}” under “{valuesOptions}”."
+      "explorer": "If it has some values, switch off “{skipEmpty}” or lower “{threshold}” under “{valuesOptions}” to see it."
     },
     "positions-unavailable": {
       "text": "The source does not say where the stations of this data are, so none can be found near a place.",
-      "explorer": "Set “{mode}” to “{modeStation}” and choose stations by name."
+      "explorer": "Set “{mode}” to “{modeStation}” and pick the stations yourself."
     },
     "position-unplaced": {
       "text": "The source gives a wrong position for a station, so a search near a place cannot find it. Choosing it by name still gives its data."
@@ -1671,7 +1671,7 @@
       "text": "Some stations are not listed, because the interval at which they report is none of the resolutions offered here."
     },
     "parameter-without-rows": {
-      "text": "No values in this result. The source has none for this period at the stations read. Try a longer or different period. For monthly and yearly values, the period must include the first day of the month or year."
+      "text": "No values were found for this period at the stations read. Try a longer or different period. For monthly and yearly values, the period must include the first day of the month or year."
     },
     "parameter-ended": {
       "text": "The source has stopped publishing this, so the later years of your period have no values. Choose a period that ends earlier."
@@ -1711,20 +1711,23 @@
       "text": "The server ran out of time and returned only part of the stations. Choose fewer stations or a shorter period."
     },
     "source-data-left-out": {
-      "text": "The estimate rests on less data than the source holds: some files or values of nearby stations could not be used. It may be less accurate. Try again later."
+      "text": "The estimate rests on less data than the source holds: some files or values of nearby stations could not be used. It may be less accurate. If a file could not be read, trying again later may help."
     },
     "no-station-within-distance": {
       "text": "No station with data for this period is close enough to the place, so there are no values.",
-      "explorer": "Raise the station distance under “{interpolationOptions}”, “{advancedSettings}”, or choose another period."
+      "explorer": "Raise the station distance under “{interpolationOptions}”, “{advancedSettings}”, or choose another period.",
+      "dataset": "Some parameters of this dataset have no values, because no station with data for this period is close enough to the place."
     },
     "point-not-surrounded": {
       "text": "Interpolation needs stations on several sides of the place, and those within reach do not surround it, so the values are empty.",
-      "explorer": "Raise the station distance under “{interpolationOptions}”, “{advancedSettings}”, or set “{mode}” to “{modeSummary}”, which takes the nearest station."
+      "explorer": "Raise the station distance under “{interpolationOptions}”, “{advancedSettings}”, or set “{mode}” to “{modeSummary}”, which takes the nearest station.",
+      "dataset": "Some parameters of this dataset are empty, because interpolation needs stations on several sides of the place and those within reach do not surround it."
     },
     "parameter-not-estimated": {
-      "text": "This cannot be estimated for a place, so there are no values.",
-      "general": "Some chosen parameters cannot be estimated for a place and are left out.",
-      "explorer": "To get measured values, set “{mode}” to “{modeStation}”."
+      "text": "This cannot be estimated for a place in this mode, so there are no values.",
+      "general": "Some chosen parameters cannot be estimated for a place in this mode and are left out.",
+      "explorer": "Set “{mode}” to “{modeSummary}”, which covers more of them, or to “{modeStation}” for measured values.",
+      "explorerSummary": "To get measured values, set “{mode}” to “{modeStation}”."
     },
     "elevation-unknown": {
       "text": "Stations of unknown height had to be left out, and without them some parameters cannot be estimated at this height.",

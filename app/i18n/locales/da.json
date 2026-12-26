@@ -1650,7 +1650,7 @@
       "text": "En valgt station har ikke disse data og er udeladt. Vælg en anden station."
     },
     "station-without-rows": {
-      "text": "Nogle valgte stationer har ingen data i dette resultat, mens andre har. Prøv en anden eller længere periode.",
+      "text": "Nogle valgte stationer har ingen data i dette resultat. Prøv en anden eller længere periode.",
       "explorer": "Perioden indstiller du under “{dateRange}”."
     },
     "no-station-read": {
@@ -1658,11 +1658,11 @@
     },
     "station-skipped": {
       "text": "Mindst én station er udeladt, fordi for få af dens værdier er udfyldt.",
-      "explorer": "Vil du se den, så slå “{skipEmpty}” fra eller sænk “{threshold}” under “{valuesOptions}”."
+      "explorer": "Har den overhovedet værdier, så slå “{skipEmpty}” fra eller sænk “{threshold}” under “{valuesOptions}” for at se den."
     },
     "positions-unavailable": {
       "text": "Kilden oplyser ikke, hvor stationerne for disse data ligger, så ingen kan findes nær et sted.",
-      "explorer": "Sæt “{mode}” til “{modeStation}”, og vælg stationer efter navn."
+      "explorer": "Sæt “{mode}” til “{modeStation}”, og vælg selv stationerne."
     },
     "position-unplaced": {
       "text": "Kilden angiver en forkert position for en station, så en søgning nær et sted finder den ikke. Vælger du den efter navn, får du stadig dens data."
@@ -1671,7 +1671,7 @@
       "text": "Nogle stationer står ikke på listen, fordi det interval, de melder med, ikke svarer til nogen af opløsningerne her."
     },
     "parameter-without-rows": {
-      "text": "Ingen værdier i dette resultat. Kilden har ingen for denne periode ved de læste stationer. Prøv en længere eller anden periode. Ved måneds- og årsværdier skal perioden omfatte den første dag i måneden eller året."
+      "text": "Der blev ikke fundet værdier for denne periode ved de læste stationer. Prøv en længere eller anden periode. Ved måneds- og årsværdier skal perioden omfatte den første dag i måneden eller året."
     },
     "parameter-ended": {
       "text": "Kilden udgiver ikke længere disse værdier, så de senere år i din periode mangler. Vælg en periode, der slutter tidligere."
@@ -1711,20 +1711,23 @@
       "text": "Serveren løb tør for tid og har kun leveret en del af stationerne. Vælg færre stationer eller en kortere periode."
     },
     "source-data-left-out": {
-      "text": "Skønnet bygger på færre data, end kilden har: nogle filer eller værdier fra stationer i nærheden kunne ikke bruges. Det kan være mindre præcist. Prøv igen senere."
+      "text": "Skønnet bygger på færre data, end kilden har: nogle filer eller værdier fra stationer i nærheden kunne ikke bruges. Det kan være mindre præcist. Kunne en fil ikke læses, kan det hjælpe at prøve igen senere."
     },
     "no-station-within-distance": {
       "text": "Ingen station med data for denne periode ligger tæt nok på stedet, så der er ingen værdier.",
-      "explorer": "Øg stationsafstanden under “{interpolationOptions}”, “{advancedSettings}”, eller vælg en anden periode."
+      "explorer": "Øg stationsafstanden under “{interpolationOptions}”, “{advancedSettings}”, eller vælg en anden periode.",
+      "dataset": "Nogle parametre i dette datasæt har ingen værdier, fordi ingen station med data for denne periode ligger tæt nok på stedet."
     },
     "point-not-surrounded": {
       "text": "Interpolation kræver stationer på flere sider af stedet, og dem inden for rækkevidde omgiver det ikke, så værdierne er tomme.",
-      "explorer": "Øg stationsafstanden under “{interpolationOptions}”, “{advancedSettings}”, eller sæt “{mode}” til “{modeSummary}”, som tager den nærmeste station."
+      "explorer": "Øg stationsafstanden under “{interpolationOptions}”, “{advancedSettings}”, eller sæt “{mode}” til “{modeSummary}”, som tager den nærmeste station.",
+      "dataset": "Nogle parametre i dette datasæt er tomme, fordi interpolation kræver stationer på flere sider af stedet, og dem inden for rækkevidde omgiver det ikke."
     },
     "parameter-not-estimated": {
-      "text": "Dette kan ikke skønnes for et sted, så der er ingen værdier.",
-      "general": "Nogle valgte parametre kan ikke skønnes for et sted og er udeladt.",
-      "explorer": "Vil du have målte værdier, så sæt “{mode}” til “{modeStation}”."
+      "text": "Dette kan ikke skønnes for et sted i denne tilstand, så der er ingen værdier.",
+      "general": "Nogle valgte parametre kan ikke skønnes for et sted i denne tilstand og er udeladt.",
+      "explorer": "Sæt “{mode}” til “{modeSummary}”, som dækker flere af dem, eller til “{modeStation}” for målte værdier.",
+      "explorerSummary": "Vil du have målte værdier, så sæt “{mode}” til “{modeStation}”."
     },
     "elevation-unknown": {
       "text": "Stationer med ukendt højde måtte udelades, og uden dem kan nogle parametre ikke skønnes i denne højde.",

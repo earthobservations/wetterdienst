@@ -1650,7 +1650,7 @@
       "text": "Eine gewählte Station bietet diese Daten nicht an und fehlt. Wähle eine andere Station."
     },
     "station-without-rows": {
-      "text": "Einige gewählte Stationen haben in diesem Ergebnis keine Daten, andere schon. Versuch einen anderen oder längeren Zeitraum.",
+      "text": "Einige gewählte Stationen haben in diesem Ergebnis keine Daten. Versuch einen anderen oder längeren Zeitraum.",
       "explorer": "Den Zeitraum stellst du unter „{dateRange}“ ein."
     },
     "no-station-read": {
@@ -1658,11 +1658,11 @@
     },
     "station-skipped": {
       "text": "Mindestens eine Station fehlt, weil zu wenige ihrer Werte belegt sind.",
-      "explorer": "Um sie zu sehen, schalte unter „{valuesOptions}“ die Option „{skipEmpty}“ aus oder senke den Wert „{threshold}“."
+      "explorer": "Hat sie überhaupt Werte, schalte unter „{valuesOptions}“ die Option „{skipEmpty}“ aus oder senke den Wert „{threshold}“, um sie zu sehen."
     },
     "positions-unavailable": {
       "text": "Die Quelle gibt nicht an, wo die Stationen dieser Daten liegen. Deshalb lässt sich keine in der Nähe eines Ortes finden.",
-      "explorer": "Stelle „{mode}“ auf „{modeStation}“ und wähle die Stationen nach Namen."
+      "explorer": "Stelle „{mode}“ auf „{modeStation}“ und wähle die Stationen selbst aus."
     },
     "position-unplaced": {
       "text": "Die Quelle gibt für eine Station eine falsche Position an, deshalb findet eine Suche in der Nähe eines Ortes sie nicht. Über ihren Namen bekommst du ihre Daten trotzdem."
@@ -1671,7 +1671,7 @@
       "text": "Einige Stationen stehen nicht in der Liste, weil ihr Meldeintervall zu keiner der hier angebotenen Auflösungen passt."
     },
     "parameter-without-rows": {
-      "text": "Keine Werte in diesem Ergebnis. Die Quelle hat bei den gelesenen Stationen für diesen Zeitraum keine. Versuch einen längeren oder anderen Zeitraum. Bei Monats- und Jahreswerten muss der Zeitraum den ersten Tag des Monats oder Jahres enthalten."
+      "text": "Für diesen Zeitraum wurden bei den gelesenen Stationen keine Werte gefunden. Versuch einen längeren oder anderen Zeitraum. Bei Monats- und Jahreswerten muss der Zeitraum den ersten Tag des Monats oder Jahres enthalten."
     },
     "parameter-ended": {
       "text": "Die Quelle veröffentlicht diese Werte nicht mehr, deshalb fehlen die späteren Jahre deines Zeitraums. Wähle einen Zeitraum, der früher endet."
@@ -1711,20 +1711,23 @@
       "text": "Dem Server ging die Zeit aus, er hat nur einen Teil der Stationen geliefert. Wähle weniger Stationen oder einen kürzeren Zeitraum."
     },
     "source-data-left-out": {
-      "text": "Die Schätzung beruht auf weniger Daten, als die Quelle hat: Einige Dateien oder Werte umliegender Stationen konnten nicht verwendet werden. Die Schätzung kann ungenauer sein. Versuch es später noch einmal."
+      "text": "Die Schätzung beruht auf weniger Daten, als die Quelle hat: Einige Dateien oder Werte umliegender Stationen konnten nicht verwendet werden. Die Schätzung kann ungenauer sein. Konnte eine Datei nicht gelesen werden, hilft vielleicht ein späterer Versuch."
     },
     "no-station-within-distance": {
       "text": "Keine Station mit Daten für diesen Zeitraum liegt nah genug am Ort, deshalb gibt es keine Werte.",
-      "explorer": "Erhöhe die Stationsentfernung unter „{interpolationOptions}“, „{advancedSettings}“, oder wähle einen anderen Zeitraum."
+      "explorer": "Erhöhe die Stationsentfernung unter „{interpolationOptions}“, „{advancedSettings}“, oder wähle einen anderen Zeitraum.",
+      "dataset": "Einige Parameter dieses Datensatzes haben keine Werte, weil keine Station mit Daten für diesen Zeitraum nah genug am Ort liegt."
     },
     "point-not-surrounded": {
       "text": "Für die Interpolation braucht es Stationen auf mehreren Seiten des Ortes. Die erreichbaren umschließen ihn nicht, deshalb sind die Werte leer.",
-      "explorer": "Erhöhe die Stationsentfernung unter „{interpolationOptions}“, „{advancedSettings}“, oder stelle „{mode}“ auf „{modeSummary}“; dann wird die nächstgelegene Station genommen."
+      "explorer": "Erhöhe die Stationsentfernung unter „{interpolationOptions}“, „{advancedSettings}“, oder stelle „{mode}“ auf „{modeSummary}“; dann wird die nächstgelegene Station genommen.",
+      "dataset": "Einige Parameter dieses Datensatzes sind leer, weil die Interpolation Stationen auf mehreren Seiten des Ortes braucht und die erreichbaren ihn nicht umschließen."
     },
     "parameter-not-estimated": {
-      "text": "Das lässt sich für einen Ort nicht schätzen, deshalb gibt es keine Werte.",
-      "general": "Einige gewählte Parameter lassen sich für einen Ort nicht schätzen und fehlen.",
-      "explorer": "Für Messwerte stelle „{mode}“ auf „{modeStation}“."
+      "text": "Das lässt sich in diesem Modus für einen Ort nicht schätzen, deshalb gibt es keine Werte.",
+      "general": "Einige gewählte Parameter lassen sich in diesem Modus für einen Ort nicht schätzen und fehlen.",
+      "explorer": "Stelle „{mode}“ auf „{modeSummary}“, das mehr davon abdeckt, oder auf „{modeStation}“ für Messwerte.",
+      "explorerSummary": "Für Messwerte stelle „{mode}“ auf „{modeStation}“."
     },
     "elevation-unknown": {
       "text": "Stationen ohne bekannte Höhe mussten weggelassen werden, und ohne sie lassen sich einige Parameter für diese Höhe nicht schätzen.",
