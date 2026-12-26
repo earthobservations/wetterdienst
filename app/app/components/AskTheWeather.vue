@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
+import type { RouteLocationNormalized } from 'vue-router'
 import type { PlaceInLink } from '~/utils/place-link'
 import type { SavedPlace } from '~/utils/saved-places'
 import { DateTime } from 'luxon'
@@ -148,35 +149,51 @@ function claim(): number {
   currentTicket.value = ++latestPlace
   return latestPlace
 }
-// What an answer writes into the address waits while the router is moving: the write would cancel the move, a pick of the language among them. It goes onto the
-// address the move ended at, where that is still this page (in another language too). The move is noticed by Nuxt's hook, which is called before the middleware
-// that loads a language's messages: a guard of this component would run only after it.
-const nuxtApp = useNuxtApp()
+// What an answer writes into the address must not cancel a move of the reader's, nor land on the next page. A move to another page is seen by the guard below
+// before that page's code loads. A change of language is not: the middleware that loads the messages runs before the guard, so the module's hook tells of it, and
+// the write waits for the move to end. It then goes onto the address the move ended at, where that is still this page (in another language it is). The component's
+// own writes are not waited for: the next one replaces them.
 const pageOf = (path: string) => splitLocalePath(path).path.replace(/\/+$/, '') || '/'
 const ownPage = pageOf(router.currentRoute.value.path)
-let moving: Promise<void> | null = null
-let arrive = () => {}
-function arrived() {
-  moving = null
-  arrive()
+// where the router is heading while a move is under way
+let heading: RouteLocationNormalized | null = null
+// resolves once the change of language that is under way has ended
+let switching: Promise<void> | null = null
+let switched = () => {}
+function endSwitch() {
+  switching = null
+  switched()
 }
-onScopeDispose(nuxtApp.hook('page:loading:start', () => {
-  moving ??= new Promise<void>((resolve) => {
-    arrive = resolve
-  })
+onScopeDispose(useNuxtApp().hook('i18n:beforeLocaleSwitch', ({ initialSetup }) => {
+  if (!initialSetup) {
+    switching ??= new Promise<void>((resolve) => {
+      switched = resolve
+    })
+  }
 }))
-onScopeDispose(router.afterEach((_, __, failure) => {
-  // a cancelled move has another behind it, which is still under way
+onScopeDispose(router.beforeEach((to) => {
+  heading = to
+}))
+// the end of a move that another has replaced says nothing about the one under way
+function arrived(to: RouteLocationNormalized) {
+  if (to === heading)
+    heading = null
+}
+onScopeDispose(router.afterEach((to, _, failure) => {
+  arrived(to)
   if (!isNavigationFailure(failure, NavigationFailureType.cancelled))
-    arrived()
+    endSwitch()
 }))
-onScopeDispose(router.onError(arrived))
-/** Calls `write` once the router is still and on this page: at once, where no move is under way */
+onScopeDispose(router.onError((_, to) => {
+  arrived(to)
+  endSwitch()
+}))
+/** Calls `write` once no change of language is under way, and only on this page: at once, where none is */
 async function writeWhenStill(write: () => void) {
-  // (again after each one: a move that began as another ended is waited for too)
-  for (let move = moving; move; move = moving)
-    await move
-  if (pageOf(router.currentRoute.value.path) === ownPage)
+  // (again after each one: a change that began as another ended is waited for too)
+  for (let change = switching; change; change = switching)
+    await change
+  if (pageOf((heading ?? router.currentRoute.value).path) === ownPage)
     write()
 }
 // an answer that comes after the reader has left the page is nobody's: what it would do to the address it would do to the next page's
