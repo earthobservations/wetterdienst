@@ -54,7 +54,7 @@ import { shareImage } from '~/utils/share'
 import { fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { drawn, drawnOf, inWarningBox, withoutOutline } from '~/utils/warnings'
-import { gaveUpWaiting, withinDeadline } from '~/utils/within-deadline'
+import { gaveUpWaiting, GHCN_MAP_LIST_TIMEOUT_MS, withinDeadline } from '~/utils/within-deadline'
 
 // The map tool (GH-3650), from the design of #3580: the stations of the layer chosen in the panel of the layers button over the map, and a
 // panel beside it (a sheet under it on a phone) that finds a station by name, lists the ones near the centre of the
@@ -166,7 +166,7 @@ const measured = useStationList(() => `${source.value.resolution}/${source.value
 // GHCN daily: all 133k stations, from the app's server as columns (`stationsOfColumns` makes the stations of them)
 // (its names are folded once the list is there, so that a keystroke of the search does not fold 133k of them)
 const ghcn = useStationList(() => 'ghcn', async signal =>
-  stationsOfColumns(await $fetch<GhcnStationColumns>(GHCN_STATIONS_ROUTE, { ...API_FETCH, signal })), prepareSearch)
+  stationsOfColumns(await $fetch<GhcnStationColumns>(GHCN_STATIONS_ROUTE, { ...API_FETCH, signal })), prepareSearch, GHCN_MAP_LIST_TIMEOUT_MS)
 
 const lists = { forecast, measured, ghcn }
 const current = computed(() => lists[layer.value])

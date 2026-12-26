@@ -360,6 +360,22 @@ describe('the map tool', () => {
     await vi.waitFor(() => expect(stage.props.stations).toHaveLength(4))
   })
 
+  it('waits for the list of GHCN daily past what the app\'s server waits for the backend (GH-5094)', async () => {
+    ghcnListDelay = 100_000
+    onTestFinished(() => {
+      ghcnListDelay = 0
+    })
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    await chooseLayer(wrapper, 'ghcn')
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 5000)
+    expect(wrapper.find('[data-testid="map-failure"]').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await vi.waitFor(() => expect(stage.props.stations).toHaveLength(5))
+  })
+
   it('draws the stations that have a position, the forecast points only, and not the one that has none', async () => {
     const wrapper = await mountMap()
     await vi.waitFor(() => expect(stage.props.stations).toHaveLength(4))

@@ -15,7 +15,7 @@ import StripesPage from '~/components/StripesTool.vue'
 import { SERIES_LABEL } from '~/utils/chart-theme'
 import { stripeBand } from '~/utils/stripes'
 import { stripeColour } from '~/utils/stripes-look'
-import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
+import { CATALOGUE_TIMEOUT_MS, GHCN_STRIPES_LIST_TIMEOUT_MS } from '~/utils/within-deadline'
 import { stripesAnswer } from '../../helpers/stripes-answer'
 import { asGhcnAnnual, asValues } from '../../helpers/stripes-backend'
 
@@ -908,6 +908,26 @@ describe('stripes Page list of stations that never comes (GH-5094)', () => {
     await wrapper.find('[data-testid="station-list-retry"]').trigger('click')
     await vi.waitFor(() => expect((wrapper.vm as any).stations).toHaveLength(1))
     expect(wrapper.find('[data-testid="station-list-failed"]').exists()).toBe(false)
+  })
+})
+
+describe('stripes Page list of GHCN daily that is slow to be made (GH-5094)', () => {
+  it('is waited for past the limit of the other lists, as the app\'s server reads three lists one after another', async () => {
+    clearNuxtData()
+    let hung = 0
+    registerEndpoint('/_ghcn/stations', () => {
+      hung++
+      return new Promise(() => {})
+    })
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    const wrapper = await mountSuspended(StripesPage, { route: '/stripes?provider=noaa&network=ghcn', attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS * 2)
+    expect(hung).toBe(1)
+    expect(wrapper.find('[data-testid="station-list-retry"]').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(GHCN_STRIPES_LIST_TIMEOUT_MS)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="station-list-retry"]').exists()).toBe(true))
   })
 })
 

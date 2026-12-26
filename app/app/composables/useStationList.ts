@@ -16,10 +16,10 @@ export type ListStatus = 'idle' | 'pending' | 'success' | 'error'
  * dropped. `prepare` is told the stations of a list that has come, before it is shown: a list of 133k is made ready for the
  * search there, once (`prepareSearch`).
  *
- * A list that no answer comes to is given up after `CATALOGUE_TIMEOUT_MS` (GH-5094), and is a failure like any other:
+ * A list that no answer comes to is given up after `timeoutMs`, `CATALOGUE_TIMEOUT_MS` where none is named (GH-5094), and is a failure like any other:
  * `load` is handed the signal that gives it up.
  */
-export function useStationList(key: () => string, load: (signal: AbortSignal) => Promise<Station[]>, prepare?: (stations: PlacedStation[]) => void) {
+export function useStationList(key: () => string, load: (signal: AbortSignal) => Promise<Station[]>, prepare?: (stations: PlacedStation[]) => void, timeoutMs?: number) {
   const items = shallowRef<PlacedStation[]>([])
   const state = ref<ListStatus>('idle')
   const error = shallowRef<unknown>(null)
@@ -41,7 +41,7 @@ export function useStationList(key: () => string, load: (signal: AbortSignal) =>
     error.value = null
     items.value = []
     try {
-      const list = await withinDeadline(load)
+      const list = await withinDeadline(load, timeoutMs)
       if (mine !== generation)
         return
       const stations = placed(list)
