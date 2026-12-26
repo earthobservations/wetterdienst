@@ -81,7 +81,7 @@ or a usage error. [The OpenAPI document](versioning.md#the-openapi-document) sta
 - A station is one match however many datasets it has; two stations that share a name are two.
 - A name that holds the whole query as a run of whole words (`Bayern` in `Bayern: Mainfranken`, not `Sachsen` in
   `Niedersachsen`) matches at any threshold below 1 and comes first.
-- Then, below a threshold of 1, the stations found by [another name of their place](../python-api.md) (`Munich` for
+- Then, below a threshold of 1, the stations found by [another name of their place](../python-api/select.md#by-name) (`Munich` for
   München, `Cologne` for Köln).
 - Then the names that are only similar, the best match first; equal scores, the closer whole name first, then the order
   of the station ids.
@@ -130,7 +130,7 @@ An id the network has no station for is left out and named in a warning; the req
   on land and three at sea, each named with its position in the answer.
 - The refusal names the region, the closest ones and the regions there are (twenty at most, and how many more), and how
   many stations have none. Where the stations of the parameters have no region (the forecast networks of DWD,
-  `smhi/observation`, `imgw`, ...; see [the Python API](../python-api.md#filter-by-region)) it says so.
+  `smhi/observation`, `imgw`, ...; see [the Python API](../python-api/select.md#by-region)) it says so.
 - An empty list of stations has no region to refuse: the result is empty.
 - Where the lookup skipped a directory of the provider's server that may hold the region, an unknown region, a list
   without stations and a list without regions are a 502 that names the directory. A region must be complete to be

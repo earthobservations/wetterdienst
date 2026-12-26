@@ -46,7 +46,7 @@ request  ->  stations result  ->  values result
 [Station history](station_history.md).
 
 Every result renders itself (a dictionary, JSON, GeoJSON, CSV, a chart) and writes itself to a file or a database, see
-[Python API](python-api.md#format) and [Export](export.md). The command line and the REST API are the same steps in
+[Python API](python-api/results.md#write-it-as-text) and [Export](export.md). The command line and the REST API are the same steps in
 one call: `stations` selects, `values` selects and reads. How the classes behind these steps fit together is in the
 [Architecture](../contribution/architecture.md).
 
@@ -70,7 +70,7 @@ see [Troubleshooting](troubleshooting.md).
 ## Where the data comes from
 
 The library downloads from the providers' own open-data servers when you ask, and keeps what it downloaded in a
-[cache](python-api.md#caching). It holds no data of its own. The terms the data is published under differ per provider
+[cache](python-api/exceptions.md#cache). It holds no data of its own. The terms the data is published under differ per provider
 and are part of every answer of the REST API (`metadata.provider.license` and `attribution`),
 with a `processing_note` that says wetterdienst reshaped the data and converted its units; they are listed on
 [licences and credit lines](../data/provider/licenses.md), and the [provider pages](../data/index.md) give them.

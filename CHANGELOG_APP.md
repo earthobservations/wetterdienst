@@ -56,6 +56,10 @@ Types of changes:
 - `[Docs]` a printed page no longer starts with the folded "On this page" bar (GH-5101)
 - `[Docs]` the cards of the previous and next page show a whole first sentence, or end with an
   ellipsis at a word, instead of cutting the text off at two lines (GH-5123)
+- `[Docs]` the recorded output of a Python sample is one box with its code, no longer a title, a gap
+  and a second box (GH-5104)
+- `[Docs]` no "Previous" card leads into another part of the documentation, where it named a page by
+  its own title alone ("hourly") (GH-5104)
 - `[Search]` a place or page typed with its umlaut written out (`zuerich`) ranks as its exact name,
   as `zurich` does (GH-5114)
 

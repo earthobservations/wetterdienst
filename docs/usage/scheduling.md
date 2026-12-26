@@ -266,5 +266,5 @@ publication cadence:
 Wetterdienst caches upstream responses, so a schedule that runs more often than the upstream
 refresh mostly hits the cache rather than the provider — but only if the cache directory survives
 between runs, which is what the `WD_CACHE_DIR` settings above are for. See
-[Caching](python-api.md#caching) and [Settings](settings.md) for the cache knobs, including
+[Caching](python-api/exceptions.md#cache) and [Settings](settings.md) for the cache knobs, including
 `WD_CACHE_DISABLE`.

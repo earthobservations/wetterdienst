@@ -697,10 +697,10 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "elevation",
         "interpolate summarize",
-        "e0b3f13d9259",
+        "2d17e342c0b7",
         "Elevation of the point in metres above sea level. Given, a quantity that falls with height (air "
-        "temperature, dew point) is brought from each station's altitude to it; a station of unknown elevation is left "
-        "out for such a quantity.",
+        "temperature, dew point, station pressure) is brought from each station's altitude to it; a station of unknown "
+        "elevation is left out for such a quantity.",
     ),
     _short(
         "interpolation_station_distance",

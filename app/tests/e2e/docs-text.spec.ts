@@ -36,8 +36,8 @@ test('shows the paragraphs of a callout apart (GH-5109)', async ({ page }) => {
 })
 
 test('keeps the space between two words in the first paragraph of a callout (GH-5100)', async ({ page }) => {
-  await page.goto('/docs/usage/python-api')
-  await expect(page.locator('.docs-callout', { hasText: 'Migrating from 0.154.0' })).toContainText('or earlier. .values()')
+  await page.goto('/docs/usage/python-api/select')
+  await expect(page.locator('.docs-callout', { hasText: 'The rank applies' })).toContainText('while reading. filter_by_rank')
 })
 
 test('prints no folded "On this page" bar (GH-5101)', async ({ page }) => {

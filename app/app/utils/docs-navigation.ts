@@ -245,13 +245,19 @@ export function walkOrder(groups: readonly DocsNavGroup[]): Array<{ title: strin
   return out
 }
 
-/** The page before and the page after the one at `path` in the walk: null at either end, and both null for a path the navigation does not have */
+/**
+ * The page before and the page after the one at `path` in the walk: null at either end, both null for a path the navigation does not have, and no
+ * page before that is in another part: the last page of a part would be named by its own title alone ("hourly"). The home is in no part.
+ */
 export function neighbours(groups: readonly DocsNavGroup[], path: string): [{ title: string, path: string } | null, { title: string, path: string } | null] {
   // one part of the documentation after another, in the order of the header, so that "Next" leaves a part only at its end
   const rank = (group: DocsNavGroup) => DOCS_SECTIONS.findIndex(section => section === sectionOfGroup(group))
-  const order = walkOrder([...groups].sort((a, b) => rank(a) - rank(b)))
+  const sorted = [...groups].sort((a, b) => rank(a) - rank(b))
+  const order = walkOrder(sorted)
   const at = order.findIndex(page => page.path === path)
   if (at < 0)
     return [null, null]
-  return [order[at - 1] ?? null, order[at + 1] ?? null]
+  const before = order[at - 1]
+  const from = before ? sectionOfPath(sorted, before.path) : null
+  return [from && from !== sectionOfPath(sorted, path) ? null : before ?? null, order[at + 1] ?? null]
 }

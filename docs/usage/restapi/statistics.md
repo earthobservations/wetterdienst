@@ -53,7 +53,7 @@ result = values.statistics(
 print(result.df)
 ```
 
-See [Python](../python-api.md#statistics).
+See [Python](../python-api/read.md#statistics).
 
 **Command line**
 

@@ -228,6 +228,8 @@ The provider hands over the stations of its catalogue and the core shapes them (
   columns (WSV's river kilometre) are kept only if the request lists them there, and a reader may not build one that
   `_base_columns` leaves out: the `station_column_findings` fixture of `tests/provider/conftest.py` fails the provider
   tests for it (a column the reader keeps on purpose and drops itself is named in `INTERMEDIATE_STATION_COLUMNS`).
+  A column of a provider also gets its row in the table of
+  [columns of a provider](../usage/python-api/select.md#columns-of-a-provider), which a test holds to the classes.
 - A frame with no rows is no stations, and a bare `pl.DataFrame()` is right: the core makes of it the empty frame of the
   columns. A provider whose catalogue can come back empty still returns early with an empty frame, because on polars
   before 2.0 a frame without columns given a `pl.lit` column has one row, not none.

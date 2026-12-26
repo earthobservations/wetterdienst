@@ -2,7 +2,7 @@
 
 What a failure means and what to do about it, by what you see. The same failure has one name on every surface:
 the exception class in Python, the exit code on the command line, the status and the `type` of the problem in the
-REST API and the MCP tools (see [Errors](python-api.md#errors) and [REST API](restapi/errors.md) for the full
+REST API and the MCP tools (see [Errors](python-api/exceptions.md) and [REST API](restapi/errors.md) for the full
 tables). Problems of one machine (a proxy, a certificate, an old Raspberry Pi) are in [Known issues](../known_issues.md).
 
 | You see | It means | What to do |
@@ -189,7 +189,7 @@ say which:
   requests than a key has is refused before it starts.
 - **A provider that throttles.** A burst of downloads can make a provider refuse your address for a
   while (DWD has been seen to); the failures then differ from run to run and pass later. Request less (one
-  parameter, a shorter window, fewer stations) or wait; the [cache](python-api.md#caching) keeps what was downloaded.
+  parameter, a shorter window, fewer stations) or wait; the [cache](python-api/exceptions.md#cache) keeps what was downloaded.
 
 A 502, 503 or 504 of the REST API carries `Retry-After` (30 seconds): the request was valid and can be repeated.
 Every one of these is safe to retry; a 4xx has to be changed first.

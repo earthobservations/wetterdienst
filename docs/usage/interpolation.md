@@ -26,9 +26,16 @@ pip install "wetterdienst[interpolation]"
 
 ## Interpolation
 
-The interpolation feature leverages the four closest stations to your specified latitude
-and longitude and employs the bilinear interpolation method provided by the scipy package
-to interpolate the given parameter values.
+The stations around your latitude and longitude are read nearest first, out to
+[the search radius](#the-search-radius), and each timestamp is interpolated from four of them that surround the
+point: the first such group, nearest first, in which all four have a value at that time. That need not be the four
+closest stations, which may all lie on one side of the point, or have a gap.
+
+The method is linear within a triangle (`LinearNDInterpolator` of scipy). The four stations make triangles, and only
+the three corners of the one the point lies in count: the value is their weighted mean, the weight of a corner being
+the greater the nearer the point is to it. The fourth station has the weight 0, though it is listed in
+`taken_station_ids` and counts in `distance_mean`. A station within `geo_use_nearby_station_distance` (1 km) of the
+point that has a value answers alone.
 
 The graphic below shows values of the parameter ``temperature_air_mean_2m`` from multiple
 stations measured at the same time. The blue points represent the position of a station and
@@ -124,7 +131,7 @@ rows, with how far they are:
 The stations of a row are the ones that gave a value at its timestamp and went into the answer, not the ones that
 were candidates: a station with no reading at that timestamp is not in the row, however near it is. A row made from
 one station only is a nearby station, within `geo_use_nearby_station_distance`, that answered alone: an
-interpolation is made from four stations otherwise. A row with no value names no station. A summary takes the
+interpolation is made from four stations otherwise (of which three count, see [Interpolation](#interpolation)). A row with no value names no station. A summary takes the
 first reading of the nearest station that has one, and a row names that station.
 
 The list does not grow with the length of the window: a station is listed once however many rows name it, but once
@@ -165,17 +172,18 @@ more stations, the members every row and station has, and the other rows.)
 number the distances of the rows are made of. The stations have a row for each resolution and dataset a station is
 listed for, as ever, and a station several of them list has the same distance and elevation difference in each.
 
-**Elevation.** With an elevation for the point, a station's reading of a quantity that falls with height (22
-parameters: air temperature and the dew points; the [parameter glossary](../data/parameters.md) says for each at what
-rate) is brought to that elevation before it is used, see [Elevation](#elevation). `elevation_difference` is the
-elevation of the point less the station's own, in metres, so that a station 350 m below the point has its air
-temperature lowered by 350 m times the rate (0.65 K per 100 m), and one above it raised. The point has an elevation
+**Elevation.** With an elevation for the point, a station's reading of a quantity that falls with height (29
+parameters: air temperature, the dew points and the pressures at station height; the
+[parameter glossary](../data/parameters.md) says for each how) is brought to that elevation before it is used, see
+[Elevation](#elevation). `elevation_difference` is the elevation of the point less the station's own, in metres, so
+that a station 350 m below the point has its air temperature lowered by 350 m times the rate (0.65 K per 100 m) and
+its pressure by about 4 %, and one above it raised. The point has an elevation
 when `elevation` is given, and when it is named by a station (`station`, `interpolate_by_station_id`), which answers
 at the station's own elevation unless told another. Otherwise nothing was corrected and the difference is null, as it
 is for a station whose elevation is not known (a quantity that falls with height leaves such a station out) and for
 GHCN's 0.0, which is no elevation. The other quantities are not corrected whatever it says. The correction itself is
 not reported per row: it is the same for every row of a station, so it follows from the station's difference and the
-rate. The answer says it once: its `metadata.request` has `elevation`, the elevation the values were made at (`null`
+rate, and for a pressure from the two elevations. The answer says it once: its `metadata.request` has `elevation`, the elevation the values were made at (`null`
 for none), and `elevation_corrected`, the parameters that were brought to it (the headers `X-Wetterdienst-Elevation`
 and `X-Wetterdienst-Elevation-Corrected` of a CSV); a file written with `with_metadata=True` has them in its block.
 
@@ -289,9 +297,10 @@ rest is answered and the warning names those left out. An `interpolate` that lea
 a summary covers says so: it names `summarize` for it.
 
 For the zero-inflated parameters — precipitation and fresh snow, which are zero whenever
-nothing fell — interpolation additionally thresholds on occurrence: the value is set to zero
-unless at least half of the surrounding stations recorded something, so that a station with
-rain and a station without do not average into a drizzle that fell nowhere.
+nothing fell — interpolation additionally thresholds on occurrence: whether each station
+recorded something (1) or nothing (0) is interpolated as the value is, and the value is set
+to zero where that comes out below 0.5, so that a station with rain and a station without do
+not average into a drizzle that fell nowhere.
 
 ### Elevation
 
@@ -299,7 +308,8 @@ Air temperature falls with height — about 0.65 K per 100 m, a dew point about 
 different altitudes say different things about the same weather. Interpolating them as they come
 fits that vertical difference as though it were horizontal: around Garmisch the stations within
 40 km span 630 m to 2956 m, which is 15 K of it, and around Frankfurt, with the Taunus beside the Main,
-they span 100 m to 822 m, or 4.7 K.
+they span 100 m to 822 m, or 4.7 K. Pressure at station height falls by about 1 hPa per 8 m, so the stations around
+Garmisch read some 250 hPa apart at one and the same time.
 
 Give the point an elevation in metres above sea level and each station's readings are brought to it
 before they are used:
@@ -318,9 +328,13 @@ the one case where the elevation is known without being given. For the reading u
 the station's coordinates to `interpolate` instead.
 
 Which quantities are corrected is declared per parameter, alongside whether it can be interpolated
-at all: the air temperatures measured at 2 m and the dew point. Not the readings taken at 5 or
+at all: the air temperatures measured at 2 m, the dew points and the pressures at station height
+(`pressure_air_site` and its `_mean`, `_max` and `_min`). Not the readings taken at 5 or
 10 cm, which are made in the air but governed by the ground radiating beneath them, nor anything
-measured in or on the ground, nor pressure, which falls exponentially rather than linearly. A
+measured in or on the ground. Nor the other pressures: a pressure reduced to sea level
+(`pressure_air_sea_level*`, and `pressure_air_site_reduced`, the altimeter setting) does not depend on the station's
+height, a change of pressure (`pressure_air_site_delta_last_3h`) is no pressure at a height, and the pressure of water
+vapour is a measure of humidity. A
 station whose own elevation the provider does not report is left out of an answer about an elevation
 rather than contributing at its own altitude while its neighbours are moved. So is a station of
 `noaa/ghcn` whose elevation is 0.0: GHCN writes 0.0 for a station it knows no elevation of (54 of
@@ -328,7 +342,9 @@ its 271 hourly stations at 0.0 stand between 150 and 4,329 m), so an elevation o
 none there, unless the other resolution's list of the station, where the request names both, gives
 a height. A station named as the point (`*_by_station_id`) at 0.0 asks without an elevation. The
 stations frame keeps the 0.0 as GHCN writes it, and a 0.0 of any other provider, a coast, is a
-height like any other.
+height like any other. For a pressure, an elevation outside -500 to 9000 m is no height: a station with one is left
+out (the list of stations still gives its `elevation_difference` from the number listed), a station named as the point
+with one gives no elevation where a pressure is asked for, and a request for a station pressure at a point with one is refused (`RequestError`, a 400 over REST).
 
 Where that leaves a parameter with no station at all — every station of a few providers reports no
 elevation, FMI's, IPMA's and the Environment Agency's among them — the request is refused rather
@@ -351,6 +367,38 @@ endpoints report the refusal as a 400, and the CLI prints it without a traceback
 Left out, nothing is corrected. The elevation cannot be taken from the stations themselves: one
 derived from the same linear interpolation cancels out of the correction exactly, leaving the
 result unchanged, so it has to come from the caller.
+
+#### Pressure
+
+A temperature or a dew point is moved by its rate. A pressure is multiplied by the ratio of what the
+[standard atmosphere](https://en.wikipedia.org/wiki/International_Standard_Atmosphere) has at the two elevations (the
+barometric formula), which holds in any unit of pressure. The air above a station is warmer or colder than the
+standard atmosphere, so the further a reading is moved, the further off it can be. No temperature is read for it:
+a request for pressure reads pressure alone. The reading is moved from the elevation the station list states, which is
+the ground's: a barometer mounted higher or lower (16 m at the Col du Grand St-Bernard of MeteoSwiss) is off by about
+1 hPa for every 10 m.
+
+Measured by bringing the hourly pressure of a MeteoSwiss station to the height of another one at most 40 km away and
+comparing it with what that one read, for winter (December 2022 to February 2023) and summer (June to August 2023).
+The difference of the two also holds what the weather does over those kilometres. The mean error, and the error 95 % of
+the hours stay within, in hPa:
+
+| Height difference | Winter | Summer | As read, not brought to the height |
+|---|---|---|---|
+| below 100 m | 0.6 (2.1) | 0.5 (2.0) | 5 |
+| 100 to 300 m | 1.1 (4.8) | 1.3 (5.7) | 21 |
+| 300 to 600 m | 1.5 (3.4) | 1.8 (3.7) | 49 |
+| 600 to 1000 m | 2.2 (5.3) | 3.2 (6.2) | 84 |
+| 1000 to 1500 m | 2.9 (7.0) | 5.1 (9.1) | 129 |
+| 1500 to 2000 m | 4.2 (10) | 6.3 (11) | 176 |
+| over 2000 m | 5.6 (14) | 8.1 (16) | 235 |
+
+The correction is far better than none at every difference. Beyond some 1000 m it is off by several hPa, as much as
+a change of the weather, so it then tells the level of the pressure and not much about small differences from one day
+to the next. An interpolation of the same station from the stations around it (the point at its height) was off by
+1.6 hPa on average in winter and 2.4 hPa in summer. Where all stations are within a few hundred metres of one another,
+as around Berlin, it was off by 1.3 hPa. A pressure reduced to sea level needs no elevation and is what to ask for to
+compare places.
 
 ### The search radius
 
