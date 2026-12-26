@@ -11,7 +11,6 @@ from itertools import combinations
 from queue import Queue
 from typing import TYPE_CHECKING, cast
 
-import numpy as np  # deptry: ignore[DEP003] -- scipy, which the `interpolation` extra brings, needs it
 import polars as pl
 import utm
 from scipy.interpolate import LinearNDInterpolator
@@ -62,6 +61,7 @@ from wetterdienst.util.polars_util import without_negative_zero
 if TYPE_CHECKING:
     import datetime as dt
 
+    import numpy as np
     from shapely.geometry.base import BaseGeometry
 
     from wetterdienst.core.util import StationPlacement
@@ -742,6 +742,10 @@ def apply_interpolation(
         DataFrame with the columns `value`, `distance_mean` and `taken_station_ids`, a row for each row of `values`
 
     """
+    # here and not at the top: numpy comes with scipy and no extra lists it, so importing it first would leave a base
+    # install without the name of the extra to install
+    import numpy as np  # noqa: PLC0415  # deptry: ignore[DEP003]
+
     column_of = {station_id: column for column, station_id in enumerate(values.columns)}
     # nulls arrive as NaN here, which is why which stations have a reading is asked of the frame below: a reading
     # that is NaN is one all the same
@@ -821,6 +825,8 @@ def _interpolate_group(
         A value for each row, NaN where there is none
 
     """
+    import numpy as np  # noqa: PLC0415  # deptry: ignore[DEP003] -- as in `apply_interpolation`
+
     try:
         triangulation = Delaunay(points)
     except QhullError:
