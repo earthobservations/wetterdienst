@@ -5,7 +5,8 @@ see when a call is wrong. The route pages list the arguments: start at [the tool
 
 ## Errors
 
-A wrong call answers with a message that names the argument and says what is wrong. It is the text of the REST API's
+A wrong call answers with a message that names the argument and says what is wrong. What the tool itself refuses comes
+as a plain sentence. Any other error, a provider's failure included, is the text of the REST API's
 [problem](../restapi/errors.md):
 
 ```text
