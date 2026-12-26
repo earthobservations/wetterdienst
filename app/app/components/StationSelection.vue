@@ -208,6 +208,7 @@ function onPick(val: Station[]) {
     :retrying="stationsRetrying"
     :empty="stationsLoaded && !allStations.length"
     :locate="locateQuery"
+    :name-query="locateQuery"
     :network="stationNetwork"
     @update:selected="onPick"
     @retry="retryStations"

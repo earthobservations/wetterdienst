@@ -693,6 +693,7 @@ defineExpose({
             :loading="stationsLoading"
             :error="stationsFailed"
             :locate="locateNearest"
+            :name-query="locateNearest"
             :network="MOSMIX_NETWORK"
             places
             @update:selected="onPick"

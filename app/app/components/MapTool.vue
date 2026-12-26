@@ -9,6 +9,7 @@ import MapStationsNotLoaded from '~/components/MapStationsNotLoaded.vue'
 import MapStripes from '~/components/MapStripes.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
+import { lookedUp, useSettledAnnouncement, useStationNameLookup } from '~/composables/useStationNameLookup'
 import { describeFetchError } from '~/utils/api-error'
 import { comparePath } from '~/utils/compare-link'
 import { formatNumber } from '~/utils/format'
@@ -305,7 +306,29 @@ const SEARCH_SHOWN = 20
 const searching = computed(() => search.value.trim().length > 0)
 const near = computed(() => nearestStations(stations.value, view.value, 8).map(entry => ({ ...entry, distance: entry.distance as number | null })))
 const searched = computed(() => searchStationsCounted(stations.value, search.value, SEARCH_SHOWN))
-const found = computed(() => searched.value.stations.map(station => ({ station, distance: null as number | null })))
+// the stations of another name of the place ("Munich" for München), which the backend knows, behind the list's own (GH-5108)
+const nameLookup = useStationNameLookup({
+  text: search,
+  query: () => {
+    if (props.example)
+      return undefined
+    if (layer.value === 'ghcn')
+      return GHCN_STATIONS_QUERY
+    return layer.value === 'forecast'
+      ? { provider: FORECAST_STATIONS_QUERY.provider, network: FORECAST_STATIONS_QUERY.network, parameters: FORECAST_STATIONS_QUERY.parameters }
+      : { ...MEASURED_NETWORK, parameters: sourceKey.value }
+  },
+  own: () => searched.value.total,
+  listed: () => stations.value.length > 0,
+})
+const others = computed(() => lookedUp(stations.value, searched.value.stations, nameLookup.ids.value))
+const found = computed(() => [...searched.value.stations, ...others.value].slice(0, SEARCH_SHOWN).map(station => ({ station, distance: null as number | null })))
+/** How many stations answer the search */
+const resultsTotal = computed(() => searched.value.total + others.value.length)
+// what a screen reader is told where the backend was asked: how many there are, once, with the other names in (none is told by the note that there is none)
+const resultsAnnounced = useSettledAnnouncement(() => nameLookup.searched.value && (!nameLookup.pending.value || nameLookup.overdue.value) && found.value.length
+  ? t('shell.resultsCount', resultsTotal.value)
+  : '', () => search.value.trim())
 const entries = computed(() => searching.value ? found.value : near.value)
 const countLabel = computed(() => t('mapTool.count', { count: stations.value.length, shown: formatNumber(stations.value.length, formatLanguage.value, 0) }))
 const mapLabel = computed(() => t('mapTool.mapLabel', { layer: layerLabel.value }))
@@ -1401,6 +1424,9 @@ defineExpose({
               <p v-else-if="!stations.length" class="text-sm text-muted" data-testid="map-empty">
                 {{ t('mapTool.noStations') }}
               </p>
+              <p v-else-if="searching && !found.length && nameLookup.pending.value" class="text-sm text-muted">
+                {{ t('common.loading') }}
+              </p>
               <p v-else-if="searching && !found.length" class="text-sm text-muted" role="status" data-testid="map-no-results">
                 {{ t('mapTool.noResults') }}
               </p>
@@ -1416,8 +1442,11 @@ defineExpose({
                 </li>
               </ul>
               <!-- the list shows the best few: how many there are in all is said, as the header's "N more" counts the same stations -->
-              <p v-if="searching && searched.total > found.length" class="mt-2 text-sm text-muted" data-testid="map-results-of">
-                {{ t('mapTool.resultsOf', { shown: found.length, total: searched.total }) }}
+              <p v-if="searching && resultsTotal > found.length" class="mt-2 text-sm text-muted" data-testid="map-results-of">
+                {{ t('mapTool.resultsOf', { shown: found.length, total: resultsTotal }) }}
+              </p>
+              <p class="sr-only" role="status" data-testid="map-search-results">
+                {{ resultsAnnounced }}
               </p>
               <!-- a click on the map, by keyboard: the place at the centre of the map, which the arrow keys move -->
               <template v-if="!searching && stations.length">
