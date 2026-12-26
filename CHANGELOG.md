@@ -16,6 +16,8 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.210.0] - 2026-12-27
+
 ### Added
 
 - REST API: usage metrics for Prometheus, off by default. Set `WD_RESTAPI_METRICS_LISTEN`
@@ -9979,7 +9981,8 @@ Types of changes:
 - Add Gh Action for release
 - Rename library
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.209.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.210.0...HEAD
+[0.210.0]: https://github.com/earthobservations/wetterdienst/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/earthobservations/wetterdienst/compare/v0.208.0...v0.209.0
 [0.208.0]: https://github.com/earthobservations/wetterdienst/compare/v0.207.0...v0.208.0
 [0.207.0]: https://github.com/earthobservations/wetterdienst/compare/v0.206.0...v0.207.0
