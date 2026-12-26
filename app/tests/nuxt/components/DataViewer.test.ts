@@ -2736,7 +2736,8 @@ describe('dataViewer says what its numbers are (GH-4868, GH-4908)', () => {
   const row = (parameter: string, value: number) => ({ station_id: '01048', resolution: 'daily', dataset: 'climate_summary', parameter, timestamp: '2026-01-01T00:00:00Z', value, quality_flags: null })
   const fact = (name: string, unit_symbol: string) => ({ resolution: 'daily', dataset: 'climate_summary', name, name_original: name, unit_symbol })
   const answer = (values: unknown[], warnings: unknown[] = []) => ({ values, metadata: { warnings, parameters: [fact('temperature_air_mean_2m', '°F'), fact('precipitation_amount', 'in')] } })
-  const warning = (index: number) => ({ code: 'point-not-surrounded', message: `Message ${index}` })
+  // a code the app has no words for is shown by the server's text
+  const warning = (index: number) => ({ code: 'from-a-newer-server', message: `Message ${index}` })
 
   it('writes the one unit in the header of value and in the files', async () => {
     registerEndpoint('/api/values', () => answer([row('temperature_air_mean_2m', 84.56)]))
@@ -2780,6 +2781,24 @@ describe('dataViewer says what its numbers are (GH-4868, GH-4908)', () => {
     await more.trigger('click')
     expect(box().findAll('li')).toHaveLength(3)
     expect(more.attributes('aria-expanded')).toBe('true')
+  })
+
+  it('words a warning by its code, with the names of the stations asked for', async () => {
+    const skipped = (percentage: number) => ({ code: 'station-skipped', message: `station x (${percentage}) is below \`skip_threshold\`` })
+    const missing = { code: 'station-without-rows', message: 'No rows of `stations`', stations: ['00044'] }
+    registerEndpoint('/api/values', () => answer([row('temperature_air_mean_2m', 1)], [skipped(0.1), skipped(0.2), missing]))
+    const { wrapper, viewer, stationSelection } = await mountDataViewer()
+    stationSelection.value = { ...byStation('00044'), selection: { stations: [{ station_id: '00044', name: 'Großenkneten' } as Station] } }
+    await nextTick()
+    await fetchData(viewer)
+    const box = () => wrapper.find('[data-testid="response-warnings"]')
+    await vi.waitFor(() => expect(box().exists()).toBe(true))
+    // the two stations left out come to the same words
+    expect(box().text()).toContain('2 warnings from the server')
+    expect(box().text()).toContain('switch off “Skip empty stations” or lower “Threshold” under “Values Options”')
+    expect(box().text()).toContain('Stations concerned include Großenkneten (00044).')
+    expect(box().text()).not.toContain('`')
+    expect(box().find('li span[lang="en"]').exists()).toBe(false)
   })
 
   it('says of an answer with no rows that the request was made, with its warnings', async () => {

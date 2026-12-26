@@ -1209,7 +1209,7 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
           {{ t('dataViewer.selectionChanged', { button: t('common.fetch') }) }}
         </template>
       </p>
-      <ResponseWarnings v-if="!valuesPending && answerWarnings.length" :id="warningsId" :warnings="answerWarnings" class="my-2" />
+      <ResponseWarnings v-if="!valuesPending && answerWarnings.length" :id="warningsId" :warnings="answerWarnings" :stations="sentRequest?.stations" class="my-2" />
 
       <!-- Content -->
       <UCard ref="card" data-tour="result" tabindex="-1" role="group" :aria-labelledby="dataTitleId" :aria-describedby="!valuesPending && answerWarnings.length ? warningsId : undefined" class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-focus-ring)" :ui="{ body: valuesPending ? 'flex items-center justify-center min-h-40' : '' }">

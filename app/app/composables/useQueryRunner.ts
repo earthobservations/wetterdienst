@@ -1,4 +1,4 @@
-import type { Station, ValuesResponse } from '#shared/types/api'
+import type { ResponseWarning, Station, ValuesResponse } from '#shared/types/api'
 import type { ProviderTerms } from '~/utils/provider-credit'
 import type { QueryCatalog, QueryColumn, QueryDataset } from '~/utils/query-catalog'
 import type { ColumnSummary, QueryResult } from '~/utils/query-engine'
@@ -79,6 +79,12 @@ export interface Plan {
   tables: number
 }
 
+/** A warning of an answer and the names of the stations of its network, as far as the run read them */
+export interface AnswerWarning {
+  warning: ResponseWarning
+  names: ReadonlyMap<string, string | null | undefined>
+}
+
 export interface Answered extends QueryResult {
   fetchMs: number
   runMs: number
@@ -126,8 +132,8 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () =
   const failure = shallowRef<Failure | null>(null)
   /** The providers whose data the last run read, with the terms their answers gave (null where the answer was the station list's, whose terms are the list of providers') */
   const credits = shallowRef<{ provider: string, terms: ProviderTerms | null }[]>([])
-  /** What the servers said about the answers (their warnings) */
-  const answerWarnings = shallowRef<string[]>([])
+  /** What the servers said about the answers (their warnings), with the names of the stations each answer was asked for */
+  const answerWarnings = shallowRef<AnswerWarning[]>([])
   /** The units of the parameters of the wide tables the last run read, by name (a name two datasets have in two units is left out): for the chart's axes */
   const units = shallowRef<Record<string, string>>({})
   /** The names of the parameters of those tables that are a sum over their interval (a name two datasets disagree on is left out): what makes a chart bars */
@@ -288,7 +294,7 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () =
       phase.value = 'fetching'
       const fetchStart = performance.now()
       const answers: { request: ValuesRequest, answer: ValuesResponse }[] = []
-      const notes: string[] = []
+      const notes: AnswerWarning[] = []
       for (const [index, request] of resolved.requests.entries()) {
         detail.value = { table: request.table.name, done: index + 1, total: resolved.requests.length }
         try {
@@ -326,11 +332,11 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () =
         if (!current())
           return
       }
-      for (const { answer } of answers) {
-        for (const warning of (answer.metadata as { warnings?: { message?: string }[] } | undefined)?.warnings ?? []) {
-          if (warning.message)
-            notes.push(warning.message)
-        }
+      for (const { request, answer } of answers) {
+        const rows = stationRows.get(networkKey(request.table.provider, request.table.network)) ?? []
+        const names = new Map(rows.map(station => [station.station_id, station.name]))
+        for (const warning of (answer.metadata as { warnings?: ResponseWarning[] } | undefined)?.warnings ?? [])
+          notes.push({ warning, names })
       }
 
       phase.value = 'running'
@@ -342,7 +348,7 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () =
       credits.value = creditsOf(analysis, answers)
       units.value = unitsOf(analysis, catalog.value)
       sums.value = sumsOf(analysis, catalog.value)
-      answerWarnings.value = [...new Set(notes)]
+      answerWarnings.value = notes
       phase.value = 'idle'
     }
     catch (error) {

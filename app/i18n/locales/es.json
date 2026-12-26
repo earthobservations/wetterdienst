@@ -1643,6 +1643,103 @@
       "years": "{count} año | {count} años"
     }
   },
+  "serverWarnings": {
+    "stations": "Entre las estaciones afectadas están: {stations}.",
+    "stationsNotRead": "Entre las estaciones no leídas están: {stations}.",
+    "unknown-station": {
+      "text": "Una estación elegida no ofrece estos datos y se ha omitido. Elige otra estación."
+    },
+    "station-without-rows": {
+      "text": "Algunas estaciones elegidas no tienen datos en este resultado, otras sí. Prueba con un periodo distinto o más largo.",
+      "explorer": "El periodo se elige en «{dateRange}»."
+    },
+    "no-station-read": {
+      "text": "No se pudo leer ninguna estación, así que el resultado está vacío. Puede que las estaciones elegidas empezaran a medir después de tu periodo o que ninguna encaje con tu selección. Elige otro periodo u otras estaciones."
+    },
+    "station-skipped": {
+      "text": "Al menos una estación se ha omitido porque tiene muy pocos valores rellenos.",
+      "explorer": "Para verla, desactiva «{skipEmpty}» o baja «{threshold}» en «{valuesOptions}»."
+    },
+    "positions-unavailable": {
+      "text": "La fuente no indica dónde están las estaciones de estos datos, así que no se puede encontrar ninguna cerca de un lugar.",
+      "explorer": "Pon «{mode}» en «{modeStation}» y elige las estaciones por su nombre."
+    },
+    "position-unplaced": {
+      "text": "La fuente da una posición errónea de una estación, así que una búsqueda cerca de un lugar no la encuentra. Si la eliges por su nombre, obtienes sus datos."
+    },
+    "step-without-resolution": {
+      "text": "Algunas estaciones no aparecen en la lista porque el intervalo con el que informan no corresponde a ninguna de las resoluciones que se ofrecen aquí."
+    },
+    "parameter-without-rows": {
+      "text": "Sin valores en este resultado. La fuente no tiene ninguno para este periodo en las estaciones leídas. Prueba con un periodo más largo o distinto. Para valores mensuales y anuales, el periodo debe incluir el primer día del mes o del año."
+    },
+    "parameter-ended": {
+      "text": "La fuente ya no publica estos valores, así que faltan los últimos años de tu periodo. Elige un periodo que termine antes."
+    },
+    "deprecated-parameter": {
+      "text": "Un parámetro elegido tiene un nombre nuevo. El nombre antiguo sigue funcionando por ahora.",
+      "explorer": "Vuelve a elegir el parámetro en «{parametersLabel}»."
+    },
+    "file-skipped": {
+      "text": "No se pudieron leer algunos archivos de la fuente, así que pueden faltar valores. Inténtalo más tarde. Si sigue igual, es probable que el problema esté en la fuente."
+    },
+    "source-fallback": {
+      "text": "No se pudo leer la fuente principal de algunas estaciones, así que sus datos vienen de una copia que puede ser más antigua. Pueden faltar los días más recientes. Inténtalo más tarde."
+    },
+    "unreadable-timestamp": {
+      "text": "Unas pocas entradas de la fuente tienen una fecha imposible y se han omitido. Los valores de alrededor no se ven afectados."
+    },
+    "other-window-left-out": {
+      "text": "Faltan algunas fechas porque la fuente no tiene para ellas un valor que cubra el intervalo correcto."
+    },
+    "window-not-closed": {
+      "text": "Algunos valores pertenecen a un día, mes o año que aún no ha terminado. Se han omitido o marcado como incompletos. Vuelve a consultarlo más tarde."
+    },
+    "missing-value-marker": {
+      "text": "La fuente marcó algunos valores como ausentes, así que están vacíos o se han omitido.",
+      "explorer": "«{dropNulls}», en «{valuesOptions}», decide si se omiten o se muestran vacíos."
+    },
+    "calm-wind-direction": {
+      "text": "En algunos momentos había calma, así que no hay dirección del viento: esos valores están vacíos o se han omitido. No falta nada.",
+      "explorer": "«{dropNulls}», en «{valuesOptions}», decide si se omiten o se muestran vacíos."
+    },
+    "rejected-by-plausibility": {
+      "text": "Algunos valores no son físicamente plausibles y se han descartado, así que están vacíos o se han omitido.",
+      "explorer": "«{dropNulls}», en «{valuesOptions}», decide si se omiten o se muestran vacíos."
+    },
+    "timeout-partial": {
+      "text": "El servidor se quedó sin tiempo y solo devolvió parte de las estaciones. Elige menos estaciones o un periodo más corto."
+    },
+    "source-data-left-out": {
+      "text": "La estimación se basa en menos datos de los que tiene la fuente: no se pudieron usar algunos archivos o valores de estaciones cercanas. Puede ser menos precisa. Inténtalo más tarde."
+    },
+    "no-station-within-distance": {
+      "text": "Ninguna estación con datos para este periodo está lo bastante cerca del lugar, así que no hay valores.",
+      "explorer": "Aumenta la distancia de las estaciones en «{interpolationOptions}», «{advancedSettings}», o elige otro periodo."
+    },
+    "point-not-surrounded": {
+      "text": "La interpolación necesita estaciones a varios lados del lugar, y las que están a su alcance no lo rodean, así que los valores están vacíos.",
+      "explorer": "Aumenta la distancia de las estaciones en «{interpolationOptions}», «{advancedSettings}», o pon «{mode}» en «{modeSummary}», que toma la estación más cercana."
+    },
+    "parameter-not-estimated": {
+      "text": "Esto no se puede estimar para un lugar, así que no hay valores.",
+      "general": "Algunos parámetros elegidos no se pueden estimar para un lugar y se han omitido.",
+      "explorer": "Para obtener valores medidos, pon «{mode}» en «{modeStation}»."
+    },
+    "elevation-unknown": {
+      "text": "Hubo que omitir las estaciones de altitud desconocida, y sin ellas algunos parámetros no se pueden estimar a esta altitud.",
+      "explorer": "Vacía el campo «{elevation}» para incluirlas."
+    },
+    "wmo-ids-unavailable": {
+      "text": "No se pudieron añadir los números OMM a las estaciones. Los valores no se ven afectados."
+    },
+    "wigos-ids-unavailable": {
+      "text": "No se pudieron añadir los identificadores WIGOS a las estaciones. Los valores no se ven afectados."
+    },
+    "station-codes-unavailable": {
+      "text": "No se pudieron añadir los códigos cortos de las estaciones. Los valores no se ven afectados."
+    }
+  },
   "query": {
     "enable": "Transformar con consulta SQL",
     "title": "Transformación con consulta SQL",

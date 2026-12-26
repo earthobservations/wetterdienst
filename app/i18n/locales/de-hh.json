@@ -1643,6 +1643,103 @@
       "years": "{count} Johr | {count} Johren"
     }
   },
+  "serverWarnings": {
+    "stations": "Dorvun bedropen sünd ünner annern disse Stationen: {stations}.",
+    "stationsNotRead": "Nich leest worrn sünd ünner annern disse Stationen: {stations}.",
+    "unknown-station": {
+      "text": "En utwählte Station hett disse Daten nich un fehlt. Wähl en annere Station."
+    },
+    "station-without-rows": {
+      "text": "En poor utwählte Stationen hebbt in dit Resultat keen Daten, annere al. Versöök en annern oder längern Tietruum.",
+      "explorer": "Den Tietruum stellst du ünner „{dateRange}“ in."
+    },
+    "no-station-read": {
+      "text": "Dat kunn keen Station leest warrn, dorüm is dat Resultat leddig. Villicht meet de utwählten Stationen eerst na dien Tietruum, oder keen Station passt to dien Utwahl. Wähl en annern Tietruum oder annere Stationen."
+    },
+    "station-skipped": {
+      "text": "Tominnst een Station fehlt, wiel to wenig vun ehr Weerten dor sünd.",
+      "explorer": "Wullt du ehr sehn, maak ünner „{valuesOptions}“ de Optschoon „{skipEmpty}“ ut oder sett den Weert „{threshold}“ daal."
+    },
+    "positions-unavailable": {
+      "text": "De Born seggt nich, wo de Stationen vun disse Daten liggt. Dorüm lett sik keen in de Neegde vun en Oort finnen.",
+      "explorer": "Stell „{mode}“ op „{modeStation}“ un wähl de Stationen na ehr Naams."
+    },
+    "position-unplaced": {
+      "text": "De Born gifft för en Station en verkehrte Positschoon an, dorüm finnt en Söök in de Neegde vun en Oort ehr nich. Över ehrn Naam kriggst du ehr Daten liekers."
+    },
+    "step-without-resolution": {
+      "text": "En poor Stationen staht nich in de List, wiel de Afstand, in den se mellt, to keen vun de Oplösungen hier passt."
+    },
+    "parameter-without-rows": {
+      "text": "Keen Weerten in dit Resultat. De Born hett bi de leesten Stationen för dissen Tietruum keen. Versöök en längern oder annern Tietruum. Bi Maand- un Johrsweerten mutt de Tietruum den eersten Dag vun'n Maand oder Johr binnen hebben."
+    },
+    "parameter-ended": {
+      "text": "De Born gifft disse Weerten nich mehr rut, dorüm fehlt de latern Johren vun dien Tietruum. Wähl en Tietruum, de fröher to Enn is."
+    },
+    "deprecated-parameter": {
+      "text": "En utwählten Parameter hett en nieden Naam. De ole Naam geiht vörlöpig noch.",
+      "explorer": "Wähl den Parameter ünner „{parametersLabel}“ nieg ut."
+    },
+    "file-skipped": {
+      "text": "En poor Dateien vun de Born kunnen nich leest warrn, dorüm fehlt villicht Weerten. Versöök dat later noch mal. Blifft dat so, liggt dat Malöör woll bi de Born."
+    },
+    "source-fallback": {
+      "text": "De Hööftborn vun en poor Stationen kunn nich leest warrn. Ehr Daten kaamt ut en Kopie, de öller ween kann, so dat de niesten Daag fehlen köönt. Versöök dat later noch mal."
+    },
+    "unreadable-timestamp": {
+      "text": "En poor Indrääg vun de Born hebbt en Datum, dat dat nich geven kann, un sünd wegloten. De Weerten dorvör un dorna sünd nich bedropen."
+    },
+    "other-window-left-out": {
+      "text": "En poor Daag oder Tietpunkten fehlt, wiel de Born dor keen Weert för de passen Tietspann hett."
+    },
+    "window-not-closed": {
+      "text": "En poor Weerten höört to en Dag, Maand oder Johr, dat noch nich to Enn is. Se fehlt oder sünd as nich vullstännig kennteekent. Fraag later noch mal."
+    },
+    "missing-value-marker": {
+      "text": "De Born hett en poor Weerten as fehlen kennteekent; se sünd leddig oder wegloten.",
+      "explorer": "Of se wegloten oder leddig wiest warrt, leggt „{dropNulls}“ ünner „{valuesOptions}“ fast."
+    },
+    "calm-wind-direction": {
+      "text": "To manche Tieden weer dat windstill, dorüm gifft dat keen Windricht: Disse Weerten sünd leddig oder wegloten. Dor fehlt nix.",
+      "explorer": "Of se wegloten oder leddig wiest warrt, leggt „{dropNulls}“ ünner „{valuesOptions}“ fast."
+    },
+    "rejected-by-plausibility": {
+      "text": "En poor Weerten köönt physikaalsch nich ween un sünd wegsmeten; se sünd leddig oder wegloten.",
+      "explorer": "Of se wegloten oder leddig wiest warrt, leggt „{dropNulls}“ ünner „{valuesOptions}“ fast."
+    },
+    "timeout-partial": {
+      "text": "De Server hett de Tiet nich langt, he hett bloots en Deel vun de Stationen levert. Wähl weniger Stationen oder en körtern Tietruum."
+    },
+    "source-data-left-out": {
+      "text": "De Schätzen steiht op weniger Daten, as de Born hett: En poor Dateien oder Weerten vun Stationen in de Neegde kunnen nich bruukt warrn. Se kann minner nau ween. Versöök dat later noch mal."
+    },
+    "no-station-within-distance": {
+      "text": "Keen Station mit Daten för dissen Tietruum liggt dicht noog an den Oort, dorüm gifft dat keen Weerten.",
+      "explorer": "Sett de Stationsentfernen ünner „{interpolationOptions}“, „{advancedSettings}“, hööger, oder wähl en annern Tietruum."
+    },
+    "point-not-surrounded": {
+      "text": "För de Interpolatschoon mutt dat Stationen op mehr Sieden vun den Oort geven. De, de in Reckwied sünd, liggt nich um em rüm, dorüm sünd de Weerten leddig.",
+      "explorer": "Sett de Stationsentfernen ünner „{interpolationOptions}“, „{advancedSettings}“, hööger, oder stell „{mode}“ op „{modeSummary}“; denn warrt de neegste Station nahmen."
+    },
+    "parameter-not-estimated": {
+      "text": "Dat lett sik för en Oort nich schätzen, dorüm gifft dat keen Weerten.",
+      "general": "En poor utwählte Parameter laat sik för en Oort nich schätzen un fehlt.",
+      "explorer": "För meten Weerten stell „{mode}“ op „{modeStation}“."
+    },
+    "elevation-unknown": {
+      "text": "Stationen, vun de de Hööchd nich bekannt is, mussen wegloten warrn, un ahn se laat sik en poor Parameter för disse Hööchd nich schätzen.",
+      "explorer": "Maak dat Feld „{elevation}“ leddig, denn kaamt se mit rin."
+    },
+    "wmo-ids-unavailable": {
+      "text": "De WMO-Stationsnummern kunnen nich to de Stationen toornt warrn. De Weerten sünd nich bedropen."
+    },
+    "wigos-ids-unavailable": {
+      "text": "De WIGOS-Stationsnummern kunnen nich to de Stationen toornt warrn. De Weerten sünd nich bedropen."
+    },
+    "station-codes-unavailable": {
+      "text": "De Kortkennungen vun de Stationen kunnen nich ergänzt warrn. De Weerten sünd nich bedropen."
+    }
+  },
   "query": {
     "enable": "Mit SQL-Afraag transformeren",
     "title": "SQL-Afraag-Transformatschoon",

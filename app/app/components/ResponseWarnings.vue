@@ -1,9 +1,15 @@
 <script setup lang="ts">
 // What the backend says an answer is missing (`metadata.warnings`, GH-4908): how many, the first of them, and the rest to unfold, as a whole-dataset interpolation
-// carries one for each parameter it could not estimate. The messages are the backend's and English.
+// carries one for each parameter it could not estimate. Worded for the reader by their codes (GH-5066), see `utils/response-warning.ts`.
 import type { ResponseWarning } from '#shared/types/api'
+import type { DetailStation } from '~/utils/value-details'
+import { stationWords, useWarningLines } from '~/composables/useWarningLines'
 
-const props = defineProps<{ warnings: ResponseWarning[] }>()
+const props = defineProps<{
+  warnings: ResponseWarning[]
+  /** The stations the request named, for their names */
+  stations?: DetailStation[]
+}>()
 
 const FIRST = 2
 const { t } = useI18n()
@@ -12,23 +18,39 @@ const open = ref(false)
 watch(() => props.warnings, () => {
   open.value = false
 })
-const shown = computed(() => open.value ? props.warnings : props.warnings.slice(0, FIRST))
+const linesOf = useWarningLines()
+const { parameterLabel, resolutionLabel, datasetLabel } = useParameterLabel()
+const { settings: appSettings } = useSettings()
+
+// a parameter or a dataset as the chart names one (`resolution / dataset / parameter`, or the path the API takes with plain-language labels off)
+function subject(path: string) {
+  const [resolution, dataset, parameter] = path.split('/')
+  const labels = [resolutionLabel(resolution), datasetLabel(dataset), ...(parameter ? [parameterLabel(parameter)] : [])]
+  return appSettings.value.friendlyLabels ? labels.join(' / ') : path
+}
+
+const lines = computed(() => linesOf(props.warnings, {
+  page: 'explorer',
+  subject,
+  station: stationWords(new Map(props.stations?.map(station => [station.id, station.name]))),
+}))
+const shown = computed(() => open.value ? lines.value : lines.value.slice(0, FIRST))
 </script>
 
 <template>
   <div class="rounded-lg border border-amber-500/60 bg-amber-50 p-3 text-sm dark:bg-amber-950/30" data-testid="response-warnings">
     <p class="flex items-center gap-2 font-medium">
       <UIcon name="i-ph-warning" class="size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
-      {{ t('dataViewer.warningsTitle', { count: warnings.length }, warnings.length) }}
+      {{ t('dataViewer.warningsTitle', { count: lines.length }, lines.length) }}
     </p>
     <ul :id="listId" class="mt-1 list-disc space-y-1 ps-5 [overflow-wrap:anywhere]">
-      <li v-for="(warning, index) in shown" :key="index">
-        <span lang="en">{{ warning.message }}</span>
+      <li v-for="(line, index) in shown" :key="index">
+        <span :lang="line.lang">{{ line.text }}</span>
       </li>
     </ul>
     <UButton
-      v-if="warnings.length > FIRST"
-      :label="open ? t('dataViewer.warningsShowFewer') : t('dataViewer.warningsShowAll', { count: warnings.length })"
+      v-if="lines.length > FIRST"
+      :label="open ? t('dataViewer.warningsShowFewer') : t('dataViewer.warningsShowAll', { count: lines.length })"
       :trailing-icon="open ? 'i-ph-caret-up' : 'i-ph-caret-down'"
       :aria-expanded="open"
       :aria-controls="listId"

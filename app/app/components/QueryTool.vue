@@ -10,6 +10,7 @@ import QueryColumns from '~/components/QueryColumns.vue'
 import QueryEditor from '~/components/QueryEditor.vue'
 import QueryTables from '~/components/QueryTables.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
+import { stationWords, useWarningLines } from '~/composables/useWarningLines'
 import { extensionNote } from '~/utils/extension-note'
 import { MAX_CHART_ROWS, planChart } from '~/utils/query-chart'
 import { QUERY_EXAMPLE_MEAN } from '~/utils/query-examples'
@@ -183,6 +184,14 @@ function warningText(warning: { code: string, params: Record<string, string | nu
   const { suggestions, ...params } = warning.params
   return t(`queryPage.warning.${warning.code}`, { ...params, hint: suggestions ? t('queryPage.didYouMean', { names: String(suggestions) }) : '' })
 }
+
+// What the servers said about the answers, worded by the codes (`utils/response-warning.ts`). A parameter is the path the query writes, and the warnings of
+// several answers that come to the same words are one line
+const warningLinesOf = useWarningLines()
+const serverLines = computed(() => {
+  const lines = answerWarnings.value.flatMap(({ warning, names }) => warningLinesOf([warning], { page: 'query', subject: path => path, station: stationWords(names) }))
+  return [...new Map(lines.map(line => [line.text, line])).values()]
+})
 
 const reasonText = (reason: string, columns: string[]) => t(`queryPage.local.${reason}`, { columns: columns.join(', ') })
 
@@ -504,9 +513,16 @@ defineExpose({
             <div v-if="view === 'columns'" :id="`${resultId}-panel-columns`" role="tabpanel" :aria-labelledby="`${resultId}-tab-columns`">
               <QueryColumns :summary="summaryColumns" :failed="summaryFailed" />
             </div>
-            <ul v-if="answerWarnings.length" class="query-warnings px-3" data-testid="query-answer-warnings">
-              <li v-for="message in answerWarnings" :key="message">
-                {{ t('queryPage.serverSaid', { message }) }}
+            <ul v-if="serverLines.length" class="query-warnings px-3" data-testid="query-answer-warnings">
+              <li v-for="line in serverLines" :key="line.text">
+                <i18n-t v-if="line.lang" keypath="queryPage.serverSaid" tag="span" scope="global">
+                  <template #message>
+                    <span :lang="line.lang">{{ line.text }}</span>
+                  </template>
+                </i18n-t>
+                <template v-else>
+                  {{ line.text }}
+                </template>
               </li>
             </ul>
             <div class="query-credit" data-testid="query-credit">

@@ -1643,6 +1643,103 @@
       "years": "{count} jaar | {count} jaar"
     }
   },
+  "serverWarnings": {
+    "stations": "Het gaat onder meer om deze stations: {stations}.",
+    "stationsNotRead": "Onder meer deze stations zijn niet gelezen: {stations}.",
+    "unknown-station": {
+      "text": "Een gekozen station biedt deze gegevens niet en is weggelaten. Kies een ander station."
+    },
+    "station-without-rows": {
+      "text": "Sommige gekozen stations hebben geen gegevens in dit resultaat, andere wel. Probeer een andere of langere periode.",
+      "explorer": "De periode stel je in bij “{dateRange}”."
+    },
+    "no-station-read": {
+      "text": "Er kon geen station worden gelezen, dus het resultaat is leeg. Misschien begonnen de gekozen stations pas na je periode met meten, of past geen station bij je keuze. Kies een andere periode of andere stations."
+    },
+    "station-skipped": {
+      "text": "Minstens één station is weggelaten omdat te weinig van zijn waarden zijn ingevuld.",
+      "explorer": "Zet bij “{valuesOptions}” “{skipEmpty}” uit of verlaag “{threshold}” om het te zien."
+    },
+    "positions-unavailable": {
+      "text": "De bron zegt niet waar de stations van deze gegevens staan, dus er kan er geen bij een plaats worden gevonden.",
+      "explorer": "Zet “{mode}” op “{modeStation}” en kies stations op naam."
+    },
+    "position-unplaced": {
+      "text": "De bron geeft voor een station een verkeerde positie, dus een zoekopdracht bij een plaats vindt het niet. Kies je het op naam, dan krijg je de gegevens wel."
+    },
+    "step-without-resolution": {
+      "text": "Sommige stations staan niet in de lijst, omdat het interval waarmee ze melden bij geen van de hier aangeboden resoluties past."
+    },
+    "parameter-without-rows": {
+      "text": "Geen waarden in dit resultaat. De bron heeft er voor deze periode geen bij de gelezen stations. Probeer een langere of andere periode. Bij maand- en jaarwaarden moet de periode de eerste dag van de maand of het jaar bevatten."
+    },
+    "parameter-ended": {
+      "text": "De bron publiceert deze waarden niet meer, dus de latere jaren van je periode ontbreken. Kies een periode die eerder eindigt."
+    },
+    "deprecated-parameter": {
+      "text": "Een gekozen parameter heeft een nieuwe naam. De oude naam werkt voorlopig nog.",
+      "explorer": "Kies de parameter opnieuw bij “{parametersLabel}”."
+    },
+    "file-skipped": {
+      "text": "Sommige bestanden van de bron konden niet worden gelezen, dus er kunnen waarden ontbreken. Probeer het later opnieuw. Blijft het zo, dan ligt het probleem waarschijnlijk bij de bron."
+    },
+    "source-fallback": {
+      "text": "De hoofdbron van sommige stations kon niet worden gelezen, dus hun gegevens komen uit een kopie die ouder kan zijn. De recentste dagen kunnen ontbreken. Probeer het later opnieuw."
+    },
+    "unreadable-timestamp": {
+      "text": "Enkele regels van de bron hebben een onmogelijke datum en zijn weggelaten. De waarden eromheen zijn niet geraakt."
+    },
+    "other-window-left-out": {
+      "text": "Sommige data ontbreken, omdat de bron daar geen waarde over de juiste tijdspanne heeft."
+    },
+    "window-not-closed": {
+      "text": "Sommige waarden horen bij een dag, maand of jaar dat nog niet voorbij is. Ze zijn weggelaten of als onvolledig gemarkeerd. Vraag het later opnieuw."
+    },
+    "missing-value-marker": {
+      "text": "De bron heeft sommige waarden als ontbrekend gemarkeerd, dus ze zijn leeg of weggelaten.",
+      "explorer": "“{dropNulls}” bij “{valuesOptions}” bepaalt of ze worden weggelaten of leeg worden getoond."
+    },
+    "calm-wind-direction": {
+      "text": "Op sommige momenten was het windstil, dus is er geen windrichting: die waarden zijn leeg of weggelaten. Er ontbreekt niets.",
+      "explorer": "“{dropNulls}” bij “{valuesOptions}” bepaalt of ze worden weggelaten of leeg worden getoond."
+    },
+    "rejected-by-plausibility": {
+      "text": "Sommige waarden zijn fysisch niet aannemelijk en zijn afgekeurd, dus ze zijn leeg of weggelaten.",
+      "explorer": "“{dropNulls}” bij “{valuesOptions}” bepaalt of ze worden weggelaten of leeg worden getoond."
+    },
+    "timeout-partial": {
+      "text": "De server had niet genoeg tijd en gaf maar een deel van de stations terug. Kies minder stations of een kortere periode."
+    },
+    "source-data-left-out": {
+      "text": "De schatting berust op minder gegevens dan de bron heeft: sommige bestanden of waarden van stations in de buurt konden niet worden gebruikt. Ze kan minder nauwkeurig zijn. Probeer het later opnieuw."
+    },
+    "no-station-within-distance": {
+      "text": "Geen station met gegevens voor deze periode ligt dicht genoeg bij de plaats, dus er zijn geen waarden.",
+      "explorer": "Vergroot de stationsafstand bij “{interpolationOptions}”, “{advancedSettings}”, of kies een andere periode."
+    },
+    "point-not-surrounded": {
+      "text": "Interpolatie heeft stations aan meerdere kanten van de plaats nodig, en de stations binnen bereik omsluiten haar niet, dus de waarden zijn leeg.",
+      "explorer": "Vergroot de stationsafstand bij “{interpolationOptions}”, “{advancedSettings}”, of zet “{mode}” op “{modeSummary}”, dat het dichtstbijzijnde station neemt."
+    },
+    "parameter-not-estimated": {
+      "text": "Dit kan niet voor een plaats worden geschat, dus er zijn geen waarden.",
+      "general": "Sommige gekozen parameters kunnen niet voor een plaats worden geschat en zijn weggelaten.",
+      "explorer": "Zet voor gemeten waarden “{mode}” op “{modeStation}”."
+    },
+    "elevation-unknown": {
+      "text": "Stations met onbekende hoogte moesten worden weggelaten, en zonder die stations kunnen sommige parameters op deze hoogte niet worden geschat.",
+      "explorer": "Maak het veld “{elevation}” leeg om ze mee te nemen."
+    },
+    "wmo-ids-unavailable": {
+      "text": "De WMO-stationsnummers konden niet aan de stations worden toegevoegd. De waarden zijn niet geraakt."
+    },
+    "wigos-ids-unavailable": {
+      "text": "De WIGOS-stationsnummers konden niet aan de stations worden toegevoegd. De waarden zijn niet geraakt."
+    },
+    "station-codes-unavailable": {
+      "text": "De korte codes van de stations konden niet worden toegevoegd. De waarden zijn niet geraakt."
+    }
+  },
   "query": {
     "enable": "Transformeren met SQL-query",
     "title": "SQL-querytransformatie",

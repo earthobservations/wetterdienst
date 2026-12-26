@@ -1643,6 +1643,103 @@
       "years": "{count} year | {count} years"
     }
   },
+  "serverWarnings": {
+    "stations": "Stations concerned include {stations}.",
+    "stationsNotRead": "Stations not read include {stations}.",
+    "unknown-station": {
+      "text": "A chosen station does not offer this data and is left out. Choose another station."
+    },
+    "station-without-rows": {
+      "text": "Some chosen stations have no data in this result, while others do. Try a different or longer period.",
+      "explorer": "You set the period under “{dateRange}”."
+    },
+    "no-station-read": {
+      "text": "No station could be read, so the result is empty. The chosen stations may have started measuring after your period, or no station fits your choice. Choose another period or other stations."
+    },
+    "station-skipped": {
+      "text": "At least one station is left out because too few of its values are filled in.",
+      "explorer": "To see it, switch off “{skipEmpty}” or lower “{threshold}” under “{valuesOptions}”."
+    },
+    "positions-unavailable": {
+      "text": "The source does not say where the stations of this data are, so none can be found near a place.",
+      "explorer": "Set “{mode}” to “{modeStation}” and choose stations by name."
+    },
+    "position-unplaced": {
+      "text": "The source gives a wrong position for a station, so a search near a place cannot find it. Choosing it by name still gives its data."
+    },
+    "step-without-resolution": {
+      "text": "Some stations are not listed, because the interval at which they report is none of the resolutions offered here."
+    },
+    "parameter-without-rows": {
+      "text": "No values in this result. The source has none for this period at the stations read. Try a longer or different period. For monthly and yearly values, the period must include the first day of the month or year."
+    },
+    "parameter-ended": {
+      "text": "The source has stopped publishing this, so the later years of your period have no values. Choose a period that ends earlier."
+    },
+    "deprecated-parameter": {
+      "text": "A chosen parameter has a new name. The old name still works for now.",
+      "explorer": "Choose the parameter again under “{parametersLabel}”."
+    },
+    "file-skipped": {
+      "text": "Some files of the source could not be read, so values may be missing. Try again later. If it stays like this, the problem is likely with the source."
+    },
+    "source-fallback": {
+      "text": "The main source of some stations could not be read, so their data comes from a copy that may be older. The most recent days may be missing. Try again later."
+    },
+    "unreadable-timestamp": {
+      "text": "A few entries of the source have an impossible date and were left out. The values around them are not affected."
+    },
+    "other-window-left-out": {
+      "text": "Some dates are left out, because the source has no value there that covers the right time span."
+    },
+    "window-not-closed": {
+      "text": "Some values belong to a day, month or year that is not complete yet. They are left out or marked as incomplete. Ask again later."
+    },
+    "missing-value-marker": {
+      "text": "The source marked some values as missing, so they are empty or left out.",
+      "explorer": "“{dropNulls}” under “{valuesOptions}” decides whether they are left out or shown as empty."
+    },
+    "calm-wind-direction": {
+      "text": "There was no wind at some times, so there is no wind direction: those values are empty or left out. Nothing is missing.",
+      "explorer": "“{dropNulls}” under “{valuesOptions}” decides whether they are left out or shown as empty."
+    },
+    "rejected-by-plausibility": {
+      "text": "Some values are not physically plausible and were rejected, so they are empty or left out.",
+      "explorer": "“{dropNulls}” under “{valuesOptions}” decides whether they are left out or shown as empty."
+    },
+    "timeout-partial": {
+      "text": "The server ran out of time and returned only part of the stations. Choose fewer stations or a shorter period."
+    },
+    "source-data-left-out": {
+      "text": "The estimate rests on less data than the source holds: some files or values of nearby stations could not be used. It may be less accurate. Try again later."
+    },
+    "no-station-within-distance": {
+      "text": "No station with data for this period is close enough to the place, so there are no values.",
+      "explorer": "Raise the station distance under “{interpolationOptions}”, “{advancedSettings}”, or choose another period."
+    },
+    "point-not-surrounded": {
+      "text": "Interpolation needs stations on several sides of the place, and those within reach do not surround it, so the values are empty.",
+      "explorer": "Raise the station distance under “{interpolationOptions}”, “{advancedSettings}”, or set “{mode}” to “{modeSummary}”, which takes the nearest station."
+    },
+    "parameter-not-estimated": {
+      "text": "This cannot be estimated for a place, so there are no values.",
+      "general": "Some chosen parameters cannot be estimated for a place and are left out.",
+      "explorer": "To get measured values, set “{mode}” to “{modeStation}”."
+    },
+    "elevation-unknown": {
+      "text": "Stations of unknown height had to be left out, and without them some parameters cannot be estimated at this height.",
+      "explorer": "Clear the field “{elevation}” to include them."
+    },
+    "wmo-ids-unavailable": {
+      "text": "The WMO station numbers could not be added to the stations. The values are not affected."
+    },
+    "wigos-ids-unavailable": {
+      "text": "The WIGOS station numbers could not be added to the stations. The values are not affected."
+    },
+    "station-codes-unavailable": {
+      "text": "The short codes of the stations could not be added. The values are not affected."
+    }
+  },
   "query": {
     "enable": "Transform with SQL Query",
     "title": "SQL Query Transform",

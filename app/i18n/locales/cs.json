@@ -1643,6 +1643,103 @@
       "years": "{count} rok | {count} roky | {count} let"
     }
   },
+  "serverWarnings": {
+    "stations": "Týká se to mimo jiné těchto stanic: {stations}.",
+    "stationsNotRead": "Nenačetly se mimo jiné tyto stanice: {stations}.",
+    "unknown-station": {
+      "text": "Některá vybraná stanice tato data nenabízí a je vynechána. Vyber jinou stanici."
+    },
+    "station-without-rows": {
+      "text": "Některé vybrané stanice v tomto výsledku nemají data, jiné ano. Zkus jiné nebo delší období.",
+      "explorer": "Období nastavíš v poli „{dateRange}“."
+    },
+    "no-station-read": {
+      "text": "Nepodařilo se načíst žádnou stanici, proto je výsledek prázdný. Vybrané stanice možná začaly měřit až po tvém období, nebo tvému výběru žádná stanice neodpovídá. Vyber jiné období nebo jiné stanice."
+    },
+    "station-skipped": {
+      "text": "Alespoň jedna stanice je vynechána, protože má vyplněno příliš málo hodnot.",
+      "explorer": "Chceš-li ji vidět, v části „{valuesOptions}“ vypni „{skipEmpty}“ nebo sniž hodnotu „{threshold}“."
+    },
+    "positions-unavailable": {
+      "text": "Zdroj neuvádí, kde stanice s těmito daty leží, takže žádnou nelze najít v okolí místa.",
+      "explorer": "Přepni „{mode}“ na „{modeStation}“ a vyber stanice podle názvu."
+    },
+    "position-unplaced": {
+      "text": "Zdroj uvádí u některé stanice chybnou polohu, proto ji hledání v okolí místa nenajde. Když ji vybereš podle názvu, data dostaneš."
+    },
+    "step-without-resolution": {
+      "text": "Některé stanice v seznamu nejsou, protože interval, v němž hlásí, neodpovídá žádnému zde nabízenému rozlišení."
+    },
+    "parameter-without-rows": {
+      "text": "V tomto výsledku nejsou žádné hodnoty. Zdroj je pro toto období u načtených stanic nemá. Zkus delší nebo jiné období. U měsíčních a ročních hodnot musí období obsahovat první den měsíce nebo roku."
+    },
+    "parameter-ended": {
+      "text": "Zdroj tyto hodnoty přestal zveřejňovat, takže pozdější roky tvého období chybí. Vyber období, které končí dřív."
+    },
+    "deprecated-parameter": {
+      "text": "Některý vybraný parametr má nový název. Starý název zatím ještě funguje.",
+      "explorer": "Vyber parametr znovu v poli „{parametersLabel}“."
+    },
+    "file-skipped": {
+      "text": "Některé soubory zdroje se nepodařilo načíst, takže mohou chybět hodnoty. Zkus to později. Pokud to potrvá, chyba je nejspíš na straně zdroje."
+    },
+    "source-fallback": {
+      "text": "Hlavní zdroj některých stanic se nepodařilo načíst, jejich data proto pocházejí z kopie, která může být starší. Nejnovější dny mohou chybět. Zkus to později."
+    },
+    "unreadable-timestamp": {
+      "text": "Několik záznamů zdroje má nemožné datum a bylo vynecháno. Okolních hodnot se to netýká."
+    },
+    "other-window-left-out": {
+      "text": "Některé termíny chybí, protože zdroj pro ně nemá hodnotu za správné časové rozpětí."
+    },
+    "window-not-closed": {
+      "text": "Některé hodnoty patří ke dni, měsíci nebo roku, který ještě neskončil. Jsou vynechány nebo označeny jako neúplné. Zeptej se znovu později."
+    },
+    "missing-value-marker": {
+      "text": "Zdroj některé hodnoty označil jako chybějící, takže jsou prázdné nebo vynechané.",
+      "explorer": "Zda se vynechají, nebo zobrazí jako prázdné, určuje „{dropNulls}“ v části „{valuesOptions}“."
+    },
+    "calm-wind-direction": {
+      "text": "V některých chvílích bylo bezvětří, takže tu není žádný směr větru: tyto hodnoty jsou prázdné nebo vynechané. Nic nechybí.",
+      "explorer": "Zda se vynechají, nebo zobrazí jako prázdné, určuje „{dropNulls}“ v části „{valuesOptions}“."
+    },
+    "rejected-by-plausibility": {
+      "text": "Některé hodnoty nejsou fyzikálně věrohodné a byly vyřazeny, takže jsou prázdné nebo vynechané.",
+      "explorer": "Zda se vynechají, nebo zobrazí jako prázdné, určuje „{dropNulls}“ v části „{valuesOptions}“."
+    },
+    "timeout-partial": {
+      "text": "Serveru vypršel čas a vrátil jen část stanic. Vyber méně stanic nebo kratší období."
+    },
+    "source-data-left-out": {
+      "text": "Odhad vychází z menšího množství dat, než zdroj má: některé soubory nebo hodnoty okolních stanic nešlo použít. Může být méně přesný. Zkus to později."
+    },
+    "no-station-within-distance": {
+      "text": "Žádná stanice s daty pro toto období není dost blízko místa, takže nejsou žádné hodnoty.",
+      "explorer": "Zvětši vzdálenost stanic v části „{interpolationOptions}“, „{advancedSettings}“, nebo vyber jiné období."
+    },
+    "point-not-surrounded": {
+      "text": "Interpolace potřebuje stanice na více stranách od místa a ty dostupné ho neobklopují, takže hodnoty jsou prázdné.",
+      "explorer": "Zvětši vzdálenost stanic v části „{interpolationOptions}“, „{advancedSettings}“, nebo přepni „{mode}“ na „{modeSummary}“, kde se vezme nejbližší stanice."
+    },
+    "parameter-not-estimated": {
+      "text": "Pro zvolené místo to nelze odhadnout, takže nejsou žádné hodnoty.",
+      "general": "Některé vybrané parametry nelze pro místo odhadnout a jsou vynechány.",
+      "explorer": "Naměřené hodnoty získáš, když přepneš „{mode}“ na „{modeStation}“."
+    },
+    "elevation-unknown": {
+      "text": "Stanice s neznámou nadmořskou výškou bylo nutné vynechat a bez nich nelze pro tuto výšku některé parametry odhadnout.",
+      "explorer": "Chceš-li je zahrnout, vymaž pole „{elevation}“."
+    },
+    "wmo-ids-unavailable": {
+      "text": "Ke stanicím se nepodařilo doplnit čísla WMO. Na hodnoty to nemá vliv."
+    },
+    "wigos-ids-unavailable": {
+      "text": "Ke stanicím se nepodařilo doplnit identifikátory WIGOS. Na hodnoty to nemá vliv."
+    },
+    "station-codes-unavailable": {
+      "text": "Ke stanicím se nepodařilo doplnit krátké kódy. Na hodnoty to nemá vliv."
+    }
+  },
   "query": {
     "enable": "Transformovat pomocí SQL dotazu",
     "title": "Transformace SQL dotazem",

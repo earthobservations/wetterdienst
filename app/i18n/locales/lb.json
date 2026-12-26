@@ -1643,6 +1643,103 @@
       "years": "{count} Joer | {count} Joer"
     }
   },
+  "serverWarnings": {
+    "stations": "Dorënner dës betraff Statiounen: {stations}.",
+    "stationsNotRead": "Dorënner dës net gelies Statiounen: {stations}.",
+    "unknown-station": {
+      "text": "Eng gewielt Statioun bitt dës Daten net un a gouf ewechgelooss. Wiel eng aner Statioun."
+    },
+    "station-without-rows": {
+      "text": "E puer gewielt Statiounen hunn an dësem Resultat keng Donnéeën, anerer schonn. Probéier eng aner oder méi laang Period.",
+      "explorer": "D'Period stells du ënner „{dateRange}“ an."
+    },
+    "no-station-read": {
+      "text": "Et konnt keng Statioun gelies ginn, dofir ass d'Resultat eidel. Vläicht moossen déi gewielt Statiounen eréischt no denger Period, oder keng Statioun passt bei deng Auswiel. Wiel eng aner Period oder aner Statiounen."
+    },
+    "station-skipped": {
+      "text": "Mindestens eng Statioun gouf ewechgelooss, well ze wéineg vun hire Wäerter ausgefëllt sinn.",
+      "explorer": "Fir se ze gesinn, schalt ënner „{valuesOptions}“ „{skipEmpty}“ aus oder setz „{threshold}“ erof."
+    },
+    "positions-unavailable": {
+      "text": "D'Quell seet net, wou d'Statioune vun dësen Daten leien, dofir kann keng an der Géigend vun enger Plaz fonnt ginn.",
+      "explorer": "Stell „{mode}“ op „{modeStation}“ a wiel d'Statioune no hirem Numm."
+    },
+    "position-unplaced": {
+      "text": "D'Quell gëtt fir eng Statioun eng falsch Positioun un, dofir fënnt eng Sich an der Géigend vun enger Plaz se net. Iwwer hiren Numm kriss du hir Daten awer."
+    },
+    "step-without-resolution": {
+      "text": "E puer Statioune stinn net an der Lëscht, well den Intervall, an deem si mellen, zu kenger vun den hei ugebuedenen Opléisunge passt."
+    },
+    "parameter-without-rows": {
+      "text": "Keng Wäerter an dësem Resultat. D'Quell huet fir dës Period bei de geliesene Statioune keng. Probéier eng méi laang oder aner Period. Bei Mount- a Joreswäerter muss d'Period den éischten Dag vum Mount oder Joer enthalen."
+    },
+    "parameter-ended": {
+      "text": "D'Quell verëffentlecht dës Wäerter net méi, dofir feelen déi spéider Jore vun denger Period. Wiel eng Period, déi méi fréi ophält."
+    },
+    "deprecated-parameter": {
+      "text": "E gewielte Parameter huet en neien Numm. Den alen Numm geet fir de Moment nach.",
+      "explorer": "Wiel de Parameter ënner „{parametersLabel}“ nei aus."
+    },
+    "file-skipped": {
+      "text": "E puer Fichiere vun der Quell konnten net gelies ginn, dofir feelen eventuell Wäerter. Probéier et méi spéit nach eng Kéier. Bleift et sou, läit de Problem wuel bei der Quell."
+    },
+    "source-fallback": {
+      "text": "D'Haaptquell vun e puer Statioune konnt net gelies ginn. Hir Daten kommen aus enger Kopie, déi méi al ka sinn, sou datt déi neist Deeg feele kënnen. Probéier et méi spéit nach eng Kéier."
+    },
+    "unreadable-timestamp": {
+      "text": "E puer Anträg vun der Quell hunn en onméiglechen Datum a goufen ewechgelooss. D'Wäerter ronderëm sinn net betraff."
+    },
+    "other-window-left-out": {
+      "text": "E puer Datumer feelen, well d'Quell do kee Wäert fir déi richteg Zäitspan huet."
+    },
+    "window-not-closed": {
+      "text": "E puer Wäerter gehéieren zu engem Dag, Mount oder Joer, dat nach net eriwwer ass. Si goufen ewechgelooss oder als onvollstänneg markéiert. Fro méi spéit nach eng Kéier."
+    },
+    "missing-value-marker": {
+      "text": "D'Quell huet e puer Wäerter als feelend markéiert; si sinn eidel oder ewechgelooss.",
+      "explorer": "Ob si ewechgelooss oder eidel gewise ginn, leet „{dropNulls}“ ënner „{valuesOptions}“ fest."
+    },
+    "calm-wind-direction": {
+      "text": "Zu verschiddenen Zäite war et wandstëll, dofir gëtt et keng Wandrichtung: Dës Wäerter sinn eidel oder ewechgelooss. Et feelt näischt.",
+      "explorer": "Ob si ewechgelooss oder eidel gewise ginn, leet „{dropNulls}“ ënner „{valuesOptions}“ fest."
+    },
+    "rejected-by-plausibility": {
+      "text": "E puer Wäerter sinn physikalesch net plausibel a goufe verworf; si sinn eidel oder ewechgelooss.",
+      "explorer": "Ob si ewechgelooss oder eidel gewise ginn, leet „{dropNulls}“ ënner „{valuesOptions}“ fest."
+    },
+    "timeout-partial": {
+      "text": "De Server hat keng Zäit méi an huet nëmmen en Deel vun de Statioune geliwwert. Wiel manner Statiounen oder eng méi kuerz Period."
+    },
+    "source-data-left-out": {
+      "text": "D'Schätzung baséiert op manner Daten, wéi d'Quell huet: E puer Fichieren oder Wäerter vu Statiounen an der Géigend konnten net benotzt ginn. Si ka manner genee sinn. Probéier et méi spéit nach eng Kéier."
+    },
+    "no-station-within-distance": {
+      "text": "Keng Statioun mat Daten fir dës Period läit no genuch bei der Plaz, dofir ginn et keng Wäerter.",
+      "explorer": "Setz d'Statiounsdistanz ënner „{interpolationOptions}“, „{advancedSettings}“, erop, oder wiel eng aner Period."
+    },
+    "point-not-surrounded": {
+      "text": "D'Interpolatioun brauch Statiounen op méi Säite vun der Plaz, an déi erreechbar ëmginn se net, dofir sinn d'Wäerter eidel.",
+      "explorer": "Setz d'Statiounsdistanz ënner „{interpolationOptions}“, „{advancedSettings}“, erop, oder stell „{mode}“ op „{modeSummary}“; dann gëtt déi nootst Statioun geholl."
+    },
+    "parameter-not-estimated": {
+      "text": "Dat léisst sech fir eng Plaz net schätzen, dofir ginn et keng Wäerter.",
+      "general": "E puer gewielt Parameter loosse sech fir eng Plaz net schätzen a goufen ewechgelooss.",
+      "explorer": "Fir gemoosse Wäerter stell „{mode}“ op „{modeStation}“."
+    },
+    "elevation-unknown": {
+      "text": "Statiounen ouni bekannt Héicht hu missen ewechgelooss ginn, an ouni si loosse sech e puer Parameter fir dës Héicht net schätzen.",
+      "explorer": "Maach d'Feld „{elevation}“ eidel, fir se matzehuelen."
+    },
+    "wmo-ids-unavailable": {
+      "text": "D'WMO-Statiounsnummere konnten net bei d'Statioune gesat ginn. D'Wäerter sinn net betraff."
+    },
+    "wigos-ids-unavailable": {
+      "text": "D'WIGOS-Statiounsnummere konnten net bei d'Statioune gesat ginn. D'Wäerter sinn net betraff."
+    },
+    "station-codes-unavailable": {
+      "text": "Déi kuerz Coden vun de Statioune konnten net bäigesat ginn. D'Wäerter sinn net betraff."
+    }
+  },
   "query": {
     "enable": "Mat enger SQL-Ufro transforméieren",
     "title": "SQL-Ufro-Transformatioun",
