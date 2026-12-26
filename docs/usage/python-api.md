@@ -179,16 +179,6 @@ DwdObservationRequest(
 )
 ```
 
-- using the resolution as its ``Resolution`` member in a tuple: the member is read as its value, so
-  ``(Resolution.DAILY, "kl")`` is ``("daily", "kl")`` and ``Resolution.MINUTE_10`` is ``"10_minutes"``
-
-```python
-from wetterdienst import Resolution
-from wetterdienst.provider.dwd.observation import DwdObservationRequest
-
-DwdObservationRequest(parameters=(Resolution.DAILY, "kl"))
-```
-
 A parameter the provider does not have, or one that is not shaped like a parameter, is an error:
 ``InvalidParameterError`` names every such entry, with the close match where there is one and the
 names that would have matched, and no request is made. A call used to log a warning and go on with

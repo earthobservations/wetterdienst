@@ -28,6 +28,9 @@ Types of changes:
 
 - **Breaking**: `wetterdienst fields` prints JSON instead of a Python repr (double quotes, other
   escapes and line breaks). Code that reads it must use a JSON parser (GH-5115)
+- **Breaking**: `parameters` no longer takes a `Resolution` member: `(Resolution.DAILY, "kl")` is a
+  `TypeError` that gives the string to write, `"daily/kl"`. `discover(resolutions=...)`, `periods=`
+  and the exports are as before (GH-5139)
 - `interpolate` is much faster on long series, as the calculation now takes a fraction of the time
   it did: with its data cached, a year of two hourly parameters takes about 40 % less, sixteen
   years of them about 80 % less. The results are the same (GH-4858)

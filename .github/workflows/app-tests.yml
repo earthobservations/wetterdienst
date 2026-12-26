@@ -7,7 +7,8 @@ name: App Tests
 # processing note (app/tests/unit/processing-note.test.ts holds the app's English text to the backend's
 # src/wetterdienst/model/processing_note.py), and the names of DWD's pollen regions (app/tests/unit/pollen-names.test.ts holds the
 # app's table of their names to src/wetterdienst/provider/dwd/pollen/regions.py), and NOTICE.md (app/tests/unit/about-images.test.ts
-# reads the sentence about the pictures from it, GH-4824).
+# reads the sentence about the pictures from it, GH-4824), and the warning codes (app/tests/unit/response-warning.test.ts holds the app's
+# list of them to src/wetterdienst/util/warning_codes.py, GH-5066).
 # The E2E suite also drives a backend started from src/ and lives in app-e2e.yml, which
 # carries the wider filter.
 on:
@@ -19,6 +20,7 @@ on:
       - 'tests/ui/openapi.snapshot.json'
       - 'src/wetterdienst/model/processing_note.py'
       - 'src/wetterdienst/provider/dwd/pollen/regions.py'
+      - 'src/wetterdienst/util/warning_codes.py'
       - 'NOTICE.md'
       - '.github/workflows/app-tests.yml'
   push:
@@ -30,6 +32,7 @@ on:
       - 'tests/ui/openapi.snapshot.json'
       - 'src/wetterdienst/model/processing_note.py'
       - 'src/wetterdienst/provider/dwd/pollen/regions.py'
+      - 'src/wetterdienst/util/warning_codes.py'
       - 'NOTICE.md'
       - '.github/workflows/app-tests.yml'
 

@@ -1643,6 +1643,108 @@
       "years": "{count} anno | {count} anni"
     }
   },
+  "serverWarnings": {
+    "stations": "Tra le stazioni interessate: {stations}.",
+    "stationsNotRead": "Tra le stazioni non lette: {stations}.",
+    "unknown-station": {
+      "text": "Una stazione scelta non offre questi dati ed è stata esclusa. Scegli un'altra stazione."
+    },
+    "station-without-rows": {
+      "text": "Alcune stazioni scelte non hanno dati in questo risultato. Prova un periodo diverso o più lungo.",
+      "explorer": "Il periodo si imposta in «{dateRange}».",
+      "unwindowed": "Alcune stazioni scelte non hanno dati in questo risultato. Prova altre stazioni."
+    },
+    "no-station-read": {
+      "text": "Non è stato possibile leggere nessuna stazione, quindi il risultato è vuoto. Forse le stazioni scelte hanno iniziato a misurare dopo il tuo periodo, oppure nessuna stazione corrisponde alla tua scelta. Scegli un altro periodo o altre stazioni.",
+      "unwindowed": "Non è stato possibile leggere nessuna stazione, quindi il risultato è vuoto. Scegli altre stazioni."
+    },
+    "station-skipped": {
+      "text": "Almeno una stazione è stata esclusa perché ha troppo pochi valori compilati.",
+      "explorer": "Se ha dei valori, disattiva «{skipEmpty}» o abbassa «{threshold}» in «{valuesOptions}» per vederla."
+    },
+    "positions-unavailable": {
+      "text": "La fonte non dice dove si trovano le stazioni di questi dati, quindi non se ne può trovare nessuna vicino a un luogo.",
+      "explorer": "Imposta «{mode}» su «{modeStation}» e scegli tu le stazioni."
+    },
+    "position-unplaced": {
+      "text": "La fonte indica una posizione sbagliata per una stazione, quindi una ricerca vicino a un luogo non la trova. Scegliendola per nome ottieni comunque i suoi dati."
+    },
+    "step-without-resolution": {
+      "text": "Alcune stazioni non sono in elenco perché l'intervallo con cui trasmettono non corrisponde a nessuna delle risoluzioni offerte qui."
+    },
+    "parameter-without-rows": {
+      "text": "Non sono stati trovati valori per questo periodo nelle stazioni lette. Prova un periodo più lungo o diverso. Per i valori mensili e annuali, il periodo deve includere il primo giorno del mese o dell'anno.",
+      "unwindowed": "Non sono stati trovati valori nelle stazioni lette. Prova un'altra stazione o un altro parametro."
+    },
+    "parameter-ended": {
+      "text": "La fonte non pubblica più questi valori, quindi mancano gli ultimi anni del tuo periodo. Scegli un periodo che finisca prima."
+    },
+    "deprecated-parameter": {
+      "text": "Un parametro scelto ha un nome nuovo. Per ora il vecchio nome funziona ancora.",
+      "explorer": "Scegli di nuovo il parametro in «{parametersLabel}»."
+    },
+    "file-skipped": {
+      "text": "Non è stato possibile leggere alcuni file della fonte, quindi possono mancare dei valori. Riprova più tardi. Se continua così, il problema è probabilmente nella fonte."
+    },
+    "source-fallback": {
+      "text": "Non è stato possibile leggere la fonte principale di alcune stazioni, quindi i loro dati vengono da una copia che può essere più vecchia. Possono mancare i giorni più recenti. Riprova più tardi."
+    },
+    "unreadable-timestamp": {
+      "text": "Alcune voci della fonte hanno una data impossibile e sono state escluse. I valori vicini non sono interessati."
+    },
+    "other-window-left-out": {
+      "text": "Alcune date mancano perché la fonte non ha per esse un valore che copra il giusto intervallo di tempo."
+    },
+    "window-not-closed": {
+      "text": "Alcuni valori appartengono a un giorno, mese o anno che la fonte non ha ancora per intero. Sono esclusi o segnati come incompleti. Richiedili più tardi."
+    },
+    "missing-value-marker": {
+      "text": "La fonte ha segnato alcuni valori come mancanti, quindi sono vuoti o esclusi.",
+      "explorer": "«{dropNulls}», in «{valuesOptions}», decide se vengono esclusi o mostrati vuoti."
+    },
+    "calm-wind-direction": {
+      "text": "In alcuni momenti c'era calma di vento, quindi non c'è direzione del vento: quei valori sono vuoti o esclusi. Non manca nulla.",
+      "explorer": "«{dropNulls}», in «{valuesOptions}», decide se vengono esclusi o mostrati vuoti."
+    },
+    "rejected-by-plausibility": {
+      "text": "Alcuni valori non sono fisicamente plausibili e sono stati scartati, quindi sono vuoti o esclusi.",
+      "explorer": "«{dropNulls}», in «{valuesOptions}», decide se vengono esclusi o mostrati vuoti."
+    },
+    "timeout-partial": {
+      "text": "Il server ha esaurito il tempo e ha restituito solo una parte delle stazioni. Scegli meno stazioni o un periodo più breve."
+    },
+    "source-data-left-out": {
+      "text": "La stima si basa su meno dati di quanti ne abbia la fonte: alcuni file o valori di stazioni vicine non si sono potuti usare. Può essere meno precisa. Se non è stato possibile leggere un file, riprovare più tardi può aiutare."
+    },
+    "no-station-within-distance": {
+      "text": "Nessuna stazione con dati per questo periodo è abbastanza vicina al luogo, quindi non ci sono valori.",
+      "explorer": "Aumenta la distanza delle stazioni in «{interpolationOptions}», «{advancedSettings}», o scegli un altro periodo.",
+      "dataset": "Alcuni parametri di questo dataset non hanno valori, perché nessuna stazione con dati per questo periodo è abbastanza vicina al luogo."
+    },
+    "point-not-surrounded": {
+      "text": "L'interpolazione richiede stazioni su più lati del luogo, e quelle a portata non lo circondano, quindi i valori sono vuoti.",
+      "explorer": "Aumenta la distanza delle stazioni in «{interpolationOptions}», «{advancedSettings}», o imposta «{mode}» su «{modeSummary}», che prende la stazione più vicina.",
+      "dataset": "Alcuni parametri di questo dataset sono vuoti, perché l'interpolazione richiede stazioni su più lati del luogo e quelle a portata non lo circondano."
+    },
+    "parameter-not-estimated": {
+      "text": "Questo non si può stimare per un luogo in questa modalità, quindi non ci sono valori.",
+      "general": "Alcuni parametri scelti non si possono stimare per un luogo in questa modalità e sono esclusi.",
+      "explorer": "Per avere valori misurati, imposta «{mode}» su «{modeStation}»."
+    },
+    "elevation-unknown": {
+      "text": "È stato necessario escludere le stazioni di altitudine ignota, e senza di esse alcuni parametri non si possono stimare a questa altitudine.",
+      "explorer": "Svuota il campo «{elevation}» per includerle."
+    },
+    "wmo-ids-unavailable": {
+      "text": "Non è stato possibile aggiungere i numeri OMM alle stazioni. I valori non sono interessati."
+    },
+    "wigos-ids-unavailable": {
+      "text": "Non è stato possibile aggiungere gli identificativi WIGOS alle stazioni. I valori non sono interessati."
+    },
+    "station-codes-unavailable": {
+      "text": "Non è stato possibile aggiungere i codici brevi delle stazioni. I valori non sono interessati."
+    }
+  },
   "query": {
     "enable": "Trasforma con query SQL",
     "title": "Trasformazione con query SQL",

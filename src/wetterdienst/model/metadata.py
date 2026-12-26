@@ -1741,14 +1741,21 @@ def build_metadata_model(metadata: dict, name: str) -> MetadataModel:
     return MetadataModel.model_validate(metadata)
 
 
-def _name_of(part: object) -> object:
-    """Give a ``Resolution`` member the name it is searched for by, its value, and anything else as it is.
+def _string_to_write(parts: Iterable[object]) -> str:
+    """Say which string to write for parts that start with a ``Resolution`` member, else nothing.
 
-    ``Resolution`` is one of the two names the package exports, so ``(Resolution.DAILY, "kl")`` is
-    taken as ``("daily", "kl")``. Any other enumeration names nothing in the metadata and is left for
-    the caller to be refused with the other parts that are not names.
+    A member is not taken for its name (GH-5139): the refusal gives the string to write, ``'daily/kl'`` for
+    ``(Resolution.DAILY, "kl")``. A member on its own names no dataset, so the form is shown.
     """
-    return part.value if isinstance(part, Resolution) else part
+    first, *rest = list(parts) or [None]
+    if not isinstance(first, Resolution) or len(rest) > 2 or not all(isinstance(part, str) and part for part in rest):
+        return ""
+    names = [first.value, *cast("list[str]", rest or ["<dataset>"])]
+    if any(sep in name for name in names for sep in POSSIBLE_SEPARATORS):
+        # a source name such as "climate_indices/kl" holds a separator itself, which a joined string would split at
+        written = "[(" + ", ".join(f'"{name}"' for name in names) + ")]"
+        return f". Write {written} instead."
+    return f". Write '{'/'.join(names)}' instead."
 
 
 ON_UNKNOWN = ("raise", "warn")
@@ -1784,14 +1791,13 @@ class ParameterSearch:
         elif isinstance(value, Iterable):
             parts = list(value)
         else:
-            msg = f"expected {_EXPECTED_PARAMETER}, got {type(value).__name__}"
+            msg = f"expected {_EXPECTED_PARAMETER}, got {type(value).__name__}{_string_to_write([value])}"
             raise TypeError(msg)
-        named = [_name_of(part) for part in parts]
-        for part in named:
+        for part in parts:
             if not isinstance(part, str):
                 msg = f"{value!r}: expected the parts as strings, got {type(part).__name__} '{part}'"
-                raise TypeError(msg)
-        parts = [part.strip().lower() for part in cast("list[str]", named)]
+                raise TypeError(msg + _string_to_write(parts))
+        parts = [part.strip().lower() for part in parts]
         if len(parts) not in (2, 3) or not all(parts):
             msg = (
                 f"{value!r}: expected 'resolution/dataset' or 'resolution/dataset/parameter' "
@@ -1822,19 +1828,22 @@ class ParameterSearch:
 
 
 def _entries(parameters: _PARAMETER_TYPE) -> list[str | Iterable[str] | DatasetModel | ParameterModel]:
-    """Split what was asked for into the entries that are each one search, enumeration members as names."""
+    """Split what was asked for into the entries that are each one search."""
     if isinstance(parameters, str | DatasetModel | ParameterModel):
         # "daily/climate_summary" -> ["daily/climate_summary"]
         return [parameters]
     if not isinstance(parameters, Iterable):
         msg = f"expected {_EXPECTED_PARAMETER}, or a sequence of those, got {type(parameters).__name__}"
-        raise TypeError(msg)
+        raise TypeError(msg + _string_to_write([parameters]))
     # materialized first: the check below would otherwise exhaust an iterator
-    entries = cast("list[str | Iterable[str] | DatasetModel | ParameterModel]", [_name_of(p) for p in parameters])
+    entries = cast("list[str | Iterable[str] | DatasetModel | ParameterModel]", list(parameters))
     names = [p for p in entries if isinstance(p, str)]
-    if entries and len(names) == len(entries) and all(sep not in p for p in names for sep in POSSIBLE_SEPARATORS):
+    # a `Resolution` member is no name (GH-5139), but it stays with the strings of its tuple, so that the refusal
+    # can give the whole string to write
+    parts = [p for p in entries if isinstance(p, str | Resolution)]
+    if entries and len(parts) == len(entries) and all(sep not in p for p in names for sep in POSSIBLE_SEPARATORS):
         # ("daily", "climate_summary") -> [("daily", "climate_summary")]
-        return [names]
+        return [cast("list[str]", entries)]
     return entries
 
 
@@ -1996,7 +2005,7 @@ def _form_of_bare_resolution(parameter: object, metadata: MetadataModel, *, list
         written = normalized.split("/")
     elif isinstance(parameter, (list, tuple)):
         # the routes and the tools hand a request over as its parts
-        written = [_name_of(part) for part in parameter]
+        written = parameter
     else:
         return ""
     parts = [part for part in written if isinstance(part, str) and part.strip()]
@@ -2022,9 +2031,9 @@ def parse_parameters(
     names that would have matched, because returning less than was asked for without saying so is
     the answer a caller cannot see. With ``on_unknown="warn"`` each is logged as a warning instead
     and the others are still resolved and returned; only a request where nothing at all resolves
-    fails then, which the caller raises. A part that is not a string, nor an enumeration member
-    with a string value, is a ``TypeError`` and does propagate: it says the caller passed the wrong
-    kind of object rather than misspelled a name.
+    fails then, which the caller raises. A part that is not a string, an enumeration member
+    included, is a ``TypeError`` and does propagate: it says the caller passed the wrong kind of
+    object rather than misspelled a name.
     """
     # a resolution is written once in the strings to write of the entries of a request (GH-4319)
     plan = _FORMS_PLAN.set(_FormsPlan())
