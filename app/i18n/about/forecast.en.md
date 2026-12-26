@@ -18,4 +18,4 @@ Yes. A place has no measurements and no forecast of its own, so the page shows t
 
 ### Can I put the forecast on my website or in a README?
 
-Yes, as a frame (`/widget`) or as an image (`/meteogram.svg`). See [Embedding](/docs/web-app/embedding). On the page, the icon “Copy address of the forecast image” beside the station’s name does that.
+Yes, as a frame (`/widget`) or as an image (`/meteogram.svg`). See [Embedding](/docs/web-app/embedding). On the page, the icon “Copy address of the forecast image” beside the station’s name gives you the image’s address.

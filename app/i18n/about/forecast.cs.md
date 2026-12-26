@@ -18,4 +18,4 @@ Ano. Místo nemá žádná měření ani vlastní předpověď, proto stránka u
 
 ### Mohu předpověď vložit na svůj web nebo do README?
 
-Ano, jako rámec (`/widget`) nebo jako obrázek (`/meteogram.svg`). Viz [Vkládání](/docs/web-app/embedding). Na stránce to udělá ikona „Zkopírovat adresu obrázku předpovědi“ vedle názvu stanice.
+Ano, jako rámec (`/widget`) nebo jako obrázek (`/meteogram.svg`). Viz [Vkládání](/docs/web-app/embedding). Adresu obrázku na stránce poskytne ikona „Zkopírovat adresu obrázku předpovědi“ vedle názvu stanice.

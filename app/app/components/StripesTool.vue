@@ -771,8 +771,10 @@ defineExpose({
             <div v-if="hasPlot && !plotFailed" class="mt-4 flex flex-col gap-2">
               <!-- not modal: a modal menu hides the page from assistive technology (aria-hidden) while its
              own trigger is still focusable in it -->
+              <!-- the entries wrap, and the menu stays in the window: a picture's address has a long name, and text can be large (WCAG 1.4.4) -->
               <UDropdownMenu
                 :modal="false"
+                :ui="{ content: 'max-w-[calc(100vw-1rem)]', itemLabel: 'overflow-visible whitespace-normal text-clip' }"
                 :items="showsTable
                   ? [[{ label: t('stripes.downloadCsv'), onSelect: () => downloadTable() }]]
                   : [

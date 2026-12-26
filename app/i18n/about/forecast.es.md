@@ -18,4 +18,4 @@ Sí. Un lugar no tiene mediciones ni pronóstico propio, así que la página mue
 
 ### ¿Puedo poner el pronóstico en mi sitio web o en un README?
 
-Sí, como marco (`/widget`) o como imagen (`/meteogram.svg`). Consulta [Incrustación](/docs/web-app/embedding). En la página lo hace el icono «Copiar la dirección de la imagen del pronóstico», junto al nombre de la estación.
+Sí, como marco (`/widget`) o como imagen (`/meteogram.svg`). Consulta [Incrustación](/docs/web-app/embedding). En la página, el icono «Copiar la dirección de la imagen del pronóstico», junto al nombre de la estación, da la dirección de la imagen.

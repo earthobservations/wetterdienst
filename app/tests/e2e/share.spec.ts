@@ -129,6 +129,20 @@ test.describe('on a wide screen', () => {
     expect(await clipboard(page)).toBe(`${baseURL}/meteogram.svg?station=10147`)
   })
 
+  test('keeps the longest entry of the stripes\' download menu in the window of a phone with large text', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await open(page, baseURL!, '/stripes?station=00011&kind=temperature&variant=bars', 'es')
+    await page.addStyleTag({ content: 'html { font-size: 200% }' })
+    await page.getByRole('button', { name: locale('es').common.fetch, exact: true }).click()
+    await page.getByRole('button', { name: locale('es').stripes.downloadImage }).click()
+    const label = page.getByRole('menuitem', { name: locale('es').share.copyStripesImage }).locator('[data-slot="itemLabel"]')
+    await expect(label).toBeVisible()
+    const box = (await label.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(360)
+    expect(await label.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+  })
+
   test('keeps the forecast\'s two icons together where the head of the card wraps', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/meteogram?station=10147')
     const widget = page.locator('a[href*="/widget?station="]')
