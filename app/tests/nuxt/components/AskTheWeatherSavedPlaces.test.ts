@@ -1,7 +1,6 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import en from '~~/i18n/locales/en.json'
 import { clearNuxtData, clearNuxtState, useRouter } from '#app'
 import AskTheWeather from '~/components/AskTheWeather.vue'
 import { DEFAULT_PLACE, PLACE_STORAGE_KEY } from '~/composables/usePlace'
@@ -676,7 +675,7 @@ describe('a saved station without the daily climate summary (GH-4881)', () => {
     const again = await mountSuspended(AskTheWeather, { attachTo: document.body, route: '/?place=02600' })
     mounted.push(again)
     await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125' }))
-    expect(again.text()).not.toContain(en.ask.placeNotFound)
+    expect(again.text()).not.toContain('The place in the link was not found.')
   })
 
   it('keeps a town still awaited where the default station, checked when the page is opened again, lacks the summary', async () => {
@@ -695,5 +694,41 @@ describe('a saved station without the daily climate summary (GH-4881)', () => {
     await new Promise(resolve => setTimeout(resolve, 100))
     town.release()
     await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Bad Tölz' }))
+  })
+
+  it('looks its default town up again where the page was left before the answer', async () => {
+    useSavedPlaces().save(toelzEntry)
+    clearNuxtState('place')
+    const first = hold(query => query.has('latitude'))
+    const { wrapper } = await mountAsk('/')
+    await vi.waitFor(() => expect(asked('stations').some(request => request.query.has('latitude'))).toBe(true))
+    wrapper.unmount()
+    mounted.splice(0)
+    const second = hold(query => query.has('latitude'))
+    mounted.push(await mountSuspended(AskTheWeather, { attachTo: document.body, route: '/' }))
+    await vi.waitFor(() => expect(asked('stations').filter(request => request.query.has('latitude')).length).toBe(2))
+    first.release()
+    second.release()
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Bad Tölz' }))
+  })
+
+  it('answers the link of a saved station the summary lacks, as after Back, instead of saying it was not found', async () => {
+    useSavedPlaces().save(hamburgEntry)
+    useSavedPlaces().save(gaugeEntry)
+    const { wrapper } = await mountAsk('/?place=02600')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125' }))
+    expect(wrapper.text()).not.toContain('The place in the link was not found.')
+  })
+
+  it('has the saved station checked although a town chosen before it is still awaited', async () => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, toelzEntry, gaugeEntry])
+    const town = hold(query => query.get('latitude')?.startsWith('47.76') === true)
+    await choose(wrapper, 'Bad Tölz')
+    await vi.waitFor(() => expect(asked('stations').some(request => request.query.get('latitude')?.startsWith('47.76'))).toBe(true))
+    await choose(wrapper, 'Kirchheim gauge')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Kirchheim gauge', id: '00125' }))
+    town.release()
+    await vi.waitFor(() => expect(town.answered).toBe(true))
+    expect(usePlace().place.value.name).toBe('Kirchheim gauge')
   })
 })
