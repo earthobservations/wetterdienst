@@ -46,6 +46,12 @@ Types of changes:
 - `NOTICE.md` and the licence page name the OPERA radar site list that the package ships (GH-5113)
 - `[Docs]` the alerts endpoint page said an answer is "hundreds of KB"; every warning of Germany
   can be 1.8 MB (GH-5104)
+- `eccc/observation`: the row estimate counts a station between its `FIRST_DATE` and `LAST_DATE`, not
+  the dates of its collection, which bound no rows: a station with rows before or after them was counted
+  as none. The server's row limits can now refuse such a request, and one without `timestamp` for a
+  station whose collection is much shorter than the station's own record is counted higher (GH-5086)
+- REST API: a `csv` stream that timed out, or whose station failed after its client left, no longer keeps
+  what it had read until a full garbage collection (GH-5068)
 
 ## [0.209.0] - 2026-12-25
 
