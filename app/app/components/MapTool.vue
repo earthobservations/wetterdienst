@@ -54,7 +54,7 @@ import { shareImage } from '~/utils/share'
 import { fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { drawn, drawnOf, inWarningBox, withoutOutline } from '~/utils/warnings'
-import { withinDeadline } from '~/utils/within-deadline'
+import { gaveUpWaiting, GHCN_LIST_TIMEOUT_MS, withinDeadline } from '~/utils/within-deadline'
 
 // The map tool (GH-3650), from the design of #3580: the stations of the layer chosen in the panel of the layers button over the map, and a
 // panel beside it (a sheet under it on a phone) that finds a station by name, lists the ones near the centre of the
@@ -150,28 +150,33 @@ const sameStation = ref<string | null>(null)
 
 // ---- the lists of stations ------------------------------------------------------------------------------------
 
-const forecast = useStationList(() => 'forecast', async () =>
-  (await $fetch<{ stations: Station[] }>('/api/stations', { query: FORECAST_STATIONS_QUERY, ...API_FETCH })).stations ?? [])
+const forecast = useStationList(() => 'forecast', async signal =>
+  (await $fetch<{ stations: Station[] }>('/api/stations', { query: FORECAST_STATIONS_QUERY, ...API_FETCH, signal })).stations ?? [])
 // the stations that have climate stripes, which the panel asks the nearest of; no layer of the map
-const stripes = useStationList(() => STRIPES_KIND, async () =>
-  (await fetchStripesStations(stripesFetch, 'dwd', STRIPES_KIND))
+const stripes = useStationList(() => STRIPES_KIND, async signal =>
+  (await fetchStripesStations((url, options) => stripesFetch(url, { ...options, signal }), 'dwd', STRIPES_KIND))
     .map(station => ({ ...station, elevation: station.elevation ?? null })))
-const measured = useStationList(() => `${source.value.resolution}/${source.value.dataset}`, async () =>
+const measured = useStationList(() => `${source.value.resolution}/${source.value.dataset}`, async signal =>
   (await $fetch<{ stations: Station[] }>('/api/stations', {
     query: { ...MEASURED_NETWORK, parameters: `${source.value.resolution}/${source.value.dataset}`, all: 'true' },
     ...API_FETCH,
+    signal,
   })).stations ?? [])
 
 // GHCN daily: all 133k stations, from the app's server as columns (`stationsOfColumns` makes the stations of them)
 // (its names are folded once the list is there, so that a keystroke of the search does not fold 133k of them)
-const ghcn = useStationList(() => 'ghcn', async () =>
-  stationsOfColumns(await $fetch<GhcnStationColumns>(GHCN_STATIONS_ROUTE, API_FETCH)), prepareSearch)
+const ghcn = useStationList(() => 'ghcn', async signal =>
+  stationsOfColumns(await $fetch<GhcnStationColumns>(GHCN_STATIONS_ROUTE, { ...API_FETCH, signal })), prepareSearch, GHCN_LIST_TIMEOUT_MS)
 
 const lists = { forecast, measured, ghcn }
 const current = computed(() => lists[layer.value])
 const stations = computed(() => current.value.stations.value)
 const listStatus = computed(() => current.value.status.value)
-const listFailure = computed(() => current.value.error.value ? describeFetchError(current.value.error.value) : '')
+// the message of a list that was given up (GH-5094) is in English and names nothing the reader can use: the title and the Retry say it
+const listFailure = computed(() => {
+  const error = current.value.error.value
+  return error && !gaveUpWaiting(error) ? describeFetchError(error) : ''
+})
 
 const sourceKey = computed(() => `${source.value.resolution}/${source.value.dataset}`)
 
@@ -237,13 +242,16 @@ function validSource(wanted: MeasuredSource): MeasuredSource {
  * view as it was written, stays picked in the view as it is made right), and no request is made for it.
  */
 async function ensureMeasured(force = false) {
+  // a list asked for again after a failure is on its way from here: the coverage may be waited for first (GH-5094)
+  const release = force && measured.status.value === 'error' ? measured.hold() : undefined
   await loadCoverage()
   // the reader has left the layer, and no station needs the list, while the coverage was on its way
   if (layer.value !== 'measured' && !selectedId.value)
-    return
+    return release?.()
   const valid = validSource(source.value)
   if (valid.resolution === source.value.resolution && valid.dataset === source.value.dataset)
     return measured.ensure(force)
+  release?.()
   const pickedHere = pickedIn === viewKey.value
   // the watch of the source asks again, for the source that exists
   source.value = valid
@@ -1471,7 +1479,7 @@ defineExpose({
                   variant="outline"
                   icon="i-ph-warning-circle"
                   :title="t('mapTool.stationsFailed')"
-                  :description="listFailure"
+                  :description="listFailure || undefined"
                   :actions="[{ label: t('common.retry'), onClick: () => retryList() }]"
                   data-testid="map-failure"
                 />

@@ -343,6 +343,68 @@ describe('the map tool', () => {
     expect(asked.stations[0]).toMatchObject({ provider: 'dwd', network: 'mosmix', parameters: 'hourly/large', all: 'true' })
   })
 
+  it('gives up a list of stations that never comes, says so without the browser\'s words, and asks again with Retry (GH-5094)', async () => {
+    let hangs = true
+    registerEndpoint('/api/stations', event => hangs ? new Promise(() => {}) : stationsOf(event))
+    onTestFinished(() => void registerEndpoint('/api/stations', stationsOf))
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    const wrapper = await mountMap()
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    const failure = () => wrapper.find('[data-testid="map-failure"]')
+    await vi.waitFor(() => expect(failure().exists()).toBe(true))
+    expect(failure().text()).toContain('The stations could not be loaded')
+    expect(failure().text()).not.toContain('No answer came')
+    hangs = false
+    await failure().findAll('button').find(button => button.text() === 'Retry')!.trigger('click')
+    await vi.waitFor(() => expect(stage.props.stations).toHaveLength(4))
+  })
+
+  it('waits for the list of GHCN daily past what the app\'s server waits for the backend (GH-5094)', async () => {
+    ghcnListDelay = 100_000
+    onTestFinished(() => {
+      ghcnListDelay = 0
+    })
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    await chooseLayer(wrapper, 'ghcn')
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 5000)
+    expect(wrapper.find('[data-testid="map-failure"]').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await vi.waitFor(() => expect(stage.props.stations).toHaveLength(5))
+  })
+
+  it('is loading again from the press of Retry, while the coverage that never comes is waited for first, and asks for the list once (GH-5094)', async () => {
+    let listAsks = 0
+    registerEndpoint('/api/stations', (event) => {
+      if (getQuery(event).network !== 'observation')
+        return stationsOf(event)
+      listAsks++
+      return new Promise(() => {})
+    })
+    coverageHangs = true
+    onTestFinished(() => {
+      coverageHangs = false
+      registerEndpoint('/api/stations', stationsOf)
+    })
+    const wrapper = await mountMap()
+    await listed(wrapper)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    await chooseLayer(wrapper, 'measured')
+    await vi.advanceTimersByTimeAsync(2 * CATALOGUE_TIMEOUT_MS + 2000)
+    const failure = () => wrapper.find('[data-testid="map-failure"]')
+    await vi.waitFor(() => expect(failure().exists()).toBe(true))
+    await failure().findAll('button').find(button => button.text() === 'Retry')!.trigger('click')
+    // no card to press again while the coverage is waited for
+    expect(failure().exists()).toBe(false)
+    expect(listAsks).toBe(1)
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(listAsks).toBe(2))
+  })
+
   it('draws the stations that have a position, the forecast points only, and not the one that has none', async () => {
     const wrapper = await mountMap()
     await vi.waitFor(() => expect(stage.props.stations).toHaveLength(4))

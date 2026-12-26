@@ -1,9 +1,11 @@
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import { createError } from 'h3'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { clearNuxtState, useServerSettings } from '#imports'
+import { serverSettingsFor } from '~/composables/useServerSettings'
 import { SETTINGS_DEFAULTS } from '~/composables/useSettings'
+import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 
 // A first visit starts from the server's settings (`GET /api/settings`, GH-3878); from then on the stored settings are
 // the visitor's. `useSettings` keeps its store in the module, so each test loads a module of its own; the storage it
@@ -180,6 +182,19 @@ describe('the settings of a first visit', () => {
     await nextTick()
     expect(asked).toBe(1)
     expect(second.settings.value.units.temperature).toBe('degree_celsius')
+  })
+
+  it('are given up where the answer never comes, and asked for again by the next caller (GH-5094)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => void vi.useRealTimers())
+    answer = () => new Promise(() => {})
+    const first = useServerSettings()
+    const forShape = serverSettingsFor({ shape: 'wide' })
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await expect(first).resolves.toBeNull()
+    await expect(forShape).resolves.toBeNull()
+    answer = FAHRENHEIT
+    await expect(useServerSettings()).resolves.toMatchObject(FAHRENHEIT())
   })
 
   describe('reset', () => {

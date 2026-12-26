@@ -21,7 +21,7 @@ export type StripesSource = 'dwd' | 'ghcn'
 const SOURCE_FALLBACK = 'source-fallback'
 
 /** Reads an address of the API or of the app's own server, and gives its JSON; a failure it throws, as `$fetch` does */
-export type StripesFetch = <T>(url: string, options?: { query?: Record<string, string> }) => Promise<T>
+export type StripesFetch = <T>(url: string, options?: { query?: Record<string, string>, signal?: AbortSignal }) => Promise<T>
 
 /** `$fetch` with what every read of the API has (an answer that is no JSON is a failure, one retry of a transient one): what the pages give the functions below */
 export const stripesFetch: StripesFetch = (url, options) => $fetch<never>(url, { ...options, ...API_FETCH })

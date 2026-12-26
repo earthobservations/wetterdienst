@@ -7,6 +7,13 @@
  */
 export const CATALOGUE_TIMEOUT_MS = 90_000
 
+/**
+ * The limit of the two lists of GHCN daily that the app's own server makes (GH-5094). It is past what that server takes, so that a list
+ * it is still making is not given up and its own failure arrives: it waits 90 s for the backend for the map's one list, whose 8 MB then
+ * have to arrive, and it reads the stripes' three lists one after another, each after up to 30 s in its queue and for up to 90 s.
+ */
+export const GHCN_LIST_TIMEOUT_MS = 360_000
+
 /** Whether a read's error is that it was given up, by `useFetch`'s `timeout` or by `withinDeadline`: its message is in English, and is not one to show */
 export function gaveUpWaiting(error: unknown): boolean {
   return (error as { cause?: { name?: string } } | null | undefined)?.cause?.name === 'TimeoutError'
