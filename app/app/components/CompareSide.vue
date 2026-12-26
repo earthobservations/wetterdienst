@@ -34,12 +34,12 @@ const emit = defineEmits<{
   pickPlace: [place: PlaceMatch]
 }>()
 
-// One side of the comparison (GH-4826): the station picker (a station by its name or on the map, or a place by its name, which the page turns into the nearest station that
-// has the monthly values, within `PLACE_REACH_KM`), and under it what was chosen, named: the station, how high it stands and, for a place, how far it is and the other
-// stations near it, which a reader can choose instead. A place with no station in reach is told, never stretched to the nearest.
 /** What the list of the stations is asked for, for the other names of a place (GH-5108) */
 const NAME_QUERY = { provider: 'dwd', network: 'observation', parameters: STATION_LIST_PARAMETERS }
 
+// One side of the comparison (GH-4826): the station picker (a station by its name or on the map, or a place by its name, which the page turns into the nearest station that
+// has the monthly values, within `PLACE_REACH_KM`), and under it what was chosen, named: the station, how high it stands and, for a place, how far it is and the other
+// stations near it, which a reader can choose instead. A place with no station in reach is told, never stretched to the nearest.
 const { t, locale } = useI18n()
 const headingId = useId()
 

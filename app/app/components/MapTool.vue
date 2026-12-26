@@ -9,7 +9,7 @@ import MapStationsNotLoaded from '~/components/MapStationsNotLoaded.vue'
 import MapStripes from '~/components/MapStripes.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
-import { lookedUp, useStationNameLookup } from '~/composables/useStationNameLookup'
+import { lookedUp, useSettledAnnouncement, useStationNameLookup } from '~/composables/useStationNameLookup'
 import { describeFetchError } from '~/utils/api-error'
 import { comparePath } from '~/utils/compare-link'
 import { formatNumber } from '~/utils/format'
@@ -314,9 +314,9 @@ const found = computed(() => [...searched.value.stations, ...others.value].slice
 /** How many stations answer the search */
 const resultsTotal = computed(() => searched.value.total + others.value.length)
 // what a screen reader is told where the backend was asked: how many there are, once, with the other names in (none is told by the note that there is none)
-const resultsAnnounced = refDebounced(computed(() => nameLookup.searched.value && !nameLookup.waiting.value && found.value.length
+const resultsAnnounced = useSettledAnnouncement(() => nameLookup.searched.value && (!nameLookup.pending.value || nameLookup.overdue.value) && found.value.length
   ? t('shell.resultsCount', resultsTotal.value)
-  : ''), 600)
+  : '')
 const entries = computed(() => searching.value ? found.value : near.value)
 const countLabel = computed(() => t('mapTool.count', { count: stations.value.length, shown: formatNumber(stations.value.length, formatLanguage.value, 0) }))
 const mapLabel = computed(() => t('mapTool.mapLabel', { layer: layerLabel.value }))
@@ -1387,7 +1387,7 @@ defineExpose({
               <p v-else-if="!stations.length" class="text-sm text-muted" data-testid="map-empty">
                 {{ t('mapTool.noStations') }}
               </p>
-              <p v-else-if="searching && !found.length && nameLookup.waiting.value" class="text-sm text-muted">
+              <p v-else-if="searching && !found.length && nameLookup.pending.value" class="text-sm text-muted">
                 {{ t('common.loading') }}
               </p>
               <p v-else-if="searching && !found.length" class="text-sm text-muted" role="status" data-testid="map-no-results">

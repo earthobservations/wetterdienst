@@ -14,19 +14,20 @@ export const LOOKUP_DEBOUNCE_MS = 300
 export const LOOKUP_ANNOUNCE_WAIT_MS = 4000
 
 /**
- * What the backend is asked besides the name: the best 20 of the stations whose name holds the text as words, or whose
- * place is also called that. A threshold this high leaves the names that are only similar out ("Münchberg" is no
- * "Munich").
+ * What the backend is asked besides the name: the stations whose name holds the text as words, or whose place is also
+ * called that. A threshold this high leaves the names that are only similar out ("Münchberg" is no "Munich"). Every
+ * one of them is asked for, not the best few: a caller's list may be a part of the network's (the stripes' long records),
+ * and the best few could all be stations it has not.
  */
-const LOOKUP_QUERY = { name_threshold: '0.99', rank: '20' }
+const LOOKUP_QUERY = { name_threshold: '0.99', rank: '1000' }
 
 /**
  * The stations of a list's network that the backend finds for a text by another name of their place ("Munich" finds
  * München, GH-5108), which the search of a loaded list, a match of the name's text, does not.
  *
  * The backend (`GET /api/stations?name=`) is asked only where the list is there, the text can be a name (`isPlaceQuery`),
- * the list matches fewer than `FEW_MATCHES` stations of its own and the browser is online: after a pause in typing, and
- * given up after `CATALOGUE_TIMEOUT_MS` or when the text changes. A lookup that fails says nothing and leaves the list as
+ * the list matches fewer than `FEW_MATCHES` stations of its own. It is asked only where the browser is online: after a
+ * pause in typing, and given up after `CATALOGUE_TIMEOUT_MS` or when the text changes. A lookup that fails says nothing and leaves the list as
  * it is. An answer is kept, so that a text typed again is not asked again.
  *
  * @param options What the lookup is of
@@ -35,7 +36,7 @@ const LOOKUP_QUERY = { name_threshold: '0.99', rank: '20' }
  * @param options.own How many stations the list matches itself
  * @param options.listed Whether the list is there
  * @returns `ids`: the stations found for the text as it is, best first. `searched`: whether the text is one the backend
- * is asked about. `waiting`: the answer is still awaited, no longer than `LOOKUP_ANNOUNCE_WAIT_MS`
+ * is asked about. `pending`: the answer is still awaited. `overdue`: it has been for `LOOKUP_ANNOUNCE_WAIT_MS`
  */
 export function useStationNameLookup(options: {
   text: MaybeRefOrGetter<string>
@@ -48,7 +49,7 @@ export function useStationNameLookup(options: {
   // one text for what is asked and of what: a change of either is another lookup
   const key = computed(() => {
     const query = toValue(options.query)
-    if (!query || !online.value || !toValue(options.listed) || !isPlaceQuery(text.value) || toValue(options.own) >= FEW_MATCHES)
+    if (!query || !toValue(options.listed) || !isPlaceQuery(text.value) || toValue(options.own) >= FEW_MATCHES)
       return ''
     return JSON.stringify([query, text.value])
   })
@@ -85,11 +86,12 @@ export function useStationNameLookup(options: {
     }
   }
 
-  watch(key, (now) => {
+  // offline is no part of the key: an answer that is there stays when the connection drops, and what was not asked is when it returns
+  watch([key, online], ([now, connected]) => {
     stop()
     failed.value = ''
     overdue.value = false
-    if (!now || answers.has(now))
+    if (!now || !connected || answers.has(now))
       return
     pause = setTimeout(() => void ask(now), LOOKUP_DEBOUNCE_MS)
     patience = setTimeout(() => overdue.value = true, LOOKUP_ANNOUNCE_WAIT_MS)
@@ -98,9 +100,22 @@ export function useStationNameLookup(options: {
 
   return {
     ids: computed(() => answers.get(key.value) ?? []),
-    searched: computed(() => key.value !== ''),
-    waiting: computed(() => key.value !== '' && !answers.has(key.value) && failed.value !== key.value && !overdue.value),
+    searched: computed(() => key.value !== '' && (online.value || answers.has(key.value))),
+    pending: computed(() => key.value !== '' && online.value && !answers.has(key.value) && failed.value !== key.value),
+    overdue: computed(() => overdue.value),
   }
+}
+
+/**
+ * What a live region is to say: `source`, a moment after it last changed, and nothing from the change until then, so
+ * that the same words said of another text are said again.
+ */
+export function useSettledAnnouncement(source: () => string) {
+  const said = ref('')
+  const wanted = computed(source)
+  watch(wanted, () => said.value = '')
+  watchDebounced(wanted, value => said.value = value, { debounce: 600 })
+  return said
 }
 
 /**

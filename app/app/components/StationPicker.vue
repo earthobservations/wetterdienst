@@ -9,7 +9,7 @@ import { isPlaceQuery } from '#shared/utils/places'
 import SavedPlaces from '~/components/SavedPlaces.vue'
 import SegmentedControl from '~/components/SegmentedControl.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
-import { lookedUp, useStationNameLookup } from '~/composables/useStationNameLookup'
+import { lookedUp, useSettledAnnouncement, useStationNameLookup } from '~/composables/useStationNameLookup'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 // The one way to pick stations, for the explorer, the history, the forecast and the stripes (GH-3877): a toggle
 // "List | Map" over the one place where the choice is made, and the stations picked under it, so that a switch never
@@ -32,7 +32,7 @@ import { distanceKm, formatDistance } from '~/utils/map-tool'
 // apart, umlauts also written out), not by the menu's own filter, which would drop the places.
 //
 // Other names (GH-5108): where the text matches few stations of the list, the backend is asked for the stations of the
-// caller's `names` network whose place is also called that ("Munich" for München), and those of the list are put behind
+// caller's `nameQuery` network whose place is also called that ("Munich" for München), and those of the list are put behind
 // the list's own matches (`useStationNameLookup`).
 //
 // "Use my location" (GH-3651): with `locate`, a row under the toggle offers to pick the station nearest to the reader
@@ -330,18 +330,18 @@ watch(() => `${headed.value} ${placesDown.value}`, () => void highlightFirst(), 
 // that the places could not be searched where they could not
 // the rows that are a choice: the greyed rows of the text before are no result of this text (GH-4775)
 const resultCount = computed(() => placeItems.value.filter(item => !item.disabled).length + shownStations.value.length)
-const searchAnnounced = refDebounced(computed(() => {
+const searchAnnounced = useSettledAnnouncement(() => {
   // told where the text has places, or stations that the backend was asked for (GH-5108)
   if ((!props.places && !nameLookup.searched.value) || !open.value || !searchTerm.value.trim())
     return ''
-  // once, with the stations of another name in it
-  if (nameLookup.waiting.value)
+  // once, with the stations of another name in it: a slow lookup is not waited for where there is something to tell meanwhile, and "0 results" is not said while it is asked
+  if (nameLookup.pending.value && (!nameLookup.overdue.value || !resultCount.value))
     return ''
   // the greyed places of the text before are listed until its own are there: no count until then, which would say "0 results" for a text that is being searched (GH-4775)
   if (placeItems.value.some(item => item.disabled) || (placesDown.value && placesPending.value))
     return ''
   return `${t('shell.resultsCount', resultCount.value)}${placesFailed.value ? `. ${t('shell.placesFailed')}` : ''}`
-}), 600)
+})
 
 // The search's model: the picked stations as items, an array for several and one item (or none) for one. A pick is judged by the answers of the text it was made in, so
 // the text is cleared here, once the pick is read, and not by the menu (`reset-search-term-on-select` is off on it): Nuxt UI 4.13 clears it before it hands the pick on
@@ -700,7 +700,7 @@ async function clearAll() {
         :aria-describedby="selectedForLabel ? selectedLineId : undefined"
       >
         <!-- a list that could not be fetched is told so, not as "No matching data" (GH-4866): the stations are not missing, they are not there yet -->
-        <template v-if="(error && !loading) || nameLookup.waiting.value" #empty>
+        <template v-if="(error && !loading) || nameLookup.pending.value" #empty>
           {{ error && !loading ? loadErrorText : t('common.loading') }}
         </template>
         <template v-if="places" #content-bottom>
