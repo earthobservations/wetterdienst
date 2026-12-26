@@ -64,17 +64,19 @@ DwdObservationRequest(
 - **REST API:** an option as `&shape=wide`; a setting through the environment of the server only.
 
 What a request names wins over the environment, the environment over `.env`, and `.env` over the default. `.env` is
-read from the folder the process is started in. A misspelt variable is ignored; a misspelt keyword, such as
-`Settings(cache_disabled=True)`, is an error. So is a value that is out of range.
+read from the folder the process is started in. A misspelt variable is ignored, but a wrong name after the `__` of
+an option, as in `WD_TS_PLAUSIBILITY__RNAGE`, is an error. So are a misspelt keyword, such as
+`Settings(cache_disabled=True)`, and a value that is out of range.
 
 <details>
 <summary>Nested names, dictionaries and copies</summary>
 
 - `__` names one entry of a dictionary or a group: `WD_AUTH__KNMI_EDR`, `WD_TS_UNIT_TARGETS__TEMPERATURE`. A whole
-  dictionary is written as JSON: `WD_TS_UNIT_TARGETS={"temperature": "degree_fahrenheit"}`.
+  dictionary is written as JSON, quoted in a shell: `WD_TS_UNIT_TARGETS='{"temperature": "degree_fahrenheit"}'`.
 - A dict in Python, `options={"unit_targets": {...}}`, replaces what the environment set for that option.
-  `Options(unit_targets={...})` adds to it, entry by entry.
-- On the command line and the REST API, a dictionary adds to the environment's in the same way.
+  `Options(unit_targets={...})` adds to it, entry by entry. `plausibility` is always added check by check.
+- On the command line and the REST API, `unit_targets`, `limits` and the distances add to the environment's in the
+  same way. A single check has a name of its own, see [Quality checks](#quality-checks).
 - An `Options` cannot be changed; `options.replace(shape="long")` gives a changed copy. A request reads its options
   when it is built.
 
@@ -170,15 +172,19 @@ Options(limits={"temperature_air_mean_2m": (-30, 45)})
 <details>
 <summary>Modes and bounds</summary>
 
-- A check in mode `hard` removes the value and keeps the number in `quality_flags`; `soft` keeps it and flags it.
-  `plausibility="soft"` sets every check, `WD_TS_PLAUSIBILITY__RANGE=soft` one. A check you do not name keeps its mode.
+- A check in mode `hard` removes the value (the check `floor` sets it to 0.0) and keeps the number in
+  `quality_flags`; `soft` keeps the value and flags it. An interpolation and a summary leave a flagged value out in
+  either mode.
+- `plausibility="soft"` sets every check. One check is `Options(plausibility={"range": "soft"})`,
+  `WD_TS_PLAUSIBILITY__RANGE=soft`, `--plausibility-range=soft` or `&plausibility_range=soft`. A check you do not name
+  keeps its mode.
 - The checks and their default modes are under [Quality flags and checks](python-api/read.md#quality-flags-and-checks),
   their rules under [Plausibility checks](../data/plausibility.md).
 - A forecast network (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) is only flagged, except by the
   checks `floor` and `limits`.
 - A bound of `limits` is in the unit the values come back in; one of the two may be `None`. A key is a parameter name
   or `resolution/dataset/parameter`. In the environment it is JSON:
-  `WD_TS_LIMITS={"temperature_air_mean_2m": [-30, 45]}`. See [your own bounds](../data/plausibility.md#bounds-of-your-own-limits).
+  `WD_TS_LIMITS='{"temperature_air_mean_2m": [-30, 45]}'`. See [your own bounds](../data/plausibility.md#bounds-of-your-own-limits).
 
 </details>
 
@@ -200,11 +206,11 @@ write dashes: `--use-nearby-station-distance`.
 
 - **`geo_station_distance`** · `WD_TS_GEO_STATION_DISTANCE` · default `{}`
 
-  The distance of one parameter, used as given.
+  The distance of one parameter, used as given: `{"precipitation_amount": 25}`.
 
 - **`geo_station_distance_resolution_factors`** · `WD_TS_GEO_STATION_DISTANCE_RESOLUTION_FACTORS` · default `{}`
 
-  How the patchy distance grows with the resolution (environment and Python only).
+  How the patchy distance grows with the resolution, such as `{"10_minutes": 1.0}` (environment and Python only).
 
 - **`geo_use_nearby_station_distance`** · `WD_TS_GEO_USE_NEARBY_STATION_DISTANCE` · default `1.0`
 
@@ -218,8 +224,10 @@ write dashes: `--use-nearby-station-distance`.
 
   The share of new timestamps below which a station adds too little.
 
-The options of the three groups before are for `values`. `interpolate` and `summarize` also take `humanize`, `convert_units`
-and `unit_targets`, and `stations` takes `station_window_end_buffer`.
+On the command line and the REST API, the options of the first three groups belong to `values`. `interpolate` and
+`summarize` take only `humanize`, `convert_units` and `unit_targets` of them, and `stations` only
+`station_window_end_buffer`. In Python and the environment, `limits`, `plausibility`, `skip_empty` and
+`station_window_end_buffer` act on an interpolation and a summary as well.
 
 ## Settings
 
@@ -284,8 +292,9 @@ A key is kept secret and never printed. The page of a provider says where to get
 
 ### Server limits
 
-These hold the REST API and the MCP tools, not the library and the command line. A request that would pass one is
-refused with a message that says how to narrow it; `0` switches a limit off. See
+These hold the REST API and the MCP tools, not the library and the command line. A request that is too large is
+refused with a message that says how to narrow it; one that meets a busy server waits or gets a 503; one that takes
+too long gets a 504. `0` switches a limit off. See
 [Limits](restapi/limits.md) and [Run it for others](restapi/running.md).
 
 - **`restapi_max_stations`** · `WD_RESTAPI_MAX_STATIONS` · default `100`

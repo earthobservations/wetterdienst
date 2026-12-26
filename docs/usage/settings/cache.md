@@ -20,7 +20,8 @@ line; the [Docker image](../../web-app/run-your-own.md#what-the-cache-needs-on-d
 bytes, or a text such as `500MB` or `5GiB`.
 
 - Over the limit, the files used least recently go first, down to about 90 % of it, and are fetched again when needed.
-- A file used in the last few minutes is kept, so the cache can be above the limit for a while, by about a tenth of it.
+- The cache can be above the limit for a while: by about a tenth of it, plus everything used in the last 5 minutes,
+  which is never removed, and what other processes add to the folder.
 - There is no background job: a download makes room. An idle server stays above its limit until the next request.
 - The limit belongs to the folder. Every `Settings` that names the folder shares it, and the last one that was given a
   limit as an argument decides.
@@ -29,7 +30,7 @@ bytes, or a text such as `500MB` or `5GiB`.
 ## Large files
 
 A single download may be at most `max_download_bytes`, 256 MiB by default. A larger file fails with a `DownloadError`
-whose message names the size. Raise it with `WD_MAX_DOWNLOAD_BYTES`. A download that takes longer than an hour fails as
+whose message names the limit. Raise it with `WD_MAX_DOWNLOAD_BYTES`. A download that takes longer than an hour fails as
 well.
 
 <details>
