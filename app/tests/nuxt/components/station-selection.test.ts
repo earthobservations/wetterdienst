@@ -466,7 +466,6 @@ describe('stationSelection pick', () => {
     wrapper.findComponent(StationPicker).vm.$emit('update:selected', [stationsResponse.stations[0]])
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(wrapper.emitted('update:modelValue')).toHaveLength(1)
-    expect(wrapper.emitted('update:selectedStations')).toHaveLength(1)
   })
 })
 

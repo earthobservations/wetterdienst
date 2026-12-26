@@ -18,8 +18,8 @@ useToastInset()
 useBarsHideOnScroll()
 
 // What a search engine and a link preview are told about the page (GH-3497). The server writes the same tags into the
-// shell for a crawler that runs no script (`server/plugins/seo-head.ts`); these replace them, in the language the
-// visitor chose. The pages are listed in `shared/utils/seo.ts`; a path that is not one (a 404) is told as the site,
+// HTML it sends, in the language of the address, for a crawler that runs no script (`server/plugins/seo-head.ts`, which
+// leaves these out of the server's render); in the browser these keep them to the page that is shown. The pages are listed in `shared/utils/seo.ts`; a path that is not one (a 404) is told as the site,
 // with no canonical link of its own. The page of a provider tells itself (`app/pages/providers/[provider].vue`).
 const config = useRuntimeConfig()
 const seoRoute = computed(() => findSeoRoute(pagePath.value))
