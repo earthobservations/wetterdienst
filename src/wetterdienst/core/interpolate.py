@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 import math
-from functools import lru_cache, partial
+from functools import partial
 from itertools import combinations
 from queue import Queue
 from typing import TYPE_CHECKING, cast
@@ -62,6 +62,7 @@ from wetterdienst.util.polars_util import without_negative_zero
 if TYPE_CHECKING:
     import datetime as dt
 
+    import numpy as np
     from shapely.geometry.base import BaseGeometry
 
     from wetterdienst.core.util import StationPlacement
@@ -562,31 +563,22 @@ def calculate_interpolation(
                 {s: stations_dict[s] for s in param_stations}, utm_x, utm_y
             )
         valid_station_groups = groups_of[param_stations]
-        results = []
-        for row in param_data.values.select(pl.all().exclude("timestamp")).iter_rows(named=True):
-            # one row of a long series is a scipy call; the work ends between two when the request's answer is gone
-            check_cancelled()
-            results.append(
-                apply_interpolation(
-                    row,
-                    stations_dict,
-                    valid_station_groups,
-                    resolution=resolution,
-                    dataset=dataset,
-                    parameter=parameter,
-                    utm_x=utm_x,
-                    utm_y=utm_y,
-                    nearby_stations=nearby_stations,
-                ),
-            )
-        results = pl.DataFrame(
-            results,
-            schema=select_schema(
-                INTERPOLATED_SCHEMA,
-                ("resolution", "dataset", "parameter", "value", "distance_mean", "taken_station_ids"),
-            ),
-            orient="row",
-        ).with_columns(without_negative_zero(pl.col("value").round(param_data.decimals)).alias("value"))
+        results = apply_interpolation(
+            param_data.values.drop("timestamp"),
+            stations_dict,
+            valid_station_groups,
+            parameter=parameter,
+            utm_x=utm_x,
+            utm_y=utm_y,
+            nearby_stations=nearby_stations,
+        ).select(
+            pl.lit(resolution, dtype=pl.String).alias("resolution"),
+            pl.lit(dataset, dtype=pl.String).alias("dataset"),
+            pl.lit(parameter, dtype=pl.String).alias("parameter"),
+            without_negative_zero(pl.col("value").round(param_data.decimals)).alias("value"),
+            "distance_mean",
+            "taken_station_ids",
+        )
         param_df = pl.concat([param_df, results], how="horizontal_extend")
         data.append(param_df)
     df = pl.concat(data)
@@ -712,84 +704,146 @@ def _group_around(stations_dict: dict, point: Point) -> tuple[str, ...] | None:
     return tuple(s for s in station_ids if s in group)
 
 
-@lru_cache
-def get_station_group_ids(valid_station_groups: Queue, vals_index: frozenset) -> list:
-    """Get the station group ids that are a subset of the given values."""
-    for item in valid_station_groups.queue:
-        if set(item).issubset(vals_index):
-            return list(item)
+def get_station_group_ids(valid_station_groups: Queue, station_ids: set[str]) -> list[str]:
+    """Get the first of the station groups whose stations are all among `station_ids`, or an empty list."""
+    for group in valid_station_groups.queue:
+        if station_ids.issuperset(group):
+            return list(group)
     return []
 
 
 def apply_interpolation(
-    row: dict,
+    values: pl.DataFrame,
     stations_dict: dict,
     valid_station_groups: Queue,
     *,
-    resolution: str,
-    dataset: str,
     parameter: str,
     utm_x: float,
     utm_y: float,
     nearby_stations: list[str],
-) -> tuple[str, str, str, float | None, float | None, list[str]]:
-    """Apply interpolation to a row of data.
+) -> pl.DataFrame:
+    """Interpolate the readings of one parameter, one row per timestamp.
+
+    Which stations a value is made of, and with what weights, depends only on which stations have a reading at the
+    timestamp. So the rows are grouped by that, and the stations are chosen and triangulated once per group rather
+    than once per timestamp: a series of thousands of rows mostly has a handful of such groups.
+
+    Where a station nearer than `nearby_stations` allows has a reading, it is taken as it is. Otherwise the first
+    valid group whose four stations all have one is interpolated, and a row with no such group has no value.
 
     Args:
-        row: dict containing the data across collected stations for a specific date
+        values: the readings, one column per station, in the order the stations were collected
         stations_dict: dict containing the station data including the location
         valid_station_groups: Queue containing the valid station groups to use for interpolation
-        resolution: resolution name
-        dataset: dataset name
         parameter: parameter name
         utm_x: longitude in UTM
         utm_y: latitude in UTM
         nearby_stations: list of nearby stations
 
     Returns:
-        tuple containing the resolution name, dataset name, parameter name, interpolated value, mean distance of the
-        stations used for interpolation and the station ids used for interpolation
+        DataFrame with the columns `value`, `distance_mean` and `taken_station_ids`, a row for each row of `values`
 
     """
-    if nearby_stations:
-        valid_values = {s: v for s, v in row.items() if s in nearby_stations and v is not None}
-        if valid_values:
-            # the first is the nearest: a row's columns are in the order the stations were
-            # collected, which is the order `filter_by_distance` ranked them in
-            first_station = next(iter(valid_values.keys()))
-            return (
-                resolution,
-                dataset,
-                parameter,
-                valid_values[first_station],
-                stations_dict[first_station][2],
-                [first_station],
-            )
-    vals = {s: v for s, v in row.items() if v is not None}
-    station_group_ids = get_station_group_ids(valid_station_groups, frozenset(vals))
-    vals = {s: vals[s] for s in station_group_ids} if station_group_ids else None
-    if not vals or len(vals) < 4:
-        return resolution, dataset, parameter, None, None, []
-    xs, ys, distances = map(list, zip(*[stations_dict[station_id] for station_id in station_group_ids], strict=False))
-    distance_mean = sum(distances) / len(distances)
+    # here and not at the top: numpy comes with scipy and no extra lists it, so importing it first would leave a base
+    # install without the name of the extra to install
+    import numpy as np  # noqa: PLC0415  # deptry: ignore[DEP003]
+
+    column_of = {station_id: column for column, station_id in enumerate(values.columns)}
+    # nulls arrive as NaN here, which is why which stations have a reading is asked of the frame below: a reading
+    # that is NaN is one all the same
+    readings = values.cast(pl.Float64).to_numpy()
+    rows_by_availability = (
+        values.select(pl.all().is_not_null())
+        .with_row_index("row_number")
+        .group_by(values.columns, maintain_order=True)
+        .agg("row_number")
+    )
+    result = np.full(values.height, np.nan)
+    # what a value was made of, as (distance_mean, taken_station_ids), the first being for no value; each row
+    # points at one of them
+    sources: list[tuple[float | None, list[str]]] = [(None, [])]
+    source_of_row = np.zeros(values.height, dtype=np.int64)
+    for *has_reading, row_numbers in rows_by_availability.iter_rows():
+        # the work ends between two groups when the request's answer is gone
+        check_cancelled()
+        available = [station_id for station_id, has in zip(values.columns, has_reading, strict=True) if has]
+        rows = np.array(row_numbers)
+        # the first is the nearest: the columns are in the order the stations were collected, which is the order
+        # `filter_by_distance` ranked them in
+        nearby = next((station_id for station_id in available if station_id in nearby_stations), None)
+        if nearby is not None:
+            result[rows] = readings[rows, column_of[nearby]]
+            source_of_row[rows] = len(sources)
+            sources.append((stations_dict[nearby][2], [nearby]))
+            continue
+        group = get_station_group_ids(valid_station_groups, set(available))
+        if not group:
+            continue
+        xs, ys, distances = zip(*[stations_dict[station_id] for station_id in group], strict=True)
+        result[rows] = _interpolate_group(
+            readings[np.ix_(rows, [column_of[station_id] for station_id in group])],
+            points=np.column_stack((xs, ys)),
+            station_ids=group,
+            point=(utm_x, utm_y),
+            zero_inflated=PARAMETERS[parameter].zero_inflated,
+        )
+        # a row the interpolation had no answer for names no stations
+        source_of_row[rows[~np.isnan(result[rows])]] = len(sources)
+        sources.append((sum(distances) / len(distances), group))
+    df_sources = pl.DataFrame(
+        sources,
+        schema=select_schema(INTERPOLATED_SCHEMA, ("distance_mean", "taken_station_ids")),
+        orient="row",
+    )
+    # a nearby station's reading is kept even where it is NaN, so no value is told by the source, not by the number
+    return df_sources[source_of_row].select(
+        pl.when(pl.Series(source_of_row != 0)).then(pl.Series(result)).alias("value"),
+        "distance_mean",
+        "taken_station_ids",
+    )
+
+
+def _interpolate_group(
+    readings: np.ndarray,
+    *,
+    points: np.ndarray,
+    station_ids: list[str],
+    point: tuple[float, float],
+    zero_inflated: bool,
+) -> np.ndarray:
+    """Interpolate linearly to `point` the readings of one group of stations, at many timestamps at once.
+
+    scipy weighs the three corners of the triangle the point lies in, and with one column of values per timestamp
+    finds that triangle and its weights once for all of them.
+
+    Args:
+        readings: one row per timestamp and one column per station of the group
+        points: the place of each of those stations, in the order of the columns
+        station_ids: the ids of those stations, for the log
+        point: the point to interpolate to
+        zero_inflated: whether the parameter is zero where it did not occur, as precipitation is
+
+    Returns:
+        A value for each row, NaN where there is none
+
+    """
+    import numpy as np  # noqa: PLC0415  # deptry: ignore[DEP003] -- as in `apply_interpolation`
+
     try:
-        f = LinearNDInterpolator(points=(xs, ys), values=list(vals.values()))
+        triangulation = Delaunay(points)
     except QhullError:
         # a group with no triangle to interpolate over. `_covers` turns away the collinear ones
         # before they are queued, so nothing production builds should arrive here; what remains is
         # whatever else Qhull declines to triangulate -- duplicate coordinates give a polygon and
         # so pass that check -- and scipy says so by raising rather than by answering NaN
-        # debug rather than info: this is reached per timestamp, so one degenerate group would
-        # otherwise write a line for every one of them
-        log.debug(f"stations {station_group_ids} do not span a triangle, so they interpolate nothing")
-        return resolution, dataset, parameter, None, None, []
-    value = f(utm_x, utm_y)
-    if math.isnan(value):
-        # the interpolation had no answer, which is not the same as an answer of nothing: read
-        # through the occurrence test below, a NaN would come out as a confident zero
-        return resolution, dataset, parameter, None, None, []
-    if PARAMETERS[parameter].zero_inflated:
-        f_index = LinearNDInterpolator(points=(xs, ys), values=[float(v > 0) for v in list(vals.values())])
-        value_index = f_index(utm_x, utm_y)
-        value = value if value_index >= 0.5 else 0
-    return resolution, dataset, parameter, float(value), distance_mean, station_group_ids
+        log.debug(f"stations {station_ids} do not span a triangle, so they interpolate nothing")
+        return np.full(len(readings), np.nan)
+    # scipy wants a row per station
+    values = LinearNDInterpolator(triangulation, readings.T)(*point)
+    if zero_inflated:
+        # the share of the weight that lies with stations where it occurred
+        occurrence = LinearNDInterpolator(triangulation, (readings.T > 0).astype(float))(*point)
+        # where there is no value it stays none: read through the occurrence test, a NaN would come out as a
+        # confident zero
+        values = np.where((occurrence >= 0.5) | np.isnan(values), values, 0.0)
+    return values

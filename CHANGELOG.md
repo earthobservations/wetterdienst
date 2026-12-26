@@ -31,6 +31,9 @@ Types of changes:
 - **Breaking**: `parameters` no longer takes a `Resolution` member: `(Resolution.DAILY, "kl")` is a
   `TypeError` that gives the string to write, `"daily/kl"`. `discover(resolutions=...)`, `periods=`
   and the exports are as before (GH-5139)
+- `interpolate` is much faster on long series, as the calculation now takes a fraction of the time
+  it did: with its data cached, a year of two hourly parameters takes about 40 % less, sixteen
+  years of them about 80 % less. The results are the same (GH-4858)
 - **Breaking**: `interpolate` and `summarize` bring a pressure at station height
   (`pressure_air_site` and its `_mean`, `_max`, `_min`) to the elevation of the point, with the
   barometric formula. Values change, by 100 hPa and more in the mountains, where you pass

@@ -20,6 +20,16 @@ function isPositionOf(place: { latitude: number, longitude: number }, point: { l
 }
 
 /**
+ * The height a station list gives, where it can be one. Lists write 0.0 (GHCN) or a missing-value code such as -999 for a height they do not know, and
+ * a point asked about at it has its readings corrected to sea level or below (GH-5158), so those give none. A station that does stand at 0 m is asked
+ * about without a height as well, which leaves the readings as they come; its 0 can be typed.
+ */
+export function listedHeight(station: Station | undefined): number | undefined {
+  const height = station?.elevation
+  return height == null || height === 0 || height < -500 || height > 9000 ? undefined : height
+}
+
+/**
  * Wire the point an interpolation or summary answers for to the boxes that describe it.
  *
  * Three values, filled from two places: the coordinates and the elevation are typed in manual
@@ -72,7 +82,7 @@ export function useInterpolationPoint(modelValue: Ref<InterpolationSelection>) {
 
   /**
    * What a station says about the point: its position, and its altitude where the provider
-   * reports one. A station without a position, e.g. a postcode of dwd/derived
+   * reports a credible one (`listedHeight`). A station without a position, e.g. a postcode of dwd/derived
    * climate_correction_factor, leaves the point unset.
    *
    * Given apart from the writing so that a caller changing something else at the same time can
@@ -84,7 +94,7 @@ export function useInterpolationPoint(modelValue: Ref<InterpolationSelection>) {
       station,
       latitude: station?.latitude ?? undefined,
       longitude: station?.longitude ?? undefined,
-      elevation: station?.elevation ?? undefined,
+      elevation: listedHeight(station),
     }
   }
 

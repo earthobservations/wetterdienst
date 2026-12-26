@@ -273,6 +273,15 @@ describe('the tags of the shell', () => {
     expect(written).toContain('<link rel="canonical" href="https://example.org/">')
   })
 
+  it('writes the move to the visitor\'s language into a provider\'s page that the list does not have yet (GH-4909)', () => {
+    const head = seoHead('/providers/dwd', 'en', 'https://example.org')
+    expect(head.known).toBe(false)
+    const sections = { head: [] as string[], bodyPrepend: [] as string[], htmlAttrs: [] as string[] }
+    applySeoHead(sections, head)
+    expect(sections.head[0]).toBe(`<script>${head.earlyScript}</script>`)
+    expect(head.earlyScript).not.toBe('')
+  })
+
   it('escape an origin that holds characters of markup: a host may have an ampersand, an apostrophe or a quotation mark', () => {
     // `new URL` accepts all three in a host and keeps them in `origin`
     const sections = { head: [] as string[], bodyPrepend: [] as string[], htmlAttrs: [] as string[] }

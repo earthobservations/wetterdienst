@@ -15,8 +15,18 @@ gotoWaitsForHydration(test)
 
 test.use({ locale: 'en-US', viewport: { width: 1280, height: 900 } })
 
+// The mock's climate list is a dozen stations, without Hamburg's, which DWD's has. A saved station that the list lacks is
+// answered by the nearest one to it (GH-4881), so the list answers for 01975 where it is asked for by its id.
+const HAMBURG_CLIMATE = { station_id: '01975', name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.6332, longitude: 9.9881, elevation: 11, start_timestamp: '1936-01-01T00:00:00+00:00', end_timestamp: null }
+
 async function backend(page: Page, baseURL: string) {
-  return mockBackend(page, baseURL, rankedStations(askHandlers([])))
+  const handlers = rankedStations(askHandlers([]))
+  return mockBackend(page, baseURL, {
+    ...handlers,
+    stations: (url, route) => url.searchParams.get('network') === 'observation' && url.searchParams.get('stations') === '01975'
+      ? { stations: [HAMBURG_CLIMATE] }
+      : handlers.stations!(url, route),
+  })
 }
 
 /** The places the browser keeps, as the app wrote them */
