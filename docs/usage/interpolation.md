@@ -31,12 +31,10 @@ request = DwdObservationRequest(
     end="2022-01-03",
 )
 result = request.interpolate(latlon=(50.0, 8.9))
-result.df.select(
-    "timestamp", "value", "distance_mean", "taken_station_ids"
-)
+result.df.select("timestamp", "value", "distance_mean")
 ```
 
-`distance_mean` is in km, `taken_station_ids` are the stations of that value.
+`distance_mean` is in km. The column `taken_station_ids` names the stations of each value.
 
 ## Summarize around a point
 
@@ -126,14 +124,9 @@ of the answer with a `parameter-not-estimated` warning. The
 
 ## Which stations an answer was made from
 
-Every row names them, and the stations can differ from one timestamp to the next:
-
-| Column | Interpolation | Summary |
-| --- | --- | --- |
-| the stations of the row | `taken_station_ids` | `taken_station_id` |
-| their distance, in km | `distance_mean` (the mean) | `distance` |
-
-`result.stations.df` lists them once each, with `distance` and `elevation_difference`. More on
+Every row names them, and the stations can differ from one timestamp to the next. An interpolation has
+`taken_station_ids` and `distance_mean` (km), a summary `taken_station_id` and `distance` (km).
+`result.stations.df` lists the stations with `distance` and `elevation_difference`. More on
 [Read an estimate](interpolation/answers.md).
 
 ## When the answer is empty or null

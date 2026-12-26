@@ -40,11 +40,14 @@ is below 0.5.
 Measured by leaving out one DWD station at a time (`daily/precipitation_more`, 2018 to 2020, 90 stations around
 Berlin, in the Harz and around Garmisch, 98,061 station days). Mean error in mm a day:
 
-| Method | All | Berlin | Harz | Garmisch | Days with rain (measured 45.2 %) |
-| --- | --- | --- | --- | --- | --- |
-| the library | 0.72 | 0.38 | 0.66 | 1.00 | 46.0 % |
-| without the zero rule | 0.73 | 0.39 | 0.67 | 1.01 | 49.8 % |
-| nearest station | 0.87 | 0.44 | 0.82 | 1.19 | 45.9 % |
+| Method | Mean error | Days with rain |
+| --- | --- | --- |
+| measured | | 45.2 % |
+| the library | 0.72 | 46.0 % |
+| without the zero rule | 0.73 | 49.8 % |
+| nearest station | 0.87 | 45.9 % |
+
+By region, the library's error was 0.38 around Berlin, 0.66 in the Harz and 1.00 around Garmisch.
 
 The totals over the period were 0.7 % higher than measured. Precipitation depends on the terrain, and the library does
 not adjust for it: scaling the amounts by long-term averages brought the error to 0.68 mm, but that test used the
@@ -74,7 +77,10 @@ from wetterdienst import Options
 options = Options(
     geo_station_distance_resolution_factors={"10_minutes": 1.0}
 )
-options.geo_station_distance_for("precipitation_amount", "10_minutes")
+options.geo_station_distance_for(
+    "precipitation_amount",
+    "10_minutes",
+)
 # 20.0
 ```
 
