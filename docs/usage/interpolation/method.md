@@ -1,5 +1,8 @@
 # How an estimate is made
 
+Which stations `interpolate` and `summarize` use, how they are weighted, and what the search radius, the height of
+the point and dry stations change.
+
 ## Which stations are used
 
 The stations are read nearest first, out to [the search radius](../interpolation.md#the-search-radius). A station
@@ -16,7 +19,9 @@ A station nearer than 1 km (`geo_use_nearby_station_distance`) that has a value 
 
 An illustration of a daily temperature at 50.0° N, 8.9° E, in kelvin.
 
-**Summary** takes the value of the nearest station that has one, at each timestamp.
+**Summary** takes, at each timestamp, the value of the nearest station read that has one. Reading stops as described
+below, so a timestamp can be null although a station farther out, within the radius, has a reading
+([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
 
 ![A summary takes the value of one station at each timestamp](../../assets/summary.png)
 

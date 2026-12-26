@@ -1,5 +1,8 @@
 # Read an estimate
 
+Which stations each value was made from, why a value can be missing, and how to ask on the command line and over the
+REST API.
+
 ## Stations of each row
 
 A row names the stations its value was made from at that timestamp: those that had a reading there and went into it. In an
@@ -37,9 +40,12 @@ with `result.stations.to_csv()` or `.to_target(...)`.
   value at any timestamp.
 - **Stations of unknown height were left out for an elevation, and the rest cannot answer.** An `elevation-unknown`
   warning names the parameters. If nothing at all is answered and a parameter is left with no station, the request
-  fails with `NoStationsWithElevationError` instead.
+  fails with `NoStationsWithElevationError` instead. With fewer than four stations in reach, all of unknown height, an
+  interpolation is empty with no warning ([#5170](https://github.com/earthobservations/wetterdienst/issues/5170)).
 - **Gaps (an interpolation).** A timestamp at which no surrounding group of four has all its readings is null, and
   that can be every timestamp. No warning is given.
+- **Gaps (a summary).** It stops reading stations once enough have values, so a timestamp can be null although a
+  station farther out has a reading ([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
 - **The stations in reach hold nothing for the window.** Neither of these warnings is given. A file or value that was
   let go is told as [left out](#what-the-source-left-out).
 
@@ -72,7 +78,7 @@ asks for changes to be indicated needs ([response metadata](../restapi/answers.m
 
 ## Command line
 
-The options are on [Estimate a point on the command line](../cli/estimates.md). A rain example with its own distances:
+The options are on [Estimate a point on the command line](../cli/estimates.md). A rain example with a distance of its own:
 
 ```bash
 wetterdienst interpolate \
@@ -82,7 +88,6 @@ wetterdienst interpolate \
   --latitude=52.8 \
   --longitude=12.9 \
   --timestamp=2022-01-01/2022-01-20 \
-  --interpolation-station-distance-heterogeneous=30 \
   --interpolation-station-distance='{"precipitation_amount": 25}'
 ```
 

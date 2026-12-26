@@ -14,7 +14,7 @@ the observation data of any provider.
 
 - **`interpolate`** blends four stations that surround the point. Use it for quantities that vary smoothly, such as
   temperature. It needs an extra: `pip install "wetterdienst[interpolation]"`.
-- **`summarize`** takes, at each timestamp, the value of the nearest station that has one. Nothing is averaged, so
+- **`summarize`** takes, at each timestamp, the value of the nearest station read that has one. Nothing is averaged, so
   it also answers for codes, counts and dates, and at the edge of a network. It needs no extra.
 
 ## Interpolate a point
@@ -141,6 +141,8 @@ Every row names them, and the stations can differ from one timestamp to the next
   cannot answer. If none is left for any parameter asked for, the request fails with
   `NoStationsWithElevationError`.
 - **Null at some or all timestamps, no warning:** no surrounding group of four stations has all its readings then.
+- **A summary is null at some timestamps:** it stops reading stations once enough have values, so one farther out may
+  still have a reading ([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
 - **Null values or no rows otherwise:** the stations hold nothing for the window.
 
 The [details](interpolation/answers.md#empty-or-null) say more.
