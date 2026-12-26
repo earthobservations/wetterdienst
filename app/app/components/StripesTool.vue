@@ -628,9 +628,7 @@ defineExpose({
             <!-- the station of the link could not be asked for: said as the failure it is, not as a station that is not there -->
             <div v-if="linkedFailure" class="flex flex-col items-start gap-2" data-testid="stripes-linked-failure">
               <p role="alert" class="text-sm text-red-600 dark:text-red-400">
-                {{ t('mapTool.stationsFailed') }} ({{ linkedFailure.id }})<template v-if="linkedFailure.message">
-                  : {{ linkedFailure.message }}
-                </template>
+                {{ t('mapTool.stationsFailed') }} ({{ linkedFailure.id }}){{ linkedFailure.message ? `: ${linkedFailure.message}` : '' }}
               </p>
               <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" data-testid="stripes-linked-retry" @click="takeLinkedStation(linkedFailure.id)" />
             </div>

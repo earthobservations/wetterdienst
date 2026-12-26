@@ -2077,7 +2077,7 @@ describe('stripes Page NOAA GHCN daily (GH-4078)', () => {
     stationFailures = 1
     const vm = await open(`/stripes?kind=temperature&provider=noaa&network=ghcn&station=${stoppedStation.station_id}`)
     await vi.waitFor(() => expect(wrapper!.find('[data-testid="stripes-linked-failure"]').exists()).toBe(true))
-    expect(wrapper!.find('[data-testid="stripes-linked-failure"]').text()).toContain(`The stations could not be loaded (${stoppedStation.station_id})`)
+    expect(wrapper!.find('[data-testid="stripes-linked-failure"]').text()).toContain(`The stations could not be loaded (${stoppedStation.station_id}): `)
     expect(vm.selectedStation).toBeNull()
     await wrapper!.find('[data-testid="stripes-linked-retry"]').trigger('click')
     await vi.waitFor(() => expect(vm.selectedStation?.station_id).toBe(stoppedStation.station_id))
