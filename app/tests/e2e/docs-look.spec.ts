@@ -366,7 +366,7 @@ for (const width of [320, 390]) {
   test.describe(`a shell sample at ${width} px`, () => {
     test.use({ viewport: { width, height: 700 } })
     // one page with short options, one with an option name longer than the line
-    for (const path of ['/docs/usage/cli/read', '/docs/usage/interpolation']) {
+    for (const path of ['/docs/usage/cli/read', '/docs/usage/interpolation/answers']) {
       test(`breaks between words, or after a sign of a word wider than the line, and is the text as written (${path})`, async ({ page, request }) => {
         await page.goto(path)
         const blocks = page.locator('.docs-prose pre.language-bash')

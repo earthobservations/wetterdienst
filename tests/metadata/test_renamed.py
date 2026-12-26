@@ -159,8 +159,8 @@ def test_sleet_as_a_station_distance_key_names_graupel() -> None:
 def test_a_name_renamed_in_one_dataset_is_still_a_station_distance_key() -> None:
     """`wind_speed` is a canonical parameter of the datasets that keep it, so as a key it is no error (GH-3008).
 
-    Only a name that is no canonical parameter at all is refused with its successor; `docs/usage/interpolation.md`
-    says that the new name is the key for the renamed parameter.
+    Only a name that is no canonical parameter at all is refused with its successor;
+    `docs/usage/interpolation/method.md` says that the new name is the key for the renamed parameter.
     """
     assert Options(geo_station_distance={"wind_speed": 30.0}).geo_station_distance["wind_speed"] == 30.0
     assert (
