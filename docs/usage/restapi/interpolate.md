@@ -190,8 +190,8 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 - **`elevation`** · number · optional
 
-  The height of the point in metres above sea level. Given, air temperature and dew point are brought from each
-  station's height to it, and a station of unknown height is left out for them. Example: `elevation=1500`
+  The height of the point in metres above sea level. Given, air temperature, dew point and pressure at station height
+  are brought from each station's height to it, and a station of unknown height is left out for them. Example: `elevation=1500`
 
 <!-- /parameters -->
 

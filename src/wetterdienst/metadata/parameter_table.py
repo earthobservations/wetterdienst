@@ -211,9 +211,15 @@ class CanonicalParameter:
     # the elevation asked for, which is the difference between reading a valley station and a summit
     # one as if they stood at the same altitude. Left unset for everything measured in or on the
     # ground -- soil, concrete, the surface -- which follows the ground rather than the air, for the
-    # comfort indices derived from several quantities at once, and for pressure, which falls
-    # exponentially rather than linearly and wants the barometric formula instead
+    # comfort indices derived from several quantities at once, and for pressure, which does not fall
+    # by a rate (``barometric``)
     lapse_rate: float | None = None
+    # whether the quantity is a pressure read at the height of the station, which falls with height by the
+    # barometric formula: a factor and no offset, so it holds in every unit of pressure. Interpolation and
+    # summary bring such a reading to the elevation asked for with the standard atmosphere
+    # (``model/judge.standard_station_pressure``). Not a pressure reduced to sea level (``_sea_level``, and
+    # ``_reduced``, the altimeter setting), not a change of pressure and not the pressure of water vapour
+    barometric: bool = False
     # whether the nearest station's value answers for a point though the quantity is not interpolated, and in which
     # class of ``Interpolation`` it decorrelates, which sets the radius of ``summarize``. ``None`` for a name that is
     # interpolated (its ``interpolation`` says it) and for one a summary cannot answer either
@@ -1673,6 +1679,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Air pressure as measured at station height, where the source states no statistic or a reading at one"
         " moment; the stated mean is `pressure_air_site_mean`.",
         interpolation="homogeneous",
+        barometric=True,
     ),
     CanonicalParameter(
         "pressure_air_site_delta_last_3h",
@@ -1686,6 +1693,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "pressure",
         "Highest air pressure at station height over the period.",
         interpolation="homogeneous",
+        barometric=True,
         aggregation="max",
     ),
     CanonicalParameter(
@@ -1693,6 +1701,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "pressure",
         "Mean air pressure as measured at station height over the period.",
         interpolation="homogeneous",
+        barometric=True,
         aggregation="mean",
     ),
     CanonicalParameter(
@@ -1700,6 +1709,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "pressure",
         "Lowest air pressure at station height over the period.",
         interpolation="homogeneous",
+        barometric=True,
         aggregation="min",
     ),
     CanonicalParameter(

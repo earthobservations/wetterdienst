@@ -99,6 +99,11 @@ def glossary_entries() -> list[GlossaryEntry]:
                 )
             if parameter.zero_inflated:
                 sentence += " Interpolated values are thresholded on occurrence."
+            if parameter.barometric:
+                sentence += (
+                    " Falls with height by the barometric formula, which an interpolation or summary corrects for "
+                    "when given an elevation."
+                )
             if parameter.lapse_rate:
                 sentence += (
                     f" Falls with height at {parameter.lapse_rate * 100:g} per 100 m, which an "
