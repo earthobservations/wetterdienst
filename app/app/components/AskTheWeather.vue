@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { RouteLocationNormalized } from 'vue-router'
 import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
 import type { PlaceInLink } from '~/utils/place-link'
 import type { SavedPlace } from '~/utils/saved-places'
 import { DateTime } from 'luxon'
+import { splitLocalePath } from '#shared/utils/locales'
 import SavedPlaces from '~/components/SavedPlaces.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
@@ -146,16 +148,22 @@ function claim(): number {
   currentTicket.value = ++latestPlace
   return latestPlace
 }
-// the reader is on the way to another page, or there: an address written now would cancel that move while the page's code loads, or land on its address
-const ownPath = router.currentRoute.value.path
-let leaving = false
+// where the router is heading while a move is under way. An address written once the reader is on the way to another page would cancel that move while the
+// page's code loads, or land on its address; the same page in another language, or with a slash at its end, is this one still
+let heading: RouteLocationNormalized | null = null
+const pageOf = (path: string) => splitLocalePath(path).path.replace(/\/+$/, '') || '/'
+const ownPage = pageOf(router.currentRoute.value.path)
+const onThisPage = () => pageOf((heading ?? router.currentRoute.value).path) === ownPage
 onScopeDispose(router.beforeEach((to) => {
-  leaving = to.path !== ownPath
+  heading = to
 }))
-onScopeDispose(router.afterEach((_, __, failure) => {
-  if (failure)
-    leaving = router.currentRoute.value.path !== ownPath
-}))
+// the end of a move that another has replaced says nothing about the one under way
+function arrived(to: RouteLocationNormalized) {
+  if (to === heading)
+    heading = null
+}
+onScopeDispose(router.afterEach(arrived))
+onScopeDispose(router.onError((_, to) => arrived(to)))
 // an answer that comes after the reader has left the page is nobody's: what it would do to the address it would do to the next page's
 onBeforeUnmount(() => {
   latestPlace++
@@ -436,7 +444,7 @@ async function chooseTown(town: PlaceInLink, label?: string, again: () => Promis
     return false
   townPending.value = false
   townProblem.value = !found
-  if (found && !leaving)
+  if (found && onThisPage())
     void router.replace({ query: queryWithChanges({ place: null, ...queryOfPlace(town) }) }).catch(() => {})
   return found
 }

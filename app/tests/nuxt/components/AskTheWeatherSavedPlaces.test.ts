@@ -630,4 +630,15 @@ describe('a saved station without the daily climate summary (GH-4881)', () => {
     expect(await move).toBeUndefined()
     expect(router.currentRoute.value.fullPath).toBe('/glossary')
   })
+
+  it('still writes the address after the page is in another language, which is the same page', async () => {
+    const { wrapper } = await mountAsk('/', [hamburgEntry, gaugeEntry])
+    const router = useRouter()
+    onTestFinished(async () => {
+      await router.replace('/')
+    })
+    await router.replace('/de')
+    await choose(wrapper, 'Kirchheim gauge')
+    await vi.waitFor(() => expect(router.currentRoute.value.query.lat).toBe('48.1700'), { timeout: 10_000 })
+  })
 })
