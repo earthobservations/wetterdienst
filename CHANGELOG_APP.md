@@ -18,6 +18,11 @@ Types of changes:
 
 ### Added
 
+- `[Docs]` the pages on interpolation and summary show a live example: a map of the point and the
+  stations, a chart and a table. It opens with a recorded answer and asks the API only once the
+  reader changes the point, the days (31 at most) or the quantity, with two requests per change.
+  Its map loads tiles from OpenStreetMap once it is scrolled to, which the privacy policy now says.
+  It replaces the two pictures of the method page (GH-5175)
 - `[Map, Forecast, Explorer, History, Climate stripes, Compare]` the search of a station list finds
   a station by another name of its place too ("Munich" for München), where the text matches fewer
   than five stations itself: the backend is then asked for the text (backend 0.209.0 or later), and

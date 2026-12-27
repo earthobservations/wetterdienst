@@ -15,15 +15,28 @@ weighted, the nearer the more. The fourth station has the weight 0, though it is
 
 A station nearer than 1 km (`geo_use_nearby_station_distance`) that has a value answers alone.
 
-![Four stations and the point between them, with their values](../../assets/interpolation.png)
-
-An illustration of a daily temperature at 50.0° N, 8.9° E, in kelvin.
-
 **Summary** takes, at each timestamp, the value of the nearest station read that has one. Reading stops as described
 below (the condition of surrounding groups is the interpolation's alone), so in either estimate a timestamp can be null
 although stations farther out, within the radius, have readings ([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
 
-![A summary takes the value of one station at each timestamp](../../assets/summary.png)
+An example: in February 2009 the station nearest to 50.0° N, 8.9° E has no reading for two weeks, and the summary takes the next one.
+
+<!-- live-estimate summary -->
+
+Daily mean air temperature at 50.0° N, 8.9° E:
+
+| Station | Distance | Height | 10 Feb 2009 | Summary |
+| --- | --- | --- | --- | --- |
+| Kahl/Main | 9.8 km | 108 m | no value | not taken |
+| Schaafheim-Schlierbach | 10.2 km | 155 m | 4.6 °C | taken |
+| Offenbach-Wetterpark | 12.9 km | 119 m | 4.0 °C | not taken |
+| Darmstadt | 20.7 km | 162 m | 5.1 °C | not taken |
+| Frankfurt/Main-Westend | 21.7 km | 121 m | 3.9 °C | not taken |
+| **Estimate** | | | **4.6 °C** | |
+
+Source: Deutscher Wetterdienst, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+<!-- /live-estimate -->
 
 <details>
 <summary>How many stations are read</summary>

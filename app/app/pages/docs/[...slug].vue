@@ -152,7 +152,9 @@ useSeoMeta({
 // what can be done with the page: in its head, and on the home below it
 const [DefineActions, ReuseActions] = createReusableTemplate()
 // one object, not one for each render: ContentRenderer reads its tags again where this changes
-const contentComponents = { 'pre': DocsCodeBlock, 'code': DocsInlineCode, 'docs-tabs': DocsTabs, 'docs-tab': DocsTab }
+// (the live example of interpolation and summary is fetched by the pages that have it only, GH-5175)
+const DocsLiveEstimate = defineAsyncComponent(() => import('~/components/DocsLiveEstimate.vue'))
+const contentComponents = { 'pre': DocsCodeBlock, 'code': DocsInlineCode, 'docs-tabs': DocsTabs, 'docs-tab': DocsTab, 'docs-live-estimate': DocsLiveEstimate }
 const WORDS = { page: 'Copy page', copied: 'Copied', copy: 'Copy as Markdown', markdown: 'View as Markdown', edit: 'Edit on GitHub', path: 'Breadcrumb', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 
 // the toast is not part of the page: it is drawn by the app's toaster, outside the page's `lang="en"`, and announced through a live region that takes no

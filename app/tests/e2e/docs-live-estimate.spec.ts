@@ -1,0 +1,160 @@
+import type { Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+import { ApiFailure, mockBackend } from './accessibility/mock-backend'
+import { WCAG_TAGS } from './accessibility/scan'
+import { gotoWaitsForHydration } from './hydration'
+
+// The live example of interpolation and summary on the documentation's pages (GH-5175): it opens with a recorded answer and asks nothing, asks once
+// the reader changes something, by keyboard and on a phone, and is read without a script. The backend is a mock, the map's tiles a pixel.
+
+gotoWaitsForHydration(test)
+
+const PAGE = '/docs/usage/interpolation'
+const METHOD = '/docs/usage/interpolation/method'
+const recorded = JSON.parse(readFileSync(fileURLToPath(new URL('../../app/data/live-estimate-example.json', import.meta.url)), 'utf-8'))
+
+/** The mock answers the recorded ones again, with every estimate 1 degree higher, so that an answer is told from the recorded one */
+function backend(page: Page, baseURL: string, asked: string[], override = {}) {
+  const raised = (mode: 'interpolation' | 'summary') => ({
+    ...recorded[mode].estimate,
+    values: recorded[mode].estimate.values.map((row: { value: number }) => ({ ...row, value: row.value + 1 })),
+  })
+  return mockBackend(page, baseURL, {
+    interpolate: (url) => {
+      asked.push(url.pathname)
+      return raised('interpolation')
+    },
+    summarize: (url) => {
+      asked.push(url.pathname)
+      return raised('summary')
+    },
+    values: (url) => {
+      asked.push(url.pathname)
+      return recorded[url.searchParams.has('rank') ? 'summary' : 'interpolation'].values
+    },
+    ...override,
+  })
+}
+
+const example = (page: Page) => page.getByTestId('live-estimate')
+const value = (page: Page) => page.getByTestId('live-estimate-value')
+
+async function open(page: Page, path: string) {
+  await page.goto(path)
+  await example(page).scrollIntoViewIfNeeded()
+  await expect(page.locator('.live-estimate .leaflet-container')).toBeVisible()
+  await expect(page.locator('.live-estimate-chartbox svg')).toBeVisible()
+}
+
+test('opens with the recorded example and asks nothing', async ({ page, baseURL }) => {
+  const asked: string[] = []
+  await backend(page, baseURL!, asked)
+  await open(page, PAGE)
+  await expect(value(page)).toHaveText('10.1 °C')
+  await expect(page.locator('.live-estimate-triangle')).toHaveCount(1)
+  await expect(page.locator('.live-estimate .live-estimate-mark')).toHaveCount(4)
+  await expect(page.getByTestId('live-estimate-credit')).toContainText('Deutscher Wetterdienst')
+  expect(asked).toEqual([])
+})
+
+test('the method page opens with the summary, which changes station', async ({ page, baseURL }) => {
+  const asked: string[] = []
+  await backend(page, baseURL!, asked)
+  await open(page, METHOD)
+  await expect(page.getByTestId('live-estimate-status')).toContainText('Summary')
+  await expect(page.locator('.live-estimate-triangle')).toHaveCount(0)
+  await expect(page.getByTestId('live-estimate-table')).toContainText('Schaafheim-Schlierbach')
+  expect(asked).toEqual([])
+})
+
+test('is used with the keyboard: the dates, the day shown and the point from the map', async ({ page, baseURL }) => {
+  const asked: string[] = []
+  await backend(page, baseURL!, asked)
+  await open(page, PAGE)
+
+  const day = page.getByLabel(/Day shown/)
+  await day.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('live-estimate-date')).toHaveText('2 Jan 2022')
+
+  await page.getByLabel('Latitude').fill('50.05')
+  await page.keyboard.press('Enter')
+  await expect(value(page)).toHaveText('9.0 °C')
+  expect(asked).toEqual(['/api/interpolate', '/api/values'])
+
+  // the map moves by its own keys, and a button takes its centre
+  asked.length = 0
+  await page.locator('.live-estimate .leaflet-container').focus()
+  await page.keyboard.press('ArrowRight')
+  await page.getByTestId('live-estimate-centre').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Longitude')).not.toHaveValue('8.9')
+  await expect.poll(() => asked).toEqual(['/api/interpolate', '/api/values'])
+})
+
+test('says that a request failed, and keeps the example', async ({ page, baseURL }) => {
+  await backend(page, baseURL!, [], { interpolate: () => new ApiFailure(503, 'The server is busy.') })
+  await open(page, PAGE)
+  await page.getByTestId('live-estimate-update').click()
+  await expect(page.getByTestId('live-estimate-error')).toContainText('The server is busy.')
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
+  await expect(value(page)).toHaveText('10.1 °C')
+})
+
+test('on a phone nothing is wider than the screen, and the value is on it', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  await backend(page, baseURL!, [])
+  await open(page, PAGE)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  const box = page.locator('.live-estimate-tablebox')
+  expect(await box.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+  // the value's column is on the screen, not beside it
+  await value(page).scrollIntoViewIfNeeded()
+  await expect(value(page)).toBeInViewport({ ratio: 1 })
+})
+
+for (const mode of ['light', 'dark'] as const) {
+  test(`breaks no rule of WCAG 2.2 AA in the ${mode} theme`, async ({ page, baseURL }) => {
+    await page.addInitScript(scheme => localStorage.setItem('nuxt-color-mode', scheme), mode)
+    await backend(page, baseURL!, [])
+    await open(page, PAGE)
+    // not under the page's sticky header, where the zoom buttons would count as covered
+    await page.locator('.live-estimate-mapbox').evaluate(element => element.scrollIntoView({ block: 'center' }))
+    const found = await new AxeBuilder({ page }).include('[data-testid="live-estimate"]').withTags(WCAG_TAGS).exclude('.leaflet-control-attribution').analyze()
+    expect(found.violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.target).join()}`)).toEqual([])
+  })
+}
+
+test('is read as a table without a script, and in the served Markdown', async ({ browser, baseURL, request }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  await page.goto(`${baseURL}${PAGE}`)
+  await expect(page.getByTestId('live-estimate-table')).toContainText('Kahl/Main')
+  await expect(value(page)).toHaveText('10.1 °C')
+  await expect(page.getByTestId('live-estimate-update')).toBeHidden()
+  await expect(page.locator('.live-estimate-mapbox')).toBeHidden()
+  await context.close()
+
+  const markdown = await (await request.get(`${PAGE}.md`)).text()
+  expect(markdown).toContain('| Kahl/Main | 9.8 km | 108 m | 10.2 °C | corner, weight 10 % |')
+  expect(markdown).not.toContain('live-estimate')
+})
+
+test('loads its map and chart only once it is scrolled to', async ({ page, baseURL, request }) => {
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await backend(page, baseURL!, [])
+  await page.goto(PAGE)
+  await expect(page.getByTestId('live-estimate-table')).toBeAttached()
+  await expect(page.locator('.live-estimate .leaflet-container, .live-estimate-chartbox svg')).toHaveCount(0)
+  // nor does the server's page ask for their libraries ahead (a production build, as CI's, has such hints)
+  const html = await (await request.get(PAGE)).text()
+  for (const [, script] of html.matchAll(/<link[^>]*rel="(?:module)?(?:prefetch|preload)"[^>]*href="(\/_nuxt\/[^"]+\.js)"/g)) {
+    const source = await (await request.get(script!)).text()
+    expect(source.includes('leaflet-container') || source.includes('zrender'), script).toBe(false)
+  }
+  await example(page).locator('.live-estimate-mapbox').scrollIntoViewIfNeeded()
+  await expect(page.locator('.live-estimate .leaflet-container')).toBeVisible()
+})
