@@ -161,7 +161,7 @@ Every row names them, and the stations can differ from one timestamp to the next
   cannot answer. If nothing is answered and a parameter has no station left, the request fails with
   `NoStationsWithElevationError`. Before 0.211.0 some of these cases gave an empty or null interpolation without an
   error or a warning.
-- **Null at some timestamps, no warning:** the stations with a reading then do not surround the point.
+- **Null at some or all timestamps, no warning:** the stations with a reading then do not surround the point.
 - **Null values or no rows otherwise:** the stations hold nothing for the window.
 
 The [details](interpolation/answers.md#empty-or-null) say more.

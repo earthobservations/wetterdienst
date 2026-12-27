@@ -21,16 +21,15 @@ Types of changes:
 - `summarize` can now give a value where it gave null although a station in reach had a reading: it
   reads on while the station list's dates say a station may have it, except where the list gives no
   dates (forecasts, IMGW and others), and for ECCC, KNMI and AEMET. It reads no station once every
-  timestamp has a value, so fewer for complete data. `geo_num_additional_stations` and
-  `geo_min_gain_of_value_pairs` only matter to it while a value is missing (GH-5169)
+  timestamp has a value, so fewer for complete data. (GH-5169)
 - **Breaking**: `interpolate` weighs the stations around the point with natural neighbour (Sibson)
   weights, no longer a triangle of four, so its values differ. Three surrounding stations are
   enough. `taken_station_ids` names the stations with a weight, often more than four, and
   `distance_mean` is their mean: split the column by its length. A station counts only within the
   dates its list gives. Long series read more stations and have fewer gaps; KNMI and AEMET weigh at
   most the 12 nearest listed. Where the listed stations don't surround the point, none is read and
-  the rows are null. `geo_num_additional_stations` and `geo_min_gain_of_value_pairs` no longer
-  affect it (GH-5191)
+  the rows are null; they were left out where the
+  stations held no data for the window, so test for null values, not for an empty frame (GH-5191)
 
 ### Removed
 
@@ -38,7 +37,8 @@ Types of changes:
   removed. `Options`, their `WD_TS_*` variables and the command line flags
   `--min-gain-of-value-pairs` and `--num-additional-stations` refuse them: remove them. The REST API
   and MCP ignore `min_gain_of_value_pairs` and `num_additional_stations` with a
-  `deprecated-parameter` warning until 1.0. `summarize` reads by the former defaults (GH-5191)
+  `deprecated-parameter` warning until 1.0. A server with one of the variables still set answers
+  estimates with a 500 until it is unset. `summarize` reads by the former defaults (GH-5191)
 - **Breaking**: the `interpolation` extra no longer installs scipy and shapely; depend on them
   yourself if your code imports them (GH-5191)
 
@@ -50,8 +50,8 @@ Types of changes:
   count more, as the method page had it (GH-5175)
 - **Breaking**: `interpolate` with an elevation (also `interpolate_by_station_id`, which asks at the
   station's height) answered empty or null without a word where stations of unknown height were
-  listed in reach and no station of known height gave the parameter. With nothing else to answer, it
-  is now refused with `NoStationsWithElevationError` (400), as `summarize` is. Ask by coordinates
+  listed in reach and no station of known height was. With nothing else to answer, it is now
+  refused with `NoStationsWithElevationError` (400). Ask by coordinates
   without an elevation; with fewer than three stations and none within 1 km, also widen the distance
   or use `summarize`. A null interpolation that lost stations for their height now warns:
   `elevation-unknown` where fewer than three listed stations are left or one within 1 km was left

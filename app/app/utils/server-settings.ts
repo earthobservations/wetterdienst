@@ -54,6 +54,5 @@ export function serverDataSettings(server: ServerSettings): Partial<DataSettings
   const heterogeneous = radius(geo.interpolation_station_distance_heterogeneous)
   if (heterogeneous !== undefined)
     settings.stationDistanceHeterogeneous = heterogeneous
-  // a gain of 0 is no value a request may send, so the explorer keeps its own
   return settings
 }

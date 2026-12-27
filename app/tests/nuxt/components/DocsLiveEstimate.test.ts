@@ -349,6 +349,19 @@ describe('the places to pick (GH-5191)', () => {
     expect(pressed(wrapper)).toEqual([])
   })
 
+  it('take the height of a place back when other coordinates are typed', async () => {
+    const { wrapper, change, submit } = await mount()
+
+    await press(wrapper, 'Harz, 800 m')
+    await asked(1)
+    await change('Latitude', '53.5')
+    await submit()
+    await asked(2)
+
+    expect(calls[1]!.query).toMatchObject({ latitude: '53.5' })
+    expect(calls[1]!.query).not.toHaveProperty('elevation')
+  })
+
   it('give a point its ground height for station pressure', async () => {
     const { wrapper, change } = await mount()
 

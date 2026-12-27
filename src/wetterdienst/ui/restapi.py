@@ -3300,7 +3300,7 @@ def _request_options(
 def _warn_ignored_parameters(request: InterpolationRequest | SummaryRequest) -> None:
     """Say which parameters of the request, or of the tool call behind it, are ignored (`deprecated-parameter`)."""
     given = IGNORED_OF_TOOL.get()
-    ignored = [name for name in IGNORED_ESTIMATE_PARAMETERS if name in given or getattr(request, name) is not None]
+    ignored = [name for name in IGNORED_ESTIMATE_PARAMETERS if name in given or request.__dict__.get(name) is not None]
     if ignored:
         warn_response(log, DEPRECATED_PARAMETER, ignored_parameters_message(ignored))
 

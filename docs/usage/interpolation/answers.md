@@ -38,6 +38,7 @@ with `result.stations.to_csv()` or `.to_target(...)`.
 - **The stations do not surround the point** (an interpolation only). The answer has a row per timestamp with a null
   value, and a `point-not-surrounded` warning says how many stations are listed within the radius and whether they, or
   those of them that gave a value, leave the point outside. It is told where a parameter has no value at any timestamp
+  and the stations with a value at some timestamp, taken together, do not surround the point
   (before 0.211.0 not where a station was left out for its height). Where the listed stations do not surround the point,
   none is read.
 - **Stations of unknown height were left out for an elevation, and the rest cannot answer.** An `elevation-unknown`
@@ -46,7 +47,8 @@ with `result.stations.to_csv()` or `.to_target(...)`.
   interpolation with one or two of them answers as one with three. Before 0.211.0 some of these cases gave an empty or
   null interpolation without an error or a warning.
 - **Gaps (an interpolation).** A timestamp at which the stations with a reading do not surround the point is null. No
-  warning is given where that is some timestamps only.
+  warning is given where the stations with a value at some timestamp, taken together, surround the point, even if
+  every timestamp is null.
 - **A summary stopped early.** See [which stations are used](method.md#which-stations-are-used).
 - **The stations in reach hold nothing for the window.** Neither of these warnings is given. A file or value that was
   let go is told as [left out](#what-the-source-left-out).

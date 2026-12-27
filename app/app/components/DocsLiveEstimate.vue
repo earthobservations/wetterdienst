@@ -174,6 +174,7 @@ const settings = useTemplateRef<HTMLDetailsElement>('settings')
 /** The reader changed the request: ask for it, or say why the boxes name none */
 function submit() {
   pristine.value = false
+  leaveHeight()
   const read = readForm(form, mode.value, parameter.value)
   if ('error' in read) {
     invalid.value = read.error
@@ -215,13 +216,21 @@ function chooseMode(value: LiveMode) {
 /** The place the point is at, which is marked as pressed until the point is moved */
 const place = computed(() => LIVE_PLACES.find(p => Number(form.latitude) === p.latitude && Number(form.longitude) === p.longitude))
 
-/** A height the page filled in: for pressure, which goes when pressure does, or for a place, which goes when the point leaves it */
-let filled: { height: string, by: 'pressure' | 'place' } | null = null
+/** A height the page filled in: for pressure, which goes when pressure does, or for a place. Either is of the point it was filled in at */
+let filled: { height: string, at: string, by: 'pressure' | 'place' } | null = null
+const pointText = () => `${form.latitude} ${form.longitude}`
+/** Take back the height of the place left behind, which is not the new point's */
+function leaveHeight() {
+  if (!filled || form.elevation !== filled.height || pointText() === filled.at)
+    return
+  form.elevation = parameter.value === 'pressure_air_site_mean' ? PRESSURE_HEIGHT : ''
+  filled = form.elevation ? { height: form.elevation, at: pointText(), by: 'pressure' } : null
+}
 function chooseParameter(value: LiveParameter) {
   parameter.value = value
   if (value === 'pressure_air_site_mean' && form.elevation === '') {
     form.elevation = String(place.value?.ground ?? PRESSURE_HEIGHT)
-    filled = { height: form.elevation, by: 'pressure' }
+    filled = { height: form.elevation, at: pointText(), by: 'pressure' }
   }
   else if (value !== 'pressure_air_site_mean' && filled?.by === 'pressure') {
     // a height the reader has typed over the page's stays
@@ -239,7 +248,7 @@ function choosePlace(chosen: LivePlace) {
   const pressure = parameter.value === 'pressure_air_site_mean'
   const height = chosen.elevation ?? (pressure ? chosen.ground : null)
   form.elevation = height === null ? '' : String(height)
-  filled = height === null ? null : { height: form.elevation, by: chosen.elevation === null ? 'pressure' : 'place' }
+  filled = height === null ? null : { height: form.elevation, at: pointText(), by: chosen.elevation === null ? 'pressure' : 'place' }
   // the recorded answer is at hand, and asked for nothing
   if (recordedPlace && parameter.value === examples[mode.value].request.parameter) {
     controller?.abort()
@@ -254,11 +263,6 @@ function choosePlace(chosen: LivePlace) {
 }
 
 function pick(latitude: number, longitude: number) {
-  // the height of the place left behind is not the new point's
-  if (filled && form.elevation === filled.height) {
-    form.elevation = parameter.value === 'pressure_air_site_mean' ? PRESSURE_HEIGHT : ''
-    filled = form.elevation ? { height: form.elevation, by: 'pressure' } : null
-  }
   form.latitude = String(latitude)
   form.longitude = String(longitude)
   submit()
@@ -304,7 +308,7 @@ const notes = computed(() => {
   if (request.mode === 'interpolation' && view.value.taken.length === 1)
     list.push('A station within 1 km of the point answers alone.')
   else if (request.mode === 'interpolation' && view.value.taken.length)
-    list.push(`The value blends ${view.value.taken.length} natural neighbours of the point, each with the share of its surrounding area that the point would take over as a station of its own. A station with no weight is not named.`)
+    list.push(`The value blends ${view.value.taken.length} natural neighbours of the point, each with the part it would give up to the area around the point if the point were a station itself. A station with no weight is not named.`)
   else if (request.mode === 'summary')
     list.push('The value of each day is that of the nearest station the summary read that has a usable value on it. The stations nearest to the point are shown.')
   if (request.elevation !== null)

@@ -185,6 +185,7 @@ def get_interpolated_df(
     utm_x, utm_y, zone_number, zone_letter = place_in_utm(latitude, longitude)
     options = cast("Options", request.options)
     coverage: dict[tuple[str, str, str], Coverage] = {}
+    walk_weights: list[Weights] = []
     stations_dict, param_dict, dropped_for_elevation, too_few = request_stations(
         request,
         latitude,
@@ -197,8 +198,16 @@ def get_interpolated_df(
         data_updated=data_updated,
         placements=placements,
         coverage=coverage,
+        weights=walk_weights,
     )
-    df = calculate_interpolation(utm_x, utm_y, stations_dict, param_dict, options.geo_use_nearby_station_distance)
+    df = calculate_interpolation(
+        utm_x,
+        utm_y,
+        stations_dict,
+        param_dict,
+        options.geo_use_nearby_station_distance,
+        weights=walk_weights[0] if walk_weights else None,
+    )
     warn_unsurrounded(df, coverage, dropped_for_elevation, options=options)
     # after the frame is built, not before: a parameter the exclusions left with two stations
     # holds columns and still interpolates to nothing, and only the frame knows that

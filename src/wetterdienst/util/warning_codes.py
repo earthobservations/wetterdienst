@@ -537,8 +537,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "row of a parameter is null. The message says how many stations are listed within the distance, how near the "
         "nearest is and which option widens the distance.",
         "Widen the distance as the message says, or use `summarize`, which needs no station around the point.",
-        "`interpolate`. Not told where stations with a value surround the point at some time: the nulls are gaps "
-        "of the readings then.",
+        "`interpolate`. Not told where the stations with a value at some time, taken together, surround the point: "
+        "the nulls are gaps of the readings then.",
         see=(("Interpolation", "usage/interpolation.md#when-the-answer-is-empty-or-null"),),
     ),
     WarningCode(

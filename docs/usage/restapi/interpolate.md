@@ -318,7 +318,8 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
   that a [quality check](../../data/plausibility.md) rejects or flags is not used.
 - `metadata.request` has the `elevation` used (null for none) and `elevation_corrected`, the parameters brought to it.
 - A `value` can be null: the stations with a reading then do not surround the point. A warning says so where a
-  parameter has no value at any time.
+  parameter has no value at any time and the stations that have a value at some time, taken together, do not surround
+  the point either.
 - A parameter that is not interpolated has no rows, and the warning
   `parameter-not-estimated` names it. An empty `values` is a 200, not an error.
 - `format=geojson` is a [FeatureCollection](answers.md#geojson) with one feature for the point.
