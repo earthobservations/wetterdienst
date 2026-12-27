@@ -1912,7 +1912,9 @@ class TimeseriesRequest:
     def interpolate(self, latlon: tuple[float, float], *, elevation: float | None = None) -> InterpolatedValuesResult:
         """Interpolate values across multiple stations.
 
-        Interpolation means we interpolate the values of the closest available stations to the requested point.
+        At each timestamp it picks four stations that surround the point and blends, linearly, the three whose
+        triangle the point lies in. A station within 1 km of the point (`geo_use_nearby_station_distance`) answers
+        alone.
 
         Args:
             latlon: Latitude and longitude for the requested point.

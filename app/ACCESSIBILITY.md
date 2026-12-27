@@ -183,6 +183,9 @@ focus leaves, Escape closes it wherever they are without being consumed, and a C
 The stripe it is for is marked by a black ring in a white one, which reads on every colour of the scale. The chart draws no
 animation, so `prefers-reduced-motion` has nothing to switch off.
 
+The chart of the documentation's live example of interpolation and summary (GH-5175) has a tooltip made as the Query page's: the
+pointer can move onto it, and Escape closes it (1.4.13). Held by `tests/e2e/docs-live-estimate.spec.ts`.
+
 The stripes' table is a view of its own (GH-4233), the fourth choice of the switch that also chooses stripes, bars and bars with a
 scale (`variant=table` in the link): a radio group, one tab stop, the arrow keys, Home and End choose and move the focus, as the
 forecast's switch does. In the table view the chart, its toolbar and its keys are not in the page (the chart's code is not even

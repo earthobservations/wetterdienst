@@ -122,6 +122,13 @@ A few other parts of a page have a layout of their own in the app and are plain 
 (the call and answer of an endpoint), and on the home `<!-- intro -->`, `<!-- demo -->`, `<!-- cards -->` and
 `<!-- tasks -->`. None of them holds a note or a warning.
 
+The live example of interpolation and summary stands between `<!-- live-estimate interpolation -->` (or `summary`, which it then opens with) and
+`<!-- /live-estimate -->`. What stands between the marks is the example as text, a table, which GitHub, "Copy page" and `llms-full.txt` show;
+the app shows `DocsLiveEstimate.vue` in its place, which draws its own table. The example opens with a recorded answer of the API
+(`app/app/data/live-estimate-example.json`), which `tests/unit/live-estimate-example.test.ts` holds the pages' tables to. To record it anew, run
+`uv run wetterdienst restapi --listen 127.0.0.1:7890` and, in `app/`, `node scripts/record-live-estimate.mjs http://127.0.0.1:7890`, then update the
+tables.
+
 ## Samples
 
 Show the simplest call first and add one idea per sample. The same example data runs through the pages: DWD

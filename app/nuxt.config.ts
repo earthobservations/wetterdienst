@@ -355,6 +355,10 @@ export default defineNuxtConfig({
         // by the file's path, and by the chunk's name for the part the tours share, whose key is a hash
         if ([source, chunk.name, chunk.file].some(of => /(?:^|\/)[A-Z]\w*Tour\b/.test(of ?? '')))
           chunk.prefetch = chunk.preload = false
+        // The live example of the documentation (GH-5175) loads its map and chart, and with them Leaflet and ECharts, once it is scrolled to: the
+        // server's page would otherwise ask for them as prefetches of every reader
+        if (source.endsWith('DocsLiveEstimate.vue'))
+          chunk.dynamicImports = []
       }
     },
   },
