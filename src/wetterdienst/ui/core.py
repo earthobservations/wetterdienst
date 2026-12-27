@@ -222,7 +222,7 @@ MAX_COUNT = 1_000_000
 #: of a patchy one (20 km). The Python API and the command line take any
 MAX_STATION_DISTANCE = 200.0
 #: the most additional stations a request of the REST API or MCP may ask `interpolate` and `summarize` for, beyond
-#: the four an interpolation needs: more than six times the default (3, `Options.estimate_extra_stations`)
+#: the four an interpolation needs: more than six times the default (3, `Options.geo_num_additional_stations`)
 MAX_ADDITIONAL_STATIONS = 20
 _RankField = Annotated[
     int | None,
@@ -671,7 +671,7 @@ _EstimateMinGainField = Annotated[
     Field(
         ge=0,
         description="Minimum relative gain in value pairs required to add another interpolation station. "
-        "Default: the server's WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1.",
+        "Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
     ),
 ]
 _EstimateExtraStationsField = Annotated[
@@ -680,7 +680,7 @@ _EstimateExtraStationsField = Annotated[
         ge=0,
         le=MAX_COUNT,
         description="Number of additional nearby stations to consider for interpolation. "
-        "Default: the server's WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3.",
+        "Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
     ),
 ]
 
@@ -725,7 +725,7 @@ _RestEstimateMinGainField = Annotated[
         gt=0,
         description="Minimum relative gain in value pairs required to add another interpolation station, more "
         "than 0 on the REST API and MCP. "
-        "Default: the server's WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1.",
+        "Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
     ),
 ]
 _RestEstimateExtraStationsField = Annotated[
@@ -735,7 +735,7 @@ _RestEstimateExtraStationsField = Annotated[
         le=MAX_ADDITIONAL_STATIONS,
         description="Number of additional nearby stations to consider for interpolation. At most "
         f"{MAX_ADDITIONAL_STATIONS} on the REST API and MCP, which the Python API and the CLI do not hold to. "
-        "Default: the server's WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3.",
+        "Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
     ),
 ]
 
@@ -1950,8 +1950,8 @@ class InterpolationRequest(_RefusesRenamedParameters):
         return _load_json(v)
 
     estimate_nearby_radius: _EstimateNearbyRadiusField = 1.0
-    estimate_min_gain: _EstimateMinGainField = 0.10
-    estimate_extra_stations: _EstimateExtraStationsField = 3
+    min_gain_of_value_pairs: _EstimateMinGainField = 0.10
+    num_additional_stations: _EstimateExtraStationsField = 3
     format: _FormatField = "json"
 
     with_metadata: _WithMetadataSettingsField = False
@@ -2053,8 +2053,8 @@ class SummaryRequest(_RefusesRenamedParameters):
             return v
         return _load_json(v)
 
-    estimate_min_gain: _EstimateMinGainField = 0.10
-    estimate_extra_stations: _EstimateExtraStationsField = 3
+    min_gain_of_value_pairs: _EstimateMinGainField = 0.10
+    num_additional_stations: _EstimateExtraStationsField = 3
     format: _FormatField = "json"
 
     with_metadata: _WithMetadataSettingsField = False
@@ -2077,7 +2077,7 @@ class SummaryRequest(_RefusesRenamedParameters):
 class RestInterpolationRequest(InterpolationRequest):
     """The interpolation request of the REST API and MCP: the one of the library, with its work bounded.
 
-    The distances, `estimate_extra_stations` and `estimate_min_gain` of a caller who is not the host's own
+    The distances, `num_additional_stations` and `min_gain_of_value_pairs` of a caller who is not the host's own
     user cannot ask for an unbounded amount of work (see `MAX_STATION_DISTANCE` and `MAX_ADDITIONAL_STATIONS`),
     and the stations in reach are counted against the limit of the server (`ui.limits`).
     """
@@ -2085,8 +2085,8 @@ class RestInterpolationRequest(InterpolationRequest):
     estimate_radius: _RestEstimateRadiusField = None
     estimate_radius_smooth: _RestEstimateRadiusSmoothField = None
     estimate_radius_patchy: _RestEstimateRadiusPatchyField = None
-    estimate_min_gain: _RestEstimateMinGainField = 0.10
-    estimate_extra_stations: _RestEstimateExtraStationsField = 3
+    min_gain_of_value_pairs: _RestEstimateMinGainField = 0.10
+    num_additional_stations: _RestEstimateExtraStationsField = 3
 
 
 class RestSummaryRequest(SummaryRequest):
@@ -2095,8 +2095,8 @@ class RestSummaryRequest(SummaryRequest):
     estimate_radius: _RestEstimateRadiusField = None
     estimate_radius_smooth: _RestEstimateRadiusSmoothField = None
     estimate_radius_patchy: _RestEstimateRadiusPatchyField = None
-    estimate_min_gain: _RestEstimateMinGainField = 0.10
-    estimate_extra_stations: _RestEstimateExtraStationsField = 3
+    min_gain_of_value_pairs: _RestEstimateMinGainField = 0.10
+    num_additional_stations: _RestEstimateExtraStationsField = 3
 
 
 class CliStationsRequest(StationsRequest):
@@ -2169,8 +2169,8 @@ class SettingsRequest(_RefusesRenamedParameters):
     # interpolate
     estimate_nearby_radius: _EstimateNearbyRadiusField = 1.0
     # interpolate and summarize
-    estimate_min_gain: _RestEstimateMinGainField = 0.10
-    estimate_extra_stations: _RestEstimateExtraStationsField = 3
+    min_gain_of_value_pairs: _RestEstimateMinGainField = 0.10
+    num_additional_stations: _RestEstimateExtraStationsField = 3
 
     @field_validator("unit_targets", "value_limits", "estimate_radius", mode="before")
     @classmethod

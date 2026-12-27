@@ -15,8 +15,6 @@ RENAMED_OPTIONS: dict[str, str] = {
     "geo_station_distance": "estimate_radius",
     "geo_station_distance_resolution_factors": "estimate_radius_factors",
     "geo_use_nearby_station_distance": "estimate_nearby_radius",
-    "geo_num_additional_stations": "estimate_extra_stations",
-    "geo_min_gain_of_value_pairs": "estimate_min_gain",
     "skip_criteria": "min_coverage_by",
     "limits": "value_limits",
     "station_window_end_buffer": "station_end_tolerance_days",
@@ -29,15 +27,10 @@ OLD_OPTIONS = (*COVERAGE_OPTIONS, *RENAMED_OPTIONS)
 #: what the default of `skip_threshold` was, which `skip_empty` alone meant
 SKIP_THRESHOLD_DEFAULT = 0.95
 
+
 #: the query parameters of the REST API that were renamed (GH-5183), by route, old name to new. The REST API reads
 #: these until 1.0 (`ui.renamed_query`), the command line and the MCP tools refuse them and name the new one. The
 #: two of `skip_empty` are not here, as they become one parameter (`COVERAGE_OPTIONS`)
-_ESTIMATE_PARAMETERS = {
-    "min_gain_of_value_pairs": "estimate_min_gain",
-    "num_additional_stations": "estimate_extra_stations",
-}
-
-
 def _radius_parameters(prefix: str) -> dict[str, str]:
     return {
         f"{prefix}_station_distance": "estimate_radius",
@@ -54,9 +47,8 @@ _VALUES_PARAMETERS = {
 _INTERPOLATE_PARAMETERS = {
     **_radius_parameters("interpolation"),
     "use_nearby_station_distance": "estimate_nearby_radius",
-    **_ESTIMATE_PARAMETERS,
 }
-_SUMMARIZE_PARAMETERS = {**_radius_parameters("summary"), **_ESTIMATE_PARAMETERS}
+_SUMMARIZE_PARAMETERS = _radius_parameters("summary")
 
 RENAMED_OPTION_PARAMETERS: dict[str, dict[str, str]] = {
     "stations": {"station_window_end_buffer": "station_end_tolerance_days"},

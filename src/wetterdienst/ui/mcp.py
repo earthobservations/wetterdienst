@@ -408,13 +408,13 @@ _EXCLUDE_PATTERNS = (
 #: dropped only if no plain-language request needs it or a kept option covers it (`plausibility` covers the modes of the
 #: checks, and `value_limits` with `plausibility_limits` need each other). `wigos_id` is not among them:
 #: `station_ids` takes
-#: it and its description says to pass it; `convert_units` and `estimate_extra_stations` are kept. The value a call
+#: it and its description says to pass it; `convert_units` and `num_additional_stations` are kept. The value a call
 #: may still send is the server's own (`_server_options`)
 _UNUSED_OPTIONS = {
     "station_end_tolerance_days": "set how many days after its published end a station still counted for the window",
     "value_limits": "set bounds of your own per parameter for the plausibility check `limits`",
     "plausibility_limits": "set the mode of the plausibility check `limits` (hard nulls a value, soft flags it)",
-    "estimate_min_gain": "set the relative gain in value pairs that another station had to bring to be added",
+    "min_gain_of_value_pairs": "set the relative gain in value pairs that another station had to bring to be added",
     "estimate_nearby_radius": "set the distance (km) within which a station's own values were used directly",
     **{
         f"plausibility_{check}": f"set the mode of the plausibility check `{check}` (hard nulls a value, soft flags it)"
@@ -747,9 +747,9 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "another.",
     ),
     _short(
-        "estimate_extra_stations",
+        "num_additional_stations",
         "interpolate summarize",
-        "13b1da4bc892",
+        "3fd66f7519c0",
         "Number of additional nearby stations to consider for interpolation.",
     ),
     _short(
@@ -1750,7 +1750,7 @@ def _server_options() -> dict[str, Any]:
     server: dict[str, Any] = {
         "station_end_tolerance_days": options.station_end_tolerance_days,
         "value_limits": {name: list(bounds) for name, bounds in options.value_limits.items()},
-        "estimate_min_gain": options.estimate_min_gain,
+        "min_gain_of_value_pairs": options.geo_min_gain_of_value_pairs,
         "estimate_nearby_radius": options.estimate_nearby_radius,
     }
     for name in _UNUSED_OPTIONS:

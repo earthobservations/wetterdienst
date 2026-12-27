@@ -430,8 +430,8 @@ def apply_station_values_per_parameter(
         station: dict containing the station data
         elevation: elevation of the point in metres, to bring each station's readings to
         dropped_for_elevation: how many stations each parameter lost for having no elevation
-        estimate_min_gain: minimum gain of value pairs to add a station
-        estimate_extra_stations: number of additional stations to add if the gain is not reached
+        min_gain_of_value_pairs: minimum gain of value pairs to add a station
+        num_additional_stations: number of additional stations to add if the gain is not reached
         stations_dict: the stations taken so far, by id, with their place in the frame of the point and their distance
         point: the point in that frame
 
@@ -514,8 +514,8 @@ def apply_station_values_per_parameter(
         contributed |= extract_station_values(
             param_data,
             result_series_param,
-            estimate_min_gain=stations_ranked.options.estimate_min_gain,
-            estimate_extra_stations=stations_ranked.options.estimate_extra_stations,
+            min_gain_of_value_pairs=stations_ranked.options.geo_min_gain_of_value_pairs,
+            num_additional_stations=stations_ranked.options.geo_num_additional_stations,
             valid_station_groups_exists=own,
         )
     return contributed

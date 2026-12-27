@@ -122,8 +122,6 @@ def test_an_old_variable_of_the_env_file_is_told(tmp_path: Any, caplog: pytest.L
         ),
         (["interpolate", "--use-nearby-station-distance=3"], "was renamed to --estimate-nearby-radius"),
         (["summarize", "--summary-station-distance-heterogeneous=3"], "was renamed to --estimate-radius-patchy"),
-        (["summarize", "--num-additional-stations", "2"], "was renamed to --estimate-extra-stations"),
-        (["summarize", "--min-gain-of-value-pairs=0.2"], "was renamed to --estimate-min-gain"),
     ],
 )
 def test_the_command_line_refuses_an_old_option(arguments: list[str], message: str) -> None:
@@ -182,8 +180,6 @@ def test_rest_reads_the_old_skip_options_against_the_servers_coverage(
         ("/api/v1/interpolate", "interpolation_station_distance_heterogeneous", "estimate_radius_patchy"),
         ("/api/v1/interpolate", "use_nearby_station_distance", "estimate_nearby_radius"),
         ("/api/v1/summarize", "summary_station_distance_homogeneous", "estimate_radius_smooth"),
-        ("/api/v1/summarize", "num_additional_stations", "estimate_extra_stations"),
-        ("/api/v1/summarize", "min_gain_of_value_pairs", "estimate_min_gain"),
         ("/api/v1/values", "station_window_end_buffer", "station_end_tolerance_days"),
     ],
 )
@@ -250,13 +246,13 @@ def client() -> TestClient:
 
 def test_several_old_names_are_one_warning() -> None:
     """One line for them all, so that the other warnings of an answer stay in sight."""
-    pairs = [("interpolation_station_distance_homogeneous", "50"), ("num_additional_stations", "2")]
+    pairs = [("interpolation_station_distance_homogeneous", "50"), ("use_nearby_station_distance", "2")]
 
     _, messages, _ = translate("interpolate", pairs)
 
     assert messages == [
         "interpolation_station_distance_homogeneous was renamed to estimate_radius_smooth",
-        "num_additional_stations was renamed to estimate_extra_stations",
+        "use_nearby_station_distance was renamed to estimate_nearby_radius",
     ]
 
 

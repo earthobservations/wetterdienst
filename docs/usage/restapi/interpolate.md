@@ -292,14 +292,14 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
   A station nearer than this many km answers alone, with its reading (brought to the `elevation`, if one is given). Example: `estimate_nearby_radius=0`
 
-- **`estimate_min_gain`** · number, above 0 · default `0.1`
+- **`min_gain_of_value_pairs`** · number, above 0 · default `0.1`
 
   Past four stations, the share of further times with four readings that a station has to add to be read as a matter
-  of course. Example: `estimate_min_gain=0.2`
+  of course. Example: `min_gain_of_value_pairs=0.2`
 
-- **`estimate_extra_stations`** · whole number, 0 to 20 · default `3`
+- **`num_additional_stations`** · whole number, 0 to 20 · default `3`
 
-  How many stations that add less than that are read all the same; more while none surround the point. Example: `estimate_extra_stations=5`
+  How many stations that add less than that are read all the same; more while none surround the point. Example: `num_additional_stations=5`
 
 <!-- /parameters -->
 

@@ -766,8 +766,8 @@ describe('explorer Page settings from the server (GH-2359)', () => {
     }
     const geo = {
       ...common,
-      estimate_min_gain: 0.2,
-      estimate_extra_stations: 5,
+      min_gain_of_value_pairs: 0.2,
+      num_additional_stations: 5,
       estimate_radius_factors: { hourly: 1, daily: 2 },
     }
     return {

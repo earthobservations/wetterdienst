@@ -215,7 +215,7 @@
           "Server"
         ],
         "summary": "Server Settings",
-        "description": "Get the settings `/api/values`, `/api/interpolate` and `/api/summarize` take, for the query parameters given.\n\nEach is the server's `WD_TS_*` variable where it sets one, else wetterdienst's default, keyed\nby endpoint and named as the endpoint's query parameters are; the ones an endpoint has no query\nparameter for are the server's alone. `unit_targets` names the unit of every quantity, and\n`estimate_radius_factors` the factor of every resolution. Each is the one in effect,\nas a request leaving out every setting gets it: the server's wide shape turns `drop_nulls` off.\n\nThe query parameters are those of the three endpoints' settings, and a parameter given here is\nlaid over the server's for each endpoint that takes it, as a request to it giving the parameter\ngets it: `humanize`, `convert_units` and `unit_targets` for all three, `estimate_min_gain`\nand `estimate_extra_stations` for `interpolate` and `summarize`. A request's `unit_targets` or\nstation distance dict is merged into the server's, an entry it gives winning. A value an\nendpoint refuses is refused here, as that endpoint refuses it. Nothing is stored: the parameters\napply to this answer alone.",
+        "description": "Get the settings `/api/values`, `/api/interpolate` and `/api/summarize` take, for the query parameters given.\n\nEach is the server's `WD_TS_*` variable where it sets one, else wetterdienst's default, keyed\nby endpoint and named as the endpoint's query parameters are; the ones an endpoint has no query\nparameter for are the server's alone. `unit_targets` names the unit of every quantity, and\n`estimate_radius_factors` the factor of every resolution. Each is the one in effect,\nas a request leaving out every setting gets it: the server's wide shape turns `drop_nulls` off.\n\nThe query parameters are those of the three endpoints' settings, and a parameter given here is\nlaid over the server's for each endpoint that takes it, as a request to it giving the parameter\ngets it: `humanize`, `convert_units` and `unit_targets` for all three, `min_gain_of_value_pairs`\nand `num_additional_stations` for `interpolate` and `summarize`. A request's `unit_targets` or\nstation distance dict is merged into the server's, an entry it gives winning. A value an\nendpoint refuses is refused here, as that endpoint refuses it. Nothing is stored: the parameters\napply to this answer alone.",
         "operationId": "server_settings_api_settings_get",
         "parameters": [
           {
@@ -636,31 +636,31 @@
             "description": "Use a nearby station's values directly when it is within this distance (km) of the target. Default: the server's WD_TS_ESTIMATE_NEARBY_RADIUS if set, else 1."
           },
           {
-            "name": "estimate_min_gain",
+            "name": "min_gain_of_value_pairs",
             "in": "query",
             "required": false,
             "schema": {
               "type": "number",
               "exclusiveMinimum": 0,
-              "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1.",
+              "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
               "default": 0.1,
-              "title": "Estimate Min Gain"
+              "title": "Min Gain Of Value Pairs"
             },
-            "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1."
+            "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1."
           },
           {
-            "name": "estimate_extra_stations",
+            "name": "num_additional_stations",
             "in": "query",
             "required": false,
             "schema": {
               "type": "integer",
               "maximum": 20,
               "minimum": 0,
-              "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3.",
+              "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
               "default": 3,
-              "title": "Estimate Extra Stations"
+              "title": "Num Additional Stations"
             },
-            "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3."
+            "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3."
           }
         ],
         "responses": {
@@ -4639,31 +4639,31 @@
             "description": "Use a nearby station's values directly when it is within this distance (km) of the target. Default: the server's WD_TS_ESTIMATE_NEARBY_RADIUS if set, else 1."
           },
           {
-            "name": "estimate_min_gain",
+            "name": "min_gain_of_value_pairs",
             "in": "query",
             "required": false,
             "schema": {
               "type": "number",
               "exclusiveMinimum": 0,
-              "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1.",
+              "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
               "default": 0.1,
-              "title": "Estimate Min Gain"
+              "title": "Min Gain Of Value Pairs"
             },
-            "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1."
+            "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1."
           },
           {
-            "name": "estimate_extra_stations",
+            "name": "num_additional_stations",
             "in": "query",
             "required": false,
             "schema": {
               "type": "integer",
               "maximum": 20,
               "minimum": 0,
-              "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3.",
+              "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
               "default": 3,
-              "title": "Estimate Extra Stations"
+              "title": "Num Additional Stations"
             },
-            "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3."
+            "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3."
           },
           {
             "name": "format",
@@ -5179,31 +5179,31 @@
             "description": "The same for a patchy parameter, one that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
-            "name": "estimate_min_gain",
+            "name": "min_gain_of_value_pairs",
             "in": "query",
             "required": false,
             "schema": {
               "type": "number",
               "exclusiveMinimum": 0,
-              "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1.",
+              "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
               "default": 0.1,
-              "title": "Estimate Min Gain"
+              "title": "Min Gain Of Value Pairs"
             },
-            "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1."
+            "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1."
           },
           {
-            "name": "estimate_extra_stations",
+            "name": "num_additional_stations",
             "in": "query",
             "required": false,
             "schema": {
               "type": "integer",
               "maximum": 20,
               "minimum": 0,
-              "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3.",
+              "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
               "default": 3,
-              "title": "Estimate Extra Stations"
+              "title": "Num Additional Stations"
             },
-            "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3."
+            "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3."
           },
           {
             "name": "format",
@@ -7771,7 +7771,7 @@
             "title": "Drop Nulls",
             "description": "Whether rows without a value are dropped. The wide shape, the server's or the request's, turns it off."
           },
-          "estimate_min_gain": {
+          "min_gain_of_value_pairs": {
             "anyOf": [
               {
                 "type": "number"
@@ -7784,11 +7784,11 @@
                 ]
               }
             ],
-            "title": "Estimate Min Gain"
+            "title": "Min Gain Of Value Pairs"
           },
-          "estimate_extra_stations": {
+          "num_additional_stations": {
             "type": "integer",
-            "title": "Estimate Extra Stations"
+            "title": "Num Additional Stations"
           },
           "estimate_radius_factors": {
             "additionalProperties": {
@@ -7886,8 +7886,8 @@
           "min_coverage",
           "min_coverage_by",
           "drop_nulls",
-          "estimate_min_gain",
-          "estimate_extra_stations",
+          "min_gain_of_value_pairs",
+          "num_additional_stations",
           "estimate_radius_factors",
           "estimate_nearby_radius",
           "estimate_radius",
@@ -10335,7 +10335,7 @@
             "title": "Drop Nulls",
             "description": "Whether rows without a value are dropped. The wide shape, the server's or the request's, turns it off."
           },
-          "estimate_min_gain": {
+          "min_gain_of_value_pairs": {
             "anyOf": [
               {
                 "type": "number"
@@ -10348,11 +10348,11 @@
                 ]
               }
             ],
-            "title": "Estimate Min Gain"
+            "title": "Min Gain Of Value Pairs"
           },
-          "estimate_extra_stations": {
+          "num_additional_stations": {
             "type": "integer",
-            "title": "Estimate Extra Stations"
+            "title": "Num Additional Stations"
           },
           "estimate_radius_factors": {
             "additionalProperties": {
@@ -10432,8 +10432,8 @@
           "min_coverage",
           "min_coverage_by",
           "drop_nulls",
-          "estimate_min_gain",
-          "estimate_extra_stations",
+          "min_gain_of_value_pairs",
+          "num_additional_stations",
           "estimate_radius_factors",
           "estimate_radius",
           "estimate_radius_smooth",

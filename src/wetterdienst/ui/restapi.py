@@ -1431,8 +1431,8 @@ def server_settings(request: Annotated[SettingsRequest, Query()], http_request: 
 
     The query parameters are those of the three endpoints' settings, and a parameter given here is
     laid over the server's for each endpoint that takes it, as a request to it giving the parameter
-    gets it: `humanize`, `convert_units` and `unit_targets` for all three, `estimate_min_gain`
-    and `estimate_extra_stations` for `interpolate` and `summarize`. A request's `unit_targets` or
+    gets it: `humanize`, `convert_units` and `unit_targets` for all three, `min_gain_of_value_pairs`
+    and `num_additional_stations` for `interpolate` and `summarize`. A request's `unit_targets` or
     station distance dict is merged into the server's, an entry it gives winning. A value an
     endpoint refuses is refused here, as that endpoint refuses it. Nothing is stored: the parameters
     apply to this answer alone.

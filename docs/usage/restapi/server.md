@@ -71,7 +71,7 @@ part of `values`:
 - `values` only: `shape`, `min_coverage*`, `drop_nulls`, `station_end_tolerance_days`, `value_limits`, `plausibility`,
   `plausibility_<check>`.
 - `interpolate` only: `estimate_nearby_radius`.
-- `interpolate` and `summarize`: `estimate_radius*`, `estimate_min_gain`, `estimate_extra_stations`.
+- `interpolate` and `summarize`: `estimate_radius*`, `min_gain_of_value_pairs`, `num_additional_stations`.
 
 `unit_targets` in the answer names the unit of every quantity.
 
