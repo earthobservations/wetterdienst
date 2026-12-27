@@ -408,8 +408,8 @@ that differs much in space does so less the longer it is accumulated. Gauge stud
 precipitation at roughly 8 km over ten minutes, 27 km over three hours and 33 to 94 km over a day, the upper end for
 the stratiform rain of north-western Europe. The factor stops at 2.0 rather than following that up: past a day terrain
 binds, not correlation (the weights are of the positions in UTM x/y alone), so precipitation
-reaches no farther than temperature. It stops short at the fine end because an interpolation needs three surrounding
-stations, and even DWD rarely has four rain gauges within 8 km of a point. The factors multiply whatever
+reaches no farther than temperature. It stops short at the fine end because an interpolation needs three stations around
+the point, which 8 km seldom hold even in the DWD network. The factors multiply whatever
 `estimate_radius_patchy` is set to, with nothing clipping the product.
 
 **Export** (`wetterdienst/io/export.py`) is `ExportMixin`, shared by the stations and values results. It renders to a

@@ -68,8 +68,8 @@ _STATION_DISTANCE_HETEROGENEOUS = 20.0
 #: orographically driven than temperature, not less, so it does not get to reach farther.
 #:
 #: The fine end is not tightened all the way to the correlation length either: the interpolation
-#: needs three surrounding stations, and even the DWD network rarely has four rain gauges within
-#: 8 km of a point, so 15 km at `minute_10` is as tight as still answers at all.
+#: needs three stations around the point, which 8 km seldom hold even in the DWD network, so 15 km
+#: at `minute_10` is as tight as still answers.
 #:
 #: The factors are pure multipliers of whatever the heterogeneous radius says. A radius the user
 #: raises is followed rather than clipped: they have made the terrain judgement the table encodes,

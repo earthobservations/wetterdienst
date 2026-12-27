@@ -72,7 +72,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# what an interpolation needs around a point: the corners of a triangle
+# what an interpolation needs around a point: three stations that surround it
 STATIONS_NEEDED = 3
 #: the stations listed for a timestamp that an interpolation weighs, the nearest ones, where each station read costs a
 #: request of a quota (`_station_read_costs_quota`: KNMI, AEMET). Elsewhere all in the radius are weighed

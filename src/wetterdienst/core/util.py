@@ -694,7 +694,7 @@ def report_elevation_exclusions(
     also where it would have been short of them with those (GH-5170): the answer is empty or null
     and says why.
 
-    Counting is as far as this goes, and it cannot see where the stations stand. Four standing
+    Counting is as far as this goes, and it cannot see where the stations stand. Stations standing
     together on one side of the point interpolate to nothing, so an exclusion that left the
     surrounding ones out goes unreported here (`warn_unsurrounded` tells of it); two kept and one
     lost may be three that would never have surrounded it either. So a parameter that kept nothing at
