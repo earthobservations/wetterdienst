@@ -37,9 +37,10 @@ from tests.baselines.common import DIRECTORY, read, write
 
 BASELINE = DIRECTORY / "cli.baseline.json"
 
-#: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a script
 #: why the options of an estimate that said how many stations to read are accepted as gone
 _ESTIMATE_OPTIONS_GONE = "removed before 1.0: how many stations an estimate reads follows from the data (GH-5191)"
+
+#: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a script
 ACCEPTED_BREAKS: dict[str, str] = {
     ("wetterdienst interpolate: --min-gain-of-value-pairs: default changed from 0.1 to None"): _ESTIMATE_OPTIONS_GONE,
     ("wetterdienst interpolate: --min-gain-of-value-pairs: flag_value changed from None to "): _ESTIMATE_OPTIONS_GONE,

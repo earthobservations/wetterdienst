@@ -932,3 +932,12 @@ def test_a_removed_estimate_option_is_refused_with_the_reason(
     (tmp_path / ".env").write_text(f"{variable}=1\n")
     with pytest.raises(ValidationError, match=f"{variable} is {reason}"):
         Options()
+
+
+@pytest.mark.parametrize("name", ["ts_geo_min_gain_of_value_pairs", "ts_geo_num_additional_stations"])
+def test_a_removed_estimate_option_as_a_setting_is_refused_with_the_reason(name: str) -> None:
+    """The spelling of 0.139.0 says why it is gone, as `Options` does (GH-5191)."""
+    from wetterdienst import Settings  # noqa: PLC0415
+
+    with pytest.raises(ValueError, match=f"{name} is gone: how many stations an estimate reads follows from"):
+        Settings(**{name: 3})

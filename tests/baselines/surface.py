@@ -31,9 +31,10 @@ from tests.public_surface import build_surface
 
 BASELINE = DIRECTORY / "surface.baseline.json"
 
-#: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a caller
 #: why the options of an estimate that said how many stations to read are accepted as gone
 _ESTIMATE_OPTIONS_GONE = "removed before 1.0: how many stations an estimate reads follows from the data (GH-5191)"
+
+#: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a caller
 ACCEPTED_BREAKS: dict[str, str] = {
     "Options: geo_min_gain_of_value_pairs was removed": _ESTIMATE_OPTIONS_GONE,
     "Options: geo_num_additional_stations was removed": _ESTIMATE_OPTIONS_GONE,

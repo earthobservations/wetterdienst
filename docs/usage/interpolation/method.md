@@ -23,7 +23,7 @@ part of its own, taken from the stations around it. Each station's weight is the
   the window you ask for.
 
 A station is only weighed for the times the station list dates it, with the `station_window_end_buffer` allowance at its
-end, unless the list gives no dates or the data is a forecast. A station nearer than 1 km
+end, unless the list gives no dates, the data is a forecast, or the provider is ECCC, whose list dates do not tell. A station nearer than 1 km
 (`geo_use_nearby_station_distance`) that has a value answers alone.
 
 Only the stations with a weight, and those that come in where one of them has a gap, are read. For KNMI and AEMET,

@@ -351,7 +351,7 @@ def _note_drop_nulls_ignored(shape: str, prefix: str, logger: logging.Logger) ->
 
 
 #: the options of release 0.139.0 that said how many stations an estimate reads, and why they are gone
-_REMOVED_ESTIMATE_OPTIONS = ("geo_min_gain_of_value_pairs", "geo_num_additional_stations")
+REMOVED_ESTIMATE_OPTIONS = ("geo_min_gain_of_value_pairs", "geo_num_additional_stations")
 REMOVED_ESTIMATE_OPTIONS_REASON = (
     "how many stations an estimate reads follows from which of them have values and from their positions and listed "
     "dates, so there is nothing left to set"
@@ -494,10 +494,10 @@ class Options(BaseSettings):
 
         Given as fields, or set as `WD_TS_*` variables, which are no field's and would be passed over in silence.
         """
-        given = [name for name in _REMOVED_ESTIMATE_OPTIONS if isinstance(data, Mapping) and name in data]
+        given = [name for name in REMOVED_ESTIMATE_OPTIONS if isinstance(data, Mapping) and name in data]
         if not _REPLACING.get():
             found = _RemovedOptions()
-            given += [f"WD_TS_{name.upper()}" for name in _REMOVED_ESTIMATE_OPTIONS if getattr(found, name) is not None]
+            given += [f"WD_TS_{name.upper()}" for name in REMOVED_ESTIMATE_OPTIONS if getattr(found, name) is not None]
         if given:
             verb = "is" if len(given) == 1 else "are"
             msg = f"{' and '.join(given)} {verb} gone: {REMOVED_ESTIMATE_OPTIONS_REASON}."

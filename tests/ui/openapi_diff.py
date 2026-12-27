@@ -59,9 +59,10 @@ from typing import Any
 #: and `timestamp_position` (`coverage`, `glossary`, the `metadata` block).
 CLOSED_RESPONSE_ENUMS = frozenset({"aggregation", "timestamp_position"})
 
-#: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
 #: why the options of an estimate that said how many stations to read are accepted as gone
 _ESTIMATE_OPTIONS_GONE = "removed before 1.0: how many stations an estimate reads follows from the data (GH-5191)"
+
+#: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
 ACCEPTED_BREAKS: dict[str, str] = {
     (
         "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsDic"

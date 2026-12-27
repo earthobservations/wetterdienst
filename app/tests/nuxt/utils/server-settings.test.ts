@@ -16,12 +16,11 @@ describe('the interpolation settings of the server, within what a request may se
     expect(settings.stationDistanceHeterogeneous).toBe(30)
   })
 
-  it('leaves a radius past the bound to the server, as an infinite one, and holds the count to it', () => {
+  it('leaves a radius past the bound to the server, as an infinite one', () => {
     const settings = serverDataSettings(server({
       interpolation_station_distance_homogeneous: MAX_STATION_DISTANCE + 1,
     }))
 
     expect(settings.stationDistanceHomogeneous).toBe(Number.POSITIVE_INFINITY)
-    // a gain of 0 is not one a request may send: the explorer keeps its own
   })
 })

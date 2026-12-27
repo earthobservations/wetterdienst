@@ -743,7 +743,7 @@ _OPEN_WINDOWS = {"daily": "today", "monthly": "this month", "annual": "this year
 class EstimateLeftOut:
     """What the walk of an estimate left out at the stations it read, told as one warning for the answer (GH-3848).
 
-    `interpolate` and `summarize` read the stations around a point as candidates, nearest first, until they have enough,
+    `interpolate` and `summarize` read stations around a point as candidates and stop where they have what they need,
     and neither `file-skipped` nor `other-window-left-out` is told of a station there (`ParameterRows.warn` is reached
     by a walk read to its end, which an estimate stops). The walk hands each station it reads to this (the
     `ParameterRows` of `TimeseriesValues.query`, as `ParameterRows.collecting` is told by the provider) and the
