@@ -106,9 +106,12 @@ The answer to the REST call, shortened to the value and to a part of `metadata`.
 
 ## How it picks
 
-At each timestamp the reading is that of the nearest station that has one, among the stations read. These are read
-nearest first until more add little, so a value can be null although a station farther out has one; a higher
-`num_additional_stations` reads more. How far a station may be depends on the quantity:
+At each timestamp the reading is that of the nearest station that has one. Stations are read nearest first until
+every timestamp has a value, or no station left is listed for a missing one, see
+[which stations are used](../interpolation/method.md#which-stations-are-used). `num_additional_stations` and
+`min_gain_of_value_pairs` only set how many are read while a value is missing, before the list's dates decide.
+
+How far a station may be depends on the quantity:
 
 | Quantity | Stations up to |
 | --- | --- |

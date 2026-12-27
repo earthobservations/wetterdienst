@@ -19,16 +19,20 @@ A station nearer than 1 km (`geo_use_nearby_station_distance`) that has a value 
 
 An illustration of a daily temperature at 50.0° N, 8.9° E, in kelvin.
 
-**Summary** takes, at each timestamp, the value of the nearest station read that has one. Reading stops as described
-below (the condition of surrounding groups is the interpolation's alone), so in either estimate a timestamp can be null
-although stations farther out, within the radius, have readings ([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
+**Summary** takes, at each timestamp, the value of the nearest station that has one. It reads no further station
+once every timestamp of every parameter has a value. While one is missing it reads as many as described below, and
+further only while the station list's dates say that a station not yet read may have it. It does not read on for a
+timestamp in the future, nor for one of the last 30 days (62 for monthly, 732 for annual values) that is newer than
+every value read, as the source may not have published it. Where the list states no dates, as for MOSMIX, it reads
+on only for a gap between two values.
 
 ![A summary takes the value of one station at each timestamp](../../assets/summary.png)
 
 <details>
 <summary>How many stations are read</summary>
 
-Once four stations have values, a further one is read as a matter of course if it adds at least 10 % more timestamps
+These counts hold for an interpolation, and for a summary while a value is missing. Once four stations have
+values, a further one is read as a matter of course if it adds at least 10 % more timestamps
 with four values (`geo_min_gain_of_value_pairs`). Three more that add less are read as well
 (`geo_num_additional_stations`), and more while none of the groups surrounds the point. The search for surrounding
 groups looks at the nearest 30 stations of a parameter at most; if none of their groups surrounds the point, it takes
