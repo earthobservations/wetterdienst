@@ -19,18 +19,13 @@ A station nearer than 1 km (`geo_use_nearby_station_distance`) that has a value 
 
 An illustration of a daily temperature at 50.0° N, 8.9° E, in kelvin.
 
-**Summary** takes, at each timestamp, the value of the nearest station that has one. It reads no further station
-once every timestamp of every parameter has a value. While one is missing it reads as many as described below, and
-further only while the station list's dates say that a station not yet read may have it. An end date is given the same
-allowance as in the choice of stations for the window (`station_window_end_buffer`). It does not read on for a
-timestamp in the future, nor for one of the last 30 days (62 for monthly, 457 for annual values) that is newer than
-every value read, as the source may not have published it, nor, for `subdaily` values, for a time of day at which none
-of the values read lies.
+**Summary** takes, at each timestamp, the value of the nearest station that has one. It stops reading once every
+timestamp has a value. While one is missing it reads as many stations as below, and further only while the station
+list's dates, end dates with the `station_window_end_buffer` allowance, say that one may have it. It does not read on
+for the future, for unpublished recent values, or for `subdaily` times of day that no value read has.
 
-For some networks it reads no further than described below, so a value can be null although a station farther out has
-one: those whose station list gives no dates (forecasts such as MOSMIX, IMGW, DWD POI and road weather, among others)
-or dates that do not say what a station holds (ECCC), and KNMI and AEMET, where each station costs a request of a
-limited number.
+Forecasts, ECCC, networks whose station list gives no dates, KNMI and AEMET (limited requests) read no further than
+below.
 
 ![A summary takes the value of one station at each timestamp](../../assets/summary.png)
 
@@ -40,9 +35,9 @@ limited number.
 These counts hold for an interpolation, and for a summary while a value is missing. Once four stations have values, a
 further one is read as a matter of course if it adds at least 10 % more timestamps with four values
 (`geo_min_gain_of_value_pairs`). Three more that add less are read as well (`geo_num_additional_stations`). An
-interpolation reads more while none of the groups surrounds the point; a summary knows no groups. The search for
-surrounding groups looks at the nearest 30 stations of a parameter at most; if none of their groups surrounds the
-point, it takes the group of the triangle the point lies in.
+interpolation reads more while no group surrounds the point. The search for surrounding groups looks at the nearest
+30 stations of a parameter at most; if none of their groups surrounds the point, it takes the group of the triangle the
+point lies in.
 
 </details>
 
