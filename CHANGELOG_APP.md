@@ -22,6 +22,10 @@ Types of changes:
   changelog as results: each version is one result, which the words under those headings find, and
   it comes after the pages unless its number is searched for. An issue number (`GH-1234`) is found
   wherever the changelog cites it, not only near the start of a list (GH-5192)
+- The settings for skipping stations and the station distances of interpolation and summary are sent
+  and read under their new names, so the app needs a backend of 0.211.0 or later. Saved links keep
+  working. The radius labels say "smooth" and "patchy" (GH-5183)
+
 ### Added
 
 - `[Docs]` the pages on interpolation and summary show a live example: a map of the point and the
@@ -30,12 +34,6 @@ Types of changes:
   third where a summary takes a station beyond the nearest five).
   Its map loads tiles from OpenStreetMap once it is scrolled to, which the privacy policy now says.
   It replaces the two pictures of the method page (GH-5175)
-
-### Changed
-
-- The settings for skipping stations and the station distances of interpolation and summary are sent
-  and read under their new names, so the app needs a backend of 0.211.0 or later. Saved links keep
-  working. The radius labels say "smooth" and "patchy" (GH-5183)
 
 ## [0.71.0] - 2026-12-27
 

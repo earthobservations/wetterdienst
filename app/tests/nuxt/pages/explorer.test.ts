@@ -707,9 +707,9 @@ describe('explorer Page skip threshold', () => {
     useToast().clear()
   })
 
-  it('does not go down to 0, which the backend refuses', async () => {
-    // GH-2334: /api/values answers a min_coverage of 0 with a 422, as the CLI and the setting
-    // refuse it; the lowest the input takes is the first step above 0
+  it('does not go down to 0, which unticking the box says', async () => {
+    // GH-2334: a share of 0 skips no station, which is what the unticked box says (GH-5183); the lowest the input takes
+    // is the first step above 0
     const sent: unknown[] = []
     const { wrapper, vm } = await mountWithSelection((event) => {
       sent.push(getQuery(event).min_coverage)

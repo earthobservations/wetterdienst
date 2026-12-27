@@ -39,9 +39,9 @@ log = logging.getLogger(__name__)
 
 _UNIT_CONVERTER_TARGETS = UnitConverter().targets.keys()
 
-#: the share of readings a station must cover not to be skipped: a share above 1 skips every
-#: station, one of 0 or below none, so neither is one. The REST request model takes it too, so the
-#: two cannot drift apart (GH-2334)
+#: the share of readings a station must cover not to be skipped, 0 to 1: a share above 1 would skip every
+#: station and one below 0 means nothing, so neither is one; 0 skips none. The REST request model takes it
+#: too, so the two cannot drift apart (GH-2334)
 MinCoverage = Annotated[float, Field(ge=0, le=1)]
 
 #: how many days after its published end a station is still kept for a request window, at most: ten years,

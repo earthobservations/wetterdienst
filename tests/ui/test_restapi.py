@@ -4833,12 +4833,9 @@ def test_restapi_refuses_to_start_when_the_settings_fail_otherwise(
     assert "Application startup failed. Exiting." in caplog.text
 
 
-@pytest.mark.parametrize("threshold", [0, 5])
+@pytest.mark.parametrize("threshold", [-0.5, 5])
 def test_values_refuses_a_min_coverage_outside_zero_to_one(client: TestClient, threshold: float) -> None:
-    """A min_coverage outside (0, 1] is a 422, as the CLI option and the setting refuse it (GH-2334).
-
-    0 skips nothing, which leaving the parameter out says.
-    """
+    """A min_coverage outside [0, 1] is a 422, as the CLI option and the setting refuse it (GH-2334)."""
     response = client.get(
         "/api/values",
         params={
@@ -4861,7 +4858,7 @@ def test_values_min_coverage_bounds_are_in_the_schema_the_mcp_tools_take() -> No
     parameters = app.openapi()["paths"]["/api/v1/values"]["get"]["parameters"]
     (schema,) = (parameter["schema"] for parameter in parameters if parameter["name"] == "min_coverage")
     (schema,) = (member for member in schema["anyOf"] if member["type"] == "number")
-    assert schema["exclusiveMinimum"] == 0
+    assert schema["minimum"] == 0
     assert schema["maximum"] == 1
 
 
