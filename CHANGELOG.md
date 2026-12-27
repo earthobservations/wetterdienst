@@ -16,6 +16,15 @@ Types of changes:
 
 ## [Unreleased]
 
+### Fixed
+
+- **Breaking**: `interpolate` with an elevation and one to three stations in reach, none with a
+  known height, answered an empty or null result without a word. It is now refused with
+  `NoStationsWithElevationError` (400), as `summarize` and four such stations are; where nothing is
+  left to answer it, ask by coordinates without an elevation. A null interpolation that lost
+  stations for their height now also warns: `elevation-unknown` where fewer than four are left,
+  `point-not-surrounded` where four or more do not surround the point (GH-5170)
+
 ## [0.210.0] - 2026-12-27
 
 ### Added

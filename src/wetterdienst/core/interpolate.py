@@ -134,7 +134,7 @@ def get_interpolated_df(
     """
     utm_x, utm_y, zone_number, zone_letter = place_in_utm(latitude, longitude)
     options = cast("Options", request.options)
-    stations_dict, param_dict, dropped_for_elevation, unanswerable = request_stations(
+    stations_dict, param_dict, dropped_for_elevation = request_stations(
         request,
         latitude,
         longitude,
@@ -157,7 +157,6 @@ def get_interpolated_df(
         elevation,
         stations_needed=STATIONS_NEEDED,
         nearby_station_distance=options.geo_use_nearby_station_distance,
-        unanswerable=unanswerable,
     )
     return df
 
@@ -175,20 +174,23 @@ def warn_unsurrounded(
     """Tell (`point-not-surrounded`) of each parameter that took stations and came back null at every timestamp.
 
     Read off the finished frame, as `report_elevation_exclusions` reads it: a parameter some row answered has a value
-    and nothing to tell. One whose stations were left out for their elevation is that function's to tell, and one
-    the walk finished is not told: it stops taking stations only once four of its own surround the point (GH-4556), so
-    the nulls it has are timestamps at which one of them has no reading. Where four of the stations it took do
-    surround the point, the nulls are such gaps, and this says nothing: the whole hull of the stations decides it, as
+    and nothing to tell. One whose stations were left out for their elevation and that has fewer than four left is
+    that function's to tell; with four or more left it is told here, as any other (GH-5170). One the walk finished is
+    not told: it stops taking stations only once four of its own surround the point (GH-4556), so the nulls it has are
+    timestamps at which one of them has no reading. Where four of the stations it took do surround the point, the
+    nulls are such gaps, and this says nothing: the whole hull of the stations decides it, as
     `has_valid_station_group` does, which a group search that stopped at its cap cannot contradict.
     """
     answered = set(df.drop_nulls("value").select("resolution", "dataset", "parameter").unique().iter_rows())
     unanswered = []
     for param_key, param_data in param_dict.items():
-        if param_key in answered or param_key in dropped_for_elevation or param_data.finished:
+        if param_key in answered or param_data.finished:
             continue
         if param_data.values.width < 2:
             continue
         station_ids = [column for column in param_data.values.columns if column in stations_dict]
+        if param_key in dropped_for_elevation and len(station_ids) < STATIONS_NEEDED:
+            continue
         unanswered.append(
             SurroundedParameter(
                 *param_key,
@@ -215,7 +217,7 @@ def request_stations(  # noqa: C901
     df_all: pl.DataFrame | None = None,
     data_updated: dict[str, dt.datetime] | None = None,
     placements: dict[str, StationPlacement] | None = None,
-) -> tuple[dict, dict, dict[tuple[str, str, str], DroppedForElevation], set[tuple[str, str, str]]]:
+) -> tuple[dict, dict, dict[tuple[str, str, str], DroppedForElevation]]:
     """Request the stations for the interpolation.
 
     Args:
@@ -236,8 +238,8 @@ def request_stations(  # noqa: C901
             the point's
 
     Returns:
-        the stations dict, the parameter dict, how many stations each parameter lost for
-        having no elevation of its own, and the parameters the ranking proved unanswerable
+        the stations dict, the parameter dict and how many stations each parameter lost for
+        having no elevation of its own
 
     """
     # told before a station is ranked, so that a request the ranking then refuses has recorded why a parameter is
@@ -246,7 +248,7 @@ def request_stations(  # noqa: C901
         # nothing asked for is estimated: the answer is empty, and no station is ranked or read for it (GH-4808). A
         # network whose stations have no position is told so all the same, which needs no station list
         request._warn_no_positions()  # noqa: SLF001
-        return {}, {}, {}, set()
+        return {}, {}, {}
     require_elevation_for_pressure((p.name for p in estimated_parameters(request, "interpolation")), elevation)
     param_dict = {}
     stations_dict = {}
@@ -285,7 +287,7 @@ def request_stations(  # noqa: C901
         zero_is_unknown=zero_is_unknown,
     )
     warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude), kind="interpolation")
-    unanswerable = unanswerable_at_elevation(counts, elevation, STATIONS_NEEDED)
+    unanswerable = unanswerable_at_elevation(counts, elevation)
     if unanswerable and unanswerable == set(counts):
         # every parameter asked for falls with height and not one station in reach reports one:
         # true of the request whatever the stations hold, so it is said without downloading them
@@ -375,7 +377,7 @@ def request_stations(  # noqa: C901
         ),
     )
     left_out.warn()
-    return stations_dict, param_dict, dropped_for_elevation, unanswerable
+    return stations_dict, param_dict, dropped_for_elevation
 
 
 def own_stations_surround_point(

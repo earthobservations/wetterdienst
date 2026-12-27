@@ -508,7 +508,6 @@ def count_stations_in_reach(
 def unanswerable_at_elevation(
     counts: dict[tuple[str, str, str], StationsInReach],
     elevation: float | None,
-    stations_needed: int,
 ) -> set[tuple[str, str, str]]:
     """Find the parameters no station in reach can answer at the elevation asked about.
 
@@ -520,15 +519,15 @@ def unanswerable_at_elevation(
     Which is a claim about elevations, so it is made only where there were elevations to miss. A point
     out at sea, or a mistyped coordinate, has no station in reach at all: the answer is empty for a
     reason that has nothing to do with elevations, and saying otherwise sends the caller off to drop
-    an elevation that was never the trouble. Too few stations to answer from is the same story --
-    keeping every one of them would still have left the calculation short.
+    an elevation that was never the trouble. How many stations there are makes no difference, so an
+    interpolation with one to three of them is refused as one with four is, and as a summary is (GH-5170).
     """
     if elevation is None:
         return set()
     return {
         param_key
         for param_key, in_reach in counts.items()
-        if not in_reach.with_elevation and stations_needed <= in_reach.total and falls_with_height(param_key[2])
+        if not in_reach.with_elevation and in_reach.total and falls_with_height(param_key[2])
     }
 
 
@@ -661,7 +660,6 @@ def report_elevation_exclusions(
     *,
     stations_needed: int,
     nearby_station_distance: float | None = None,
-    unanswerable: Collection[tuple[str, str, str]] = (),
 ) -> None:
     """Say what asking about an elevation cost, once the answer is in.
 
@@ -682,19 +680,17 @@ def report_elevation_exclusions(
     the rest sufficed cost the answer nothing. Nor is one the exclusions cannot be blamed for --
     a parameter that kept the stations its calculation asks for and still came back null failed on
     the geometry of where they stand or on the data they hold, and telling such a caller to ask
-    without an elevation would send them back for the same nulls under a wrong diagnosis. Nor is a
-    parameter that would have been short of stations even with the ones it lost: the count is of
-    stations that held the parameter and were turned away, so keeping them is the answer the caller
-    is sent back for, and where that is still short of what the calculation needs it is not an
-    answer at all.
+    without an elevation would send them back for the same nulls under a wrong diagnosis. One that
+    lost stations and has fewer left than the calculation asks for is reported, however many it lost,
+    also where it would have been short of them with those (GH-5170): the answer is empty or null
+    and says why.
 
     Counting is as far as this goes, and it cannot see where the stations stand. Four standing
     together on one side of the point interpolate to nothing, so an exclusion that left the
-    surrounding ones out really was the cause and goes unreported; three kept and one lost may be
-    four that would never have surrounded it either. Telling those apart wants a hull test per
-    parameter. Until there is one, a parameter that kept nothing at all is refused and a parameter
-    that kept something is named in the log -- the count decides how loudly this speaks, not
-    whether the caller keeps their result.
+    surrounding ones out goes unreported here (`warn_unsurrounded` tells of it); three kept and one
+    lost may be four that would never have surrounded it either. So a parameter that kept nothing at
+    all is refused and a parameter that kept something is named in a warning -- the count decides how
+    loudly this speaks, not whether the caller keeps their result.
 
     Args:
         df: the interpolated or summarized frame, before any nulls are dropped from it
@@ -705,8 +701,6 @@ def report_elevation_exclusions(
             surrounding the point for an interpolation, one for a summary
         nearby_station_distance: how near a station has to stand to answer on its own, where the
             calculation has such a shortcut, so that losing one is the whole answer
-        unanswerable: the parameters the ranking already proved cannot be answered at this elevation,
-            no station inside their radius reporting one -- what they lost is beyond counting
 
     Raises:
         NoStationsWithElevationError: where nothing was answered at all and a parameter took not one
@@ -718,11 +712,7 @@ def report_elevation_exclusions(
     answered = set(df.drop_nulls("value").select("resolution", "dataset", "parameter").unique().iter_rows())
 
     def the_exclusions_cost_it(param_key: tuple[str, str, str], dropped: DroppedForElevation) -> bool:
-        """Whether giving the parameter back the stations it lost would have answered it."""
-        if param_key in unanswerable:
-            # the ranking said so before anything was downloaded: no station inside this
-            # parameter's radius reports an elevation, so every station that held it was turned away
-            return True
+        """Whether the stations it lost are why the parameter has no answer."""
         # an interpolation answers from a single station standing near enough to the point, without
         # the four a hull wants around it, so losing such a station is the whole answer however
         # many farther ones were kept -- a different question from how many were lost, not a
@@ -732,7 +722,7 @@ def report_elevation_exclusions(
             return True
         # minus the timestamp column the values are laid on
         kept = param_dict[param_key].values.width - 1 if param_key in param_dict else 0
-        return kept < stations_needed <= kept + dropped.count
+        return kept < stations_needed
 
     emptied = sorted(
         param_key
