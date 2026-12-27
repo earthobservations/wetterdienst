@@ -184,7 +184,8 @@ jobs:
       # that is no browser (Wikipedia: "Please respect our robot policy") and a form that answers 400 without its
       # session (Frost's request for credentials, which the site's own howto links), Stack Overflow (403 to a client
       # that is no browser, a link of a docstring) and canada.ca (an HTTP/2 protocol error to lychee's client, which a
-      # browser and Sphinx's HTTP/1.1 requests did not meet; ECCC's technical documentation is linked from there). A 429 is a rate limit, not a
+      # browser and Sphinx's HTTP/1.1 requests did not meet; ECCC's technical documentation is linked from there). The files of `assets/` named on `main` are not there for a
+      # change that adds or moves them; `app/tests/unit/docs-convert.test.ts` holds the README's to the file. A 429 is a rate limit, not a
       # broken link. The changelog is no page of the set: `docs/changelog.md` only includes it, and its thousands of
       # GitHub links are rate-limited and a record of the past. The client says it is a browser, as Sphinx's did.
       # lychee reads the URLs that stand in the text as well as the links, which Sphinx's check did not. Anchors are not
@@ -209,4 +210,5 @@ jobs:
             --exclude '^https://frost\.met\.no/auth/requestCredentials\.html'
             --exclude '^https://stackoverflow\.com/'
             --exclude '^https://www\.canada\.ca/'
+            --exclude '^https://raw\.githubusercontent\.com/earthobservations/wetterdienst/main/assets/'
             'docs/**/*.md' '.docs-generated/**/*.md' 'README.md'

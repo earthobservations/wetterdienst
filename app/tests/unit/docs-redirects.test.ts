@@ -1,7 +1,8 @@
-import { readdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { docsPaths } from '../../modules/docs/paths'
-import { DOC_IMAGES, docsRedirect } from '../../shared/utils/docs-redirects'
+import { ASSET_IMAGES, docsRedirect } from '../../shared/utils/docs-redirects'
 
 // The addresses of Read the Docs (GH-3419): `/docs/<path>.html` is the page without it, what Sphinx published that the app has no counterpart of is the
 // documentation's home, and the images are the app's own. The table is `shared/utils/docs-redirects.ts`; `docs-cutover.test.ts` holds it to every page
@@ -67,16 +68,22 @@ describe('the old addresses of the documentation', () => {
   })
 
   it.each([
-    ['/docs/_images/interpolation.png', '/_doc-assets/interpolation.png'],
-    ['/docs/_images/summary.png', '/_doc-assets/summary.png'],
-    ['/docs/_static/icon.svg', '/_doc-assets/icon.svg'],
-  ])('sends the image %s to the app\'s own %s', (path, to) => {
+    ['/docs/_images/interpolation.png', '/docs/usage/interpolation'],
+    ['/docs/_images/summary.png', '/docs/usage/interpolation/method'],
+    ['/docs/_static/icon.svg', '/icon.svg'],
+    ['/_doc-assets/interpolation.png', '/docs/usage/interpolation'],
+    ['/_doc-assets/summary.png', '/docs/usage/interpolation/method'],
+    ['/_doc-assets/logo.png', '/icon.svg'],
+    ['/_doc-assets/social-preview.png', '/og-image.png'],
+  ])('sends the image %s to %s', (path, to) => {
     expect(docsRedirect(path)).toBe(to)
   })
 
-  it('names only images that `docs/assets` has, which the app serves', () => {
-    const assets = readdirSync(`${docsPaths().source}/assets`)
-    expect(DOC_IMAGES.filter(name => !assets.includes(name))).toEqual([])
+  it('leads every image to a page of the documentation or a file of the app', () => {
+    for (const to of Object.values(ASSET_IMAGES)) {
+      const file = to.startsWith('/docs/') ? `${docsPaths().source}/${to.slice('/docs/'.length)}.md` : fileURLToPath(new URL(`../../public${to}`, import.meta.url))
+      expect(existsSync(file), to).toBe(true)
+    }
   })
 
   it.each([
@@ -88,7 +95,8 @@ describe('the old addresses of the documentation', () => {
     '/docs/rest-api/reference',
     '/docs-navigation.json',
     '/docs-search.json',
-    '/_doc-assets/interpolation.png',
+    '/_doc-assets/not-there.png',
+    '/_doc-assets/constructor',
     '/explorer',
     '/index.html',
     '/usage/restapi.html',
@@ -101,7 +109,7 @@ describe('the old addresses of the documentation', () => {
   it('leads nowhere but into the documentation or its images, whatever the path holds', () => {
     for (const path of ['/docs//evil.example/x.html', '/docs/..%2f..%2fx.html', '/docs/%0d%0aSet-Cookie:%20a=b.html', '/docs/\\evil.example.html', '/docs/_static//evil.example']) {
       const to = docsRedirect(path)
-      expect(to, path).toMatch(/^\/(?:docs|_doc-assets)(?:\/|$)/)
+      expect(to, path).toMatch(/^\/docs(?:\/|$)/)
       expect(to, path).not.toMatch(/[\r\n]/)
     }
   })

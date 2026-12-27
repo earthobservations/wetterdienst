@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { addTemplate, defineNuxtModule } from 'nuxt/kit'
@@ -12,7 +11,6 @@ import { docsPaths } from './paths'
 // development server) and publishes what is not a page of the app, as files of the server:
 //   /docs/<page>.md, /docs.md      the page as plain Markdown (`.docs-build/public`, from the root of the site: a base of `/docs` would have
 //                                  the static handler answer 404 for every page of the app below it)
-//   /_doc-assets/<image>           `docs/assets`, the images the pages show (not under `/_docs`: a base is matched as a prefix)
 //   /docs-navigation.json, /docs-search.json   the sidebar's groups and the index of the sections the search of the header finds
 //   /llms.txt, /llms-full.txt      made here, answered by two routes of the server (`server/routes/`), which read them from the server's assets (`docs-llms`) and put
 //                                  the instance's own address in place of the stand-in the build writes
@@ -43,9 +41,6 @@ export default defineNuxtModule({
       nitro.publicAssets.push({ dir: join(paths.work, 'public'), baseURL: '/', maxAge: 60 * 60 })
       nitro.serverAssets ||= []
       nitro.serverAssets.push({ baseName: LLMS_ASSET, dir: join(paths.work, 'llms') })
-      const assets = join(paths.work, 'assets')
-      if (existsSync(assets))
-        nitro.publicAssets.push({ dir: assets, baseURL: '/_doc-assets', maxAge: 60 * 60 })
     })
   },
 })

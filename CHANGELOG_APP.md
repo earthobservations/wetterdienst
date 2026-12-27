@@ -18,6 +18,8 @@ Types of changes:
 
 ### Added
 
+- `[Docs]` the images the app served at `/_doc-assets/` are gone with `docs/assets`: their addresses, and
+  Read the Docs' `/docs/_images/...`, redirect to the page or the file that replaced each (GH-5175)
 - `[Docs]` the pages on interpolation and summary show a live example: a map of the point and the
   stations, a chart and a table. It opens with a recorded answer and asks the API only once the
   reader changes the point, the days (31 at most) or the quantity, with two requests per change.
