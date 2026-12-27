@@ -1,9 +1,9 @@
 // What the search of the header finds of the documentation (GH-3419): the entries of its index (`modules/docs/search.ts` writes it, one entry for each
-// page and one for each `##` and `###` section), ranked. Pure, so that a test can hold it; imports the search's own matching only.
+// page and one for each `##` and `###` section, the changelog's `###` within their `##`), ranked. Pure, so that a test can hold it; imports the search's own matching only.
 
 import type { Hit, SearchIndex } from './search-index'
 import { rankOfHits } from './palette'
-import { searchIndex } from './search-index'
+import { matchesQuery, searchIndex } from './search-index'
 
 /** The kind of the entry of a page and of a section */
 export const DOCS_PAGE_KIND = 'docs-page'
@@ -29,7 +29,7 @@ export function rankOfDocs(hits: readonly Hit[], words: number): number {
   return rankOfHits(hits.map(hit => ({ score: boosted(hit) })), words)
 }
 
-/** The hits in the order the documentation is shown in: by score, a page's counting `PAGE_BONUS` more, those that score alike in the order of the pages */
+/** The hits in the order the documentation is shown in: by score, a page's counting `PAGE_BONUS` more, those that score alike in the order given */
 export function rankDocs(hits: readonly Hit[]): Hit[] {
   return hits
     .map((hit, order) => ({ hit, order, score: boosted(hit) }))
@@ -51,9 +51,25 @@ export function stemOf(word: string): string | null {
   return null
 }
 
-/** The pages and sections of the documentation that answer a query, best first */
+/**
+ * Whether a hit is a version of the changelog that the query does not ask for: one whose title and page's title do not hold every word of it. Its
+ * text is all that changed, so it holds the words of many a query.
+ */
+function isAside(hit: Hit, query: string): boolean {
+  return hit.to.startsWith('/docs/changelog#') && !matchesQuery(query, [hit.title, hit.context])
+}
+
+/**
+ * The pages and sections of the documentation that answer a query, best first. The versions of the changelog that it does not ask for come after
+ * all else, however well they match: they push no page down. None of them scores more than the last hit before them, so that the group is ranked
+ * by what stands first in it (`rankOfDocs`).
+ */
 export function searchDocs(index: SearchIndex, query: string): Hit[] {
-  return rankDocs(searchIndex(index, query, stemOf))
+  const hits = searchIndex(index, query, stemOf)
+  const ranked = rankDocs(hits.filter(hit => !isAside(hit, query)))
+  const last = ranked.at(-1)
+  const aside = rankDocs(hits.filter(hit => isAside(hit, query)))
+  return [...ranked, ...aside.map(hit => last ? { ...hit, score: Math.min(hit.score, last.score) } : hit)]
 }
 
 /** Whether a value is an index the search can read: a file that is not one (the app's shell answers a missing file with a 200) is no index */
@@ -65,7 +81,7 @@ export function isSearchIndex(value: unknown): value is SearchIndex {
 let held: Promise<SearchIndex | null> | null = null
 
 /**
- * The index of the documentation, loaded once for the visit: the file is 200 kB compressed and 890 kB parsed, and the search is opened again and again. What
+ * The index of the documentation, loaded once for the visit: the file is 260 kB compressed and 1 MB parsed, and the search is opened again and again. What
  * `load` gives is the index or null where it is none (it fails, or the shell answers); null is not kept, so the next opening asks again.
  */
 export function docsIndex(load: () => Promise<unknown>): Promise<SearchIndex | null> {
