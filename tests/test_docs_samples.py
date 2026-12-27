@@ -1171,6 +1171,19 @@ def test_the_recording_cuts_a_cell_that_waits_for_its_threads(tmp_path: Path, mo
     assert dt.datetime.now(tz=dt.UTC) - started < dt.timedelta(seconds=2)
 
 
+def test_the_recording_gives_the_timer_back_as_it_found_it() -> None:
+    """The limit of a cell borrows the process's one timer, which guards the test around it against hanging."""
+    if not hasattr(signal, "SIGALRM"):
+        pytest.skip("no SIGALRM")
+    found = signal.getitimer(signal.ITIMER_REAL)[0]
+    assert found > 0
+
+    with _time_limit(1):
+        pass
+
+    assert signal.getitimer(signal.ITIMER_REAL)[0] > found - 1
+
+
 def test_the_recording_is_not_rerun_and_runs_the_pages_that_have_cells() -> None:
     """A rerun would start the document again; a page without a cell has nothing to record."""
     marks = {mark.name: mark.kwargs for mark in test_record_the_outputs_of_the_code_cells.pytestmark}
@@ -1347,12 +1360,14 @@ def _time_limit(seconds: float | None) -> Generator[None]:
         raise _CellTimeoutError(msg)
 
     previous = signal.signal(signal.SIGALRM, interrupt)
-    signal.setitimer(signal.ITIMER_REAL, seconds, _AGAIN_SECONDS)
+    # the process has one such timer, which the suite's hang guard (`_fail_if_hung`) may be using
+    earlier = signal.setitimer(signal.ITIMER_REAL, seconds, _AGAIN_SECONDS)
     try:
         yield
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, previous)
+        signal.setitimer(signal.ITIMER_REAL, *earlier)
 
 
 #: a folder of a person or of a runner, which no output is to show
