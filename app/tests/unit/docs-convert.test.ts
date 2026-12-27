@@ -15,6 +15,31 @@ const base = {
   routeOf: (file: string) => ROUTES[file],
 }
 
+describe('the live example (GH-5175)', () => {
+  const source = '# T\n\n<!-- live-estimate summary -->\n\n| a |\n| - |\n| 1 |\n\n<!-- /live-estimate -->\n\nAfter.\n'
+
+  it('is the component in the app, without the table, and the table in the .md', () => {
+    expect(convertMyst(source, base).body).toBe('::docs-live-estimate{mode="summary"}\n::\n\nAfter.\n')
+    const gfm = convertMyst(source, { ...base, target: 'gfm' })
+    expect(gfm.body).toContain('| a |')
+    expect(gfm.body).not.toContain('live-estimate')
+    expect(gfm.problems).toEqual([])
+  })
+
+  it.each([
+    ['<!-- live-estimate summary -->\n\nno end'],
+    ['<!-- /live-estimate -->'],
+    ['<!-- live-estimate other -->'],
+    ['<!--live-estimate summary-->'],
+    ['<!-- example -->\n<!-- live-estimate summary -->\n<!-- /live-estimate -->\n<!-- /example -->'],
+  ])('tells a mark that is wrong: %j', (text) => {
+    for (const target of ['mdc', 'gfm'] as const) {
+      const result = convertMyst(text, { ...base, target })
+      expect(result.problems.length, `${target}: ${text}`).toBeGreaterThan(0)
+    }
+  })
+})
+
 describe('fenceOf and headingOf', () => {
   it('reads the opening and the closing line of a fence', () => {
     const open = fenceOf('  ```{note} text')!

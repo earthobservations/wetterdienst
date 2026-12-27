@@ -16,6 +16,15 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Docs]` the pages on interpolation and summary show a live example: a map of the point and the
+  stations, a chart and a table. It opens with a recorded answer and asks the API only once the
+  reader changes the point, the days (31 at most) or the quantity, with two requests per change (a
+  third where a summary takes a station beyond the nearest five).
+  Its map loads tiles from OpenStreetMap once it is scrolled to, which the privacy policy now says.
+  It replaces the two pictures of the method page (GH-5175)
+
 ## [0.71.0] - 2026-12-27
 
 ### Added
