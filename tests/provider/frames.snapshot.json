@@ -1936,6 +1936,7 @@
   "tests/provider/knmi/observation/test_values.py::test_two_keys_do_not_share_a_cached_answer": [["KnmiObservationRequest", "8b758427", 15, "7fe66cff6f13d7af"], ["KnmiObservationRequest", "8b758427", 15, "7fe66cff6f13d7af"]],
   "tests/provider/knmi/observation/test_values.py::test_two_stations_the_api_refuses_are_two_warnings_and_each_reason_is_said_once": [["KnmiObservationRequest", "8b758427", 15, "03dd1707e123ead5"]],
   "tests/provider/knmi/observation/test_values.py::test_two_unknown_stations_at_the_front_wait_and_are_left_out_when_the_others_answer": [["KnmiObservationRequest", "8b758427", 15, "7fe66cff6f13d7af"]],
+  "tests/provider/knmi/observation/test_values.py::test_what_the_cache_holds_does_not_count_against_the_quota_of_the_rounds": [["KnmiObservationRequest", "8b758427", 16, "a7138984ad7fd675"]],
   "tests/provider/lhmt/observation/test_api.py::test_lhmt_observation_a_text_or_nan_value_is_null_and_the_day_kept": [["LhmtObservationRequest", "8b758427", 2, "c17276e82cbb7f51"]],
   "tests/provider/lhmt/observation/test_api.py::test_lhmt_observation_stations_have_a_position_and_no_period_or_elevation": [["LhmtObservationRequest", "8b758427", 1, "913396f41a33b7c8"]],
   "tests/provider/lhmt/observation/test_api.py::test_lhmt_observation_stations_of_a_list_without_a_usable_entry_are_the_empty_frame[[]]": [["LhmtObservationRequest", "8b758427", 0, "e3b0c44298fc1c14"]],

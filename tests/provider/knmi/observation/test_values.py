@@ -1132,3 +1132,18 @@ def test_the_walks_of_one_walk_count_against_the_quota_together(edr_server: EdrS
 
     values._check_quota()  # noqa: SLF001
     assert edr_server.data_requests() == []
+
+
+def test_what_the_cache_holds_does_not_count_against_the_quota_of_the_rounds(
+    edr_server: EdrStub, reader: Reader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rounds of planned requests that pass 1,000 together are not refused where the cache answers them (GH-5191)."""
+    monkeypatch.setattr(api, "cached_copy_is_held", lambda *_args, **_kwargs: True)
+    stations = list(catalogue.LOCATIONS)[:5]
+    values = reader.values([("10_minutes", "data")], _at(2016, 1, 1), _at(2025, 12, 31), stations)
+
+    with values._one_walk():  # noqa: SLF001
+        values._check_quota()  # noqa: SLF001
+        values._check_quota()  # noqa: SLF001
+
+    assert edr_server.data_requests() == []

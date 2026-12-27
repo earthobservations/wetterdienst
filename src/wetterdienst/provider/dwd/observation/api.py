@@ -57,6 +57,7 @@ from wetterdienst.provider.dwd.observation.fileindex import (
     create_file_list_for_climate_observations,
     directory_of,
     file_index_of_station,
+    one_memory_of_empty_directories,
     remembering_empty_directories,
     warn_skipped_listings,
 )
@@ -94,6 +95,7 @@ from wetterdienst.util.response_warnings import FILE_SKIPPED, SkipCause, note_sk
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Sequence
+    from contextlib import AbstractContextManager
 
     from fsspec.implementations.zip import ZipFileSystem
     from typing_extensions import Unpack
@@ -187,6 +189,9 @@ class DwdObservationValues(TimeseriesValues):
     def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
         """Query the values of all stations, listing a directory that is found empty once for the walk (GH-3819)."""
         yield from super().query(**rows)
+
+    def _walk_memory(self) -> AbstractContextManager[None]:
+        return one_memory_of_empty_directories()
 
     def _zero_direction_is_no_bearing(self) -> pl.Expr:
         """Have the hourly directions of 0 that are no calm alone stay with `missing-value-marker` (GH-3696).

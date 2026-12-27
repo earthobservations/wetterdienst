@@ -8,7 +8,7 @@ import logging
 from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import Iterable
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Generic, Literal, cast
@@ -82,6 +82,7 @@ from wetterdienst.util.url import redact_password
 if TYPE_CHECKING:
     import datetime as dt
     from collections.abc import Callable, Collection, Generator, Iterable, Iterator, Mapping, Sequence
+    from contextlib import AbstractContextManager
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.model.row_selection import RowOptions
@@ -647,6 +648,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     def _forget_walk_state(self) -> None:
         """Forget what a provider keeps for the length of one walk, as a run looked up or a source that failed."""
 
+    def _walk_memory(self) -> AbstractContextManager[None]:
+        """Hold what a provider remembers in context variables for the length of one walk, where `_one_walk` asks."""
+        return nullcontext()
+
     def _begin_or_end_walk(self) -> None:
         """Forget the state of a walk where this one is no round of a longer one (`_one_walk`)."""
         if not self._walk_held:
@@ -658,7 +663,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         self._forget_walk_state()
         self._walk_held = True
         try:
-            yield
+            with self._walk_memory():
+                yield
         finally:
             self._walk_held = False
             self._forget_walk_state()

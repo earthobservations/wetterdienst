@@ -43,6 +43,7 @@ from wetterdienst.provider.dwd.observation.fileindex import (
     EMPTY_LISTING,
     EmptyListingError,
     directory_of,
+    one_memory_of_empty_directories,
     remembering_empty_directories,
     warn_skipped_listings,
 )
@@ -53,6 +54,7 @@ from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
+    from contextlib import AbstractContextManager
 
     from typing_extensions import Unpack
 
@@ -105,6 +107,9 @@ class DwdDerivedValues(TimeseriesValues):
     def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
         """Query the values of all stations, listing a directory that is found empty once for the walk (GH-3819)."""
         yield from super().query(**rows)
+
+    def _walk_memory(self) -> AbstractContextManager[None]:
+        return one_memory_of_empty_directories()
 
     _default_start_dates: ClassVar = {
         Resolution.MONTHLY: dt.datetime(2000, 1, 1, tzinfo=ZoneInfo("UTC")),

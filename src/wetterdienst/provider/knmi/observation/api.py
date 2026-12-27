@@ -226,8 +226,8 @@ class KnmiObservationValues(TimeseriesValues):
         planned = edr.estimate_requests(
             len(rows), first, last, resolution=resolution, now=_now(), parameters=len(names), batch=batch
         )
-        if planned <= edr.MAX_REQUESTS:
-            # what the cache holds can only make it fewer
+        if planned <= edr.MAX_REQUESTS and not self._walk_held:
+            # what the cache holds can only make it fewer. The counts of rounds are added up, so there it must be exact
             return planned
         uncached = 0
         kwargs = edr.client_kwargs(settings)
