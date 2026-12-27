@@ -7,6 +7,9 @@ every timestamp of every parameter has a value. While one is missing it reads at
 (`collection_is_done`, which `geo_num_additional_stations` and `geo_min_gain_of_value_pairs` move), and further only
 while a station not yet read may fill one going by the dates of the station list. A station is never passed over for
 its dates alone: a list's dates can lag what the station holds, and the value of a timestamp is the nearest station's.
+
+It reads no further than before for a missing value where the list says nothing to go by (a forecast, or a list whose
+dates do not bound the data), nor where each station costs a request of a quota.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ from wetterdienst.core.util import (
 )
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.metadata import ParameterModel
+from wetterdienst.model.request import end_lag
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -49,14 +53,16 @@ class _Listed(NamedTuple):
     end: dt.datetime | None
 
 
-def _listed_dates(df_stations_ranked: pl.DataFrame, *, bounds_hold: bool) -> dict[tuple[str, str, str], _Listed]:
-    """Give the dates of each station and dataset, widened to whole periods; none where the list's bounds state nothing.
+def _listed_dates(df_stations_ranked: pl.DataFrame, end_buffer_days: int | None) -> dict[ParameterKey, _Listed]:
+    """Give the dates of each station and dataset, widened to whole periods; None where the list states none.
 
-    A station can have several rows for a dataset (one for each period): the widest counts, and a row that states no
-    date leaves that side open.
+    An end is moved on by the lag the ranking allows it for the window (`end_lag`). A station can have several rows for
+    a dataset (one for each period): the widest counts, and a row that states no date leaves that side open.
     """
-    listed: dict[tuple[str, str, str], _Listed] = {}
-    dated = bounds_hold and {"start_timestamp", "end_timestamp"} <= set(df_stations_ranked.columns)
+    listed: dict[ParameterKey, _Listed] = {}
+    dated = {"start_timestamp", "end_timestamp"} <= set(df_stations_ranked.columns)
+    if dated:
+        df_stations_ranked = df_stations_ranked.with_columns(pl.col("end_timestamp") + end_lag(end_buffer_days))
     for row in df_stations_ranked.iter_rows(named=True):
         key = (row["station_id"], row["resolution"], row["dataset"])
         start = row["start_timestamp"] if dated else None
@@ -110,7 +116,15 @@ class SummaryWalk:
         self._param_dict = param_dict
         self._grid = grid
         self._elevation = elevation
-        self._dates = _listed_dates(stations_ranked.df, bounds_hold=request._station_list_bounds_hold)  # noqa: SLF001
+        self._dates = _listed_dates(stations_ranked.df, self._options.station_window_end_buffer)
+        # whether to read on for a missing value at all. A forecast's list has no dates, and ECCC's bound no data
+        # (`_station_list_bounds_hold`): a station that closed within the window can leave its later years null there,
+        # though a farther one has them, as nothing says which. Where a station read costs quota, none is read for it
+        self._reads_on = (
+            request._station_list_bounds_hold  # noqa: SLF001
+            and request.metadata.kind != "forecast"
+            and not request._station_read_costs_quota  # noqa: SLF001
+        )
         unit_converter = stations_ranked.values()._unit_converter  # noqa: SLF001
         self._corrections: dict[ParameterKey, HeightCorrection] = {
             (parameter.dataset.resolution.name, parameter.dataset.name, parameter.name): height_correction_for(
@@ -143,15 +157,16 @@ class SummaryWalk:
         out_of_range = parameters_out_of_range(self._param_dict, self._options, distance)
         if not collection_is_done(self._param_dict, awaiting, out_of_range):
             return False
+        if not self._reads_on:
+            return True
         gaps = {key: missing for key in wanted if not (missing := self._missing(key)).is_empty()}
         if not any(self._could_give(station_id, key) for key in gaps):
             return True
         for key, gap in gaps.items():
             timestamps = self._reportable(key, gap)
-            first, last = self._values_span(key)
+            last = self._last_value(key)
             if any(
-                self._listed_over(later, key, timestamps, first, last)
-                for later in self._order[self._position[station_id] :]
+                self._listed_over(later, key, timestamps, last) for later in self._order[self._position[station_id] :]
             ):
                 return False
         # once, and not again for each station left, which would cost the square of their number
@@ -168,17 +183,13 @@ class SummaryWalk:
         return grid.filter(columns.select(pl.all_horizontal(pl.all().is_null())).to_series())
 
     def _reportable(self, key: ParameterKey, missing: pl.Series) -> pl.Series:
-        """Where the grid is finer than the source, leave the missing timestamps at a time of day with a value.
+        """For `subdaily`, leave the missing timestamps at a time of day with a value; all, while there is none.
 
-        It is hourly for `subdaily`, which DWD reports three times a day, and a list without dates is a forecast's:
-        MOSMIX gives some elements every three to twenty-four hours. No station fills the hours between, and reading on
-        for them would read every station in reach. Elsewhere, and while there is no value yet, every one is left.
+        Its grid is hourly, finer than the source: DWD reports it three times a day. No station fills the hours between,
+        and reading on for them would read every station in reach.
         """
-        dataset_dates = (self._dates.get((station_id, key[0], key[1])) for station_id in self._order)
-        if key[0] != Resolution.SUBDAILY.value and any(d and (d.start or d.end) for d in dataset_dates):
-            return missing
         param_data = self._param_dict.get(key)
-        if param_data is None or param_data.values.width < 2:
+        if key[0] != Resolution.SUBDAILY.value or param_data is None or param_data.values.width < 2:
             return missing
         columns = param_data.values.drop("timestamp")
         seen = param_data.values.get_column("timestamp").filter(
@@ -197,28 +208,17 @@ class SummaryWalk:
             return False
         return can_answer_at_elevation(station.get("elevation"), self._corrections[key], self._elevation)
 
-    def _listed_over(
-        self,
-        station_id: str,
-        key: ParameterKey,
-        missing: pl.Series,
-        first: dt.datetime | None,
-        last: dt.datetime | None,
-    ) -> bool:
+    def _listed_over(self, station_id: str, key: ParameterKey, missing: pl.Series, last: dt.datetime | None) -> bool:
         """Say whether the list's dates let the station fill one of the missing timestamps (in order).
 
-        `first` and `last` are the first and the last timestamp the parameter has a value at. Where the list states no
-        date, only a timestamp between them can be filled. Otherwise it is one the dates cover that is neither in the
-        future nor so recent that no station has shown it.
+        It is one the dates cover that is neither in the future nor so recent that no station has shown it: `last` is
+        the last timestamp the parameter has a value at. A station the list states no date for is read on for none.
         """
         if not self._could_give(station_id, key):
             return False
         listed = self._dates[(station_id, key[0], key[1])]
         if listed.start is None and listed.end is None:
-            if first is None or last is None:
-                return False
-            position = missing.search_sorted(first, side="right")
-            return position < len(missing) and missing[position] < last
+            return False
         latest = self._now - _PUBLICATION_LAG_OF.get(key[0], _PUBLICATION_LAG)
         if last is not None:
             latest = max(latest, min(last, self._now))
@@ -227,15 +227,13 @@ class SummaryWalk:
         position = 0 if listed.start is None else missing.search_sorted(listed.start, side="left")
         return position < len(missing) and missing[position] <= latest
 
-    def _values_span(self, key: ParameterKey) -> tuple[dt.datetime | None, dt.datetime | None]:
-        """Give the first and the last timestamp the parameter has a value at."""
+    def _last_value(self, key: ParameterKey) -> dt.datetime | None:
+        """Give the last timestamp the parameter has a value at."""
         param_data = self._param_dict.get(key)
         if param_data is None or param_data.values.width < 2:
-            return None, None
+            return None
         columns = param_data.values.drop("timestamp")
         with_value = param_data.values.get_column("timestamp").filter(
             columns.select(pl.any_horizontal(pl.all().is_not_null())).to_series()
         )
-        if with_value.is_empty():
-            return None, None
-        return with_value.item(0), with_value.item(-1)
+        return None if with_value.is_empty() else with_value.item(-1)

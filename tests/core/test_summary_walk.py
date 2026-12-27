@@ -28,13 +28,17 @@ from wetterdienst.core.util import (
     parameters_out_of_range,
 )
 from wetterdienst.exceptions import NoStationsWithElevationError
+from wetterdienst.provider.aemet.observation import AemetObservationRequest
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
+from wetterdienst.provider.knmi.observation import KnmiObservationRequest
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     import polars as pl
+
+    from wetterdienst.model.request import TimeseriesRequest
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
@@ -67,6 +71,16 @@ def _read(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", collect)
     return read
+
+
+def _mark(monkeypatch: pytest.MonkeyPatch, why: str) -> None:
+    """Have the request be one a summary does not read on for."""
+    if why == "bounds-do-not-hold":
+        monkeypatch.setattr(DwdObservationRequest, "_station_list_bounds_hold", False)
+    elif why == "forecast":
+        monkeypatch.setattr(DwdObservationRequest.metadata, "kind", "forecast")
+    elif why == "quota":
+        monkeypatch.setattr(DwdObservationRequest, "_station_read_costs_quota", True)
 
 
 def _summarize(
@@ -175,24 +189,68 @@ def test_a_gap_no_list_covers_is_not_read_for(monkeypatch: pytest.MonkeyPatch) -
     assert len(read) == 8
 
 
-@pytest.mark.parametrize(("gap", "expected_read"), [(0, 8), (9, 8), (4, 17)])
-def test_a_list_without_dates_reads_only_for_a_gap_between_values(
-    monkeypatch: pytest.MonkeyPatch, gap: int, expected_read: int
+@pytest.mark.parametrize("why", ["undated", "bounds-do-not-hold", "forecast", "quota"])
+@pytest.mark.parametrize("gap", [0, 4, 9])
+def test_no_station_is_read_for_a_gap_where_nothing_can_be_told_or_a_read_costs_quota(
+    monkeypatch: pytest.MonkeyPatch, why: str, gap: int
 ) -> None:
-    """A forecast list (MOSMIX) states no dates: a gap before or after every value is not read for, one between is."""
-    stations = _stations(19)  # 17 of them within the radius of 40 km
+    """It reads what it read before GH-5169: a list without usable dates, a forecast, a key with a quota."""
+    stations = _stations(19)
     days = [day for n, day in enumerate(DAYS) if n != gap]
     _serve(
         monkeypatch,
         stations,
         {station_id: {TEMPERATURE: _series(days)} for station_id in stations},
-        started=dict.fromkeys(stations),
+        started=dict.fromkeys(stations, None if why == "undated" else DAYS[0] - dt.timedelta(days=365)),
     )
+    _mark(monkeypatch, why)
     read = _read(monkeypatch)
 
     _summarize([TEMPERATURE], DAYS)
 
-    assert len(read) == expected_read
+    assert len(read) == 8
+
+
+@pytest.mark.parametrize("why", ["bounds-do-not-hold", "forecast", "quota"])
+def test_complete_data_stops_early_there_all_the_same(monkeypatch: pytest.MonkeyPatch, why: str) -> None:
+    """The nearest station has every day, so no other is read."""
+    stations = _stations(19)
+    _serve(monkeypatch, stations, {station_id: {TEMPERATURE: _series(DAYS)} for station_id in stations})
+    _mark(monkeypatch, why)
+    read = _read(monkeypatch)
+
+    _summarize([TEMPERATURE], DAYS)
+
+    assert read == ["00000"]
+
+
+@pytest.mark.parametrize("request_class", [KnmiObservationRequest, AemetObservationRequest])
+def test_the_providers_whose_key_has_a_quota_say_that_a_station_read_costs_it(
+    request_class: type[TimeseriesRequest],
+) -> None:
+    """KNMI's key has a quota by the hour, AEMET's a limit by the minute."""
+    assert request_class._station_read_costs_quota  # noqa: SLF001
+
+
+@pytest.mark.parametrize(("buffer", "filled"), [(None, True), (0, False)])
+def test_a_list_end_that_lags_the_data_is_allowed_for_as_the_ranking_does(
+    monkeypatch: pytest.MonkeyPatch, buffer: int | None, *, filled: bool
+) -> None:
+    """Every annual list ends with 2023, and the ninth station has 2024: within the 732 days the ranking allows."""
+    years = [dt.datetime(year, 1, 1, tzinfo=UTC) for year in range(2020, 2025)]
+    stations = _stations(12)
+    _serve(
+        monkeypatch,
+        stations,
+        {station_id: {TEMPERATURE: _series(years[: 4 if int(station_id) < 8 else 5])} for station_id in stations},
+        ended=dict.fromkeys(stations, dt.datetime(2023, 12, 31, tzinfo=UTC)),
+        resolution="annual",
+    )
+
+    # a window that begins within the lists, so that the ranking keeps them whatever the buffer
+    df = _summarize([TEMPERATURE], years, options=Options(station_window_end_buffer=buffer), resolution="annual")
+
+    assert (df["value"].null_count() == 0) is filled
 
 
 @pytest.mark.parametrize(

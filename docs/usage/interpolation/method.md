@@ -21,11 +21,15 @@ An illustration of a daily temperature at 50.0° N, 8.9° E, in kelvin.
 
 **Summary** takes, at each timestamp, the value of the nearest station that has one. It reads no further station
 once every timestamp of every parameter has a value. While one is missing it reads as many as described below, and
-further only while the station list's dates say that a station not yet read may have it. It does not read on for a
+further only while the station list's dates say that a station not yet read may have it. An end date is given the same
+allowance as in the choice of stations for the window (`station_window_end_buffer`). It does not read on for a
 timestamp in the future, nor for one of the last 30 days (62 for monthly, 457 for annual values) that is newer than
-every value read, as the source may not have published it, nor for a time of day at which none of the values read
-lies where the values are `subdaily` ones, three a day at DWD, or the list states no dates, as for MOSMIX. Where the
-list states no dates, or dates that do not bound the data, as for ECCC, it reads on only for a gap between two values.
+every value read, as the source may not have published it, nor, for `subdaily` values, for a time of day at which none
+of the values read lies.
+
+For some networks it reads no further than described below, so a value can be null although a station farther out has
+one: forecasts such as MOSMIX and ECCC, whose station lists do not say what a station holds, and KNMI and AEMET, where
+each station costs a request of a limited number.
 
 ![A summary takes the value of one station at each timestamp](../../assets/summary.png)
 
