@@ -25,7 +25,7 @@ Types of changes:
   the start page, a position the browser gives only after such a choice is not used (GH-5166)
 - The map keeps a station opened while its list is still loading, instead of picking an earlier
   linked position or "Use my location" over it, and a position the browser gives after a click on
-  the map or a newer link is only marked (GH-5143)
+  the map or a newer link no longer picks a station over it (GH-5143)
 - The station search no longer tells a screen reader the previous text's place-search failure, or
   "0 results" while the places of a first text are still searched (GH-5144)
 

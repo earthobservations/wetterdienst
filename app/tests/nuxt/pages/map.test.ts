@@ -1653,6 +1653,30 @@ describe('what is chosen while the list of the stations is loading', () => {
     expect((await arrives(wrapper, open)).text()).toBe('MUENCHEN-STADT')
   })
 
+  it('keeps the position of the address where the reader\'s own is forgotten before the list arrives', async () => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap('/map?lat=48.1&lon=11.5')
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    browser.fix()
+    await vi.waitFor(() => expect(stage.props.position).toBeTruthy())
+    useMyLocation().forget()
+    expect((await arrives(wrapper, open)).text()).toBe('MUENCHEN-STADT')
+  })
+
+  it('picks a position asked for after a link of more decimals than the map writes, which names no station', async () => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap('/map?lat=-33.912345&lon=151.234567')
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    open()
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.lat).toBe('-33.9123'))
+    browser.fix()
+    await vi.waitFor(() => expect(headingOf(wrapper).text()).toBe('BERLIN-TEMPELHOF'))
+  })
+
   it('picks nothing for a position the browser gives after a click that found no station', async () => {
     const browser = mockBrowser()
     const wrapper = await mountMap('/map')

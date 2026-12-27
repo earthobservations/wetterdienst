@@ -554,9 +554,7 @@ function onPosition(point: Point) {
     pickPosition(point)
   }
   else {
-    // the later of the two is the one that waits for the list: the address's position, asked about before, is not picked
     pendingPosition = point
-    pendingAddressPoint = null
   }
 }
 
@@ -564,6 +562,8 @@ watch(listStatus, (status) => {
   if (status === 'success' && pendingPosition) {
     const point = pendingPosition
     pendingPosition = null
+    // the address's position that waits too was asked about before the reader's own, which is picked; where that one is forgotten meanwhile, it stays
+    pendingAddressPoint = null
     pickPosition(point)
   }
 })
@@ -794,7 +794,6 @@ function takeAddressPoint(query: Record<string, unknown>) {
   typedPoint.value = point
   if (!point)
     return
-  readerChoices++
   // a position asked about later than the reader's own takes its place in the wait for the list
   pendingPosition = null
   // the map moves to the position at once, whether or not the list of stations comes (a failed list shows its error and the map is where it was asked about)
@@ -1112,10 +1111,12 @@ function takeAddress(query: Record<string, unknown>) {
   const named = stateFromQuery(query)
   if (queryOf(named) === queryOf(state.value))
     return
+  // counted here, where the map's own writes do not get: `takeAddressPoint` takes its rounded write of a longer position as another one
+  if (named.stationId || named.place)
+    readerChoices++
   // an address from outside that names a station names something else than the positions that wait for the list, which are not picked over it (GH-5143); the
   // map's own writes, which name what it shows, do not get here
   if (named.stationId) {
-    readerChoices++
     pendingAddressPoint = null
     pendingPosition = null
   }
