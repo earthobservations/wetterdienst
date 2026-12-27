@@ -360,7 +360,7 @@ to `compact` where the REST API's is `json` (see below).
   `min_coverage` and `min_coverage_by` of `values` (GH-4471), dropped because models did not use them:
   `null` or the value the server itself uses is let go, any other value is refused with what the server does. So do
   the 12 options that no plain request needs or a kept option covers (GH-4318): `station_end_tolerance_days`,
-  `value_limits`, `min_gain_of_value_pairs`, `estimate_nearby_radius` and the modes of the checks `consistency`,
+  `value_limits`, `estimate_min_gain`, `estimate_nearby_radius` and the modes of the checks `consistency`,
   `elevation`, `floor`, `limits`, `relations`, `source`, `step` and `stuck` (`plausibility_<check>`; `plausibility` and
   `plausibility_range` stay). The
   `values` tool answers `compact` where a call gives no `format` (GH-4445), and so do the `providers` tool and the

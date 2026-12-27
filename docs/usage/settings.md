@@ -202,8 +202,7 @@ Options(value_limits={"temperature_air_mean_2m": (-30, 45)})
 These apply to `interpolate` and `summarize` only, see [Interpolation & Summary](interpolation.md). Distances are in km.
 
 The names are the same in Python, on the REST API and, written with dashes, on the command line
-(`--estimate-nearby-radius`). The two `geo_` options are written without `geo_` there
-(`--num-additional-stations`).
+(`--estimate-nearby-radius`).
 
 - **`estimate_radius_smooth`** · `WD_TS_ESTIMATE_RADIUS_SMOOTH` · default `40.0`
 
@@ -225,11 +224,11 @@ The names are the same in Python, on the REST API and, written with dashes, on t
 
   A station this near is taken as it is (`interpolate` only).
 
-- **`geo_num_additional_stations`** · `WD_TS_GEO_NUM_ADDITIONAL_STATIONS` · default `3`
+- **`estimate_extra_stations`** · `WD_TS_ESTIMATE_EXTRA_STATIONS` · default `3`
 
   Stations still read after one adds too little. For a summary, only while a value is missing.
 
-- **`geo_min_gain_of_value_pairs`** · `WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS` · default `0.1`
+- **`estimate_min_gain`** · `WD_TS_ESTIMATE_MIN_GAIN` · default `0.1`
 
   The share of new timestamps below which a station adds too little.
 
@@ -250,13 +249,15 @@ line. No setting was renamed.
 | `geo_station_distance` | `estimate_radius` |
 | `geo_station_distance_resolution_factors` | `estimate_radius_factors` |
 | `geo_use_nearby_station_distance` | `estimate_nearby_radius` |
+| `geo_num_additional_stations` | `estimate_extra_stations` |
+| `geo_min_gain_of_value_pairs` | `estimate_min_gain` |
 | `skip_empty` with `skip_threshold` | `min_coverage` |
 | `skip_criteria` | `min_coverage_by` |
 | `limits` | `value_limits` |
 | `station_window_end_buffer` | `station_end_tolerance_days` |
 
-- The REST API and the command line wrote the distances with `interpolation_` or `summary_` instead of `geo_`, and
-  `geo_use_nearby_station_distance` without it. All take the new name.
+- The REST API and the command line wrote the distances with `interpolation_` or `summary_` instead of `geo_`, and the
+  last three of the `geo_` options without it. All take the new name.
 - `skip_empty=true` is `min_coverage=0.95`, or the `skip_threshold` you gave. `skip_empty=false` and a
   `skip_threshold` without `skip_empty` did nothing: leave them out.
 - Where the server sets `WD_TS_MIN_COVERAGE`, `skip_empty=false` switched it off. On the command line and the REST API

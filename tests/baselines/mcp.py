@@ -41,6 +41,8 @@ ACCEPTED_BREAKS: dict[str, str] = {
     "tool interpolate: argument interpolation_station_distance was removed": _RENAMED,
     "tool interpolate: argument interpolation_station_distance_heterogeneous was removed": _RENAMED,
     "tool interpolate: argument interpolation_station_distance_homogeneous was removed": _RENAMED,
+    "tool interpolate: argument num_additional_stations was removed": _RENAMED,
+    "tool summarize: argument num_additional_stations was removed": _RENAMED,
     "tool summarize: argument summary_station_distance was removed": _RENAMED,
     "tool summarize: argument summary_station_distance_heterogeneous was removed": _RENAMED,
     "tool summarize: argument summary_station_distance_homogeneous was removed": _RENAMED,

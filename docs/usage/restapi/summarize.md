@@ -290,14 +290,14 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
   The same for precipitation, new snow, visibility and their codes, at hourly resolution: 20 if left out, and scaled for other
   resolutions. Example: `estimate_radius_patchy=30`
 
-- **`min_gain_of_value_pairs`** · number, above 0 · default `0.1`
+- **`estimate_min_gain`** · number, above 0 · default `0.1`
 
   Past four stations, the share of further times with four readings that a station has to add to be read as a matter
-  of course. Example: `min_gain_of_value_pairs=0.2`
+  of course. Example: `estimate_min_gain=0.2`
 
-- **`num_additional_stations`** · whole number, 0 to 20 · default `3`
+- **`estimate_extra_stations`** · whole number, 0 to 20 · default `3`
 
-  While a value is missing, how many stations adding less than that are read. Example: `num_additional_stations=5`
+  While a value is missing, how many stations adding less than that are read. Example: `estimate_extra_stations=5`
 
 <!-- /parameters -->
 

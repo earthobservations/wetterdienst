@@ -24,9 +24,7 @@ FACTOR_ROW = re.compile(r"^\| (.*`.*?) \| ([\d.]+) \| (\d+) km \|$", re.MULTILIN
 def test_every_estimate_option_is_on_the_pages() -> None:
     """Each option of an estimate is named on these pages."""
     text = START + METHOD + ANSWERS
-    assert [
-        name for name in Options.model_fields if name.startswith(("estimate_", "geo_")) and f"`{name}`" not in text
-    ] == []
+    assert [name for name in Options.model_fields if name.startswith("estimate_") and f"`{name}`" not in text] == []
 
 
 def test_the_resolution_factors_are_those_of_the_code() -> None:

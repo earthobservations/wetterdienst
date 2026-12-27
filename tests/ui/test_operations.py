@@ -1547,7 +1547,7 @@ def test_the_worker_factory_leaves_the_level_alone_without_debug(
 
 @pytest.mark.parametrize(
     ("path", "name", "bound"),
-    [("stations", "rank", "1000000"), ("values", "rank", "1000000"), ("interpolate", "num_additional_stations", "20")],
+    [("stations", "rank", "1000000"), ("values", "rank", "1000000"), ("interpolate", "estimate_extra_stations", "20")],
 )
 def test_a_count_no_integer_holds_is_a_422_not_an_overflow(
     client: TestClient, path: str, name: str, bound: str

@@ -50,8 +50,8 @@ const OPTION_KEYS: Record<string, { name: string, kind: Kind }> = {
   estimate_radius_smooth: { name: 'estimate_radius_smooth', kind: 'number' },
   estimate_radius_patchy: { name: 'estimate_radius_patchy', kind: 'number' },
   estimate_nearby_radius: { name: 'estimate_nearby_radius', kind: 'number' },
-  min_gain_of_value_pairs: { name: 'geo_min_gain_of_value_pairs', kind: 'number' },
-  num_additional_stations: { name: 'geo_num_additional_stations', kind: 'integer' },
+  estimate_min_gain: { name: 'estimate_min_gain', kind: 'number' },
+  estimate_extra_stations: { name: 'estimate_extra_stations', kind: 'integer' },
 }
 
 /**
@@ -67,8 +67,8 @@ export const LIBRARY_OPTION_DEFAULTS: Readonly<Record<string, unknown>> = {
   estimate_radius_smooth: 40,
   estimate_radius_patchy: 20,
   estimate_nearby_radius: 1,
-  geo_min_gain_of_value_pairs: 0.1,
-  geo_num_additional_stations: 3,
+  estimate_min_gain: 0.1,
+  estimate_extra_stations: 3,
 }
 
 /** The keys of the request itself, and what each is */
@@ -101,12 +101,12 @@ const OPERATIONS: Record<DataOperation, { path: string, keys: readonly string[],
   interpolate: {
     path: 'interpolate',
     keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
-    options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy', 'estimate_nearby_radius', 'min_gain_of_value_pairs', 'num_additional_stations'],
+    options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy', 'estimate_nearby_radius', 'estimate_min_gain', 'estimate_extra_stations'],
   },
   summarize: {
     path: 'summarize',
     keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
-    options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy', 'min_gain_of_value_pairs', 'num_additional_stations'],
+    options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy', 'estimate_min_gain', 'estimate_extra_stations'],
   },
   history: {
     path: 'history',

@@ -4556,8 +4556,8 @@ def test_geo_leaves_a_setting_the_request_does_not_give_to_the_server(
         "WD_TS_ESTIMATE_RADIUS_SMOOTH": "60",
         "WD_TS_ESTIMATE_RADIUS_PATCHY": "15",
         "WD_TS_ESTIMATE_NEARBY_RADIUS": "0",
-        "WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS": "0.5",
-        "WD_TS_GEO_NUM_ADDITIONAL_STATIONS": "5",
+        "WD_TS_ESTIMATE_MIN_GAIN": "0.5",
+        "WD_TS_ESTIMATE_EXTRA_STATIONS": "5",
     }
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -4569,8 +4569,8 @@ def test_geo_leaves_a_setting_the_request_does_not_give_to_the_server(
     assert options.estimate_radius_smooth == 60
     assert options.estimate_radius_patchy == 15
     assert options.estimate_nearby_radius == 0
-    assert options.geo_min_gain_of_value_pairs == 0.5
-    assert options.geo_num_additional_stations == 5
+    assert options.estimate_min_gain == 0.5
+    assert options.estimate_extra_stations == 5
 
     options = _settings_of(
         monkeypatch,
@@ -4583,8 +4583,8 @@ def test_geo_leaves_a_setting_the_request_does_not_give_to_the_server(
             "estimate_radius_patchy": "20",
             # a summary has none, it reads none: the server's stays
             **({"estimate_nearby_radius": "1"} if kind == "interpolation" else {}),
-            "min_gain_of_value_pairs": "0.1",
-            "num_additional_stations": "3",
+            "estimate_min_gain": "0.1",
+            "estimate_extra_stations": "3",
         },
     )
     assert options.humanize is True
@@ -4592,8 +4592,8 @@ def test_geo_leaves_a_setting_the_request_does_not_give_to_the_server(
     assert options.estimate_radius_smooth == 40
     assert options.estimate_radius_patchy == 20
     assert options.estimate_nearby_radius == (1 if kind == "interpolation" else 0)
-    assert options.geo_min_gain_of_value_pairs == 0.1
-    assert options.geo_num_additional_stations == 3
+    assert options.estimate_min_gain == 0.1
+    assert options.estimate_extra_stations == 3
 
 
 @pytest.mark.usefixtures("_no_ambient_settings")
@@ -4947,8 +4947,8 @@ _REPORTED_VALUES_SETTINGS = _REPORTED_COMMON_SETTINGS | {
     "value_limits",
 }
 _REPORTED_GEO_SETTINGS = _REPORTED_COMMON_SETTINGS | {
-    "min_gain_of_value_pairs",
-    "num_additional_stations",
+    "estimate_min_gain",
+    "estimate_extra_stations",
     "estimate_radius_factors",
 }
 _REPORTED_SETTINGS = {
@@ -5011,8 +5011,8 @@ def test_settings_reports_wetterdienst_defaults(client: TestClient) -> None:
         assert settings["estimate_radius_factors"].keys() == {resolution.value for resolution in Resolution}
         assert settings["estimate_radius_factors"]["10_minutes"] == 0.75
         assert settings["estimate_radius_factors"]["daily"] == 2.0
-        assert settings["min_gain_of_value_pairs"] == 0.1
-        assert settings["num_additional_stations"] == 3
+        assert settings["estimate_min_gain"] == 0.1
+        assert settings["estimate_extra_stations"] == 3
     assert reported["interpolate"]["estimate_nearby_radius"] == 1.0
 
 
@@ -5635,14 +5635,14 @@ _SETTINGS_PARAMETERS = [
         {"interpolate": {"estimate_radius_patchy"}, "summarize": {"estimate_radius_patchy"}},
     ),
     (
-        "min_gain_of_value_pairs",
+        "estimate_min_gain",
         "0.5",
-        {"interpolate": {"min_gain_of_value_pairs"}, "summarize": {"min_gain_of_value_pairs"}},
+        {"interpolate": {"estimate_min_gain"}, "summarize": {"estimate_min_gain"}},
     ),
     (
-        "num_additional_stations",
+        "estimate_extra_stations",
         "5",
-        {"interpolate": {"num_additional_stations"}, "summarize": {"num_additional_stations"}},
+        {"interpolate": {"estimate_extra_stations"}, "summarize": {"estimate_extra_stations"}},
     ),
 ]
 
@@ -5651,7 +5651,7 @@ _SETTINGS_PARAMETERS = [
 _SETTINGS_SERVER = {
     "WD_TS_UNIT_TARGETS": '{"temperature": "degree_fahrenheit"}',
     "WD_TS_MIN_COVERAGE_BY": "max",
-    "WD_TS_GEO_NUM_ADDITIONAL_STATIONS": "7",
+    "WD_TS_ESTIMATE_EXTRA_STATIONS": "7",
     "WD_TS_ESTIMATE_RADIUS__precipitation_amount": "25",
 }
 
@@ -5762,7 +5762,7 @@ def test_settings_parameter_answers_as_the_data_request_reports(
         ("unit_targets", "{bad", ["/api/values", "/api/interpolate", "/api/summarize"]),
         ("shape", "tall", ["/api/values"]),
         ("estimate_radius", '{"temperature_air_mean_2m": -1}', ["/api/interpolate"]),
-        ("num_additional_stations", "-1", ["/api/interpolate", "/api/summarize"]),
+        ("estimate_extra_stations", "-1", ["/api/interpolate", "/api/summarize"]),
     ],
 )
 def test_settings_refuses_a_value_as_the_data_endpoint_does(
@@ -5896,8 +5896,8 @@ _SERVER_SETTINGS_ENV = {
     "WD_TS_MIN_COVERAGE": "0.5",
     "WD_TS_MIN_COVERAGE_BY": "max",
     "WD_TS_ESTIMATE_NEARBY_RADIUS": "2",
-    "WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS": "0.3",
-    "WD_TS_GEO_NUM_ADDITIONAL_STATIONS": "5",
+    "WD_TS_ESTIMATE_MIN_GAIN": "0.3",
+    "WD_TS_ESTIMATE_EXTRA_STATIONS": "5",
     # which have no schema default, and keep none
     "WD_TS_UNIT_TARGETS": '{"temperature": "degree_fahrenheit"}',
     "WD_TS_ESTIMATE_RADIUS_SMOOTH": "60",
@@ -5906,8 +5906,8 @@ _SERVER_SETTINGS_ENV = {
 _GEO_SERVER_DEFAULTS = {
     "humanize": False,
     "convert_units": False,
-    "min_gain_of_value_pairs": 0.3,
-    "num_additional_stations": 5,
+    "estimate_min_gain": 0.3,
+    "estimate_extra_stations": 5,
 }
 _VALUES_SERVER_DEFAULTS = {
     "humanize": False,
@@ -6070,14 +6070,14 @@ def test_openapi_gives_an_infinite_server_setting_no_default(
 
     `/api/settings` writes it as the string "Infinity", which is no default of a number parameter.
     """
-    monkeypatch.setenv("WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS", "inf")
+    monkeypatch.setenv("WD_TS_ESTIMATE_MIN_GAIN", "inf")
     monkeypatch.setenv("WD_TS_ESTIMATE_NEARBY_RADIUS", "inf")
 
     parameters = _schema_parameters(client, monkeypatch)
 
     for path in ("/api/v1/interpolate", "/api/v1/summarize", "/api/v1/settings"):
-        assert "default" not in parameters[path]["min_gain_of_value_pairs"]["schema"], path
-        assert parameters[path]["num_additional_stations"]["schema"]["default"] == 3
+        assert "default" not in parameters[path]["estimate_min_gain"]["schema"], path
+        assert parameters[path]["estimate_extra_stations"]["schema"]["default"] == 3
     for path in ("/api/v1/interpolate", "/api/v1/settings"):
         assert "default" not in parameters[path]["estimate_nearby_radius"]["schema"], path
 

@@ -4,7 +4,7 @@
 
 A summary takes, at each timestamp, the value of the nearest station that has one, so it needs no more stations once
 every timestamp of every parameter has a value. While one is missing it reads at least what it read before GH-5169
-(`collection_is_done`, which `geo_num_additional_stations` and `geo_min_gain_of_value_pairs` move), and further only
+(`collection_is_done`, which `estimate_extra_stations` and `estimate_min_gain` move), and further only
 while a station not yet read may fill one going by the dates of the station list. A station is never passed over for
 its dates alone: a list's dates can lag what the station holds, and the value of a timestamp is the nearest station's.
 

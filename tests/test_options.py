@@ -90,8 +90,8 @@ CASES = [
         '{"fortnightly":1.0}',
     ),
     Case("estimate_nearby_radius", 1.0, "0.5", 0.5, [-1], "-1"),
-    Case("geo_min_gain_of_value_pairs", 0.1, "0.2", 0.2, [-0.1], "-0.1"),
-    Case("geo_num_additional_stations", 3, "5", 5, [-1], "-1"),
+    Case("estimate_min_gain", 0.1, "0.2", 0.2, [-0.1], "-0.1"),
+    Case("estimate_extra_stations", 3, "5", 5, [-1], "-1"),
     Case("station_end_tolerance_days", None, "7", 7, [-1, 3661, 1.5], "-1"),
     Case(
         "plausibility",

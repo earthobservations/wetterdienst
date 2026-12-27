@@ -371,13 +371,12 @@ Options:
   --estimate-radius-patchy FLOAT  The same for a patchy one, which decorrelates faster, such as
                                   precipitation, at hourly resolution. Default:
                                   WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20
-  --min-gain-of-value-pairs FLOAT RANGE
+  --estimate-min-gain FLOAT RANGE
                                   Minimum relative gain in value pairs required to add another
-                                  station. Default: WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else
-                                  0.1  [x>=0]
-  --num-additional-stations INTEGER RANGE
+                                  station. Default: WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1  [x>=0]
+  --estimate-extra-stations INTEGER RANGE
                                   Number of additional nearby stations to consider. Default:
-                                  WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3  [x>=0]
+                                  WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3  [x>=0]
   --estimate-nearby-radius FLOAT  Use a station's own values when it is within this many km of the
                                   point. Default: WD_TS_ESTIMATE_NEARBY_RADIUS if set, else 1
   --sql-values TEXT               SQL WHERE clause applied to the values. Example:
@@ -1071,13 +1070,12 @@ Options:
   --estimate-radius-patchy FLOAT  The same for a patchy one, which decorrelates faster, such as
                                   precipitation, at hourly resolution. Default:
                                   WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20
-  --min-gain-of-value-pairs FLOAT RANGE
+  --estimate-min-gain FLOAT RANGE
                                   Minimum relative gain in value pairs required to add another
-                                  station. Default: WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else
-                                  0.1  [x>=0]
-  --num-additional-stations INTEGER RANGE
+                                  station. Default: WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1  [x>=0]
+  --estimate-extra-stations INTEGER RANGE
                                   Number of additional nearby stations to consider. Default:
-                                  WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3  [x>=0]
+                                  WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3  [x>=0]
   --sql-values TEXT               SQL WHERE clause applied to the values. Example:
                                   parameter='wind_gust_max' AND value > 20
   --convert-units BOOLEAN         Convert values to the unit targets: the defaults, overridden per

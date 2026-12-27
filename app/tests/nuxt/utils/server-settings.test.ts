@@ -10,8 +10,8 @@ describe('the interpolation settings of the server, within what a request may se
     const settings = serverDataSettings(server({
       estimate_radius_smooth: MAX_STATION_DISTANCE,
       estimate_radius_patchy: 30,
-      min_gain_of_value_pairs: 0.2,
-      num_additional_stations: MAX_ADDITIONAL_STATIONS,
+      estimate_min_gain: 0.2,
+      estimate_extra_stations: MAX_ADDITIONAL_STATIONS,
     }))
 
     expect(settings.stationDistanceHomogeneous).toBe(MAX_STATION_DISTANCE)
@@ -23,8 +23,8 @@ describe('the interpolation settings of the server, within what a request may se
   it('leaves a radius past the bound to the server, as an infinite one, and holds the count to it', () => {
     const settings = serverDataSettings(server({
       estimate_radius_smooth: MAX_STATION_DISTANCE + 1,
-      min_gain_of_value_pairs: 0,
-      num_additional_stations: 25,
+      estimate_min_gain: 0,
+      estimate_extra_stations: 25,
     }))
 
     expect(settings.stationDistanceHomogeneous).toBe(Number.POSITIVE_INFINITY)

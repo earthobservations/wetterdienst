@@ -35,6 +35,8 @@ _RENAMED = "renamed (GH-5183): an old name is refused and the error names the ne
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a caller
 ACCEPTED_BREAKS: dict[str, str] = {
+    "Options: geo_min_gain_of_value_pairs was removed": _RENAMED,
+    "Options: geo_num_additional_stations was removed": _RENAMED,
     "Options: geo_station_distance was removed": _RENAMED,
     "Options: geo_station_distance_heterogeneous was removed": _RENAMED,
     "Options: geo_station_distance_homogeneous was removed": _RENAMED,
