@@ -182,7 +182,7 @@ describe('the Python of the case', () => {
       'from wetterdienst.provider.dwd.observation import DwdObservationRequest',
       '',
       'request = DwdObservationRequest(',
-      '    parameters=[("daily", "climate_summary", "temperature_air_mean_2m"), ("daily", "climate_summary", "precipitation_amount")],',
+      '    parameters=["daily/climate_summary/temperature_air_mean_2m", "daily/climate_summary/precipitation_amount"],',
       '    start="2020-01-01",',
       '    end="2020-01-31",',
       ')',
