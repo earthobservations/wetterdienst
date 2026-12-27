@@ -235,6 +235,11 @@ const { stop } = useIntersectionObserver(figures, ([entry]) => {
   }
 }, { rootMargin: '200px' })
 
+// a Retry that works takes its button away: the focus goes on to the line that says what is shown
+const notice = useTemplateRef<HTMLElement>('notice')
+const status = useTemplateRef<HTMLElement>('status')
+useFocusAfterRetry(() => Boolean(failure.value), notice, status)
+
 const { isDark } = useChartTheme()
 const marks = (slot: number) => stationMarkSvg(slot, isDark.value, 14)
 const id = useId()
@@ -312,12 +317,12 @@ const localePath = useAppLocalePath()
       </p>
     </form>
 
-    <div v-if="failure" class="live-estimate-failure" role="alert" data-testid="live-estimate-error">
+    <div v-if="failure" ref="notice" class="live-estimate-failure" role="alert" data-testid="live-estimate-error">
       <p>{{ failure }} The last answer stays below.</p>
-      <UButton :label="WORDS.retry" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" :loading="busy" @click="failed && ask(failed)" />
+      <UButton :label="WORDS.retry" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="failed && ask(failed)" />
     </div>
 
-    <p class="live-estimate-status" role="status" data-testid="live-estimate-status">
+    <p ref="status" class="live-estimate-status" tabindex="-1" role="status" data-testid="live-estimate-status">
       <!-- the sentence keeps its lines while it is asked anew, so that nothing below moves -->
       <span :class="{ invisible: busy }">{{ shown.recorded ? 'Recorded example. ' : '' }}{{ summaryText }}</span>
       <span v-if="busy">Asking the API …</span>

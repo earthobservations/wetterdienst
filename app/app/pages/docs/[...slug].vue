@@ -6,6 +6,7 @@ import DocsCodeBlock from '~/components/DocsCodeBlock.vue'
 import DocsInlineCode from '~/components/DocsInlineCode.vue'
 import DocsTab from '~/components/DocsTab.vue'
 import DocsTabs from '~/components/DocsTabs.vue'
+import LiveEstimateNotLoaded from '~/components/LiveEstimateNotLoaded.vue'
 
 // A page of the documentation (GH-3419): a file of `../docs`, converted by `modules/docs` and rendered by Nuxt Content. The navigation is
 // the toctrees of `docs/` (`/docs-navigation.json`: the captions of the root's toctrees are its groups), the table of contents the page's
@@ -153,7 +154,10 @@ useSeoMeta({
 const [DefineActions, ReuseActions] = createReusableTemplate()
 // one object, not one for each render: ContentRenderer reads its tags again where this changes
 // (the live example of interpolation and summary is fetched by the pages that have it only, GH-5175)
-const DocsLiveEstimate = defineAsyncComponent(() => import('~/components/DocsLiveEstimate.vue'))
+// a chunk that is gone, as after a redeploy, would otherwise take the whole article with it
+// Behind a plain component: the content's renderer loads an async component itself before it draws the page, and one that fails there fails all of it
+const LiveEstimate = defineAsyncComponent({ loader: () => import('~/components/DocsLiveEstimate.vue'), errorComponent: LiveEstimateNotLoaded })
+const DocsLiveEstimate = (props: { mode: string }) => h(LiveEstimate, { mode: props.mode })
 const contentComponents = { 'pre': DocsCodeBlock, 'code': DocsInlineCode, 'docs-tabs': DocsTabs, 'docs-tab': DocsTab, 'docs-live-estimate': DocsLiveEstimate }
 const WORDS = { page: 'Copy page', copied: 'Copied', copy: 'Copy as Markdown', markdown: 'View as Markdown', edit: 'Edit on GitHub', path: 'Breadcrumb', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 

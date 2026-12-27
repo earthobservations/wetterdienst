@@ -221,3 +221,30 @@ test('says where the map or the chart could not be loaded, and keeps the table',
   await expect(example(page).getByText('could not be loaded')).toHaveCount(2)
   await expect(value(page)).toHaveText('10.1 °C')
 })
+
+test('hands the focus on when a Retry works', async ({ page, baseURL }) => {
+  let failing = true
+  await backend(page, baseURL!, [], { interpolate: () => failing ? new ApiFailure(503, 'The server is busy.') : recorded.interpolation.estimate })
+  await open(page, PAGE)
+  await page.getByTestId('live-estimate-update').click()
+  const retry = page.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
+  failing = false
+  await retry.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('live-estimate-error')).toHaveCount(0)
+  await expect(page.getByTestId('live-estimate-status')).toBeFocused()
+})
+
+test('keeps the page where the example itself could not be loaded', async ({ page, baseURL }) => {
+  await backend(page, baseURL!, [])
+  // as after a redeploy, for a reader who follows a link within the app: the example's chunk is gone, from before the page could fetch it ahead
+  await page.route('**/_nuxt/**', async (route) => {
+    const response = await route.fetch()
+    return (await response.text()).includes('Live example of interpolation and summary') ? route.abort() : route.fulfill({ response })
+  })
+  await page.goto('/docs/usage')
+  await page.locator(`[data-testid="docs-page"] a[href="${PAGE}"]`).first().click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/interpolation/i)
+  await expect(page.getByText('The live example could not be loaded.')).toBeVisible()
+})
