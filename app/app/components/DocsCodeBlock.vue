@@ -55,6 +55,16 @@ function shellLine(line: VNode): VNode {
       ]))]))
 }
 
+// An output of more than one line is a table or an indented dump, which wrapping takes apart: its lines stay whole and the box scrolls sideways
+// (GH-5178). One line (a `repr`, the settings) wraps as code does.
+const output = computed(() => attrs.filename === 'Output')
+const whole = computed(() => output.value && String(attrs.code ?? '').trim().includes('\n'))
+// the box that scrolls takes the focus, so that the keyboard can scroll it (Safari focuses no scroller by itself)
+onMounted(() => {
+  if (whole.value)
+    root.value?.querySelector('pre')?.setAttribute('tabindex', '0')
+})
+
 /** The block's content, a shell sample's lines word by word: the `code` element and what stands between its lines stay as they are */
 function content(): VNode[] {
   const nodes = slots.default?.() ?? []
@@ -67,7 +77,7 @@ function content(): VNode[] {
 </script>
 
 <template>
-  <div ref="root" class="docs-code group relative isolate" :class="{ 'docs-output': attrs.filename === 'Output' }">
+  <div ref="root" class="docs-code group relative isolate" :class="{ 'docs-output': output, 'docs-output-whole': whole }">
     <UButton
       :icon="copied ? appConfig.ui.icons.copyCheck : appConfig.ui.icons.copy"
       color="neutral"

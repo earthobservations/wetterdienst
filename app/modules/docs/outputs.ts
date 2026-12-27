@@ -1,10 +1,19 @@
 // The recorded outputs of the `{code-cell}` blocks (GH-3419). The pages do not run their cells (the app has no Python and no
-// network to the providers): `tests/test_docs_samples.py` records what each cell prints, on the release and every week, into one
-// JSON document (`WD_DOCS_RECORD`, by default `.docs-generated/outputs.json`), and the conversion puts the text after the code of
-// the cell where the cell's code is still the code that printed it. A cell that was edited since shows its code alone until the next
-// recording; a cell that failed when it was recorded shows no output (the recording job has failed for it).
+// network to the providers): `tests/test_docs_samples.py` records what each cell prints into one JSON document
+// (`WD_DOCS_RECORD`), which the release of the app does before it builds the image (`docker-publish-app.yml`, GH-5178), and the
+// conversion puts the text after the code of the cell where the cell's code is still the code that printed it. A cell that was
+// edited since shows its code alone until the next recording; a cell that failed when it was recorded shows no output.
+//
+// The file is data that another job wrote: it is read within a size limit, a cell that is not of the shape is left out, and the
+// text stands in a code block, cut to `MAX_OUTPUT_LINES` and `MAX_OUTPUT_CHARS`.
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+
+/** A recording of every cell is a few hundred kB; a larger file is not one */
+export const MAX_FILE_BYTES = 2_000_000
+/** What a page shows of one output */
+export const MAX_OUTPUT_LINES = 60
+export const MAX_OUTPUT_CHARS = 4_000
 
 export interface RecordedCell {
   /** The place of the cell on its page: the number of the `{code-cell}` block, counted from 0 */
@@ -26,14 +35,36 @@ export function readOutputs(path: string): { document?: OutputsDocument, problem
   if (!existsSync(path))
     return {}
   try {
-    const document = JSON.parse(readFileSync(path, 'utf8')) as Partial<OutputsDocument>
-    if (document.version !== 1 || typeof document.pages !== 'object' || document.pages === null)
+    if (statSync(path).size > MAX_FILE_BYTES)
+      return { problem: `${path} is larger than ${MAX_FILE_BYTES} bytes` }
+    const document = JSON.parse(readFileSync(path, 'utf8')) as Partial<OutputsDocument> | null
+    if (document?.version !== 1 || typeof document.pages !== 'object' || document.pages === null)
       return { problem: `${path} is no document of version 1 of the outputs` }
-    return { document: document as OutputsDocument }
+    const pages = Object.fromEntries(Object.entries(document.pages).map(([page, cells]) =>
+      [page, Array.isArray(cells) ? cells.filter(isCell) : []]))
+    return { document: { version: 1, pages } }
   }
   catch (error) {
     return { problem: `${path} cannot be read: ${(error as Error).message}` }
   }
+}
+
+function isCell(cell: unknown): cell is RecordedCell {
+  const { index, hash, output, error } = (cell ?? {}) as Partial<RecordedCell>
+  return Number.isInteger(index) && typeof hash === 'string' && typeof output === 'string'
+    && (error === null || error === undefined || typeof error === 'string')
+}
+
+/**
+ * The text a page shows of an output: the control characters a terminal writes are taken out (a carriage return would end a
+ * line for the Markdown parser), and what is longer than a reader wants is cut, with a line that says so
+ */
+export function shownOutput(output: string): string {
+  const all = output.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').split('\n')
+  const text = all.slice(0, MAX_OUTPUT_LINES).join('\n')
+  if (text.length > MAX_OUTPUT_CHARS)
+    return `${text.slice(0, MAX_OUTPUT_CHARS)}\n… (output cut)`
+  return all.length > MAX_OUTPUT_LINES ? `${text}\n… (${all.length - MAX_OUTPUT_LINES} more lines)` : text
 }
 
 export interface OutputLookup {
@@ -46,7 +77,7 @@ export interface OutputLookup {
 export function outputLookup(document: OutputsDocument | undefined): OutputLookup {
   const stats = { shown: 0, stale: 0, failed: 0 }
   const lookup = ((file: string, index: number, hash: string) => {
-    const cell = document?.pages[file]?.find(recorded => recorded.index === index)
+    const cell = (document && Object.hasOwn(document.pages, file) ? document.pages[file] : undefined)?.find(recorded => recorded.index === index)
     if (!cell)
       return undefined
     if (cell.hash !== hash) {
@@ -60,7 +91,7 @@ export function outputLookup(document: OutputsDocument | undefined): OutputLooku
     if (!cell.output.trim())
       return undefined
     stats.shown++
-    return cell.output
+    return shownOutput(cell.output)
   }) as OutputLookup
   lookup.stats = stats
   return lookup

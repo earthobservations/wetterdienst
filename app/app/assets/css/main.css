@@ -1607,6 +1607,12 @@ html[data-docs]:not(.dark) {
 .docs-prose .docs-code + .docs-output > div > div:has(+ pre) {
   border-radius: 0;
 }
+/* a table or a dump of an output keeps its lines and scrolls sideways (`DocsCodeBlock.vue`); on paper it wraps, as there is no scrolling */
+@media screen {
+  .docs-prose .docs-output-whole pre {
+    white-space: pre;
+  }
+}
 /* the copy button shows on hover and keyboard focus where there is a pointer that hovers, and always on touch */
 @media (hover: hover) and (min-width: 64rem) {
   .docs-copy {

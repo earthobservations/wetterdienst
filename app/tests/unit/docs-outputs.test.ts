@@ -1,9 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { convertMyst } from '../../modules/docs/convert'
-import { outputLookup, readOutputs } from '../../modules/docs/outputs'
+import { buildDocs } from '../../modules/docs/build'
+import { cellHash, convertMyst } from '../../modules/docs/convert'
+import { MAX_FILE_BYTES, MAX_OUTPUT_CHARS, MAX_OUTPUT_LINES, outputLookup, readOutputs, shownOutput } from '../../modules/docs/outputs'
 
 // The recorded outputs of the code cells and their splicing into the pages (GH-3419). The recording is held by
 // tests/test_docs_samples.py with cells that call no provider; this holds the reading, with a fixture of what it writes.
@@ -117,4 +118,61 @@ describe('splicing the outputs into the cells', () => {
     expect(convertMyst(page, { ...base, cellOutput: lookupOf('d287bb7f9d15abdc') }).body).toContain('second')
     expect(convertMyst(page, { ...base, cellOutput: lookupOf('0000000000000000') }).body).not.toContain('second')
   })
+})
+
+describe('the file as data another job wrote', () => {
+  const read = (text: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'docs-outputs-'))
+    try {
+      writeFileSync(join(dir, 'a.json'), text)
+      return readOutputs(join(dir, 'a.json'))
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it('is not read above the size limit', () => {
+    expect(read(`{"version": 1, "pages": {}, "x": "${'x'.repeat(MAX_FILE_BYTES)}"}`).problem).toContain('larger than')
+  })
+
+  it('leaves out what is not a cell, and keeps the others', () => {
+    const cells = [null, 'text', { index: '0', hash: 'h', output: 'o', error: null }, { index: 0, hash: 'h', output: 5, error: null }, { index: 1, hash: 'h', output: 'o', error: {} }, { index: 2, hash: 'h', output: 'o', error: null }]
+    const { document } = read(JSON.stringify({ version: 1, pages: { 'a.md': cells, 'b.md': 'no list' } }))
+    expect(document?.pages).toEqual({ 'a.md': [cells[5]], 'b.md': [] })
+    expect(read('null').problem).toContain('no document')
+    // a page named like a property of every object is none
+    expect(outputLookup(document)('constructor', 0, 'h')).toBeUndefined()
+  })
+
+  it('takes the control characters out and cuts a long output, saying so', () => {
+    expect(shownOutput('a\r\nb\rc\u001B[31md\u0000')).toBe('a\nb\nc[31md')
+    const many = Array.from({ length: MAX_OUTPUT_LINES + 3 }, (_, i) => `${i}`).join('\n')
+    expect(shownOutput(many).split('\n')).toHaveLength(MAX_OUTPUT_LINES + 1)
+    expect(shownOutput(many).endsWith('… (3 more lines)')).toBe(true)
+    expect(shownOutput('x'.repeat(MAX_OUTPUT_CHARS + 1))).toBe(`${'x'.repeat(MAX_OUTPUT_CHARS)}\n… (output cut)`)
+  })
+})
+
+describe('the outputs in a build', () => {
+  it('are on the page and in its Markdown, and neither searched nor its description', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'docs-outputs-build-'))
+    try {
+      const docs = join(root, 'docs')
+      mkdirSync(docs)
+      writeFileSync(join(docs, 'index.md'), '# Home\n\n## Section\n\n```{code-cell}\nprint("x")\n```\n')
+      const outputs = join(root, 'outputs.json')
+      writeFileSync(outputs, JSON.stringify({ version: 1, pages: { 'index.md': [{ index: 0, hash: cellHash(['print("x")']), output: 'zzyzx <script>', error: null }] } }))
+      const { stats } = await buildDocs({ root, env: { WD_DOCS_DIR: docs, WD_DOCS_GENERATED: join(root, 'none'), WD_DOCS_OUTPUTS: outputs } })
+      expect(stats.cellsShown).toBe(1)
+      const read = (...parts: string[]) => readFileSync(join(root, '.docs-build', ...parts), 'utf8')
+      expect(read('public', 'docs.md')).toContain('```text [Output]\nzzyzx <script>\n```')
+      expect(readdirSync(join(root, '.docs-build', 'content'), { recursive: true }).map(String).filter(name => name.endsWith('.md')).map(name => read('content', name)).join('')).toContain('zzyzx')
+      expect(read('public', 'docs-search.json')).not.toContain('zzyzx')
+      expect(read('llms', 'docs-pages.json')).not.toContain('zzyzx')
+    }
+    finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  }, 60_000)
 })

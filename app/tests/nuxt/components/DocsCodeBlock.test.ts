@@ -28,4 +28,18 @@ describe('the code block of the documentation', () => {
     expect(wrapper.classes()).toContain('docs-output')
     wrapper.unmount()
   })
+
+  it('keeps the lines of an output of several whole and lets the keyboard scroll it, and wraps one line', async () => {
+    const table = await mountSuspended(DocsCodeBlock, { attrs: { filename: 'Output', code: 'a\nb\n' }, slots: { default: () => 'a\nb' } })
+    expect(table.classes()).toContain('docs-output-whole')
+    expect(table.find('pre').attributes('tabindex')).toBe('0')
+    table.unmount()
+
+    for (const attrs of [{ filename: 'Output', code: 'one line\n' }, { code: 'a\nb' }]) {
+      const wraps = await mountSuspended(DocsCodeBlock, { attrs, slots: { default: () => 'x' } })
+      expect(wraps.classes()).not.toContain('docs-output-whole')
+      expect(wraps.find('pre').attributes('tabindex')).toBeUndefined()
+      wraps.unmount()
+    }
+  })
 })
