@@ -182,7 +182,8 @@ export interface LiveForm {
   end: string
 }
 
-const numberOf = (text: string | number) => String(text).trim() === '' ? Number.NaN : Number(text)
+// a decimal comma too: a phone set to German, French or Italian offers no point on its decimal keypad
+const numberOf = (text: string | number) => String(text).trim() === '' ? Number.NaN : Number(String(text).replace(',', '.'))
 
 const DAY_MS = 86_400_000
 

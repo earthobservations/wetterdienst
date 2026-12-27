@@ -106,6 +106,10 @@ describe('readForm', () => {
     expect(read({ elevation: '0' })).toEqual({ request: { ...REQUEST, mode: 'summary', elevation: 0 } })
   })
 
+  it('reads a decimal comma', () => {
+    expect(read({ latitude: '50,1', elevation: '112,5' })).toEqual({ request: expect.objectContaining({ latitude: 50.1, elevation: 112.5 }) })
+  })
+
   it.each([
     [{ latitude: '' }, 'latitude'],
     [{ latitude: '85' }, 'latitude'],
