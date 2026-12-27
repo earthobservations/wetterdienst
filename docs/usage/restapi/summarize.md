@@ -297,7 +297,7 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 - **`num_additional_stations`** · whole number, 0 to 20 · default `3`
 
-  How many stations that add less than that are read all the same. Example: `num_additional_stations=5`
+  While a value is missing, how many stations adding less than that are read. Example: `num_additional_stations=5`
 
 <!-- /parameters -->
 
