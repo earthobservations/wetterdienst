@@ -24,7 +24,7 @@ export const LIVE_DATASET = 'daily/climate_summary'
 export const MAX_DAYS = 31
 
 /** How far around the point the stations are shown where an interpolation gave no value, in km: the search radius of daily values */
-export const REACH_KM = 40
+export const ESTIMATE_REACH_KM = 40
 
 /** How many stations a summary shows around the point */
 export const SUMMARY_STATIONS = 5
@@ -164,7 +164,7 @@ export function valuesRequest(request: LiveRequest, ids: readonly string[]): { p
         : {
             latitude: String(request.latitude),
             longitude: String(request.longitude),
-            ...(request.mode === 'summary' ? { rank: String(SUMMARY_STATIONS) } : { distance: String(REACH_KM) }),
+            ...(request.mode === 'summary' ? { rank: String(SUMMARY_STATIONS) } : { distance: String(ESTIMATE_REACH_KM) }),
           }),
       with_stations: 'true',
     },
