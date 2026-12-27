@@ -16,6 +16,14 @@ Types of changes:
 
 ## [Unreleased]
 
+### Changed
+
+- `summarize` can now give a value where it gave null although a station in reach had a reading: it
+  reads on while the station list's dates say a station may have it, except where the list gives no
+  dates (forecasts, IMGW and others), and for ECCC, KNMI and AEMET. It reads no station once every
+  timestamp has a value, so fewer for complete data. `geo_num_additional_stations` and
+  `geo_min_gain_of_value_pairs` only matter to it while a value is missing (GH-5169)
+
 ### Fixed
 
 - **Breaking**: `interpolate` with an elevation (also `interpolate_by_station_id`, which asks at the

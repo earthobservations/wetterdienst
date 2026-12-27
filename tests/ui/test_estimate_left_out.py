@@ -347,6 +347,10 @@ def test_an_estimate_with_nothing_left_out_has_no_summary(dwd: _Dwd, monkeypatch
 _TWELVE = [f"{number:05d}" for number in range(44, 56)]
 
 
+#: the months of the window of `_dwd_request`
+_MONTHS = ((2025, 12), (2026, 1), (2026, 2), (2026, 3))
+
+
 def _serving_stations(
     monkeypatch: pytest.MonkeyPatch,
     *,
@@ -354,9 +358,9 @@ def _serving_stations(
     rejecting: set[str] = frozenset(),
     without_rows: set[str] = frozenset(),
 ) -> list[str]:
-    """Have each station answer three monthly readings, give the stations read in order.
+    """Have each station answer a monthly reading for each month of the window, give the stations read in order.
 
-    A station in `losing` lets a file go on the way; one in `rejecting` reads 1000 degrees for the first month, which
+    A station in `losing` lets a file go on the way; one in `rejecting` reads 1000 degrees for January, which
     the range check (hard by default) makes null; one in `without_rows` answers no row at all, as a station does whose
     file was lost, and the walk passes it over.
     """
@@ -372,12 +376,12 @@ def _serving_stations(
         name = next(parameter.name_original for parameter in dataset if parameter.name == "temperature_air_mean_2m")
         return pl.DataFrame(
             {
-                "timestamp": [dt.datetime(2026, month, 1, tzinfo=UTC) for month in (1, 2, 3)],
-                "parameter": [name] * 3,
-                "value": [1000.0 if station_id in rejecting else 10.0, 11.0, 12.0],
-                "quality_flags": ["1"] * 3,
-                "resolution": ["monthly"] * 3,
-                "dataset": [dataset.name] * 3,
+                "timestamp": [dt.datetime(year, month, 1, tzinfo=UTC) for year, month in _MONTHS],
+                "parameter": [name] * 4,
+                "value": [10.0, 1000.0 if station_id in rejecting else 11.0, 12.0, 13.0],
+                "quality_flags": ["1"] * 4,
+                "resolution": ["monthly"] * 4,
+                "dataset": [dataset.name] * 4,
             }
         )
 
@@ -413,14 +417,14 @@ def _twelve_stations(dwd: _Dwd, monkeypatch: pytest.MonkeyPatch) -> None:  # noq
 
 
 @pytest.mark.parametrize("cause", ["file", "rejected"])
-@pytest.mark.parametrize("estimate", ESTIMATES)
+@pytest.mark.parametrize("estimate", ["interpolate"])
 def test_the_station_the_walk_stops_at_is_not_counted(
     dwd: _Dwd,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
     estimate: str,
     cause: str,
 ) -> None:
-    """An estimate reads one station more than it uses to find that it is done; what that one lost is no loss.
+    """An interpolation reads one station more than it uses to find that it is done; what that one lost is no loss.
 
     The warning said "at 1 of the 9 stations it read (00052)" for a summary of twelve stations in one place, of
     which the answer was made from the first.
@@ -442,7 +446,7 @@ def test_the_station_the_walk_stops_at_is_not_counted(
     assert _summary() == []
 
 
-@pytest.mark.parametrize("estimate", ESTIMATES)
+@pytest.mark.parametrize("estimate", ["interpolate"])
 def test_a_station_passed_over_after_the_walk_was_done_is_not_counted(
     dwd: _Dwd,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
@@ -470,7 +474,7 @@ def test_a_station_passed_over_after_the_walk_was_done_is_not_counted(
     assert _summary() == []
 
 
-@pytest.mark.parametrize("estimate", ESTIMATES)
+@pytest.mark.parametrize("estimate", ["interpolate"])
 def test_a_station_passed_over_after_the_last_used_one_is_not_counted_where_the_walk_runs_out(
     dwd: _Dwd,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
@@ -511,8 +515,22 @@ def test_a_station_passed_over_before_the_walk_was_done_stays_counted(
 
     (warning,) = _summary()
     assert warning["stations"] == [first]
-    # the station the walk stopped at is not one of the stations read
-    assert f"at 1 of the {len(read) - 1} stations it read." in warning["message"]
+    # the station an interpolation stopped at is not one of the stations read; a summary stops before one
+    used = len(read) - 1 if estimate == "interpolate" else len(read)
+    assert f"at 1 of the {used} stations it read." in warning["message"]
+
+
+def test_a_summary_reads_no_station_once_every_timestamp_has_a_value(
+    dwd: _Dwd,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The nearest of twelve stations has every month, so no other is read, and none other can lose anything."""
+    _twelve_stations(dwd, monkeypatch)
+    read = _serving_stations(monkeypatch)
+
+    _dwd_request().summarize(_DWD_POINT)
+
+    assert read == [_TWELVE[0]]
 
 
 def test_an_interpolation_that_never_had_four_stations_around_the_point_was_never_done(
@@ -551,12 +569,12 @@ def test_a_station_the_walk_used_is_counted_and_the_one_it_stopped_at_is_not(
     """The first station loses a file and the answer is made from it: the count is of the stations before the last."""
     _twelve_stations(dwd, monkeypatch)
     clean = _serving_stations(monkeypatch)
-    _dwd_request().summarize(_DWD_POINT)
+    _dwd_request().interpolate(_DWD_POINT)
     first, last = clean[0], clean[-1]
 
     _serving_stations(monkeypatch, losing={first, last})
     begin_response()
-    _dwd_request().summarize(_DWD_POINT)
+    _dwd_request().interpolate(_DWD_POINT)
 
     (warning,) = _summary()
     assert warning["stations"] == [first]

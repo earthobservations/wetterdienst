@@ -773,10 +773,11 @@ class EstimateLeftOut:
     the source holds?), and the warning is for that question; a values request keeps its codes. It carries the stations
     that were affected, the first ten.
 
-    The estimate stops at the first station it reads that it does not need (`collection_is_done`), and that station was
-    read all the same: `forget` leaves it out, as the answer is not made of it. So is a station read after the answer
-    was complete that the walk passed over for want of rows (the usual shape of a lost file), which never reaches the
-    estimate: `mark` and `forget_since` leave out those of the stations read since the last one the estimate used.
+    An interpolation stops at the first station it reads that it does not need (`collection_is_done`), and that station
+    was read all the same: `forget` leaves it out, as the answer is not made of it. So is a station read after the
+    answer was complete that the walk passed over for want of rows (the usual shape of a lost file), which never reaches
+    the estimate: `mark` and `forget_since` leave out those of the stations read since the last one the estimate used.
+    A summary stops before a station rather than at one (`core.summary_walk`), so it forgets none.
     """
 
     def __init__(self) -> None:

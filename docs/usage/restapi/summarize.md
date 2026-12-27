@@ -106,9 +106,10 @@ The answer to the REST call, shortened to the value and to a part of `metadata`.
 
 ## How it picks
 
-At each timestamp the reading is that of the nearest station that has one, among the stations read. These are read
-nearest first until more add little, so a value can be null although a station farther out has one; a higher
-`num_additional_stations` reads more. How far a station may be depends on the quantity:
+At each timestamp the reading is that of the nearest station that has one. See
+[which stations are used](../interpolation/method.md#which-stations-are-used).
+
+How far a station may be depends on the quantity:
 
 | Quantity | Stations up to |
 | --- | --- |
@@ -296,7 +297,7 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 - **`num_additional_stations`** · whole number, 0 to 20 · default `3`
 
-  How many stations that add less than that are read all the same. Example: `num_additional_stations=5`
+  While a value is missing, how many stations adding less than that are read. Example: `num_additional_stations=5`
 
 <!-- /parameters -->
 

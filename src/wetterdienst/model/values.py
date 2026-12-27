@@ -405,6 +405,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     #: caller whose walk stops where the data says and is held to a limit of its own (interpolation, summary) sets it
     #: False, and skips the stations whose list begins after the window alone, as it did
     _window_rule_allowed: bool = field(default=True, init=False, repr=False, compare=False)
+    #: asked for each station before it is read: True leaves it unread. A summary sets it, which reads a station only
+    #: while the ones before it have not given what it asks for (`core.summary_walk`)
+    _passes_over: Callable[[str], bool] | None = field(default=None, init=False, repr=False, compare=False)
     #: whether the `missing-value-marker` warning counts the readings of the stations this reads (GH-3554); a caller
     #: whose answer is an estimate of them (interpolation, summary) and not their readings sets it False
     _count_missing_value_markers: bool = field(default=True, init=False, repr=False, compare=False)
@@ -738,6 +741,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             check_cancelled()
             station_id = cast("str", station_id)
             if self._skips_station(station_id, df_station_meta):
+                continue
+            if self._passes_over is not None and self._passes_over(station_id):
                 continue
             if self._stations_read and (limit := answer_is_due()) is not None:
                 # the time of a request that answers in part is here, and a station was read: the walk ends with what

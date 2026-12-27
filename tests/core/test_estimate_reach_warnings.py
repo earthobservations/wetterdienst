@@ -78,6 +78,7 @@ def _serve(
     resolution: str = "daily",
     dataset: str = "climate_summary",
     elevations: Mapping[str, float | None] | None = None,
+    started: Mapping[str, dt.datetime | None] | None = None,
 ) -> None:
     """Serve stations and their readings of a dataset (the daily climate summary), by station, parameter and timestamp.
 
@@ -89,7 +90,7 @@ def _serve(
             "resolution": [resolution] * len(ids),
             "dataset": [dataset] * len(ids),
             "station_id": ids,
-            "start_timestamp": [dt.datetime(1850, 1, 1, tzinfo=UTC)] * len(ids),
+            "start_timestamp": [(started or {}).get(i, dt.datetime(1850, 1, 1, tzinfo=UTC)) for i in ids],
             "end_timestamp": [(ended or {}).get(i) for i in ids],
             "latitude": [stations[i][0] for i in ids],
             "longitude": [stations[i][1] for i in ids],
@@ -97,7 +98,11 @@ def _serve(
             "name": [stations[i][2] for i in ids],
             "state": ["X"] * len(ids),
         },
-        schema_overrides={"end_timestamp": pl.Datetime(time_zone="UTC"), "elevation": pl.Float64},
+        schema_overrides={
+            "start_timestamp": pl.Datetime(time_zone="UTC"),
+            "end_timestamp": pl.Datetime(time_zone="UTC"),
+            "elevation": pl.Float64,
+        },
     )
     monkeypatch.setattr(DwdObservationRequest, "_all", lambda _self: frame.lazy())
 
