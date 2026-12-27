@@ -117,6 +117,7 @@ describe('readForm', () => {
     [{ elevation: '9001' }, 'height'],
     [{ elevation: 'x' }, 'height'],
     [{ elevation: '1,200' }, 'height'],
+    [{ elevation: '1.200' }, 'height'],
     [{ start: '2022-02-30' }, 'first and the last day'],
     [{ end: '2021-12-31' }, 'before'],
     [{ end: '2022-02-01' }, '31 days'],

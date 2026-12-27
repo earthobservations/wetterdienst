@@ -206,10 +206,10 @@ export function readForm(form: LiveForm, mode: LiveMode, parameter: LiveParamete
     return { error: 'The longitude is a number from -180 to 180.' }
   let elevation: number | null = null
   if (parameter !== 'precipitation_amount' && String(form.elevation).trim() !== '') {
-    // "1,200" is as likely twelve hundred as one point two, so it is refused rather than guessed
-    elevation = /,\d{3}(?!\d)/.test(String(form.elevation)) ? Number.NaN : numberOf(form.elevation)
+    // "1,200" and "1.200" are each as likely twelve hundred as one point two, so they are refused rather than guessed
+    elevation = /[.,]\d{3}(?!\d)/.test(String(form.elevation)) ? Number.NaN : numberOf(form.elevation)
     if (!(elevation >= HEIGHT_RANGE[0] && elevation <= HEIGHT_RANGE[1]))
-      return { error: `The height is a number of metres from ${HEIGHT_RANGE[0]} to ${HEIGHT_RANGE[1]}.` }
+      return { error: `The height is a number of metres from ${HEIGHT_RANGE[0]} to ${HEIGHT_RANGE[1]}, written without a thousands separator.` }
   }
   if (parameter === 'pressure_air_site_mean' && elevation === null)
     return { error: 'Station pressure needs the height of the point, in metres.' }
