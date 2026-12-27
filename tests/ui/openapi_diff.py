@@ -60,7 +60,72 @@ from typing import Any
 CLOSED_RESPONSE_ENUMS = frozenset({"aggregation", "timestamp_position"})
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
-ACCEPTED_BREAKS: dict[str, str] = {}
+#: why the options of an estimate that said how many stations to read are accepted as gone
+_ESTIMATE_OPTIONS_GONE = "removed before 1.0: how many stations an estimate reads follows from the data (GH-5191)"
+ACCEPTED_BREAKS: dict[str, str] = {
+    (
+        "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsDic"
+        "t is no longer one of the alternatives"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsDic"
+        "t was added to the alternatives of the answer"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsOgc"
+        "FeatureCollection is no longer one of the alternatives"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsOgc"
+        "FeatureCollection was added to the alternatives of the answer"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/interpolate: parameter min_gain_of_value_pairs (query): default changed from 0.1 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/interpolate: parameter num_additional_stations (query): default changed from 3 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsDict is"
+        " no longer one of the alternatives"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsDict wa"
+        "s added to the alternatives of the answer"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsOgcFeat"
+        "ureCollection is no longer one of the alternatives"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsOgcFeat"
+        "ureCollection was added to the alternatives of the answer"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/summarize: parameter min_gain_of_value_pairs (query): default changed from 0.1 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/summarize: parameter num_additional_stations (query): default changed from 3 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings 200 application/json.interpolate: member min_gain_of_value_pairs was removed"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings 200 application/json.interpolate: member num_additional_stations was removed"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings 200 application/json.summarize: member min_gain_of_value_pairs was removed"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings 200 application/json.summarize: member num_additional_stations was removed"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings: parameter min_gain_of_value_pairs (query): default changed from 0.1 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings: parameter num_additional_stations (query): default changed from 3 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+}
 
 _METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 

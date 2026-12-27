@@ -146,8 +146,6 @@ const settings: DataSettings = {
   stationDistanceHomogeneous: 40,
   stationDistanceHeterogeneous: 20,
   useStationDistancePerParameter: {},
-  minGainOfValuePairs: 0.1,
-  numAdditionalStations: 3,
 }
 
 // how the English glossary names the parameters these tests plot

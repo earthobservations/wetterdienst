@@ -290,14 +290,13 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
   The same for precipitation, new snow, visibility and their codes, at hourly resolution: 20 if left out, and scaled for other
   resolutions. Example: `summary_station_distance_heterogeneous=30`
 
-- **`min_gain_of_value_pairs`** · number, above 0 · default `0.1`
+- **`min_gain_of_value_pairs`** · number · optional
 
-  Past four stations, the share of further times with four readings that a station has to add to be read as a matter
-  of course. Example: `min_gain_of_value_pairs=0.2`
+  Deprecated: ignored with a `deprecated-parameter` warning, and removed in 1.0. Leave it out. Example: `min_gain_of_value_pairs=0.2`
 
-- **`num_additional_stations`** · whole number, 0 to 20 · default `3`
+- **`num_additional_stations`** · whole number · optional
 
-  While a value is missing, how many stations adding less than that are read. Example: `num_additional_stations=5`
+  Deprecated: ignored with a `deprecated-parameter` warning, and removed in 1.0. Leave it out. Example: `num_additional_stations=5`
 
 <!-- /parameters -->
 

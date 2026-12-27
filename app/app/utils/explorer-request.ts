@@ -100,9 +100,6 @@ export function explorerQuery(input: ExplorerQueryInput): Record<string, any> {
     if (Object.keys(perParameter).length > 0)
       query.interpolation_station_distance = JSON.stringify(perParameter)
     Object.assign(query, stationDistanceRadii(settings, 'interpolation'))
-    // Always send interpolation settings (backend has matching defaults)
-    query.min_gain_of_value_pairs = settings.minGainOfValuePairs
-    query.num_additional_stations = settings.numAdditionalStations
     return query
   }
   if (mode === 'summary') {
@@ -117,8 +114,6 @@ export function explorerQuery(input: ExplorerQueryInput): Record<string, any> {
     if (Object.keys(perParameter).length > 0)
       query.summary_station_distance = JSON.stringify(perParameter)
     Object.assign(query, stationDistanceRadii(settings, 'summary'))
-    query.min_gain_of_value_pairs = settings.minGainOfValuePairs
-    query.num_additional_stations = settings.numAdditionalStations
     return query
   }
   return {

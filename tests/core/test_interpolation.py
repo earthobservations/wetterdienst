@@ -438,9 +438,6 @@ def test_extract_station_values_says_whether_it_took_the_column() -> None:
     taken = extract_station_values(
         param_data,
         pl.Series("00001", [1.0, 2.0, 3.0]),
-        min_gain_of_value_pairs=0.1,
-        num_additional_stations=3,
-        valid_station_groups_exists=True,
     )
     assert taken
     assert "00001" in param_data.values.columns
@@ -453,9 +450,6 @@ def test_extract_station_values_says_whether_it_took_the_column() -> None:
     taken = extract_station_values(
         full,
         pl.Series("00002", [None, None, None], dtype=pl.Float64),
-        min_gain_of_value_pairs=0.1,
-        num_additional_stations=3,
-        valid_station_groups_exists=True,
     )
     assert not taken
     assert "00002" not in full.values.columns

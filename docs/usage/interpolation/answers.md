@@ -106,7 +106,6 @@ Both take the distances as query parameters, such as `interpolation_station_dist
 resolution factors are not query parameters: a server scales by its own configuration.
 
 The server bounds the work of a request: a distance is at most 200 km (the heterogeneous one is scaled by the
-resolution on top), `num_additional_stations` at most 20 and `min_gain_of_value_pairs` above 0, else a 422 (only a
-summary uses the last two). The
+resolution on top), else a 422. The
 stations within the widest radius are held to the server's [limit of stations](../restapi/limits.md), 100 by default,
 else a 400. The library and the command line have none of these bounds.

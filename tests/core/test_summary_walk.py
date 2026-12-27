@@ -359,8 +359,8 @@ def test_the_later_stations_are_looked_through_once(monkeypatch: pytest.MonkeyPa
     assert len(asked) == len(set(asked))
 
 
-def test_the_options_still_say_how_far_it_reads_while_a_value_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`geo_num_additional_stations` moves how far it reads where a value stays missing."""
+def test_it_reads_seven_stations_and_one_more_while_a_value_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Where a value stays missing and no list date can help, four stations and three further ones are taken."""
     stations = _stations(19)
     _serve(
         monkeypatch,
@@ -370,9 +370,10 @@ def test_the_options_still_say_how_far_it_reads_while_a_value_is_missing(monkeyp
     )
     read = _read(monkeypatch)
 
-    _summarize([TEMPERATURE], DAYS, options=Options(geo_num_additional_stations=0))
+    _summarize([TEMPERATURE], DAYS)
 
-    assert len(read) == 5
+    # the eighth is turned away, which ends the walk
+    assert len(read) == 8
 
 
 # every value the nearest station's that has one, and none lost against the rule of before
@@ -389,14 +390,8 @@ def _rule_of_before(monkeypatch: pytest.MonkeyPatch) -> None:
             parameters_out_of_range(self._param_dict, self._options, distance),
         )
 
-    def take(param_data: Any, series: pl.Series, options: Options) -> bool:  # noqa: ANN401
-        return not param_data.finished and extract_station_values(
-            param_data,
-            series,
-            options.geo_min_gain_of_value_pairs,
-            options.geo_num_additional_stations,
-            valid_station_groups_exists=True,
-        )
+    def take(param_data: Any, series: pl.Series) -> bool:  # noqa: ANN401
+        return not param_data.finished and extract_station_values(param_data, series)
 
     monkeypatch.setattr(SummaryWalk, "passes_over", passes_over)
     monkeypatch.setattr(summarize_module, "_take_station_values", take)

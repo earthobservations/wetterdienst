@@ -261,8 +261,6 @@ options = Options(
     geo_station_distance={},  # default: no override per parameter, e.g. {"precipitation_amount": 25.0}
     geo_station_distance_resolution_factors={},  # default: no change to how the radius scales with the resolution
     geo_use_nearby_station_distance=1.0,  # default: a station within this many km is used as it is
-    geo_min_gain_of_value_pairs=0.10,  # default: stop adding stations below this gain
-    geo_num_additional_stations=3,  # default: this many more all the same (summarize: while a value is missing)
 )
 request = DwdObservationRequest(
     parameters=["daily/climate_summary/precipitation_amount"],
@@ -276,8 +274,7 @@ summarized = request.summarize(latlon=(50.79, 13.79), elevation=700)
 
 On the command line these are `wetterdienst interpolate` and `wetterdienst summarize`, with `--latitude`
 and `--longitude` (or `--station`), `--elevation`, and the options above as flags, such as
-`--interpolation-station-distance-homogeneous`, `--min-gain-of-value-pairs` and
-`--num-additional-stations`.
+`--interpolation-station-distance-homogeneous`.
 
 More in [examples](https://github.com/earthobservations/wetterdienst/tree/main/examples) and in the
 [quickstart](https://wetterdienst.eobs.org/docs/usage/quickstart).

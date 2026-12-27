@@ -38,7 +38,30 @@ from tests.baselines.common import DIRECTORY, read, write
 BASELINE = DIRECTORY / "cli.baseline.json"
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a script
-ACCEPTED_BREAKS: dict[str, str] = {}
+#: why the options of an estimate that said how many stations to read are accepted as gone
+_ESTIMATE_OPTIONS_GONE = "removed before 1.0: how many stations an estimate reads follows from the data (GH-5191)"
+ACCEPTED_BREAKS: dict[str, str] = {
+    ("wetterdienst interpolate: --min-gain-of-value-pairs: default changed from 0.1 to None"): _ESTIMATE_OPTIONS_GONE,
+    ("wetterdienst interpolate: --min-gain-of-value-pairs: flag_value changed from None to "): _ESTIMATE_OPTIONS_GONE,
+    (
+        "wetterdienst interpolate: --min-gain-of-value-pairs: type changed from float range to text"
+    ): _ESTIMATE_OPTIONS_GONE,
+    ("wetterdienst interpolate: --num-additional-stations: default changed from 3 to None"): _ESTIMATE_OPTIONS_GONE,
+    ("wetterdienst interpolate: --num-additional-stations: flag_value changed from None to "): _ESTIMATE_OPTIONS_GONE,
+    (
+        "wetterdienst interpolate: --num-additional-stations: type changed from integer range to text"
+    ): _ESTIMATE_OPTIONS_GONE,
+    ("wetterdienst summarize: --min-gain-of-value-pairs: default changed from 0.1 to None"): _ESTIMATE_OPTIONS_GONE,
+    ("wetterdienst summarize: --min-gain-of-value-pairs: flag_value changed from None to "): _ESTIMATE_OPTIONS_GONE,
+    (
+        "wetterdienst summarize: --min-gain-of-value-pairs: type changed from float range to text"
+    ): _ESTIMATE_OPTIONS_GONE,
+    ("wetterdienst summarize: --num-additional-stations: default changed from 3 to None"): _ESTIMATE_OPTIONS_GONE,
+    ("wetterdienst summarize: --num-additional-stations: flag_value changed from None to "): _ESTIMATE_OPTIONS_GONE,
+    (
+        "wetterdienst summarize: --num-additional-stations: type changed from integer range to text"
+    ): _ESTIMATE_OPTIONS_GONE,
+}
 
 #: the keys of an option that are compared as they are: a change is a finding
 _SAME = ("param_type_name", "nargs", "multiple", "is_flag", "count", "envvar", "flag_value")

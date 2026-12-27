@@ -279,12 +279,6 @@ ESTIMATE_CASES = {
         ("interpolate", "summarize"),
     ),
     "geo_use_nearby_station_distance": ({"geo_use_nearby_station_distance": 4.05}, {}, ("interpolate",)),
-    "geo_min_gain_of_value_pairs": (
-        {"geo_min_gain_of_value_pairs": 0.9, "geo_num_additional_stations": 1},
-        {"geo_num_additional_stations": 1},
-        (),
-    ),
-    "geo_num_additional_stations": ({"geo_num_additional_stations": 0}, {}, ()),
 }
 
 
@@ -361,8 +355,6 @@ CARRIED = {
     "geo_station_distance": {"temperature_air_mean_2m": 60.0},
     "geo_station_distance_resolution_factors": {"daily": 3.0},
     "geo_use_nearby_station_distance": 2.0,
-    "geo_min_gain_of_value_pairs": 0.5,
-    "geo_num_additional_stations": 5,
     "station_window_end_buffer": 7,
     "plausibility": {
         "range": "soft",

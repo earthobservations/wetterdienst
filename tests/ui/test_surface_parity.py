@@ -843,7 +843,10 @@ def test_every_field_of_a_request_is_an_option_and_an_mcp_argument(model: type[B
 
     # the endpoint takes the fields, and the tool is the endpoint
     parameters = {p["name"]: p for p in restapi.app.openapi()["paths"][_versioned(endpoint)]["get"]["parameters"]}
-    assert set(parameters) == set(fields)
+    # the estimates take and ignore what is gone until 1.0, which the library does not take (GH-5191)
+    assert set(parameters) - set(core.IGNORED_ESTIMATE_PARAMETERS) == set(fields) - set(
+        core.IGNORED_ESTIMATE_PARAMETERS
+    )
     if tool is not None:
         arguments = _tools()[tool]["properties"]
         # but for the options that only the REST API needs (GH-4318): the tool is the endpoint without them

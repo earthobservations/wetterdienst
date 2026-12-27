@@ -55,8 +55,6 @@ const OPTION_KEYS: Record<string, { name: string, kind: Kind }> = {
   summary_station_distance_homogeneous: { name: 'geo_station_distance_homogeneous', kind: 'number' },
   summary_station_distance_heterogeneous: { name: 'geo_station_distance_heterogeneous', kind: 'number' },
   use_nearby_station_distance: { name: 'geo_use_nearby_station_distance', kind: 'number' },
-  min_gain_of_value_pairs: { name: 'geo_min_gain_of_value_pairs', kind: 'number' },
-  num_additional_stations: { name: 'geo_num_additional_stations', kind: 'integer' },
 }
 
 /**
@@ -74,8 +72,6 @@ export const LIBRARY_OPTION_DEFAULTS: Readonly<Record<string, unknown>> = {
   geo_station_distance_homogeneous: 40,
   geo_station_distance_heterogeneous: 20,
   geo_use_nearby_station_distance: 1,
-  geo_min_gain_of_value_pairs: 0.1,
-  geo_num_additional_stations: 3,
 }
 
 /** The keys of the request itself, and what each is */
@@ -108,12 +104,12 @@ const OPERATIONS: Record<DataOperation, { path: string, keys: readonly string[],
   interpolate: {
     path: 'interpolate',
     keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
-    options: ['humanize', 'convert_units', 'unit_targets', 'interpolation_station_distance', 'interpolation_station_distance_homogeneous', 'interpolation_station_distance_heterogeneous', 'use_nearby_station_distance', 'min_gain_of_value_pairs', 'num_additional_stations'],
+    options: ['humanize', 'convert_units', 'unit_targets', 'interpolation_station_distance', 'interpolation_station_distance_homogeneous', 'interpolation_station_distance_heterogeneous', 'use_nearby_station_distance'],
   },
   summarize: {
     path: 'summarize',
     keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
-    options: ['humanize', 'convert_units', 'unit_targets', 'summary_station_distance', 'summary_station_distance_homogeneous', 'summary_station_distance_heterogeneous', 'min_gain_of_value_pairs', 'num_additional_stations'],
+    options: ['humanize', 'convert_units', 'unit_targets', 'summary_station_distance', 'summary_station_distance_homogeneous', 'summary_station_distance_heterogeneous'],
   },
   history: {
     path: 'history',

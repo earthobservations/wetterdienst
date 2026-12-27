@@ -35,7 +35,12 @@ BASELINE = DIRECTORY / "mcp.baseline.json"
 SHAPED_BY = ("fastapi", "pydantic", "fastmcp")
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
-ACCEPTED_BREAKS: dict[str, str] = {}
+#: why the options of an estimate that said how many stations to read are accepted as gone
+_ESTIMATE_OPTIONS_GONE = "removed before 1.0: how many stations an estimate reads follows from the data (GH-5191)"
+ACCEPTED_BREAKS: dict[str, str] = {
+    "tool interpolate: argument num_additional_stations was removed": _ESTIMATE_OPTIONS_GONE,
+    "tool summarize: argument num_additional_stations was removed": _ESTIMATE_OPTIONS_GONE,
+}
 
 #: the keys of a schema that describe it for a reader and promise nothing
 _PROSE = frozenset({"description", "title", "examples", "example"})

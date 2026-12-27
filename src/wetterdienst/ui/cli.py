@@ -295,6 +295,26 @@ def _renamed_opt(old: str, new: str) -> Callable[[_CommandT], _CommandT]:
     )
 
 
+def _removed_opt(name: str) -> Callable[[_CommandT], _CommandT]:
+    """Refuse an option that was removed, with the reason, where click would only say it has none."""
+
+    def refuse(ctx: click.Context, _param: click.Parameter, value: object) -> None:
+        if value is not None:
+            # imported here, as only a removed option waits for it
+            from wetterdienst.options import REMOVED_ESTIMATE_OPTIONS_REASON
+
+            msg = f"{name} was removed: {REMOVED_ESTIMATE_OPTIONS_REASON}."
+            raise click.UsageError(msg, ctx)
+
+    return click.option(
+        name, type=click.STRING, is_flag=False, flag_value="", hidden=True, expose_value=False, callback=refuse
+    )
+
+
+min_gain_of_value_pairs_removed_opt = _removed_opt("--min-gain-of-value-pairs")
+num_additional_stations_removed_opt = _removed_opt("--num-additional-stations")
+
+
 #: what to use instead of the options `--limit` and `--offset`, which `values` has not, in the words of its options
 _HINTED_ON_THE_COMMAND_LINE = {
     "--limit": (
@@ -844,24 +864,6 @@ use_nearby_station_distance_opt = click.option(
     help=(
         "Use a station's own values when it is within this many km of the point. "
         "Default: WD_TS_GEO_USE_NEARBY_STATION_DISTANCE if set, else 1"
-    ),
-)
-min_gain_of_value_pairs_opt = click.option(
-    "--min-gain-of-value-pairs",
-    type=click.FloatRange(min=0),
-    default=0.1,
-    help=(
-        "Minimum relative gain in value pairs required to add another station of a summary; interpolate does not "
-        "use it. Default: WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1"
-    ),
-)
-num_additional_stations_opt = click.option(
-    "--num-additional-stations",
-    type=click.IntRange(min=0),
-    default=3,
-    help=(
-        "Number of additional nearby stations to consider for a summary; interpolate does not use it. "
-        "Default: WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3"
     ),
 )
 
@@ -2872,8 +2874,8 @@ def values(
 @longitude_opt
 @elevation_opt
 @station_distance_opts("interpolation")
-@min_gain_of_value_pairs_opt
-@num_additional_stations_opt
+@min_gain_of_value_pairs_removed_opt
+@num_additional_stations_removed_opt
 @use_nearby_station_distance_opt
 @sql_values_opt
 @convert_units_opt
@@ -2899,8 +2901,6 @@ def interpolate(
     interpolation_station_distance: str,
     interpolation_station_distance_homogeneous: float | None,
     interpolation_station_distance_heterogeneous: float | None,
-    min_gain_of_value_pairs: float,
-    num_additional_stations: int,
     use_nearby_station_distance: float,
     timestamp: str,
     start: str,
@@ -2948,8 +2948,6 @@ def interpolate(
             "interpolation_station_distance": interpolation_station_distance,
             "interpolation_station_distance_homogeneous": interpolation_station_distance_homogeneous,
             "interpolation_station_distance_heterogeneous": interpolation_station_distance_heterogeneous,
-            "min_gain_of_value_pairs": min_gain_of_value_pairs,
-            "num_additional_stations": num_additional_stations,
             "use_nearby_station_distance": use_nearby_station_distance,
             "timestamp": timestamp_resolved,
             "issue": issue,
@@ -2996,8 +2994,6 @@ def interpolate(
                 "geo_station_distance_heterogeneous",
                 request.interpolation_station_distance_heterogeneous,
             ),
-            "min_gain_of_value_pairs": ("geo_min_gain_of_value_pairs", request.min_gain_of_value_pairs),
-            "num_additional_stations": ("geo_num_additional_stations", request.num_additional_stations),
             "use_nearby_station_distance": ("geo_use_nearby_station_distance", request.use_nearby_station_distance),
         }
     )
@@ -3027,8 +3023,8 @@ def interpolate(
 @longitude_opt
 @elevation_opt
 @station_distance_opts("summary")
-@min_gain_of_value_pairs_opt
-@num_additional_stations_opt
+@min_gain_of_value_pairs_removed_opt
+@num_additional_stations_removed_opt
 @sql_values_opt
 @convert_units_opt
 @unit_targets_opt
@@ -3053,8 +3049,6 @@ def summarize(
     summary_station_distance: str,
     summary_station_distance_homogeneous: float | None,
     summary_station_distance_heterogeneous: float | None,
-    min_gain_of_value_pairs: float,
-    num_additional_stations: int,
     timestamp: str,
     start: str,
     end: str,
@@ -3101,8 +3095,6 @@ def summarize(
             "summary_station_distance": summary_station_distance,
             "summary_station_distance_homogeneous": summary_station_distance_homogeneous,
             "summary_station_distance_heterogeneous": summary_station_distance_heterogeneous,
-            "min_gain_of_value_pairs": min_gain_of_value_pairs,
-            "num_additional_stations": num_additional_stations,
             "timestamp": timestamp_resolved,
             "issue": issue,
             "station": station,
@@ -3147,8 +3139,6 @@ def summarize(
                 "geo_station_distance_heterogeneous",
                 request.summary_station_distance_heterogeneous,
             ),
-            "min_gain_of_value_pairs": ("geo_min_gain_of_value_pairs", request.min_gain_of_value_pairs),
-            "num_additional_stations": ("geo_num_additional_stations", request.num_additional_stations),
         }
     )
 

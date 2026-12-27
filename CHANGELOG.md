@@ -34,6 +34,11 @@ Types of changes:
 
 ### Removed
 
+- **Breaking**: the options `geo_min_gain_of_value_pairs` and `geo_num_additional_stations` are
+  removed. `Options`, their `WD_TS_*` variables and the command line flags
+  `--min-gain-of-value-pairs` and `--num-additional-stations` refuse them: remove them. The REST API
+  and MCP ignore `min_gain_of_value_pairs` and `num_additional_stations` with a
+  `deprecated-parameter` warning until 1.0. `summarize` reads by the former defaults (GH-5191)
 - **Breaking**: the `interpolation` extra no longer installs scipy and shapely; depend on them
   yourself if your code imports them (GH-5191)
 

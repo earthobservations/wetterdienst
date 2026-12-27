@@ -17,7 +17,7 @@ import wetterdienst
 from wetterdienst import Options
 from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.metadata.resolution import Resolution
-from wetterdienst.options import _STATION_DISTANCE_RESOLUTION_FACTORS
+from wetterdienst.options import _STATION_DISTANCE_RESOLUTION_FACTORS, options_from_mapping
 from wetterdienst.settings import Settings, _describe_settings_error, check_settings
 
 
@@ -91,8 +91,6 @@ CASES = [
         '{"fortnightly":1.0}',
     ),
     Case("geo_use_nearby_station_distance", 1.0, "0.5", 0.5, [-1], "-1"),
-    Case("geo_min_gain_of_value_pairs", 0.1, "0.2", 0.2, [-0.1], "-0.1"),
-    Case("geo_num_additional_stations", 3, "5", 5, [-1], "-1"),
     Case("station_window_end_buffer", None, "7", 7, [-1, 3661, 1.5], "-1"),
     Case(
         "plausibility",
@@ -913,3 +911,24 @@ def test_options_unit_targets_build_no_converter_when_empty(monkeypatch: pytest.
     with mock.patch("wetterdienst.options.UnitConverter") as converter:
         Options()
     converter.assert_not_called()
+
+
+@pytest.mark.parametrize("name", ["geo_min_gain_of_value_pairs", "geo_num_additional_stations"])
+def test_a_removed_estimate_option_is_refused_with_the_reason(
+    name: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Given as a field, as a `WD_TS_*` variable or in `.env`, the error names it and says why it is gone."""
+    monkeypatch.chdir(tmp_path)
+    reason = "gone: how many stations an estimate reads follows from which of them have values"
+    with pytest.raises(ValidationError, match=f"{name} is {reason}"):
+        Options(**{name: 1})
+    with pytest.raises(ValidationError, match=f"{name} is {reason}"):
+        options_from_mapping({name: 1})
+    variable = f"WD_TS_{name.upper()}"
+    monkeypatch.setenv(variable, "1")
+    with pytest.raises(ValidationError, match=f"{variable} is {reason}"):
+        Options()
+    monkeypatch.delenv(variable)
+    (tmp_path / ".env").write_text(f"{variable}=1\n")
+    with pytest.raises(ValidationError, match=f"{variable} is {reason}"):
+        Options()

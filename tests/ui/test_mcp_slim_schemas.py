@@ -189,6 +189,7 @@ _OLD_OPTIONS_OF_TOOL: dict[str, set[str]] = {
         "height",
         "scale",
         "min_gain_of_value_pairs",
+        "num_additional_stations",
         "use_nearby_station_distance",
     },
     "summarize": {
@@ -197,6 +198,7 @@ _OLD_OPTIONS_OF_TOOL: dict[str, set[str]] = {
         "height",
         "scale",
         "min_gain_of_value_pairs",
+        "num_additional_stations",
     },
     "coverage": {"pretty"},
     "providers": {"pretty"},
@@ -232,7 +234,8 @@ _MEANING = {
     # the options of GH-4318: the start of what the REST API says of each, which its description must begin with
     "station_window_end_buffer": "How many days after the end its catalogue publishes a station is still kept",
     "limits": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`.",
-    "min_gain_of_value_pairs": "Minimum relative gain in value pairs required to add another interpolation station",
+    "min_gain_of_value_pairs": "Ignored, and removed in 1.0",
+    "num_additional_stations": "Ignored, and removed in 1.0",
     "use_nearby_station_distance": "Use a nearby station's values directly when it is within this distance (km)",
     **{f"plausibility_{check}": f"What the check `{check}` does to " for check in _UNUSED_CHECKS},
 }
@@ -829,13 +832,11 @@ def test_the_values_tool_says_what_with_metadata_adds_in_one_clause() -> None:
 _UNUSED_OF_TOOL = {
     "stations": {"station_window_end_buffer"},
     "values": {"station_window_end_buffer", "limits", *(f"plausibility_{c}" for c in _UNUSED_CHECKS)},
-    "interpolate": {"min_gain_of_value_pairs", "use_nearby_station_distance"},
-    "summarize": {"min_gain_of_value_pairs"},
+    "interpolate": {"use_nearby_station_distance"},
 }
 #: the value the server uses with no setting, which a call may still send
 _UNUSED_DEFAULTS = {
     "limits": {},
-    "min_gain_of_value_pairs": 0.1,
     "use_nearby_station_distance": 1.0,
     "plausibility_consistency": "hard",
     "plausibility_elevation": "hard",
@@ -856,24 +857,22 @@ def test_the_table_of_unused_options_is_the_options_the_routes_have_of_it() -> N
     """Every option of the table is in a route that has it, and no route has an option it lacks."""
     held = {name for tool in _UNUSED_OF_TOOL for name in _UNUSED_OF_TOOL[tool]}
     assert held == set(_UNUSED_OPTIONS)
-    assert len(_UNUSED_OPTIONS) == 12
+    assert len(_UNUSED_OPTIONS) == 11
     for tool in _TOOL_NAMES.values():
         assert set(_query_parameters(tool)) & set(_UNUSED_OPTIONS) == _UNUSED_OF_TOOL.get(tool, set()), tool
 
 
 def test_the_options_that_stay_are_arguments_of_their_tools() -> None:
-    """`wigos_id` (`station_ids` says to pass it), `convert_units` and `num_additional_stations` stay."""
+    """`wigos_id` (`station_ids` says to pass it) and `convert_units` stay."""
     tools = _tools()
     for name in ("stations", "values", "station_ids"):
         assert "wigos_id" in tools[name].input_schema["properties"], name
     assert "wigos_id" in tools["station_ids"].description
     for name in ("values", "interpolate", "summarize"):
         assert "convert_units" in tools[name].input_schema["properties"], name
-    for name in ("interpolate", "summarize"):
-        assert "num_additional_stations" in tools[name].input_schema["properties"], name
     properties = tools["values"].input_schema["properties"]
     assert {"plausibility", "plausibility_range", "unit_targets"} <= set(properties)
-    assert not {"wigos_id", "convert_units", "num_additional_stations"} & set(_UNUSED_OPTIONS)
+    assert not {"wigos_id", "convert_units"} & set(_UNUSED_OPTIONS)
 
 
 def test_no_tool_text_points_at_an_option_the_tool_does_not_take() -> None:
@@ -936,9 +935,9 @@ def test_the_unused_options_are_let_go_as_null_or_at_the_value_the_server_uses_a
 
 
 def test_a_value_of_the_texts_the_route_reads_is_the_server_value_too() -> None:
-    """`"0.1"` is read as the route reads a query parameter: let go, as the number is."""
+    """`"1"` is read as the route reads a query parameter: let go, as the number is."""
     app, seen = _stand_in()
-    sent = {"min_gain_of_value_pairs": "0.1", "use_nearby_station_distance": "1"}
+    sent = {"use_nearby_station_distance": "1"}
 
     ((result, _),) = _calls(app, [("interpolate", {**_required("interpolate"), **sent})])
 
@@ -969,20 +968,6 @@ def test_a_value_of_the_texts_the_route_reads_is_the_server_value_too() -> None:
             "soft",
             "set the mode of the plausibility check `limits` (hard nulls a value, soft flags it)",
             "This server judges `limits` hard.",
-        ),
-        (
-            "interpolate",
-            "min_gain_of_value_pairs",
-            0.5,
-            "set the relative gain in value pairs that another station had to bring to be added",
-            "This server uses 0.1.",
-        ),
-        (
-            "summarize",
-            "min_gain_of_value_pairs",
-            0.5,
-            "set the relative gain in value pairs that another station had to bring to be added",
-            "This server uses 0.1.",
         ),
         (
             "interpolate",
@@ -1095,13 +1080,13 @@ def test_a_server_that_sets_these_options_has_its_values_let_go_and_any_other_re
 
 def test_a_server_with_a_malformed_setting_still_refuses_with_the_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     """A setting that cannot be read does not turn the refusal into an error: wetterdienst's defaults stand in."""
-    monkeypatch.setenv("WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS", "many")
+    monkeypatch.setenv("WD_TS_GEO_USE_NEARBY_STATION_DISTANCE", "many")
     app, seen = _stand_in()
 
-    ((result, _),) = _calls(app, [("summarize", {**_required("summarize"), "min_gain_of_value_pairs": 0.9})])
+    ((result, _),) = _calls(app, [("interpolate", {**_required("interpolate"), "use_nearby_station_distance": 9})])
 
     assert result.is_error
-    assert "This server uses 0.1." in result.content[0].text
+    assert "This server uses 1.0 km." in result.content[0].text
     assert seen == []
 
 
@@ -1118,11 +1103,11 @@ def test_a_tool_whose_route_never_took_an_unused_option_refuses_it_as_unknown(to
 
 
 def test_rest_still_takes_the_unused_options() -> None:
-    """The REST route reads them: `min_gain_of_value_pairs=0` is its 422, which only a route that takes it says."""
+    """The REST route reads them: `use_nearby_station_distance=-1` is its 422, which only a route that takes it says."""
     from fastapi.testclient import TestClient  # noqa: PLC0415
 
     response = TestClient(restapi.app).get(
-        "/api/v1/summarize",
+        "/api/v1/interpolate",
         params={
             "provider": "dwd",
             "network": "observation",
@@ -1130,12 +1115,12 @@ def test_rest_still_takes_the_unused_options() -> None:
             "latitude": 52.0,
             "longitude": 13.0,
             "timestamp": "2024-01-01",
-            "min_gain_of_value_pairs": 0,
+            "use_nearby_station_distance": -1,
         },
     )
 
     assert response.status_code == 422
-    assert "min_gain_of_value_pairs" in response.text
+    assert "use_nearby_station_distance" in response.text
 
 
 def test_the_command_line_still_takes_the_unused_options() -> None:
@@ -1149,8 +1134,7 @@ def test_the_command_line_still_takes_the_unused_options() -> None:
 
     for option in ("--station-window-end-buffer", "--limits", "--plausibility-limits", "--plausibility-step"):
         assert option in values, option
-    for option in ("--use-nearby-station-distance", "--min-gain-of-value-pairs"):
-        assert option in interpolate, option
+    assert "--use-nearby-station-distance" in interpolate
 
 
 def test_python_still_takes_the_unused_options() -> None:
@@ -1160,11 +1144,10 @@ def test_python_still_takes_the_unused_options() -> None:
     options = Options(
         station_window_end_buffer=3,
         limits={"temperature_air_mean_2m": (-30, 45)},
-        geo_min_gain_of_value_pairs=0.5,
         plausibility={"step": "hard", "limits": "soft"},
     )
 
-    assert (options.station_window_end_buffer, options.geo_min_gain_of_value_pairs) == (3, 0.5)
+    assert options.station_window_end_buffer == 3
     assert (options.plausibility.step, options.plausibility.limits) == ("hard", "soft")
 
 
@@ -1420,7 +1403,7 @@ def test_the_input_schemas_are_the_same_but_for_the_titles() -> None:
         with_titles = asyncio.run(listed())
 
     # the stand-in for the old behaviour does hold the titles, so the comparison means something
-    assert sum(len(_titles(schema)) for schema in with_titles.values()) == 186
+    assert sum(len(_titles(schema)) for schema in with_titles.values()) == 184
     assert {name: _stripped(schema) for name, schema in with_titles.items()} == {
         name: tool.input_schema for name, tool in _tools().items()
     }
@@ -1458,11 +1441,41 @@ def test_the_input_schemas_of_the_tools_have_the_size_measured() -> None:
     """The input schemas as compact JSON: 44,288 characters without titles, 41,144 without the `null` members too.
 
     40,309 once the `timestamp` of five tools is the short text (GH-4318), 40,141 with the shorter text of `name`
-    (GH-5106), 40,177 with `elevation` naming station pressure (GH-5153).
+    (GH-5106), 40,177 with `elevation` naming station pressure (GH-5153),
+    39,837 without the two options of an estimate that are gone (GH-5191).
     """
     sizes = {
         name: len(json.dumps(tool.input_schema, separators=(",", ":"), ensure_ascii=False))
         for name, tool in _tools().items()
     }
     # a change is a text or an option added or removed: read it, and measure again
-    assert sum(sizes.values()) == 40_177, sizes
+    assert sum(sizes.values()) == 39_837, sizes
+
+
+@pytest.mark.parametrize("tool", ["interpolate", "summarize"])
+def test_a_parameter_that_is_gone_is_let_through_and_the_route_says_it_is_ignored(
+    monkeypatch: pytest.MonkeyPatch, tool: str
+) -> None:
+    """A call that still sends one is answered, and the route the tool reaches is told to warn (GH-5191)."""
+    warned: list[str] = []
+    monkeypatch.setattr(restapi, "warn_response", lambda _log, code, message: warned.append(f"{code}: {message}"))
+
+    def fetch(**_kwargs: object) -> None:
+        raise ValueError
+
+    monkeypatch.setattr(restapi, f"get_{'interpolate' if tool == 'interpolate' else 'summarize'}", fetch)
+    arguments = {
+        "provider": "dwd",
+        "network": "observation",
+        "parameters": "daily/climate_summary/temperature_air_mean_2m",
+        "latitude": 52.0,
+        "longitude": 13.0,
+        "timestamp": "2024-01-01",
+    }
+    old = {"min_gain_of_value_pairs": 0.5, "num_additional_stations": 5}
+
+    ((result, _), _) = _calls(restapi.app, [(tool, {**arguments, **old}), (tool, {**arguments, **dict.fromkeys(old)})])
+
+    assert "is not an argument" not in result.content[0].text
+    assert [message.split(":")[0] for message in warned] == ["deprecated-parameter"]
+    assert warned[0].startswith("deprecated-parameter: min_gain_of_value_pairs and num_additional_stations are ignored")

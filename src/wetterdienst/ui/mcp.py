@@ -407,13 +407,12 @@ _EXCLUDE_PATTERNS = (
 #: the options the tools no longer take (GH-4318), and what each did, to say what a refused one was. An option is
 #: dropped only if no plain-language request needs it or a kept option covers it (`plausibility` covers the modes of the
 #: checks, and `limits` with `plausibility_limits` need each other). `wigos_id` is not among them: `station_ids` takes
-#: it and its description says to pass it; `convert_units` and `num_additional_stations` are kept. The value a call
+#: it and its description says to pass it; `convert_units` is kept. The value a call
 #: may still send is the server's own (`_server_options`)
 _UNUSED_OPTIONS = {
     "station_window_end_buffer": "set how many days after its published end a station still counted for the window",
     "limits": "set bounds of your own per parameter for the plausibility check `limits`",
     "plausibility_limits": "set the mode of the plausibility check `limits` (hard nulls a value, soft flags it)",
-    "min_gain_of_value_pairs": "set the relative gain in value pairs that another station had to bring to be added",
     "use_nearby_station_distance": "set the distance (km) within which a station's own values were used directly",
     **{
         f"plausibility_{check}": f"set the mode of the plausibility check `{check}` (hard nulls a value, soft flags it)"
@@ -432,7 +431,19 @@ _UNUSED_OPTIONS = {
 #: does. The set is only a list of names to look for: what a tool drops is what its route has of them, and
 #: `tests/ui/test_mcp_slim_schemas.py` holds the routes that have them, and what they mean, to a table.
 _REST_ONLY_ARGUMENTS = frozenset(
-    {"pretty", "width", "height", "scale", "skip_empty", "skip_threshold", "skip_criteria", *_UNUSED_OPTIONS}
+    {
+        "pretty",
+        "width",
+        "height",
+        "scale",
+        "skip_empty",
+        "skip_threshold",
+        "skip_criteria",
+        *_UNUSED_OPTIONS,
+        # `ui.core.IGNORED_ESTIMATE_PARAMETERS`, which the routes take and ignore (GH-5191)
+        "min_gain_of_value_pairs",
+        "num_additional_stations",
+    }
 )
 
 #: what the three size options of a chart image are, to say what a refused one was
@@ -745,12 +756,6 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution (times 0.75 at "
         "minute resolutions, 1.5 at 6-hourly and subdaily, 2 from daily upwards). Default 20 unless the server sets "
         "another.",
-    ),
-    _short(
-        "num_additional_stations",
-        "interpolate summarize",
-        "3fd66f7519c0",
-        "Number of additional nearby stations to consider for interpolation.",
     ),
     _short(
         "aggregate",
@@ -1432,7 +1437,7 @@ characters keeps the first groups (`answer-truncated`).""",
     ),
     _ToolDescription(
         "interpolate",
-        "16197ec820cb",
+        "4414aa94e9c1",
         """\
 Estimate a value series at a point between stations by spatial interpolation (opt-in; adds inaccuracy).
 
@@ -1750,7 +1755,6 @@ def _server_options() -> dict[str, Any]:
     server: dict[str, Any] = {
         "station_window_end_buffer": options.station_window_end_buffer,
         "limits": {name: list(bounds) for name, bounds in options.limits.items()},
-        "min_gain_of_value_pairs": options.geo_min_gain_of_value_pairs,
         "use_nearby_station_distance": options.geo_use_nearby_station_distance,
     }
     for name in _UNUSED_OPTIONS:
@@ -1882,6 +1886,8 @@ def _refuse_unknown_arguments(provider: OpenAPIProvider, routes: dict[str, _Rout
     from fastmcp.server.middleware import Middleware  # noqa: PLC0415
 
     from wetterdienst.ui.core import (  # noqa: PLC0415
+        IGNORED_ESTIMATE_PARAMETERS,
+        IGNORED_OF_TOOL,
         RENAMED_REQUEST_PARAMETERS,
         hinted_parameter_message,
         join_names,
@@ -1934,6 +1940,17 @@ def _refuse_unknown_arguments(provider: OpenAPIProvider, routes: dict[str, _Rout
                     )
                 if refused:
                     raise ToolError("; ".join(refused))
+                # a tool passes on none of these, so the route that says they are ignored is told of them here
+                if ignored := tuple(
+                    name
+                    for name in IGNORED_ESTIMATE_PARAMETERS
+                    if name in route.rest_only and arguments.get(name) is not None
+                ):
+                    token = IGNORED_OF_TOOL.set(ignored)
+                    try:
+                        return await call_next(context)
+                    finally:
+                        IGNORED_OF_TOOL.reset(token)
             return await call_next(context)
 
     return RefuseUnknownArguments()

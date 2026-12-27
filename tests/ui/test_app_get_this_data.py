@@ -69,8 +69,6 @@ OPTION_OF_KEY = {
     "summary_station_distance_homogeneous": "geo_station_distance_homogeneous",
     "summary_station_distance_heterogeneous": "geo_station_distance_heterogeneous",
     "use_nearby_station_distance": "geo_use_nearby_station_distance",
-    "min_gain_of_value_pairs": "geo_min_gain_of_value_pairs",
-    "num_additional_stations": "geo_num_additional_stations",
 }
 
 

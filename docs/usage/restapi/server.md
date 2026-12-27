@@ -72,7 +72,6 @@ part of `values`:
   `plausibility_<check>`.
 - `interpolate` only: `interpolation_station_distance*`, `use_nearby_station_distance`.
 - `summarize` only: `summary_station_distance*`.
-- `interpolate` and `summarize`: `min_gain_of_value_pairs`, `num_additional_stations`.
 
 `unit_targets` in the answer names the unit of every quantity.
 

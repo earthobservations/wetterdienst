@@ -176,25 +176,6 @@ CASES = [
         {"interpolate": ["--use-nearby-station-distance=0.5"]},
     ),
     Case(
-        "geo_min_gain_of_value_pairs",
-        0.5,
-        "0.5",
-        _GEO,
-        {"interpolate": {"min_gain_of_value_pairs": "0.5"}, "summarize": {"min_gain_of_value_pairs": "0.5"}},
-        {
-            "interpolate": ["--min-gain-of-value-pairs=0.5"],
-            "summarize": ["--min-gain-of-value-pairs=0.5"],
-        },
-    ),
-    Case(
-        "geo_num_additional_stations",
-        5,
-        "5",
-        _GEO,
-        {"interpolate": {"num_additional_stations": "5"}, "summarize": {"num_additional_stations": "5"}},
-        {"interpolate": ["--num-additional-stations=5"], "summarize": ["--num-additional-stations=5"]},
-    ),
-    Case(
         "station_window_end_buffer",
         7,
         "7",
@@ -224,7 +205,7 @@ CASES = [
 
 
 def test_every_option_is_a_case() -> None:
-    """Test no option is left out, as the 16 are the ones to hold the UIs to."""
+    """Test no option is left out, as the 14 are the ones to hold the UIs to."""
     assert {case.option for case in CASES} == set(Options.model_fields)
 
 
@@ -377,7 +358,6 @@ _NOT_MCP_ARGUMENTS = frozenset(
     | {(name, "values") for name in ("limits", "station_window_end_buffer")}
     | {(f"plausibility_{check}", "values") for check in _UNUSED_CHECKS}
     | {("station_window_end_buffer", "stations")}
-    | {("min_gain_of_value_pairs", tool) for tool in _GEO}
     | {("use_nearby_station_distance", "interpolate")}
 )
 

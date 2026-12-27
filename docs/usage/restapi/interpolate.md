@@ -293,9 +293,13 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
   A station nearer than this many km answers alone, with its reading (brought to the `elevation`, if one is given). Example: `use_nearby_station_distance=0`
 
-- **`min_gain_of_value_pairs`** and **`num_additional_stations`** · optional
+- **`min_gain_of_value_pairs`** · number · optional
 
-  Taken and not used: the positions of the stations say which ones an interpolation reads.
+  Deprecated: ignored with a `deprecated-parameter` warning, and removed in 1.0. Leave it out. Example: `min_gain_of_value_pairs=0.2`
+
+- **`num_additional_stations`** · whole number · optional
+
+  Deprecated: ignored with a `deprecated-parameter` warning, and removed in 1.0. Leave it out. Example: `num_additional_stations=5`
 
 <!-- /parameters -->
 

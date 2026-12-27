@@ -244,12 +244,14 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "deprecated-parameter",
         "parameters",
-        "The request used the old name of a parameter that was renamed, which is accepted as an alias. The message "
-        "gives the new name, the release that renamed it, and the earliest release that may remove the alias: an "
-        "alias lasts at least two minor releases and is removed only in a major release. No alias is declared "
-        "today: a name renamed before 1.0 is refused with an error that names the new one, so this warning begins "
-        "with the first rename after 1.0.",
-        "Use the new name. A REST answer carries the `Deprecation` header as well, and Python a `DeprecationWarning`.",
+        "The request used the old name of a parameter that was renamed, which is accepted as an alias, or gave a "
+        "parameter that is gone and ignored until 1.0 (`min_gain_of_value_pairs`, `num_additional_stations`). For a "
+        "rename the message gives the new name, the release that renamed it, and the earliest release that may remove "
+        "the alias: an alias lasts at least two minor releases and is removed only in a major release. No alias is "
+        "declared today: a name renamed before 1.0 is refused with an error that names the new one, so as for a rename "
+        "this warning begins with the first one after 1.0.",
+        "Use the new name, or leave the ignored parameter out. A REST answer to an old name carries the `Deprecation` "
+        "header as well, and Python a `DeprecationWarning`.",
         "Every request that names a parameter.",
         see=(("Parameter names", "usage/compatibility.md#parameter-names-units-and-timestamps"),),
     ),

@@ -30,6 +30,11 @@ Types of changes:
 - `[Explorer]` the explanation of the interpolation describes natural neighbour weights and three
   surrounding stations, as backend 0.211.0 computes it (GH-5191)
 
+### Removed
+
+- `[Explorer]` the settings "Min gain of value pairs" and "Additional stations" of an estimate, which
+  the backend no longer takes. Old links that hold them open without them (GH-5191)
+
 ## [0.71.0] - 2026-12-27
 
 ### Added

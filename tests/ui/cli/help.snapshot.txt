@@ -374,14 +374,6 @@ Options:
                                   The same for one that decorrelates faster, such as precipitation,
                                   at hourly resolution. Default:
                                   WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20
-  --min-gain-of-value-pairs FLOAT RANGE
-                                  Minimum relative gain in value pairs required to add another
-                                  station of a summary; interpolate does not use it. Default:
-                                  WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1  [x>=0]
-  --num-additional-stations INTEGER RANGE
-                                  Number of additional nearby stations to consider for a summary;
-                                  interpolate does not use it. Default:
-                                  WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3  [x>=0]
   --use-nearby-station-distance FLOAT
                                   Use a station's own values when it is within this many km of the
                                   point. Default: WD_TS_GEO_USE_NEARBY_STATION_DISTANCE if set, else
@@ -1080,14 +1072,6 @@ Options:
                                   The same for one that decorrelates faster, such as precipitation,
                                   at hourly resolution. Default:
                                   WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20
-  --min-gain-of-value-pairs FLOAT RANGE
-                                  Minimum relative gain in value pairs required to add another
-                                  station of a summary; interpolate does not use it. Default:
-                                  WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1  [x>=0]
-  --num-additional-stations INTEGER RANGE
-                                  Number of additional nearby stations to consider for a summary;
-                                  interpolate does not use it. Default:
-                                  WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3  [x>=0]
   --sql-values TEXT               SQL WHERE clause applied to the values. Example:
                                   parameter='wind_gust_max' AND value > 20
   --convert-units BOOLEAN         Convert values to the unit targets: the defaults, overridden per

@@ -61,8 +61,8 @@ Source: Deutscher Wetterdienst, [CC BY 4.0](https://creativecommons.org/licenses
 <summary>How many stations a summary reads</summary>
 
 These counts hold for a summary while a value is missing. Once four stations have values, a further one is read as a
-matter of course if it adds at least 10 % more timestamps with four values (`geo_min_gain_of_value_pairs`). Three more
-that add less are read as well (`geo_num_additional_stations`). An interpolation uses neither option.
+matter of course if it adds at least 10 % more timestamps with four values. Three more that add less are read as well.
+No option moves these counts.
 
 </details>
 

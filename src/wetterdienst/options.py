@@ -350,6 +350,29 @@ def _note_drop_nulls_ignored(shape: str, prefix: str, logger: logging.Logger) ->
         )
 
 
+#: the options of release 0.139.0 that said how many stations an estimate reads, and why they are gone
+_REMOVED_ESTIMATE_OPTIONS = ("geo_min_gain_of_value_pairs", "geo_num_additional_stations")
+REMOVED_ESTIMATE_OPTIONS_REASON = (
+    "how many stations an estimate reads follows from which of them have values and from their positions and listed "
+    "dates, so there is nothing left to set"
+)
+
+
+class _RemovedOptions(BaseSettings):
+    """The `WD_TS_*` variables of the removed options, read from the environment and `.env` as the options are."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        env_ignore_empty=True,
+        env_prefix="WD_TS_",
+        extra="ignore",
+    )
+
+    geo_min_gain_of_value_pairs: str | None = None
+    geo_num_additional_stations: str | None = None
+
+
 class Options(BaseSettings):
     """How the values of a request come back and how its stations are chosen.
 
@@ -420,14 +443,6 @@ class Options(BaseSettings):
     # this option is used to define how far away a station can be so that no interpolation is done
     # but instead the station is used directly
     geo_use_nearby_station_distance: Annotated[float, Field(ge=0)] | None = 1.0
-    # this rather complicated option is used by `summarize` in figuring out how many additional stations will be used
-    # the gain defines how many additional timestamps can be interpolated by adding the specific station and thus
-    # getting more timestamps with the required minimum of four values
-    # so basically this option considers the extra effort against the gain of additional interpolated timestamps
-    geo_min_gain_of_value_pairs: Annotated[float, Field(ge=0)] = 0.10
-    # this option defines how many additional stations `summarize` uses independent of the gain
-    # of value pairs, so if the gain is not reached anymore, there at least `num` more stations added to the list
-    geo_num_additional_stations: Annotated[int, Field(ge=0)] = 3
     # the mode of every plausibility check, `hard` (null the value, `floor`: set it to 0.0, keep the number as
     # `rejected:<check>,raw:`) or `soft` (keep the value, flag it `suspect:<check>`): the checks are the fields of
     # `Plausibility`, set from `WD_TS_PLAUSIBILITY__<CHECK>`. A check not named keeps its default (GH-3676)
@@ -471,6 +486,23 @@ class Options(BaseSettings):
             _decode_nested_as_json_would(dotenv_settings),
             file_secret_settings,
         )
+
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_removed_estimate_options(cls, data: object) -> object:
+        """Refuse the options that said how many stations an estimate reads, with the reason they are gone (GH-5191).
+
+        Given as fields, or set as `WD_TS_*` variables, which are no field's and would be passed over in silence.
+        """
+        given = [name for name in _REMOVED_ESTIMATE_OPTIONS if isinstance(data, Mapping) and name in data]
+        if not _REPLACING.get():
+            found = _RemovedOptions()
+            given += [f"WD_TS_{name.upper()}" for name in _REMOVED_ESTIMATE_OPTIONS if getattr(found, name) is not None]
+        if given:
+            verb = "is" if len(given) == 1 else "are"
+            msg = f"{' and '.join(given)} {verb} gone: {REMOVED_ESTIMATE_OPTIONS_REASON}."
+            raise ValueError(msg)
+        return data
 
     @field_validator("limits", mode="before")
     @classmethod

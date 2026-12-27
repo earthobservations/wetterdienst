@@ -59,8 +59,6 @@
   "Options": [
     "convert_units",
     "drop_nulls",
-    "geo_min_gain_of_value_pairs",
-    "geo_num_additional_stations",
     "geo_station_distance",
     "geo_station_distance_heterogeneous",
     "geo_station_distance_homogeneous",

@@ -842,27 +842,27 @@ def reduce_to_elevation(
     return values - cast("float", correction) * (target_elevation - station_elevation)
 
 
+#: how many more timestamps a station has to bring to four values to be taken for that, as a share
+_MIN_GAIN_OF_VALUE_PAIRS = 0.10
+#: how many stations are taken beyond the four with values, whatever they bring
+_FURTHER_STATIONS = 3
+
+
 def extract_station_values(
     param_data: _ParameterData,
     result_series_param: pl.Series,
-    min_gain_of_value_pairs: float,
-    num_additional_stations: int,
-    *,
-    valid_station_groups_exists: bool,
 ) -> bool:
     """Extract station values.
 
     Returns whether the station's column was taken. It is not, once the parameter has what it
     needs, and a caller counting the stations an answer draws on has to tell the two apart.
     """
-    # Three rules:
-    # 1. only add further stations if not a minimum of 4 stations is reached OR
-    # 2. a gain of 10% of timestamps with at least 4 existing values over all stations is seen OR
-    # 3. an additional stations_counter is below 3 (used if a station has really no or few values)
+    # a station is taken while fewer than four have values anywhere, or it brings so many more timestamps to four
+    # values, or as one of so many further ones, which covers a station with few values or none
     cond1 = param_data.values.shape[1] < 5  # 5: dates plus 4 values
-    cond2 = calculate_gain_of_value_pairs(param_data.values, result_series_param) >= min_gain_of_value_pairs
-    cond3 = param_data.additional_station_counter < num_additional_stations
-    if not valid_station_groups_exists or cond1 or cond2 or cond3:  # timestamps + 4 stations
+    cond2 = calculate_gain_of_value_pairs(param_data.values, result_series_param) >= _MIN_GAIN_OF_VALUE_PAIRS
+    cond3 = param_data.additional_station_counter < _FURTHER_STATIONS
+    if cond1 or cond2 or cond3:
         if not (cond1 or cond2):
             param_data.additional_station_counter += 1
         param_data.values = param_data.values.with_columns(result_series_param)

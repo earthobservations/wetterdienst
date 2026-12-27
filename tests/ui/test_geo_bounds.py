@@ -24,11 +24,9 @@ from wetterdienst.model.result import StationsFilter, StationsResult
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.ui import restapi
 from wetterdienst.ui.core import (
-    MAX_ADDITIONAL_STATIONS,
     MAX_STATION_DISTANCE,
     InterpolationRequest,
     RestInterpolationRequest,
-    RestSummaryRequest,
     SummaryRequest,
 )
 from wetterdienst.util.response_warnings import _COUNTED, _RECORDED
@@ -232,16 +230,12 @@ def test_the_library_is_not_held_to_the_limit(monkeypatch: pytest.MonkeyPatch) -
         ("{distance}_homogeneous", MAX_STATION_DISTANCE + 1),
         ("{distance}_heterogeneous", 1e9),
         ("{distance}", '{"temperature_air_mean_2m": 20000}'),
-        ("num_additional_stations", MAX_ADDITIONAL_STATIONS + 1),
-        ("num_additional_stations", 1_000_000),
-        ("min_gain_of_value_pairs", 0),
-        ("min_gain_of_value_pairs", -1),
     ],
 )
 def test_a_request_past_the_bounds_is_a_422(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, endpoint: str, distance: str, name: str, value: float | str
 ) -> None:
-    """A radius, a count or a gain past the bounds is refused as malformed, with no station list built for it."""
+    """A radius past the bounds is refused as malformed, with no station list built for it."""
     begun = _stand_in_for_the_stations(monkeypatch, _stations_along_a_meridian(3, spacing=0.05))
     name = name.format(distance=distance)
 
@@ -257,7 +251,7 @@ def test_a_request_past_the_bounds_is_a_422(
 def test_a_request_at_the_bounds_is_let_through(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, endpoint: str, distance: str
 ) -> None:
-    """The bounds are inclusive: the largest radius and count, and a gain of the least above 0, are served."""
+    """The bounds are inclusive: the largest radius is served."""
     begun = _stand_in_for_the_stations(monkeypatch, _stations_along_a_meridian(3, spacing=0.05))
 
     response = client.get(
@@ -268,8 +262,6 @@ def test_a_request_at_the_bounds_is_let_through(
             f"{distance}_homogeneous": MAX_STATION_DISTANCE,
             f"{distance}_heterogeneous": MAX_STATION_DISTANCE,
             distance: f'{{"temperature_air_mean_2m": {MAX_STATION_DISTANCE}}}',
-            "num_additional_stations": MAX_ADDITIONAL_STATIONS,
-            "min_gain_of_value_pairs": 1e-9,
         },
     )
 
@@ -278,8 +270,8 @@ def test_a_request_at_the_bounds_is_let_through(
 
 
 def test_the_bounds_are_the_requests_of_the_server_alone() -> None:
-    """The request of the library and the command line takes the radius, the count and the gain as it always did."""
-    arguments = {**_OBSERVATION, **_POINT, "num_additional_stations": 1000, "min_gain_of_value_pairs": 0.0}
+    """The request of the library and the command line takes the radius as it always did."""
+    arguments = {**_OBSERVATION, **_POINT}
 
     request = InterpolationRequest(
         **arguments, interpolation_station_distance_homogeneous=5000.0, interpolation_station_distance_heterogeneous=1e6
@@ -288,11 +280,8 @@ def test_the_bounds_are_the_requests_of_the_server_alone() -> None:
 
     assert request.interpolation_station_distance_homogeneous == 5000.0
     assert summary.summary_station_distance == {"temperature_air_mean_2m": 5000.0}
-    assert (request.num_additional_stations, request.min_gain_of_value_pairs) == (1000, 0.0)
     with pytest.raises(ValueError, match="less than or equal to"):
         RestInterpolationRequest(**arguments, interpolation_station_distance_homogeneous=5000.0)
-    with pytest.raises(ValueError, match="greater than 0"):
-        RestSummaryRequest(**arguments)
 
 
 def test_the_bounds_are_in_the_schema_of_the_routes(client: TestClient) -> None:
@@ -300,18 +289,13 @@ def test_the_bounds_are_in_the_schema_of_the_routes(client: TestClient) -> None:
     schema = client.get("/openapi.json").json()
     for route in ("interpolate", "summarize", "settings"):
         parameters = {p["name"]: p["schema"] for p in schema["paths"][f"/api/v1/{route}"]["get"]["parameters"]}
-        assert parameters["num_additional_stations"]["maximum"] == MAX_ADDITIONAL_STATIONS, route
-        assert parameters["min_gain_of_value_pairs"]["exclusiveMinimum"] == 0, route
         for name, bound in parameters.items():
             if name.endswith(("_homogeneous", "_heterogeneous")):
                 assert bound["anyOf"][0]["maximum"] == MAX_STATION_DISTANCE, (route, name)
 
 
 def test_the_bounds_hold_for_the_mcp_tools() -> None:
-    """The MCP tools are the routes, and carry their bounds in their input schema, as far as they take the option.
-
-    `min_gain_of_value_pairs` is not an argument of a tool (GH-4318): a value other than the server's is refused.
-    """
+    """The MCP tools are the routes, and carry their bounds in their input schema; a parameter that is gone is none."""
     pytest.importorskip("fastmcp")
     import asyncio  # noqa: PLC0415
 
@@ -326,5 +310,4 @@ def test_the_bounds_hold_for_the_mcp_tools() -> None:
     tools = asyncio.run(_tools())
     for tool in ("interpolate", "summarize"):
         properties = tools[tool]["properties"]
-        assert properties["num_additional_stations"]["maximum"] == MAX_ADDITIONAL_STATIONS, tool
-        assert "min_gain_of_value_pairs" not in properties, tool
+        assert not {"num_additional_stations", "min_gain_of_value_pairs"} & set(properties), tool

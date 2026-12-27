@@ -54,6 +54,7 @@ from wetterdienst.exceptions import (
     WetterdienstError,
 )
 from wetterdienst.io.formats import COMPACT_MEDIA_TYPE, FORMATS, is_image
+from wetterdienst.metadata.aliases import DEPRECATED_PARAMETER
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.group_statistics import GroupsOverLimitError
 from wetterdienst.model.metadata import CoverageParameter, Extent  # noqa: TC001, needed at runtime by pydantic
@@ -105,6 +106,8 @@ from wetterdienst.ui.caching import (
     validators,
 )
 from wetterdienst.ui.core import (
+    IGNORED_ESTIMATE_PARAMETERS,
+    IGNORED_OF_TOOL,
     SELECTION_EXAMPLES,
     AlertsRequest,
     AuthAnswer,
@@ -143,6 +146,7 @@ from wetterdienst.ui.core import (
     get_statistics,
     get_summarize,
     get_values,
+    ignored_parameters_message,
     join_names,
     limit_stations_to_rank,
     limit_stations_to_window,
@@ -264,7 +268,12 @@ from wetterdienst.util.cli import no_color, setup_logging
 from wetterdienst.util.extras import import_optional
 from wetterdienst.util.hosts import is_loopback, loopback_allowed_hosts, split_listen_address
 from wetterdienst.util.logging import get_one_line_logger
-from wetterdienst.util.response_warnings import begin_response, record_response_warning, recorded_warnings
+from wetterdienst.util.response_warnings import (
+    begin_response,
+    record_response_warning,
+    recorded_warnings,
+    warn_response,
+)
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -1427,8 +1436,7 @@ def server_settings(request: Annotated[SettingsRequest, Query()], http_request: 
 
     The query parameters are those of the three endpoints' settings, and a parameter given here is
     laid over the server's for each endpoint that takes it, as a request to it giving the parameter
-    gets it: `humanize`, `convert_units` and `unit_targets` for all three, `min_gain_of_value_pairs`
-    and `num_additional_stations` for `interpolate` and `summarize`. A request's `unit_targets` or
+    gets it: `humanize`, `convert_units` and `unit_targets` for all three. A request's `unit_targets` or
     station distance dict is merged into the server's, an entry it gives winning. A value an
     endpoint refuses is refused here, as that endpoint refuses it. Nothing is stored: the parameters
     apply to this answer alone.
@@ -3289,6 +3297,14 @@ def _request_options(
         raise ProblemError(400, "\n".join(lines), code="invalid-option") from e
 
 
+def _warn_ignored_parameters(request: InterpolationRequest | SummaryRequest) -> None:
+    """Say which parameters of the request, or of the tool call behind it, are ignored (`deprecated-parameter`)."""
+    given = IGNORED_OF_TOOL.get()
+    ignored = [name for name in IGNORED_ESTIMATE_PARAMETERS if name in given or getattr(request, name) is not None]
+    if ignored:
+        warn_response(log, DEPRECATED_PARAMETER, ignored_parameters_message(ignored))
+
+
 def _geo_options(
     request: InterpolationRequest | SummaryRequest,
     given: Collection[str],
@@ -3667,6 +3683,7 @@ def interpolate(
 
     # outside the handlers, as for `/api/values`
     settings = Settings()
+    _warn_ignored_parameters(request)
     options = _geo_options(request, http_request.query_params.keys(), "interpolation")
 
     values_ = _geo_values(
@@ -3726,6 +3743,7 @@ def summarize(
 
     # outside the handlers, as for `/api/values`
     settings = Settings()
+    _warn_ignored_parameters(request)
     options = _geo_options(request, http_request.query_params.keys(), "summary")
 
     values_ = _geo_values(get_summarize, api, request, settings, options, what="summarize", limits=limits_of(settings))
