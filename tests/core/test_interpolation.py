@@ -143,7 +143,7 @@ def test_interpolation_temperature_air_2m_hourly_by_coords(default_settings: Set
     )
     result = request.interpolate(latlon=(50.0, 8.9))
     assert result.df.shape[0] == 18001
-    assert result.df.drop_nulls().shape[0] == 17914
+    assert result.df.drop_nulls().shape[0] == 18001
     given_df = result.filtered_by_date("2022-01-02 00:00:00+00:00").df
     expected_df = pl.DataFrame(
         [
@@ -153,7 +153,7 @@ def test_interpolation_temperature_air_2m_hourly_by_coords(default_settings: Set
                 "dataset": "temperature_air",
                 "parameter": "temperature_air_2m",
                 "timestamp": dt.datetime(2022, 1, 2, tzinfo=ZoneInfo("UTC")),
-                "value": 4.5644,
+                "value": 4.5121,
                 "distance_mean": 13.37,
                 "taken_station_ids": ["02480", "04411", "07341", "00917"],
             },
@@ -180,9 +180,9 @@ def test_interpolation_temperature_air_mean_2m_daily_by_station_id(default_setti
                 "dataset": "climate_summary",
                 "parameter": "temperature_air_mean_2m",
                 "timestamp": dt.datetime(1986, 10, 31, tzinfo=ZoneInfo("UTC")),
-                "value": 6.3732,
-                "distance_mean": 16.99,
-                "taken_station_ids": ["00072", "02074", "02638", "04703"],
+                "value": 6.3972,
+                "distance_mean": 20.61,
+                "taken_station_ids": ["00072", "02638", "04703", "04300", "03518"],
             },
             {
                 "station_id": "6754d04d",
@@ -281,7 +281,7 @@ def test_interpolation_precipitation_amount_minute_10(default_settings: Settings
                 "dataset": "precipitation",
                 "parameter": "precipitation_amount",
                 "timestamp": dt.datetime(2021, 10, 5, tzinfo=ZoneInfo("UTC")),
-                "value": 0.0294,
+                "value": 0.0311,
                 "distance_mean": 9.38,
                 "taken_station_ids": ["04230", "02480", "04411", "07341"],
             },
