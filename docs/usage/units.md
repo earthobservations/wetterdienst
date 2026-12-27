@@ -84,7 +84,7 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 options = Options(unit_targets={"temperature": "degree_fahrenheit"})
 request = DwdObservationRequest(
-    parameters=[("daily", "kl", "temperature_air_mean_2m")],
+    parameters=["daily/kl/temperature_air_mean_2m"],
     options=options
 )
 stations = request.filter_by_station_id(station_id="1048")

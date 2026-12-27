@@ -43,7 +43,7 @@ took for a measurement.
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters=("hourly", "temperature_air"),
+    parameters=["hourly/temperature_air"],
     start="2019-01-01",
     end="2020-01-01",
 )
@@ -61,7 +61,7 @@ You could also first collect all data and then write it at once:
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters=("hourly", "temperature_air"),
+    parameters=["hourly/temperature_air"],
     start="2019-01-01",
     end="2020-01-01",
 )
@@ -75,7 +75,7 @@ You could also iterate over the stations and write them one by one:
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters=("hourly", "temperature_air"),
+    parameters=["hourly/temperature_air"],
     start="2019-01-01",
     end="2020-01-01",
 )
@@ -169,7 +169,7 @@ holds the block of an answer with `with_metadata`, its heavy parts included:
 ```python
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
-request = DwdObservationRequest(parameters=("daily", "climate_summary"), periods="recent")
+request = DwdObservationRequest(parameters=["daily/climate_summary"], periods="recent")
 values = request.filter_by_station_id(station_id=[1048]).values().all()
 values.to_target("file://dwd.csv", with_metadata=True)  # dwd.csv and dwd.csv.metadata.json, in the working directory
 ```

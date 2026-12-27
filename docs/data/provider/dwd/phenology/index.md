@@ -48,7 +48,7 @@ file layout:
 from wetterdienst.provider.dwd.phenology import DwdPhenologyRequest
 
 request = DwdPhenologyRequest(
-    parameters=[("annual", "annual_common_hazel", "phenology_flowering_beginning")],
+    parameters=["annual/annual_common_hazel/phenology_flowering_beginning"],
     periods="recent",
 )
 values = next(request.filter_by_station_id("07521").values().query()).df

@@ -1199,6 +1199,26 @@ def test_the_recording_is_not_rerun_and_runs_the_pages_that_have_cells() -> None
     )
 
 
+def test_the_recording_prints_frames_that_the_web_font_can_line_up(tmp_path: Path) -> None:
+    """ASCII lines, the micro sign, and a row on one line however many columns there are (``_PRINTED``)."""
+    path = tmp_path / "page.md"
+    path.write_text(
+        "```{code-cell}\nimport datetime as dt\nimport polars as pl\n"
+        'at = dt.datetime(1912, 1, 1, tzinfo=dt.UTC)\ndf = pl.DataFrame({f"timestamp_{i}": [at] for i in range(20)})\n'
+        "print(df)\ndf\n```\n",
+        encoding="utf8",
+    )
+    outputs: list[CellOutput] = []
+
+    _run_page(path, outputs=outputs, key="docs/page.md")
+
+    lines = outputs[0].output.splitlines()
+    assert max(map(ord, outputs[0].output)) < 128 or set(outputs[0].output) - set(map(chr, range(128))) == {"\u00b5"}
+    # the shape, the two borders, the names, the types and their dashes, the rule under them and the one row, twice
+    assert len(lines) == 2 * 8
+    assert lines[2].count("timestamp_") == 20
+
+
 def test_the_recording_takes_the_machine_out_of_the_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The cache folder and the folders of the run are not shown to the readers of the page."""
     cache = tmp_path / "wd-cache"
@@ -1401,6 +1421,12 @@ def _without_the_machine(text: str) -> tuple[str, str | None]:
     return text, None
 
 
+#: how a cell prints a frame. The web font of the code has no box-drawing characters, and a browser takes them from
+#: another font of another width, which leaves the lines of a table beside its columns: hence the ASCII table. The width
+#: is one no table reaches, so that no cell wraps onto a second line, and a long text is cut instead.
+_PRINTED = {"tbl_formatting": "ASCII_FULL_CONDENSED", "tbl_cols": -1, "tbl_width_chars": 10_000, "fmt_str_lengths": 40}
+
+
 def _run_statements(
     sample: Sample, namespace: dict[str, Any], stdout: io.StringIO, failures: list[str]
 ) -> tuple[str | None, str | None]:
@@ -1418,7 +1444,7 @@ def _run_statements(
             module = ast.Module([ast.copy_location(assign, statement)], [])
         ast.fix_missing_locations(module)
         try:
-            with pl.Config(tbl_cols=-1, tbl_width_chars=1000), contextlib.redirect_stdout(stdout):
+            with pl.Config(**_PRINTED), contextlib.redirect_stdout(stdout):
                 exec(compile(module, sample.where, "exec"), namespace)  # noqa: S102
         except Exception as error:  # noqa: BLE001
             if expected is not None and type(error).__name__ == expected:
@@ -1431,7 +1457,7 @@ def _run_statements(
         _compare_printed_table(sample, statement, namespace, failures)
         # a notebook shows the value of the last statement of a cell, where it is an expression and not None
         if isinstance(statement, ast.Expr) and statement is last:
-            with pl.Config(tbl_cols=-1, tbl_width_chars=200):
+            with pl.Config(**_PRINTED):
                 shown = None if namespace["_"] is None else repr(namespace["_"])
     return shown, failed
 
@@ -1474,7 +1500,8 @@ def _run_page(
             text = stdout.getvalue()
             if shown is not None:
                 text += ("" if not text or text.endswith("\n") else "\n") + shown
-            text, named = _without_the_machine(text.rstrip("\n"))
+            # polars writes `datetime[μs]` with the Greek letter, which the web font has not; it has the micro sign
+            text, named = _without_the_machine(text.rstrip("\n").replace("\u03bc", "\u00b5"))
             if named:
                 failures.append(f"{sample.where}: {named}")
             if failed:
@@ -1548,6 +1575,36 @@ def _compare_printed_table(sample: Sample, statement: ast.stmt, namespace: dict[
 
 def _pages_with_python() -> list[Path]:
     return [path for path in _sample_files() if any(sample.kind == "python" for sample in _samples(path))]
+
+
+def _tuples_of_parameters(tree: ast.AST) -> Iterator[ast.expr]:
+    """Give the values of ``parameters=`` that are written as a tuple, or as a list that holds one."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.keyword) and node.arg == "parameters":
+            values = node.value.elts if isinstance(node.value, ast.List) else [node.value]
+            if any(isinstance(value, ast.Tuple) for value in values):
+                yield node.value
+
+
+def test_the_examples_pass_parameters_as_a_list_of_strings() -> None:
+    """A tuple of the parts is accepted, but the examples show one form: ``["daily/kl"]``."""
+    trees = [
+        (sample.where, statement)
+        for path in _sample_files()
+        for sample in _samples(path)
+        if sample.kind == "python"
+        for statement, _ in _statements(sample)
+    ]
+    trees += [(str(path), ast.parse(path.read_text(encoding="utf8"))) for path in (ROOT / "examples").rglob("*.py")]
+
+    assert not [f"{where}: {ast.unparse(value)}" for where, tree in trees for value in _tuples_of_parameters(tree)]
+
+
+def test_the_search_for_tuples_of_parameters_finds_both_forms() -> None:
+    """One tuple, or a list of them."""
+    tree = ast.parse('f(parameters=("daily", "kl"))\nf(parameters=[("daily", "kl")])\nf(parameters=["daily/kl"])')
+
+    assert len(list(_tuples_of_parameters(tree))) == 2
 
 
 def _pages_with_cells() -> list[Path]:

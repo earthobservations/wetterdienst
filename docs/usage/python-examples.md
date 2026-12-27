@@ -36,7 +36,7 @@ mystnb:
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters=("daily", "precipitation_more"),
+    parameters=["daily/precipitation_more"],
     periods="historical",
 )
 
@@ -55,7 +55,7 @@ mystnb:
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters=("daily", "precipitation_more"),
+    parameters=["daily/precipitation_more"],
     periods="historical",
 )
 
@@ -74,7 +74,7 @@ mystnb:
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters=("daily", "climate_summary", "precipitation_amount"),
+    parameters=["daily/climate_summary/precipitation_amount"],
     periods="historical",
 )
 
@@ -93,7 +93,7 @@ mystnb:
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters=[("daily", "precipitation_more", "precipitation_amount")],
+    parameters=["daily/precipitation_more/precipitation_amount"],
     periods="historical",
 )
 
@@ -114,7 +114,7 @@ mystnb:
 from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest
 
 request = DwdMosmixRequest(
-    parameters=("hourly", "small"),
+    parameters=["hourly/small"],
 )
 
 stations = request.all()
@@ -132,7 +132,7 @@ mystnb:
 from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest
 
 request = DwdMosmixRequest(
-    parameters=("hourly", "large"),
+    parameters=["hourly/large"],
 )
 
 stations = request.all()

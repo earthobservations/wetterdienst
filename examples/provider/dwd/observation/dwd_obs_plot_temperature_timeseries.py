@@ -23,7 +23,7 @@ plt.style.use("ggplot")
 def plot_temperature_timeseries() -> None:
     """Create plot for README sketch."""
     stations = DwdObservationRequest(
-        parameters=("daily", "climate_summary", "temperature_air_mean_2m"),
+        parameters=["daily/climate_summary/temperature_air_mean_2m"],
         periods="historical",
     ).filter_by_name("Hohenpeissenberg")
     df = stations.values().all().df

@@ -298,7 +298,7 @@ hours), so it arrives in seconds unless you ask for something else.
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters=[("hourly", "solar", "true_local_time_offset")],
+    parameters=["hourly/solar/true_local_time_offset"],
     start="2023-11-10",
     end="2023-11-10 06:00",
 ).filter_by_station_id("00183")
