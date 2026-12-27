@@ -89,6 +89,7 @@ def source() -> Iterator[ThreadingHTTPServer]:
 def _forget_state() -> None:
     for table in (network._swept_dirs, network._cache_dirs_unwritable_until, network._full_pass_asked_until):  # noqa: SLF001
         table.clear()
+    network._cache_dirs_contended_until.clear()  # noqa: SLF001
     for names in (network._damaged_metadata_told, network._cache_unwritable_told, network._listing_not_stored_told):  # noqa: SLF001
         names.clear()
     network.HTTPFileSystem.clear_instance_cache()
