@@ -126,16 +126,45 @@ test('says that a request failed, and keeps the example', async ({ page, baseURL
   await expect(value(page)).toHaveText('10.1 °C')
 })
 
-test('on a phone nothing is wider than the screen, and the value is on it', async ({ page, baseURL }) => {
+for (const width of [320, 360]) {
+  test(`on a phone ${width} px wide nothing is wider than the screen or its card, and the value is on it`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 780 })
+    await backend(page, baseURL!, [])
+    await open(page, PAGE)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    const past = await example(page).evaluate((card) => {
+      const right = card.getBoundingClientRect().right
+      return [...card.querySelectorAll('input, select, button, table')].filter(element => element.getBoundingClientRect().right > right).map(element => element.outerHTML.slice(0, 80))
+    })
+    expect(past).toEqual([])
+    const box = page.locator('.live-estimate-tablebox')
+    expect(await box.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+    // the value's column is on the screen, not beside it
+    await value(page).scrollIntoViewIfNeeded()
+    await expect(value(page)).toBeInViewport({ ratio: 1 })
+  })
+}
+
+test('keeps the figures in place while it asks', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 360, height: 780 })
-  await backend(page, baseURL!, [])
+  let answer = () => {}
+  const held = new Promise<void>(resolve => (answer = resolve))
+  await backend(page, baseURL!, [], {
+    interpolate: async () => {
+      await held
+      return recorded.interpolation.estimate
+    },
+  })
   await open(page, PAGE)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
-  const box = page.locator('.live-estimate-tablebox')
-  expect(await box.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
-  // the value's column is on the screen, not beside it
-  await value(page).scrollIntoViewIfNeeded()
-  await expect(value(page)).toBeInViewport({ ratio: 1 })
+  // within the card, so that no scroll of the page counts
+  const top = () => example(page).evaluate(card => card.querySelector('.live-estimate-mapbox')!.getBoundingClientRect().top - card.getBoundingClientRect().top)
+  const before = await top()
+  await page.getByTestId('live-estimate-update').click()
+  await expect(page.getByTestId('live-estimate-status')).toContainText('Asking')
+  expect(await top()).toBe(before)
+  answer()
+  await expect(page.getByTestId('live-estimate-status')).not.toContainText('Asking')
+  expect(await top()).toBe(before)
 })
 
 for (const mode of ['light', 'dark'] as const) {

@@ -270,7 +270,7 @@ const localePath = useAppLocalePath()
 <template>
   <section class="live-estimate not-prose" :aria-label="WORDS.section" data-testid="live-estimate">
     <form class="live-estimate-controls" novalidate @submit.prevent="submit">
-      <p class="live-estimate-status">
+      <p class="live-estimate-hint">
         {{ WORDS.hint }}
       </p>
       <SegmentedControl :model-value="mode" :options="MODES" :label="WORDS.mode" @update:model-value="chooseMode" />
@@ -318,12 +318,9 @@ const localePath = useAppLocalePath()
     </div>
 
     <p class="live-estimate-status" role="status" data-testid="live-estimate-status">
-      <template v-if="busy">
-        Asking the API …
-      </template>
-      <template v-else>
-        {{ shown.recorded ? 'Recorded example. ' : '' }}{{ summaryText }}
-      </template>
+      <!-- the sentence keeps its lines while it is asked anew, so that nothing below moves -->
+      <span :class="{ invisible: busy }">{{ shown.recorded ? 'Recorded example. ' : '' }}{{ summaryText }}</span>
+      <span v-if="busy">Asking the API …</span>
     </p>
     <p v-if="!hasValues" class="text-sm" data-testid="live-estimate-empty">
       The API gave no value for this request. {{ shown.data.warnings.join(' ') }}
@@ -483,7 +480,16 @@ const localePath = useAppLocalePath()
   margin: 0;
   font-size: 0.875rem;
   font-weight: 600;
-  min-height: 2.5rem;
+  display: grid;
+  align-content: start;
+  min-height: 3rem;
+}
+.live-estimate-status > * {
+  grid-area: 1 / 1;
+}
+.live-estimate-hint {
+  margin: 0;
+  font-size: 0.875rem;
 }
 .live-estimate-figures {
   display: grid;
@@ -492,6 +498,15 @@ const localePath = useAppLocalePath()
 }
 .live-estimate-wide {
   grid-column: span 2;
+}
+/* a narrow box has one column, which a span of two would widen past the card */
+@media (max-width: 40rem) {
+  .live-estimate-wide {
+    grid-column: 1 / -1;
+  }
+  .live-estimate-status {
+    min-height: 4.5rem;
+  }
 }
 .live-estimate-legend {
   display: flex;

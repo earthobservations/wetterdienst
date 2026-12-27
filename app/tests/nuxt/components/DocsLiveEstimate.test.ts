@@ -106,7 +106,7 @@ describe('the live example of the documentation', () => {
     await asked(1)
     expect(calls.map(c => c.path)).toEqual(['/api/interpolate'])
     expect(calls[0]!.query.latitude).toBe('50.05')
-    expect(get('live-estimate-status').text()).toBe('Asking the API …')
+    expect(get('live-estimate-status').text()).toContain('Asking the API …')
     // the answer before stays while the new one is on its way
     expect(get('live-estimate-value').text()).toBe('10.1 °C')
     await answer(7)
