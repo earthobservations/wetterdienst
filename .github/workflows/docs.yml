@@ -12,6 +12,7 @@ on:
     branches: [ main ]
     paths:
       - 'docs/**'
+      - 'assets/**'
       - 'tests/test_docs_provider_licenses.py'
       - 'tests/test_docs_generate.py'
       - 'tests/test_docs_samples.py'
@@ -38,6 +39,7 @@ on:
     branches: [ main ]
     paths:
       - 'docs/**'
+      - 'assets/**'
       - 'tests/test_docs_provider_licenses.py'
       - 'tests/test_docs_generate.py'
       - 'tests/test_docs_samples.py'
