@@ -143,11 +143,13 @@ describe('the entries of the changelog', () => {
     const index = buildIndex([
       ...docsOf([page('/docs/changelog')]),
       { kind: DOCS_PAGE_KIND, title: 'Upgrade', text: 'from 1.0.0', to: '/docs/upgrade' },
+      { kind: DOCS_SECTION_KIND, title: 'Installation', text: 'from 1.0.0', to: '/docs/upgrade#installation' },
     ])
-    // 2.3.0 has `0` in its title and `1` in its text: it stands below the page, which has them in its text as well
+    // 2.3.0 has `0` in its title and `1` in its text: it stands below the page and the section, which have them in their text as well
     expect(searchDocs(index, '1.0.0').map(hit => [hit.to, hit.score])).toEqual([
       ['/docs/changelog#_100-2026-01-01', 20],
       ['/docs/upgrade', 6],
+      ['/docs/upgrade#installation', 6],
       ['/docs/changelog#_230-2027-05-05', 6],
     ])
     // the page's title is a word of the title too: `changelog 1.0.0` asks for that version

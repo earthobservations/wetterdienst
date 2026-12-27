@@ -29,7 +29,7 @@ export function rankOfDocs(hits: readonly Hit[], words: number): number {
   return rankOfHits(hits.map(hit => ({ score: boosted(hit) })), words)
 }
 
-/** The hits in the order the documentation is shown in: by score, a page's counting `PAGE_BONUS` more, those that score alike in the order of the pages */
+/** The hits in the order the documentation is shown in: by score, a page's counting `PAGE_BONUS` more, those that score alike in the order given */
 export function rankDocs(hits: readonly Hit[]): Hit[] {
   return hits
     .map((hit, order) => ({ hit, order, score: boosted(hit) }))
@@ -64,9 +64,15 @@ function weighChangelog(hit: Hit, query: string): Hit {
   return { ...hit, score: Math.min(hit.score, TEXT_WEIGHT * wordCount(query)) }
 }
 
-/** The pages and sections of the documentation that answer a query, best first */
+/** The pages and sections of the documentation that answer a query, best first: a version that counts as text stands after what it then scores alike with */
 export function searchDocs(index: SearchIndex, query: string): Hit[] {
-  return rankDocs(searchIndex(index, query, stemOf).map(hit => weighChangelog(hit, query)))
+  const kept: Hit[] = []
+  const lowered: Hit[] = []
+  for (const hit of searchIndex(index, query, stemOf)) {
+    const weighed = weighChangelog(hit, query)
+    ;(weighed.score < hit.score ? lowered : kept).push(weighed)
+  }
+  return rankDocs([...kept, ...lowered])
 }
 
 /** Whether a value is an index the search can read: a file that is not one (the app's shell answers a missing file with a 200) is no index */

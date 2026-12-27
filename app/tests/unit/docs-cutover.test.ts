@@ -194,6 +194,14 @@ describe('the index of the sections', () => {
     expect(searchDocs(loaded, query).find(hit => hit.to.startsWith('/docs/changelog#'))?.to).toContain(version)
   })
 
+  // the `3` is in the title of many a version, `python` and `10` are in the text of some
+  it('keeps the versions that match a query only in part below the pages', () => {
+    const loaded = index()
+    if (!isSearchIndex(loaded))
+      throw new Error('no index')
+    expect(searchDocs(loaded, 'python 3.10')[0]?.to).not.toContain('/docs/changelog')
+  })
+
   it('finds a word that only an old entry of the changelog has', () => {
     const loaded = index()
     if (!isSearchIndex(loaded))
