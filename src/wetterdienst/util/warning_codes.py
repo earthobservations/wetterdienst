@@ -562,7 +562,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "cannot answer the parameters the message names at that elevation. Where something else was answered, the "
         "rest of the result stands.",
         "Ask without `elevation`, which leaves no station out for it. For an estimate at a station, ask by its "
-        "coordinates instead.",
+        "coordinates instead. Where an interpolation has fewer than four stations in reach, that alone answers only "
+        "from a station within 1 km: widen the station distance, or use `summarize`.",
         "`interpolate` and `summarize` with an `elevation`, or at a station (`station`), which asks at the station's "
         "own elevation.",
     ),

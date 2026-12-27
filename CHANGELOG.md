@@ -20,7 +20,7 @@ Types of changes:
 
 - **Breaking**: `interpolate` with an elevation (also `interpolate_by_station_id`, which asks at the
   station's height) answered empty or null without a word where one to three stations of unknown
-  height held a parameter and none of known height did. With nothing else to answer, it is now
+  height were in reach and no station of known height gave the parameter. With nothing else to answer, it is now
   refused with `NoStationsWithElevationError` (400), as `summarize` and four such stations are.
   Ask by coordinates without an elevation; with fewer than four stations and none within 1 km, also
   widen the distance or use `summarize`. A null interpolation that lost stations for their height now warns:
