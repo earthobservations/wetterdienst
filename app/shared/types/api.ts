@@ -220,10 +220,10 @@ export type ValuesSettings = Reads<Schemas['ValuesSettings'], 'humanize' | 'conv
  * The settings `/api/interpolate` reports (and `/api/summarize`, below): a radius, factor or gain the server holds as
  * infinite or NaN is the string "Infinity" or "NaN", JSON having no number for it
  */
-export type InterpolationSettings = Reads<Schemas['InterpolationSettings'], 'humanize' | 'convert_units' | 'unit_targets' | 'min_coverage' | 'min_coverage_by' | 'drop_nulls' | 'estimate_min_gain' | 'estimate_extra_stations' | 'estimate_radius_factors' | 'estimate_nearby_radius' | 'estimate_radius' | 'estimate_radius_smooth' | 'estimate_radius_patchy'>
+export type InterpolationSettings = Reads<Schemas['InterpolationSettings'], 'humanize' | 'convert_units' | 'unit_targets' | 'min_coverage' | 'min_coverage_by' | 'drop_nulls' | 'min_gain_of_value_pairs' | 'num_additional_stations' | 'estimate_radius_factors' | 'estimate_nearby_radius' | 'estimate_radius' | 'estimate_radius_smooth' | 'estimate_radius_patchy'>
 
 /** The settings `/api/summarize` reports */
-export type SummarySettings = Reads<Schemas['SummarySettings'], 'humanize' | 'convert_units' | 'unit_targets' | 'min_coverage' | 'min_coverage_by' | 'drop_nulls' | 'estimate_min_gain' | 'estimate_extra_stations' | 'estimate_radius_factors' | 'estimate_radius' | 'estimate_radius_smooth' | 'estimate_radius_patchy'>
+export type SummarySettings = Reads<Schemas['SummarySettings'], 'humanize' | 'convert_units' | 'unit_targets' | 'min_coverage' | 'min_coverage_by' | 'drop_nulls' | 'min_gain_of_value_pairs' | 'num_additional_stations' | 'estimate_radius_factors' | 'estimate_radius' | 'estimate_radius_smooth' | 'estimate_radius_patchy'>
 
 /**
  * Response from GET /api/settings: what each endpoint takes for a setting a request leaves out,

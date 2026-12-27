@@ -188,7 +188,7 @@ _OLD_OPTIONS_OF_TOOL: dict[str, set[str]] = {
         "width",
         "height",
         "scale",
-        "estimate_min_gain",
+        "min_gain_of_value_pairs",
         "estimate_nearby_radius",
     },
     "summarize": {
@@ -196,7 +196,7 @@ _OLD_OPTIONS_OF_TOOL: dict[str, set[str]] = {
         "width",
         "height",
         "scale",
-        "estimate_min_gain",
+        "min_gain_of_value_pairs",
     },
     "coverage": {"pretty"},
     "providers": {"pretty"},
@@ -222,7 +222,7 @@ _MEANING = {
     # the options of GH-4318: the start of what the REST API says of each, which its description must begin with
     "station_end_tolerance_days": "How many days after the end its catalogue publishes a station is still kept",
     "value_limits": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`.",
-    "estimate_min_gain": "Minimum relative gain in value pairs required to add another interpolation station",
+    "min_gain_of_value_pairs": "Minimum relative gain in value pairs required to add another interpolation station",
     "estimate_nearby_radius": "Use a nearby station's values directly when it is within this distance (km)",
     **{f"plausibility_{check}": f"What the check `{check}` does to " for check in _UNUSED_CHECKS},
 }
@@ -778,13 +778,13 @@ def test_the_values_tool_says_what_with_metadata_adds_in_one_clause() -> None:
 _UNUSED_OF_TOOL = {
     "stations": {"station_end_tolerance_days"},
     "values": {"station_end_tolerance_days", "value_limits", *(f"plausibility_{c}" for c in _UNUSED_CHECKS)},
-    "interpolate": {"estimate_min_gain", "estimate_nearby_radius"},
-    "summarize": {"estimate_min_gain"},
+    "interpolate": {"min_gain_of_value_pairs", "estimate_nearby_radius"},
+    "summarize": {"min_gain_of_value_pairs"},
 }
 #: the value the server uses with no setting, which a call may still send
 _UNUSED_DEFAULTS = {
     "value_limits": {},
-    "estimate_min_gain": 0.1,
+    "min_gain_of_value_pairs": 0.1,
     "estimate_nearby_radius": 1.0,
     "plausibility_consistency": "hard",
     "plausibility_elevation": "hard",
@@ -811,7 +811,7 @@ def test_the_table_of_unused_options_is_the_options_the_routes_have_of_it() -> N
 
 
 def test_the_options_that_stay_are_arguments_of_their_tools() -> None:
-    """`wigos_id` (`station_ids` says to pass it), `convert_units` and `estimate_extra_stations` stay."""
+    """`wigos_id` (`station_ids` says to pass it), `convert_units` and `num_additional_stations` stay."""
     tools = _tools()
     for name in ("stations", "values", "station_ids"):
         assert "wigos_id" in tools[name].input_schema["properties"], name
@@ -819,10 +819,10 @@ def test_the_options_that_stay_are_arguments_of_their_tools() -> None:
     for name in ("values", "interpolate", "summarize"):
         assert "convert_units" in tools[name].input_schema["properties"], name
     for name in ("interpolate", "summarize"):
-        assert "estimate_extra_stations" in tools[name].input_schema["properties"], name
+        assert "num_additional_stations" in tools[name].input_schema["properties"], name
     properties = tools["values"].input_schema["properties"]
     assert {"plausibility", "plausibility_range", "unit_targets"} <= set(properties)
-    assert not {"wigos_id", "convert_units", "estimate_extra_stations"} & set(_UNUSED_OPTIONS)
+    assert not {"wigos_id", "convert_units", "num_additional_stations"} & set(_UNUSED_OPTIONS)
 
 
 def test_no_tool_text_points_at_an_option_the_tool_does_not_take() -> None:
@@ -887,7 +887,7 @@ def test_the_unused_options_are_let_go_as_null_or_at_the_value_the_server_uses_a
 def test_a_value_of_the_texts_the_route_reads_is_the_server_value_too() -> None:
     """`"0.1"` is read as the route reads a query parameter: let go, as the number is."""
     app, seen = _stand_in()
-    sent = {"estimate_min_gain": "0.1", "estimate_nearby_radius": "1"}
+    sent = {"min_gain_of_value_pairs": "0.1", "estimate_nearby_radius": "1"}
 
     ((result, _),) = _calls(app, [("interpolate", {**_required("interpolate"), **sent})])
 
@@ -921,14 +921,14 @@ def test_a_value_of_the_texts_the_route_reads_is_the_server_value_too() -> None:
         ),
         (
             "interpolate",
-            "estimate_min_gain",
+            "min_gain_of_value_pairs",
             0.5,
             "set the relative gain in value pairs that another station had to bring to be added",
             "This server uses 0.1.",
         ),
         (
             "summarize",
-            "estimate_min_gain",
+            "min_gain_of_value_pairs",
             0.5,
             "set the relative gain in value pairs that another station had to bring to be added",
             "This server uses 0.1.",
@@ -1044,10 +1044,10 @@ def test_a_server_that_sets_these_options_has_its_values_let_go_and_any_other_re
 
 def test_a_server_with_a_malformed_setting_still_refuses_with_the_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     """A setting that cannot be read does not turn the refusal into an error: wetterdienst's defaults stand in."""
-    monkeypatch.setenv("WD_TS_ESTIMATE_MIN_GAIN", "many")
+    monkeypatch.setenv("WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS", "many")
     app, seen = _stand_in()
 
-    ((result, _),) = _calls(app, [("summarize", {**_required("summarize"), "estimate_min_gain": 0.9})])
+    ((result, _),) = _calls(app, [("summarize", {**_required("summarize"), "min_gain_of_value_pairs": 0.9})])
 
     assert result.is_error
     assert "This server uses 0.1." in result.content[0].text
@@ -1056,18 +1056,18 @@ def test_a_server_with_a_malformed_setting_still_refuses_with_the_defaults(monke
 
 @pytest.mark.parametrize("tool", ["glossary", "history", "coverage"])
 def test_a_tool_whose_route_never_took_an_unused_option_refuses_it_as_unknown(tool: str) -> None:
-    """`glossary` never had `estimate_min_gain`: it is an argument it does not take, as before."""
+    """`glossary` never had `min_gain_of_value_pairs`: it is an argument it does not take, as before."""
     app, seen = _stand_in()
 
-    ((result, _),) = _calls(app, [(tool, {**_required(tool), "estimate_min_gain": 0.5})])
+    ((result, _),) = _calls(app, [(tool, {**_required(tool), "min_gain_of_value_pairs": 0.5})])
 
     assert result.is_error
-    assert result.content[0].text.startswith(f"estimate_min_gain is not an argument of {tool}, which takes ")
+    assert result.content[0].text.startswith(f"min_gain_of_value_pairs is not an argument of {tool}, which takes ")
     assert seen == []
 
 
 def test_rest_still_takes_the_unused_options() -> None:
-    """The REST route reads them: `estimate_min_gain=0` is its 422, which only a route that takes it says."""
+    """The REST route reads them: `min_gain_of_value_pairs=0` is its 422, which only a route that takes it says."""
     from fastapi.testclient import TestClient  # noqa: PLC0415
 
     response = TestClient(restapi.app).get(
@@ -1079,12 +1079,12 @@ def test_rest_still_takes_the_unused_options() -> None:
             "latitude": 52.0,
             "longitude": 13.0,
             "timestamp": "2024-01-01",
-            "estimate_min_gain": 0,
+            "min_gain_of_value_pairs": 0,
         },
     )
 
     assert response.status_code == 422
-    assert "estimate_min_gain" in response.text
+    assert "min_gain_of_value_pairs" in response.text
 
 
 def test_the_command_line_still_takes_the_unused_options() -> None:
@@ -1098,7 +1098,7 @@ def test_the_command_line_still_takes_the_unused_options() -> None:
 
     for option in ("--station-end-tolerance-days", "--value-limits", "--plausibility-limits", "--plausibility-step"):
         assert option in values, option
-    for option in ("--estimate-nearby-radius", "--estimate-min-gain"):
+    for option in ("--estimate-nearby-radius", "--min-gain-of-value-pairs"):
         assert option in interpolate, option
 
 
@@ -1109,11 +1109,11 @@ def test_python_still_takes_the_unused_options() -> None:
     options = Options(
         station_end_tolerance_days=3,
         value_limits={"temperature_air_mean_2m": (-30, 45)},
-        estimate_min_gain=0.5,
+        geo_min_gain_of_value_pairs=0.5,
         plausibility={"step": "hard", "limits": "soft"},
     )
 
-    assert (options.station_end_tolerance_days, options.estimate_min_gain) == (3, 0.5)
+    assert (options.station_end_tolerance_days, options.geo_min_gain_of_value_pairs) == (3, 0.5)
     assert (options.plausibility.step, options.plausibility.limits) == ("hard", "soft")
 
 

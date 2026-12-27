@@ -277,12 +277,12 @@ ESTIMATE_CASES = {
         ("interpolate", "summarize"),
     ),
     "estimate_nearby_radius": ({"estimate_nearby_radius": 4.05}, {}, ("interpolate",)),
-    "estimate_min_gain": (
-        {"estimate_min_gain": 0.9, "estimate_extra_stations": 1},
-        {"estimate_extra_stations": 1},
+    "geo_min_gain_of_value_pairs": (
+        {"geo_min_gain_of_value_pairs": 0.9, "geo_num_additional_stations": 1},
+        {"geo_num_additional_stations": 1},
         ("interpolate",),
     ),
-    "estimate_extra_stations": ({"estimate_extra_stations": 0}, {}, ("interpolate",)),
+    "geo_num_additional_stations": ({"geo_num_additional_stations": 0}, {}, ("interpolate",)),
 }
 
 
@@ -358,8 +358,8 @@ CARRIED = {
     "estimate_radius": {"temperature_air_mean_2m": 60.0},
     "estimate_radius_factors": {"daily": 3.0},
     "estimate_nearby_radius": 2.0,
-    "estimate_min_gain": 0.5,
-    "estimate_extra_stations": 5,
+    "geo_min_gain_of_value_pairs": 0.5,
+    "geo_num_additional_stations": 5,
     "station_end_tolerance_days": 7,
     "plausibility": {
         "range": "soft",
@@ -393,7 +393,7 @@ def test_the_cases_name_every_option() -> None:
     assert (
         set(CARRIED) - unread
         == set(Options.model_fields) - unread
-        == set(VALUES_CASES) | {name for name in ESTIMATE_CASES if name.startswith("estimate_")}
+        == set(VALUES_CASES) | {name for name in ESTIMATE_CASES if name.startswith(("estimate_", "geo_"))}
     )
     assert set(CARRIED) - SELECTION_OPTIONS == set(ESTIMATE_CASES)
     assert set(Options.model_fields) >= unread

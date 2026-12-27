@@ -71,21 +71,15 @@ ACCEPTED_BREAKS: dict[str, str] = {
     "GET /api/v1/interpolate: parameter interpolation_station_distance (query) was removed": _RENAMED,
     "GET /api/v1/interpolate: parameter interpolation_station_distance_heterogeneous (query) was removed": _RENAMED,
     "GET /api/v1/interpolate: parameter interpolation_station_distance_homogeneous (query) was removed": _RENAMED,
-    "GET /api/v1/interpolate: parameter min_gain_of_value_pairs (query) was removed": _RENAMED,
-    "GET /api/v1/interpolate: parameter num_additional_stations (query) was removed": _RENAMED,
     "GET /api/v1/interpolate: parameter use_nearby_station_distance (query) was removed": _RENAMED,
     "GET /api/v1/settings 200 application/json.interpolate: member interpolation_station_distance was removed": _ANSWER,
     "GET /api/v1/settings 200 application/json.interpolate: member interpolation_station_distance_heterogeneous was removed": _ANSWER,  # noqa: E501
     "GET /api/v1/settings 200 application/json.interpolate: member interpolation_station_distance_homogeneous was removed": _ANSWER,  # noqa: E501
-    "GET /api/v1/settings 200 application/json.interpolate: member min_gain_of_value_pairs was removed": _ANSWER,
-    "GET /api/v1/settings 200 application/json.interpolate: member num_additional_stations was removed": _ANSWER,
     "GET /api/v1/settings 200 application/json.interpolate: member skip_criteria was removed": _ANSWER,
     "GET /api/v1/settings 200 application/json.interpolate: member skip_empty was removed": _ANSWER,
     "GET /api/v1/settings 200 application/json.interpolate: member skip_threshold was removed": _ANSWER,
     "GET /api/v1/settings 200 application/json.interpolate: member station_distance_resolution_factors was removed": _ANSWER,  # noqa: E501
     "GET /api/v1/settings 200 application/json.interpolate: member use_nearby_station_distance was removed": _ANSWER,
-    "GET /api/v1/settings 200 application/json.summarize: member min_gain_of_value_pairs was removed": _ANSWER,
-    "GET /api/v1/settings 200 application/json.summarize: member num_additional_stations was removed": _ANSWER,
     "GET /api/v1/settings 200 application/json.summarize: member skip_criteria was removed": _ANSWER,
     "GET /api/v1/settings 200 application/json.summarize: member skip_empty was removed": _ANSWER,
     "GET /api/v1/settings 200 application/json.summarize: member skip_threshold was removed": _ANSWER,
@@ -102,8 +96,6 @@ ACCEPTED_BREAKS: dict[str, str] = {
     "GET /api/v1/settings: parameter interpolation_station_distance_heterogeneous (query) was removed": _RENAMED,
     "GET /api/v1/settings: parameter interpolation_station_distance_homogeneous (query) was removed": _RENAMED,
     "GET /api/v1/settings: parameter limits (query) was removed": _RENAMED,
-    "GET /api/v1/settings: parameter min_gain_of_value_pairs (query) was removed": _RENAMED,
-    "GET /api/v1/settings: parameter num_additional_stations (query) was removed": _RENAMED,
     "GET /api/v1/settings: parameter skip_criteria (query) was removed": _RENAMED,
     "GET /api/v1/settings: parameter skip_empty (query) was removed": _RENAMED,
     "GET /api/v1/settings: parameter skip_threshold (query) was removed": _RENAMED,
@@ -117,8 +109,6 @@ ACCEPTED_BREAKS: dict[str, str] = {
     "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsDict was added to the alternatives of the answer": _ANSWER,  # noqa: E501
     "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsOgcFeatureCollection is no longer one of the alternatives": _ANSWER,  # noqa: E501
     "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsOgcFeatureCollection was added to the alternatives of the answer": _ANSWER,  # noqa: E501
-    "GET /api/v1/summarize: parameter min_gain_of_value_pairs (query) was removed": _RENAMED,
-    "GET /api/v1/summarize: parameter num_additional_stations (query) was removed": _RENAMED,
     "GET /api/v1/summarize: parameter summary_station_distance (query) was removed": _RENAMED,
     "GET /api/v1/summarize: parameter summary_station_distance_heterogeneous (query) was removed": _RENAMED,
     "GET /api/v1/summarize: parameter summary_station_distance_homogeneous (query) was removed": _RENAMED,

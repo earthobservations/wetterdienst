@@ -59,9 +59,9 @@ export function serverDataSettings(server: ServerSettings): Partial<DataSettings
   if (heterogeneous !== undefined)
     settings.stationDistanceHeterogeneous = heterogeneous
   // a gain of 0 is no value a request may send, so the explorer keeps its own
-  if (finite(geo.estimate_min_gain) && geo.estimate_min_gain > 0)
-    settings.minGainOfValuePairs = geo.estimate_min_gain
-  if (finite(geo.estimate_extra_stations))
-    settings.numAdditionalStations = Math.min(geo.estimate_extra_stations, MAX_ADDITIONAL_STATIONS)
+  if (finite(geo.min_gain_of_value_pairs) && geo.min_gain_of_value_pairs > 0)
+    settings.minGainOfValuePairs = geo.min_gain_of_value_pairs
+  if (finite(geo.num_additional_stations))
+    settings.numAdditionalStations = Math.min(geo.num_additional_stations, MAX_ADDITIONAL_STATIONS)
   return settings
 }

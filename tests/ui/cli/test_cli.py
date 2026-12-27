@@ -1033,8 +1033,8 @@ def test_cli_estimate_leaves_a_setting_no_option_was_given_for_to_the_environmen
         "WD_TS_ESTIMATE_RADIUS_SMOOTH": "60",
         "WD_TS_ESTIMATE_RADIUS_PATCHY": "15",
         "WD_TS_ESTIMATE_NEARBY_RADIUS": "0",
-        "WD_TS_ESTIMATE_MIN_GAIN": "0.5",
-        "WD_TS_ESTIMATE_EXTRA_STATIONS": "5",
+        "WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS": "0.5",
+        "WD_TS_GEO_NUM_ADDITIONAL_STATIONS": "5",
     }
     options = _settings_of(monkeypatch, [command, *_POINT_ARGS], env)
     assert options.humanize is False
@@ -1042,8 +1042,8 @@ def test_cli_estimate_leaves_a_setting_no_option_was_given_for_to_the_environmen
     assert options.estimate_radius_smooth == 60
     assert options.estimate_radius_patchy == 15
     assert options.estimate_nearby_radius == 0
-    assert options.estimate_min_gain == 0.5
-    assert options.estimate_extra_stations == 5
+    assert options.geo_min_gain_of_value_pairs == 0.5
+    assert options.geo_num_additional_stations == 5
     options = _settings_of(
         monkeypatch,
         [

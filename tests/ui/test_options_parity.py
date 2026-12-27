@@ -175,23 +175,23 @@ CASES = [
         {"interpolate": ["--estimate-nearby-radius=0.5"]},
     ),
     Case(
-        "estimate_min_gain",
+        "geo_min_gain_of_value_pairs",
         0.5,
         "0.5",
         _GEO,
-        {"interpolate": {"estimate_min_gain": "0.5"}, "summarize": {"estimate_min_gain": "0.5"}},
+        {"interpolate": {"min_gain_of_value_pairs": "0.5"}, "summarize": {"min_gain_of_value_pairs": "0.5"}},
         {
-            "interpolate": ["--estimate-min-gain=0.5"],
-            "summarize": ["--estimate-min-gain=0.5"],
+            "interpolate": ["--min-gain-of-value-pairs=0.5"],
+            "summarize": ["--min-gain-of-value-pairs=0.5"],
         },
     ),
     Case(
-        "estimate_extra_stations",
+        "geo_num_additional_stations",
         5,
         "5",
         _GEO,
-        {"interpolate": {"estimate_extra_stations": "5"}, "summarize": {"estimate_extra_stations": "5"}},
-        {"interpolate": ["--estimate-extra-stations=5"], "summarize": ["--estimate-extra-stations=5"]},
+        {"interpolate": {"num_additional_stations": "5"}, "summarize": {"num_additional_stations": "5"}},
+        {"interpolate": ["--num-additional-stations=5"], "summarize": ["--num-additional-stations=5"]},
     ),
     Case(
         "station_end_tolerance_days",
@@ -368,7 +368,7 @@ def test_cli_environment_sets_the_option(monkeypatch: pytest.MonkeyPatch, case: 
 
 #: the query parameters of a route that its tool does not take, by tool: the three that leave a station out, which a
 #: model never used (GH-4471), and the twelve that no plain request needs (GH-4318; `wigos_id`, `convert_units` and
-#: `estimate_extra_stations` stay). The tool lets them go at the server's value and refuses any other
+#: `num_additional_stations` stay). The tool lets them go at the server's value and refuses any other
 #: (`test_mcp_slim_schemas.py`); the server's `WD_TS_*` variable still sets them for a call that gives none, which
 #: `test_mcp_environment_sets_the_option` holds
 _NOT_MCP_ARGUMENTS = frozenset(
@@ -376,7 +376,7 @@ _NOT_MCP_ARGUMENTS = frozenset(
     | {(name, "values") for name in ("value_limits", "station_end_tolerance_days")}
     | {(f"plausibility_{check}", "values") for check in _UNUSED_CHECKS}
     | {("station_end_tolerance_days", "stations")}
-    | {("estimate_min_gain", tool) for tool in _GEO}
+    | {("min_gain_of_value_pairs", tool) for tool in _GEO}
     | {("estimate_nearby_radius", "interpolate")}
 )
 

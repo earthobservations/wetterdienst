@@ -865,8 +865,8 @@ def reduce_to_elevation(
 def extract_station_values(
     param_data: _ParameterData,
     result_series_param: pl.Series,
-    estimate_min_gain: float,
-    estimate_extra_stations: int,
+    min_gain_of_value_pairs: float,
+    num_additional_stations: int,
     *,
     valid_station_groups_exists: bool,
 ) -> bool:
@@ -880,8 +880,8 @@ def extract_station_values(
     # 2. a gain of 10% of timestamps with at least 4 existing values over all stations is seen OR
     # 3. an additional stations_counter is below 3 (used if a station has really no or few values)
     cond1 = param_data.values.shape[1] < 5  # 5: dates plus 4 values
-    cond2 = calculate_gain_of_value_pairs(param_data.values, result_series_param) >= estimate_min_gain
-    cond3 = param_data.additional_station_counter < estimate_extra_stations
+    cond2 = calculate_gain_of_value_pairs(param_data.values, result_series_param) >= min_gain_of_value_pairs
+    cond3 = param_data.additional_station_counter < num_additional_stations
     if not valid_station_groups_exists or cond1 or cond2 or cond3:  # timestamps + 4 stations
         if not (cond1 or cond2):
             param_data.additional_station_counter += 1

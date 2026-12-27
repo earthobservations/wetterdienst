@@ -472,10 +472,10 @@ class Options(BaseSettings):
     # the gain defines how many additional timestamps can be interpolated by adding the specific station and thus
     # getting more timestamps with the required minimum of four values
     # so basically this option considers the extra effort against the gain of additional interpolated timestamps
-    estimate_min_gain: Annotated[float, Field(ge=0)] = 0.10
+    geo_min_gain_of_value_pairs: Annotated[float, Field(ge=0)] = 0.10
     # this option defines how many additional stations are used in the interpolation process independent of the gain
     # of value pairs, so if the gain is not reached anymore, there at least `num` more stations added to the list
-    estimate_extra_stations: Annotated[int, Field(ge=0)] = 3
+    geo_num_additional_stations: Annotated[int, Field(ge=0)] = 3
     # the mode of every plausibility check, `hard` (null the value, `floor`: set it to 0.0, keep the number as
     # `rejected:<check>,raw:`) or `soft` (keep the value, flag it `suspect:<check>`): the checks are the fields of
     # `Plausibility`, set from `WD_TS_PLAUSIBILITY__<CHECK>`. A check not named keeps its default (GH-3676)

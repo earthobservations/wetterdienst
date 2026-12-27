@@ -847,20 +847,22 @@ estimate_nearby_radius_opt = click.option(
         "Default: WD_TS_ESTIMATE_NEARBY_RADIUS if set, else 1"
     ),
 )
-estimate_min_gain_opt = click.option(
-    "--estimate-min-gain",
+min_gain_of_value_pairs_opt = click.option(
+    "--min-gain-of-value-pairs",
     type=click.FloatRange(min=0),
     default=0.1,
     help=(
         "Minimum relative gain in value pairs required to add another station. "
-        "Default: WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1"
+        "Default: WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1"
     ),
 )
-estimate_extra_stations_opt = click.option(
-    "--estimate-extra-stations",
+num_additional_stations_opt = click.option(
+    "--num-additional-stations",
     type=click.IntRange(min=0),
     default=3,
-    help=("Number of additional nearby stations to consider. Default: WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3"),
+    help=(
+        "Number of additional nearby stations to consider. Default: WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3"
+    ),
 )
 
 
@@ -2933,8 +2935,8 @@ def values(
 @longitude_opt
 @elevation_opt
 @estimate_radius_opts
-@estimate_min_gain_opt
-@estimate_extra_stations_opt
+@min_gain_of_value_pairs_opt
+@num_additional_stations_opt
 @estimate_nearby_radius_opt
 @sql_values_opt
 @convert_units_opt
@@ -2960,8 +2962,8 @@ def interpolate(
     estimate_radius: str,
     estimate_radius_smooth: float | None,
     estimate_radius_patchy: float | None,
-    estimate_min_gain: float,
-    estimate_extra_stations: int,
+    min_gain_of_value_pairs: float,
+    num_additional_stations: int,
     estimate_nearby_radius: float,
     timestamp: str,
     start: str,
@@ -3009,8 +3011,8 @@ def interpolate(
             "estimate_radius": estimate_radius,
             "estimate_radius_smooth": estimate_radius_smooth,
             "estimate_radius_patchy": estimate_radius_patchy,
-            "estimate_min_gain": estimate_min_gain,
-            "estimate_extra_stations": estimate_extra_stations,
+            "min_gain_of_value_pairs": min_gain_of_value_pairs,
+            "num_additional_stations": num_additional_stations,
             "estimate_nearby_radius": estimate_nearby_radius,
             "timestamp": timestamp_resolved,
             "issue": issue,
@@ -3057,8 +3059,8 @@ def interpolate(
                 "estimate_radius_patchy",
                 request.estimate_radius_patchy,
             ),
-            "estimate_min_gain": ("estimate_min_gain", request.estimate_min_gain),
-            "estimate_extra_stations": ("estimate_extra_stations", request.estimate_extra_stations),
+            "min_gain_of_value_pairs": ("geo_min_gain_of_value_pairs", request.min_gain_of_value_pairs),
+            "num_additional_stations": ("geo_num_additional_stations", request.num_additional_stations),
             "estimate_nearby_radius": ("estimate_nearby_radius", request.estimate_nearby_radius),
         }
     )
@@ -3088,8 +3090,8 @@ def interpolate(
 @longitude_opt
 @elevation_opt
 @estimate_radius_opts
-@estimate_min_gain_opt
-@estimate_extra_stations_opt
+@min_gain_of_value_pairs_opt
+@num_additional_stations_opt
 @sql_values_opt
 @convert_units_opt
 @unit_targets_opt
@@ -3114,8 +3116,8 @@ def summarize(
     estimate_radius: str,
     estimate_radius_smooth: float | None,
     estimate_radius_patchy: float | None,
-    estimate_min_gain: float,
-    estimate_extra_stations: int,
+    min_gain_of_value_pairs: float,
+    num_additional_stations: int,
     timestamp: str,
     start: str,
     end: str,
@@ -3162,8 +3164,8 @@ def summarize(
             "estimate_radius": estimate_radius,
             "estimate_radius_smooth": estimate_radius_smooth,
             "estimate_radius_patchy": estimate_radius_patchy,
-            "estimate_min_gain": estimate_min_gain,
-            "estimate_extra_stations": estimate_extra_stations,
+            "min_gain_of_value_pairs": min_gain_of_value_pairs,
+            "num_additional_stations": num_additional_stations,
             "timestamp": timestamp_resolved,
             "issue": issue,
             "station": station,
@@ -3208,8 +3210,8 @@ def summarize(
                 "estimate_radius_patchy",
                 request.estimate_radius_patchy,
             ),
-            "estimate_min_gain": ("estimate_min_gain", request.estimate_min_gain),
-            "estimate_extra_stations": ("estimate_extra_stations", request.estimate_extra_stations),
+            "min_gain_of_value_pairs": ("geo_min_gain_of_value_pairs", request.min_gain_of_value_pairs),
+            "num_additional_stations": ("geo_num_additional_stations", request.num_additional_stations),
         }
     )
 

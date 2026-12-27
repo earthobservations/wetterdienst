@@ -328,8 +328,8 @@ def _take_station_values(param_data: _ParameterData, series: pl.Series, options:
     if not param_data.finished and extract_station_values(
         param_data,
         series,
-        estimate_min_gain=options.estimate_min_gain,
-        estimate_extra_stations=options.estimate_extra_stations,
+        min_gain_of_value_pairs=options.geo_min_gain_of_value_pairs,
+        num_additional_stations=options.geo_num_additional_stations,
         valid_station_groups_exists=True,
     ):
         return True
