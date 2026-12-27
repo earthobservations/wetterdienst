@@ -309,7 +309,7 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 | Part | When | What it holds |
 | --- | --- | --- |
-| `values` | always | one entry per parameter and timestamp: `value`, `distance_mean` (km) and `taken_station_ids`, the stations it was made from |
+| `values` | always | one entry per parameter and timestamp: `value`, `distance_mean` (km) and `taken_station_ids`, the four stations picked for it (three are blended) or the one nearby |
 | `metadata` | always | [source, licence, credit line, your request, counts and warnings](answers.md) |
 | `stations` | `with_stations=true` | the stations used, once per dataset, with `distance` (km) and `elevation_difference` (m, null where the point has no elevation) from the point |
 | `settings` | `with_metadata=true` | the settings the answer was got with |

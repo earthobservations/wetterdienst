@@ -140,7 +140,8 @@ function onKey(event: KeyboardEvent) {
   chart?.dispatchAction({ type: 'hideTip' })
   // ECharts leaves a tooltip that the pointer is in: it is hidden here
   const tip = root.value?.querySelector<HTMLElement>('.live-estimate-tip')
-  if (tip && tip.style.visibility !== 'hidden' && tip.style.display !== 'none') {
+  // (the box is in the page, empty, from the first drawing on: only one with content has been shown, and takes the key)
+  if (tip?.childElementCount && tip.style.visibility !== 'hidden' && tip.style.display !== 'none') {
     tip.style.visibility = 'hidden'
     event.preventDefault()
   }

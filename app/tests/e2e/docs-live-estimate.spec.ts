@@ -284,6 +284,11 @@ test('closes the chart\'s tooltip at Escape, and the pointer can move onto it', 
   await open(page, PAGE)
   const chart = page.locator('.live-estimate-chartbox')
   await chart.scrollIntoViewIfNeeded()
+  // whether the chart took the last Escape for itself
+  await page.evaluate(() => window.addEventListener('keydown', event => document.body.dataset.taken = String(event.defaultPrevented)))
+  // with no tooltip shown, the key is left to whatever else it closes (the search, a menu)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('body')).toHaveAttribute('data-taken', 'false')
   await chart.hover({ position: { x: 200, y: 100 } })
   const tip = page.locator('.live-estimate-tip')
   await expect(tip).toBeVisible()
@@ -291,6 +296,7 @@ test('closes the chart\'s tooltip at Escape, and the pointer can move onto it', 
   await expect(tip).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(tip).toBeHidden()
+  await expect(page.locator('body')).toHaveAttribute('data-taken', 'true')
 })
 
 test('leaves the map as the reader zoomed it when only the days change', async ({ page, baseURL }) => {
