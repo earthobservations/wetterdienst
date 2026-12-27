@@ -37,7 +37,7 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
     parameters=["daily/precipitation_more"],
-    periods="historical",
+    periods=["historical"],
 )
 
 stations = request.all()
@@ -56,7 +56,7 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
     parameters=["daily/precipitation_more"],
-    periods="historical",
+    periods=["historical"],
 )
 
 first_values = next(request.all().values().query())
@@ -75,7 +75,7 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
     parameters=["daily/climate_summary/precipitation_amount"],
-    periods="historical",
+    periods=["historical"],
 )
 
 first_values = next(request.all().values().query())
@@ -94,7 +94,7 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
     parameters=["daily/precipitation_more/precipitation_amount"],
-    periods="historical",
+    periods=["historical"],
 )
 
 first_values = next(request.all().values().query())

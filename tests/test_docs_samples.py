@@ -1578,34 +1578,55 @@ def _pages_with_python() -> list[Path]:
     return [path for path in _sample_files() if any(sample.kind == "python" for sample in _samples(path))]
 
 
-def _tuples_of_parameters(tree: ast.AST) -> Iterator[ast.expr]:
-    """Give the values of ``parameters=`` that are written as a tuple, or as a list that holds one."""
+#: the one example that shows that a single period can be given as a string (``docs/usage/python-api/request.md``)
+_ONE_PERIOD_AS_A_STRING = "periods='recent'"
+
+
+def _not_lists(tree: ast.AST) -> Iterator[str]:
+    """Give ``parameters=`` and ``periods=`` that are written as a tuple, a set, a single value or a list of tuples.
+
+    ``None``, a name and the result of a call say nothing about the form (the REST sample joins a list to a string).
+    """
     for node in ast.walk(tree):
-        if isinstance(node, ast.keyword) and node.arg == "parameters":
-            values = node.value.elts if isinstance(node.value, ast.List) else [node.value]
-            if any(isinstance(value, ast.Tuple) for value in values):
-                yield node.value
+        if isinstance(node, ast.keyword) and node.arg in ("parameters", "periods"):
+            value = node.value
+            items = value.elts if isinstance(value, ast.List) else []
+            literal = isinstance(value, ast.Tuple | ast.Set | ast.Attribute) or (
+                isinstance(value, ast.Constant) and value.value is not None
+            )
+            if literal or any(isinstance(item, ast.Tuple) for item in items):
+                yield f"{node.arg}={ast.unparse(value)}"
 
 
-def test_the_examples_pass_parameters_as_a_list_of_strings() -> None:
-    """A tuple of the parts is accepted, but the examples show one form: ``["daily/kl"]``."""
+def test_the_examples_pass_parameters_and_periods_as_lists() -> None:
+    """Other forms are accepted, but the examples show one: ``parameters=["daily/kl"], periods=["recent"]``."""
     trees = [
-        (sample.where, statement)
+        (path, statement)
         for path in _sample_files()
         for sample in _samples(path)
         if sample.kind == "python"
         for statement, _ in _statements(sample)
     ]
-    trees += [(str(path), ast.parse(path.read_text(encoding="utf8"))) for path in (ROOT / "examples").rglob("*.py")]
+    trees += [(path, ast.parse(path.read_text(encoding="utf8"))) for path in (ROOT / "examples").rglob("*.py")]
 
-    assert not [f"{where}: {ast.unparse(value)}" for where, tree in trees for value in _tuples_of_parameters(tree)]
+    found = [(path.relative_to(ROOT).as_posix(), written) for path, tree in trees for written in _not_lists(tree)]
+
+    assert found == [("docs/usage/python-api/request.md", _ONE_PERIOD_AS_A_STRING)]
 
 
-def test_the_search_for_tuples_of_parameters_finds_both_forms() -> None:
-    """One tuple, or a list of them."""
-    tree = ast.parse('f(parameters=("daily", "kl"))\nf(parameters=[("daily", "kl")])\nf(parameters=["daily/kl"])')
-
-    assert len(list(_tuples_of_parameters(tree))) == 2
+@pytest.mark.parametrize(
+    "written",
+    [
+        'parameters=("daily", "kl")',
+        'parameters=[("daily", "kl")]',
+        'parameters="daily/kl"',
+        'periods={"now"}',
+        "periods=Period.NOW",
+    ],
+)
+def test_the_search_for_other_forms_finds_them(written: str) -> None:
+    """Tuple, list of tuples, string and set."""
+    assert len(list(_not_lists(ast.parse(f"f({written})")))) == 1
 
 
 def _pages_with_cells() -> list[Path]:

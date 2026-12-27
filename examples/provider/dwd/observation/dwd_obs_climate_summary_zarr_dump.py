@@ -18,7 +18,7 @@ def create_dwd_climate_summary_zarr_dump(filepath: Path, *, test: bool) -> None:
     """Create a Zarr dump of DWD climate summary data."""
     request = DwdObservationRequest(
         parameters=["daily/climate_summary"],
-        periods="historical",
+        periods=["historical"],
     ).all()
     meta = request.df
     data = []

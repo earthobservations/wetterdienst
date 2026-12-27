@@ -17,7 +17,7 @@ def stations_filter_by_examples() -> None:
     """Retrieve stations of DWD that measure temperature."""
     request = DwdObservationRequest(
         parameters=["hourly/temperature_air"],
-        periods="recent",
+        periods=["recent"],
         start=datetime(2020, 1, 1, tzinfo=ZoneInfo("UTC")),
         end=datetime(2020, 1, 20, tzinfo=ZoneInfo("UTC")),
     )
