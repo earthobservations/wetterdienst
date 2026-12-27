@@ -28,8 +28,9 @@ every value read, as the source may not have published it, nor, for `subdaily` v
 of the values read lies.
 
 For some networks it reads no further than described below, so a value can be null although a station farther out has
-one: forecasts such as MOSMIX and ECCC, whose station lists do not say what a station holds, and KNMI and AEMET, where
-each station costs a request of a limited number.
+one: those whose station list gives no dates (forecasts such as MOSMIX, IMGW, DWD POI and road weather, among others)
+or dates that do not say what a station holds (ECCC), and KNMI and AEMET, where each station costs a request of a
+limited number.
 
 ![A summary takes the value of one station at each timestamp](../../assets/summary.png)
 
