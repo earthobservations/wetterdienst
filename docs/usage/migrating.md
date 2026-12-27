@@ -219,7 +219,7 @@ needs a new `except`. The classes are those of [Errors](python-api/exceptions.md
 A canonical parameter was renamed where its name claimed another statistic, window or quantity than its source
 states. The old name is refused and the error names the new one (`'wind_speed' was renamed to 'wind_speed_mean' in
 this dataset`); the same applies to a name in a request, in a `parameter` filter, in a wide column and in a
-`geo_station_distance` key. A name the source itself uses still selects its row (`wind_speed` of `metno/frost`,
+`estimate_radius` key. A name the source itself uses still selects its row (`wind_speed` of `metno/frost`,
 `wind_direction` of `eccc/observation` and of the Met Office hourly weather) and comes back under the new name. The
 rule is [The statistic in a name](../data/parameters.md#the-statistic-in-a-name), and its page lists every row of the
 0.210.0 renames by network, resolution and dataset.

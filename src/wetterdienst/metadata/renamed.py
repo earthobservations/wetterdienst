@@ -26,8 +26,6 @@ RENAMED_COLUMNS: dict[str, str] = {
 }
 
 
-#: options renamed on the way to 1.0 (GH-5183), old name to new, as `Options` has them; `WD_TS_` and the name in
-#: capitals is the variable of each. `skip_empty` and `skip_threshold` became one option (`min_coverage`) and are told
 #: canonical parameter names, old name to new
 RENAMED_PARAMETERS: dict[str, str] = {
     # GH-2032: misspelt, German or mistranslated names (evaporation targets follow GH-2038 below)

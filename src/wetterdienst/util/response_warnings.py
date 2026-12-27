@@ -69,7 +69,7 @@ MISSING_VALUE_MARKER_MESSAGE = (
 )
 
 #: the code of the warning a REST answer carries when the request named an option by the name it had before 1.0.0
-#: (GH-5183, `ui.renamed_query`), one for each such name
+#: (GH-5183, `ui.renamed_query`), one for all such names of a request
 DEPRECATED_OPTION = "deprecated-option"
 
 #: the code of the warning that counts the wind directions the source wrote as a calm (GH-3696): a calm is a state of

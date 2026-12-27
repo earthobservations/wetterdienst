@@ -1690,7 +1690,7 @@ class TimeseriesRequest:
         In other words, use ``stations.values().all().df_stations`` (not
         ``stations.df``) to see the ``rank`` closest stations that actually returned
         data. Enable the option ``min_coverage`` to walk past a station that returned data but
-        too little of it, as ``min_coverage`` and ``min_coverage_by`` define.
+        too little of it, with its share judged as ``min_coverage_by`` says.
 
         Args:
             latlon: Latitude and longitude for the requested point, within -90..90 and -180..180 degrees.

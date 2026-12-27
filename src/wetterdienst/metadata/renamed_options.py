@@ -28,9 +28,6 @@ OLD_OPTIONS = (*COVERAGE_OPTIONS, *RENAMED_OPTIONS)
 SKIP_THRESHOLD_DEFAULT = 0.95
 
 
-#: the query parameters of the REST API that were renamed (GH-5183), by route, old name to new. The REST API reads
-#: these until 1.0 (`ui.renamed_query`), the command line and the MCP tools refuse them and name the new one. The
-#: two of `skip_empty` are not here, as they become one parameter (`COVERAGE_OPTIONS`)
 def _radius_parameters(prefix: str) -> dict[str, str]:
     return {
         f"{prefix}_station_distance": "estimate_radius",
@@ -50,6 +47,9 @@ _INTERPOLATE_PARAMETERS = {
 }
 _SUMMARIZE_PARAMETERS = _radius_parameters("summary")
 
+#: the query parameters of the REST API that were renamed (GH-5183), by route, old name to new. The REST API reads
+#: these until 1.0 (`ui.renamed_query`), the command line and the MCP tools refuse them and name the new one. The
+#: two of `skip_empty` are not here, as they become one parameter (`COVERAGE_OPTIONS`)
 RENAMED_OPTION_PARAMETERS: dict[str, dict[str, str]] = {
     "stations": {"station_window_end_buffer": "station_end_tolerance_days"},
     "values": _VALUES_PARAMETERS,

@@ -112,7 +112,7 @@ stations.values().all().df_stations.select(
 ```
 
 `Options(min_coverage=0.95)` also passes over a station with too little data, as `min_coverage_by`
-define ([options](../settings.md#options)).
+defines ([options](../settings.md#options)).
 
 (filter-by-region)=
 
