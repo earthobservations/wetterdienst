@@ -601,9 +601,55 @@ def test_under_a_quota_the_warning_speaks_of_the_nearest_stations_it_weighs(
     _estimate("interpolate", INSIDE, TEMPERATURE)
 
     (warning,) = _told(POINT_NOT_SURROUNDED)
-    assert "the 12 nearest of the 14 stations listed within 40 km" in warning["message"]
+    assert "the 14 stations listed within 40 km" in warning["message"]
+    assert "only the nearest are weighed" in warning["message"]
     assert "A wider distance" not in warning["message"]
     assert "`summarize` takes the nearest station's value" in warning["message"]
+
+
+def test_under_a_quota_twelve_listed_are_all_that_are_weighed_and_no_wider_distance_is_advised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A station farther out than the twelve would not be weighed (GH-5191)."""
+    stations = {f"2{i:04}": (52.05 + 0.002 * i, 7.9 + 0.02 * i, f"N{i}") for i in range(12)}
+    _serve(monkeypatch, stations, _on(stations, "temperature_air_mean_2m"))
+    monkeypatch.setattr(DwdObservationRequest, "_station_read_costs_quota", True)
+
+    _estimate("interpolate", INSIDE, TEMPERATURE)
+
+    (warning,) = _told(POINT_NOT_SURROUNDED)
+    assert "A wider distance" not in warning["message"]
+    assert "are weighed" not in warning["message"]
+
+
+def test_under_a_quota_an_empty_station_at_the_point_is_told_though_stations_never_weighed_lie_behind_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The two to the south are the thirteenth and fourteenth nearest, and are never read."""
+    stations = {f"2{i:04}": (52.05 + 0.002 * i, 7.9 + 0.02 * i, f"N{i}") for i in range(11)}
+    stations |= {"00000": (*INSIDE, "Here"), "30000": (51.8, 7.8, "A"), "30001": (51.8, 8.2, "B")}
+    _serve(monkeypatch, stations, _on([s for s in stations if s != "00000"], "temperature_air_mean_2m"))
+    monkeypatch.setattr(DwdObservationRequest, "_station_read_costs_quota", True)
+
+    result = _estimate("interpolate", INSIDE, TEMPERATURE)
+
+    assert result.df.get_column("value").to_list() == [None]
+    assert len(_told(POINT_NOT_SURROUNDED)) == 1
+
+
+def test_a_station_left_out_for_its_height_is_named_and_not_counted_as_absent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Four are listed within the distance, and the one that would surround the point has no elevation (GH-5191)."""
+    stations = {"1": (52.1, 7.9, "A"), "2": (52.1, 8.1, "B"), "3": (52.15, 8.0, "C"), "4": (51.9, 8.0, "D")}
+    _serve(monkeypatch, stations, _on(stations, "temperature_air_mean_2m"), elevations={"4": None})
+
+    begin_response()
+    _request(TEMPERATURE).interpolate(INSIDE, elevation=100.0)
+
+    (warning,) = _told(POINT_NOT_SURROUNDED)
+    assert "the 3 stations listed within 40 km" in warning["message"]
+    assert "1 more within that distance is left out, having no elevation" in warning["message"]
 
 
 def test_stations_that_surround_the_point_but_hold_no_readings_at_one_time_are_told_by_neither(

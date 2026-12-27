@@ -286,8 +286,12 @@ class SurroundedParameter(NamedTuple):
     listed_surround: bool
     #: whether any of them gave a value
     gave_values: bool
-    #: the most of them weighed at a timestamp, the nearest, where that is fewer than all
-    weighed: int | None
+    #: whether, at some timestamp, more were listed than the most that are weighed, the nearest
+    capped: bool
+    #: whether a station farther out than those listed would be weighed at no timestamp
+    full: bool
+    #: the stations listed within the distance that `listed` does not count, left out for having no elevation
+    without_elevation: int
 
 
 def warn_point_not_surrounded(options: Options, unanswered: Collection[SurroundedParameter]) -> None:
@@ -295,46 +299,46 @@ def warn_point_not_surrounded(options: Options, unanswered: Collection[Surrounde
 
     Parameters of a dataset with the same stations and distance are one warning.
     """
-    groups: dict[tuple[str, str, float, DistanceOption, int, float, bool, bool, int | None], list[str]] = {}
+    groups: dict[tuple[SurroundedParameter, float, DistanceOption], list[str]] = {}
     for parameter in unanswered:
         key = (
-            parameter.resolution,
-            parameter.dataset,
+            parameter._replace(name=""),
             options.estimate_radius_for(parameter.name, parameter.resolution),
             distance_option(options, parameter.name, parameter.resolution),
-            parameter.listed,
-            parameter.nearest,
-            parameter.listed_surround,
-            parameter.gave_values,
-            parameter.weighed,
         )
         groups.setdefault(key, []).append(parameter.name)
-    for key, names in groups.items():
-        resolution, dataset, radius, option, listed, nearest, listed_surround, gave_values, weighed = key
+    for (of_key, radius, option), names in groups.items():
+        resolution, dataset, listed, nearest = of_key.resolution, of_key.dataset, of_key.listed, of_key.nearest
         stations = (
             f"the {listed} stations listed within {radius:g} km (the nearest {_km(nearest)} km away)"
             if listed > 1
             else f"the one station listed within {radius:g} km ({_km(nearest)} km away)"
         )
-        if weighed is not None:
-            stations = f"the {weighed} nearest of {stations}"
-        if not listed_surround:
+        if not of_key.listed_surround:
             why = f"{stations} {'do' if listed > 1 else 'does'} not surround the point at any time"
-        elif gave_values:
+        elif of_key.gave_values:
             why = f"those of {stations} that gave a value do not surround the point"
         else:
             why = f"without those that gave no value, {stations} do not surround the point"
-        # a wider distance adds farther stations, which are not weighed where the nearest already fill the number
+        notes = ""
+        if of_key.capped:
+            notes += " Of the stations listed at a time, only the nearest are weighed."
+        if (left_out := of_key.without_elevation) > 0:
+            notes += (
+                f" {left_out} more within that distance {'is' if left_out == 1 else 'are'} left out, having no "
+                "elevation to set against the one asked about."
+            )
+        # a wider distance adds stations farther out, which are not weighed where the nearest already fill the number
         wider = (
-            f"A wider distance ({option.name()}) may reach stations that do; `summarize` takes"
-            if weighed is None
-            else "`summarize` takes"
+            "`summarize` takes"
+            if of_key.full
+            else f"A wider distance ({option.name()}) may reach stations that do; `summarize` takes"
         )
         warn_response(
             log,
             POINT_NOT_SURROUNDED,
             f"No value could be interpolated for {', '.join(names)} of {resolution}/{dataset}: {why}, and an "
-            f"interpolation needs three that do. {wider} the nearest station's value, with none around "
+            f"interpolation needs three that do.{notes} {wider} the nearest station's value, with none around "
             "the point.",
             parameter=_parameter_of(resolution, dataset, names),
         )

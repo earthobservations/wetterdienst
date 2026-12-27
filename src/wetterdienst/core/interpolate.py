@@ -233,13 +233,15 @@ class Coverage(NamedTuple):
     nearest: float
     #: whether the candidates listed at some timestamp of the answer give the point a value, had they all a reading
     listed_surround: bool
-    #: whether those of them that may have a value do: those that gave one, at whatever timestamps, where any did, and
-    #: otherwise those not read. True where each was read and gave none
+    #: whether those that gave a value, at whatever timestamps, do. Where none gave one, True only if each of them was
+    #: read: one not read is one that could not have given the point a value beside the others
     values_surround: bool
     #: whether any of them gave a value
     gave_values: bool
-    #: the most of them weighed at a timestamp, where that is fewer than all
-    weighed: int | None
+    #: whether, at some timestamp, more were listed than the most that are weighed
+    capped: bool
+    #: whether the most that are weighed are listed at every timestamp, so that one farther out is at none
+    full: bool
 
 
 def warn_unsurrounded(
@@ -281,7 +283,9 @@ def warn_unsurrounded(
                 nearest=of_key.nearest,
                 listed_surround=of_key.listed_surround,
                 gave_values=of_key.gave_values,
-                weighed=of_key.weighed,
+                capped=of_key.capped,
+                full=of_key.full,
+                without_elevation=dropped.count if dropped else 0,
             )
         )
     warn_point_not_surrounded(options, unanswered)
@@ -444,16 +448,24 @@ def request_stations(  # noqa: C901, PLR0915
         for series in columns:
             stations_dict[series.name] = positions[series.name]
         if coverage is not None:
-            # without a value from any, those not read may still have one: a station near the point is read alone
-            possible = [series.name for series in columns] or [s for s in plan.station_ids if s not in read]
-            quota = request._station_read_costs_quota  # noqa: SLF001
+            # the most listed at each timestamp, where each station read costs a request of a quota
+            at_most = (
+                plan.listed.sum_horizontal() == STATIONS_UNDER_A_QUOTA
+                if request._station_read_costs_quota  # noqa: SLF001
+                else pl.Series([False])
+            )
             coverage[plan.key] = Coverage(
                 listed=len(plan.station_ids),
                 nearest=positions[plan.station_ids[0]][2],
                 listed_surround=surrounds.get(plan.key, False),
-                values_surround=not possible or weigh(tuple(possible)) is not None,
+                values_surround=(
+                    weigh(tuple(series.name for series in columns)) is not None
+                    if columns
+                    else all(s in read for s in plan.station_ids)
+                ),
                 gave_values=bool(columns),
-                weighed=STATIONS_UNDER_A_QUOTA if quota and len(plan.station_ids) > STATIONS_UNDER_A_QUOTA else None,
+                capped=bool(at_most.any()) and len(plan.station_ids) > STATIONS_UNDER_A_QUOTA,
+                full=bool(at_most.all()),
             )
     for station_id in stations_dict:
         if data_updated is not None and station_id in updated:
