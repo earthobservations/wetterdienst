@@ -511,10 +511,14 @@ let pendingAddressPoint: Point | null = null
 /** The position the address named, which stays its place where no station is within reach of it */
 const typedPoint = ref<Point | null>(null)
 const { position: rememberedPosition } = useMyLocation()
-/** The station and the position that an address had named when "Use my location" was pressed: one named since is later than the press (GH-5143) */
-let namedAtPress: { station: string | null, point: Point | null } = { station: null, point: null }
+/**
+ * What the reader chose since the page was opened, counted: a station or a position an address from outside names, and a click on the map or its centre. A
+ * position the browser gives only after one of these is marked, and picks nothing (GH-5143, GH-5166). Not read off what is shown, which the map's own writes reset
+ */
+let readerChoices = 0
+let choicesAtPress = 0
 function onLocate() {
-  namedAtPress = { station: selectedId.value, point: typedPoint.value }
+  choicesAtPress = readerChoices
 }
 // "Forget my position" takes the position off the map and out of the panel: the mark, the place it made (the station
 // stays picked, as the reader's station, with no place apart from it) and a lookup that was waiting for the list
@@ -542,8 +546,8 @@ function pickPosition(point: Point) {
 
 function onPosition(point: Point) {
   myPosition.value = point
-  // a station picked meanwhile takes the button, and with it the answer, out of the page: what is left is an address opened while the list is loading
-  if ((selectedId.value && selectedId.value !== namedAtPress.station) || (typedPoint.value && typedPoint.value !== namedAtPress.point))
+  // a station picked from the list or the map needs no count: the panel of the station takes the button, and with it the answer, out of the page
+  if (readerChoices !== choicesAtPress)
     return
   locateCount.value++
   if (listStatus.value === 'success') {
@@ -671,6 +675,9 @@ function pickAt(point: Point, tolerance: number, focus = false, tap = 0, disc = 
  * more), `tap` how far a station can be for a finger (none for a mouse), both measured by the map, in kilometres.
  */
 function onPick(point: Point & { tolerance: number, tap?: number, disc?: number }) {
+  // nothing is picked until the list has come (`pickAt`), so it is no choice to hold against a position
+  if (listStatus.value === 'success')
+    readerChoices++
   pickAt(point, point.tolerance, false, point.tap ?? 0, point.disc ?? 0)
 }
 
@@ -679,6 +686,9 @@ function onPick(point: Point & { tolerance: number, tap?: number, disc?: number 
  * a click with a mouse that is not on a dot would pick (no ring of a finger): the keyboard's way to a place
  */
 function pickCentre() {
+  // nothing is picked until the list has come (`pickAt`), so it is no choice to hold against a position
+  if (listStatus.value === 'success')
+    readerChoices++
   pickAt({ latitude: view.value.latitude, longitude: view.value.longitude }, SAME_PLACE_KM, true, 0, 0, { kind: 'centre' })
 }
 
@@ -784,6 +794,7 @@ function takeAddressPoint(query: Record<string, unknown>) {
   typedPoint.value = point
   if (!point)
     return
+  readerChoices++
   // a position asked about later than the reader's own takes its place in the wait for the list
   pendingPosition = null
   // the map moves to the position at once, whether or not the list of stations comes (a failed list shows its error and the map is where it was asked about)
@@ -1104,6 +1115,7 @@ function takeAddress(query: Record<string, unknown>) {
   // an address from outside that names a station names something else than the positions that wait for the list, which are not picked over it (GH-5143); the
   // map's own writes, which name what it shows, do not get here
   if (named.stationId) {
+    readerChoices++
     pendingAddressPoint = null
     pendingPosition = null
   }

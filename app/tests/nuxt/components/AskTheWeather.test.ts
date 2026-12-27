@@ -1348,3 +1348,26 @@ describe('a place chosen while the browser is still asked for the position (GH-5
     expect(wrapper.find('[data-testid="place-button"]').text()).not.toContain('Hamburg-Fuhlsbüttel')
   })
 })
+
+describe('a lookup of the position that a chosen place drops (GH-5166)', () => {
+  it('takes the button out of "Locating" at once', async () => {
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => success({ coords: { latitude: 53.6012, longitude: 10.0499 } }))
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    holdNearest = new Promise(() => {})
+    onTestFinished(() => {
+      holdNearest = null
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountAsk()
+    const button = () => wrapper.find('[data-testid="use-my-location-button"]')
+    await button().trigger('click')
+    await vi.waitFor(() => expect(asked('stations')).toHaveLength(1))
+    expect(button().attributes('aria-busy')).toBe('true')
+    wrapper.findComponent(SavedPlaces).vm.$emit('choose', { kind: 'station', id: 's', name: 'Schleswig', region: null, latitude: 54.5, longitude: 9.5, station: { provider: 'dwd', network: 'observation', id: '04466' } })
+    await flushPromises()
+    expect(button().attributes('aria-busy')).toBe('false')
+  })
+})

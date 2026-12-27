@@ -1640,6 +1640,33 @@ describe('what is chosen while the list of the stations is loading', () => {
     expect((await arrives(wrapper, open)).text()).toBe(name)
   })
 
+  it('keeps the position of an address opened after the press, also where the station before it had the map write its own address', async () => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap('/map?station=10865')
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    await useRouter().push('/map?lat=48.1&lon=11.5')
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.lat).toBeUndefined())
+    browser.fix()
+    await nextTick()
+    expect((await arrives(wrapper, open)).text()).toBe('MUENCHEN-STADT')
+  })
+
+  it('picks nothing for a position the browser gives after a click that found no station', async () => {
+    const browser = mockBrowser()
+    const wrapper = await mountMap('/map')
+    await listed(wrapper)
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    stage.emit('pick', { latitude: -33.9, longitude: 151.2, tolerance: 0.5 })
+    await vi.waitFor(() => expect(wrapper.text()).toContain('No station within'))
+    browser.fix()
+    await vi.waitFor(() => expect(stage.props.position).toEqual({ latitude: 52.52, longitude: 13.4 }))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(headingOf(wrapper).exists()).toBe(false)
+  })
+
   // why no guard is needed once the list is in: the station's panel takes the button, and its answer, out of the page
   it('is not overridden by a position the browser gives after a station was picked', async () => {
     const browser = mockBrowser()

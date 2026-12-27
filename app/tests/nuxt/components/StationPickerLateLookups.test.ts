@@ -16,7 +16,8 @@ const berlin = { station_id: '00433', name: 'Berlin-Tempelhof', region: 'Berlin'
 const potsdam = { station_id: '03987', name: 'Potsdam', region: 'Brandenburg', latitude: 52.38, longitude: 13.06 }
 const hamburg = { station_id: '01975', name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.63, longitude: 10.0 }
 const stations = [berlin, potsdam, hamburg]
-const toelz = { kind: 'town' as const, id: 'toelz', name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596 }
+// a town within reach of the station the lookup answers, so that a late answer that is not dropped is picked
+const mitte = { kind: 'town' as const, id: 'mitte', name: 'Mitte', region: 'Berlin, Germany', latitude: 52.52, longitude: 13.41 }
 
 registerEndpoint('/_search/places', () => ({ state: 'ok', places: [{ id: '1', name: 'Monaco', kind: 'town', region: null, latitude: 43.7, longitude: 7.4 }] }))
 
@@ -99,7 +100,7 @@ const lookups = {
     button.$emit('press')
     button.$emit('position', { latitude: 52.52, longitude: 13.41 })
   },
-  'a saved place': (wrapper: VueWrapper) => wrapper.findComponent(SavedPlaces).vm.$emit('choose', toelz),
+  'a saved place': (wrapper: VueWrapper) => wrapper.findComponent(SavedPlaces).vm.$emit('choose', mitte),
 }
 
 /** Opens the gate, and waits until the answer has reached the page */
@@ -176,7 +177,7 @@ describe('a place chosen in the search while the lookup of the position is out',
 describe('the browser that is still asked for the position', () => {
   it.each([
     ['a station picked', (vm: any) => pickBySearch(vm, [hamburg])],
-    ['a saved place chosen', (_vm: any, wrapper: VueWrapper) => wrapper.findComponent(SavedPlaces).vm.$emit('choose', { ...toelz, kind: 'station', name: hamburg.name, station: { provider: 'dwd', network: 'observation', id: hamburg.station_id } })],
+    ['a saved place chosen', (_vm: any, wrapper: VueWrapper) => wrapper.findComponent(SavedPlaces).vm.$emit('choose', { ...mitte, kind: 'station', name: hamburg.name, station: { provider: 'dwd', network: 'observation', id: hamburg.station_id } })],
   ])('has its late position picked no station after %s', async (_name, act) => {
     const browser = mockBrowser()
     open()

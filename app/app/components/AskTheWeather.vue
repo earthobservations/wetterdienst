@@ -363,6 +363,12 @@ watch(position, (now) => {
   if (outage.value?.kind === 'position')
     outage.value = null
 }, { flush: 'sync' })
+/** A place the reader chose: the lookup of the position that is out is over with it, its spinner as well, and a position the browser has yet to give is not used */
+function choseByHand() {
+  readerChoices++
+  locateRequest++
+  locating.value = false
+}
 function onLocate() {
   choicesAtPress = readerChoices
 }
@@ -424,7 +430,7 @@ useFocusAfterRetry(() => !!shownOutage.value, outageNotice, placeButton)
 function onPlace(chosen: { id: string }) {
   // the station the link names, which is not the place (its lookup is under way, or failed): the link's `place` does not change, so nothing else looks it up (GH-5011)
   const lookUpAgain = route.query.place === chosen.id && place.value.id !== chosen.id
-  readerChoices++
+  choseByHand()
   claim()
   placeOpen.value = false
   placeFailed.value = false
@@ -474,7 +480,7 @@ async function chooseTown(town: PlaceInLink, label?: string, again: () => Promis
   return found
 }
 function onTown(match: PlaceMatch) {
-  readerChoices++
+  choseByHand()
   placeOpen.value = false
   return chooseTown({ name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) })
 }
@@ -569,7 +575,7 @@ async function applyAsTown(entry: SavedPlace, writeLink: boolean, asked: 'town' 
 }
 /** An entry chosen in the dropdown: it is the default once it is the place, not before (a lookup that finds no station, or is overtaken, changes nothing of the list) */
 async function onSavedChoose(entry: SavedPlace) {
-  readerChoices++
+  choseByHand()
   if (await applyEntry(entry))
     saved.setDefault(entry.id)
 }

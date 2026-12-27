@@ -20,11 +20,12 @@ Types of changes:
 
 - A lookup of a station on the start page that no answer comes to is given up after a while and
   told, with a Retry, instead of leaving the questions waiting until a reload (GH-5163)
-- A station or place chosen by hand is no longer replaced or added to by a "Use my location" or
-  saved-place lookup that answers late, nor followed by its error. On the start page, a place chosen
-  while the browser is still asked for the position stays (GH-5166)
+- In the station search, a station or place chosen by hand is no longer replaced or added to by a
+  "Use my location" or saved-place lookup that answers late, nor followed by its error. There and on
+  the start page, a position the browser gives only after such a choice is not used (GH-5166)
 - The map keeps a station opened while its list is still loading, instead of picking an earlier
-  linked position or "Use my location" over it (GH-5143)
+  linked position or "Use my location" over it, and a position the browser gives after a click on
+  the map or a newer link is only marked (GH-5143)
 - The station search no longer tells a screen reader the previous text's place-search failure, or
   "0 results" while the places of a first text are still searched (GH-5144)
 
