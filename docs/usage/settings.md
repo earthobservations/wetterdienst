@@ -228,7 +228,7 @@ write dashes: `--use-nearby-station-distance`.
 
 - **`geo_num_additional_stations`** · `WD_TS_GEO_NUM_ADDITIONAL_STATIONS` · default `3`
 
-  Stations still read after one adds too little.
+  Stations still read after one adds too little. For a summary, only while a value is missing.
 
 - **`geo_min_gain_of_value_pairs`** · `WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS` · default `0.1`
 

@@ -35,8 +35,8 @@ def duckdb_target(path: Path, table: str) -> str:
 def create_dwd_climate_summary_duckdb_dump(path: Path, *, test: bool) -> None:
     """Create a DuckDB dump of DWD climate summary data."""
     request = DwdObservationRequest(
-        parameters=("daily", "climate_summary"),
-        periods="historical",
+        parameters=["daily/climate_summary"],
+        periods=["historical"],
     ).filter_by_rank(latlon=(47.5, 7.5), rank=10)
     request.to_target(duckdb_target(path, "stations"))
     for result in tqdm(request.values().query(), total=request.df.shape[0]):

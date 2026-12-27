@@ -376,6 +376,8 @@ class KnmiObservationRequest(TimeseriesRequest):
 
     metadata = KnmiObservationMetadata
     _values = KnmiObservationValues
+    # each station is a request of the EDR API key's quota, 1,000 an hour (`edr.MAX_REQUESTS`)
+    _station_read_costs_quota = True
 
     @classmethod
     def is_configured(cls) -> bool:  # noqa: D102

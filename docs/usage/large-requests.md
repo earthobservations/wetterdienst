@@ -345,7 +345,7 @@ from wetterdienst.exceptions import ExportRefusedError
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
+    parameters=["daily/climate_summary/temperature_air_mean_2m"],
     start="2019-01-01",
     end="2020-12-31",
 )

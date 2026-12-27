@@ -152,7 +152,7 @@ or equally
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 DwdObservationRequest(
-    parameters=[("minute_1", "precipitation")]
+    parameters=["minute_1/precipitation"]
 )
 ```
 
@@ -172,7 +172,7 @@ or equally
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 DwdObservationRequest(
-    parameters=[("minute_1", "precipitation", "precipitation_amount")]
+    parameters=["minute_1/precipitation/precipitation_amount"]
 )
 ```
 

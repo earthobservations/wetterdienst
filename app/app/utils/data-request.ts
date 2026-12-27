@@ -313,11 +313,6 @@ function call(head: string, args: string[], indent: string): string {
   return `${head}(\n${args.map(argument => `${indent}    ${argument},`).join('\n')}\n${indent})`
 }
 
-/** `("daily", "climate_summary", "temperature_air_mean_2m")` for `daily/climate_summary/temperature_air_mean_2m`; a dataset is a pair */
-function parameterTuple(parameter: string): string {
-  return `(${parameter.split('/').map(pythonString).join(', ')})`
-}
-
 /** The window of a `timestamp` as `start` and `end`: an interval has both, a date alone is the whole of what it names, which is the same date at both ends */
 function windowOf(timestamp: string): { start: string, end: string } {
   const [start, end] = timestamp.split('/')
@@ -351,7 +346,7 @@ export function pythonOf(request: DataRequest): string {
   }
   const requestArguments: string[] = []
   if (given.has('parameters'))
-    requestArguments.push(`parameters=[${(given.get('parameters') as string[]).map(parameterTuple).join(', ')}]`)
+    requestArguments.push(`parameters=[${(given.get('parameters') as string[]).map(pythonString).join(', ')}]`)
   if (given.has('timestamp')) {
     const { start, end } = windowOf(given.get('timestamp') as string)
     requestArguments.push(`start=${pythonString(start)}`, `end=${pythonString(end)}`)

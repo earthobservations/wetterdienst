@@ -261,7 +261,7 @@ const notes = computed(() => {
   const { request } = shown.value
   const list: string[] = []
   if (request.mode === 'interpolation' && view.value.triangle)
-    list.push('The value is weighted from the three corners of the triangle the point lies in; the fourth station has no weight.')
+    list.push('Of the four stations, the three whose triangle the point lies in are blended into the value; the fourth has no weight.')
   else if (request.mode === 'interpolation' && view.value.taken.length === 1)
     list.push('A station within 1 km of the point answers alone.')
   else if (request.mode === 'interpolation' && view.value.taken.length === 4)

@@ -118,6 +118,17 @@ _END_LAG_DEFAULT = dt.timedelta(days=2)
 _END_LAG = {Resolution.MONTHLY.value: dt.timedelta(days=62), Resolution.ANNUAL.value: dt.timedelta(days=732)}
 
 
+def end_lag(end_buffer_days: int | None) -> pl.Expr:
+    """Give how long after a row's `end_timestamp` its station may still hold a reading, by the `resolution` column.
+
+    `end_buffer_days` for every resolution (the `station_window_end_buffer` option), and where it is None the default
+    of the resolution (`_END_LAG`).
+    """
+    if end_buffer_days is None:
+        return pl.col("resolution").replace_strict(_END_LAG, default=_END_LAG_DEFAULT, return_dtype=pl.Duration("us"))
+    return pl.lit(dt.timedelta(days=end_buffer_days), dtype=pl.Duration("us"))
+
+
 def limit_to_window(
     df: pl.DataFrame,
     start: dt.datetime | None,
@@ -148,10 +159,7 @@ def limit_to_window(
     """
     if start is None or end is None or df.is_empty():
         return df
-    if end_buffer_days is None:
-        buffer = pl.col("resolution").replace_strict(_END_LAG, default=_END_LAG_DEFAULT, return_dtype=pl.Duration("us"))
-    else:
-        buffer = pl.lit(dt.timedelta(days=end_buffer_days), dtype=pl.Duration("us"))
+    buffer = end_lag(end_buffer_days)
     ends_in_time = pl.col("end_timestamp").is_null() | (pl.col("end_timestamp") + buffer >= start)
     begins_in_time = pl.col("start_timestamp").is_null() | (pl.col("start_timestamp") <= end)
     return df.filter(ends_in_time & begins_in_time if compare_start else ends_in_time)
@@ -572,6 +580,9 @@ class TimeseriesRequest:
     # as before (`_begins_after_window`). A list that publishes no bounds needs no opt-out: every station passes
     _station_list_bounds_hold: ClassVar[bool] = True
     _station_list_bounds_note: ClassVar[str | None] = None
+    # Whether each station read costs a request of a limited number, the quota or rate limit of the provider's key: a
+    # summary then reads no further station for a missing value than its stop rule asks (`core.summary_walk`, GH-5169)
+    _station_read_costs_quota: ClassVar[bool] = False
 
     # The parameters that may be interpolated, and those that may be summarized, which are a property of the
     # measured quantity rather than of a request -- see `CanonicalParameter.interpolation` and `.summary`. A
@@ -1901,7 +1912,8 @@ class TimeseriesRequest:
     def interpolate(self, latlon: tuple[float, float], *, elevation: float | None = None) -> InterpolatedValuesResult:
         """Interpolate values across multiple stations.
 
-        Interpolation means we interpolate the values of the closest available stations to the requested point.
+        At each timestamp it picks four stations that surround the point and blends, linearly, the three whose
+        triangle the point lies in. A station within 1 km of the point (`geo_use_nearby_station_distance`) answers alone.
 
         Args:
             latlon: Latitude and longitude for the requested point.

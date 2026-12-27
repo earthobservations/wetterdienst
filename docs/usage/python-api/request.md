@@ -81,16 +81,22 @@ interval `"2020-05/2020-07"`, is an `InvalidTimeIntervalError`: pass the two bou
 ## Periods
 
 Some providers publish a dataset in releases: `historical`, `recent`, `now` or `future`. `periods` picks them, as a
-string, a `Period` or a list of either:
+list of strings or of `Period` members:
 
 ```python
 from wetterdienst import Period
 
-DwdObservationRequest(parameters=["daily/kl"], periods="recent")
+DwdObservationRequest(parameters=["daily/kl"], periods=["recent"])
 DwdObservationRequest(
     parameters=["daily/kl"],
     periods=[Period.HISTORICAL, Period.RECENT],
 )
+```
+
+A single period can also be given as a string:
+
+```python
+DwdObservationRequest(parameters=["daily/kl"], periods="recent")
 ```
 
 You rarely need it. Only DWD observation, DWD derived, DWD phenology and HungaroMet read just the periods asked

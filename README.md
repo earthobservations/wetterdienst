@@ -133,10 +133,10 @@ options = Options(
 )
 
 request = DwdObservationRequest(
-    parameters=[("daily", "climate_summary", "precipitation_amount")],  # or "daily/kl" for a whole dataset
+    parameters=["daily/climate_summary/precipitation_amount"],  # or "daily/kl" for a whole dataset
     start="2002-08-11",  # default: the start of the station's record
     end="2002-08-13",  # default: its end
-    periods=None,  # default: chosen from the window; "recent", "historical" or "now" pins one
+    periods=None,  # default: chosen from the window; ["recent"], ["historical"] or ["now"] pins one
     settings=settings,
     options=options,
 )
@@ -262,10 +262,10 @@ options = Options(
     geo_station_distance_resolution_factors={},  # default: no change to how the radius scales with the resolution
     geo_use_nearby_station_distance=1.0,  # default: a station within this many km is used as it is
     geo_min_gain_of_value_pairs=0.10,  # default: stop adding stations below this gain
-    geo_num_additional_stations=3,  # default: and add at least this many regardless
+    geo_num_additional_stations=3,  # default: this many more all the same (summarize: while a value is missing)
 )
 request = DwdObservationRequest(
-    parameters=[("daily", "climate_summary", "precipitation_amount")],
+    parameters=["daily/climate_summary/precipitation_amount"],
     start="2002-08-11",
     end="2002-08-13",
     options=options,
