@@ -1,0 +1,150 @@
+<script setup lang="ts">
+import type { EChartsType } from 'echarts/core'
+import type { LiveData, LiveRequest } from '~/utils/live-estimate'
+import { useResizeObserver } from '@vueuse/core'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { loadEcharts } from '~/utils/echarts-loader'
+import { dayText, PARAMETER_LABELS, valueText } from '~/utils/live-estimate'
+import { colorOf, pathOf } from '~/utils/live-estimate-marks'
+
+// The chart of the live example of the documentation (GH-5175): for an interpolation the estimate against the four stations' readings; for a
+// summary the value of each day marked as the station it was taken from. A click picks the day, which the range input below picks for a keyboard.
+
+const props = defineProps<{
+  request: LiveRequest
+  data: LiveData
+  date: string
+}>()
+
+const emit = defineEmits<{ select: [date: string] }>()
+
+const root = useTemplateRef<HTMLElement>('root')
+const { theme, isDark } = useChartTheme()
+/** A phone's days are some 10 px apart: the marks are smaller there */
+const narrow = () => (root.value?.clientWidth ?? 600) < 450
+let chart: EChartsType | undefined
+
+const dates = () => props.data.estimates.map(row => row.date)
+const shortDay = (date: string) => dayText(date).replace(/ \d{4}$/, '')
+
+function option() {
+  const { data, request } = props
+  const colors = theme.value
+  const summary = request.mode === 'summary'
+  const slotOf = (id: string) => data.stations.findIndex(station => station.id === id)
+  const stationSeries = data.stations.map((station, slot) => ({
+    name: station.name,
+    type: 'line' as const,
+    data: dates().map(date => data.readings[station.id]?.[date] ?? null),
+    symbol: `path://${pathOf(slot)}`,
+    symbolSize: 7,
+    // a summary's readings are the background to the value taken, which is drawn on top with the taken station's mark
+    lineStyle: { width: summary ? 1 : 1.5, opacity: summary ? 0.5 : 0.9 },
+    itemStyle: { color: colorOf(slot, isDark.value), opacity: summary ? 0.6 : 1 },
+    showSymbol: !summary,
+    z: 2,
+  }))
+  const estimate = {
+    name: 'Estimate',
+    type: 'line' as const,
+    data: data.estimates.map((row) => {
+      if (!summary || row.value === null)
+        return row.value
+      const slot = slotOf(row.taken[0]!)
+      return { value: row.value, symbol: `path://${pathOf(slot)}`, symbolSize: narrow() ? 8 : 11, itemStyle: { color: colorOf(slot, isDark.value), borderColor: colors.textStrong, borderWidth: 1 } }
+    }),
+    symbol: 'circle',
+    symbolSize: summary ? (narrow() ? 8 : 11) : 6,
+    showSymbol: true,
+    // every day's mark, on a phone too: a summary's mark says which station the day's value is from
+    showAllSymbol: true,
+    lineStyle: { width: summary ? 1.5 : 3, color: colors.textStrong },
+    itemStyle: { color: colors.textStrong },
+    z: 5,
+    markLine: {
+      silent: true,
+      symbol: 'none',
+      label: { show: false },
+      lineStyle: { color: colors.textMuted, type: 'dashed' as const, width: 1 },
+      data: [{ xAxis: props.date }],
+    },
+  }
+  return {
+    animation: false,
+    grid: { left: 8, right: 12, top: 28, bottom: 4, containLabel: true },
+    xAxis: {
+      type: 'category' as const,
+      data: dates(),
+      boundaryGap: false,
+      axisLine: { lineStyle: { color: colors.axis } },
+      axisLabel: { color: colors.textMuted, formatter: shortDay, hideOverlap: true },
+    },
+    yAxis: {
+      type: 'value' as const,
+      scale: request.parameter !== 'precipitation_amount',
+      name: `${PARAMETER_LABELS[request.parameter]} (${data.unit})`,
+      nameTextStyle: { color: colors.textMuted, align: 'left' as const },
+      nameGap: 10,
+      axisLabel: { color: colors.textMuted },
+      splitLine: { lineStyle: { color: colors.grid, opacity: 0.4 } },
+    },
+    tooltip: {
+      trigger: 'axis' as const,
+      confine: true,
+      backgroundColor: colors.paper,
+      borderColor: colors.axis,
+      textStyle: { color: colors.text, fontSize: 12 },
+      formatter: (items: { dataIndex: number }[]) => {
+        const row = data.estimates[items[0]!.dataIndex]
+        if (!row)
+          return ''
+        // as text: the names are the provider's
+        const box = document.createElement('div')
+        const lines = [dayText(row.date), `Estimate: ${valueText(row.value, data.unit)}`]
+        if (summary && row.taken[0])
+          lines.push(`Taken from ${data.stations[slotOf(row.taken[0])]?.name}`)
+        for (const station of data.stations)
+          lines.push(`${station.name}: ${valueText(data.readings[station.id]?.[row.date], data.unit)}`)
+        for (const line of lines) {
+          const p = document.createElement('div')
+          p.textContent = line
+          box.appendChild(p)
+        }
+        return box
+      },
+    },
+    series: [...stationSeries, estimate],
+  }
+}
+
+function draw() {
+  chart?.setOption(option(), true)
+}
+
+onMounted(() => {
+  chart = loadEcharts().init(root.value!, undefined, { renderer: 'svg' })
+  draw()
+  chart.getZr().on('click', (event: { offsetX: number, offsetY: number }) => {
+    const at = chart!.convertFromPixel({ gridIndex: 0 }, [event.offsetX, event.offsetY])?.[0]
+    const date = typeof at === 'number' ? dates()[Math.round(at)] : undefined
+    if (date)
+      emit('select', date)
+  })
+})
+
+useResizeObserver(root, () => {
+  chart?.resize()
+  draw()
+})
+onBeforeUnmount(() => chart?.dispose())
+watch([() => props.data, () => props.date, theme], draw)
+</script>
+
+<template>
+  <div
+    ref="root"
+    class="h-full w-full"
+    role="img"
+    :aria-label="`Chart of ${PARAMETER_LABELS[request.parameter].toLowerCase()} by day: the estimate and the stations' readings. The table below holds the values of the day shown.`"
+  />
+</template>

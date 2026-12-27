@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest'
+import {
+  dayView,
+  estimateRequest,
+  liveData,
+  liveExplorerAddress,
+  readForm,
+  toUtm,
+  triangleOf,
+  utmZone,
+  valuesRequest,
+} from '../../app/utils/live-estimate'
+
+// The live example of interpolation and summary (GH-5175): what it asks, and the triangle it works out from the stations' positions, which is
+// held to the backend's projection (`utm.from_latlon`) and to the values the backend answered (`live-estimate-example.test.ts`).
+
+describe('utm', () => {
+  // `utm.from_latlon` of the backend's environment
+  it.each([
+    [50, 8.9, 32, 492833.293, 5538635.494],
+    [49.8809, 8.6779, 32, 476859.079, 5525438.498],
+    [-33.9, 151.2, 56, 333568.941, 6247473.337],
+    [60.4, 5.3, 32, 296191.547, 6701684.476],
+    [0.1, -0.1, 30, 822835.705, 11067.274],
+    [70, 179.9, 60, 610660.465, 7768505.453],
+  ])('places %f, %f as the backend does', (latitude, longitude, zone, easting, northing) => {
+    expect(utmZone(latitude, longitude)).toBe(zone)
+    const [x, y] = toUtm(latitude, longitude, zone)
+    expect(x).toBeCloseTo(easting, 2)
+    expect(y).toBeCloseTo(northing, 2)
+  })
+})
+
+const at = (id: string, latitude: number, longitude: number) => ({ id, latitude, longitude })
+const POINT = { latitude: 50, longitude: 9 }
+
+describe('triangleOf', () => {
+  it('takes the Delaunay triangle the point lies in, with shares that sum to 1', () => {
+    const found = triangleOf(POINT, [at('a', 50.1, 9), at('b', 49.95, 9.1), at('c', 49.95, 8.9), at('far', 50.3, 9.5)])!
+    expect(found.corners.map(c => c.id).sort()).toEqual(['a', 'b', 'c'])
+    expect(found.others).toEqual(['far'])
+    expect(found.corners.reduce((sum, c) => sum + c.weight, 0)).toBeCloseTo(1, 9)
+  })
+
+  it('takes the inner triangle where one station lies inside the other three', () => {
+    const found = triangleOf(POINT, [at('a', 50.3, 9), at('b', 49.8, 9.4), at('c', 49.8, 8.6), at('in', 50.02, 9.02)])!
+    expect(found.corners.map(c => c.id)).toContain('in')
+  })
+
+  it('claims nothing for stations nearly on one circle, where either diagonal is as good', () => {
+    // a rectangle about the point
+    expect(triangleOf(POINT, [at('a', 50.1, 8.85), at('b', 50.1, 9.15), at('c', 49.9, 9.15), at('d', 49.9, 8.85)])).toBeNull()
+  })
+
+  it('claims nothing for other than four stations, or a point on no triangle', () => {
+    expect(triangleOf(POINT, [at('a', 50.1, 9), at('b', 49.9, 9.1), at('c', 49.9, 8.9)])).toBeNull()
+    expect(triangleOf({ latitude: 52, longitude: 9 }, [at('a', 50.1, 9), at('b', 49.95, 9.1), at('c', 49.95, 8.9), at('d', 50.3, 9.5)])).toBeNull()
+  })
+})
+
+const REQUEST = { mode: 'interpolation', parameter: 'temperature_air_mean_2m', latitude: 50, longitude: 8.9, elevation: null, start: '2022-01-01', end: '2022-01-31' } as const
+
+describe('the requests', () => {
+  it('asks for the estimate, then the readings of the stations it took', () => {
+    expect(estimateRequest(REQUEST).path).toBe('/api/interpolate')
+    expect(estimateRequest(REQUEST).query).toMatchObject({ parameters: 'daily/climate_summary/temperature_air_mean_2m', timestamp: '2022-01-01/2022-01-31', with_stations: 'true' })
+    expect(estimateRequest(REQUEST).query).not.toHaveProperty('elevation')
+    expect(estimateRequest({ ...REQUEST, elevation: 0 }).query.elevation).toBe('0')
+    expect(valuesRequest(REQUEST, ['1', '2']).query.stations).toBe('1,2')
+  })
+
+  it('asks a summary for the nearest stations to the point', () => {
+    const request = { ...REQUEST, mode: 'summary' } as const
+    expect(estimateRequest(request).path).toBe('/api/summarize')
+    expect(valuesRequest(request, []).query).toMatchObject({ latitude: '50', longitude: '8.9', rank: '5' })
+    expect(valuesRequest(request, []).query).not.toHaveProperty('stations')
+  })
+
+  it('opens the same request in the Explorer', () => {
+    const query = new URL(liveExplorerAddress({ ...REQUEST, elevation: 120 }), 'http://x').searchParams
+    expect(Object.fromEntries(query)).toEqual({
+      provider: 'dwd',
+      network: 'observation',
+      resolution: 'daily',
+      dataset: 'climate_summary',
+      parameters: 'temperature_air_mean_2m',
+      mode: 'interpolation',
+      interpolationSource: 'manual',
+      lat: '50',
+      lon: '8.9',
+      elevation: '120',
+      startDate: '2022-01-01',
+      endDate: '2022-01-31',
+    })
+  })
+})
+
+describe('readForm', () => {
+  const form = { latitude: '50', longitude: '8.9', elevation: '', start: '2022-01-01', end: '2022-01-31' }
+  const read = (changed: Partial<typeof form>, parameter: Parameters<typeof readForm>[2] = 'temperature_air_mean_2m') => readForm({ ...form, ...changed }, 'summary', parameter)
+
+  it('reads a request', () => {
+    expect(read({ elevation: '0' })).toEqual({ request: { ...REQUEST, mode: 'summary', elevation: 0 } })
+  })
+
+  it.each([
+    [{ latitude: '' }, 'latitude'],
+    [{ latitude: '85' }, 'latitude'],
+    [{ longitude: '181' }, 'longitude'],
+    [{ elevation: '9001' }, 'height'],
+    [{ elevation: 'x' }, 'height'],
+    [{ start: '2022-02-30' }, 'first and the last day'],
+    [{ end: '2021-12-31' }, 'before'],
+    [{ end: '2022-02-01' }, '31 days'],
+  ])('refuses %o', (changed, words) => {
+    expect((read(changed) as { error: string }).error).toContain(words)
+  })
+
+  it('needs a height for station pressure, and takes none for precipitation', () => {
+    expect(read({}, 'pressure_air_site_mean')).toHaveProperty('error')
+    expect(read({ elevation: '100' }, 'precipitation_amount')).toEqual({ request: expect.objectContaining({ elevation: null }) })
+  })
+})
+
+describe('liveData and dayView', () => {
+  const data = liveData(
+    {
+      values: [
+        { timestamp: '2022-01-01T00:00:00+00:00', value: 1, taken_station_id: 'far' },
+        { timestamp: '2022-01-02T00:00:00+00:00', value: null, taken_station_id: null },
+      ],
+      stations: [{ station_id: 'far', name: 'Far', latitude: 50, longitude: 9.3, elevation: null, distance: 20 }],
+    },
+    {
+      stations: [{ station_id: 'near', name: 'Near', latitude: 50, longitude: 9.1, elevation: 100, distance: 5 }],
+      values: [{ station_id: 'far', timestamp: '2022-01-01T00:00:00+00:00', value: 1 }],
+    },
+  )
+
+  it('lists the stations of both answers, nearest first', () => {
+    expect(data.stations.map(s => s.id)).toEqual(['near', 'far'])
+  })
+
+  it('tells the station a summary took, and none where there is no value', () => {
+    const request = { ...REQUEST, mode: 'summary' } as const
+    expect(dayView(data, request, '2022-01-01').rows.map(r => [r.station.id, r.role, r.value])).toEqual([['near', 'not taken', null], ['far', 'taken', 1]])
+    expect(dayView(data, request, '2022-01-02').rows.every(r => !r.used)).toBe(true)
+  })
+})
