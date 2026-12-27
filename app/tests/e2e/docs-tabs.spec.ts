@@ -141,7 +141,8 @@ for (const width of [390, 1280, 1440]) {
         await block.getByRole('tab').nth(at).click()
         // every code block shown, those outside the tabs in the example's column among them: all of its width is in sight
         const cut = await page.locator('.docs-prose pre:visible').evaluateAll(blocks => blocks
-          .filter(pre => pre.scrollWidth > pre.clientWidth + 1)
+          // a recorded output scrolls on purpose (`docs-look.spec.ts`)
+          .filter(pre => !pre.closest('.docs-output') && pre.scrollWidth > pre.clientWidth + 1)
           .map(pre => pre.textContent!.slice(0, 60)))
         expect(cut, path).toEqual([])
       }

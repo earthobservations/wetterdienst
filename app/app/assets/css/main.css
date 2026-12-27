@@ -1607,6 +1607,19 @@ html[data-docs]:not(.dark) {
 .docs-prose .docs-code + .docs-output > div > div:has(+ pre) {
   border-radius: 0;
 }
+/* a recorded output is a table drawn with characters, which a wrapped line breaks apart: it scrolls sideways in its own box
+   (`DocsCodeBlock.vue` makes a box that does reachable by the keyboard). Paper cannot scroll, so there it wraps */
+.docs-prose .docs-output pre {
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+@media print {
+  .docs-prose .docs-output pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
 /* the copy button shows on hover and keyboard focus where there is a pointer that hovers, and always on touch */
 @media (hover: hover) and (min-width: 64rem) {
   .docs-copy {

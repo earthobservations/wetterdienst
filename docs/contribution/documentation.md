@@ -145,10 +145,11 @@ default address of the API, `localhost:7890`.
 ## What is tested, so that it need not be re-read
 
 `tests/test_docs.py` holds the provider pages to the metadata (resolutions, datasets, parameters, units, descriptions),
-the settings and options tables to `Settings` and `Options` (names and defaults), the limits table to the settings, the
-environment variables and extras named to those that exist, the formatter table to the signatures and the overview to
-the registry. `tests/test_docs_samples.py` holds the samples. Add a check to one of them when you write a table of
-something the code knows; prefer that to a sentence that has to be remembered.
+the limits table to the settings, the environment variables and extras named to those that exist, the formatter table
+to the signatures and the overview to the registry. `tests/test_docs_settings_pages.py` holds the lists of settings and
+options to `Settings` and `Options` (names, variables and defaults), and `tests/test_docs_samples.py` the samples. Add
+a check to one of them when you write a table of something the code knows; prefer that to a sentence that has to be
+remembered.
 
 ## Numbers and names
 
@@ -161,7 +162,7 @@ something the code knows; prefer that to a sentence that has to be remembered.
 
 ## Links
 
-Link pages by their path (`[Settings](settings.md#python)`), and to a heading no deeper than the third level, which
+Link pages by their path (`[Settings](settings.md#options)`), and to a heading no deeper than the third level, which
 are the ones with an anchor. External links are checked weekly by `docs.yml` (lychee, over `docs/**/*.md` and the
 README; the address of your own machine and the hosts of examples are left out there); a pull request converts every
 page, so a broken link to a page or an anchor, or an unreadable directive, is a red check.
