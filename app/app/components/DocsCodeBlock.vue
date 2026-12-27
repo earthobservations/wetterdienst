@@ -58,7 +58,8 @@ function shellLine(line: VNode): VNode {
 // An output of more than one line is a table or an indented dump, which wrapping takes apart: its lines stay whole and the box scrolls sideways
 // (GH-5178). One line (a `repr`, the settings) wraps as code does.
 const output = computed(() => attrs.filename === 'Output')
-const whole = computed(() => output.value && String(attrs.code ?? '').trim().includes('\n'))
+// (without the line that says that the build cut it, which makes no table of one line)
+const whole = computed(() => output.value && String(attrs.code ?? '').trim().replace(/\n… \([^\n]*\)$/, '').includes('\n'))
 // the box that scrolls takes the focus, so that the keyboard can scroll it (Safari focuses no scroller by itself)
 onMounted(() => {
   if (whole.value)

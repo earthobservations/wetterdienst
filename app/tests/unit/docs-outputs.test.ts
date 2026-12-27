@@ -151,6 +151,11 @@ describe('the file as data another job wrote', () => {
     expect(shownOutput(many).split('\n')).toHaveLength(MAX_OUTPUT_LINES + 1)
     expect(shownOutput(many).endsWith('… (3 more lines)')).toBe(true)
     expect(shownOutput('x'.repeat(MAX_OUTPUT_CHARS + 1))).toBe(`${'x'.repeat(MAX_OUTPUT_CHARS)}\n… (output cut)`)
+    // a table is cut between two of its rows
+    const row = 'r'.repeat(300)
+    const table = shownOutput(Array.from({ length: 40 }, () => row).join('\n')).split('\n')
+    expect(table.at(-1)).toBe('… (output cut)')
+    expect(table.slice(0, -1).every(line => line === row)).toBe(true)
   })
 })
 

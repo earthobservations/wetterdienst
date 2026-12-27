@@ -35,7 +35,7 @@ describe('the code block of the documentation', () => {
     expect(table.find('pre').attributes('tabindex')).toBe('0')
     table.unmount()
 
-    for (const attrs of [{ filename: 'Output', code: 'one line\n' }, { code: 'a\nb' }]) {
+    for (const attrs of [{ filename: 'Output', code: 'one line\n' }, { filename: 'Output', code: 'one long line\n… (output cut)\n' }, { code: 'a\nb' }]) {
       const wraps = await mountSuspended(DocsCodeBlock, { attrs, slots: { default: () => 'x' } })
       expect(wraps.classes()).not.toContain('docs-output-whole')
       expect(wraps.find('pre').attributes('tabindex')).toBeUndefined()

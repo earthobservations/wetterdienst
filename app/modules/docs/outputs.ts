@@ -13,7 +13,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 export const MAX_FILE_BYTES = 2_000_000
 /** What a page shows of one output */
 export const MAX_OUTPUT_LINES = 60
-export const MAX_OUTPUT_CHARS = 4_000
+export const MAX_OUTPUT_CHARS = 8_000
 
 export interface RecordedCell {
   /** The place of the cell on its page: the number of the `{code-cell}` block, counted from 0 */
@@ -57,13 +57,16 @@ function isCell(cell: unknown): cell is RecordedCell {
 
 /**
  * The text a page shows of an output: the control characters a terminal writes are taken out (a carriage return would end a
- * line for the Markdown parser), and what is longer than a reader wants is cut, with a line that says so
+ * line for the Markdown parser), and what is longer than a reader wants is cut at the end of a line (a line longer than all of
+ * it, in its middle), with a line that says so
  */
 export function shownOutput(output: string): string {
   const all = output.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').split('\n')
   const text = all.slice(0, MAX_OUTPUT_LINES).join('\n')
-  if (text.length > MAX_OUTPUT_CHARS)
-    return `${text.slice(0, MAX_OUTPUT_CHARS)}\n… (output cut)`
+  if (text.length > MAX_OUTPUT_CHARS) {
+    const end = text.lastIndexOf('\n', MAX_OUTPUT_CHARS)
+    return `${text.slice(0, end > 0 ? end : MAX_OUTPUT_CHARS)}\n… (output cut)`
+  }
   return all.length > MAX_OUTPUT_LINES ? `${text}\n… (${all.length - MAX_OUTPUT_LINES} more lines)` : text
 }
 
