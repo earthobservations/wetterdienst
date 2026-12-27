@@ -1,0 +1,305 @@
+import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
+import { setResponseHeader, setResponseStatus } from 'h3'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import DocsLiveEstimate from '../../../app/components/DocsLiveEstimate.vue'
+
+// The live example of interpolation and summary (GH-5175), with the REST API stubbed: it opens with the recorded answer and asks nothing, and asks
+// with two requests once the reader changes something. A gate holds an answer where the order of answers matters.
+
+// `registerEndpoint` is the backend; it is blind to a request's signal, so what is given up is told by what the page shows and asks
+interface Call { path: string, query: Record<string, string>, answer: (body: unknown) => void, fail: () => void }
+
+let calls: Call[]
+const remove: (() => void)[] = []
+
+beforeEach(() => {
+  calls = []
+  for (const path of ['/api/interpolate', '/api/summarize', '/api/values']) {
+    remove.push(registerEndpoint(path, event => new Promise((resolve) => {
+      const query = Object.fromEntries(new URL(event.node.req.url!, 'http://x').searchParams)
+      calls.push({
+        path,
+        query,
+        answer: resolve,
+        fail: () => {
+          setResponseStatus(event, 503, 'Service Unavailable')
+          setResponseHeader(event, 'retry-after', 60)
+          resolve({ detail: 'The server is busy.' })
+        },
+      })
+    })))
+  }
+})
+afterEach(() => remove.splice(0).forEach(off => off()))
+
+/** Wait until the page has asked `count` requests */
+const asked = (count: number) => vi.waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(count))
+/** Wait until an answer is on the page */
+async function settled(check: () => void) {
+  await vi.waitFor(check)
+  await flushPromises()
+}
+
+const station = (id: string, name: string, latitude: number, longitude: number, distance: number) => ({ station_id: id, name, latitude, longitude, elevation: 100, distance })
+const STATIONS = [station('1', 'Alpha', 50.1, 8.9, 11), station('2', 'Beta', 49.95, 9.0, 12), station('3', 'Gamma', 49.95, 8.8, 13), station('4', 'Delta', 50.3, 9.4, 40)]
+
+function estimate(value: number | null, ids = ['1', '2', '3', '4']) {
+  return {
+    metadata: { provider: { attribution: 'Source: Stub', license: null }, processing_note: 'Processed.', parameters: [{ unit_symbol: '°C' }], warnings: [{ message: 'No station near.' }] },
+    stations: value === null ? [] : STATIONS,
+    values: [{ timestamp: '2022-01-01T00:00:00+00:00', value, taken_station_ids: value === null ? [] : ids }],
+  }
+}
+const readings = { stations: STATIONS, values: STATIONS.map(s => ({ station_id: s.station_id, timestamp: '2022-01-01T00:00:00+00:00', value: 3 })) }
+
+async function mount(mode = 'interpolation') {
+  const wrapper = await mountSuspended(DocsLiveEstimate, { props: { mode } })
+  const get = (testid: string) => wrapper.find(`[data-testid="${testid}"]`)
+  async function change(label: string, value: string) {
+    const input = wrapper.findAll('label').find(l => l.text().startsWith(label))!.find('input, select')
+    await input.setValue(value)
+  }
+  const submit = async () => {
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+  }
+  const radio = async (name: string) => {
+    await wrapper.findAll('[role="radio"]').find(r => r.text() === name)!.trigger('click')
+    await flushPromises()
+  }
+  return { wrapper, get, change, submit, radio }
+}
+
+/** Answer the two requests of an interpolation that start at `from` */
+async function answer(value: number, from = calls.length - 1) {
+  const count = calls.length
+  calls[from]!.answer(estimate(value))
+  await asked(count + 1)
+  calls.at(-1)!.answer(readings)
+}
+
+describe('the live example of the documentation', () => {
+  it('opens with the recorded answer and asks nothing, also when the reader switches to the other example', async () => {
+    const { get, radio, wrapper } = await mount()
+    expect(get('live-estimate-value').text()).toBe('10.1 °C')
+    expect(get('live-estimate-status').text()).toContain('Recorded example. Interpolation')
+    expect(get('live-estimate-credit').text()).toContain('Deutscher Wetterdienst')
+    await radio('Summary')
+    expect(get('live-estimate-status').text()).toContain('1 Feb 2009 to 28 Feb 2009')
+    expect(wrapper.findAll('tbody tr')).toHaveLength(6)
+    expect(calls).toHaveLength(0)
+  })
+
+  it('opens with the summary where the page says so', async () => {
+    const { get } = await mount('summary')
+    expect(get('live-estimate-status').text()).toContain('Summary of daily mean air temperature')
+    expect(get('live-estimate-date').text()).toBe('10 Feb 2009')
+  })
+
+  it('asks nothing per keystroke, and two requests for one change', async () => {
+    const { change, submit, get } = await mount()
+    await change('Latitude', '5')
+    await change('Latitude', '50.05')
+    expect(calls).toHaveLength(0)
+    await submit()
+    await asked(1)
+    expect(calls.map(c => c.path)).toEqual(['/api/interpolate'])
+    expect(calls[0]!.query.latitude).toBe('50.05')
+    expect(get('live-estimate-status').text()).toContain('Asking the API …')
+    // the answer before stays while the new one is on its way
+    expect(get('live-estimate-value').text()).toBe('10.1 °C')
+    await answer(7)
+    await settled(() => expect(get('live-estimate-value').text()).toBe('7.0 °C'))
+    expect(calls.map(c => c.path)).toEqual(['/api/interpolate', '/api/values'])
+    expect(calls[1]!.query.stations).toBe('1,2,3,4')
+    expect(get('live-estimate-value').text()).toBe('7.0 °C')
+    expect(get('live-estimate-status').text()).toContain('at 50.05° N')
+    expect(get('live-estimate-status').text()).not.toContain('Recorded')
+  })
+
+  it('asks a summary and the nearest stations beside it', async () => {
+    const { submit, radio } = await mount()
+    await submit()
+    await asked(1)
+    await answer(5)
+    await settled(() => expect(calls).toHaveLength(2))
+    calls.length = 0
+    await radio('Summary')
+    await asked(2)
+    expect(calls.map(c => c.path)).toEqual(['/api/summarize', '/api/values'])
+    expect(calls[1]!.query.rank).toBe('5')
+  })
+
+  it('says that a request failed, keeps the answer before, and asks the same again on Retry', async () => {
+    const { change, submit, get, wrapper } = await mount()
+    await change('Longitude', '9')
+    await submit()
+    await asked(1)
+    calls[0]!.fail()
+    await settled(() => expect(get('live-estimate-error').exists()).toBe(true))
+    expect(get('live-estimate-error').text()).toContain('The request failed (503): The server is busy.')
+    expect(get('live-estimate-value').text()).toBe('10.1 °C')
+    await wrapper.findAll('button').find(b => b.text() === 'Retry')!.trigger('click')
+    await asked(2)
+    expect(calls[1]!.query.longitude).toBe('9')
+    await answer(4)
+    await settled(() => expect(get('live-estimate-value').text()).toBe('4.0 °C'))
+    expect(get('live-estimate-error').exists()).toBe(false)
+    expect(get('live-estimate-value').text()).toBe('4.0 °C')
+  })
+
+  it('gives up a request that was overtaken, whose late answer changes nothing', async () => {
+    const { change, submit, get } = await mount()
+    await change('Latitude', '50.1')
+    await submit()
+    await asked(1)
+    await change('Latitude', '50.2')
+    await submit()
+    await asked(2)
+    await answer(2, 1)
+    await settled(() => expect(get('live-estimate-value').text()).toBe('2.0 °C'))
+    calls[0]!.answer(estimate(99))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(get('live-estimate-value').text()).toBe('2.0 °C')
+    expect(get('live-estimate-status').text()).toContain('50.2° N')
+    // and no readings were asked for the one given up
+    expect(calls.map(c => c.path)).toEqual(['/api/interpolate', '/api/interpolate', '/api/values'])
+  })
+
+  it('says why the boxes name no request, and asks nothing', async () => {
+    const { change, submit, get } = await mount()
+    await change('Last day', '2022-03-31')
+    await submit()
+    expect(get('live-estimate-invalid').text()).toContain('at most 31 days')
+    expect(calls).toHaveLength(0)
+  })
+
+  it('gives station pressure a height, and takes it back for precipitation', async () => {
+    const { change } = await mount()
+    await change('Quantity', 'pressure_air_site_mean')
+    await asked(1)
+    expect(calls[0]!.query.elevation).toBe('120')
+    await change('Quantity', 'precipitation_amount')
+    await asked(2)
+    expect(calls[1]!.query).not.toHaveProperty('elevation')
+  })
+
+  it('says that the API gave no value, with what it says of it', async () => {
+    const { submit, get } = await mount()
+    await submit()
+    await asked(1)
+    calls[0]!.answer(estimate(null))
+    await settled(() => expect(get('live-estimate-empty').exists()).toBe(true))
+    expect(calls).toHaveLength(1)
+    expect(get('live-estimate-empty').text()).toContain('No station near.')
+    expect(get('live-estimate-value').text()).toBe('no value')
+  })
+
+  it('keeps what was typed when the estimate is switched before Update, and says Recorded only of the recorded', async () => {
+    const { change, radio, get } = await mount()
+    await change('Latitude', '52.5')
+    await radio('Summary')
+    await asked(2)
+    expect(calls.map(c => c.path)).toEqual(['/api/summarize', '/api/values'])
+    expect(calls[0]!.query.latitude).toBe('52.5')
+    calls[0]!.answer(estimate(5))
+    calls[1]!.answer(readings)
+    await settled(() => expect(get('live-estimate-status').text()).toContain('52.5° N'))
+    expect(get('live-estimate-status').text()).not.toContain('Recorded')
+  })
+
+  it('asks nothing for a press of the choice already made', async () => {
+    const { submit, radio } = await mount()
+    await submit()
+    await asked(1)
+    await radio('Interpolation')
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(calls).toHaveLength(1)
+  })
+
+  it('keeps a height typed over the one it filled in', async () => {
+    const { change } = await mount()
+    await change('Quantity', 'pressure_air_site_mean')
+    await asked(1)
+    await change('Height', '800')
+    await change('Quantity', 'temperature_air_mean_2m')
+    await asked(2)
+    expect(calls[1]!.query.elevation).toBe('800')
+  })
+
+  it('keeps the message and its Retry until the retry is answered', async () => {
+    const { submit, get, wrapper } = await mount()
+    await submit()
+    await asked(1)
+    calls[0]!.fail()
+    await settled(() => expect(get('live-estimate-error').exists()).toBe(true))
+    expect(get('live-estimate-status').text()).toContain('Recorded example.')
+    await wrapper.findAll('button').find(b => b.text() === 'Retry')!.trigger('click')
+    await asked(2)
+    expect(get('live-estimate-error').exists()).toBe(true)
+    await answer(4)
+    await settled(() => expect(get('live-estimate-error').exists()).toBe(false))
+  })
+
+  it('asks for the readings of a station a summary took beyond the nearest', async () => {
+    const { submit } = await mount('summary')
+    await submit()
+    await asked(2)
+    const summary = estimate(5)
+    calls.find(c => c.path === '/api/summarize')!.answer({ ...summary, values: [{ timestamp: '2022-01-01T00:00:00+00:00', value: 5, taken_station_id: '9' }] })
+    calls.find(c => c.path === '/api/values')!.answer(readings)
+    await asked(3)
+    expect(calls[2]!.query.stations).toBe('9')
+    calls[2]!.answer({ values: [{ station_id: '9', timestamp: '2022-01-01T00:00:00+00:00', value: 5 }] })
+  })
+
+  it('gives up what is on its way, and the Retry, when the boxes then name no request', async () => {
+    const { change, submit, get } = await mount()
+    await submit()
+    await asked(1)
+    calls[0]!.fail()
+    await settled(() => expect(get('live-estimate-error').exists()).toBe(true))
+    await change('Latitude', '')
+    await submit()
+    expect(get('live-estimate-invalid').exists()).toBe(true)
+    expect(get('live-estimate-error').exists()).toBe(false)
+    await change('Latitude', '50')
+    await submit()
+    await asked(2)
+    await change('Latitude', '')
+    await submit()
+    calls[1]!.answer(estimate(99))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(get('live-estimate-value').text()).toBe('10.1 °C')
+    expect(get('live-estimate-status').text()).not.toContain('Asking')
+  })
+
+  it('folds its settings at first, and unfolds them to say why they name no request', async () => {
+    const { change, radio, get } = await mount()
+    const details = () => get('live-estimate-settings').element as HTMLDetailsElement
+    expect(details().open).toBe(false)
+    await change('Latitude', '')
+    await radio('Summary')
+    expect(details().open).toBe(true)
+    expect(get('live-estimate-invalid').exists()).toBe(true)
+    expect(calls).toHaveLength(0)
+  })
+
+  it('calls the value of a summary a summary, not an estimate', async () => {
+    const { wrapper, radio } = await mount()
+    const words = () => [wrapper.find('tbody tr:last-child').text(), wrapper.find('[data-testid="live-estimate-legend"]').text()].join(' ')
+    expect(words()).toContain('Estimate')
+    await radio('Summary')
+    expect(words()).toContain('Summary')
+    expect(words()).not.toContain('Estimate')
+  })
+
+  it('links the same request in the Explorer', async () => {
+    const { get } = await mount()
+    expect(get('live-estimate-explorer').attributes('href')).toContain('mode=interpolation')
+    expect(get('live-estimate-explorer').attributes('href')).toContain('lat=50&lon=8.9')
+  })
+})

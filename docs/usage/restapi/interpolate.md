@@ -79,8 +79,8 @@ otherwise:
 
 <!-- /tabs -->
 
-The answer to the REST call, shortened to the value and to a part of `metadata`. Four stations gave it, 13 km away on
-average:
+The answer to the REST call, shortened to the value and to a part of `metadata`. It names four stations, 13 km away on
+average, of which three are blended:
 
 ```json
 {
@@ -107,8 +107,8 @@ average:
 
 ## How it estimates
 
-The value is blended from four stations that surround the point. A station nearer than 1 km that has a reading answers
-alone. How far a station may be depends on the quantity:
+`interpolate` picks four stations that surround the point and blends the three whose triangle the point lies in. A
+station nearer than 1 km that has a reading answers alone. How far a station may be depends on the quantity:
 
 | Quantity | Stations up to |
 | --- | --- |
@@ -309,7 +309,7 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 | Part | When | What it holds |
 | --- | --- | --- |
-| `values` | always | one entry per parameter and timestamp: `value`, `distance_mean` (km) and `taken_station_ids`, the stations it was made from |
+| `values` | always | one entry per parameter and timestamp: `value`, `distance_mean` (km) and `taken_station_ids`, the four stations picked for it (three are blended) or the one nearby |
 | `metadata` | always | [source, licence, credit line, your request, counts and warnings](answers.md) |
 | `stations` | `with_stations=true` | the stations used, once per dataset, with `distance` (km) and `elevation_difference` (m, null where the point has no elevation) from the point |
 | `settings` | `with_metadata=true` | the settings the answer was got with |

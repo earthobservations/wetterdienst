@@ -15,6 +15,8 @@
 //                             a part of a page that the app sets off or lays out: a `div` of its own in the app, nothing in the `.md`
 //   <!-- tabs -->             the variants of one example, each after its label (`**Python**`): tabs in the app, one after the other,
 //                             with their labels, in the `.md` (GH-5029)
+//   <!-- live-estimate ... --> the live example of interpolation or summary (`DocsLiveEstimate.vue`) in the app; its table, which stands between
+//                             the marks, in the `.md` (GH-5175)
 //   {ref}                 2   a link to the heading that follows the `(label)=` line
 //   [text](page.md#a)   796   a link to the page's route, or to the repository where the file is outside `docs/`; `docs:page.md#a`
 //                             (what the generator writes) is the same from the root of `docs/`
@@ -112,8 +114,14 @@ interface Block {
  */
 const MARK = /^<!-- (\/)?(parameters|example|intro|demo|cards|tasks|tabs) -->$/
 
+/**
+ * The marks around the live example of interpolation or summary (GH-5175): the opening one names which of the two it opens with. What stands
+ * between them is the example as text, a table, which the app's example replaces.
+ */
+const LIVE_MARK = /^<!-- (?:live-estimate (interpolation|summary)|\/live-estimate) -->$/
+
 /** A line that was meant as one of the marks and is none: indented, or without the spaces. It would stay a comment that does nothing */
-const NEAR_MARK = /^<!--\/?(?:parameters|example|intro|demo|cards|tasks|tabs)-->$/
+const NEAR_MARK = /^<!--\/?(?:parameters|example|intro|demo|cards|tasks|tabs|live-estimate)-->$/
 
 /** The labels of the variants of an example and the name each is kept by: the reader's choice goes from page to page by it (GH-5029) */
 export const TAB_LABELS: Readonly<Record<string, string>> = { 'Python': 'python', 'Command line': 'cli', 'REST': 'rest', 'MCP': 'mcp' }
@@ -740,6 +748,31 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
       i++
       continue
     }
+    const live = LIVE_MARK.exec(line.trimEnd())
+    if (live) {
+      flush()
+      const opens = live[1]
+      if (opens ? ctx.region !== null : ctx.region !== 'live-estimate') {
+        problems.push(`${opts.file}: <!-- ${opens ? '' : '/'}live-estimate --> does not alternate with its other mark`)
+        i++
+        continue
+      }
+      ctx.region = opens ? 'live-estimate' : null
+      // the app's component draws the table of the recorded answer itself: what stands between the marks is left out of the app's page
+      if (target === 'mdc' && opens) {
+        const end = lines.findIndex((other, at) => at > i && other.trimEnd() === '<!-- /live-estimate -->')
+        if (end >= 0) {
+          out.push(`::docs-live-estimate{mode="${opens}"}`, '::')
+          ctx.region = null
+          i = end + 1
+          continue
+        }
+      }
+      i++
+      continue
+    }
+    if (/^<!--\s*\/?live-estimate\b/.test(line))
+      problems.push(`${opts.file}: "${line.trim()}" is no mark: it is <!-- live-estimate interpolation -->, <!-- live-estimate summary --> or <!-- /live-estimate -->`)
     // (compared without its spaces; a mark as it is meant to be is read above)
     if (NEAR_MARK.test(line.replace(/\s/g, '')))
       problems.push(`${opts.file}: "${line.trim()}" is no mark: a mark starts its line and has a space inside each end`)

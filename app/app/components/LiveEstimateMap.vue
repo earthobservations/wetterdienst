@@ -1,0 +1,158 @@
+<script setup lang="ts">
+import type { DayView, LiveRequest, LiveStation } from '~/utils/live-estimate'
+import * as L from 'leaflet'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { stationMarkSvg } from '~/utils/live-estimate-marks'
+import { OSM_ATTRIBUTION, OSM_TILES } from '~/utils/map-tiles'
+
+// The map of the live example of the documentation (GH-5175): the point, the stations, and for an interpolation the triangle the value of the
+// chosen day comes from. A click picks a point. Leaflet's own keys (arrows, + and -) move the map, and "Use the centre of the map" picks the
+// point for a keyboard. On a touch screen a drag scrolls the page and does not move the map, which is zoomed by its buttons.
+
+const props = defineProps<{
+  request: LiveRequest
+  stations: LiveStation[]
+  view: DayView
+}>()
+
+const emit = defineEmits<{ pick: [latitude: number, longitude: number] }>()
+
+// the documentation is English, so the words are here, not in `t()`
+const MAP_LABEL = 'Map of the point and the stations. Arrow keys move it, plus and minus zoom.'
+
+const root = useTemplateRef<HTMLElement>('root')
+const { isDark } = useChartTheme()
+
+let map: L.Map | undefined
+let layer: L.LayerGroup | undefined
+
+const round = (degrees: number) => Math.round(degrees * 1e4) / 1e4
+
+/** What a station's mark says to a screen reader and on hover */
+function describe(slot: number): string {
+  const row = props.view.rows[slot]!
+  return `${row.station.name}: ${props.request.mode === 'interpolation' ? 'weight ' : ''}${row.role}`
+}
+
+function draw() {
+  if (!map || !layer)
+    return
+  layer.clearLayers()
+  const byId = new Map(props.stations.map(station => [station.id, station]))
+  const corners = (props.view.triangle?.corners ?? []).map(corner => byId.get(corner.id)!).filter(Boolean)
+  if (corners.length === 3) {
+    L.polygon(corners.map(station => [station.latitude, station.longitude] as [number, number]), {
+      color: isDark.value ? '#9dc3ff' : '#2358a8',
+      weight: 2,
+      fillOpacity: 0.15,
+      interactive: false,
+      className: 'live-estimate-triangle',
+    }).addTo(layer)
+  }
+  props.view.rows.forEach((row, slot) => {
+    // a summary's taken station is the larger one; a station with no part in the value is hollow
+    const size = props.request.mode === 'summary' && row.used ? 28 : 18
+    const hollow = !row.used
+    L.marker([row.station.latitude, row.station.longitude], {
+      icon: L.divIcon({ html: stationMarkSvg(slot, isDark.value, size, hollow), className: 'live-estimate-mark', iconSize: [size, size] }),
+      keyboard: false,
+      // the browser's own tooltip, which is not the page's content on hover (WCAG 1.4.13); the name is set as text
+      title: describe(slot),
+      zIndexOffset: row.used ? 100 : 0,
+    }).addTo(layer!)
+  })
+  L.marker([props.request.latitude, props.request.longitude], {
+    icon: L.divIcon({
+      html: '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><g fill="none"><path stroke="#fff" stroke-width="5" d="M15 2v9M15 19v9M2 15h9M19 15h9"/><path stroke="#0b1a33" stroke-width="2" d="M15 2v9M15 19v9M2 15h9M19 15h9"/></g><circle cx="15" cy="15" r="3" fill="#0b1a33" stroke="#fff"/></svg>',
+      className: 'live-estimate-point',
+      iconSize: [30, 30],
+    }),
+    keyboard: false,
+    title: 'The point asked for',
+    interactive: false,
+    zIndexOffset: 200,
+  }).addTo(layer)
+}
+
+/** Show the point and every station */
+function fit() {
+  if (!map)
+    return
+  const bounds = L.latLngBounds([[props.request.latitude, props.request.longitude]])
+  for (const station of props.stations)
+    bounds.extend([station.latitude, station.longitude])
+  map.fitBounds(bounds, { padding: [30, 30], maxZoom: 11, animate: false })
+}
+
+onMounted(() => {
+  map = L.map(root.value!, {
+    scrollWheelZoom: false,
+    // a double click would pick the point twice over, and zoom a map the answer then frames anew
+    doubleClickZoom: false,
+    dragging: !L.Browser.mobile,
+    // a phone's pinch zooms the page, as everywhere in the text
+    touchZoom: !L.Browser.mobile,
+  })
+  L.tileLayer(OSM_TILES, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(map)
+  layer = L.layerGroup().addTo(map)
+  map.on('click', event => emit('pick', round(event.latlng.lat), round(event.latlng.wrap().lng)))
+  fit()
+  draw()
+})
+
+onBeforeUnmount(() => map?.remove())
+
+// a new answer (another point, other stations) is framed anew; another day of the same is only drawn
+// (one string: an array would be a new one, and so a change, with every answer)
+watch(() => `${props.request.latitude} ${props.request.longitude} ${props.stations.map(s => s.id).join()}`, () => {
+  fit()
+  draw()
+})
+watch([() => props.view, isDark], draw)
+
+defineExpose({
+  centre(): [number, number] | null {
+    const centre = map?.getCenter().wrap()
+    return centre ? [round(centre.lat), round(centre.lng)] : null
+  },
+})
+</script>
+
+<template>
+  <div
+    ref="root"
+    class="live-estimate-map"
+    role="application"
+    :aria-label="MAP_LABEL"
+  />
+</template>
+
+<style>
+.live-estimate-map {
+  height: 100%;
+  width: 100%;
+  z-index: 0;
+}
+/* the tiles are calmed at night, as a page's picture is */
+.dark .live-estimate-map .leaflet-tile-pane {
+  filter: brightness(0.7) contrast(1.1) saturate(0.7);
+}
+/* the zoom buttons at the app's size (24 px and more: WCAG 2.5.8), as on the station map */
+.live-estimate-map .leaflet-bar a {
+  width: 2.5rem;
+  height: 2.5rem;
+  line-height: 2.5rem;
+  background: #ffffff;
+  color: var(--color-ink-950);
+  border-bottom-color: var(--color-ink-200);
+  font-size: 1.25rem;
+}
+.live-estimate-map .leaflet-bar a:hover {
+  background: var(--color-ink-100);
+}
+.live-estimate-mark,
+.live-estimate-point {
+  background: none;
+  border: 0;
+}
+</style>

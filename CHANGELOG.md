@@ -38,6 +38,10 @@ Types of changes:
 
 ### Fixed
 
+- The documentation, the descriptions of `/interpolate` and of the MCP tool `interpolate`, and the
+  docstring said unclearly how many stations `interpolate` blends: it picks four that surround the
+  point and blends the three whose triangle the point lies in. A nearer one of them does not always
+  count more, as the method page had it (GH-5175)
 - **Breaking**: `interpolate` with an elevation (also `interpolate_by_station_id`, which asks at the
   station's height) answered empty or null without a word where one to three stations of unknown
   height were in reach and no station of known height gave the parameter. With nothing else to answer, it is now

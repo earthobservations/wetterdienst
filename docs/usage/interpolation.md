@@ -12,8 +12,9 @@ the observation data of any provider.
 
 ## Which one to use
 
-- **`interpolate`** blends four stations that surround the point. Use it for quantities that vary smoothly, such as
-  temperature. It needs an extra: `pip install "wetterdienst[interpolation]"`.
+- **`interpolate`** picks four stations that surround the point and blends the three whose triangle the point lies in.
+  Use it for quantities that vary smoothly, such as temperature. It needs an extra:
+  `pip install "wetterdienst[interpolation]"`.
 - **`summarize`** takes, at each timestamp, the value of the nearest station that has one. Nothing is averaged, so
   it also answers for codes, counts and dates, and at the edge of a network. It needs no extra.
 
@@ -36,6 +37,25 @@ result.df.select("timestamp", "value", "distance_mean")
 ```
 
 `distance_mean` is in km. The column `taken_station_ids` names the stations of each value.
+
+The same point in January 2022: the stations, their readings and the estimate. In the web app this is a live example of the
+whole month; elsewhere it is the table of its first day.
+
+<!-- live-estimate interpolation -->
+
+Daily mean air temperature at 50.0° N, 8.9° E:
+
+| Station | Distance | Height | 1 Jan 2022 | Weight |
+| --- | --- | --- | --- | --- |
+| Kahl/Main | 9.8 km | 108 m | 10.2 °C | 10 % |
+| Schaafheim-Schlierbach | 10.2 km | 155 m | 10.2 °C | 51 % |
+| Offenbach-Wetterpark | 12.9 km | 119 m | 9.9 °C | 39 % |
+| Darmstadt | 20.7 km | 162 m | 8.9 °C | 0 % |
+| **Estimate** | | | **10.1 °C** | |
+
+Source: Deutscher Wetterdienst, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+<!-- /live-estimate -->
 
 ## Summarize around a point
 

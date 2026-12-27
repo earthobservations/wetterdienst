@@ -3664,10 +3664,10 @@ def interpolate(
     `stations` -> `values` workflow, even when a specific past date is given (e.g. "the weather in
     Kiel on 26.12.2025": find Kiel's nearest station, then read its values for that date). Only reach
     for interpolate when the user explicitly asks for an interpolated / between-stations estimate, or
-    when `stations` -> `values` genuinely finds no station with data near the location. It blends up
-    to four surrounding stations for a `latitude`/`longitude` (or reference `station`) that has no
-    station of its own, so the result is a modelled estimate, not a measurement. Requires provider,
-    network, parameters and a `timestamp`.
+    when `stations` -> `values` genuinely finds no station with data near the location. It picks four
+    stations that surround a `latitude`/`longitude` (or reference `station`) and blends the three
+    whose triangle the point lies in, so the result is a modelled estimate, not a measurement.
+    Requires provider, network, parameters and a `timestamp`.
     """
     if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
         # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4513)

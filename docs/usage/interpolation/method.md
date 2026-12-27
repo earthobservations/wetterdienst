@@ -8,16 +8,17 @@ the point and dry stations change.
 The stations are read nearest first, out to [the search radius](../interpolation.md#the-search-radius). A station
 needs a reading at a timestamp to count at it.
 
-**Interpolation** takes, at each timestamp, the first group of four of the stations read, nearest first, that surrounds
-the point and in which all four have a value. That need not be the four closest, which may all lie on one side. The value is
-linear within a triangle (scipy's `LinearNDInterpolator`): the three corners of the triangle the point lies in are
-weighted, the nearer the more. The fourth station has the weight 0, though it is named and counts in `distance_mean`.
+**Interpolation** makes each value in three steps, at each timestamp on its own:
+
+1. It picks the first group of four of the stations read, nearest first, that surrounds the point and in which all four
+   have a value. That need not be the four closest, which may all lie on one side.
+2. It finds the triangle of them that the point lies in.
+3. It blends the three corners of that triangle into the value, linearly (scipy's `LinearNDInterpolator`). The weights
+   follow where the point lies in the triangle, so a nearer corner usually counts more, but not always.
+
+The fourth station has no weight, but is named in `taken_station_ids` and counts in `distance_mean`.
 
 A station nearer than 1 km (`estimate_nearby_radius`) that has a value answers alone.
-
-![Four stations and the point between them, with their values](../../assets/interpolation.png)
-
-An illustration of a daily temperature at 50.0° N, 8.9° E, in kelvin.
 
 **Summary** takes, at each timestamp, the value of the nearest station that has one. It stops reading once every
 timestamp has a value. While one is missing it reads as many stations as below, and further only while the station
@@ -27,7 +28,24 @@ for the future, for unpublished recent values, or for `subdaily` times of day th
 Forecasts, ECCC, networks whose station list gives no dates, KNMI and AEMET (limited requests) read no further than
 below.
 
-![A summary takes the value of one station at each timestamp](../../assets/summary.png)
+An example: in February 2009 the station nearest to 50.0° N, 8.9° E has no reading for two weeks, and the summary takes the next one.
+
+<!-- live-estimate summary -->
+
+Daily mean air temperature at 50.0° N, 8.9° E:
+
+| Station | Distance | Height | 10 Feb 2009 | In the summary |
+| --- | --- | --- | --- | --- |
+| Kahl/Main | 9.8 km | 108 m | no value | not taken |
+| Schaafheim-Schlierbach | 10.2 km | 155 m | 4.6 °C | taken |
+| Offenbach-Wetterpark | 12.9 km | 119 m | 4.0 °C | not taken |
+| Darmstadt | 20.7 km | 162 m | 5.1 °C | not taken |
+| Frankfurt/Main-Westend | 21.7 km | 121 m | 3.9 °C | not taken |
+| **Summary** | | | **4.6 °C** | |
+
+Source: Deutscher Wetterdienst, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+<!-- /live-estimate -->
 
 <details>
 <summary>How many stations are read</summary>

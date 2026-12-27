@@ -5,9 +5,9 @@ REST API.
 
 ## Stations of each row
 
-A row names the stations its value was made from at that timestamp: those that had a reading there and went into it. In an
-interpolation, a row made from one station is a nearby station that answered alone; a summary row always names one.
-A row with no value names none.
+A row names the stations of its value at that timestamp, each of which had a reading there. An interpolation names the
+four stations it picked, of which it blends the three whose triangle the point lies in; a row with one station is a
+nearby station that answered alone. A summary row always names one. A row with no value names none.
 
 The stations of the answer are listed once per dataset, with `distance` (km) from the point and
 `elevation_difference` (m, the height of the point less the station's own, null where either is unknown):
