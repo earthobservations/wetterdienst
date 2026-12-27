@@ -1150,6 +1150,37 @@ def test_a_cell_that_does_not_end_is_cut_and_the_cells_after_it_are_recorded(
     assert seen == [1, 2]
 
 
+def test_the_recording_cuts_a_cell_that_waits_for_its_threads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pool that is left waits for its threads, as the download of several files does: the cut comes again."""
+    if not hasattr(signal, "SIGALRM"):
+        pytest.skip("no SIGALRM")
+    monkeypatch.setattr(sys.modules[__name__], "_CELL_SECONDS", 0.2)
+    monkeypatch.setattr(sys.modules[__name__], "_AGAIN_SECONDS", 0.2)
+    path = tmp_path / "page.md"
+    path.write_text(
+        "```{code-cell}\nimport time\nfrom concurrent.futures import ThreadPoolExecutor\n"
+        "with ThreadPoolExecutor(1) as pool:\n    list(pool.map(time.sleep, [3]))\n```\n",
+        encoding="utf8",
+    )
+    outputs: list[CellOutput] = []
+    started = dt.datetime.now(tz=dt.UTC)
+
+    with pytest.raises(AssertionError, match="did not end"):
+        _run_page(path, outputs=outputs, key="docs/page.md")
+
+    assert dt.datetime.now(tz=dt.UTC) - started < dt.timedelta(seconds=2)
+
+
+def test_the_recording_is_not_rerun_and_runs_the_pages_that_have_cells() -> None:
+    """A rerun would start the document again; a page without a cell has nothing to record."""
+    marks = {mark.name: mark.kwargs for mark in test_record_the_outputs_of_the_code_cells.pytestmark}
+    assert marks["flaky"] == {"reruns": 0}
+    pages = _pages_with_cells()
+    assert pages
+    assert all(any(sample.cell for sample in _samples(path)) for path in pages)
+    assert len(pages) < len(_pages_with_python())
+
+
 def test_the_recording_takes_the_machine_out_of_the_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The cache folder and the folders of the run are not shown to the readers of the page."""
     cache = tmp_path / "wd-cache"
@@ -1290,6 +1321,9 @@ def cell_hash(code: str) -> str:
 #: how long a cell may run while it is recorded, in seconds; the slowest cell of a recording with a cold cache takes a
 #: few seconds, so this is for a provider that does not answer
 _CELL_SECONDS = 90.0
+#: how often the cut comes again where the cell has not ended: a pool of threads that is left waits for its downloads
+#: before it hands the exception on, and a second one ends that wait
+_AGAIN_SECONDS = 5.0
 
 
 class _CellTimeoutError(BaseException):
@@ -1308,7 +1342,7 @@ def _time_limit(seconds: float | None) -> Generator[None]:
         raise _CellTimeoutError(msg)
 
     previous = signal.signal(signal.SIGALRM, interrupt)
-    signal.setitimer(signal.ITIMER_REAL, seconds)
+    signal.setitimer(signal.ITIMER_REAL, seconds, _AGAIN_SECONDS)
     try:
         yield
     finally:
@@ -1496,6 +1530,11 @@ def _pages_with_python() -> list[Path]:
     return [path for path in _sample_files() if any(sample.kind == "python" for sample in _samples(path))]
 
 
+def _pages_with_cells() -> list[Path]:
+    """Give the pages that have something to record: a page of fenced blocks alone would cost the recording its time."""
+    return [path for path in _pages_with_python() if any(s.kind == "python" and s.cell for s in _samples(path))]
+
+
 @pytest.mark.remote
 @pytest.mark.slow
 @pytest.mark.parametrize("path", _pages_with_python(), ids=lambda path: path.relative_to(ROOT).as_posix())
@@ -1511,6 +1550,9 @@ def test_python_samples_run(path: Path, tmp_path: Path, monkeypatch: pytest.Monk
 
 @pytest.mark.remote
 @pytest.mark.slow
+# never rerun: the suite reruns a failure that names a timeout or a 5xx, which the errors of the cells that the failure
+# quotes do, and a second run would start the document again, in the time the first one left
+@pytest.mark.flaky(reruns=0)
 @pytest.mark.skipif(
     not os.environ.get("WD_DOCS_RECORD"), reason="WD_DOCS_RECORD names the file the outputs are written to"
 )
@@ -1523,11 +1565,13 @@ def test_record_the_outputs_of_the_code_cells(tmp_path: Path, monkeypatch: pytes
     tests, which is read and rerun. The release of the app goes on with what was recorded.
     """
     monkeypatch.chdir(tmp_path)
+    # a source that sends a file byte by byte is not to take more than a cell has (the default is an hour)
+    monkeypatch.setattr("wetterdienst.util.network.MAX_DOWNLOAD_SECONDS", _CELL_SECONDS)
     target = Path(os.environ["WD_DOCS_RECORD"])
     target = target if target.is_absolute() else ROOT / target
     outputs: list[CellOutput] = []
     failures: list[str] = []
-    for path in _pages_with_python():
+    for path in _pages_with_cells():
         try:
             _run_page(path, outputs=outputs, recorded=lambda: _write_outputs(target, outputs))
         except (KeyboardInterrupt, SystemExit):
