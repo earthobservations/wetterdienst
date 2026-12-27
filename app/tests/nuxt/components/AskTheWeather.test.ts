@@ -6,7 +6,9 @@ import { DateTime } from 'luxon'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtData, clearNuxtState } from '#app'
 import { useSettings } from '#imports'
+import AppCommandPalette from '~/components/AppCommandPalette.vue'
 import AskTheWeather from '~/components/AskTheWeather.vue'
+import SavedPlaces from '~/components/SavedPlaces.vue'
 import { DEFAULT_PLACE } from '~/composables/usePlace'
 import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 import { dayValues, KIEL_MOSMIX, rainValues, summerValues } from '../../e2e/accessibility/ask-backend'
@@ -47,8 +49,11 @@ registerEndpoint('/api/alerts', (event) => {
 const NEAREST = { station_id: '01975', name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.63, longitude: 10, elevation: 11, start_timestamp: null, end_timestamp: null }
 /** The nearest-station answer is held back until the test lets it go: a lookup that is on its way */
 let holdNearest: Promise<void> | null = null
+/** Every `/api/stations` read waits for the test where it asks */
+let holdStations: Promise<void> | null = null
 registerEndpoint('/api/stations', async (event) => {
   const query = record(event, 'stations')
+  await holdStations
   if (holdNearest && query.get('rank'))
     await holdNearest
   if (query.get('rank') && query.get('network') === 'observation')
@@ -202,6 +207,7 @@ afterEach(() => {
   clearNuxtState('download-sources')
   requests.length = 0
   holdValues = null
+  holdStations = null
   holdOnlySpeed = null
   flatRecord = false
   onlyYoungWinter = false
@@ -1263,5 +1269,82 @@ describe('an answer whose reading never comes (GH-5079)', () => {
     const panel = () => wrapper.find('[data-testid="answer"]').text()
     await vi.waitFor(() => expect(panel()).toContain('Retry'))
     expect(panel()).not.toContain('No answer came')
+  })
+})
+
+describe('a lookup of a station that neither answers nor fails (GH-5163)', () => {
+  function neverAnswered() {
+    holdStations = new Promise(() => {})
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date(TODAY))
+  }
+  async function givenUp(wrapper: Awaited<ReturnType<typeof mountAsk>>) {
+    await vi.waitFor(() => expect(asked('stations')).toHaveLength(1))
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-outage-text"]').exists()).toBe(true))
+    expect(wrapper.text()).not.toContain('No answer came')
+    expect(wrapper.find('[data-testid="place-outage-retry"]').exists()).toBe(true)
+  }
+
+  it('is given up for the station of a link', async () => {
+    neverAnswered()
+    const wrapper = await mountAsk('/?place=04466&ask=rain')
+    await givenUp(wrapper)
+  })
+
+  it('is given up for the town of a link', async () => {
+    neverAnswered()
+    const wrapper = await mountAsk('/?lat=47.7610&lon=11.5596&placeName=Bad%20T%C3%B6lz&ask=rain')
+    await givenUp(wrapper)
+  })
+
+  it('is given up for the station near the reader\'s position', async () => {
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => success({ coords: { latitude: 53.6012, longitude: 10.0499 } }))
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    neverAnswered()
+    const wrapper = await mountAsk()
+    await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+    await givenUp(wrapper)
+    expect(wrapper.find('[data-testid="use-my-location-button"]').attributes('aria-busy')).toBe('false')
+  })
+})
+
+describe('a place chosen while the browser is still asked for the position (GH-5166)', () => {
+  it.each([
+    ['a station', async (wrapper: any) => {
+      await wrapper.find('[data-testid="place-button"]').trigger('click')
+      const palette = () => wrapper.findComponent(AppCommandPalette)
+      await vi.waitFor(() => expect(palette().exists()).toBe(true))
+      palette().vm.$emit('place', { id: '04466' })
+      await vi.waitFor(() => expect(palette().exists()).toBe(false))
+    }],
+    ['a saved place', (wrapper: any) => wrapper.findComponent(SavedPlaces).vm.$emit('choose', { kind: 'station', id: 's', name: 'Schleswig', region: null, latitude: 54.5, longitude: 9.5, station: { provider: 'dwd', network: 'observation', id: '04466' } })],
+  ])('keeps %s where the position arrives after it', async (_name, choose) => {
+    let fix: (() => void) | undefined
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => {
+      fix = () => success({ coords: { latitude: 53.6012, longitude: 10.0499 } })
+    })
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountAsk()
+    await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(fix).toBeDefined())
+    await choose(wrapper)
+    await flushPromises()
+    fix!()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(asked('stations').filter(request => request.query.get('rank') === '1')).toEqual([])
+    expect(wrapper.find('[data-testid="place-button"]').text()).not.toContain('Hamburg-Fuhlsbüttel')
   })
 })

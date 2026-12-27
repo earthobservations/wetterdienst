@@ -15,6 +15,7 @@ import { PLACE_QUERY_KEYS, placeOfQuery, queryOfPlace } from '~/utils/place-link
 import { PLACE_REACH_KM } from '~/utils/place-stations'
 import { isOutage } from '~/utils/request-error'
 import { originOf, pinnedPosition } from '~/utils/saved-places'
+import { withinDeadline } from '~/utils/within-deadline'
 
 // Ask the weather (GH-3518): the questions people bring to a weather service, as suggestions on the home page, each
 // answered here from live data (components/AnswerPanel.vue) and leading into the tool that holds that data, filled in.
@@ -197,7 +198,8 @@ async function lookUpPlace(id: string) {
   townPending.value = true
   linkLooking.value = true
   try {
-    const response = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, stations: id }, ...API_FETCH })
+    // given up after a while (GH-5163), as the other two lookups of a station are: one that neither answers nor fails would hold the questions until a reload
+    const response = await withinDeadline(signal => $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, stations: id }, ...API_FETCH, signal }))
     if (ticket !== latestPlace)
       return
     const found = response.stations?.[0] ? placeOf(response.stations[0]) : null
@@ -266,11 +268,12 @@ const TOWN_CANDIDATES = 20
  * stale (`ticket` is no longer the latest) and was dropped. `label` is the reader's name for it (a renamed entry), the town's own name is `town.name`.
  */
 async function resolveTown(town: PlaceInLink, ticket: number, label?: string): Promise<boolean | null> {
-  const response = await $fetch<{ stations: Station[] }>('/api/stations', {
+  const response = await withinDeadline(signal => $fetch<{ stations: Station[] }>('/api/stations', {
     // the nearest stations, the nearest first: the nearest one may have stopped reporting, and the town's station is the nearest that still does
     query: { ...PLACE_NETWORK, latitude: town.latitude, longitude: town.longitude, rank: TOWN_CANDIDATES },
     ...API_FETCH,
-  })
+    signal,
+  }))
   if (ticket !== latestPlace)
     return null
   const found = townPlace(town, response.stations ?? [])
@@ -344,6 +347,9 @@ const locating = ref(false)
 const locatedText = ref('')
 const locateProblem = ref('')
 let locateRequest = 0
+// the places the reader chose, counted: a position the browser gives only after one does not take its place (GH-5166)
+let readerChoices = 0
+let choicesAtPress = 0
 // "Forget my position" (GH-4014) takes back what the position made of the place (`useMyLocation`), and a lookup of the
 // nearest station still on its way is dropped with it: its late answer would put the place back for the visit and the
 // status would read as if the position were current. Synchronous, so that no answer lands between the forget and this.
@@ -357,6 +363,13 @@ watch(position, (now) => {
   if (outage.value?.kind === 'position')
     outage.value = null
 }, { flush: 'sync' })
+function onLocate() {
+  choicesAtPress = readerChoices
+}
+function onLocated(point: { latitude: number, longitude: number }) {
+  if (readerChoices === choicesAtPress)
+    void onPosition(point)
+}
 async function onPosition(point: { latitude: number, longitude: number }) {
   const mine = ++locateRequest
   const ticket = claim()
@@ -364,10 +377,11 @@ async function onPosition(point: { latitude: number, longitude: number }) {
   locatedText.value = ''
   locateProblem.value = ''
   try {
-    const response = await $fetch<{ stations: Station[] }>('/api/stations', {
+    const response = await withinDeadline(signal => $fetch<{ stations: Station[] }>('/api/stations', {
       query: { ...PLACE_NETWORK, latitude: point.latitude, longitude: point.longitude, rank: 1 },
       ...API_FETCH,
-    })
+      signal,
+    }))
     if (mine !== locateRequest || ticket !== latestPlace)
       return
     const found = response.stations?.[0] ? placeOf(response.stations[0]) : null
@@ -410,6 +424,7 @@ useFocusAfterRetry(() => !!shownOutage.value, outageNotice, placeButton)
 function onPlace(chosen: { id: string }) {
   // the station the link names, which is not the place (its lookup is under way, or failed): the link's `place` does not change, so nothing else looks it up (GH-5011)
   const lookUpAgain = route.query.place === chosen.id && place.value.id !== chosen.id
+  readerChoices++
   claim()
   placeOpen.value = false
   placeFailed.value = false
@@ -459,6 +474,7 @@ async function chooseTown(town: PlaceInLink, label?: string, again: () => Promis
   return found
 }
 function onTown(match: PlaceMatch) {
+  readerChoices++
   placeOpen.value = false
   return chooseTown({ name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) })
 }
@@ -553,6 +569,7 @@ async function applyAsTown(entry: SavedPlace, writeLink: boolean, asked: 'town' 
 }
 /** An entry chosen in the dropdown: it is the default once it is the place, not before (a lookup that finds no station, or is overtaken, changes nothing of the list) */
 async function onSavedChoose(entry: SavedPlace) {
+  readerChoices++
   if (await applyEntry(entry))
     saved.setDefault(entry.id)
 }
@@ -629,7 +646,7 @@ const stationLine = computed(() => {
 
     <SavedPlaces class="mt-3" @choose="onSavedChoose" />
 
-    <UseMyLocation class="mt-3" :resolving="locating" :status="locatedText" :problem="locateProblem" @position="onPosition" />
+    <UseMyLocation class="mt-3" :resolving="locating" :status="locatedText" :problem="locateProblem" @press="onLocate" @position="onLocated" />
 
     <ul class="mt-4 flex flex-wrap gap-2" :aria-label="t('ask.questionsLabel')" data-testid="questions">
       <li v-for="entry in CHIPS" :key="entry.id" class="max-w-full">
