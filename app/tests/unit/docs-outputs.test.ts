@@ -146,14 +146,14 @@ describe('the file as data another job wrote', () => {
   })
 
   it('takes the control characters out and cuts a long output, saying so', () => {
-    expect(shownOutput('a\r\nb\rc\u001B[31md\u0000')).toBe('a\nb\nc[31md')
+    expect(shownOutput('a\r\nb\rc\u001B[31md\u0000')).toBe('a\nb\ncd')
     const many = Array.from({ length: MAX_OUTPUT_LINES + 3 }, (_, i) => `${i}`).join('\n')
     expect(shownOutput(many).split('\n')).toHaveLength(MAX_OUTPUT_LINES + 1)
     expect(shownOutput(many).endsWith('… (3 more lines)')).toBe(true)
     expect(shownOutput('x'.repeat(MAX_OUTPUT_CHARS + 1))).toBe(`${'x'.repeat(MAX_OUTPUT_CHARS)}\n… (output cut)`)
     // a table is cut between two of its rows
     const row = 'r'.repeat(300)
-    const table = shownOutput(Array.from({ length: 40 }, () => row).join('\n')).split('\n')
+    const table = shownOutput(Array.from({ length: 40 }).fill(row).join('\n')).split('\n')
     expect(table.at(-1)).toBe('… (output cut)')
     expect(table.slice(0, -1).every(line => line === row)).toBe(true)
   })

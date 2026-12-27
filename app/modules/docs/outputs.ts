@@ -61,11 +61,14 @@ function isCell(cell: unknown): cell is RecordedCell {
  * it, in its middle), with a line that says so
  */
 export function shownOutput(output: string): string {
-  const all = output.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').split('\n')
+  // (a terminal's colour codes as a whole, not their escape character alone)
+  // oxlint-disable-next-line no-control-regex -- the control characters are what is taken out
+  const all = output.replace(/\u001B\[[0-9;]*m/g, '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').split('\n')
   const text = all.slice(0, MAX_OUTPUT_LINES).join('\n')
   if (text.length > MAX_OUTPUT_CHARS) {
     const end = text.lastIndexOf('\n', MAX_OUTPUT_CHARS)
-    return `${text.slice(0, end > 0 ? end : MAX_OUTPUT_CHARS)}\n… (output cut)`
+    // (not between the two halves of a character outside the basic plane)
+    return `${text.slice(0, end > 0 ? end : MAX_OUTPUT_CHARS).replace(/[\uD800-\uDBFF]$/, '')}\n… (output cut)`
   }
   return all.length > MAX_OUTPUT_LINES ? `${text}\n… (${all.length - MAX_OUTPUT_LINES} more lines)` : text
 }
