@@ -26,6 +26,7 @@ from tests.ui.test_estimate_left_out import _surfaces
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from wetterdienst import Options, Settings
 from wetterdienst.core.reach_warnings import estimated_parameters
+from wetterdienst.exceptions import NoStationsWithElevationError
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
 from wetterdienst.ui import restapi
@@ -76,6 +77,7 @@ def _serve(
     *,
     resolution: str = "daily",
     dataset: str = "climate_summary",
+    elevations: Mapping[str, float | None] | None = None,
 ) -> None:
     """Serve stations and their readings of a dataset (the daily climate summary), by station, parameter and timestamp.
 
@@ -91,11 +93,11 @@ def _serve(
             "end_timestamp": [(ended or {}).get(i) for i in ids],
             "latitude": [stations[i][0] for i in ids],
             "longitude": [stations[i][1] for i in ids],
-            "elevation": [10.0] * len(ids),
+            "elevation": [(elevations or {}).get(i, 10.0) for i in ids],
             "name": [stations[i][2] for i in ids],
             "state": ["X"] * len(ids),
         },
-        schema_overrides={"end_timestamp": pl.Datetime(time_zone="UTC")},
+        schema_overrides={"end_timestamp": pl.Datetime(time_zone="UTC"), "elevation": pl.Float64},
     )
     monkeypatch.setattr(DwdObservationRequest, "_all", lambda _self: frame.lazy())
 
@@ -1681,3 +1683,133 @@ def test_the_elevation_only_the_list_of_an_uncovered_dataset_knows_still_serves(
     result = request.summarize(INSIDE, elevation=80.0)
 
     assert result.df.get_column("value").to_list() == [15.0]
+
+
+# an elevation and stations of unknown height, at every count (GH-5170)
+
+
+def _serve_heights(monkeypatch: pytest.MonkeyPatch, listed: int, unknown: int) -> None:
+    """Serve the first `listed` of the stations around the point, the last `unknown` of them without a height."""
+    stations = dict(list(AROUND.items())[:listed])
+    _serve(
+        monkeypatch,
+        stations,
+        _on(stations, "temperature_air_mean_2m", "precipitation_amount"),
+        elevations=dict.fromkeys(list(stations)[listed - unknown :]),
+    )
+
+
+@pytest.mark.parametrize("listed", [1, 2, 3, 4])
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_an_elevation_no_station_in_reach_has_a_height_for_is_refused_whatever_their_number(
+    monkeypatch: pytest.MonkeyPatch, estimate: str, listed: int
+) -> None:
+    """`interpolate` with one to three stations is refused as with four, and as `summarize` is."""
+    _serve_heights(monkeypatch, listed, unknown=listed)
+    begin_response()
+
+    with pytest.raises(NoStationsWithElevationError) as error:
+        getattr(_request(TEMPERATURE), estimate)(INSIDE, elevation=500.0)
+
+    assert ("needs four stations" in str(error.value)) == (estimate == "interpolate" and listed < 4)
+
+
+@pytest.mark.parametrize(("estimate", "listed"), [("summarize", 1), ("summarize", 3), ("interpolate", 4)])
+def test_a_parameter_that_takes_no_station_beside_one_that_answers_is_told_and_not_refused(
+    monkeypatch: pytest.MonkeyPatch, estimate: str, listed: int
+) -> None:
+    """Precipitation is not corrected for height: the rest of the result is kept and temperature is named."""
+    _serve_heights(monkeypatch, listed, unknown=listed)
+    begin_response()
+
+    result = getattr(_request(TEMPERATURE, PRECIPITATION), estimate)(INSIDE, elevation=500.0)
+
+    (warning,) = _told("elevation-unknown")
+    assert TEMPERATURE in warning["message"]
+    assert result.df.drop_nulls("value")["parameter"].to_list() == ["precipitation_amount"]
+
+
+@pytest.mark.parametrize("listed", [1, 3])
+def test_an_interpolation_that_answers_nothing_else_is_refused(monkeypatch: pytest.MonkeyPatch, listed: int) -> None:
+    """Too few stations for precipitation too: nothing is answered and temperature has no station, so refused."""
+    _serve_heights(monkeypatch, listed, unknown=listed)
+
+    with pytest.raises(NoStationsWithElevationError, match="temperature_air_mean_2m"):
+        _request(TEMPERATURE, PRECIPITATION).interpolate(INSIDE, elevation=500.0)
+
+
+@pytest.mark.parametrize(("listed", "unknown"), [(2, 1), (3, 1), (3, 2), (4, 1), (4, 3)])
+def test_fewer_than_four_stations_of_known_height_are_told_as_elevation_unknown(
+    monkeypatch: pytest.MonkeyPatch, listed: int, unknown: int
+) -> None:
+    """Some stations are left and too few: null rows, with `elevation-unknown` and no other word (GH-5170)."""
+    _serve_heights(monkeypatch, listed, unknown)
+    begin_response()
+
+    result = _request(TEMPERATURE).interpolate(INSIDE, elevation=500.0)
+
+    assert result.df["value"].to_list() == [None]
+    (warning,) = recorded_warnings()
+    assert warning["code"] == "elevation-unknown"
+    assert TEMPERATURE in warning["message"]
+    assert ("needs four stations" in warning["message"]) == (listed < 4)
+
+
+def test_a_nearby_station_left_out_beside_four_that_do_not_surround_the_point_is_told_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The station under the point would have answered alone: its height is the cause, and the only one told."""
+    stations = {**SOUTH_EAST, "00005": (POINT[0], POINT[1] + 0.005, "Echo")}
+    _serve(monkeypatch, stations, _on(stations, "temperature_air_mean_2m"), elevations={"00005": None})
+    begin_response()
+
+    _request(TEMPERATURE, options=Options(geo_station_distance_homogeneous=200)).interpolate(POINT, elevation=500.0)
+
+    assert [warning["code"] for warning in recorded_warnings()] == ["elevation-unknown"]
+
+
+def test_a_walk_that_stops_before_all_stations_in_reach_does_not_call_them_too_few(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Temperature has five stations in reach, none with a height: the walk ends before it has seen four."""
+    stations = {**AROUND, "00009": (52.25, 8.0, "Far")}
+    readings = _on(stations, "temperature_air_mean_2m", "precipitation_amount")
+    del readings["00009"]["precipitation_amount"]
+    _serve(monkeypatch, stations, readings, elevations=dict.fromkeys(stations))
+    begin_response()
+
+    _request(TEMPERATURE, PRECIPITATION).interpolate(INSIDE, elevation=500.0)
+
+    (warning,) = _told("elevation-unknown")
+    assert "needs four stations" not in warning["message"]
+
+
+@pytest.mark.parametrize(("distance", "advised"), [(0.005, False), (0.05, True)])
+def test_a_station_near_enough_to_answer_alone_is_not_called_too_few(
+    monkeypatch: pytest.MonkeyPatch, distance: float, *, advised: bool
+) -> None:
+    """Without the elevation the station 0.3 km from the point answers, the one 3 km from it does not."""
+    stations = {"00001": (INSIDE[0], INSIDE[1] + distance, "Echo")}
+    _serve(monkeypatch, stations, _on(stations, "temperature_air_mean_2m"), elevations={"00001": None})
+
+    with pytest.raises(NoStationsWithElevationError) as error:
+        _request(TEMPERATURE).interpolate(INSIDE, elevation=500.0)
+
+    assert ("needs four stations" in str(error.value)) == advised
+
+
+def test_four_stations_of_known_height_that_do_not_surround_the_point_are_told_as_such(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A station without a height beside four that lie on one side: they are what the nulls come from."""
+    stations = {**SOUTH_EAST, "00005": (53.6, 7.6, "Echo")}
+    _serve(monkeypatch, stations, _on(stations, "temperature_air_mean_2m"), elevations={"00005": None})
+    begin_response()
+
+    result = _request(TEMPERATURE, options=Options(geo_station_distance_homogeneous=200)).interpolate(
+        POINT, elevation=500.0
+    )
+
+    assert result.df["value"].to_list() == [None]
+    (warning,) = recorded_warnings()
+    assert warning["code"] == "point-not-surrounded"

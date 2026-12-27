@@ -92,7 +92,7 @@ def get_summarized_df(
             of unknown elevation leaves nothing that can answer it
 
     """
-    stations_dict, param_dict, dropped_for_elevation, unanswerable = request_stations(
+    stations_dict, param_dict, dropped_for_elevation = request_stations(
         request, latitude, longitude, elevation, df_all=df_all, data_updated=data_updated, placements=placements
     )
     df = calculate_summary(stations_dict, param_dict)
@@ -102,7 +102,6 @@ def get_summarized_df(
         dropped_for_elevation,
         elevation,
         stations_needed=STATIONS_NEEDED,
-        unanswerable=unanswerable,
     )
     return df
 
@@ -116,7 +115,7 @@ def request_stations(
     df_all: pl.DataFrame | None = None,
     data_updated: dict[str, dt.datetime] | None = None,
     placements: dict[str, StationPlacement] | None = None,
-) -> tuple[dict, dict, dict[tuple[str, str, str], DroppedForElevation], set[tuple[str, str, str]]]:
+) -> tuple[dict, dict, dict[tuple[str, str, str], DroppedForElevation]]:
     """Request stations.
 
     A summary answers with one station's reading rather than a blend of several, so an elevation
@@ -129,7 +128,7 @@ def request_stations(
         # nothing asked for is estimated: the answer is empty, and no station is ranked or read for it (GH-4808). A
         # network whose stations have no position is told so all the same, which needs no station list
         request._warn_no_positions()  # noqa: SLF001
-        return {}, {}, {}, set()
+        return {}, {}, {}
     require_elevation_for_pressure((p.name for p in estimated_parameters(request, "summary")), elevation)
     param_dict = {}
     stations_dict = {}
@@ -168,7 +167,7 @@ def request_stations(
         zero_is_unknown=zero_is_unknown,
     )
     warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude), kind="summary")
-    unanswerable = unanswerable_at_elevation(counts, elevation, STATIONS_NEEDED)
+    unanswerable = unanswerable_at_elevation(counts, elevation)
     if unanswerable and unanswerable == set(counts):
         # every parameter asked for falls with height and not one station in reach reports one:
         # true of the request whatever the stations hold, so it is said without downloading them
@@ -237,7 +236,7 @@ def request_stations(
         ),
     )
     left_out.warn()
-    return stations_dict, param_dict, dropped_for_elevation, unanswerable
+    return stations_dict, param_dict, dropped_for_elevation
 
 
 def apply_station_values_per_parameter(

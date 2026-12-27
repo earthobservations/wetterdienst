@@ -114,9 +114,10 @@ vapour pressure. The answer says what was done in `metadata.request.elevation` a
 
 A station of unknown height is left out for these quantities. So is a `noaa/ghcn` station listed at 0.0, which GHCN
 writes for an unknown height. If that leaves a parameter with no station, and nothing else in the request can be
-answered, the request fails with `NoStationsWithElevationError`. Otherwise the rest is answered and an
-`elevation-unknown` warning names what is missing. With fewer than four stations in reach, an interpolation can
-instead answer empty or null without either ([#5170](https://github.com/earthobservations/wetterdienst/issues/5170)). For pressure, a height outside -500 to 9000 m is refused.
+answered, the request fails with `NoStationsWithElevationError`. An `elevation-unknown` warning names a parameter
+with no value and fewer stations left than it needs (one for a summary, four for an interpolation). With four or more
+left that do not surround the point, the warning is `point-not-surrounded`, or `elevation-unknown` where a station
+within 1 km was left out. For pressure, a height outside -500 to 9000 m is refused.
 
 A station named as the point (`*_by_station_id`) is answered at its own height unless you give another. For readings
 as they were taken, pass its coordinates to `interpolate` instead.
@@ -128,7 +129,7 @@ as they were taken, pass its coordinates to `interpolate` instead.
   of pressure at one time. Blending them uncorrected treats a difference in height as one in place.
 - The height is not taken from the stations: one interpolated from them would cancel out of the correction.
 - Some providers list no height at all (FMI, IPMA, the Environment Agency among them), so a corrected quantity with
-  an elevation is refused there, or for an interpolation with few stations answered empty (see above).
+  an elevation is refused there.
 - A `noaa/ghcn` station at 0.0 keeps its height if the list of another resolution of the request gives one. Named as
   the point, a station at 0.0 asks without an elevation. A 0.0 of any other provider is a height.
 - A station with a height outside -500 to 9000 m is left out for pressure; named as the point, it gives no elevation.

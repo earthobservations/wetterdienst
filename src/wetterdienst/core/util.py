@@ -40,6 +40,13 @@ _ASK_INSTEAD = (
     "publishes the elevations of its stations."
 )
 
+#: added where an interpolation has too few stations even with those left out for their elevation: asking without an
+#: elevation alone would answer it with nulls, unless a station is near enough to answer on its own
+_TOO_FEW_STATIONS = (
+    " An interpolation also needs four stations that surround the point, and this has fewer: widen the station "
+    "distance, or use `summarize`."
+)
+
 
 @dataclass
 class _ParameterData:
@@ -316,6 +323,8 @@ class StationsInReach(NamedTuple):
     #: how far out the last station that reports an elevation stands, or None where there is none.
     #: Stations are walked in this order, so once it is passed there is no elevation left to find
     furthest_with_elevation: float | None
+    #: distance of the nearest station, in km, with or without an elevation
+    nearest: float = math.inf
 
 
 #: no two points of the globe are further apart than half its circumference; the full one is a margin over it
@@ -501,14 +510,32 @@ def count_stations_in_reach(
             total=in_radius.height,
             with_elevation=with_elevation.height,
             furthest_with_elevation=float(cast("float", furthest)) if furthest is not None else None,
+            nearest=math.inf if in_radius.is_empty() else float(cast("float", in_radius.get_column("distance").min())),
         )
     return counts
+
+
+def too_few_for_an_interpolation(
+    counts: dict[tuple[str, str, str], StationsInReach],
+    stations_needed: int,
+    nearby_station_distance: float | None,
+) -> set[tuple[str, str, str]]:
+    """Find the parameters an interpolation has too few stations for, whatever their elevations.
+
+    Read off the ranking, not off the stations the walk visited, which it stops at before it has seen all in reach.
+    One with a station near enough to answer on its own is not among them.
+    """
+    return {
+        param_key
+        for param_key, in_reach in counts.items()
+        if in_reach.total < stations_needed
+        and not (nearby_station_distance is not None and in_reach.nearest < nearby_station_distance)
+    }
 
 
 def unanswerable_at_elevation(
     counts: dict[tuple[str, str, str], StationsInReach],
     elevation: float | None,
-    stations_needed: int,
 ) -> set[tuple[str, str, str]]:
     """Find the parameters no station in reach can answer at the elevation asked about.
 
@@ -520,15 +547,15 @@ def unanswerable_at_elevation(
     Which is a claim about elevations, so it is made only where there were elevations to miss. A point
     out at sea, or a mistyped coordinate, has no station in reach at all: the answer is empty for a
     reason that has nothing to do with elevations, and saying otherwise sends the caller off to drop
-    an elevation that was never the trouble. Too few stations to answer from is the same story --
-    keeping every one of them would still have left the calculation short.
+    an elevation that was never the trouble. How many stations there are makes no difference, so an
+    interpolation with one to three of them is refused as one with four is, and as a summary is (GH-5170).
     """
     if elevation is None:
         return set()
     return {
         param_key
         for param_key, in_reach in counts.items()
-        if not in_reach.with_elevation and stations_needed <= in_reach.total and falls_with_height(param_key[2])
+        if not in_reach.with_elevation and in_reach.total and falls_with_height(param_key[2])
     }
 
 
@@ -570,6 +597,8 @@ def parameters_awaiting_a_station(
 def no_elevation_in_reach_error(
     unanswerable: set[tuple[str, str, str]],
     elevation: float | None,
+    *,
+    too_few: bool = False,
 ) -> NoStationsWithElevationError:
     """Refuse a request no station in reach reports an elevation for, before anything is downloaded.
 
@@ -578,11 +607,13 @@ def no_elevation_in_reach_error(
     hold. It is deliberately not the claim `report_elevation_exclusions` makes -- that one weighs how
     many stations held the parameter, which is knowable only by downloading them, and downloading
     every station in the radius to say what the ranking already said is what this avoids.
+
+    `too_few` adds that an interpolation has fewer stations than it needs, whatever their heights.
     """
     listing = ", ".join("/".join(param_key) for param_key in sorted(unanswerable))
     msg = (
         f"no station near the point reports an elevation of its own, so nothing can be brought to "
-        f"{elevation} m for {listing}. {_ASK_INSTEAD}"
+        f"{elevation} m for {listing}. {_ASK_INSTEAD}{_TOO_FEW_STATIONS if too_few else ''}"
     )
     return NoStationsWithElevationError(msg)
 
@@ -661,7 +692,7 @@ def report_elevation_exclusions(
     *,
     stations_needed: int,
     nearby_station_distance: float | None = None,
-    unanswerable: Collection[tuple[str, str, str]] = (),
+    too_few: Collection[tuple[str, str, str]] = (),
 ) -> None:
     """Say what asking about an elevation cost, once the answer is in.
 
@@ -682,19 +713,17 @@ def report_elevation_exclusions(
     the rest sufficed cost the answer nothing. Nor is one the exclusions cannot be blamed for --
     a parameter that kept the stations its calculation asks for and still came back null failed on
     the geometry of where they stand or on the data they hold, and telling such a caller to ask
-    without an elevation would send them back for the same nulls under a wrong diagnosis. Nor is a
-    parameter that would have been short of stations even with the ones it lost: the count is of
-    stations that held the parameter and were turned away, so keeping them is the answer the caller
-    is sent back for, and where that is still short of what the calculation needs it is not an
-    answer at all.
+    without an elevation would send them back for the same nulls under a wrong diagnosis. One that
+    lost stations and has fewer left than the calculation asks for is reported, however many it lost,
+    also where it would have been short of them with those (GH-5170): the answer is empty or null
+    and says why.
 
     Counting is as far as this goes, and it cannot see where the stations stand. Four standing
     together on one side of the point interpolate to nothing, so an exclusion that left the
-    surrounding ones out really was the cause and goes unreported; three kept and one lost may be
-    four that would never have surrounded it either. Telling those apart wants a hull test per
-    parameter. Until there is one, a parameter that kept nothing at all is refused and a parameter
-    that kept something is named in the log -- the count decides how loudly this speaks, not
-    whether the caller keeps their result.
+    surrounding ones out goes unreported here (`warn_unsurrounded` tells of it); three kept and one
+    lost may be four that would never have surrounded it either. So a parameter that kept nothing at
+    all is refused and a parameter that kept something is named in a warning -- the count decides how
+    loudly this speaks, not whether the caller keeps their result.
 
     Args:
         df: the interpolated or summarized frame, before any nulls are dropped from it
@@ -705,8 +734,8 @@ def report_elevation_exclusions(
             surrounding the point for an interpolation, one for a summary
         nearby_station_distance: how near a station has to stand to answer on its own, where the
             calculation has such a shortcut, so that losing one is the whole answer
-        unanswerable: the parameters the ranking already proved cannot be answered at this elevation,
-            no station inside their radius reporting one -- what they lost is beyond counting
+        too_few: the parameters with too few stations in reach whatever their elevations
+            (`too_few_for_an_interpolation`), for which asking without an elevation is not advice enough
 
     Raises:
         NoStationsWithElevationError: where nothing was answered at all and a parameter took not one
@@ -718,11 +747,7 @@ def report_elevation_exclusions(
     answered = set(df.drop_nulls("value").select("resolution", "dataset", "parameter").unique().iter_rows())
 
     def the_exclusions_cost_it(param_key: tuple[str, str, str], dropped: DroppedForElevation) -> bool:
-        """Whether giving the parameter back the stations it lost would have answered it."""
-        if param_key in unanswerable:
-            # the ranking said so before anything was downloaded: no station inside this
-            # parameter's radius reports an elevation, so every station that held it was turned away
-            return True
+        """Whether the stations it lost are why the parameter has no answer."""
         # an interpolation answers from a single station standing near enough to the point, without
         # the four a hull wants around it, so losing such a station is the whole answer however
         # many farther ones were kept -- a different question from how many were lost, not a
@@ -732,7 +757,7 @@ def report_elevation_exclusions(
             return True
         # minus the timestamp column the values are laid on
         kept = param_dict[param_key].values.width - 1 if param_key in param_dict else 0
-        return kept < stations_needed <= kept + dropped.count
+        return kept < stations_needed
 
     emptied = sorted(
         param_key
@@ -741,6 +766,11 @@ def report_elevation_exclusions(
     )
     if not emptied:
         return
+
+    def said_of_too_few(param_keys: list[tuple[str, str, str]]) -> str:
+        """Give the advice for too few stations, where each of the parameters has too few."""
+        return _TOO_FEW_STATIONS if set(param_keys) <= set(too_few) else ""
+
     listing = ", ".join("/".join(param_key) for param_key in emptied)
     # a parameter that took not one station is the whole story: nothing to interpolate from and
     # nothing left to wonder about. Where it kept some, the count is all the evidence there is --
@@ -750,11 +780,12 @@ def report_elevation_exclusions(
     if answered or not took_nothing:
         # only where something was answered is there a rest of the result to stand
         stands = "; the rest of the result stands" if answered else ""
+        advice = said_of_too_few(emptied)
         warn_response(
             log,
             "elevation-unknown",
             f"leaving out the stations of unknown elevation leaves nothing that can answer {listing} "
-            f"at {elevation} m{stands}",
+            f"at {elevation} m{stands}{'.' if advice else ''}{advice}",
         )
         return
     # the ones that kept a station are the same loss under a weaker light, and the exception speaks
@@ -765,12 +796,13 @@ def report_elevation_exclusions(
         warn_response(
             log,
             "elevation-unknown",
-            f"leaving out the stations of unknown elevation leaves nothing that can answer {listing} at {elevation} m",
+            f"leaving out the stations of unknown elevation leaves nothing that can answer {listing} at {elevation} m"
+            f"{'.' + said_of_too_few(kept_some) if said_of_too_few(kept_some) else ''}",
         )
     listing = ", ".join("/".join(param_key) for param_key in took_nothing)
     msg = (
         f"leaving out the stations of unknown elevation leaves nothing that can answer {listing} at "
-        f"{elevation} m. {_ASK_INSTEAD}"
+        f"{elevation} m. {_ASK_INSTEAD}{said_of_too_few(took_nothing)}"
     )
     raise NoStationsWithElevationError(msg)
 
