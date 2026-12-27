@@ -40,7 +40,7 @@ reported after that.
 - `interpolate` and `summarize` take one `station`.
 - `stations` may be left out. Any other text is sent as it is.
 
-`unit_targets`, `interpolation_station_distance` and `summary_station_distance` are mappings. Give an object, such as
+`unit_targets` and `estimate_radius` are mappings. Give an object, such as
 `unit_targets={"temperature": "degree_fahrenheit"}`, or its JSON text.
 
 The REST API, the command line and Python are unchanged.
@@ -90,9 +90,9 @@ A tool leaves out some options, to keep the tool list small. The REST API, the c
 | --- | --- |
 | `pretty`, `width`, `height`, `scale` | they change only how JSON or an image looks |
 | `html`, `png`, `jpg`, `svg`, `pdf` as `format` | a chart is not data |
-| `skip_empty`, `skip_threshold`, `skip_criteria` | models did not use them |
+| `min_coverage`, `min_coverage_by` | models did not use them |
 | `plausibility_consistency`, `plausibility_elevation`, `plausibility_floor`, `plausibility_relations`, `plausibility_source`, `plausibility_step`, `plausibility_stuck` | one mode sets them all |
-| `station_window_end_buffer`, `limits`, `plausibility_limits`, `min_gain_of_value_pairs`, `use_nearby_station_distance` | no plain request needs them |
+| `station_end_tolerance_days`, `value_limits`, `plausibility_limits`, `min_gain_of_value_pairs`, `estimate_nearby_radius` | no plain request needs them |
 
 <!-- /not-taken -->
 
@@ -126,17 +126,16 @@ that says what the server does and, for an option the REST API takes, how to use
   names the argument, since an object would be read as arguments of its own. An empty object is refused too;
   `unit_targets` and the station distances take objects. `pretty` stays let go, whatever it gets.
 - An option that the tool's route never had (`pretty` for `glossary`) is an unknown argument.
-- The skip options are let go as `null` or as the value the server uses (`skip_empty=false`, `skip_threshold=0.95`,
-  `skip_criteria="min"` by default, a boolean also as `no` or `off`). Any other value is an error. The server uses
-  its `WD_TS_SKIP_EMPTY`, `WD_TS_SKIP_THRESHOLD` and `WD_TS_SKIP_CRITERIA`, by default leaving no station out. A station
-  with no rows is left out anyway. To leave out those below a share, count each station's readings against the window, or
-  call `/api/v1/values?skip_empty=true`.
+- `min_coverage` and `min_coverage_by` are let go as `null` or as the value the server uses (none and `"min"` by
+  default). Any other value is an error. The server uses its `WD_TS_MIN_COVERAGE` and `WD_TS_MIN_COVERAGE_BY`, by
+  default leaving no station out. A station with no rows is left out anyway. To leave out those below a share, count
+  each station's readings against the window, or call `/api/v1/values?min_coverage=0.8`.
 - The other twelve options are let go as `null` or at a value that changes nothing: the server's own (`WD_TS_*`, by
   default the buffer of the resolution, no bounds of your own and the documented modes of the checks); for a check's
-  mode, the mode it has without the option (the call's `plausibility` where given, else the server's); for `limits`, an
+  mode, the mode it has without the option (the call's `plausibility` where given, else the server's); for `value_limits`, an
   empty value (`""`, `{}`, `[]`, `null`) or bounds the server already has. So `plausibility=hard` with
   `plausibility_step=hard` is let go, and with `plausibility_step=soft` refused.
-- `plausibility_limits` does nothing without `limits`.
+- `plausibility_limits` does nothing without `value_limits`.
 
 </details>
 

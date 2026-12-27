@@ -20,7 +20,7 @@ LLM agents -- which otherwise guess parameters and thrash -- this module adds:
 - input schemas without the options that make sense on the REST API only: the size and scale of a chart image,
   `pretty` and the chart formats (html, png, jpg, svg, pdf), which a model reading JSON cannot use and which
   cost every session part of its tool list (GH-4318),
-- an argument that is an object (``unit_targets``, ``limits``, the station distances) sent to the endpoint as the
+- an argument that is an object (``unit_targets``, ``value_limits``, the station distances) sent to the endpoint as the
   JSON text it reads, where FastMCP would send it as one query parameter for each of its keys (GH-3737),
 - an answer in a format that is not JSON (csv, ndjson, compact) as content of the tool result: FastMCP answers a text
   without structured content, which the output schema of the tool refuses (GH-3464). No tool offers a chart (GH-4318)
@@ -406,15 +406,16 @@ _EXCLUDE_PATTERNS = (
 
 #: the options the tools no longer take (GH-4318), and what each did, to say what a refused one was. An option is
 #: dropped only if no plain-language request needs it or a kept option covers it (`plausibility` covers the modes of the
-#: checks, and `limits` with `plausibility_limits` need each other). `wigos_id` is not among them: `station_ids` takes
+#: checks, and `value_limits` with `plausibility_limits` need each other). `wigos_id` is not among them:
+#: `station_ids` takes
 #: it and its description says to pass it; `convert_units` and `num_additional_stations` are kept. The value a call
 #: may still send is the server's own (`_server_options`)
 _UNUSED_OPTIONS = {
-    "station_window_end_buffer": "set how many days after its published end a station still counted for the window",
-    "limits": "set bounds of your own per parameter for the plausibility check `limits`",
+    "station_end_tolerance_days": "set how many days after its published end a station still counted for the window",
+    "value_limits": "set bounds of your own per parameter for the plausibility check `limits`",
     "plausibility_limits": "set the mode of the plausibility check `limits` (hard nulls a value, soft flags it)",
     "min_gain_of_value_pairs": "set the relative gain in value pairs that another station had to bring to be added",
-    "use_nearby_station_distance": "set the distance (km) within which a station's own values were used directly",
+    "estimate_nearby_radius": "set the distance (km) within which a station's own values were used directly",
     **{
         f"plausibility_{check}": f"set the mode of the plausibility check `{check}` (hard nulls a value, soft flags it)"
         for check in ("elevation", "stuck", "consistency", "source", "step", "relations")
@@ -423,7 +424,7 @@ _UNUSED_OPTIONS = {
 }
 
 #: the query parameters of the REST routes that no tool takes (GH-4318): the size and scale of a chart image, which a
-#: model that reads JSON has no use for, and `pretty`, which is whitespace; the three options of `skip_empty`
+#: model that reads JSON has no use for, and `pretty`, which is whitespace; the two options of `min_coverage`
 #: (GH-4471), which models did not use; and the twelve of `_UNUSED_OPTIONS` (GH-4318), which no plain request needs.
 #: A call that sends one is let go only where it means nothing (`pretty` at any value, the image options as `null`,
 #: the default they had) and only by a tool whose route took it (`_Route.rest_only`); a `width`, `height` or `scale`
@@ -432,7 +433,7 @@ _UNUSED_OPTIONS = {
 #: does. The set is only a list of names to look for: what a tool drops is what its route has of them, and
 #: `tests/ui/test_mcp_slim_schemas.py` holds the routes that have them, and what they mean, to a table.
 _REST_ONLY_ARGUMENTS = frozenset(
-    {"pretty", "width", "height", "scale", "skip_empty", "skip_threshold", "skip_criteria", *_UNUSED_OPTIONS}
+    {"pretty", "width", "height", "scale", "min_coverage", "min_coverage_by", *_UNUSED_OPTIONS}
 )
 
 #: what the three size options of a chart image are, to say what a refused one was
@@ -445,12 +446,11 @@ _IMAGE_OPTIONS = {
 #: the options that leave a station out for too few readings (GH-4471) and what each did, to say what a refused one
 #: was. The value a call may still send is the server's own (`_server_skip_options`), not a constant
 _SKIP_OPTIONS = {
-    "skip_empty": "left out the stations whose readings cover less of the window than `skip_threshold` asks",
-    "skip_threshold": "set the share of the window a station's readings had to cover to stay in",
-    "skip_criteria": "chose how that share is judged across the parameters: by their min, mean or max",
+    "min_coverage": "left out the stations whose readings cover less of the window than this share",
+    "min_coverage_by": "chose how that share is judged across the parameters: by their min, mean or max",
 }
 
-#: the spellings of a boolean that a query parameter takes (pydantic's), which the REST route read for `skip_empty`
+#: the spellings of a boolean that a query parameter takes (pydantic's)
 _TRUE_SPELLINGS = frozenset({"1", "on", "t", "true", "y", "yes"})
 _FALSE_SPELLINGS = frozenset({"0", "off", "f", "false", "n", "no"})
 
@@ -556,7 +556,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "timestamp",
         "stations",
-        "18deb375550f",
+        "67b12345995c",
         _TIMESTAMP_WINDOW + " Given, only the stations whose record overlaps it are listed, as for `values`: a station "
         "is left out when it started after the window, or ended before it by more than the buffer, as the end a source "
         "publishes lags a station that is still reporting. A station whose start or end is not published is kept.",
@@ -703,46 +703,46 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "elevation is left out for such a quantity.",
     ),
     _short(
-        "interpolation_station_distance",
+        "estimate_radius",
         "interpolate",
-        "e2c9c8e60d45",
+        "a3da30e51853",
         "Maximum station distance in km per parameter, keyed by canonical parameter name, e.g. "
         '{"temperature_air_mean_2m": 60}; overrides that parameter\'s default radius.',
     ),
     _short(
-        "summary_station_distance",
+        "estimate_radius",
         "summarize",
-        "c6087ac87628",
+        "a3da30e51853",
         "Maximum station distance in km per parameter, keyed by canonical parameter name, e.g. "
         '{"temperature_air_mean_2m": 60}; overrides that parameter\'s default radius.',
     ),
     _short(
-        "interpolation_station_distance_homogeneous",
+        "estimate_radius_smooth",
         "interpolate",
-        "6846cf34e4f2",
-        "Maximum distance (km) to a station for a parameter that varies slowly, such as air temperature. Default 40 "
+        "69b10b1c90fa",
+        "Maximum distance (km) to a station for a smooth parameter, such as air temperature. Default 40 "
         "unless the server sets another.",
     ),
     _short(
-        "summary_station_distance_homogeneous",
+        "estimate_radius_smooth",
         "summarize",
-        "6846cf34e4f2",
-        "Maximum distance (km) to a station for a parameter that varies slowly, such as air temperature. Default 40 "
+        "69b10b1c90fa",
+        "Maximum distance (km) to a station for a smooth parameter, such as air temperature. Default 40 "
         "unless the server sets another.",
     ),
     _short(
-        "interpolation_station_distance_heterogeneous",
+        "estimate_radius_patchy",
         "interpolate",
-        "d3b7a221a167",
-        "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution (times 0.75 at "
+        "60059a3fdd72",
+        "The same for a patchy parameter, such as precipitation, at hourly resolution (times 0.75 at "
         "minute resolutions, 1.5 at 6-hourly and subdaily, 2 from daily upwards). Default 20 unless the server sets "
         "another.",
     ),
     _short(
-        "summary_station_distance_heterogeneous",
+        "estimate_radius_patchy",
         "summarize",
-        "d3b7a221a167",
-        "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution (times 0.75 at "
+        "60059a3fdd72",
+        "The same for a patchy parameter, such as precipitation, at hourly resolution (times 0.75 at "
         "minute resolutions, 1.5 at 6-hourly and subdaily, 2 from daily upwards). Default 20 unless the server sets "
         "another.",
     ),
@@ -1110,7 +1110,7 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
 
 
 #: a clause of a REST description that names an option the tools no longer take, in parentheses after what it
-#: describes (`the buffer (`station_window_end_buffer`)` in the `timestamp` of `stations`): the tool's copy leaves the
+#: describes (`the buffer (`station_end_tolerance_days`)` in the `timestamp` of `stations`): the tool's copy leaves the
 #: name out and keeps the meaning, since no text of a tool may point at an option the tool does not take (GH-4318)
 _DROPPED_NAME_IN_PARENTHESES = re.compile(r" \(`(?:" + "|".join(sorted(map(re.escape, _UNUSED_OPTIONS))) + r")`\)")
 
@@ -1666,11 +1666,10 @@ def _server_skip_options() -> dict[str, Any]:
     try:
         options = Options()
     except (ValidationError, SettingsError):
-        return {"skip_empty": False, "skip_threshold": 0.95, "skip_criteria": "min"}
+        return {"min_coverage": None, "min_coverage_by": "min"}
     return {
-        "skip_empty": options.skip_empty,
-        "skip_threshold": options.skip_threshold,
-        "skip_criteria": options.skip_criteria,
+        "min_coverage": options.min_coverage,
+        "min_coverage_by": options.min_coverage_by,
     }
 
 
@@ -1702,11 +1701,11 @@ def _equals_server(given: Any, server: Any) -> bool:  # noqa: ANN401
 
 def _skip_state(server: dict[str, Any]) -> str:
     """Say what the server does with the skip options, which the tool cannot change."""
-    if not server["skip_empty"]:
+    if server["min_coverage"] is None:
         return "This server leaves out no station: the answer has each station asked for, with the rows it has."
     return (
-        f"This server leaves out the stations whose readings cover less than {server['skip_threshold']} of the window "
-        f"(judged by the {server['skip_criteria']} of the parameters), whatever the call says."
+        f"This server leaves out the stations whose readings cover less than {server['min_coverage']} of the window "
+        f"(judged by the {server['min_coverage_by']} of the parameters), whatever the call says."
     )
 
 
@@ -1714,8 +1713,9 @@ def _refused_skip_options(tool: str, arguments: dict[str, Any], route: _Route) -
     """Name each option that leaves a station out that a call gives a value other than the server's (GH-4471).
 
     `null` and the value the server itself uses mean nothing, so the call is answered as one without. Any other value
-    is refused: the call would be answered with what the server does, not with what it asked for (`skip_empty=false`
-    on a server that skips would still skip). The refusal says what the server does and how to get the result asked for.
+    is refused: the call would be answered with what the server does, not with what it asked for (`min_coverage=0.5`
+    on a server that skips less would keep the stations). The refusal says what the server does and how to get the
+    result asked for.
     A station with no rows is left out anyway, so what the reader does is leave out the stations with rows below the
     share wanted, by counting each one's readings against what the window holds; or the REST API takes the option.
     """
@@ -1728,7 +1728,8 @@ def _refused_skip_options(tool: str, arguments: dict[str, Any], route: _Route) -
         f"{_skip_state(server)} To get the result asked for, count each station's readings against what the window "
         f"holds and leave out those below the share wanted, or call the REST API: {route.path} takes {name}."
         for name in names
-        if not _equals_server(arguments[name], server[name])
+        # a server that leaves out no station does what a share of 0 asks for
+        if not _equals_server(arguments[name], 0 if name == "min_coverage" and server[name] is None else server[name])
     ]
 
 
@@ -1748,10 +1749,10 @@ def _server_options() -> dict[str, Any]:
     except (ValidationError, SettingsError):
         options = Options.model_construct()
     server: dict[str, Any] = {
-        "station_window_end_buffer": options.station_window_end_buffer,
-        "limits": {name: list(bounds) for name, bounds in options.limits.items()},
+        "station_end_tolerance_days": options.station_end_tolerance_days,
+        "value_limits": {name: list(bounds) for name, bounds in options.value_limits.items()},
         "min_gain_of_value_pairs": options.geo_min_gain_of_value_pairs,
-        "use_nearby_station_distance": options.geo_use_nearby_station_distance,
+        "estimate_nearby_radius": options.estimate_nearby_radius,
     }
     for name in _UNUSED_OPTIONS:
         if name.startswith("plausibility_"):
@@ -1765,13 +1766,13 @@ def _unused_state(name: str, server: dict[str, Any], every: Any = None) -> str: 
     The mode of a check is the call's `plausibility` where it gives one (it sets every check), else the server's.
     """
     value = server[name]
-    if name == "station_window_end_buffer":
+    if name == "station_end_tolerance_days":
         if value is None:
             return "This server keeps a station by the rule of its resolution (2 days, 62 for monthly, 732 for annual)."
         return f"This server keeps a station for {value} days after its published end."
-    if name == "limits":
+    if name == "value_limits":
         return "This server sets no bounds of its own." if not value else "This server sets bounds of its own."
-    if name == "use_nearby_station_distance":
+    if name == "estimate_nearby_radius":
         return f"This server uses {value} km." if value is not None else "This server uses no such distance."
     if name.startswith("plausibility_"):
         check = name.removeprefix("plausibility_")
@@ -1783,8 +1784,8 @@ def _unused_state(name: str, server: dict[str, Any], every: Any = None) -> str: 
     return f"This server uses {value}."
 
 
-def _limits_change_nothing(given: Any, server: dict[str, Any]) -> bool:  # noqa: ANN401
-    """Tell whether the `limits` of a call add nothing to the bounds the server has.
+def _value_limits_change_nothing(given: Any, server: dict[str, Any]) -> bool:  # noqa: ANN401
+    """Tell whether the `value_limits` of a call add nothing to the bounds the server has.
 
     The route reads an empty value (`""`, `{}`, `[]`) as none given, and so is the JSON text `null`; it lays any other
     over the server's bounds, an entry of the call winning (`overlay_options`): so an object whose every entry is the
@@ -1816,7 +1817,8 @@ def _refused_unused_options(tool: str, arguments: dict[str, Any], route: _Route)
     refused: the call would be answered with what the server does, not with what it asked for. What changes nothing is
     the server's own value (`Options()`, so its `WD_TS_*`), for the mode of a check the mode it has without the option,
     which is the call's `plausibility` where it gives one (it sets every check), else the server's mode; and for
-    `limits` what `_limits_change_nothing` says. The refusal says what the server does, and that the REST API takes the
+    `value_limits` what `_value_limits_change_nothing` says. The refusal says what the server does, and that the
+    REST API takes the
     option.
     """
     names = [name for name in sorted(route.rest_only & _UNUSED_OPTIONS.keys()) if arguments.get(name) is not None]
@@ -1829,8 +1831,8 @@ def _refused_unused_options(tool: str, arguments: dict[str, Any], route: _Route)
 
     def is_let_go(name: str) -> bool:
         given = arguments[name]
-        if name == "limits":
-            return _limits_change_nothing(given, server["limits"])
+        if name == "value_limits":
+            return _value_limits_change_nothing(given, server["value_limits"])
         if name.startswith("plausibility_") and every is not None:
             return given == every
         return _equals_server(given, server[name])
@@ -1849,6 +1851,40 @@ def _holds_object(value: Any) -> bool:  # noqa: ANN401
     if isinstance(value, dict):
         return True
     return isinstance(value, list | tuple) and any(_holds_object(item) for item in value)
+
+
+def _refused_old_options(
+    tool: str, unknown: list[str], arguments: dict[str, Any], taken: Mapping[str, Any], path: str
+) -> tuple[list[str], list[str]]:
+    """Name each option of a call by the name it had before GH-5183, with the new one and the call's own value.
+
+    Gives the old names found and what is said of them. A new name the tool does not take is told with the route that
+    takes it.
+    """
+    from wetterdienst.metadata.renamed_options import (  # noqa: PLC0415
+        COVERAGE_OPTIONS,
+        RENAMED_OPTION_PARAMETERS,
+        ROUTES_WITH_COVERAGE,
+        coverage_hint,
+    )
+
+    renamed = RENAMED_OPTION_PARAMETERS.get(tool, {})
+    coverage = COVERAGE_OPTIONS if tool in ROUTES_WITH_COVERAGE else ()
+    old = [name for name in unknown if name in renamed or name in coverage]
+
+    def beside(new: str) -> str:
+        return "" if new in taken else f", which {tool} does not take: call the REST API ({path})"
+
+    messages = [f"{name} was renamed to {renamed[name]}{beside(renamed[name])}" for name in old if name in renamed]
+    if given := {name: arguments[name] for name in old if name in coverage}:
+        hint = coverage_hint(given, lambda option, value: f"{option}={value}")
+        # the call without the argument is the answer where no share is to be written, unless the server skips anyway
+        if "write " in hint:
+            hint += beside("min_coverage")
+        if "leave it out" in hint:
+            hint += f". {_skip_state(_server_skip_options()).removesuffix('.')}"
+        messages.append(hint)
+    return old, messages
 
 
 def _refuse_unknown_arguments(provider: OpenAPIProvider, routes: dict[str, _Route]) -> Middleware:
@@ -1870,7 +1906,7 @@ def _refuse_unknown_arguments(provider: OpenAPIProvider, routes: dict[str, _Rout
     mean something else by it (`height` for `elevation`), and so is a `format` the tool does not offer (a chart,
     `html`, `png`, ..., with where the charts are, instead of the REST answer the call would otherwise get).
 
-    GH-4471 took `skip_empty`, `skip_threshold` and `skip_criteria` out of `values` the same way: let go as `null` or
+    GH-4471 took `min_coverage` and `min_coverage_by` out of `values` the same way: let go as `null` or
     at the value the server uses, refused at any other, with what to do instead (`_refused_skip_options`). So did
     GH-4318 with twelve options no plain request needs (`_UNUSED_OPTIONS`, `_refused_unused_options`).
 
@@ -1927,7 +1963,10 @@ def _refuse_unknown_arguments(provider: OpenAPIProvider, routes: dict[str, _Rout
                 refused += [removed_parameter_message(name, tool.name) for name in removed]
                 hinted = [name for name in unknown if hinted_parameter_message(name, tool.name, tool=True)]
                 refused += [hinted_parameter_message(name, tool.name, tool=True) or "" for name in hinted]
-                if others := [name for name in unknown if name not in renamed and name not in removed + hinted]:
+                old_options, messages = _refused_old_options(tool.name, unknown, arguments, taken, route.path)
+                refused += messages
+                told = renamed + removed + hinted + old_options
+                if others := [name for name in unknown if name not in told]:
                     verb = "is not an argument" if len(others) == 1 else "are not arguments"
                     refused.append(
                         f"{join_names(others)} {verb} of {tool.name}, which takes {join_names(sorted(taken))}"
@@ -1991,7 +2030,7 @@ def _object_arguments(schema: dict[str, Any]) -> set[str]:
 def _send_objects_as_json(provider: OpenAPIProvider) -> Middleware:
     """Build the middleware that sends an argument that is an object to the endpoint as its JSON text.
 
-    The endpoint takes a mapping (`unit_targets`, `limits`, the station distances) as one query parameter holding
+    The endpoint takes a mapping (`unit_targets`, `value_limits`, the station distances) as one query parameter holding
     its JSON, and the tool advertises it as an object, which tells a model its shape. FastMCP sends an object as the
     OpenAPI default says, one query parameter for each key (`?temperature=degree_fahrenheit`), which the endpoint
     refuses as parameters it does not take, a 422 (GH-3737). The object is made its JSON text before the call. The

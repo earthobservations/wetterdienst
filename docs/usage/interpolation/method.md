@@ -18,11 +18,11 @@ needs a reading at a timestamp to count at it.
 
 The fourth station has no weight, but is named in `taken_station_ids` and counts in `distance_mean`.
 
-A station nearer than 1 km (`geo_use_nearby_station_distance`) that has a value answers alone.
+A station nearer than 1 km (`estimate_nearby_radius`) that has a value answers alone.
 
 **Summary** takes, at each timestamp, the value of the nearest station that has one. It stops reading once every
 timestamp has a value. While one is missing it reads as many stations as below, and further only while the station
-list's dates, end dates with the `station_window_end_buffer` allowance, say that one may have it. It does not read on
+list's dates, end dates with the `station_end_tolerance_days` allowance, say that one may have it. It does not read on
 for the future, for unpublished recent values, or for `subdaily` times of day that no value read has.
 
 Forecasts, ECCC, networks whose station list gives no dates, KNMI and AEMET (limited requests) read no further than
@@ -95,28 +95,28 @@ counts of these (`weather_significant*`, `precipitation_form`, `visibility_index
 | `6_hours`, `subdaily` | 1.5 | 30 km |
 | `daily`, `monthly`, `annual` | 2.0 | 40 km |
 
-`geo_station_distance_heterogeneous` is the radius that is multiplied. The other one,
-`geo_station_distance_homogeneous` (40 km), is the same at every resolution. A distance given for one parameter in
-`geo_station_distance` is used as it is. The factors are `geo_station_distance_resolution_factors`, set in Python or
+`estimate_radius_patchy` is the radius that is multiplied. The other one,
+`estimate_radius_smooth` (40 km), is the same at every resolution. A distance given for one parameter in
+`estimate_radius` is used as it is. The factors are `estimate_radius_factors`, set in Python or
 the environment only:
 
 ```python
 from wetterdienst import Options
 
 options = Options(
-    geo_station_distance_resolution_factors={"10_minutes": 1.0}
+    estimate_radius_factors={"10_minutes": 1.0}
 )
-options.geo_station_distance_for(
+options.estimate_radius_for(
     "precipitation_amount",
     "10_minutes",
 )
 # 20.0
 ```
 
-Raising `geo_station_distance_heterogeneous` moves every resolution with it. In a sparse network, 15 km may not reach
+Raising `estimate_radius_patchy` moves every resolution with it. In a sparse network, 15 km may not reach
 four stations.
 
-A key of `geo_station_distance` must be a parameter name, and a distance must not be negative. A radius for a
+A key of `estimate_radius` must be a parameter name, and a distance must not be negative. A radius for a
 parameter that neither estimate covers is a warning. A name renamed in one dataset only (`wind_speed`, which is
 `wind_speed_mean_last_10min` in some hourly data) is still a key for the datasets that keep it, so use the new name for
 the renamed parameter.

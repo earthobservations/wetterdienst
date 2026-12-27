@@ -357,10 +357,10 @@ to `compact` where the REST API's is `json` (see below).
   dropped from their schemas (GH-4318), are let go by the tools whose routes had them, since they change nothing of a
   data answer. A `width`, `height` or `scale` with a value and a `format` the tool does not offer (a chart format
   among them, which the tools no longer offer) are refused, naming the formats the tool answers. The same holds for
-  `skip_empty`, `skip_threshold` and `skip_criteria` of `values` (GH-4471), dropped because models did not use them:
+  `min_coverage` and `min_coverage_by` of `values` (GH-4471), dropped because models did not use them:
   `null` or the value the server itself uses is let go, any other value is refused with what the server does. So do
-  the 12 options that no plain request needs or a kept option covers (GH-4318): `station_window_end_buffer`,
-  `limits`, `min_gain_of_value_pairs`, `use_nearby_station_distance` and the modes of the checks `consistency`,
+  the 12 options that no plain request needs or a kept option covers (GH-4318): `station_end_tolerance_days`,
+  `value_limits`, `min_gain_of_value_pairs`, `estimate_nearby_radius` and the modes of the checks `consistency`,
   `elevation`, `floor`, `limits`, `relations`, `source`, `step` and `stuck` (`plausibility_<check>`; `plausibility` and
   `plausibility_range` stay). The
   `values` tool answers `compact` where a call gives no `format` (GH-4445), and so do the `providers` tool and the
@@ -398,7 +398,7 @@ one quantity, in one unit type, with the statistic its name says (see [The stati
 whoever reports it. Frozen: a name that was released keeps meaning what it meant.
 
 - **Until 1.0 a rename is a hard break, with a hint.** The old name is not an alias. A request, a filter, a wide column name and
-  a `geo_station_distance` key that spells it is refused with an error that names the new one (`'wind_speed' was
+  an `estimate_radius` key that spells it is refused with an error that names the new one (`'wind_speed' was
   renamed to 'wind_speed_mean' in this dataset`), from the tables of `wetterdienst.metadata.renamed`:
   `RENAMED_PARAMETERS` and `RENAMED_PARAMETERS_IN_DATASET` for the parameters, `RENAMED_COLUMNS` for frame columns,
   `RENAMED_RESOLUTIONS`, `RENAMED_ARGUMENTS` and `RENAMED_RESULT_MEMBERS`, and the request parameters of the REST
@@ -413,7 +413,7 @@ whoever reports it. Frozen: a name that was released keeps meaning what it meant
   and the release that may end it, and is taken wherever a parameter name is: in `parameters` of a request over Python,
   the command line, REST and MCP, as an item or an attribute of a dataset, in a SQL filter and in a wide column
   (`<dataset>_<name>` and its `_quality_flags` too), and, for an alias of every dataset, in `glossary` and as a key of
-  `geo_station_distance` (a radius given under both the old and the new name is refused). The SQL filter takes the
+  `estimate_radius` (a radius given under both the old and the new name is refused). The SQL filter takes the
   alias in the wide shape only, where the parameter is a column; in the long shape the parameter is a value of the
   `parameter` column, and a clause `parameter = 'old'` selects nothing, without a warning, so filter on the new name.
   It resolves to the new name, so the answer holds the new name only, and each use is a
@@ -528,7 +528,8 @@ surface:
 
 % A table "Deprecated today" (What | Since | Use instead | Removed) goes here while something is deprecated.
 % With no row it is no table: a table of a header row alone is a table of nothing, which no reader can use.
-Deprecated today: nothing, on any surface. The deprecations before were removed after more than two minor releases:
+Deprecated today: the [old option names](settings.md#renamed-options) on the REST API, since 0.211.0, removed in 1.0.0.
+The deprecations before were removed after more than two minor releases:
 the `ts_*` settings (deprecated in 0.148.0, removed in 0.160.0), `use_nearby_station_distance` of `summarize`
 (deprecated in 0.140.0, removed in 0.158.0), `Wetterdienst(provider, network)` (deprecated in 0.156.0) and
 `wetterdienst stripes values` (deprecated in 0.159.0), the last two announced for removal in 1.0.0 and removed

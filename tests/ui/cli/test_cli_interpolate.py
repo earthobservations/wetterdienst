@@ -318,7 +318,7 @@ def test_cli_interpolate_geojson(metadata: dict) -> None:
 
 
 @pytest.mark.remote
-def test_cli_interpolate_interpolation_station_distance() -> None:
+def test_cli_interpolate_estimate_radius() -> None:
     """Test the interpolate command with interpolation station distance."""
     runner = CliRunner()
     result = runner.invoke(
@@ -331,7 +331,7 @@ def test_cli_interpolate_interpolation_station_distance() -> None:
             "--station=00071",
             "--timestamp=1986-10-31/1986-11-01",
             "--format=json",
-            '--interpolation-station-distance={"temperature_air_mean_2m": 10}',
+            '--estimate-radius={"temperature_air_mean_2m": 10}',
             "--with-metadata=false",
             "--with-stations=false",
         ],
@@ -378,7 +378,7 @@ def test_cli_interpolate_dont_use_nearby_station() -> None:
             "--station=00071",
             "--timestamp=1986-10-31/1986-11-01",
             "--format=json",
-            "--use-nearby-station-distance=0",
+            "--estimate-nearby-radius=0",
             "--with-metadata=false",
             "--with-stations=false",
         ],
@@ -588,7 +588,7 @@ def test_cli_interpolate_negative_radius() -> None:
             "--parameters=daily/kl/temperature_air_mean_2m",
             "--station=00071",
             "--timestamp=1986-10-31",
-            "--interpolation-station-distance-homogeneous=-1",
+            "--estimate-radius-smooth=-1",
         ],
     )
     assert result.exit_code != 0
@@ -610,7 +610,7 @@ def test_cli_interpolate_unknown_station_distance_parameter() -> None:
             "--parameters=daily/kl/temperature_air_mean_2m",
             "--station=00071",
             "--timestamp=1986-10-31",
-            '--interpolation-station-distance={"temperature_air_median": 10}',
+            '--estimate-radius={"temperature_air_median": 10}',
         ],
     )
     assert result.exit_code != 0

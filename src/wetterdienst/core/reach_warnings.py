@@ -3,10 +3,9 @@
 """What an estimate tells of the distance it looked in (GH-4548).
 
 `interpolate` and `summarize` read the stations within a distance of the point, which the options set per parameter
-(`interpolation_station_distance_homogeneous`, `..._heterogeneous` and the per-parameter map; `summary_` for
-`summarize`; `geo_station_distance*` of `Options` in the library). Where that finds no station of a parameter's
-dataset the answer is empty, and where the stations found do not surround the point an `interpolate` answers null
-rows. Neither said why: a caller read the second as the first and widened the wrong thing.
+(`estimate_radius_smooth`, `estimate_radius_patchy` and the per-parameter `estimate_radius`). Where that finds no
+station of a parameter's dataset the answer is empty, and where the stations found do not surround the point an
+`interpolate` answers null rows. Neither said why: a caller read the second as the first and widened the wrong thing.
 
 `parameter-not-estimated` (GH-4768) is the third silence: a parameter that is not estimated at all is left out of the
 walk, and an answer of such parameters alone is empty and is given before any station is ranked (GH-4808). It is told
@@ -45,38 +44,33 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-#: which of the estimating requests asks: the prefix of its distance options (`interpolation_station_distance`,
-#: `summary_station_distance`), which every surface but the library names them by
+#: which of the estimating requests asks
 Kind = Literal["interpolation", "summary"]
 
 
 class DistanceOption(NamedTuple):
     """The option that set the distance of a parameter, and how the option turns into the distance."""
 
-    #: `per-parameter` where the caller named the parameter in the map, `heterogeneous` for a quantity that decorrelates
-    #: fast, else `homogeneous`
-    kind: Literal["per-parameter", "homogeneous", "heterogeneous"]
-    #: the distance is the option times this: the resolution scales the heterogeneous distance, nothing else
+    #: `per-parameter` where the caller named the parameter in the map, `patchy` for a quantity that decorrelates
+    #: fast, else `smooth`
+    kind: Literal["per-parameter", "smooth", "patchy"]
+    #: the distance is the option times this: the resolution scales the patchy distance, nothing else
     scale: float
 
-    def names(self, prefix: Kind) -> str:
-        """Name the option as the surfaces do, and as the library does."""
+    def name(self) -> str:
+        """Name the option, which every surface calls the same."""
         suffix = "" if self.kind == "per-parameter" else f"_{self.kind}"
-        return f"`{prefix}_station_distance{suffix}`; `geo_station_distance{suffix}` of `Options` in the library"
-
-    def short(self, prefix: Kind) -> str:
-        """Name the option as the surfaces do."""
-        return f"`{prefix}_station_distance{'' if self.kind == 'per-parameter' else f'_{self.kind}'}`"
+        return f"`estimate_radius{suffix}`"
 
 
 def distance_option(options: Options, parameter_name: str, resolution: str) -> DistanceOption:
-    """Say which option set the distance of a parameter at a resolution, as `geo_station_distance_for` reads it."""
-    if parameter_name in (options._geo_station_distance_overrides or {}):  # noqa: SLF001
+    """Say which option set the distance of a parameter at a resolution, as `estimate_radius_for` reads it."""
+    if parameter_name in (options._estimate_radius_overrides or {}):  # noqa: SLF001
         return DistanceOption("per-parameter", 1.0)
     parameter = PARAMETERS.get(parameter_name)
     if parameter is None or parameter.correlation != "heterogeneous":
-        return DistanceOption("homogeneous", 1.0)
-    return DistanceOption("heterogeneous", options.geo_station_distance_resolution_factor(resolution))
+        return DistanceOption("smooth", 1.0)
+    return DistanceOption("patchy", options.estimate_radius_factor(resolution))
 
 
 class _Station(NamedTuple):
@@ -112,7 +106,7 @@ def _nearest_listed(
             df,
             cast("dt.datetime | None", request.start),
             cast("dt.datetime | None", request.end),
-            cast("Options", request.options).station_window_end_buffer,
+            cast("Options", request.options).station_end_tolerance_days,
         )
     if df.is_empty():
         return _NO_RECORD_IN_WINDOW
@@ -199,8 +193,6 @@ def warn_no_station_within_distance(
     stations_ranked: StationsResult,
     counts: dict[tuple[str, str, str], StationsInReach],
     latlon: tuple[float, float],
-    *,
-    kind: Kind,
 ) -> None:
     """Tell, for each parameter no station of its dataset is within the distance of, which distance, and what is near.
 
@@ -220,7 +212,7 @@ def warn_no_station_within_distance(
         key = (
             resolution,
             dataset,
-            options.geo_station_distance_for(name, resolution),
+            options.estimate_radius_for(name, resolution),
             distance_option(options, name, resolution),
         )
         groups.setdefault(key, []).append(name)
@@ -229,7 +221,7 @@ def warn_no_station_within_distance(
         warn_response(
             log,
             NO_STATION_WITHIN_DISTANCE,
-            _no_station_text(resolution, dataset, names, radius=radius, option=option, nearest=nearest, kind=kind),
+            _no_station_text(resolution, dataset, names, radius=radius, option=option, nearest=nearest),
             parameter=_parameter_of(resolution, dataset, names),
         )
 
@@ -242,12 +234,11 @@ def _no_station_text(
     radius: float,
     option: DistanceOption,
     nearest: _Station | str,
-    kind: Kind,
 ) -> str:
     """Give the text of `no-station-within-distance`."""
     text = (
         f"No station of {resolution}/{dataset} with a record in the window is within {radius:g} km of the point "
-        f"(the distance for {', '.join(names)}, set by {option.names(kind)})."
+        f"(the distance for {', '.join(names)}, set by {option.name()})."
     )
     if nearest == _NO_POSITION:
         return f"{text} The station list holds no station with a position for the dataset, so no distance reaches one."
@@ -262,24 +253,21 @@ def _no_station_text(
     if not option.scale:
         # the distance is the option times a factor of 0: no value of the option reaches any station
         return (
-            f"{text} {reached}, but no value of {option.short(kind)} reaches it: the distance is the option times "
-            f"{option.scale:g} at {resolution} resolution (`geo_station_distance_resolution_factors`)."
+            f"{text} {reached}, but no value of {option.name()} reaches it: the distance is the option times "
+            f"{option.scale:g} at {resolution} resolution (`estimate_radius_factors`)."
         )
     if math.isinf(option.scale):
         # the option is 0 (a factor of infinity makes any other value reach every station): ask for more than 0
-        way = (
-            f"{option.short(kind)} above 0 (the distance is the option times {option.scale:g} at {resolution} "
-            "resolution)"
-        )
+        way = f"{option.name()} above 0 (the distance is the option times {option.scale:g} at {resolution} resolution)"
         return f"{text} {reached}: {way} reaches it, though the list does not say it has a value of the parameter."
     needed = math.ceil(station.distance / option.scale)
     scaled = (
         f" (the distance is the option times {option.scale:g} at {resolution} resolution)" if option.scale != 1 else ""
     )
     way = (
-        f"{option.short(kind)} with {', '.join(names)} at {needed:g} or more"
+        f"{option.name()} with {', '.join(names)} at {needed:g} or more"
         if option.kind == "per-parameter"
-        else f"{option.short(kind)} at {needed:g} or more{scaled}"
+        else f"{option.name()} at {needed:g} or more{scaled}"
     )
     return f"{text} {reached}: {way} reaches it, though the list does not say it has a value of the parameter."
 
@@ -315,7 +303,7 @@ def warn_point_not_surrounded(
         key = (
             parameter.resolution,
             parameter.dataset,
-            options.geo_station_distance_for(parameter.name, parameter.resolution),
+            options.estimate_radius_for(parameter.name, parameter.resolution),
             distance_option(options, parameter.name, parameter.resolution),
             len(parameter.distances),
             min(parameter.distances),
@@ -336,7 +324,7 @@ def warn_point_not_surrounded(
             log,
             POINT_NOT_SURROUNDED,
             f"No value could be interpolated for {', '.join(names)} of {resolution}/{dataset}: {taken} "
-            f"(the nearest {_km(nearest)} km away), and {needs}. A wider distance ({option.names('interpolation')}) "
+            f"(the nearest {_km(nearest)} km away), and {needs}. A wider distance ({option.name()}) "
             "may reach stations that do; `summarize` takes the nearest station's value, with none around the point.",
             parameter=_parameter_of(resolution, dataset, names),
         )

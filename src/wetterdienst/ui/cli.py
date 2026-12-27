@@ -7,6 +7,7 @@ from __future__ import annotations
 import importlib
 import json
 import logging
+import re
 import sys
 import textwrap
 from pathlib import Path
@@ -47,7 +48,7 @@ from wetterdienst.util.ui import read_list
 from wetterdienst.util.url import ConnectionString, file_target_path, redact_password
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping
+    from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 
     from pydantic import BaseModel, ValidationError
     from pydantic_core import ErrorDetails
@@ -268,7 +269,7 @@ stations_timestamp_opt = click.option(
     help=(
         f"{_TIMESTAMP_HELP}. Given, only the stations whose record overlaps it are listed: one that started "
         "after the window is left out, and so is one that ended before it by more than the buffer "
-        "(--station-window-end-buffer), the end a source publishes lagging a station still reporting"
+        "(--station-end-tolerance-days), the end a source publishes lagging a station still reporting"
     ),
 )
 
@@ -298,8 +299,8 @@ def _renamed_opt(old: str, new: str) -> Callable[[_CommandT], _CommandT]:
 #: what to use instead of the options `--limit` and `--offset`, which `values` has not, in the words of its options
 _HINTED_ON_THE_COMMAND_LINE = {
     "--limit": (
-        "the most rows of an answer are --max-rows; --limits bounds values for the plausibility check, and --first "
-        "keeps the first rows of each group"
+        "the most rows of an answer are --max-rows; --value-limits bounds values for the plausibility check, and "
+        "--first keeps the first rows of each group"
     ),
     "--offset": (
         "there is no offset and no paging: --max-rows keeps the first rows of the answer, and --filter, --sort and "
@@ -446,12 +447,12 @@ sql_opt = click.option(
     help="Select stations by a SQL WHERE clause over their metadata. Example: region='Sachsen'",
 )
 
-station_window_end_buffer_opt = click.option(
-    "--station-window-end-buffer",
+station_end_tolerance_days_opt = click.option(
+    "--station-end-tolerance-days",
     type=click.IntRange(min=0, max=3660),
     help=(
         "Days after the end its catalogue publishes that a station is still kept for the window: 0 compares "
-        "the end exactly. The start is compared exactly. Default: WD_TS_STATION_WINDOW_END_BUFFER if set, else "
+        "the end exactly. The start is compared exactly. Default: WD_TS_STATION_END_TOLERANCE_DAYS if set, else "
         "two days up to daily, 62 for monthly and 732 for annual"
     ),
 )
@@ -491,7 +492,7 @@ def plausibility_opts(command: _CommandT) -> _CommandT:
 
 
 def _read_limits(ctx: click.Context, _param: click.Parameter, values: tuple[str, ...]) -> dict[str, Any] | None:
-    """Read the `--limits` given, each a JSON object or `name=low:high`, as one mapping; the later wins for a name."""
+    """Read the `--value-limits` given, each a JSON object or `name=low:high`, as one mapping; a later name wins."""
     if not values or ctx.resilient_parsing:
         # click calls a callback with the default too, and with a line that is being completed (`resilient_parsing`):
         # neither reads a limit, and neither pays for the import of the model that does (GH-3809)
@@ -514,13 +515,13 @@ def _read_limits(ctx: click.Context, _param: click.Parameter, values: tuple[str,
                 limits.pop(name, None)
                 limits[name] = pair
         except ValueError as e:
-            raise click.BadParameter(str(e), param_hint="--limits") from e
+            raise click.BadParameter(str(e), param_hint="--value-limits") from e
     return limits or None
 
 
-limits_opt = click.option(
-    "--limits",
-    "limits",
+value_limits_opt = click.option(
+    "--value-limits",
+    "value_limits",
     multiple=True,
     callback=_read_limits,
     help=(
@@ -532,7 +533,7 @@ limits_opt = click.option(
         "(that dataset only, which wins where both name a parameter). A value outside is judged by "
         "--plausibility-limits: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, "
         "soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Default: "
-        "WD_TS_LIMITS if set, else none; a name given here replaces the one of WD_TS_LIMITS"
+        "WD_TS_VALUE_LIMITS if set, else none; a name given here replaces the one of WD_TS_VALUE_LIMITS"
     ),
 )
 
@@ -837,13 +838,13 @@ elevation_opt = click.option(
         "the station's own. A station of unknown elevation is left out for such a quantity."
     ),
 )
-use_nearby_station_distance_opt = click.option(
-    "--use-nearby-station-distance",
+estimate_nearby_radius_opt = click.option(
+    "--estimate-nearby-radius",
     type=click.FLOAT,
     default=1,
     help=(
         "Use a station's own values when it is within this many km of the point. "
-        "Default: WD_TS_GEO_USE_NEARBY_STATION_DISTANCE if set, else 1"
+        "Default: WD_TS_ESTIMATE_NEARBY_RADIUS if set, else 1"
     ),
 )
 min_gain_of_value_pairs_opt = click.option(
@@ -865,11 +866,11 @@ num_additional_stations_opt = click.option(
 )
 
 
-def station_distance_opts(kind: str) -> Callable[[_CommandT], _CommandT]:
-    """Apply the `--<kind>_station_distance*` options, which each estimating command names after itself."""
+def estimate_radius_opts(command: _CommandT) -> _CommandT:
+    """Apply the `--estimate-radius*` options of the estimating commands."""
     options = [
         click.option(
-            f"--{kind}-station-distance",
+            "--estimate-radius",
             type=click.STRING,
             help=(
                 "Per-parameter maximum station distance in km as JSON, overriding the radii. "
@@ -877,25 +878,21 @@ def station_distance_opts(kind: str) -> Callable[[_CommandT], _CommandT]:
             ),
         ),
         click.option(
-            f"--{kind}-station-distance-homogeneous",
+            "--estimate-radius-smooth",
             type=click.FLOAT,
-            help="Maximum station distance in km for a parameter that varies slowly, such as air temperature. "
-            "Default: WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS if set, else 40",
+            help="Maximum station distance in km for a smooth parameter, one that varies slowly, such as air "
+            "temperature. Default: WD_TS_ESTIMATE_RADIUS_SMOOTH if set, else 40",
         ),
         click.option(
-            f"--{kind}-station-distance-heterogeneous",
+            "--estimate-radius-patchy",
             type=click.FLOAT,
-            help="The same for one that decorrelates faster, such as precipitation, at hourly resolution. "
-            "Default: WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20",
+            help="The same for a patchy one, which decorrelates faster, such as precipitation, at hourly resolution. "
+            "Default: WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20",
         ),
     ]
-
-    def apply(command: _CommandT) -> _CommandT:
-        for option in reversed(options):
-            command = option(command)
-        return command
-
-    return apply
+    for option in reversed(options):
+        command = option(command)
+    return command
 
 
 _PROVIDERS_HINT = "`wetterdienst providers` lists the available ones."
@@ -1280,7 +1277,8 @@ VALUES_EXAMPLES = r"""
     # null a temperature outside -30 to 45 degrees (in the unit asked for) and a daily rain above 200 mm, keeping what
     # the source wrote as `rejected:limits,raw:<number>`; `--plausibility-limits=soft` keeps the value and flags it
     wetterdienst values --provider=dwd --network=observation --parameters=daily/kl \
-        --stations=1048 --timestamp=2024-01 --limits=temperature_air_mean_2m=-30:45 --limits=precipitation_amount=:200
+        --stations=1048 --timestamp=2024-01 \
+        --value-limits=temperature_air_mean_2m=-30:45 --value-limits=precipitation_amount=:200
 
     # MOSMIX and DMO forecasts
     wetterdienst values --provider=dwd --network=mosmix --parameters=hourly/large/ttt,hourly/large/ff --stations=65510
@@ -1749,6 +1747,77 @@ def _renamed_to(command: click.Command, option: str, route: str) -> str | None:
     return next((candidate for candidate in candidates if candidate != option and candidate in taken), None)
 
 
+def _values_of_old_options(args: Sequence[str], route: str, names: Collection[str]) -> list[tuple[str, str, str]]:
+    """Read the options of `names` off the line: each as spelled, by name, with its value ("true" where it is bare)."""
+    found = []
+    for index, arg in enumerate(args):
+        if arg == "--":
+            break
+        if not arg.startswith("--"):
+            continue
+        option, has_value, value = arg.partition("=")
+        name = option.removeprefix("--").replace("-", "_")
+        if name not in names:
+            continue
+        if "_" in option:
+            # an underscore spelling is an old name only where 0.139.0 had it; `ui.core` is slow to import
+            from wetterdienst.ui.core import old_underscore_options_of_route
+
+            if name not in old_underscore_options_of_route(route):
+                continue
+        if not has_value:
+            following = args[index + 1] if index + 1 < len(args) else ""
+            value = following if following and not following.startswith("-") else "true"
+        found.append((option, name, value))
+    return found
+
+
+def _refuse_old_option_names(ctx: click.Context, args: Sequence[str]) -> None:
+    """Refuse an option of `values`, `stations`, `interpolate` or `summarize` renamed by GH-5183, naming the new one.
+
+    Read off the line before click does, since `--skip-empty` and `--skip-threshold` became one option, whose hint
+    takes the values of both.
+    """
+    if ctx.resilient_parsing or not any(arg.startswith("--") and arg != "--help" for arg in args):
+        return
+    from wetterdienst.metadata.renamed_options import (
+        COVERAGE_OPTIONS,
+        RENAMED_OPTION_PARAMETERS,
+        ROUTES_WITH_COVERAGE,
+        coverage_hint,
+    )
+
+    route = _route_of(ctx)
+    renamed = RENAMED_OPTION_PARAMETERS.get(route, {})
+    coverage = COVERAGE_OPTIONS if route in ROUTES_WITH_COVERAGE else ()
+    messages, given = [], {}
+    for option, name, value in _values_of_old_options(args, route, {*renamed, *coverage}):
+        if name in renamed:
+            messages.append(f"{option} was renamed to --{renamed[name].replace('_', '-')}.")
+        else:
+            given[name] = value
+    if given:
+        hint = coverage_hint(
+            given, lambda option, value: f"--{option.replace('_', '-')}={value}", _how_to_skip_nothing()
+        )
+        for name in COVERAGE_OPTIONS:
+            hint = re.sub(rf"(?<!-)\b{name}\b", f"--{name.replace('_', '-')}", hint)
+        messages.append(f"{hint.replace('by min_coverage', 'by --min-coverage')}.")
+    if messages:
+        raise click.UsageError(" ".join(messages), ctx)
+
+
+def _how_to_skip_nothing() -> str:
+    """Say what to do where no station is to be skipped: leaving the option out keeps what the host sets."""
+    from wetterdienst.options import resolve_options
+
+    try:
+        host = resolve_options(None).min_coverage
+    except ValueError:
+        host = None
+    return "leave it out" if host is None else "write --min-coverage=0, as WD_TS_MIN_COVERAGE skips stations here"
+
+
 class _Command(click.Command):
     """A command refusing an option it no longer has by naming the one that replaces it (GH-2561).
 
@@ -1757,6 +1826,7 @@ class _Command(click.Command):
     """
 
     def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
+        _refuse_old_option_names(ctx, args)
         try:
             return super().parse_args(ctx, args)
         except click.NoSuchOption as e:
@@ -2251,7 +2321,7 @@ def fields(
 @right_opt
 @top_opt
 @sql_opt
-@station_window_end_buffer_opt
+@station_end_tolerance_days_opt
 @stream_format_opt
 @width_opt
 @height_opt
@@ -2287,7 +2357,7 @@ def stations(
     right: float,
     top: float,
     sql: str,
-    station_window_end_buffer: int | None,
+    station_end_tolerance_days: int | None,
     fmt: str,
     width: int | None,
     height: int | None,
@@ -2337,7 +2407,7 @@ def stations(
             "right": right,
             "top": top,
             "sql": sql,
-            "station_window_end_buffer": station_window_end_buffer,
+            "station_end_tolerance_days": station_end_tolerance_days,
             "format": fmt,
             "width": width,
             "height": height,
@@ -2356,7 +2426,7 @@ def stations(
     # built outside the catch-all below, so that a malformed `WD_*` setting is told by its variable
     settings = Settings()
     options = _build_options(
-        {"station_window_end_buffer": ("station_window_end_buffer", request.station_window_end_buffer)}
+        {"station_end_tolerance_days": ("station_end_tolerance_days", request.station_end_tolerance_days)}
     )
     try:
         stations_ = get_stations(
@@ -2641,34 +2711,31 @@ def history(
 @convert_units_opt
 @unit_targets_opt
 @humanize_opt
-@_bool_opt(
-    "--skip-empty",
-    default=False,
-    help="Skip stations whose coverage falls below --skip-threshold. Default: WD_TS_SKIP_EMPTY if set, else false",
-)
 @click.option(
-    "--skip-criteria",
-    type=click.Choice(["min", "mean", "max"]),
-    default="min",
+    "--min-coverage",
+    type=click.FloatRange(min=0, max=1),
     help=(
-        "Aggregation over the requested parameters' coverage: min, mean or max. "
-        "Default: WD_TS_SKIP_CRITERIA if set, else min"
+        "Leave out a station whose share of readings in the window is below this, from 0 to 1; 0 leaves out none. "
+        "Default: WD_TS_MIN_COVERAGE if set, else none is left out"
     ),
 )
 @click.option(
-    "--skip-threshold",
-    type=click.FloatRange(min=0, min_open=True, max=1),
-    default=0.95,
-    help="Coverage fraction below which --skip-empty skips a station. Default: WD_TS_SKIP_THRESHOLD if set, else 0.95",
+    "--min-coverage-by",
+    type=click.Choice(["min", "mean", "max"]),
+    default="min",
+    help=(
+        "Which share of the requested parameters --min-coverage is held against: min, mean or max. "
+        "Default: WD_TS_MIN_COVERAGE_BY if set, else min"
+    ),
 )
 @_bool_opt(
     "--drop-nulls",
     default=True,
     help="Drop rows with null values from the output. Default: WD_TS_DROP_NULLS if set, else true",
 )
-@station_window_end_buffer_opt
+@station_end_tolerance_days_opt
 @plausibility_opts
-@limits_opt
+@value_limits_opt
 @_row_options_opts
 @values_format_opt
 @width_opt
@@ -2719,11 +2786,10 @@ def values(
     convert_units: bool,
     unit_targets: str,
     humanize: bool,
-    skip_empty: bool,
-    skip_criteria: Literal["min", "mean", "max"],
-    skip_threshold: float,
+    min_coverage: float | None,
+    min_coverage_by: Literal["min", "mean", "max"],
     drop_nulls: bool,
-    station_window_end_buffer: int | None,
+    station_end_tolerance_days: int | None,
     plausibility: Mode | None,
     plausibility_range: Mode,
     plausibility_elevation: Mode,
@@ -2734,7 +2800,7 @@ def values(
     plausibility_source: Mode,
     plausibility_step: Mode,
     plausibility_relations: Mode,
-    limits: dict[str, Any] | None,
+    value_limits: dict[str, Any] | None,
     filter_: str | None,
     sort: str | None,
     first: int | None,
@@ -2791,11 +2857,10 @@ def values(
             "convert_units": convert_units,
             "unit_targets": unit_targets,
             "humanize": humanize,
-            "skip_empty": skip_empty,
-            "skip_criteria": skip_criteria,
-            "skip_threshold": skip_threshold,
+            "min_coverage": min_coverage,
+            "min_coverage_by": min_coverage_by,
             "drop_nulls": drop_nulls,
-            "station_window_end_buffer": station_window_end_buffer,
+            "station_end_tolerance_days": station_end_tolerance_days,
             "plausibility": plausibility,
             "plausibility_range": plausibility_range,
             "plausibility_elevation": plausibility_elevation,
@@ -2806,7 +2871,7 @@ def values(
             "plausibility_source": plausibility_source,
             "plausibility_step": plausibility_step,
             "plausibility_relations": plausibility_relations,
-            "limits": limits,
+            "value_limits": value_limits,
             "filter": filter_,
             "sort": sort,
             "first": first,
@@ -2835,14 +2900,13 @@ def values(
             "shape": ("shape", request.shape),
             "convert_units": ("convert_units", request.convert_units),
             "unit_targets": ("unit_targets", request.unit_targets or {}),
-            "skip_empty": ("skip_empty", request.skip_empty),
-            "skip_criteria": ("skip_criteria", request.skip_criteria),
-            "skip_threshold": ("skip_threshold", request.skip_threshold),
+            "min_coverage": ("min_coverage", request.min_coverage),
+            "min_coverage_by": ("min_coverage_by", request.min_coverage_by),
             "drop_nulls": ("drop_nulls", request.drop_nulls),
-            "station_window_end_buffer": ("station_window_end_buffer", request.station_window_end_buffer),
+            "station_end_tolerance_days": ("station_end_tolerance_days", request.station_end_tolerance_days),
             "plausibility": ("plausibility", request.plausibility),
             **{name: (name, getattr(request, name)) for name in PLAUSIBILITY_OPTIONS},
-            "limits": ("limits", request.limits or {}),
+            "value_limits": ("value_limits", request.value_limits or {}),
         }
     )
 
@@ -2870,10 +2934,10 @@ def values(
 @latitude_opt
 @longitude_opt
 @elevation_opt
-@station_distance_opts("interpolation")
+@estimate_radius_opts
 @min_gain_of_value_pairs_opt
 @num_additional_stations_opt
-@use_nearby_station_distance_opt
+@estimate_nearby_radius_opt
 @sql_values_opt
 @convert_units_opt
 @unit_targets_opt
@@ -2895,12 +2959,12 @@ def interpolate(
     parameters: list[str],
     periods: list[str],
     lead_time: Literal["short", "long"],
-    interpolation_station_distance: str,
-    interpolation_station_distance_homogeneous: float | None,
-    interpolation_station_distance_heterogeneous: float | None,
+    estimate_radius: str,
+    estimate_radius_smooth: float | None,
+    estimate_radius_patchy: float | None,
     min_gain_of_value_pairs: float,
     num_additional_stations: int,
-    use_nearby_station_distance: float,
+    estimate_nearby_radius: float,
     timestamp: str,
     start: str,
     end: str,
@@ -2944,12 +3008,12 @@ def interpolate(
             "parameters": parameters,
             "periods": periods,
             "lead_time": _lead_time_named(lead_time),
-            "interpolation_station_distance": interpolation_station_distance,
-            "interpolation_station_distance_homogeneous": interpolation_station_distance_homogeneous,
-            "interpolation_station_distance_heterogeneous": interpolation_station_distance_heterogeneous,
+            "estimate_radius": estimate_radius,
+            "estimate_radius_smooth": estimate_radius_smooth,
+            "estimate_radius_patchy": estimate_radius_patchy,
             "min_gain_of_value_pairs": min_gain_of_value_pairs,
             "num_additional_stations": num_additional_stations,
-            "use_nearby_station_distance": use_nearby_station_distance,
+            "estimate_nearby_radius": estimate_nearby_radius,
             "timestamp": timestamp_resolved,
             "issue": issue,
             "station": station,
@@ -2986,18 +3050,18 @@ def interpolate(
             "humanize": ("humanize", request.humanize),
             "convert_units": ("convert_units", request.convert_units),
             "unit_targets": ("unit_targets", request.unit_targets or {}),
-            "interpolation_station_distance": ("geo_station_distance", request.interpolation_station_distance or {}),
-            "interpolation_station_distance_homogeneous": (
-                "geo_station_distance_homogeneous",
-                request.interpolation_station_distance_homogeneous,
+            "estimate_radius": ("estimate_radius", request.estimate_radius or {}),
+            "estimate_radius_smooth": (
+                "estimate_radius_smooth",
+                request.estimate_radius_smooth,
             ),
-            "interpolation_station_distance_heterogeneous": (
-                "geo_station_distance_heterogeneous",
-                request.interpolation_station_distance_heterogeneous,
+            "estimate_radius_patchy": (
+                "estimate_radius_patchy",
+                request.estimate_radius_patchy,
             ),
             "min_gain_of_value_pairs": ("geo_min_gain_of_value_pairs", request.min_gain_of_value_pairs),
             "num_additional_stations": ("geo_num_additional_stations", request.num_additional_stations),
-            "use_nearby_station_distance": ("geo_use_nearby_station_distance", request.use_nearby_station_distance),
+            "estimate_nearby_radius": ("estimate_nearby_radius", request.estimate_nearby_radius),
         }
     )
 
@@ -3025,7 +3089,7 @@ def interpolate(
 @latitude_opt
 @longitude_opt
 @elevation_opt
-@station_distance_opts("summary")
+@estimate_radius_opts
 @min_gain_of_value_pairs_opt
 @num_additional_stations_opt
 @sql_values_opt
@@ -3049,9 +3113,9 @@ def summarize(
     parameters: list[str],
     periods: list[str],
     lead_time: Literal["short", "long"],
-    summary_station_distance: str,
-    summary_station_distance_homogeneous: float | None,
-    summary_station_distance_heterogeneous: float | None,
+    estimate_radius: str,
+    estimate_radius_smooth: float | None,
+    estimate_radius_patchy: float | None,
     min_gain_of_value_pairs: float,
     num_additional_stations: int,
     timestamp: str,
@@ -3097,9 +3161,9 @@ def summarize(
             "parameters": parameters,
             "periods": periods,
             "lead_time": _lead_time_named(lead_time),
-            "summary_station_distance": summary_station_distance,
-            "summary_station_distance_homogeneous": summary_station_distance_homogeneous,
-            "summary_station_distance_heterogeneous": summary_station_distance_heterogeneous,
+            "estimate_radius": estimate_radius,
+            "estimate_radius_smooth": estimate_radius_smooth,
+            "estimate_radius_patchy": estimate_radius_patchy,
             "min_gain_of_value_pairs": min_gain_of_value_pairs,
             "num_additional_stations": num_additional_stations,
             "timestamp": timestamp_resolved,
@@ -3137,14 +3201,14 @@ def summarize(
             "humanize": ("humanize", request.humanize),
             "convert_units": ("convert_units", request.convert_units),
             "unit_targets": ("unit_targets", request.unit_targets or {}),
-            "summary_station_distance": ("geo_station_distance", request.summary_station_distance or {}),
-            "summary_station_distance_homogeneous": (
-                "geo_station_distance_homogeneous",
-                request.summary_station_distance_homogeneous,
+            "estimate_radius": ("estimate_radius", request.estimate_radius or {}),
+            "estimate_radius_smooth": (
+                "estimate_radius_smooth",
+                request.estimate_radius_smooth,
             ),
-            "summary_station_distance_heterogeneous": (
-                "geo_station_distance_heterogeneous",
-                request.summary_station_distance_heterogeneous,
+            "estimate_radius_patchy": (
+                "estimate_radius_patchy",
+                request.estimate_radius_patchy,
             ),
             "min_gain_of_value_pairs": ("geo_min_gain_of_value_pairs", request.min_gain_of_value_pairs),
             "num_additional_stations": ("geo_num_additional_stations", request.num_additional_stations),

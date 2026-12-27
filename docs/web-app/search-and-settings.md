@@ -80,7 +80,7 @@ What the Settings page (`/settings`) holds is kept in the browser: the language,
 
 ### Request options and the Explorer
 
-The settings of a request that the explorer offers are the [options](../usage/settings.md#options) of the library (`shape`, `skip_empty`, `drop_nulls`, the interpolation distances), under the names the REST API takes them by.
+The settings of a request that the explorer offers are the [options](../usage/settings.md#options) of the library (`shape`, `min_coverage`, `drop_nulls`, the estimate radii), under the names the REST API takes them by.
 
 Its `humanize`, `convert_units` and `unit_targets` are the app's Settings page's (plain-language labels, whether values are converted, and the unit of each type), which the Explorer names in one line with a link to the page; every request names all three, so the unit of a type does not depend on the server's `WD_TS_UNIT_TARGETS`.
 

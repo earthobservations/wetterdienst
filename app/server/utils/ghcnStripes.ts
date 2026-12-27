@@ -194,7 +194,7 @@ export async function readGhcnAnnual(
     // fixed as the backend's stripes fixed them: one row for each reading, the canonical names the years are built by
     shape: 'long',
     humanize: 'true',
-    skip_empty: 'false',
+    min_coverage: '0',
     with_metadata: 'true',
     // a reading the source has no value for is no row: the rules read a missing row and a null alike, and the rows of a record are a third fewer
     drop_nulls: 'true',

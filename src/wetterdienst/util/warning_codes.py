@@ -155,10 +155,9 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "station-skipped",
         "stations",
-        "A station is left out because `skip_empty` is on and the share of actual values in its rows is below "
-        "`skip_threshold`.",
-        "Lower `skip_threshold`, or turn `skip_empty` off, to have the station's rows.",
-        "Requests that read values, with `skip_empty`; `drop_nulls` does not matter.",
+        "A station is left out because the share of actual values in its rows is below `min_coverage`.",
+        "Lower `min_coverage`, or leave it out, to have the station's rows.",
+        "Requests that read values, with `min_coverage`; `drop_nulls` does not matter.",
     ),
     WarningCode(
         "positions-unavailable",
@@ -252,6 +251,15 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "Use the new name. A REST answer carries the `Deprecation` header as well, and Python a `DeprecationWarning`.",
         "Every request that names a parameter.",
         see=(("Parameter names", "usage/compatibility.md#parameter-names-units-and-timestamps"),),
+    ),
+    WarningCode(
+        "deprecated-option",
+        "parameters",
+        "The request named a query parameter as it was called before 1.0.0, such as `skip_empty` or `limits`. It was "
+        "read as the parameter the message gives. The answer carries the `Deprecation` header as well.",
+        "Write the new name. The old names are read until 1.0.0.",
+        "REST requests to `stations`, `values`, `interpolate`, `summarize` and `settings`.",
+        see=(("Renamed options", "usage/settings.md#renamed-options"),),
     ),
     # -- files and the source
     WarningCode(
@@ -518,11 +526,10 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "which the list does not say), and the value of the option that reaches it. Where no station of the list has "
         "a record in the window it says so and suggests no distance. One warning for the parameters of a dataset "
         "that share a distance.",
-        "Raise the option the message names to the value it gives: `interpolation_station_distance_homogeneous`, "
-        "`_heterogeneous` or the per-parameter `interpolation_station_distance` for `interpolate`, `summary_` for "
-        "`summarize` (`geo_station_distance*` in the library). Where the message gives no value, no distance "
-        "reaches a station: move the window as it says, or for a resolution factor of 0 change "
-        "`geo_station_distance_resolution_factors` (the library's option; over REST and in a tool it is the host's "
+        "Raise the option the message names to the value it gives: `estimate_radius_smooth`, "
+        "`estimate_radius_patchy` or the per-parameter `estimate_radius`. Where the message gives no value, no "
+        "distance reaches a station: move the window as it says, or for a resolution factor of 0 change "
+        "`estimate_radius_factors` (the library's option; over REST and in a tool it is the host's "
         "setting). Where the list holds no station with a position for the dataset, no distance helps either.",
         "`interpolate` and `summarize`. Not told where stations are in reach and hold nothing for the window, nor "
         "where `positions-unavailable` says the stations have no position.",

@@ -247,7 +247,7 @@ for and, where an elevation was asked about (or the point was named by a station
 station's height to the point's (air temperature, dew point and pressure at station height, and only with an
 elevation); without it nothing was corrected, and without `elevation_m` the readings are those of the stations as they came. With `with_metadata` the
 header has `settings` and `unit_targets` as for `values`, which carry the distances the estimate was made with
-(`interpolation_station_distance*` or `summary_station_distance*`), and the table `parameters`; there is no legend of
+(`estimate_radius*`), and the table `parameters`; there is no legend of
 quality flags, for an estimate has none.
 
 **The tables** are those of `values`, with these differences:

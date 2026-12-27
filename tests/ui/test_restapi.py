@@ -1024,7 +1024,7 @@ def test_interpolate_dwd_lower_interpolation_distance(client: TestClient) -> Non
             "parameters": "daily/kl/temperature_air_mean_2m",
             "station": "00071",
             "timestamp": "1986-10-31/1986-11-01",
-            "interpolation_station_distance": '{"temperature_air_mean_2m": 10.0}',
+            "estimate_radius": '{"temperature_air_mean_2m": 10.0}',
         },
     )
     assert response.status_code == 200
@@ -1063,7 +1063,7 @@ def test_interpolate_dwd_dont_use_nearby_station(client: TestClient) -> None:
             "parameters": "daily/kl/temperature_air_mean_2m",
             "station": "00071",
             "timestamp": "1986-10-31/1986-11-01",
-            "use_nearby_station_distance": 0,
+            "estimate_nearby_radius": 0,
         },
     )
     assert response.status_code == 200
@@ -1214,15 +1214,15 @@ def test_geo_settings_radii_reach_the_options() -> None:
             "parameters": ["daily/kl/temperature_air_mean_2m"],
             "timestamp": "1986-10-31",
             "station": "00071",
-            "interpolation_station_distance_homogeneous": 60.0,
-            "interpolation_station_distance": {"precipitation_amount": 25.0},
+            "estimate_radius_smooth": 60.0,
+            "estimate_radius": {"precipitation_amount": 25.0},
         },
     )
     options = _geo_options(request, request.model_fields_set, "interpolation")
-    assert options.geo_station_distance["temperature_air_mean_2m"] == 60.0
-    assert options.geo_station_distance["precipitation_amount"] == 25.0
+    assert options.estimate_radius["temperature_air_mean_2m"] == 60.0
+    assert options.estimate_radius["precipitation_amount"] == 25.0
     # the radius that was not given keeps its default rather than being reset
-    assert options.geo_station_distance["snow_depth_new"] == 20.0
+    assert options.estimate_radius["snow_depth_new"] == 20.0
 
 
 def test_interpolate_negative_radius_rejected(client: TestClient) -> None:
@@ -1235,7 +1235,7 @@ def test_interpolate_negative_radius_rejected(client: TestClient) -> None:
             "parameters": "daily/kl/temperature_air_mean_2m",
             "station": "00071",
             "timestamp": "1986-10-31",
-            "interpolation_station_distance_homogeneous": -1,
+            "estimate_radius_smooth": -1,
         },
     )
     assert response.status_code == 422
@@ -1254,7 +1254,7 @@ def test_interpolate_unknown_station_distance_parameter(client: TestClient) -> N
             "parameters": "daily/kl/temperature_air_mean_2m",
             "station": "00071",
             "timestamp": "1986-10-31",
-            "interpolation_station_distance": '{"temperature_air_median": 10}',
+            "estimate_radius": '{"temperature_air_median": 10}',
         },
     )
     assert response.status_code == 400
@@ -2086,10 +2086,10 @@ def test_a_422_for_a_missing_parameter_has_the_input_the_request_gave_and_no_def
     [
         ("/api/settings", {"unit_targets": "1e999"}),
         ("/api/settings", {"unit_targets": "-1e999"}),
-        ("/api/settings", {"interpolation_station_distance": "1e999"}),
-        ("/api/settings", {"summary_station_distance": "-1e999"}),
-        ("/api/settings", {"skip_threshold": "nan"}),
-        ("/api/settings", {"skip_threshold": "inf"}),
+        ("/api/settings", {"estimate_radius": "1e999"}),
+        ("/api/settings", {"estimate_radius": "-1e999"}),
+        ("/api/settings", {"min_coverage": "nan"}),
+        ("/api/settings", {"min_coverage": "inf"}),
     ],
 )
 def test_a_value_json_has_no_number_for_is_a_422_that_can_be_written(
@@ -3967,7 +3967,7 @@ def test_values_a_setting_the_server_environment_got_wrong_is_not_the_callers(
                 **_OBSERVATION,
                 "station": "01048",
                 "timestamp": "2020-06-30",
-                "interpolation_station_distance": '{"temperature_air_median": 10}',
+                "estimate_radius": '{"temperature_air_median": 10}',
             },
             id="interpolate-beside-a-refusal",
         ),
@@ -4159,7 +4159,7 @@ def test_alerts_a_date_an_offset_carries_out_of_range_is_the_callers(client: Tes
     "setting",
     [
         pytest.param('WD_TS_UNIT_TARGETS={"foo": "bar"}', id="unit-targets"),
-        pytest.param("WD_TS_GEO_STATION_DISTANCE__nonsense=5", id="station-distance"),
+        pytest.param("WD_TS_ESTIMATE_RADIUS__nonsense=5", id="station-distance"),
     ],
 )
 @pytest.mark.parametrize("endpoint", ["/api/interpolate", "/api/summarize"])
@@ -4407,12 +4407,12 @@ def test_values_a_unit_target_the_server_environment_got_wrong_is_not_the_caller
     _is_an_unhandled_500(response)
 
 
-def test_summarize_has_no_use_nearby_station_distance(
+def test_summarize_has_no_estimate_nearby_radius(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: pathlib.Path,
 ) -> None:
-    """`/api/summarize` has no `use_nearby_station_distance`, which no summary read (GH-3077); `/api/interpolate` has.
+    """`/api/summarize` has no `estimate_nearby_radius`, which no summary read (GH-3077); `/api/interpolate` has.
 
     It was deprecated since 0.140.0 (GH-2333) and set a setting no summary reads, so it is gone from the document
     (and with it from the MCP tool's schema) and a request giving it is refused like any unknown parameter.
@@ -4422,8 +4422,8 @@ def test_summarize_has_no_use_nearby_station_distance(
     def names(path: str) -> set[str]:
         return {parameter["name"] for parameter in app.openapi()["paths"][path]["get"]["parameters"]}
 
-    assert "use_nearby_station_distance" not in names("/api/v1/summarize")
-    assert "use_nearby_station_distance" in names("/api/v1/interpolate")
+    assert "estimate_nearby_radius" not in names("/api/v1/summarize")
+    assert "estimate_nearby_radius" in names("/api/v1/interpolate")
 
     taken: list[Options] = []
 
@@ -4436,21 +4436,21 @@ def test_summarize_has_no_use_nearby_station_distance(
     monkeypatch.setattr("wetterdienst.ui.restapi.get_interpolate", take)
     # the server's own setting, which a summary keeps; set here, as is the directory a `.env` is read
     # from, so that neither the shell nor the working directory of whoever runs the tests decides it
-    monkeypatch.setenv("WD_TS_GEO_USE_NEARBY_STATION_DISTANCE", "3")
+    monkeypatch.setenv("WD_TS_ESTIMATE_NEARBY_RADIUS", "3")
     monkeypatch.chdir(tmp_path)
     params = {**_OBSERVATION, "station": "01048", "timestamp": "2020-06-30"}
 
-    refused = client.get("/api/summarize", params={**params, "use_nearby_station_distance": 0.5})
+    refused = client.get("/api/summarize", params={**params, "estimate_nearby_radius": 0.5})
     # each answered by the stub's failure, a 500, so each reached the entry point with its settings
     responses = [
         client.get("/api/summarize", params=params),
-        client.get("/api/interpolate", params={**params, "use_nearby_station_distance": 0.5}),
+        client.get("/api/interpolate", params={**params, "estimate_nearby_radius": 0.5}),
     ]
 
     assert refused.status_code == 422, refused.text
-    assert "use_nearby_station_distance" in refused.text
+    assert "estimate_nearby_radius" in refused.text
     assert [response.status_code for response in responses] == [500, 500]
-    assert [options.geo_use_nearby_station_distance for options in taken] == [3.0, 0.5]
+    assert [options.estimate_nearby_radius for options in taken] == [3.0, 0.5]
 
 
 @pytest.fixture
@@ -4501,9 +4501,8 @@ def test_values_leaves_a_setting_the_request_does_not_give_to_the_server(monkeyp
         "WD_TS_HUMANIZE": "false",
         "WD_TS_CONVERT_UNITS": "false",
         "WD_TS_UNIT_TARGETS": '{"temperature": "degree_fahrenheit"}',
-        "WD_TS_SKIP_EMPTY": "true",
-        "WD_TS_SKIP_CRITERIA": "max",
-        "WD_TS_SKIP_THRESHOLD": "0.5",
+        "WD_TS_MIN_COVERAGE": "0.5",
+        "WD_TS_MIN_COVERAGE_BY": "max",
         "WD_TS_DROP_NULLS": "false",
     }
     for name, value in env.items():
@@ -4515,9 +4514,8 @@ def test_values_leaves_a_setting_the_request_does_not_give_to_the_server(monkeyp
     assert options.humanize is False
     assert options.convert_units is False
     assert options.unit_targets == {"temperature": "degree_fahrenheit"}
-    assert options.skip_empty is True
-    assert options.skip_criteria == "max"
-    assert options.skip_threshold == 0.5
+    assert options.min_coverage == 0.5
+    assert options.min_coverage_by == "max"
     assert options.drop_nulls is False
 
     options = _settings_of(
@@ -4528,18 +4526,16 @@ def test_values_leaves_a_setting_the_request_does_not_give_to_the_server(monkeyp
             "shape": "long",
             "humanize": "true",
             "convert_units": "true",
-            "skip_empty": "false",
-            "skip_criteria": "min",
-            "skip_threshold": "0.95",
+            "min_coverage": "0.95",
+            "min_coverage_by": "min",
             "drop_nulls": "true",
         },
     )
     assert options.shape == "long"
     assert options.humanize is True
     assert options.convert_units is True
-    assert options.skip_empty is False
-    assert options.skip_criteria == "min"
-    assert options.skip_threshold == 0.95
+    assert options.min_coverage == 0.95
+    assert options.min_coverage_by == "min"
     assert options.drop_nulls is True
 
 
@@ -4557,9 +4553,9 @@ def test_geo_leaves_a_setting_the_request_does_not_give_to_the_server(
     env = {
         "WD_TS_HUMANIZE": "false",
         "WD_TS_CONVERT_UNITS": "false",
-        "WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS": "60",
-        "WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS": "15",
-        "WD_TS_GEO_USE_NEARBY_STATION_DISTANCE": "0",
+        "WD_TS_ESTIMATE_RADIUS_SMOOTH": "60",
+        "WD_TS_ESTIMATE_RADIUS_PATCHY": "15",
+        "WD_TS_ESTIMATE_NEARBY_RADIUS": "0",
         "WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS": "0.5",
         "WD_TS_GEO_NUM_ADDITIONAL_STATIONS": "5",
     }
@@ -4570,9 +4566,9 @@ def test_geo_leaves_a_setting_the_request_does_not_give_to_the_server(
     options = _settings_of(monkeypatch, endpoint, params)
     assert options.humanize is False
     assert options.convert_units is False
-    assert options.geo_station_distance_homogeneous == 60
-    assert options.geo_station_distance_heterogeneous == 15
-    assert options.geo_use_nearby_station_distance == 0
+    assert options.estimate_radius_smooth == 60
+    assert options.estimate_radius_patchy == 15
+    assert options.estimate_nearby_radius == 0
     assert options.geo_min_gain_of_value_pairs == 0.5
     assert options.geo_num_additional_stations == 5
 
@@ -4583,19 +4579,19 @@ def test_geo_leaves_a_setting_the_request_does_not_give_to_the_server(
             **params,
             "humanize": "true",
             "convert_units": "true",
-            f"{kind}_station_distance_homogeneous": "40",
-            f"{kind}_station_distance_heterogeneous": "20",
+            "estimate_radius_smooth": "40",
+            "estimate_radius_patchy": "20",
             # a summary has none, it reads none: the server's stays
-            **({"use_nearby_station_distance": "1"} if kind == "interpolation" else {}),
+            **({"estimate_nearby_radius": "1"} if kind == "interpolation" else {}),
             "min_gain_of_value_pairs": "0.1",
             "num_additional_stations": "3",
         },
     )
     assert options.humanize is True
     assert options.convert_units is True
-    assert options.geo_station_distance_homogeneous == 40
-    assert options.geo_station_distance_heterogeneous == 20
-    assert options.geo_use_nearby_station_distance == (1 if kind == "interpolation" else 0)
+    assert options.estimate_radius_smooth == 40
+    assert options.estimate_radius_patchy == 20
+    assert options.estimate_nearby_radius == (1 if kind == "interpolation" else 0)
     assert options.geo_min_gain_of_value_pairs == 0.1
     assert options.geo_num_additional_stations == 3
 
@@ -4621,9 +4617,9 @@ def test_geo_leaves_a_setting_the_request_does_not_give_to_the_server(
             {
                 "station": "01048",
                 "timestamp": "2020-06-30",
-                "interpolation_station_distance": '{"temperature_air_median": 10}',
+                "estimate_radius": '{"temperature_air_median": 10}',
             },
-            "Invalid value for 'interpolation_station_distance': Invalid parameters in geo_station_distance: "
+            "Invalid value for 'estimate_radius': Invalid parameters in estimate_radius: "
             "['temperature_air_median'] not in the canonical parameters (got {\"temperature_air_median\": 10.0})",
             id="interpolate-station-distance",
         ),
@@ -4642,7 +4638,7 @@ def test_a_refused_setting_quotes_the_request_not_the_server(
     and the 400 was the whole `ValidationError`, quoting the merged dict.
     """
     monkeypatch.setenv("WD_TS_UNIT_TARGETS", '{"temperature": "degree_fahrenheit"}')
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE__precipitation_amount", "25")
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS__precipitation_amount", "25")
 
     response = client.get(endpoint, params={**_OBSERVATION, **params})
 
@@ -4837,12 +4833,9 @@ def test_restapi_refuses_to_start_when_the_settings_fail_otherwise(
     assert "Application startup failed. Exiting." in caplog.text
 
 
-@pytest.mark.parametrize("threshold", [0, 5])
-def test_values_refuses_a_skip_threshold_outside_zero_to_one(client: TestClient, threshold: float) -> None:
-    """A skip_threshold outside (0, 1] is a 422, as the CLI option and the setting refuse it (GH-2334).
-
-    0 used to be taken, and skipped nothing.
-    """
+@pytest.mark.parametrize("threshold", [-0.5, 5])
+def test_values_refuses_a_min_coverage_outside_zero_to_one(client: TestClient, threshold: float) -> None:
+    """A min_coverage outside [0, 1] is a 422, as the CLI option and the setting refuse it (GH-2334)."""
     response = client.get(
         "/api/values",
         params={
@@ -4851,21 +4844,21 @@ def test_values_refuses_a_skip_threshold_outside_zero_to_one(client: TestClient,
             "parameters": "daily/kl",
             "periods": "recent",
             "stations": "01048",
-            "skip_empty": "true",
-            "skip_threshold": threshold,
+            "min_coverage": threshold,
         },
     )
     assert response.status_code == 422
-    assert response.json()["errors"][0]["loc"] == ["query", "skip_threshold"]
+    assert response.json()["errors"][0]["loc"] == ["query", "min_coverage"]
 
 
-def test_values_skip_threshold_bounds_are_in_the_schema_the_mcp_tools_take() -> None:
+def test_values_min_coverage_bounds_are_in_the_schema_the_mcp_tools_take() -> None:
     """The MCP tools are generated from the OpenAPI schema, so the bounds reach them there (GH-2334)."""
     from wetterdienst.ui.restapi import app  # noqa: PLC0415
 
     parameters = app.openapi()["paths"]["/api/v1/values"]["get"]["parameters"]
-    (schema,) = (parameter["schema"] for parameter in parameters if parameter["name"] == "skip_threshold")
-    assert schema["exclusiveMinimum"] == 0
+    (schema,) = (parameter["schema"] for parameter in parameters if parameter["name"] == "min_coverage")
+    (schema,) = (member for member in schema["anyOf"] if member["type"] == "number")
+    assert schema["minimum"] == 0
     assert schema["maximum"] == 1
 
 
@@ -4932,14 +4925,13 @@ _REPORTED_COMMON_SETTINGS = {
     "humanize",
     "convert_units",
     "unit_targets",
-    "skip_empty",
-    "skip_threshold",
-    "skip_criteria",
+    "min_coverage",
+    "min_coverage_by",
     "drop_nulls",
 }
 _REPORTED_VALUES_SETTINGS = _REPORTED_COMMON_SETTINGS | {
     "shape",
-    "station_window_end_buffer",
+    "station_end_tolerance_days",
     "plausibility_range",
     "plausibility_elevation",
     "plausibility_stuck",
@@ -4949,25 +4941,24 @@ _REPORTED_VALUES_SETTINGS = _REPORTED_COMMON_SETTINGS | {
     "plausibility_source",
     "plausibility_step",
     "plausibility_relations",
-    "limits",
+    "value_limits",
 }
 _REPORTED_GEO_SETTINGS = _REPORTED_COMMON_SETTINGS | {
     "min_gain_of_value_pairs",
     "num_additional_stations",
-    "station_distance_resolution_factors",
+    "estimate_radius_factors",
 }
 _REPORTED_SETTINGS = {
     "values": _REPORTED_VALUES_SETTINGS,
     # a summary has none
     "interpolate": _REPORTED_GEO_SETTINGS
     | {
-        "use_nearby_station_distance",
-        "interpolation_station_distance",
-        "interpolation_station_distance_homogeneous",
-        "interpolation_station_distance_heterogeneous",
+        "estimate_nearby_radius",
+        "estimate_radius",
+        "estimate_radius_smooth",
+        "estimate_radius_patchy",
     },
-    "summarize": _REPORTED_GEO_SETTINGS
-    | {"summary_station_distance", "summary_station_distance_homogeneous", "summary_station_distance_heterogeneous"},
+    "summarize": _REPORTED_GEO_SETTINGS | {"estimate_radius", "estimate_radius_smooth", "estimate_radius_patchy"},
 }
 
 
@@ -4992,11 +4983,10 @@ def test_settings_reports_wetterdienst_defaults(client: TestClient) -> None:
         "convert_units": True,
         "unit_targets": unit_targets,
         "shape": "long",
-        "skip_empty": False,
-        "skip_threshold": 0.95,
-        "skip_criteria": "min",
+        "min_coverage": None,
+        "min_coverage_by": "min",
         "drop_nulls": True,
-        "station_window_end_buffer": None,
+        "station_end_tolerance_days": None,
         "plausibility_range": "hard",
         "plausibility_elevation": "hard",
         "plausibility_stuck": "soft",
@@ -5006,21 +4996,21 @@ def test_settings_reports_wetterdienst_defaults(client: TestClient) -> None:
         "plausibility_source": "soft",
         "plausibility_step": "soft",
         "plausibility_relations": "soft",
-        "limits": {},
+        "value_limits": {},
     }
     assert unit_targets["temperature"] == "degree_celsius"
-    for endpoint, kind in (("interpolate", "interpolation"), ("summarize", "summary")):
+    for endpoint in ("interpolate", "summarize"):
         settings = reported[endpoint]
         assert settings["unit_targets"] == unit_targets
-        assert settings[f"{kind}_station_distance"] == {}
-        assert settings[f"{kind}_station_distance_homogeneous"] == 40.0
-        assert settings[f"{kind}_station_distance_heterogeneous"] == 20.0
-        assert settings["station_distance_resolution_factors"].keys() == {resolution.value for resolution in Resolution}
-        assert settings["station_distance_resolution_factors"]["10_minutes"] == 0.75
-        assert settings["station_distance_resolution_factors"]["daily"] == 2.0
+        assert settings["estimate_radius"] == {}
+        assert settings["estimate_radius_smooth"] == 40.0
+        assert settings["estimate_radius_patchy"] == 20.0
+        assert settings["estimate_radius_factors"].keys() == {resolution.value for resolution in Resolution}
+        assert settings["estimate_radius_factors"]["10_minutes"] == 0.75
+        assert settings["estimate_radius_factors"]["daily"] == 2.0
         assert settings["min_gain_of_value_pairs"] == 0.1
         assert settings["num_additional_stations"] == 3
-    assert reported["interpolate"]["use_nearby_station_distance"] == 1.0
+    assert reported["interpolate"]["estimate_nearby_radius"] == 1.0
 
 
 @pytest.mark.usefixtures("_no_ambient_settings")
@@ -5029,9 +5019,9 @@ def test_settings_reports_the_servers_wd_ts_variables(client: TestClient, monkey
     monkeypatch.setenv("WD_TS_SHAPE", "wide")
     monkeypatch.setenv("WD_TS_HUMANIZE", "false")
     monkeypatch.setenv("WD_TS_UNIT_TARGETS", '{"temperature": "degree_fahrenheit"}')
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS", "60")
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE__precipitation_amount", "25")
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE_RESOLUTION_FACTORS", '{"daily": 3}')
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS_SMOOTH", "60")
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS__precipitation_amount", "25")
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS_FACTORS", '{"daily": 3}')
 
     reported = client.get("/api/settings").json()
 
@@ -5048,11 +5038,11 @@ def test_settings_reports_the_servers_wd_ts_variables(client: TestClient, monkey
         assert settings["unit_targets"]["pressure"] == "hectopascal"
         if kind is None:
             continue
-        assert settings[f"{kind}_station_distance"] == {"precipitation_amount": 25.0}
-        assert settings[f"{kind}_station_distance_homogeneous"] == 60.0
-        assert settings[f"{kind}_station_distance_heterogeneous"] == 20.0
-        assert settings["station_distance_resolution_factors"]["daily"] == 3.0
-        assert settings["station_distance_resolution_factors"]["hourly"] == 1.0
+        assert settings["estimate_radius"] == {"precipitation_amount": 25.0}
+        assert settings["estimate_radius_smooth"] == 60.0
+        assert settings["estimate_radius_patchy"] == 20.0
+        assert settings["estimate_radius_factors"]["daily"] == 3.0
+        assert settings["estimate_radius_factors"]["hourly"] == 1.0
 
 
 def _stub_result(monkeypatch: pytest.MonkeyPatch, endpoint: str, station_name: str | None = None) -> list[Options]:
@@ -5239,7 +5229,7 @@ def test_no_credential_or_cache_setting_is_reported(
     monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path / "cache-secret"))
     monkeypatch.setenv("WD_CACHE_DISABLE", "true")
     monkeypatch.setenv("WD_FSSPEC_CLIENT_KWARGS", '{"headers": {"X-Api-Key": "header-secret"}}')
-    monkeypatch.setenv("WD_TS_SKIP_EMPTY", "true")
+    monkeypatch.setenv("WD_TS_MIN_COVERAGE", "0.5")
     params: dict[str, str] = {}
     if endpoint != "/api/settings":
         _stub_result(monkeypatch, endpoint)
@@ -5258,7 +5248,7 @@ def test_no_credential_or_cache_setting_is_reported(
         assert set(settings) == _REPORTED_SETTINGS[name]
         # a WD_TS_* variable set alongside them is reported all the same, by the estimating
         # endpoints too, whose stations' values are read with it
-        assert settings["skip_empty"] is True
+        assert settings["min_coverage"] == 0.5
 
 
 def test_settings_is_no_mcp_tool() -> None:
@@ -5321,12 +5311,12 @@ def test_mcp_values_tool_reports_the_settings_it_used(monkeypatch: pytest.Monkey
         (
             "InterpolationSettings",
             "InterpolationRequest",
-            {"skip_empty", "skip_threshold", "skip_criteria", "drop_nulls", "station_distance_resolution_factors"},
+            {"min_coverage", "min_coverage_by", "drop_nulls", "estimate_radius_factors"},
         ),
         (
             "SummarySettings",
             "SummaryRequest",
-            {"skip_empty", "skip_threshold", "skip_criteria", "drop_nulls", "station_distance_resolution_factors"},
+            {"min_coverage", "min_coverage_by", "drop_nulls", "estimate_radius_factors"},
         ),
     ],
 )
@@ -5485,8 +5475,8 @@ def test_an_infinite_radius_is_reported_as_valid_json(
     the bare `Infinity` no JSON parser takes.
     """  # noqa: E501
     jsonschema = pytest.importorskip("jsonschema")
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS", "inf")
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE_RESOLUTION_FACTORS", '{"daily": NaN}')
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS_SMOOTH", "inf")
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS_FACTORS", '{"daily": NaN}')
     params: dict[str, str] = {}
     schema_name = "ServerSettings"
     if endpoint != "/api/settings":
@@ -5504,14 +5494,13 @@ def test_an_infinite_radius_is_reported_as_valid_json(
     # parsed as JSON proper, which refuses the bare constants
     payload = json.loads(response.text, parse_constant=lambda constant: pytest.fail(f"bare {constant}"))
     reported = payload["interpolate"] if endpoint == "/api/settings" else payload["settings"]
-    kind = "summary" if endpoint == "/api/summarize" else "interpolation"
-    assert reported[f"{kind}_station_distance_homogeneous"] == "Infinity"
-    assert reported["station_distance_resolution_factors"]["daily"] == "NaN"
+    assert reported["estimate_radius_smooth"] == "Infinity"
+    assert reported["estimate_radius_factors"]["daily"] == "NaN"
     components = restapi.app.openapi()["components"]
     jsonschema.validate(payload, {"$ref": f"#/components/schemas/{schema_name}", "components": components})
 
 
-@pytest.mark.parametrize(("field", "option"), [("shape", "shape"), ("skip_criteria", "skip_criteria")])
+@pytest.mark.parametrize(("field", "option"), [("shape", "shape"), ("min_coverage_by", "min_coverage_by")])
 def test_reported_choices_are_the_settings_choices(field: str, option: str) -> None:
     """A setting reported as one of a set of choices offers the choices `Options` takes (GH-2359).
 
@@ -5599,11 +5588,10 @@ _SETTINGS_PARAMETERS = [
     ),
     # the wide shape turns `drop_nulls` off
     ("shape", "wide", {"values": {"shape", "drop_nulls"}}),
-    ("skip_empty", "true", {"values": {"skip_empty"}}),
-    ("skip_threshold", "0.5", {"values": {"skip_threshold"}}),
-    ("skip_criteria", "mean", {"values": {"skip_criteria"}}),
+    ("min_coverage", "0.5", {"values": {"min_coverage"}}),
+    ("min_coverage_by", "mean", {"values": {"min_coverage_by"}}),
     ("drop_nulls", "false", {"values": {"drop_nulls"}}),
-    ("station_window_end_buffer", "7", {"values": {"station_window_end_buffer"}}),
+    ("station_end_tolerance_days", "7", {"values": {"station_end_tolerance_days"}}),
     (
         "plausibility",
         "soft",
@@ -5626,26 +5614,23 @@ _SETTINGS_PARAMETERS = [
     ("plausibility_source", "hard", {"values": {"plausibility_source"}}),
     ("plausibility_step", "hard", {"values": {"plausibility_step"}}),
     ("plausibility_relations", "hard", {"values": {"plausibility_relations"}}),
-    ("limits", '{"temperature_air_mean_2m": [-30, 45]}', {"values": {"limits"}}),
+    ("value_limits", '{"temperature_air_mean_2m": [-30, 45]}', {"values": {"value_limits"}}),
+    ("estimate_nearby_radius", "3", {"interpolate": {"estimate_nearby_radius"}}),
     (
-        "interpolation_station_distance",
+        "estimate_radius",
         '{"temperature_air_mean_2m": 5}',
-        {"interpolate": {"interpolation_station_distance"}},
+        {"interpolate": {"estimate_radius"}, "summarize": {"estimate_radius"}},
     ),
     (
-        "interpolation_station_distance_homogeneous",
+        "estimate_radius_smooth",
         "10",
-        {"interpolate": {"interpolation_station_distance_homogeneous"}},
+        {"interpolate": {"estimate_radius_smooth"}, "summarize": {"estimate_radius_smooth"}},
     ),
     (
-        "interpolation_station_distance_heterogeneous",
+        "estimate_radius_patchy",
         "5",
-        {"interpolate": {"interpolation_station_distance_heterogeneous"}},
+        {"interpolate": {"estimate_radius_patchy"}, "summarize": {"estimate_radius_patchy"}},
     ),
-    ("use_nearby_station_distance", "3", {"interpolate": {"use_nearby_station_distance"}}),
-    ("summary_station_distance", '{"temperature_air_mean_2m": 5}', {"summarize": {"summary_station_distance"}}),
-    ("summary_station_distance_homogeneous", "10", {"summarize": {"summary_station_distance_homogeneous"}}),
-    ("summary_station_distance_heterogeneous", "5", {"summarize": {"summary_station_distance_heterogeneous"}}),
     (
         "min_gain_of_value_pairs",
         "0.5",
@@ -5662,9 +5647,9 @@ _SETTINGS_PARAMETERS = [
 # left out seen to keep them
 _SETTINGS_SERVER = {
     "WD_TS_UNIT_TARGETS": '{"temperature": "degree_fahrenheit"}',
-    "WD_TS_SKIP_CRITERIA": "max",
+    "WD_TS_MIN_COVERAGE_BY": "max",
     "WD_TS_GEO_NUM_ADDITIONAL_STATIONS": "7",
-    "WD_TS_GEO_STATION_DISTANCE__precipitation_amount": "25",
+    "WD_TS_ESTIMATE_RADIUS__precipitation_amount": "25",
 }
 
 _ENDPOINT_OF_SETTINGS = {"values": "/api/values", "interpolate": "/api/interpolate", "summarize": "/api/summarize"}
@@ -5768,12 +5753,12 @@ def test_settings_parameter_answers_as_the_data_request_reports(
     [
         # refused by the settings
         ("unit_targets", '{"temperature": "bogus"}', ["/api/values", "/api/interpolate", "/api/summarize"]),
-        ("interpolation_station_distance", '{"nope": 1}', ["/api/interpolate"]),
-        ("summary_station_distance", '{"nope": 1}', ["/api/summarize"]),
+        ("estimate_radius", '{"nope": 1}', ["/api/interpolate"]),
+        ("estimate_radius", '{"nope": 1}', ["/api/summarize"]),
         # refused by the request
         ("unit_targets", "{bad", ["/api/values", "/api/interpolate", "/api/summarize"]),
         ("shape", "tall", ["/api/values"]),
-        ("interpolation_station_distance", '{"temperature_air_mean_2m": -1}', ["/api/interpolate"]),
+        ("estimate_radius", '{"temperature_air_mean_2m": -1}', ["/api/interpolate"]),
         ("num_additional_stations", "-1", ["/api/interpolate", "/api/summarize"]),
     ],
 )
@@ -5809,8 +5794,7 @@ def test_settings_tells_each_refused_value_once(client: TestClient, monkeypatch:
     """`/api/settings` tells every value an endpoint refuses, one refused by several endpoints once (GH-2383)."""
     params = {
         "unit_targets": '{"temperature": "bogus"}',
-        "interpolation_station_distance": '{"nope": 1}',
-        "summary_station_distance": '{"nope": 1}',
+        "estimate_radius": '{"nope": 1}',
     }
     expected: list[str] = []
     for endpoint, request in _REQUEST_OF_ENDPOINT.items():
@@ -5906,16 +5890,15 @@ _SERVER_SETTINGS_ENV = {
     "WD_TS_SHAPE": "wide",
     "WD_TS_HUMANIZE": "false",
     "WD_TS_CONVERT_UNITS": "false",
-    "WD_TS_SKIP_EMPTY": "true",
-    "WD_TS_SKIP_THRESHOLD": "0.5",
-    "WD_TS_SKIP_CRITERIA": "max",
-    "WD_TS_GEO_USE_NEARBY_STATION_DISTANCE": "2",
+    "WD_TS_MIN_COVERAGE": "0.5",
+    "WD_TS_MIN_COVERAGE_BY": "max",
+    "WD_TS_ESTIMATE_NEARBY_RADIUS": "2",
     "WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS": "0.3",
     "WD_TS_GEO_NUM_ADDITIONAL_STATIONS": "5",
     # which have no schema default, and keep none
     "WD_TS_UNIT_TARGETS": '{"temperature": "degree_fahrenheit"}',
-    "WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS": "60",
-    "WD_TS_GEO_STATION_DISTANCE__precipitation_amount": "25",
+    "WD_TS_ESTIMATE_RADIUS_SMOOTH": "60",
+    "WD_TS_ESTIMATE_RADIUS__precipitation_amount": "25",
 }
 _GEO_SERVER_DEFAULTS = {
     "humanize": False,
@@ -5927,17 +5910,15 @@ _VALUES_SERVER_DEFAULTS = {
     "humanize": False,
     "convert_units": False,
     "shape": "wide",
-    "skip_empty": True,
-    "skip_threshold": 0.5,
-    "skip_criteria": "max",
+    "min_coverage_by": "max",
     # as set, WD_TS_DROP_NULLS being unset, which the wide shape decides only whether it applies
     "drop_nulls": True,
 }
 _SCHEMA_SERVER_DEFAULTS = {
     "/api/v1/values": _VALUES_SERVER_DEFAULTS,
-    "/api/v1/interpolate": {**_GEO_SERVER_DEFAULTS, "use_nearby_station_distance": 2.0},
+    "/api/v1/interpolate": {**_GEO_SERVER_DEFAULTS, "estimate_nearby_radius": 2.0},
     "/api/v1/summarize": _GEO_SERVER_DEFAULTS,
-    "/api/v1/settings": {**_VALUES_SERVER_DEFAULTS, **_GEO_SERVER_DEFAULTS, "use_nearby_station_distance": 2.0},
+    "/api/v1/settings": {**_VALUES_SERVER_DEFAULTS, **_GEO_SERVER_DEFAULTS, "estimate_nearby_radius": 2.0},
 }
 _SCHEMA_REQUESTS = {
     "/api/v1/values": "ValuesRequest",
@@ -5990,9 +5971,10 @@ def test_openapi_settings_defaults_are_the_servers(client: TestClient, monkeypat
             }
     for path, name in (
         ("/api/v1/values", "unit_targets"),
-        ("/api/v1/interpolate", "interpolation_station_distance"),
-        ("/api/v1/interpolate", "interpolation_station_distance_homogeneous"),
-        ("/api/v1/summarize", "summary_station_distance"),
+        ("/api/v1/values", "min_coverage"),
+        ("/api/v1/interpolate", "estimate_radius"),
+        ("/api/v1/interpolate", "estimate_radius_smooth"),
+        ("/api/v1/summarize", "estimate_radius"),
         ("/api/v1/settings", "unit_targets"),
     ):
         assert "default" not in parameters[path][name]["schema"], (path, name)
@@ -6026,13 +6008,13 @@ def test_openapi_with_malformed_server_settings_is_built_without_them(
     the settings' error with the values, where the server refuses to start naming the variable alone.
     """
     monkeypatch.setenv("WD_TS_SHAPE", "wide")
-    monkeypatch.setenv("WD_TS_SKIP_THRESHOLD", "5")
+    monkeypatch.setenv("WD_TS_MIN_COVERAGE", "5")
 
     parameters = _schema_parameters(client, monkeypatch)
 
     assert parameters["/api/v1/values"]["shape"]["schema"]["default"] == "long"
     assert restapi.app.openapi_schema is None
-    monkeypatch.delenv("WD_TS_SKIP_THRESHOLD")
+    monkeypatch.delenv("WD_TS_MIN_COVERAGE")
     schema = restapi.app.openapi()
     assert schema is restapi.app.openapi_schema
     (shape,) = (
@@ -6086,7 +6068,7 @@ def test_openapi_gives_an_infinite_server_setting_no_default(
     `/api/settings` writes it as the string "Infinity", which is no default of a number parameter.
     """
     monkeypatch.setenv("WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS", "inf")
-    monkeypatch.setenv("WD_TS_GEO_USE_NEARBY_STATION_DISTANCE", "inf")
+    monkeypatch.setenv("WD_TS_ESTIMATE_NEARBY_RADIUS", "inf")
 
     parameters = _schema_parameters(client, monkeypatch)
 
@@ -6094,7 +6076,7 @@ def test_openapi_gives_an_infinite_server_setting_no_default(
         assert "default" not in parameters[path]["min_gain_of_value_pairs"]["schema"], path
         assert parameters[path]["num_additional_stations"]["schema"]["default"] == 3
     for path in ("/api/v1/interpolate", "/api/v1/settings"):
-        assert "default" not in parameters[path]["use_nearby_station_distance"]["schema"], path
+        assert "default" not in parameters[path]["estimate_nearby_radius"]["schema"], path
 
 
 @pytest.mark.usefixtures("_no_ambient_settings")

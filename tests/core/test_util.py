@@ -337,7 +337,7 @@ def test_walk_was_done_at_asks_what_was_still_in_reach_at_the_distance_of_the_st
         "stations_by_id": {"near": {"distance": 8.0}, "far": {"distance": 12.0}},
         "counts": {PRECIPITATION: StationsInReach(3, 3, 5.0), TEMPERATURE: StationsInReach(3, 3, 10.0)},
         "param_dict": {PRECIPITATION: finished},
-        "options": Options(geo_station_distance_homogeneous=40, geo_station_distance_heterogeneous=20),
+        "options": Options(estimate_radius_smooth=40, estimate_radius_patchy=20),
         "elevation": 200.0,
     }
 

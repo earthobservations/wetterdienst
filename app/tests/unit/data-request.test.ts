@@ -195,7 +195,7 @@ describe('the Python of the case', () => {
   it('names the options that are not the library\'s own, and imports `Options` only then', () => {
     const changed = python('explorer-values-a-day-and-no-names')
     expect(changed).toContain('from wetterdienst import Options\nfrom wetterdienst.provider.dwd.observation import DwdObservationRequest\n')
-    expect(changed).toContain('    options=Options(\n        humanize=False,\n        convert_units=False,\n        unit_targets={"temperature": "degree_fahrenheit", "speed": "knots"},\n        shape="wide",\n        skip_empty=True,\n        skip_threshold=0.5,\n        skip_criteria="mean",\n        drop_nulls=False,\n    ),')
+    expect(changed).toContain('    options=Options(\n        humanize=False,\n        convert_units=False,\n        unit_targets={"temperature": "degree_fahrenheit", "speed": "knots"},\n        shape="wide",\n        min_coverage=0.5,\n        min_coverage_by="mean",\n        drop_nulls=False,\n    ),')
     expect(python('explorer-values')).not.toContain('Options')
     // the command leaves out the same: a plain request has no option beside the request's own
     expect(cliOf(CASES.find(entry => entry.name === 'explorer-values')!.request)).toBe('wetterdienst values \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --timestamp=2020-01-01/2020-01-31 \\\n  --stations=00011,05779')
@@ -203,15 +203,15 @@ describe('the Python of the case', () => {
 
   it('has every option of an estimate that the reader changed, and none that is the library\'s own', () => {
     const interpolate = python('explorer-interpolate-all-changed')
-    for (const line of ['geo_use_nearby_station_distance=2', 'geo_station_distance={"precipitation_amount": 12}', 'geo_station_distance_homogeneous=55', 'geo_station_distance_heterogeneous=25', 'geo_min_gain_of_value_pairs=0.2', 'geo_num_additional_stations=5'])
+    for (const line of ['estimate_nearby_radius=2', 'estimate_radius={"precipitation_amount": 12}', 'estimate_radius_smooth=55', 'estimate_radius_patchy=25', 'geo_min_gain_of_value_pairs=0.2', 'geo_num_additional_stations=5'])
       expect(interpolate).toContain(line)
     const summarize = python('explorer-summarize-all-changed')
-    for (const line of ['geo_station_distance={"precipitation_amount": 12}', 'geo_station_distance_homogeneous=55', 'geo_station_distance_heterogeneous=25', 'geo_min_gain_of_value_pairs=0.2', 'geo_num_additional_stations=5'])
+    for (const line of ['estimate_radius={"precipitation_amount": 12}', 'estimate_radius_smooth=55', 'estimate_radius_patchy=25', 'geo_min_gain_of_value_pairs=0.2', 'geo_num_additional_stations=5'])
       expect(summarize).toContain(line)
-    expect(summarize).not.toContain('geo_use_nearby_station_distance')
+    expect(summarize).not.toContain('estimate_nearby_radius')
     // the command names the same, by its flags
     const command = cliOf(CASES.find(entry => entry.name === 'explorer-summarize-all-changed')!.request)
-    for (const flag of ['--summary-station-distance=', '--summary-station-distance-homogeneous=55', '--summary-station-distance-heterogeneous=25', '--min-gain-of-value-pairs=0.2', '--num-additional-stations=5'])
+    for (const flag of ['--estimate-radius=', '--estimate-radius-smooth=55', '--estimate-radius-patchy=25', '--min-gain-of-value-pairs=0.2', '--num-additional-stations=5'])
       expect(command).toContain(flag)
     // a plain estimate has none of them
     expect(python('explorer-summarize')).not.toContain('Options')
@@ -233,7 +233,7 @@ describe('the Python of the case', () => {
   it('takes a day or a month as the whole of it, and an estimate for a point', () => {
     expect(python('explorer-values-a-day-and-no-names')).toContain('start="2020-05",\n    end="2020-05",')
     expect(python('explorer-interpolate')).toContain('interpolated = request.interpolate(latlon=(50.79, 13.79), elevation=700)')
-    expect(python('explorer-interpolate')).toContain('geo_station_distance={"precipitation_amount": 10}')
+    expect(python('explorer-interpolate')).toContain('estimate_radius={"precipitation_amount": 10}')
     expect(python('explorer-summarize')).toContain('summarized = request.summarize(latlon=(53.55, 9.99))')
   })
 

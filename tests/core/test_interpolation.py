@@ -851,7 +851,7 @@ def test_interpolation_temperature_air_mean_2m_daily_no_station_found(default_se
 @pytest.mark.remote
 def test_interpolation_increased_station_distance() -> None:
     """Test that the interpolation works with increased station distance."""
-    options = Options(geo_station_distance={"precipitation_amount": 25})
+    options = Options(estimate_radius={"precipitation_amount": 25})
     request = DwdObservationRequest(
         parameters=[("hourly", "precipitation", "precipitation_amount")],
         start=dt.datetime(2022, 1, 1, tzinfo=ZoneInfo("UTC")),
@@ -996,7 +996,7 @@ def test_interpolation_at_an_elevation_too_few_stations_left_to_interpolate(
     have helped is not something a count can say -- they may not have surrounded the point either
     -- so it is said in the log rather than raised over the caller's result.
     """
-    options = Options(geo_use_nearby_station_distance=0.0)
+    options = Options(estimate_nearby_radius=0.0)
     request = DwdObservationRequest(
         parameters=[("daily", "kl", "temperature_air_mean_2m")],
         start=dt.datetime(2022, 1, 1, tzinfo=ZoneInfo("UTC")),

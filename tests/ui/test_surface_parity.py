@@ -311,7 +311,7 @@ def test_the_command_line_says_the_values_a_check_rejected_with_their_count_also
             "values",
             "--stations=00001",
             "--timestamp=2020-05",
-            "--limits=temperature_air_mean_2m=2:3",
+            "--value-limits=temperature_air_mean_2m=2:3",
             "--format=csv",
             *quiet,
         )
@@ -336,9 +336,8 @@ def test_the_command_line_says_the_stations_skip_empty_left_out_also_under_quiet
             "values",
             "--stations=00001,00002",
             "--timestamp=2020-05",
-            "--limits=temperature_air_mean_2m=2:3",
-            "--skip-empty=true",
-            "--skip-threshold=0.9",
+            "--value-limits=temperature_air_mean_2m=2:3",
+            "--min-coverage=0.95",
             "--format=csv",
             *quiet,
         )
@@ -352,7 +351,7 @@ def test_a_library_call_logs_no_counted_warning(caplog: pytest.LogCaptureFixture
     """The sums are the command line's to log at the end: the library and REST carry them in the answer alone."""
     with caplog.at_level(logging.INFO):
         response = _rest(
-            "/api/values", stations="00001", timestamp="2020-05", limits='{"temperature_air_mean_2m": [2, 3]}'
+            "/api/values", stations="00001", timestamp="2020-05", value_limits='{"temperature_air_mean_2m": [2, 3]}'
         )
 
     assert response.status_code == 200, response.text
@@ -1077,7 +1076,6 @@ def test_every_boolean_option_is_one_option_whatever_the_command() -> None:
         "--pretty",
         "--with-metadata",
         "--humanize",
-        "--skip-empty",
     }
     assert [
         (" ".join(path), param.opts[0])
@@ -2414,7 +2412,7 @@ def _skipping_request() -> DwdObservationRequest:
         parameters=[_FULL],
         start="2020-05-01",
         end="2020-05-03",
-        options={"skip_empty": True, "skip_threshold": 0.6},
+        options={"min_coverage": 0.6},
     )
 
 

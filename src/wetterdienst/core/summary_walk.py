@@ -120,7 +120,7 @@ class SummaryWalk:
         self._param_dict = param_dict
         self._grid = grid
         self._elevation = elevation
-        self._dates = _listed_dates(stations_ranked.df, self._options.station_window_end_buffer)
+        self._dates = _listed_dates(stations_ranked.df, self._options.station_end_tolerance_days)
         # whether to read on for a missing value at all. A forecast's list has no dates, and ECCC's bound no data
         # (`_station_list_bounds_hold`): a station that closed within the window can leave its later years null there,
         # though a farther one has them, as nothing says which. Where a station read costs quota, none is read for it
@@ -151,7 +151,7 @@ class SummaryWalk:
             key
             for key, in_reach in self._counts.items()
             # as the walk asks it: nothing is beyond a radius that is NaN
-            if in_reach.total and not distance > self._options.geo_station_distance_for(key[2], key[0])
+            if in_reach.total and not distance > self._options.estimate_radius_for(key[2], key[0])
         ]
         if all(key in self._param_dict and self._missing(key).is_empty() for key in wanted):
             return True
@@ -208,7 +208,7 @@ class SummaryWalk:
         station = self._stations_by_id[station_id]
         if (station_id, key[0], key[1]) not in self._dates:
             return False
-        if station["distance"] > self._options.geo_station_distance_for(key[2], key[0]):
+        if station["distance"] > self._options.estimate_radius_for(key[2], key[0]):
             return False
         return can_answer_at_elevation(station.get("elevation"), self._corrections[key], self._elevation)
 

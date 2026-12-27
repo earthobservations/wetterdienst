@@ -7,9 +7,10 @@ to a model that reads JSON, and were in the schema of every session. The REST AP
 them. A call that still sends one is answered or refused as `ui.mcp._refuse_unknown_arguments` says: `pretty` at any
 value and `width`, `height` and `scale` as `null` (the default they had) are let go, by a tool whose route took them; a
 `width`, `height` or `scale` with a value, and a `format` the tool does not offer, are refused, with every other
-refusal of the call in the same error. `skip_empty`, `skip_threshold` and `skip_criteria` (`values`, GH-4471) are let
-go as `null` or as the value the server uses (its `WD_TS_SKIP_*`) and refused at any other; so are the twelve options
-that no plain request needs (`_UNUSED_OPTIONS`, GH-4318), where a value that changes nothing (the server's own, the mode
+refusal of the call in the same error. `min_coverage` and `min_coverage_by` (`values`, GH-4471) are let
+go as `null` or as the value the server uses (its `WD_TS_MIN_COVERAGE*`) and refused at any other; so are the twelve
+options that no plain request needs (`_UNUSED_OPTIONS`, GH-4318), where a value that changes nothing
+(the server's own, the mode
 the check has anyway, an empty `limits`) is let go and any other refused.
 
 Offline: the REST app is stood in for by one that answers every route with a csv and records the request it got, so
@@ -170,17 +171,16 @@ _UNUSED_CHECKS = ("consistency", "elevation", "floor", "limits", "relations", "s
 #: a failing test: `test_the_names_are_dropped_where_the_table_says_and_mean_what_they_did` is it, until someone has
 #: read what the option means
 _OLD_OPTIONS_OF_TOOL: dict[str, set[str]] = {
-    "stations": {"pretty", "width", "height", "scale", "station_window_end_buffer"},
+    "stations": {"pretty", "width", "height", "scale", "station_end_tolerance_days"},
     "values": {
         "pretty",
         "width",
         "height",
         "scale",
-        "skip_empty",
-        "skip_threshold",
-        "skip_criteria",
-        "station_window_end_buffer",
-        "limits",
+        "min_coverage",
+        "min_coverage_by",
+        "station_end_tolerance_days",
+        "value_limits",
         *(f"plausibility_{check}" for check in _UNUSED_CHECKS),
     },
     "interpolate": {
@@ -189,7 +189,7 @@ _OLD_OPTIONS_OF_TOOL: dict[str, set[str]] = {
         "height",
         "scale",
         "min_gain_of_value_pairs",
-        "use_nearby_station_distance",
+        "estimate_nearby_radius",
     },
     "summarize": {
         "pretty",
@@ -217,23 +217,13 @@ _MEANING = {
     "width": "Width of the rendered chart image in pixels.",
     "height": "Height of the rendered chart image in pixels.",
     "scale": "Scale factor of the rendered chart image.",
-    "skip_empty": (
-        "Skip stations whose coverage falls below `skip_threshold`. "
-        "Default: the server's WD_TS_SKIP_EMPTY if set, else false."
-    ),
-    "skip_threshold": (
-        "Coverage fraction below which a station is skipped (requires `skip_empty`). "
-        "Default: the server's WD_TS_SKIP_THRESHOLD if set, else 0.95."
-    ),
-    "skip_criteria": (
-        "Aggregation over the requested parameters' coverage: min, mean or max. "
-        "Default: the server's WD_TS_SKIP_CRITERIA if set, else min."
-    ),
+    "min_coverage": "Leave out a station whose share of readings in the window is below this",
+    "min_coverage_by": "Which share of the requested parameters `min_coverage` is held against",
     # the options of GH-4318: the start of what the REST API says of each, which its description must begin with
-    "station_window_end_buffer": "How many days after the end its catalogue publishes a station is still kept",
-    "limits": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`.",
+    "station_end_tolerance_days": "How many days after the end its catalogue publishes a station is still kept",
+    "value_limits": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`.",
     "min_gain_of_value_pairs": "Minimum relative gain in value pairs required to add another interpolation station",
-    "use_nearby_station_distance": "Use a nearby station's values directly when it is within this distance (km)",
+    "estimate_nearby_radius": "Use a nearby station's values directly when it is within this distance (km)",
     **{f"plausibility_{check}": f"What the check `{check}` does to " for check in _UNUSED_CHECKS},
 }
 
@@ -535,13 +525,13 @@ def test_a_tool_that_never_took_a_format_still_refuses_it() -> None:
 
 # --- the options that leave a station out (GH-4471) ------------------------------------------------------------------
 
-_SKIP_OPTIONS = ("skip_empty", "skip_threshold", "skip_criteria")
+_SKIP_OPTIONS = ("min_coverage", "min_coverage_by")
 #: the default each had, which a call may still send
-_SKIP_DEFAULTS = {"skip_empty": False, "skip_threshold": 0.95, "skip_criteria": "min"}
+_SKIP_DEFAULTS = {"min_coverage": None, "min_coverage_by": "min"}
 
 
 def test_no_tool_schema_instruction_or_description_names_a_skip_option() -> None:
-    """The three options are in the input schema of no tool, and no text the server hands a client names them."""
+    """The two options are in the input schema of no tool, and no text the server hands a client names them."""
     server = build_mcp_server(restapi.app)
 
     for name, tool in _tools().items():
@@ -558,7 +548,7 @@ def test_only_values_had_the_skip_options_and_rest_still_takes_them_with_the_def
     holders = {name for name in _TOOL_NAMES.values() if set(_SKIP_OPTIONS) & set(_query_parameters(name))}
     assert holders == {"values"}
     route = _query_parameters("values")
-    assert {name: route[name]["schema"]["default"] for name in _SKIP_OPTIONS} == _SKIP_DEFAULTS
+    assert {name: route[name]["schema"].get("default") for name in _SKIP_OPTIONS} == _SKIP_DEFAULTS
 
 
 def test_a_skip_option_at_the_servers_value_or_null_is_answered_as_a_call_without_and_is_not_sent() -> None:
@@ -567,9 +557,8 @@ def test_a_skip_option_at_the_servers_value_or_null_is_answered_as_a_call_withou
     calls = [
         ("values", _VALUES_CALL),
         ("values", {**_VALUES_CALL, **_SKIP_DEFAULTS}),
-        ("values", {**_VALUES_CALL, "skip_empty": None, "skip_threshold": None, "skip_criteria": None}),
-        ("values", {**_VALUES_CALL, "skip_empty": False}),
-        ("values", {**_VALUES_CALL, "skip_empty": "false", "skip_threshold": "0.95", "skip_criteria": "min"}),
+        ("values", {**_VALUES_CALL, "min_coverage": None, "min_coverage_by": None}),
+        ("values", {**_VALUES_CALL, "min_coverage_by": "min"}),
     ]
 
     answers = _calls(app, calls)
@@ -580,29 +569,6 @@ def test_a_skip_option_at_the_servers_value_or_null_is_answered_as_a_call_withou
     assert len(seen) == len(calls)
     assert all(request == seen[0] for request in seen)
     assert not set(_SKIP_OPTIONS) & set(seen[0])
-
-
-@pytest.mark.parametrize("spelled", ["false", "False", " FALSE ", "0", "no", "No", "off", "OFF", "f", "n", " n "])
-def test_a_false_spelled_as_the_route_reads_it_is_the_default_of_skip_empty(spelled: str) -> None:
-    """Pydantic's false spellings (as REST's query parser takes them) are let go like `false`: nothing is sent."""
-    app, seen = _stand_in()
-
-    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "skip_empty": spelled})])
-
-    assert not result.is_error, result.content
-    assert "skip_empty" not in seen[0]
-
-
-@pytest.mark.parametrize("spelled", ["true", "yes", "on", "1", "t", "y", "maybe", "", "2"])
-def test_a_true_or_unknown_spelling_is_refused_where_the_server_skips_nothing(spelled: str) -> None:
-    """Only the false spellings are the default: any other is refused, a true one included."""
-    app, seen = _stand_in()
-
-    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "skip_empty": spelled})])
-
-    assert result.is_error
-    assert result.content[0].text.startswith("skip_empty is not an argument of values: ")
-    assert seen == []
 
 
 #: what a call gets from a server with the defaults, and what it says of the option, as a refusal tells it
@@ -616,24 +582,13 @@ _COUNT_YOURSELF = (
 @pytest.mark.parametrize(
     ("option", "value", "was"),
     [
-        (
-            "skip_empty",
-            True,
-            "left out the stations whose readings cover less of the window than `skip_threshold` asks",
-        ),
-        ("skip_empty", 0, "left out the stations whose readings cover less of the window than `skip_threshold` asks"),
-        (
-            "skip_empty",
-            "maybe",
-            "left out the stations whose readings cover less of the window than `skip_threshold` asks",
-        ),
-        ("skip_threshold", "0.5", "set the share of the window a station's readings had to cover to stay in"),
-        ("skip_threshold", "x", "set the share of the window a station's readings had to cover to stay in"),
-        ("skip_threshold", 0.5, "set the share of the window a station's readings had to cover to stay in"),
-        ("skip_threshold", 1, "set the share of the window a station's readings had to cover to stay in"),
-        ("skip_criteria", "mean", "chose how that share is judged across the parameters: by their min, mean or max"),
-        ("skip_criteria", "max", "chose how that share is judged across the parameters: by their min, mean or max"),
-        ("skip_criteria", "", "chose how that share is judged across the parameters: by their min, mean or max"),
+        ("min_coverage", "0.5", "left out the stations whose readings cover less of the window than this share"),
+        ("min_coverage", "x", "left out the stations whose readings cover less of the window than this share"),
+        ("min_coverage", 0.5, "left out the stations whose readings cover less of the window than this share"),
+        ("min_coverage", 1, "left out the stations whose readings cover less of the window than this share"),
+        ("min_coverage_by", "mean", "chose how that share is judged across the parameters: by their min, mean or max"),
+        ("min_coverage_by", "max", "chose how that share is judged across the parameters: by their min, mean or max"),
+        ("min_coverage_by", "", "chose how that share is judged across the parameters: by their min, mean or max"),
     ],
 )
 def test_a_skip_option_with_another_value_is_refused_with_what_the_server_does_and_how_to_get_the_result(
@@ -644,7 +599,7 @@ def test_a_skip_option_with_another_value_is_refused_with_what_the_server_does_a
     """The whole text: the option and what it did, what this server does, what to do instead; nothing is requested.
 
     A station with no rows is left out anyway, so the advice is to count each station's readings against the window,
-    which is what `skip_empty` did, or the REST API: not "leave out the stations without rows".
+    which is what `min_coverage` does, or the REST API: not "leave out the stations without rows".
     """
     app, seen = _stand_in()
 
@@ -659,7 +614,7 @@ def test_a_skip_option_with_another_value_is_refused_with_what_the_server_does_a
 
 
 #: a server whose operator set the skip options in the environment
-_SKIPPING_SERVER = {"WD_TS_SKIP_EMPTY": "true", "WD_TS_SKIP_THRESHOLD": "0.5", "WD_TS_SKIP_CRITERIA": "max"}
+_SKIPPING_SERVER = {"WD_TS_MIN_COVERAGE": "0.5", "WD_TS_MIN_COVERAGE_BY": "max"}
 
 
 @pytest.fixture
@@ -673,12 +628,9 @@ def skipping_server(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(
     ("option", "value"),
     [
-        ("skip_empty", True),
-        ("skip_empty", "yes"),
-        ("skip_empty", "On"),
-        ("skip_threshold", 0.5),
-        ("skip_threshold", "0.5"),
-        ("skip_criteria", "max"),
+        ("min_coverage", 0.5),
+        ("min_coverage", "0.5"),
+        ("min_coverage_by", "max"),
     ],
 )
 def test_the_value_a_skipping_server_uses_is_let_go_and_not_sent(option: str, value: Any) -> None:  # noqa: ANN401
@@ -695,17 +647,14 @@ def test_the_value_a_skipping_server_uses_is_let_go_and_not_sent(option: str, va
 @pytest.mark.parametrize(
     ("option", "value"),
     [
-        ("skip_empty", False),
-        ("skip_empty", "false"),
-        ("skip_empty", "off"),
-        ("skip_threshold", 0.95),
-        ("skip_threshold", "0.95"),
-        ("skip_criteria", "min"),
-        ("skip_criteria", "mean"),
+        ("min_coverage", 0.95),
+        ("min_coverage", "0.95"),
+        ("min_coverage_by", "min"),
+        ("min_coverage_by", "mean"),
     ],
 )
 def test_a_value_other_than_the_one_a_skipping_server_uses_is_refused_saying_so(option: str, value: Any) -> None:  # noqa: ANN401
-    """`skip_empty=false` on a server that skips would still skip: it is refused, and the text does not say it does not.
+    """A share other than the server's is refused, and the text does not say that the server skips none.
 
     It was let go before, answered with the stations left out that the call asked to keep.
     """
@@ -730,10 +679,10 @@ def test_a_server_with_a_malformed_skip_setting_still_refuses_with_the_defaults(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The settings that cannot be read do not turn the refusal into an error: wetterdienst's defaults stand in."""
-    monkeypatch.setenv("WD_TS_SKIP_THRESHOLD", "5")
+    monkeypatch.setenv("WD_TS_MIN_COVERAGE", "5")
     app, seen = _stand_in()
 
-    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "skip_empty": True})])
+    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "min_coverage": 0.8})])
 
     assert result.is_error
     assert _NO_STATION_LEFT_OUT in result.content[0].text
@@ -741,42 +690,42 @@ def test_a_server_with_a_malformed_skip_setting_still_refuses_with_the_defaults(
 
 
 def test_every_skip_option_with_a_value_is_told_in_one_error() -> None:
-    """The three are named together, with the other refusals of the call, not one after the next."""
+    """The two are named together, with the other refusals of the call, not one after the next."""
     app, seen = _stand_in()
-    arguments = {**_VALUES_CALL, "skip_empty": True, "skip_threshold": 0.5, "skip_criteria": "max", "bogus": 1}
+    arguments = {**_VALUES_CALL, "min_coverage": 0.5, "min_coverage_by": "max", "bogus": 1}
 
     ((result, _),) = _calls(app, [("values", arguments)])
 
     assert result.is_error
     parts = result.content[0].text.split("; ")
-    assert [part.split(" ")[0] for part in parts[:3]] == ["skip_criteria", "skip_empty", "skip_threshold"]
-    assert parts[3].startswith("bogus is not an argument of values, which takes ")
+    assert [part.split(" ")[0] for part in parts[:2]] == ["min_coverage", "min_coverage_by"]
+    assert parts[2].startswith("bogus is not an argument of values, which takes ")
     assert seen == []
 
 
 @pytest.mark.parametrize("tool", ["interpolate", "summarize", "stations"])
 def test_a_tool_whose_route_never_took_a_skip_option_refuses_it_as_unknown(tool: str) -> None:
-    """`interpolate` never had them: `skip_empty` is an argument it does not take, as before."""
+    """`interpolate` never had them: `min_coverage` is an argument it does not take, as before."""
     app, seen = _stand_in()
 
-    ((result, _),) = _calls(app, [(tool, {**_required(tool), "skip_empty": True})])
+    ((result, _),) = _calls(app, [(tool, {**_required(tool), "min_coverage": 0.8})])
 
     assert result.is_error
-    assert result.content[0].text.startswith(f"skip_empty is not an argument of {tool}, which takes ")
+    assert result.content[0].text.startswith(f"min_coverage is not an argument of {tool}, which takes ")
     assert seen == []
 
 
 def test_rest_still_takes_the_skip_options() -> None:
-    """The REST route reads them: `skip_threshold=2` is its 422, which only a route that takes the option says."""
+    """The REST route reads them: `min_coverage=2` is its 422, which only a route that takes the option says."""
     from fastapi.testclient import TestClient  # noqa: PLC0415
 
     response = TestClient(restapi.app).get(
         "/api/v1/values",
-        params={**_VALUES_CALL, "format": "json", "skip_threshold": 2},
+        params={**_VALUES_CALL, "format": "json", "min_coverage": 2},
     )
 
     assert response.status_code == 422
-    assert "skip_threshold" in response.text
+    assert "min_coverage" in response.text
 
 
 def test_the_command_line_still_takes_the_skip_options() -> None:
@@ -787,7 +736,7 @@ def test_the_command_line_still_takes_the_skip_options() -> None:
 
     help_text = CliRunner().invoke(cli, ["values", "--help"]).output
 
-    for option in ("--skip-empty", "--skip-threshold", "--skip-criteria"):
+    for option in ("--min-coverage", "--min-coverage-by"):
         assert option in help_text
 
 
@@ -795,9 +744,9 @@ def test_python_still_takes_the_skip_options() -> None:
     """`Options` holds them."""
     from wetterdienst import Options  # noqa: PLC0415
 
-    options = Options(skip_empty=True, skip_threshold=0.5, skip_criteria="max")
+    options = Options(min_coverage=0.5, min_coverage_by="max")
 
-    assert (options.skip_empty, options.skip_threshold, options.skip_criteria) == (True, 0.5, "max")
+    assert (options.min_coverage, options.min_coverage_by) == (0.5, "max")
 
 
 def test_the_values_tool_says_what_with_metadata_adds_in_one_clause() -> None:
@@ -827,16 +776,16 @@ def test_the_values_tool_says_what_with_metadata_adds_in_one_clause() -> None:
 
 #: the tools of each option that is no argument of a tool any more
 _UNUSED_OF_TOOL = {
-    "stations": {"station_window_end_buffer"},
-    "values": {"station_window_end_buffer", "limits", *(f"plausibility_{c}" for c in _UNUSED_CHECKS)},
-    "interpolate": {"min_gain_of_value_pairs", "use_nearby_station_distance"},
+    "stations": {"station_end_tolerance_days"},
+    "values": {"station_end_tolerance_days", "value_limits", *(f"plausibility_{c}" for c in _UNUSED_CHECKS)},
+    "interpolate": {"min_gain_of_value_pairs", "estimate_nearby_radius"},
     "summarize": {"min_gain_of_value_pairs"},
 }
 #: the value the server uses with no setting, which a call may still send
 _UNUSED_DEFAULTS = {
-    "limits": {},
+    "value_limits": {},
     "min_gain_of_value_pairs": 0.1,
-    "use_nearby_station_distance": 1.0,
+    "estimate_nearby_radius": 1.0,
     "plausibility_consistency": "hard",
     "plausibility_elevation": "hard",
     "plausibility_floor": "hard",
@@ -891,7 +840,7 @@ def test_no_tool_text_points_at_an_option_the_tool_does_not_take() -> None:
     )
 
     server = build_mcp_server(restapi.app)
-    names = set(_UNUSED_OPTIONS) - {"limits"}
+    names = set(_UNUSED_OPTIONS) - {"value_limits"}
 
     for name, tool in _tools().items():
         properties = tool.input_schema.get("properties", {})
@@ -938,7 +887,7 @@ def test_the_unused_options_are_let_go_as_null_or_at_the_value_the_server_uses_a
 def test_a_value_of_the_texts_the_route_reads_is_the_server_value_too() -> None:
     """`"0.1"` is read as the route reads a query parameter: let go, as the number is."""
     app, seen = _stand_in()
-    sent = {"min_gain_of_value_pairs": "0.1", "use_nearby_station_distance": "1"}
+    sent = {"min_gain_of_value_pairs": "0.1", "estimate_nearby_radius": "1"}
 
     ((result, _),) = _calls(app, [("interpolate", {**_required("interpolate"), **sent})])
 
@@ -951,14 +900,14 @@ def test_a_value_of_the_texts_the_route_reads_is_the_server_value_too() -> None:
     [
         (
             "stations",
-            "station_window_end_buffer",
+            "station_end_tolerance_days",
             5,
             "set how many days after its published end a station still counted for the window",
             "This server keeps a station by the rule of its resolution (2 days, 62 for monthly, 732 for annual).",
         ),
         (
             "values",
-            "limits",
+            "value_limits",
             {"temperature_air_mean_2m": [-30, 45]},
             "set bounds of your own per parameter for the plausibility check `limits`",
             "This server sets no bounds of its own.",
@@ -986,7 +935,7 @@ def test_a_value_of_the_texts_the_route_reads_is_the_server_value_too() -> None:
         ),
         (
             "interpolate",
-            "use_nearby_station_distance",
+            "estimate_nearby_radius",
             0,
             "set the distance (km) within which a station's own values were used directly",
             "This server uses 1.0 km.",
@@ -1057,13 +1006,13 @@ def test_the_kept_mode_of_range_still_goes_to_the_route() -> None:
 def test_every_unused_option_with_a_value_is_told_in_one_error() -> None:
     """The options are named together with the other refusals of the call, in the order of their names."""
     app, seen = _stand_in()
-    arguments = {**_VALUES_CALL, "plausibility_limits": "soft", "station_window_end_buffer": 3, "bogus": 1}
+    arguments = {**_VALUES_CALL, "plausibility_limits": "soft", "station_end_tolerance_days": 3, "bogus": 1}
 
     ((result, _),) = _calls(app, [("values", arguments)])
 
     assert result.is_error
     parts = result.content[0].text.split("; ")
-    assert [part.split(" ")[0] for part in parts[:2]] == ["plausibility_limits", "station_window_end_buffer"]
+    assert [part.split(" ")[0] for part in parts[:2]] == ["plausibility_limits", "station_end_tolerance_days"]
     assert parts[2].startswith("bogus is not an argument of values, which takes ")
     assert seen == []
 
@@ -1072,18 +1021,18 @@ def test_a_server_that_sets_these_options_has_its_values_let_go_and_any_other_re
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The server's `WD_TS_*` is what a call without the option gets, so it is the value that means nothing."""
-    monkeypatch.setenv("WD_TS_STATION_WINDOW_END_BUFFER", "5")
+    monkeypatch.setenv("WD_TS_STATION_END_TOLERANCE_DAYS", "5")
     monkeypatch.setenv("WD_TS_PLAUSIBILITY__STEP", "hard")
     monkeypatch.setenv("WD_TS_PLAUSIBILITY__LIMITS", "soft")
     app, seen = _stand_in()
-    let_go = {"station_window_end_buffer": 5, "plausibility_step": "hard", "plausibility_limits": "soft"}
+    let_go = {"station_end_tolerance_days": 5, "plausibility_step": "hard", "plausibility_limits": "soft"}
 
     answers = _calls(
         app,
         [
             ("values", {**_VALUES_CALL, **let_go}),
             ("values", {**_VALUES_CALL, "plausibility_limits": "hard"}),
-            ("values", {**_VALUES_CALL, "station_window_end_buffer": None}),
+            ("values", {**_VALUES_CALL, "station_end_tolerance_days": None}),
         ],
     )
 
@@ -1147,9 +1096,9 @@ def test_the_command_line_still_takes_the_unused_options() -> None:
     values = CliRunner().invoke(cli, ["values", "--help"]).output
     interpolate = CliRunner().invoke(cli, ["interpolate", "--help"]).output
 
-    for option in ("--station-window-end-buffer", "--limits", "--plausibility-limits", "--plausibility-step"):
+    for option in ("--station-end-tolerance-days", "--value-limits", "--plausibility-limits", "--plausibility-step"):
         assert option in values, option
-    for option in ("--use-nearby-station-distance", "--min-gain-of-value-pairs"):
+    for option in ("--estimate-nearby-radius", "--min-gain-of-value-pairs"):
         assert option in interpolate, option
 
 
@@ -1158,13 +1107,13 @@ def test_python_still_takes_the_unused_options() -> None:
     from wetterdienst import Options  # noqa: PLC0415
 
     options = Options(
-        station_window_end_buffer=3,
-        limits={"temperature_air_mean_2m": (-30, 45)},
+        station_end_tolerance_days=3,
+        value_limits={"temperature_air_mean_2m": (-30, 45)},
         geo_min_gain_of_value_pairs=0.5,
         plausibility={"step": "hard", "limits": "soft"},
     )
 
-    assert (options.station_window_end_buffer, options.geo_min_gain_of_value_pairs) == (3, 0.5)
+    assert (options.station_end_tolerance_days, options.geo_min_gain_of_value_pairs) == (3, 0.5)
     assert (options.plausibility.step, options.plausibility.limits) == ("hard", "soft")
 
 
@@ -1185,7 +1134,9 @@ def test_the_hint_for_limit_names_no_option_the_tool_does_not_take() -> None:
         "rows of each group"
     )
     assert seen == []
-    assert "`limits` bounds values for the plausibility check" in (hinted_parameter_message("limit", "values") or "")
+    assert "`value_limits` bounds values for the plausibility check" in (
+        hinted_parameter_message("limit", "values") or ""
+    )
     assert "limits" not in (hinted_parameter_message("limit", "values", tool=True) or "")
     # `offset` has one text for both
     assert hinted_parameter_message("offset", "values", tool=True) == hinted_parameter_message("offset", "values")
@@ -1261,19 +1212,19 @@ def test_a_mode_with_no_plausibility_beside_it_is_judged_against_the_servers() -
 def test_an_empty_limits_is_let_go_on_any_server(empty: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ANN401
     """The route reads an empty `limits` as none given and the server's bounds apply: nothing is sent.
 
-    The same on a server that sets `WD_TS_LIMITS`.
+    The same on a server that sets `WD_TS_VALUE_LIMITS`.
     """
     app, seen = _stand_in()
-    calls = [("values", {**_VALUES_CALL, "limits": empty})]
+    calls = [("values", {**_VALUES_CALL, "value_limits": empty})]
     ((result, _),) = _calls(app, calls)
     assert not result.is_error, result.content
-    assert "limits" not in seen[0]
+    assert "value_limits" not in seen[0]
 
-    monkeypatch.setenv("WD_TS_LIMITS", '{"temperature_air_mean_2m": [-30, 45]}')
+    monkeypatch.setenv("WD_TS_VALUE_LIMITS", '{"temperature_air_mean_2m": [-30, 45]}')
     app, seen = _stand_in()
     ((result, _),) = _calls(app, calls)
     assert not result.is_error, result.content
-    assert "limits" not in seen[0]
+    assert "value_limits" not in seen[0]
 
 
 def test_an_empty_limits_means_the_route_applies_the_servers_bounds_alone() -> None:
@@ -1286,35 +1237,37 @@ def test_an_empty_limits_means_the_route_applies_the_servers_bounds_alone() -> N
             network="observation",
             parameters="daily/climate_summary/temperature_air_mean_2m",
             stations="01048",
-            limits=empty,
+            value_limits=empty,
         )
-        assert not request.limits
+        assert not request.value_limits
 
 
 def test_the_servers_own_bounds_are_let_go_as_an_object_or_as_its_json_text_and_any_other_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The route lays the bounds of a call over the server's: an entry that is the server's changes nothing."""
-    monkeypatch.setenv("WD_TS_LIMITS", '{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}')
+    monkeypatch.setenv(
+        "WD_TS_VALUE_LIMITS", '{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}'
+    )
     app, seen = _stand_in()
     own = {"temperature_air_mean_2m": [-30, 45]}
     both = {**own, "precipitation_amount": [None, 200]}
     answers = _calls(
         app,
         [
-            ("values", {**_VALUES_CALL, "limits": own}),
-            ("values", {**_VALUES_CALL, "limits": both}),
-            ("values", {**_VALUES_CALL, "limits": json.dumps(both)}),
-            ("values", {**_VALUES_CALL, "limits": {"temperature_air_mean_2m": [-30, 50]}}),
-            ("values", {**_VALUES_CALL, "limits": {"humidity_relative": [0, 100]}}),
-            ("values", {**_VALUES_CALL, "limits": "not json"}),
-            ("values", {**_VALUES_CALL, "limits": " "}),
-            ("values", {**_VALUES_CALL, "limits": "[1, 2]"}),
+            ("values", {**_VALUES_CALL, "value_limits": own}),
+            ("values", {**_VALUES_CALL, "value_limits": both}),
+            ("values", {**_VALUES_CALL, "value_limits": json.dumps(both)}),
+            ("values", {**_VALUES_CALL, "value_limits": {"temperature_air_mean_2m": [-30, 50]}}),
+            ("values", {**_VALUES_CALL, "value_limits": {"humidity_relative": [0, 100]}}),
+            ("values", {**_VALUES_CALL, "value_limits": "not json"}),
+            ("values", {**_VALUES_CALL, "value_limits": " "}),
+            ("values", {**_VALUES_CALL, "value_limits": "[1, 2]"}),
         ],
     )
 
     assert [result.is_error for result, _ in answers] == [False, False, False, True, True, True, True, True]
-    assert all("limits" not in request for request in seen)
+    assert all("value_limits" not in request for request in seen)
     assert len(seen) == 3
     assert "This server sets bounds of its own." in answers[3][0].content[0].text
 
@@ -1323,7 +1276,7 @@ def test_limits_on_a_server_with_none_is_refused_for_any_bound() -> None:
     """With no bounds of its own the server has nothing a call's bound could equal."""
     app, seen = _stand_in()
 
-    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "limits": {"temperature_air_mean_2m": [-30, 45]}})])
+    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "value_limits": {"temperature_air_mean_2m": [-30, 45]}})])
 
     assert result.is_error
     assert "This server sets no bounds of its own." in result.content[0].text
@@ -1336,11 +1289,11 @@ def test_the_timestamp_of_a_tool_names_no_option_the_tool_does_not_take() -> Non
 
     for name in ("stations", "values"):
         text = tools[name].input_schema["properties"]["timestamp"]["description"]
-        assert "station_window_end_buffer" not in text, name
+        assert "station_end_tolerance_days" not in text, name
     stations = tools["stations"].input_schema["properties"]["timestamp"]["description"]
     assert "ended before it by more than the buffer, as the end a source publishes lags" in stations
     rest = _query_parameters("stations")["timestamp"]["description"]
-    assert "(`station_window_end_buffer`)" in rest
+    assert "(`station_end_tolerance_days`)" in rest
 
 
 @pytest.mark.parametrize("every", [["hard"], {"mode": "hard"}, 7])
@@ -1458,11 +1411,11 @@ def test_the_input_schemas_of_the_tools_have_the_size_measured() -> None:
     """The input schemas as compact JSON: 44,288 characters without titles, 41,144 without the `null` members too.
 
     40,309 once the `timestamp` of five tools is the short text (GH-4318), 40,141 with the shorter text of `name`
-    (GH-5106), 40,177 with `elevation` naming station pressure (GH-5153).
+    (GH-5106), 40,177 with `elevation` naming station pressure (GH-5153), 40,021 with the names of GH-5183.
     """
     sizes = {
         name: len(json.dumps(tool.input_schema, separators=(",", ":"), ensure_ascii=False))
         for name, tool in _tools().items()
     }
     # a change is a text or an option added or removed: read it, and measure again
-    assert sum(sizes.values()) == 40_177, sizes
+    assert sum(sizes.values()) == 40_021, sizes

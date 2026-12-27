@@ -37,8 +37,24 @@ from tests.baselines.common import DIRECTORY, read, write
 
 BASELINE = DIRECTORY / "cli.baseline.json"
 
+_RENAMED = "renamed (GH-5183): an old option is refused and the error names the new one"
+
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a script
-ACCEPTED_BREAKS: dict[str, str] = {}
+ACCEPTED_BREAKS: dict[str, str] = {
+    "wetterdienst interpolate: --interpolation-station-distance was removed": _RENAMED,
+    "wetterdienst interpolate: --interpolation-station-distance-heterogeneous was removed": _RENAMED,
+    "wetterdienst interpolate: --interpolation-station-distance-homogeneous was removed": _RENAMED,
+    "wetterdienst interpolate: --use-nearby-station-distance was removed": _RENAMED,
+    "wetterdienst stations: --station-window-end-buffer was removed": _RENAMED,
+    "wetterdienst summarize: --summary-station-distance was removed": _RENAMED,
+    "wetterdienst summarize: --summary-station-distance-heterogeneous was removed": _RENAMED,
+    "wetterdienst summarize: --summary-station-distance-homogeneous was removed": _RENAMED,
+    "wetterdienst values: --limits was removed": _RENAMED,
+    "wetterdienst values: --skip-criteria was removed": _RENAMED,
+    "wetterdienst values: --skip-empty was removed": _RENAMED,
+    "wetterdienst values: --skip-threshold was removed": _RENAMED,
+    "wetterdienst values: --station-window-end-buffer was removed": _RENAMED,
+}
 
 #: the keys of an option that are compared as they are: a change is a finding
 _SAME = ("param_type_name", "nargs", "multiple", "is_flag", "count", "envvar", "flag_value")

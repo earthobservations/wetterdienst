@@ -17,7 +17,8 @@ Check = Literal["range", "elevation", "stuck", "consistency", "floor", "limits",
 #: the checks, as the issue lists them; several that apply to one value are written in alphabetical order
 #: (``suspect:range+stuck``, ``_WRITE_ORDER`` of ``model/quality_flags.py``)
 CHECKS: tuple[str, ...] = get_args(Check)
-#: the checks that run where the caller sets a bound (``Options(limits=...)``, ``model/limits.py``) and not where the
+#: the checks that run where the caller sets a bound (``Options(value_limits=...)``, ``model/limits.py``) and not
+#: where the
 #: library's tables say: they have no row in ``COVERAGE``, since any network can be judged by them (GH-3687)
 CALLER_CHECKS: tuple[str, ...] = ("limits",)
 

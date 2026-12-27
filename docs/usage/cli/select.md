@@ -209,7 +209,7 @@ The [rules for names, ids and regions](../restapi/requests.md#which-stations) ar
 
   Commands: `stations`, `values`.
 
-- **`--station-window-end-buffer`** · whole number, 0 to 3660 · optional
+- **`--station-end-tolerance-days`** · whole number, 0 to 3660 · optional
 
   A station list often gives an end date a few days old. This many days are added to it before `--timestamp` rules
   a station out. `0` adds none. `values` uses it with `--name` (and, for MET Norway, with a point or a box).
@@ -222,7 +222,7 @@ The [rules for names, ids and regions](../restapi/requests.md#which-stations) ar
 <details>
 <summary>The default of the end buffer</summary>
 
-Without the option it is `WD_TS_STATION_WINDOW_END_BUFFER` if set, else two days up to daily data, 62 days for monthly
+Without the option it is `WD_TS_STATION_END_TOLERANCE_DAYS` if set, else two days up to daily data, 62 days for monthly
 and 732 for annual data. Nothing is added to the start date. See
 [which stations a window leaves out](../restapi/requests.md#time-window).
 

@@ -338,38 +338,38 @@ def test_the_glossary_takes_the_alias_of_every_dataset() -> None:
 
 @pytest.mark.usefixtures("alias_everywhere")
 def test_a_radius_set_by_the_alias_of_every_dataset_is_set_for_the_new_name() -> None:
-    """A key of `geo_station_distance` that is the old name of a renamed parameter sets the radius of the new."""
+    """A key of `estimate_radius` that is the old name of a renamed parameter sets the radius of the new."""
     with pytest.warns(DeprecationWarning, match="'air_temp' was renamed"):
-        options = Options(geo_station_distance={OLD: 12.0})
+        options = Options(estimate_radius={OLD: 12.0})
 
-    assert options.geo_station_distance[NEW] == 12.0
-    assert OLD not in options.geo_station_distance
+    assert options.estimate_radius[NEW] == 12.0
+    assert OLD not in options.estimate_radius
 
 
 @pytest.mark.usefixtures("alias_everywhere")
 def test_a_limit_set_by_the_alias_of_every_dataset_is_set_for_the_new_name() -> None:
-    """A key of `limits` that is the old name of a renamed parameter sets the bound of the new (GH-3687)."""
+    """A key of `value_limits` that is the old name of a renamed parameter sets the bound of the new (GH-3687)."""
     with pytest.warns(DeprecationWarning, match="'air_temp' was renamed"):
-        options = Options(limits={OLD: (0, 1)})
+        options = Options(value_limits={OLD: (0, 1)})
 
-    assert options.limits == {NEW: (0.0, 1.0)}
+    assert options.value_limits == {NEW: (0.0, 1.0)}
     # the old name beside the new one is one key, and the later pair wins, as for the spellings of any key
     with pytest.warns(DeprecationWarning, match="'air_temp' was renamed"):
-        assert Options(limits={NEW: (0, 2), OLD: (0, 1)}).limits == {NEW: (0.0, 1.0)}
+        assert Options(value_limits={NEW: (0, 2), OLD: (0, 1)}).value_limits == {NEW: (0.0, 1.0)}
     with pytest.warns(DeprecationWarning, match="'air_temp' was renamed"):
-        assert core.overlay_options(Options(limits={NEW: (0, 2)}), {"limits": {OLD: (0, 1)}}).limits == {
-            NEW: (0.0, 1.0)
-        }
+        assert core.overlay_options(
+            Options(value_limits={NEW: (0, 2)}), {"value_limits": {OLD: (0, 1)}}
+        ).value_limits == {NEW: (0.0, 1.0)}
 
 
 @pytest.mark.usefixtures("alias_everywhere")
 def test_a_limit_of_a_request_by_the_alias_is_the_later_whatever_the_host_holds() -> None:
     """The host's entry for the new name does not make the request's alias the earlier key (GH-3687)."""
-    given = {"limits": {OLD: (1, 2), NEW: (5, 6)}}
+    given = {"value_limits": {OLD: (1, 2), NEW: (5, 6)}}
     with pytest.warns(DeprecationWarning, match="'air_temp' was renamed"):
-        assert core.overlay_options(Options(), given).limits == {NEW: (5.0, 6.0)}
+        assert core.overlay_options(Options(), given).value_limits == {NEW: (5.0, 6.0)}
     with pytest.warns(DeprecationWarning, match="'air_temp' was renamed"):
-        assert core.overlay_options(Options(limits={NEW: (9, 10)}), given).limits == {NEW: (5.0, 6.0)}
+        assert core.overlay_options(Options(value_limits={NEW: (9, 10)}), given).value_limits == {NEW: (5.0, 6.0)}
 
 
 @pytest.mark.usefixtures("alias_everywhere")
@@ -377,16 +377,16 @@ def test_the_last_spelling_given_wins_with_the_alias_given_last() -> None:
     """Three spellings of one key, the old name last: it is the later one, in the options and over REST/CLI."""
     given = {NEW: (1, 2), NEW.upper(): (3, 4), OLD: (5, 6)}
     with pytest.warns(DeprecationWarning, match="'air_temp' was renamed"):
-        assert Options(limits=given).limits == {NEW: (5.0, 6.0)}
+        assert Options(value_limits=given).value_limits == {NEW: (5.0, 6.0)}
     with pytest.warns(DeprecationWarning, match="'air_temp' was renamed"):
-        assert core.overlay_options(Options(), {"limits": given}).limits == {NEW: (5.0, 6.0)}
+        assert core.overlay_options(Options(), {"value_limits": given}).value_limits == {NEW: (5.0, 6.0)}
 
 
 @pytest.mark.usefixtures("alias_everywhere")
 def test_a_radius_key_that_is_no_alias_is_refused_as_it_was() -> None:
     """The other keys are checked as before."""
     with pytest.raises(ValueError, match="not in the canonical parameters"):
-        Options(geo_station_distance={"air_temp_unknown": 12.0})
+        Options(estimate_radius={"air_temp_unknown": 12.0})
 
 
 @pytest.mark.sql
@@ -583,15 +583,15 @@ def test_a_radius_alias_is_told_once_and_to_the_caller() -> None:
     from wetterdienst.options import options_from_mapping, resolve_options  # noqa: PLC0415
 
     for build in (
-        lambda: Options(geo_station_distance={OLD: 12.0}),
-        lambda: options_from_mapping({"geo_station_distance": {OLD: 12.0}}),
-        lambda: resolve_options({"geo_station_distance": {OLD: 12.0}}),
+        lambda: Options(estimate_radius={OLD: 12.0}),
+        lambda: options_from_mapping({"estimate_radius": {OLD: 12.0}}),
+        lambda: resolve_options({"estimate_radius": {OLD: 12.0}}),
     ):
         seen = _deprecations(build)
         assert len(seen) == 1
         assert seen[0].filename == __file__
     # a copy made by `replace` says nothing again
-    options = Options(geo_station_distance={NEW: 12.0})
+    options = Options(estimate_radius={NEW: 12.0})
     assert _deprecations(lambda: options.replace(shape="wide")) == []
 
 
@@ -614,9 +614,9 @@ def test_a_radius_given_under_both_names_is_refused(order: tuple[str, str]) -> N
     given = {order[0]: 10.0, order[1]: 20.0}
 
     with pytest.raises(ValueError, match="'air_temp', which was renamed to 'temperature_air_mean_2m', and"):
-        Options(geo_station_distance=given)
+        Options(estimate_radius=given)
     with pytest.raises(ValueError, match="give the radius of the parameter once"):
-        options_from_mapping({"geo_station_distance": given})
+        options_from_mapping({"estimate_radius": given})
 
 
 _HOSTILE = '{\'a\': 1}."does not have a column named ""air_temp""" = 1'

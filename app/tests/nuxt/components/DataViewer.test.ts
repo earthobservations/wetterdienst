@@ -2172,7 +2172,7 @@ describe('dataViewer nearby station distance', () => {
   it.each([
     ['/api/interpolate', atPoint('interpolation'), '1'],
     ['/api/summarize', atPoint('summary'), undefined],
-  ] as const)('%s is sent use_nearby_station_distance=%s', async (endpoint, selection, sent) => {
+  ] as const)('%s is sent estimate_nearby_radius=%s', async (endpoint, selection, sent) => {
     const asked: Record<string, unknown>[] = []
     registerEndpoint(endpoint, (event) => {
       asked.push(getQuery(event))
@@ -2181,7 +2181,7 @@ describe('dataViewer nearby station distance', () => {
     const { viewer } = await mountDataViewer(ref(selection))
     await fetchData(viewer)
     await vi.waitFor(() => expect(asked).toHaveLength(1))
-    expect(asked[0]!.use_nearby_station_distance).toBe(sent)
+    expect(asked[0]!.estimate_nearby_radius).toBe(sent)
   })
 })
 
@@ -2300,15 +2300,15 @@ describe('dataViewer settings the explorer starts from the server\'s', () => {
     return queries[0]!
   }
 
-  // sent at wetterdienst's own too: one left out would be the server's WD_TS_GEO_STATION_DISTANCE_*,
+  // sent at wetterdienst's own too: one left out would be the server's WD_TS_ESTIMATE_RADIUS_*,
   // not the one the explorer shows (GH-2359)
   it.each([
-    ['/api/interpolate', atPoint('interpolation'), 'interpolation'],
-    ['/api/summarize', atPoint('summary'), 'summary'],
-  ] as const)('asks %s for both radii at their defaults', async (endpoint, selection, prefix) => {
+    ['/api/interpolate', atPoint('interpolation')],
+    ['/api/summarize', atPoint('summary')],
+  ] as const)('asks %s for both radii at their defaults', async (endpoint, selection) => {
     const query = await asked(endpoint, selection)
-    expect(query[`${prefix}_station_distance_homogeneous`]).toBe('40')
-    expect(query[`${prefix}_station_distance_heterogeneous`]).toBe('20')
+    expect(query.estimate_radius_smooth).toBe('40')
+    expect(query.estimate_radius_patchy).toBe('20')
   })
 
   it('leaves out a radius the server holds as infinite, so that the server\'s applies', async () => {
@@ -2329,16 +2329,16 @@ describe('dataViewer settings the explorer starts from the server\'s', () => {
     mounted.push(wrapper)
     await fetchData(wrapper.findComponent(DataViewer))
     await vi.waitFor(() => expect(queries).toHaveLength(1))
-    expect(queries[0]).not.toHaveProperty('interpolation_station_distance_homogeneous')
-    expect(queries[0]!.interpolation_station_distance_heterogeneous).toBe('20')
+    expect(queries[0]).not.toHaveProperty('estimate_radius_smooth')
+    expect(queries[0]!.estimate_radius_patchy).toBe('20')
   })
 
   // a cleared per-parameter input is NaN, which JSON writes as null and the backend answers with a
   // 422 (GH-3356): the parameter is left out, the others are sent
   describe.each([
-    ['/api/interpolate', atPoint('interpolation'), 'interpolation'],
-    ['/api/summarize', atPoint('summary'), 'summary'],
-  ] as const)('a cleared per-parameter radius for %s', (endpoint, selection, prefix) => {
+    ['/api/interpolate', atPoint('interpolation')],
+    ['/api/summarize', atPoint('summary')],
+  ] as const)('a cleared per-parameter radius for %s', (endpoint, selection) => {
     async function askedWith(perParameter: Record<string, number>) {
       const queries: Record<string, unknown>[] = []
       registerEndpoint(endpoint, (event) => {
@@ -2362,12 +2362,12 @@ describe('dataViewer settings the explorer starts from the server\'s', () => {
 
     it('is left out, and the others are sent', async () => {
       const query = await askedWith({ temperature_air_mean_2m: Number.NaN, precipitation_height: 15 })
-      expect(JSON.parse(String(query[`${prefix}_station_distance`]))).toEqual({ precipitation_height: 15 })
+      expect(JSON.parse(String(query.estimate_radius))).toEqual({ precipitation_height: 15 })
     })
 
     it('leaves the whole field out when it is the only one', async () => {
       const query = await askedWith({ temperature_air_mean_2m: Number.NaN })
-      expect(query).not.toHaveProperty(`${prefix}_station_distance`)
+      expect(query).not.toHaveProperty('estimate_radius')
     })
   })
 })
@@ -2784,7 +2784,7 @@ describe('dataViewer says what its numbers are (GH-4868, GH-4908)', () => {
   })
 
   it('words a warning by its code, with the names of the stations asked for', async () => {
-    const skipped = (percentage: number) => ({ code: 'station-skipped', message: `station x (${percentage}) is below \`skip_threshold\`` })
+    const skipped = (percentage: number) => ({ code: 'station-skipped', message: `station x (${percentage}) is below \`min_coverage\`` })
     const missing = { code: 'station-without-rows', message: 'No rows of `stations`', stations: ['00044'] }
     registerEndpoint('/api/values', () => answer([row('temperature_air_mean_2m', 1)], [skipped(0.1), skipped(0.2), missing]))
     const { wrapper, viewer, stationSelection } = await mountDataViewer()

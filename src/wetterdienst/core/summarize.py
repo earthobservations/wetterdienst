@@ -164,7 +164,7 @@ def request_stations(
         request.summarizable_parameters,
         zero_is_unknown=zero_is_unknown,
     )
-    warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude), kind="summary")
+    warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude))
     unanswerable = unanswerable_at_elevation(counts, elevation)
     if unanswerable and unanswerable == set(counts):
         # every parameter asked for falls with height and not one station in reach reports one:
@@ -262,7 +262,7 @@ def apply_station_values_per_parameter(
         # blended here, but the question the radius answers is the same one: how far away a
         # measurement still says something about the target point, which depends on how long the
         # quantity was accumulated for
-        station_distance = options.geo_station_distance_for(parameter.name, dataset.resolution.name)
+        station_distance = options.estimate_radius_for(parameter.name, dataset.resolution.name)
         if station["distance"] > station_distance:
             log.info(f"Station for parameter {parameter.name} is too far away")
             continue

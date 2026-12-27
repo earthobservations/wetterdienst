@@ -77,7 +77,7 @@ many were left out in a `stations-outside-window` warning.
 - A station counts if its list start is on or before the end of the window, and its list end is empty or at most 366
   days
   before the start (732 for annual data). The lag is fixed, so a list that ends a station days late still counts it, and
-  it is never the request's `station_window_end_buffer`.
+  it is never the request's `station_end_tolerance_days`.
 - So the stations of a box on the North Sea that DWD's daily list holds, 114, are 50 for 2022-02-18 (`wind_gust_max`),
   and `all=true` of Geosphere's daily data for the last 365 days is about 504 stations of 1,102.
 - A selection the rule cuts to nothing is an answer with no rows and this warning. Naming by id reads the stations whose
@@ -87,7 +87,7 @@ many were left out in a `stations-outside-window` warning.
       whose list begins after the window is not read and not counted, see
       [Partial answers](partial-answers.md#stations-without-rows);
     - a `rank`, which counts as its rank and is walked as it is;
-    - a `name`, which `filter_by_name` has cut already with the request's `station_window_end_buffer`;
+    - a `name`, which `filter_by_name` has cut already with the request's `station_end_tolerance_days`;
     - a list that publishes no start or end (`imgw`), and a `noaa/ghcn` hourly station with no row in
       `ghcnh-inventory.txt`;
     - ECCC, whose list start is after the first value of most stations;

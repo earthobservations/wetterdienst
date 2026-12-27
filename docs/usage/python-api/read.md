@@ -108,11 +108,11 @@ What each check looks at is on [plausibility checks](../../data/plausibility.md)
   382 `R`, CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`) stays flagged.
 - On a forecast network (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) every check but `floor`
   and `limits` is soft whatever you set.
-- `limits` judges bounds of your own per parameter, in the unit the values come back in:
+- `limits` judges the bounds of your own in `value_limits`, per parameter, in the unit the values come back in:
 
   ```python
   Options(
-      limits={
+      value_limits={
           # every dataset that serves it
           "temperature_air_mean_2m": (-30, 45),
           # one end may be None
@@ -128,8 +128,8 @@ What each check looks at is on [plausibility checks](../../data/plausibility.md)
   ```
 
   An unknown parameter, a `low` above `high`, two `None` ends or a NaN or infinite bound are errors.
-  `WD_TS_LIMITS` is the JSON form.
-- `interpolate` and `summarize` leave out a suspect value in any mode, and `skip_empty` counts unflagged values only.
+  `WD_TS_VALUE_LIMITS` is the JSON form.
+- `interpolate` and `summarize` leave out a suspect value in any mode, and `min_coverage` counts unflagged values only.
 - Codes a source documents (`-999`, a calm, a trace) are no check and have no mode.
 
 </details>
@@ -184,7 +184,7 @@ also reports what was searched, in `result.search.to_dict()` (`None` without the
 
 - `query()` takes only selections that stay in one station: `by` without `station_id` is refused, use `all()`. Its
   `max_rows` cuts each station, not the whole.
-- They are applied after stations are counted for a `rank` and for `skip_empty`: they change which rows come back,
+- They are applied after stations are counted for a `rank` and for `min_coverage`: they change which rows come back,
   never which stations are read.
 - A text that cannot be read is a `RowSelectionError`; a selection that cannot apply (`value` over two units, the
   wide shape, or beside a parameter's name) is a `RowSelectionRefusedError`. Both come before anything is read.

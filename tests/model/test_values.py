@@ -243,7 +243,7 @@ def _hourly_long(dates: list[dt.datetime]) -> pl.DataFrame:
 
 def _percentage(values: TimeseriesValues, df: pl.DataFrame, criteria: str = "min") -> float:
     """Read the coverage of a frame the way `query` does, under the given skip criteria."""
-    values._sr.request.options = values._sr.request.options.replace(skip_criteria=criteria)  # noqa: SLF001
+    values._sr.request.options = values._sr.request.options.replace(min_coverage_by=criteria)  # noqa: SLF001
     return values._get_actual_percentage(df=df)  # noqa: SLF001
 
 
@@ -1794,7 +1794,7 @@ def test_the_missing_value_marker_warning_leaves_out_a_station_skip_empty_drops(
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
         start="1990-01-01",
         end="1990-01-04",
-        options=Options(drop_nulls=drop_nulls, skip_empty=True, skip_threshold=0.5),
+        options=Options(drop_nulls=drop_nulls, min_coverage=0.5),
     )
 
     df = request.filter_by_station_id("00001").values().all().df
@@ -1815,7 +1815,7 @@ def test_the_rejected_by_plausibility_warning_leaves_out_a_station_skip_empty_dr
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
         start="1990-01-01",
         end="1990-01-04",
-        options=Options(drop_nulls=drop_nulls, skip_empty=True, skip_threshold=0.5),
+        options=Options(drop_nulls=drop_nulls, min_coverage=0.5),
     )
 
     df = request.filter_by_station_id("00001").values().all().df
@@ -1846,7 +1846,7 @@ def test_the_missing_value_marker_warning_counts_the_station_a_rank_walk_ends_on
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
         start="1990-01-01",
         end="1990-01-04",
-        options=Options(drop_nulls=drop_nulls, skip_empty=skip_empty, skip_threshold=0.5),
+        options=Options(drop_nulls=drop_nulls, min_coverage=0.5 if skip_empty else None),
     )
 
     df = request.filter_by_rank(latlon=(50.0, 8.0), rank=1).values().all().df
@@ -1924,7 +1924,7 @@ def test_the_missing_value_marker_warning_leaves_out_a_station_a_distance_filter
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
         start="1990-01-01",
         end="1990-01-04",
-        options=Options(skip_empty=True, skip_threshold=0.5),
+        options=Options(min_coverage=0.5),
     )
 
     df = request.filter_by_distance(latlon=(50.0, 8.0), distance=30).values().all().df
@@ -2018,7 +2018,7 @@ def test_station_skipped_is_told_for_a_station_of_nulls_whatever_drop_nulls_is(
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
         start="1990-01-01",
         end="1990-01-04",
-        options=Options(drop_nulls=drop_nulls, skip_empty=skip_empty, skip_threshold=0.5, shape=shape),
+        options=Options(drop_nulls=drop_nulls, min_coverage=0.5 if skip_empty else None, shape=shape),
     )
     stations = (
         request.filter_by_station_id("00001")
@@ -2081,7 +2081,7 @@ def test_a_station_of_suspect_values_only_is_skipped_by_skip_empty(
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
         start="1990-01-01",
         end="1990-01-04",
-        options=Options(drop_nulls=drop_nulls, skip_empty=skip_empty, skip_threshold=0.5, shape=shape),
+        options=Options(drop_nulls=drop_nulls, min_coverage=0.5 if skip_empty else None, shape=shape),
     )
 
     df = request.filter_by_station_id(["00001", "00002"]).values().all().df
@@ -2117,7 +2117,7 @@ def test_a_station_skip_empty_leaves_out_is_told_the_same_with_the_nulls_dropped
             parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
             start="1990-01-01",
             end="1990-01-04",
-            options=Options(drop_nulls=drop_nulls, skip_empty=skip_empty, skip_threshold=0.5, shape=shape),
+            options=Options(drop_nulls=drop_nulls, min_coverage=0.5 if skip_empty else None, shape=shape),
         )
         request.filter_by_station_id("00001").values().all()
         by_drop_nulls[drop_nulls] = _warning_codes_by_station()
@@ -2138,7 +2138,7 @@ def test_a_station_with_no_reading_in_the_window_is_not_told_as_skipped(monkeypa
             parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
             start="1990-01-01",
             end="1990-01-04",
-            options=Options(drop_nulls=drop_nulls, skip_empty=True, skip_threshold=0.5),
+            options=Options(drop_nulls=drop_nulls, min_coverage=0.5),
         )
 
         request.filter_by_station_id("00001").values().all()
@@ -2229,7 +2229,7 @@ def test_a_station_skip_empty_leaves_out_with_a_parameter_of_nulls_is_told_the_s
         parameters=parameters,
         start="1990-01-01",
         end="1990-01-04",
-        options=Options(drop_nulls=drop_nulls, skip_empty=True, skip_threshold=0.5),
+        options=Options(drop_nulls=drop_nulls, min_coverage=0.5),
     )
     stations = (
         request.filter_by_station_id("00001")
@@ -2273,7 +2273,7 @@ def test_a_rank_walk_tells_station_skipped_of_the_station_of_nulls_only(
         parameters=[("daily", "climate_summary", name)],
         start="1990-01-01",
         end="1990-01-04",
-        options=Options(drop_nulls=drop_nulls, skip_empty=True, skip_threshold=0.5),
+        options=Options(drop_nulls=drop_nulls, min_coverage=0.5),
     )
 
     df = request.filter_by_rank(latlon=(50.0, 8.0), rank=1).values().all().df
@@ -2297,7 +2297,7 @@ def test_the_nulls_outside_the_window_are_not_a_station_skipped(
         parameters=[("daily", "climate_summary", name)],
         start="1990-01-01",
         end="1990-01-04",
-        options=Options(drop_nulls=drop_nulls, skip_empty=True, skip_threshold=0.5),
+        options=Options(drop_nulls=drop_nulls, min_coverage=0.5),
     )
 
     request.filter_by_station_id("00001").values().all()
@@ -2388,7 +2388,7 @@ def test_skip_empty_measures_a_request_without_a_window_against_the_span_with_th
     begin_response()
     request = DwdObservationRequest(
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
-        options=Options(drop_nulls=drop_nulls, skip_empty=True, skip_threshold=0.8),
+        options=Options(drop_nulls=drop_nulls, min_coverage=0.8),
     )
 
     df = request.filter_by_station_id(list(readings)).values().all().df
@@ -2413,7 +2413,7 @@ def test_skip_empty_with_a_window_does_not_depend_on_drop_nulls(monkeypatch: pyt
             parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
             start="1990-01-01",
             end="1990-01-04",
-            options=Options(drop_nulls=drop_nulls, skip_empty=True, skip_threshold=0.8),
+            options=Options(drop_nulls=drop_nulls, min_coverage=0.8),
         )
         kept.append(
             request.filter_by_station_id(list(readings)).values().all().df.get_column("station_id").unique().to_list()
@@ -2477,7 +2477,7 @@ def test_skip_empty_of_a_resolution_without_a_grid_does_not_depend_on_drop_nulls
         parameters=[("subdaily", "temperature_air", "temperature_air_2m")],
         start=start,
         end=end,
-        options=Options(drop_nulls=drop_nulls, skip_empty=True, skip_threshold=0.8),
+        options=Options(drop_nulls=drop_nulls, min_coverage=0.8),
     )
 
     df = request.filter_by_station_id(list(readings)).values().all().df
@@ -2519,7 +2519,7 @@ def test_skip_empty_spans_are_those_of_the_station_in_hand(
     begin_response()
     request = DwdObservationRequest(
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
-        options=Options(drop_nulls=drop_nulls, skip_empty=True, skip_threshold=0.8),
+        options=Options(drop_nulls=drop_nulls, min_coverage=0.8),
     )
 
     df = request.filter_by_station_id(list(days)).values().all().df

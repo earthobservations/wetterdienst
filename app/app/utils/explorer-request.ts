@@ -39,17 +39,17 @@ export interface ExplorerQueryInput {
 }
 
 /**
- * The two search radii, named for the endpoint that takes them. Sent whatever they are, as every other setting is: the explorer starts them from the server's
- * own (GH-2359), and one left out would be the server's `WD_TS_GEO_STATION_DISTANCE_*` rather than the one the box shows.
+ * The two search radii. Sent whatever they are, as every other setting is: the explorer starts them from the server's own (GH-2359), and one left out would be
+ * the server's `WD_TS_ESTIMATE_RADIUS_*` rather than the one the box shows.
  */
-function stationDistanceRadii(settings: DataSettings, prefix: 'interpolation' | 'summary'): Record<string, number> {
+function estimateRadii(settings: DataSettings): Record<string, number> {
   const radii: Record<string, number> = {}
   // a cleared number input is null rather than a number, which would be sent as an empty value
   const given = (value: number) => Number.isFinite(value)
   if (given(settings.stationDistanceHomogeneous))
-    radii[`${prefix}_station_distance_homogeneous`] = settings.stationDistanceHomogeneous
+    radii.estimate_radius_smooth = settings.stationDistanceHomogeneous
   if (given(settings.stationDistanceHeterogeneous))
-    radii[`${prefix}_station_distance_heterogeneous`] = settings.stationDistanceHeterogeneous
+    radii.estimate_radius_patchy = settings.stationDistanceHeterogeneous
   return radii
 }
 
@@ -94,19 +94,19 @@ export function explorerQuery(input: ExplorerQueryInput): Record<string, any> {
       latitude: input.point?.latitude,
       longitude: input.point?.longitude,
       elevation: input.point?.elevation,
-      use_nearby_station_distance: settings.useNearbyStationDistance,
+      estimate_nearby_radius: settings.useNearbyStationDistance,
     }
     const perParameter = stationDistancePerParameterGiven(settings)
     if (Object.keys(perParameter).length > 0)
-      query.interpolation_station_distance = JSON.stringify(perParameter)
-    Object.assign(query, stationDistanceRadii(settings, 'interpolation'))
+      query.estimate_radius = JSON.stringify(perParameter)
+    Object.assign(query, estimateRadii(settings))
     // Always send interpolation settings (backend has matching defaults)
     query.min_gain_of_value_pairs = settings.minGainOfValuePairs
     query.num_additional_stations = settings.numAdditionalStations
     return query
   }
   if (mode === 'summary') {
-    // no use_nearby_station_distance: a summary takes the nearest station anyway, and the backend deprecates it there (GH-2333)
+    // no estimate_nearby_radius: a summary takes the nearest station anyway, and the backend refuses it there (GH-2333)
     const query: Record<string, any> = {
       ...base,
       latitude: input.point?.latitude,
@@ -115,19 +115,20 @@ export function explorerQuery(input: ExplorerQueryInput): Record<string, any> {
     }
     const perParameter = stationDistancePerParameterGiven(settings)
     if (Object.keys(perParameter).length > 0)
-      query.summary_station_distance = JSON.stringify(perParameter)
-    Object.assign(query, stationDistanceRadii(settings, 'summary'))
+      query.estimate_radius = JSON.stringify(perParameter)
+    Object.assign(query, estimateRadii(settings))
     query.min_gain_of_value_pairs = settings.minGainOfValuePairs
     query.num_additional_stations = settings.numAdditionalStations
     return query
   }
+  // a `min_coverage` of 0 where no station is to be skipped, so that a server's own does not apply. A cleared box of the share is the default the box starts with
+  const { skipThreshold } = settings
+  const share = Number.isFinite(skipThreshold) || Number.isNaN(skipThreshold) ? skipThreshold : 0.95
   return {
     ...base,
     stations: input.stationIds.join(','),
     shape: settings.shape,
-    skip_empty: settings.skipEmpty,
-    skip_threshold: settings.skipThreshold,
-    skip_criteria: settings.skipCriteria,
+    ...(settings.skipEmpty ? { min_coverage: share, min_coverage_by: settings.skipCriteria } : { min_coverage: 0 }),
     drop_nulls: settings.dropNulls,
   }
 }

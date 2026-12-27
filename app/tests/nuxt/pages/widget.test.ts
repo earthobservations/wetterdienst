@@ -372,7 +372,7 @@ describe('widget Page values request', () => {
     expect(query.get('shape')).toBe('long')
     expect(query.get('humanize')).toBe('true')
     expect(query.get('convert_units')).toBe('true')
-    expect(query.get('skip_empty')).toBe('false')
+    expect(query.get('min_coverage')).toBe('0')
     expect(query.get('with_metadata')).toBe('true')
     // each quantity the charts give a unit for, in the unit the app settings choose (the app's defaults here), and every
     // other type the settings page lists, as the server's own targets are merged into the request's
