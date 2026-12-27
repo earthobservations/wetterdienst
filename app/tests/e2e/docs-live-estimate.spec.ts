@@ -79,6 +79,8 @@ test('is used with the keyboard: the dates, the day shown and the point from the
   await day.focus()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByTestId('live-estimate-date')).toHaveText('2 Jan 2022')
+  // the chart marks the day with a dashed line
+  await expect(page.locator('.live-estimate-chartbox svg path[stroke-dasharray]')).not.toHaveCount(0)
 
   await page.getByLabel('Latitude').fill('50.05')
   await page.keyboard.press('Enter')

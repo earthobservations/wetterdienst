@@ -2,6 +2,7 @@
 import type { EChartsType } from 'echarts/core'
 import type { LiveData, LiveRequest } from '~/utils/live-estimate'
 import { useResizeObserver } from '@vueuse/core'
+import { MarkLineComponent } from 'echarts/components'
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { loadEcharts } from '~/utils/echarts-loader'
 import { dayText, PARAMETER_LABELS, valueText } from '~/utils/live-estimate'
@@ -122,7 +123,10 @@ function draw() {
 }
 
 onMounted(() => {
-  chart = loadEcharts().init(root.value!, undefined, { renderer: 'svg' })
+  const echarts = loadEcharts()
+  // the line at the chosen day, which no other chart of the app draws
+  echarts.use([MarkLineComponent])
+  chart = echarts.init(root.value!, undefined, { renderer: 'svg' })
   draw()
   chart.getZr().on('click', (event: { offsetX: number, offsetY: number }) => {
     const at = chart!.convertFromPixel({ gridIndex: 0 }, [event.offsetX, event.offsetY])?.[0]

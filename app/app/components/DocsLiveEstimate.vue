@@ -43,6 +43,7 @@ const MODES = [{ value: 'interpolation' as const, label: 'Interpolation' }, { va
 const PARAMETERS = LIVE_PARAMETERS.map(value => ({ value, label: PARAMETER_LABELS[value] }))
 const WORDS = {
   section: 'Live example of interpolation and summary',
+  hint: 'Move the point or change the days.',
   mode: 'Estimate',
   update: 'Update',
   centre: 'Use the centre of the map',
@@ -53,12 +54,12 @@ const WORDS = {
 /** The height a point is given where station pressure needs one and the reader has named none */
 const PRESSURE_HEIGHT = '120'
 
-interface Shown { request: LiveRequest, data: LiveData }
+interface Shown { request: LiveRequest, data: LiveData, recorded?: boolean }
 
 const examples = recorded as unknown as Record<LiveMode, { request: LiveRequest, estimate: EstimateAnswer, values: ValuesAnswer }>
 function exampleOf(mode: LiveMode): Shown {
   const example = examples[mode]
-  return { request: example.request, data: liveData(example.estimate, example.values) }
+  return { request: example.request, data: liveData(example.estimate, example.values), recorded: true }
 }
 
 const shown = shallowRef<Shown>(exampleOf(initialMode))
@@ -105,7 +106,6 @@ async function ask(request: LiveRequest) {
   const own = new AbortController()
   controller = own
   busy.value = true
-  failure.value = ''
   function get<T>({ path, query }: { path: string, query: Record<string, string> }): Promise<T> {
     return withinDeadline((deadline) => {
       // given up by the reader's next change, or by the wait (`AbortSignal.any` is too young for some browsers still in use)
@@ -121,6 +121,13 @@ async function ask(request: LiveRequest) {
     if (request.mode === 'summary') {
       // the nearest stations are not the answer's to say, so they are asked for beside it
       ;[estimate, values] = await Promise.all([get<EstimateAnswer>(estimateRequest(request)), get<ValuesAnswer>(valuesRequest(request, []))])
+      // where the nearest all had gaps, the summary took one farther off, whose readings are asked for by its id
+      const read = new Set((values.stations ?? []).map(station => station.station_id))
+      const missing = takenIds(estimate).filter(id => !read.has(id))
+      if (missing.length && !own.signal.aborted) {
+        const more = await get<ValuesAnswer>(valuesRequest({ ...request, mode: 'interpolation' }, missing))
+        values = { ...values, values: [...values.values, ...more.values] }
+      }
     }
     else {
       estimate = await get<EstimateAnswer>(estimateRequest(request))
@@ -132,6 +139,7 @@ async function ask(request: LiveRequest) {
       return
     show({ request, data: liveData(estimate, values) })
     failed = null
+    failure.value = ''
   }
   catch (error) {
     // one that was overtaken says nothing: its successor does
@@ -155,13 +163,24 @@ function submit() {
     return
   }
   invalid.value = ''
+  // another request than the one that failed
+  failure.value = ''
   void ask(read.request)
 }
 
+/** Whether the boxes still say what is shown: nothing typed that switching would throw away */
+function untouched(): boolean {
+  const said = formOf(shown.value.request)
+  return (Object.keys(said) as (keyof typeof said)[]).every(key => String(form[key]) === said[key])
+}
+
 function chooseMode(value: LiveMode) {
+  // the control also tells a press of the choice already made
+  if (value === mode.value)
+    return
   mode.value = value
   invalid.value = ''
-  if (pristine.value) {
+  if (pristine.value && untouched()) {
     show(exampleOf(value))
     Object.assign(form, formOf(shown.value.request))
     return
@@ -178,7 +197,9 @@ function chooseParameter(value: LiveParameter) {
     filled = true
   }
   else if (value !== 'pressure_air_site_mean' && filled) {
-    form.elevation = ''
+    // a height the reader has typed over the page's stays
+    if (form.elevation === PRESSURE_HEIGHT)
+      form.elevation = ''
     filled = false
   }
   submit()
@@ -220,7 +241,7 @@ const summaryText = computed(() => {
 })
 
 const notes = computed(() => {
-  const { request, data } = shown.value
+  const { request } = shown.value
   const list: string[] = []
   if (request.mode === 'interpolation' && view.value.triangle)
     list.push('The value is weighted from the three corners of the triangle the point lies in; the fourth station has no weight.')
@@ -229,7 +250,7 @@ const notes = computed(() => {
   else if (request.mode === 'interpolation' && view.value.taken.length === 4)
     list.push('Which three of the four stations are weighted is not certain from their positions, so no triangle is drawn.')
   else if (request.mode === 'summary')
-    list.push(`The value of each day is that of the nearest station that has one. The ${data.stations.length} stations nearest to the point are shown.`)
+    list.push('The value of each day is that of the nearest station the summary read that has a usable value on it. The stations nearest to the point are shown.')
   if (request.elevation !== null)
     list.push(`The stations' readings are as measured; the estimate is brought to ${request.elevation} m.`)
   if (request.parameter === 'precipitation_amount' && request.mode === 'interpolation')
@@ -244,6 +265,9 @@ const localePath = useAppLocalePath()
 <template>
   <section class="live-estimate not-prose" :aria-label="WORDS.section" data-testid="live-estimate">
     <form class="live-estimate-controls" novalidate @submit.prevent="submit">
+      <p class="live-estimate-status">
+        {{ WORDS.hint }}
+      </p>
       <SegmentedControl :model-value="mode" :options="MODES" :label="WORDS.mode" @update:model-value="chooseMode" />
       <div class="live-estimate-fields">
         <label class="live-estimate-wide" :for="`${id}-parameter`">
@@ -275,7 +299,7 @@ const localePath = useAppLocalePath()
       </div>
       <div class="live-estimate-buttons">
         <UButton type="submit" :label="WORDS.update" icon="i-ph-arrow-clockwise" size="sm" data-testid="live-estimate-update" />
-        <UButton :label="WORDS.centre" icon="i-ph-crosshair" size="sm" color="neutral" variant="outline" data-testid="live-estimate-centre" @click="pickCentre" />
+        <UButton :label="WORDS.centre" icon="i-ph-crosshair" size="sm" color="neutral" variant="outline" data-testid="live-estimate-centre" :disabled="!map" @click="pickCentre" />
         <UButton :label="WORDS.explorer" icon="i-ph-compass" size="sm" color="neutral" variant="ghost" :to="localePath(explorer)" data-testid="live-estimate-explorer" />
       </div>
       <p v-if="invalid" class="text-error text-sm" role="alert" data-testid="live-estimate-invalid">
@@ -293,7 +317,7 @@ const localePath = useAppLocalePath()
         Asking the API …
       </template>
       <template v-else>
-        {{ pristine ? 'Recorded example. ' : '' }}{{ summaryText }}
+        {{ shown.recorded ? 'Recorded example. ' : '' }}{{ summaryText }}
       </template>
     </p>
     <p v-if="!hasValues" class="text-sm" data-testid="live-estimate-empty">

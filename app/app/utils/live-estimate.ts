@@ -434,7 +434,9 @@ export function firstDayOf(data: LiveData, request: LiveRequest): string {
   if (!first)
     return request.start
   if (request.mode === 'summary') {
-    const changed = data.estimates.find(row => row.taken[0] !== first.taken[0])
+    // a day with no value took no station, which is no other station
+    const taken = data.estimates.filter(row => row.taken[0])
+    const changed = taken.find(row => row.taken[0] !== taken[0]!.taken[0])
     if (changed)
       return changed.date
   }

@@ -37,7 +37,7 @@ result.df.select("timestamp", "value", "distance_mean")
 
 `distance_mean` is in km. The column `taken_station_ids` names the stations of each value.
 
-The same point with the whole of January 2022: the stations, their readings and the estimate. Move the point or change the days.
+The same point with the whole of January 2022: the stations, their readings and the estimate.
 
 <!-- live-estimate interpolation -->
 

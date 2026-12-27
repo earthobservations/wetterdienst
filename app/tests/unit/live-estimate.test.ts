@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   dayView,
   estimateRequest,
+  firstDayOf,
   liveData,
   liveExplorerAddress,
   readForm,
@@ -139,6 +140,12 @@ describe('liveData and dayView', () => {
 
   it('lists the stations of both answers, nearest first', () => {
     expect(data.stations.map(s => s.id)).toEqual(['near', 'far'])
+  })
+
+  it('opens a summary on the first day another station is taken, not on a day with none', () => {
+    const day = (n: number, value: number | null, id: string | null) => ({ timestamp: `2022-01-0${n}T00:00:00+00:00`, value, taken_station_id: id })
+    const read = liveData({ values: [day(1, 1, 'near'), day(2, null, null), day(3, 2, 'far')] }, null)
+    expect(firstDayOf(read, { ...REQUEST, mode: 'summary' })).toBe('2022-01-03')
   })
 
   it('tells the station a summary took, and none where there is no value', () => {

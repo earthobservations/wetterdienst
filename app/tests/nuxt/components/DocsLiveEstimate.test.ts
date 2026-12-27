@@ -197,6 +197,60 @@ describe('the live example of the documentation', () => {
     expect(get('live-estimate-value').text()).toBe('no value')
   })
 
+  it('keeps what was typed when the estimate is switched before Update, and says Recorded only of the recorded', async () => {
+    const { change, radio } = await mount()
+    await change('Latitude', '52.5')
+    await radio('Summary')
+    await asked(2)
+    expect(calls.map(c => c.path)).toEqual(['/api/summarize', '/api/values'])
+    expect(calls[0]!.query.latitude).toBe('52.5')
+  })
+
+  it('asks nothing for a press of the choice already made', async () => {
+    const { submit, radio } = await mount()
+    await submit()
+    await asked(1)
+    await radio('Interpolation')
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(calls).toHaveLength(1)
+  })
+
+  it('keeps a height typed over the one it filled in', async () => {
+    const { change } = await mount()
+    await change('Quantity', 'pressure_air_site_mean')
+    await asked(1)
+    await change('Height', '800')
+    await change('Quantity', 'temperature_air_mean_2m')
+    await asked(2)
+    expect(calls[1]!.query.elevation).toBe('800')
+  })
+
+  it('keeps the message and its Retry until the retry is answered', async () => {
+    const { submit, get, wrapper } = await mount()
+    await submit()
+    await asked(1)
+    calls[0]!.fail()
+    await settled(() => expect(get('live-estimate-error').exists()).toBe(true))
+    expect(get('live-estimate-status').text()).toContain('Recorded example.')
+    await wrapper.findAll('button').find(b => b.text() === 'Retry')!.trigger('click')
+    await asked(2)
+    expect(get('live-estimate-error').exists()).toBe(true)
+    await answer(4)
+    await settled(() => expect(get('live-estimate-error').exists()).toBe(false))
+  })
+
+  it('asks for the readings of a station a summary took beyond the nearest', async () => {
+    const { submit } = await mount('summary')
+    await submit()
+    await asked(2)
+    const summary = estimate(5)
+    calls.find(c => c.path === '/api/summarize')!.answer({ ...summary, values: [{ timestamp: '2022-01-01T00:00:00+00:00', value: 5, taken_station_id: '9' }] })
+    calls.find(c => c.path === '/api/values')!.answer(readings)
+    await asked(3)
+    expect(calls[2]!.query.stations).toBe('9')
+    calls[2]!.answer({ values: [{ station_id: '9', timestamp: '2022-01-01T00:00:00+00:00', value: 5 }] })
+  })
+
   it('links the same request in the Explorer', async () => {
     const { get } = await mount()
     expect(get('live-estimate-explorer').attributes('href')).toContain('mode=interpolation')

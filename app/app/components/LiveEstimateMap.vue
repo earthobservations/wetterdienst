@@ -54,12 +54,15 @@ function draw() {
     // a summary's taken station is the larger one; an interpolation's station with no weight is hollow
     const size = props.request.mode === 'summary' && row.used ? 28 : 18
     const hollow = props.request.mode === 'summary' ? !row.used : !row.used || (props.view.triangle !== null && !corner)
+    // the name is the provider's: as text, not as the HTML Leaflet takes a string for
+    const name = document.createElement('span')
+    name.textContent = row.station.name
     L.marker([row.station.latitude, row.station.longitude], {
       icon: L.divIcon({ html: stationMarkSvg(slot, isDark.value, size, hollow), className: 'live-estimate-mark', iconSize: [size, size] }),
       keyboard: false,
       title: describe(slot),
       zIndexOffset: row.used ? 100 : 0,
-    }).bindTooltip(row.station.name, { direction: 'top', offset: [0, -size / 2] }).addTo(layer!)
+    }).bindTooltip(name, { direction: 'top', offset: [0, -size / 2] }).addTo(layer!)
   })
   L.marker([props.request.latitude, props.request.longitude], {
     icon: L.divIcon({
@@ -87,6 +90,8 @@ function fit() {
 onMounted(() => {
   map = L.map(root.value!, {
     scrollWheelZoom: false,
+    // a double click would pick the point twice over, and zoom a map the answer then frames anew
+    doubleClickZoom: false,
     dragging: !L.Browser.mobile,
     // a phone's pinch zooms the page, as everywhere in the text
     touchZoom: !L.Browser.mobile,
