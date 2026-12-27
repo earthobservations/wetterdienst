@@ -16,6 +16,12 @@ Types of changes:
 
 ## [Unreleased]
 
+### Changed
+
+- `[Docs]` the search no longer lists the `Added`, `Changed`, `Fixed` and like headings of the
+  changelog as results: each version is one result, which the words under those headings find, and
+  it comes after the pages unless its number is searched for. An issue number (`GH-1234`) is found
+  wherever the changelog cites it, not only near the start of a list (GH-5192)
 ### Added
 
 - `[Docs]` the pages on interpolation and summary show a live example: a map of the point and the

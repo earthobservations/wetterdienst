@@ -1,5 +1,5 @@
 // The index of the sections of the documentation, for the search of the header (GH-3419): one entry for each page and one for each of its
-// `##` and `###` headings, in the form the app's own search holds its pages in (`app/utils/search-index.ts`: terms and postings, the
+// `##` and `###` headings (the changelog's `###` are part of the entry of their `##`), in the form the app's own search holds its pages in (`app/utils/search-index.ts`: terms and postings, the
 // documents with what is shown and none of the text), written as `/docs-search.json` and loaded by the search when it first opens.
 //
 // The sections are read from the page as the page is rendered: the MDC the build wrote is parsed by the parser that renders it, so a heading's
@@ -13,6 +13,9 @@ import { buildIndex, excerpt } from '../../app/utils/search-index'
 /** How much of the text of a section is searched: the first paragraphs say what a section is about */
 const TEXT_LIMIT = 600
 
+/** An issue or pull request as the changelog (and now and then a page) cites it: searched wherever it stands, also past `TEXT_LIMIT` */
+const ISSUE = /\bGH-\d+\b/g
+
 /** Where the index is published, a file of the server like the navigation: `DOCS_SEARCH_URL` of the app */
 export const SEARCH_FILE = 'docs-search.json'
 
@@ -21,7 +24,7 @@ export interface DocsSection {
   id: string
   depth: 2 | 3
   heading: string
-  /** The words under the heading up to the next one, to `TEXT_LIMIT` characters */
+  /** The words under the heading up to the next one, to `TEXT_LIMIT` characters, and the issues cited after them */
   text: string
 }
 
@@ -51,25 +54,31 @@ function blocks(nodes: readonly Node[]): Node[] {
 export function sectionsIn(body: Node): { lead: string, sections: DocsSection[] } {
   // the words of a section, cut to `TEXT_LIMIT`, and those of its variants of an example, which are all searched: the same request in each
   // way is short, and the later ways would be cut off
-  const lead = { words: '', variants: '' }
-  const found: (Omit<DocsSection, 'text'> & { words: string, variants: string })[] = []
+  const lead = { words: '', variants: '', issues: new Set<string>() }
+  const found: (Omit<DocsSection, 'text'> & typeof lead)[] = []
   for (const node of blocks(body.children ?? [])) {
     const depth = node.type === 'element' ? /^h([23])$/.exec(node.tag ?? '')?.[1] : undefined
     if (depth) {
-      found.push({ id: String(node.props?.id ?? ''), depth: Number(depth) as 2 | 3, heading: flat(textOf(node)), words: '', variants: '' })
+      found.push({ id: String(node.props?.id ?? ''), depth: Number(depth) as 2 | 3, heading: flat(textOf(node)), words: '', variants: '', issues: new Set() })
       continue
     }
     const text = flat(textOf(node))
     if (!text)
       continue
     const into = found.at(-1) ?? lead
+    for (const issue of text.match(ISSUE) ?? [])
+      into.issues.add(issue)
     if (node.tag === 'docs-tabs')
       into.variants = `${into.variants} ${text}`.trim()
     else if (into.words.length < TEXT_LIMIT)
       into.words = `${into.words} ${text}`.trim()
   }
-  const textFor = ({ words, variants }: { words: string, variants: string }) => `${words.slice(0, TEXT_LIMIT)} ${variants}`.trim()
-  return { lead: textFor(lead), sections: found.map(({ words, variants, ...section }) => ({ ...section, text: textFor({ words, variants }) })) }
+  const textFor = ({ words, variants, issues }: typeof lead) => {
+    const kept = `${words.slice(0, TEXT_LIMIT)} ${variants}`.trim()
+    const named = new Set(kept.match(ISSUE))
+    return [kept, ...[...issues].filter(issue => !named.has(issue))].join(' ').trim()
+  }
+  return { lead: textFor(lead), sections: found.map(({ words, variants, issues, ...section }) => ({ ...section, text: textFor({ words, variants, issues }) })) }
 }
 
 export interface IndexedPage {
@@ -86,6 +95,29 @@ function routeWords(name: string): string {
   return name.replace(/[_-]+/g, ' ')
 }
 
+/** The changelog's page, whose `###` headings (`Added`, `Changed`, `Fixed`, ...) say nothing on their own and are no results */
+const CHANGELOG_ROUTE = '/docs/changelog'
+
+/**
+ * The sections with each `###` folded into the `##` above it: its words are searched under that one, its heading too, and its link goes to the
+ * `##`. `shown` is the words alone, of which the excerpt the result shows is made: the headings are searched only.
+ */
+function folded(sections: readonly DocsSection[]): (DocsSection & { shown: string })[] {
+  const groups: { section: DocsSection, under: DocsSection[] }[] = []
+  for (const section of sections) {
+    const group = groups.at(-1)
+    if (section.depth === 3 && group?.section.depth === 2)
+      group.under.push(section)
+    else
+      groups.push({ section, under: [] })
+  }
+  return groups.map(({ section, under }) => {
+    const shown = [section.text, ...under.map(sub => sub.text)].filter(Boolean).join(' ')
+    const headings = new Set(under.map(sub => sub.heading))
+    return { ...section, shown, text: [shown, ...headings].filter(Boolean).join(' ') }
+  })
+}
+
 /** The documents the search is built from: a page, then its sections in order, page after page */
 export function searchDocs(pages: readonly IndexedPage[]): SearchDoc[] {
   const docs: SearchDoc[] = []
@@ -98,14 +130,15 @@ export function searchDocs(pages: readonly IndexedPage[]): SearchDoc[] {
       text: page.lead,
       to: page.route,
     })
-    for (const section of page.sections) {
+    const sections: readonly (DocsSection & { shown?: string })[] = page.route === CHANGELOG_ROUTE ? folded(page.sections) : page.sections
+    for (const section of sections) {
       docs.push({
         kind: DOCS_SECTION_KIND,
         title: section.heading,
         context: page.title,
         // the page's title is where the section is, not what it is about: a word of it finds the page, not each of its sections
         contextAsText: true,
-        summary: excerpt(section.text),
+        summary: excerpt(section.shown ?? section.text),
         text: section.text,
         to: `${page.route}#${section.id}`,
       })
