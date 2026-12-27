@@ -36,7 +36,8 @@ each station costs a request of a limited number.
 <details>
 <summary>How many stations are read</summary>
 
-These counts hold for an interpolation, and for a summary while a value is missing. Once four stations have
+These counts hold for an interpolation, and for a summary while a value is missing, which knows nothing of
+surrounding groups. Once four stations have
 values, a further one is read as a matter of course if it adds at least 10 % more timestamps
 with four values (`geo_min_gain_of_value_pairs`). Three more that add less are read as well
 (`geo_num_additional_stations`), and more while none of the groups surrounds the point. The search for surrounding
