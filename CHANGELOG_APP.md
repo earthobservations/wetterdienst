@@ -57,8 +57,8 @@ Types of changes:
 - `[Map, Forecast, Explorer, History, Climate stripes, Compare]` lists of stations, lookups of a
   single station and the server's settings that no answer comes to are given up after 90 seconds (6
   minutes for the NOAA GHCN lists, which take longer to make) instead of loading for ever. Where the
-  failure is shown, it can be retried; the station list of Climate stripes has a Retry for this now
-  (GH-5094, GH-5137)
+  failure is shown, it can be retried (the station list of Climate stripes has a Retry for this now),
+  and the server's settings are asked for again by whatever needs them next (GH-5094, GH-5137)
 - `[Navigation]` the link to the tool that is open (its tab, the menu's, the footer's) leaves the
   view and its address as they are, on every tool. It emptied the address while the Forecast, the
   Explorer, the Climate stripes and the History kept their view, so that a reload or a shared link
