@@ -1815,7 +1815,7 @@ def _how_to_skip_nothing() -> str:
         host = resolve_options(None).min_coverage
     except ValueError:
         host = None
-    return "leave it out" if host is None else "unset WD_TS_MIN_COVERAGE, which skips stations here"
+    return "leave it out" if host is None else "write --min-coverage=0, as WD_TS_MIN_COVERAGE skips stations here"
 
 
 class _Command(click.Command):
@@ -2713,9 +2713,9 @@ def history(
 @humanize_opt
 @click.option(
     "--min-coverage",
-    type=click.FloatRange(min=0, min_open=True, max=1),
+    type=click.FloatRange(min=0, max=1),
     help=(
-        "Leave out a station whose share of readings in the window is below this, above 0 and up to 1. "
+        "Leave out a station whose share of readings in the window is below this, from 0 to 1; 0 leaves out none. "
         "Default: WD_TS_MIN_COVERAGE if set, else none is left out"
     ),
 )

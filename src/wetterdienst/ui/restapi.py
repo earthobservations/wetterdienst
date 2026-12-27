@@ -209,7 +209,7 @@ from wetterdienst.ui.problems import (
 from wetterdienst.ui.providers import ProvidersAnswer, get_providers
 from wetterdienst.ui.radar import RadarFramesWithMetadataDict, render_radar_frames
 from wetterdienst.ui.readiness import CHECKS, degraded_checks, failed_checks
-from wetterdienst.ui.renamed_query import COVERAGE_OFF, RenamedQueryMiddleware
+from wetterdienst.ui.renamed_query import RenamedQueryMiddleware
 from wetterdienst.ui.render import (
     InterpolationSettings,
     StationsSettings,
@@ -1449,12 +1449,7 @@ def server_settings(request: Annotated[SettingsRequest, Query()], http_request: 
         # a parameter applies to every endpoint whose request takes it, and to no other
         taken = [name for name in given if name in taking.model_fields]
         try:
-            coverage_off = COVERAGE_OFF.get() and "min_coverage" in taking.model_fields
-            options = (
-                _request_options(request, taken, applied, takes_coverage=coverage_off)
-                if taken or coverage_off
-                else server
-            )
+            options = _request_options(request, taken, applied) if taken else server
         except HTTPException as e:
             # a value two endpoints refuse is told once
             refused.extend(line for line in str(e.detail).split("\n") if line not in refused)
@@ -3253,8 +3248,6 @@ def _request_options(
     request: BaseModel,
     given: Collection[str],
     applied: type[_AppliedSettings | StationsSettings],
-    *,
-    takes_coverage: bool = True,
 ) -> Options:
     """Build an endpoint's options from the server's and the fields the request gave.
 
@@ -3278,8 +3271,6 @@ def _request_options(
         # not an option the request has no field for, which the server sets alone
         if field in type(request).model_fields and field in given and (value := getattr(request, field)) is not None
     }
-    if COVERAGE_OFF.get() and "min_coverage" in applied.model_fields and takes_coverage:
-        passed["min_coverage"] = ("min_coverage", None)
     # one mode for every check, which a `plausibility_<check>` given beside it overrides
     every = getattr(request, "plausibility", None)
     if every is not None and "plausibility" in given:

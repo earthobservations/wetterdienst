@@ -42,7 +42,7 @@ _UNIT_CONVERTER_TARGETS = UnitConverter().targets.keys()
 #: the share of readings a station must cover not to be skipped: a share above 1 skips every
 #: station, one of 0 or below none, so neither is one. The REST request model takes it too, so the
 #: two cannot drift apart (GH-2334)
-MinCoverage = Annotated[float, Field(gt=0, le=1)]
+MinCoverage = Annotated[float, Field(ge=0, le=1)]
 
 #: how many days after its published end a station is still kept for a request window, at most: ten years,
 #: which is more than the longest default (732 days, the annual index) several times over and leaves a typo
@@ -432,7 +432,8 @@ class Options(BaseSettings):
     convert_units: bool = True
     unit_targets: dict[str, str] = Field(default_factory=dict)
     # skip a station whose requested parameters are covered too sparsely to be worth returning: the share of
-    # readings a station must have, None (the default) to skip none. The coverage is measured against how many
+    # readings a station must have, None (the default) or 0 to skip none. 0 becomes None, and given beside a server's
+    # `WD_TS_MIN_COVERAGE` it turns that off. The coverage is measured against how many
     # readings the requested window can hold, so the option stands on its own and needs no particular shape of frame
     # under it. A request without a window is measured against the span of the station's series with its empty
     # readings in it, and a resolution with no fixed interval against the readings it has with them in, so
@@ -533,10 +534,16 @@ class Options(BaseSettings):
             messages = [f"{name} was renamed to {RENAMED_OPTIONS[name]}" for name in old if name in RENAMED_OPTIONS]
             if any(name in COVERAGE_OPTIONS for name in old):
                 given = {name: data[name] for name in old if name in COVERAGE_OPTIONS}
-                off = "leave it out (min_coverage=None turns off what WD_TS_MIN_COVERAGE sets)"
+                off = "leave it out (min_coverage=0 turns off what WD_TS_MIN_COVERAGE sets)"
                 messages.append(coverage_hint(given, lambda name, value: f"{name}={value!r}", off))
             raise ValueError("; ".join(messages))
         return data
+
+    @field_validator("min_coverage", mode="after")
+    @classmethod
+    def read_zero_as_none(cls, value: float | None) -> float | None:
+        """Read a share of 0 as None: every station has that much, so none is skipped."""
+        return value or None
 
     @field_validator("value_limits", mode="before")
     @classmethod

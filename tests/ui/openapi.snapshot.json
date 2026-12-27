@@ -288,16 +288,16 @@
                 {
                   "type": "number",
                   "maximum": 1,
-                  "exclusiveMinimum": 0
+                  "minimum": 0
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leave out a station whose share of readings in the window is below this, above 0 and up to 1. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out.",
+              "description": "Leave out a station whose share of readings in the window is below this, from 0 to 1; 0 leaves out none. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out.",
               "title": "Min Coverage"
             },
-            "description": "Leave out a station whose share of readings in the window is below this, above 0 and up to 1. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out."
+            "description": "Leave out a station whose share of readings in the window is below this, from 0 to 1; 0 leaves out none. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out."
           },
           {
             "name": "min_coverage_by",
@@ -3177,16 +3177,16 @@
                 {
                   "type": "number",
                   "maximum": 1,
-                  "exclusiveMinimum": 0
+                  "minimum": 0
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Leave out a station whose share of readings in the window is below this, above 0 and up to 1. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out.",
+              "description": "Leave out a station whose share of readings in the window is below this, from 0 to 1; 0 leaves out none. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out.",
               "title": "Min Coverage"
             },
-            "description": "Leave out a station whose share of readings in the window is below this, above 0 and up to 1. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out."
+            "description": "Leave out a station whose share of readings in the window is below this, from 0 to 1; 0 leaves out none. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out."
           },
           {
             "name": "min_coverage_by",
@@ -7748,7 +7748,7 @@
               {
                 "type": "number",
                 "maximum": 1.0,
-                "exclusiveMinimum": 0.0
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -10312,7 +10312,7 @@
               {
                 "type": "number",
                 "maximum": 1.0,
-                "exclusiveMinimum": 0.0
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -10505,7 +10505,7 @@
               {
                 "type": "number",
                 "maximum": 1.0,
-                "exclusiveMinimum": 0.0
+                "minimum": 0.0
               },
               {
                 "type": "null"

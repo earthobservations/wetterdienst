@@ -455,8 +455,8 @@ _UnitTargetsField = Annotated[dict[str, str] | None, Field(description=_UNIT_TAR
 _MinCoverageField = Annotated[
     MinCoverage | None,
     Field(
-        description="Leave out a station whose share of readings in the window is below this, above 0 and up to 1. "
-        "Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out."
+        description="Leave out a station whose share of readings in the window is below this, from 0 to 1; 0 leaves "
+        "out none. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out."
     ),
 ]
 _MinCoverageByField = Annotated[

@@ -1728,7 +1728,8 @@ def _refused_skip_options(tool: str, arguments: dict[str, Any], route: _Route) -
         f"{_skip_state(server)} To get the result asked for, count each station's readings against what the window "
         f"holds and leave out those below the share wanted, or call the REST API: {route.path} takes {name}."
         for name in names
-        if not _equals_server(arguments[name], server[name])
+        # a server that leaves out no station does what a share of 0 asks for
+        if not _equals_server(arguments[name], 0 if name == "min_coverage" and server[name] is None else server[name])
     ]
 
 

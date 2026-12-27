@@ -1215,8 +1215,8 @@ Options:
   --humanize BOOLEAN              Use canonical parameter names instead of the provider's own codes.
                                   Default: WD_TS_HUMANIZE if set, else true
   --min-coverage FLOAT RANGE      Leave out a station whose share of readings in the window is below
-                                  this, above 0 and up to 1. Default: WD_TS_MIN_COVERAGE if set,
-                                  else none is left out  [0<x<=1]
+                                  this, from 0 to 1; 0 leaves out none. Default: WD_TS_MIN_COVERAGE
+                                  if set, else none is left out  [0<=x<=1]
   --min-coverage-by [min|mean|max]
                                   Which share of the requested parameters --min-coverage is held
                                   against: min, mean or max. Default: WD_TS_MIN_COVERAGE_BY if set,

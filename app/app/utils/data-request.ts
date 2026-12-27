@@ -62,6 +62,7 @@ export const LIBRARY_OPTION_DEFAULTS: Readonly<Record<string, unknown>> = {
   humanize: true,
   convert_units: true,
   shape: 'long',
+  min_coverage: 0,
   min_coverage_by: 'min',
   drop_nulls: true,
   estimate_radius_smooth: 40,

@@ -73,10 +73,10 @@ How the rows come back. `--shape`, `--drop-nulls` and the skip options are for `
 
   Leave out rows without a value. It does nothing with `--shape=wide`.
 
-- **`--min-coverage`** · number, above 0, at most 1 · optional
+- **`--min-coverage`** · number, 0 to 1 · optional
 
   Leave out stations with less than this share of the readings of the time asked for. Left out, no station is left out
-  (or `WD_TS_MIN_COVERAGE` applies).
+  (or `WD_TS_MIN_COVERAGE` applies); `0` leaves out none.
 
 - **`--min-coverage-by`** · one of `min`, `mean`, `max` · default `min`
 

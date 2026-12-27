@@ -135,8 +135,8 @@ In the environment, an option is `WD_TS_` and its name in capitals.
 
 - **`min_coverage`** · `WD_TS_MIN_COVERAGE` · default `None`
 
-  Leave out a station with less than this share of the readings of the window (above 0, at most 1). `None` leaves out
-  none.
+  Leave out a station with less than this share of the readings of the window (0 to 1). `None` and `0` leave out none,
+  and a `0` given with a request turns off a `WD_TS_MIN_COVERAGE` of the server.
 
 - **`min_coverage_by`** · `WD_TS_MIN_COVERAGE_BY` · default `"min"`
 
@@ -259,8 +259,7 @@ line. No setting was renamed.
   `geo_use_nearby_station_distance` without it. All take the new name.
 - `skip_empty=true` is `min_coverage=0.95`, or the `skip_threshold` you gave. `skip_empty=false` and a
   `skip_threshold` without `skip_empty` did nothing: leave them out.
-- Where the server sets `WD_TS_MIN_COVERAGE`, `skip_empty=false` switched it off. On the command line and the REST API
-  no value of `min_coverage` does that: only `Options(min_coverage=None)` in Python does.
+- Where the server sets `WD_TS_MIN_COVERAGE`, `skip_empty=false` switched it off: `min_coverage=0` does that now.
 - Python, the command line and the MCP tools refuse an old name and say what to write.
 - The REST API still takes an old name until 1.0.0, and the answer says so in a `deprecated-option` warning.
 - An old `WD_TS_*` variable is ignored, with a warning that names the new one.

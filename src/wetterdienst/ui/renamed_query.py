@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-from contextvars import ContextVar
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qsl, urlencode
 
@@ -37,10 +36,6 @@ DEPRECATION = Deprecation(
     link="https://wetterdienst.eobs.org/docs/usage/settings#renamed-options",
 )
 
-#: set for a request whose `skip_empty` says to skip nothing on a server that sets `min_coverage`: no value of the
-#: query parameter says that, so the endpoint's options are built with it (`restapi._request_options`)
-COVERAGE_OFF: ContextVar[bool] = ContextVar("wetterdienst_coverage_off", default=False)
-
 _TRUE = frozenset({"1", "on", "t", "true", "y", "yes"})
 _FALSE = frozenset({"0", "off", "f", "false", "n", "no"})
 
@@ -62,12 +57,11 @@ def _is_share(value: str) -> bool:
         return False
 
 
-def translate(route: str, pairs: list[tuple[str, str]]) -> tuple[list[tuple[str, str]], list[str], bool]:
+def translate(route: str, pairs: list[tuple[str, str]]) -> tuple[list[tuple[str, str]], list[str]]:
     """Write the query of `route` with the new names.
 
-    Gives the new query, a message for each old name read, and whether the request turns off a `min_coverage` of the
-    server's. A name given both ways is left as it is, for the route to refuse as a parameter it does not know, and so
-    is a `skip_empty` that is no boolean.
+    Gives the new query and a message for each old name read. A name given both ways is left as it is, for the route
+    to refuse as a parameter it does not know, and so is a `skip_empty` that is no boolean.
     """
     renamed = RENAMED_OPTION_PARAMETERS.get(route, {})
     names = {name for name, _ in pairs}
@@ -91,31 +85,23 @@ def translate(route: str, pairs: list[tuple[str, str]]) -> tuple[list[tuple[str,
         messages.append(f"{name} was renamed to {new}")
         new_pairs.append((new, value))
     if route not in ROUTES_WITH_COVERAGE or not names.intersection(COVERAGE_OPTIONS) or "min_coverage" in names:
-        return new_pairs, list(dict.fromkeys(messages)), False
+        return new_pairs, list(dict.fromkeys(messages))
     given = dict(pairs)
     skip = given.get("skip_empty")
     if skip is not None and skip.strip().lower() not in _TRUE | _FALSE:
-        return new_pairs, list(dict.fromkeys(messages)), False
+        return new_pairs, list(dict.fromkeys(messages))
     threshold = given.get("skip_threshold")
     if threshold is not None and not _is_share(threshold):
-        return new_pairs, list(dict.fromkeys(messages)), False
+        return new_pairs, list(dict.fromkeys(messages))
     host = _server_min_coverage()
     skips = host is not None if skip is None else skip.strip().lower() in _TRUE
     new_pairs = [(name, value) for name, value in new_pairs if name not in COVERAGE_OPTIONS]
     used = " and ".join(name for name in COVERAGE_OPTIONS if name in given)
-    off = False
-    if skips:
-        share = given.get("skip_threshold", str(SKIP_THRESHOLD_DEFAULT if host is None else host))
-        new_pairs.append(("min_coverage", share))
-        messages.append(f"{used}: replaced by min_coverage={share}")
-    else:
-        off = host is not None
-        messages.append(
-            f"{used}: replaced by min_coverage, which is left out to skip nothing"
-            if host is None
-            else f"{used}: this server sets WD_TS_MIN_COVERAGE, which no value of min_coverage switches off"
-        )
-    return new_pairs, list(dict.fromkeys(messages)), off
+    # 0 skips nothing, whatever the server sets
+    share = given.get("skip_threshold", str(SKIP_THRESHOLD_DEFAULT if host is None else host)) if skips else "0"
+    new_pairs.append(("min_coverage", share))
+    messages.append(f"{used}: replaced by min_coverage={share}")
+    return new_pairs, list(dict.fromkeys(messages))
 
 
 class RenamedQueryMiddleware:
@@ -136,17 +122,14 @@ class RenamedQueryMiddleware:
         path = route_path(scope)
         route = next((path.removeprefix(f"{prefix}/") for prefix in self.prefixes if path.startswith(f"{prefix}/")), "")
         messages: list[str] = []
-        off = False
         query = scope.get("query_string", b"")
         if route in RENAMED_OPTION_PARAMETERS and query:
             pairs = parse_qsl(query.decode("latin-1"), keep_blank_values=True)
-            new_pairs, messages, off = translate(route, pairs)
+            new_pairs, messages = translate(route, pairs)
             if messages:
                 scope["query_string"] = urlencode(new_pairs).encode("latin-1")
                 mark_deprecated(DEPRECATION)
                 log.info("Old query parameters on /%s: %s", route, "; ".join(messages))
-        # set every time, as a server may answer the next request of a connection in the same context
-        COVERAGE_OFF.set(off)
         # one warning for them all, so that they do not push the other warnings out of sight
         message = f"{'; '.join(messages)}; the old names are removed in 1.0.0"
         carry_warnings([{"code": DEPRECATED_OPTION, "message": message}] if messages else [])

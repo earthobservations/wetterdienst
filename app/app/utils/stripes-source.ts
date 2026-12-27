@@ -98,9 +98,10 @@ export function dwdStripesQuery(kind: StripesKind, stationId: string, unitTarget
     parameters: DWD_STRIPES_PARAMETER[kind],
     periods: 'historical',
     stations: stationId,
-    // fixed as the backend's stripes fixed them: one row for each reading. A server's `WD_TS_MIN_COVERAGE` still applies
+    // fixed as the backend's stripes fixed them: one row for each reading, whatever the server's settings say
     shape: 'long',
     humanize: 'true',
+    min_coverage: '0',
     unit_targets: JSON.stringify(unitTargets),
   }
 }

@@ -92,7 +92,7 @@ export function pollenRegionsQuery(): Record<string, string> {
  * its `null` where DWD has no value (a missing value is a fact the grid shows as "–"). The unit of both products is a plain
  * number, so none is asked for or converted.
  */
-const VALUES_SETTINGS = { shape: 'long', humanize: 'true', drop_nulls: 'false' } as const
+const VALUES_SETTINGS = { shape: 'long', humanize: 'true', min_coverage: '0', drop_nulls: 'false' } as const
 
 /** The query of `/api/values` for the UV index of a place */
 export function uvValuesQuery(placeId: string): Record<string, string> {

@@ -9,6 +9,7 @@ and says so; a `WD_TS_*` variable of an old name is ignored with a warning. Serv
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -19,6 +20,7 @@ from fastapi.testclient import TestClient
 from tests.ui.test_mcp_slim_schemas import _VALUES_CALL, _calls, _stand_in
 from tests.ui.test_surface_parity import (  # noqa: F401
     _POINT,
+    _cli,
     _no_ambient_settings,
     _rest,
     _serve_dwd,
@@ -149,27 +151,25 @@ def test_rest_answers_the_old_skip_options_as_it_did(skip_empty: str | None, ski
 
 
 @pytest.mark.parametrize(
-    ("given", "expected", "off"),
+    ("given", "expected"),
     [
-        ({"skip_empty": "false"}, {}, True),
-        ({"skip_empty": "true"}, {"min_coverage": "0.6"}, False),
-        ({"skip_empty": "true", "skip_threshold": "0.8"}, {"min_coverage": "0.8"}, False),
-        ({"skip_threshold": "0.8"}, {"min_coverage": "0.8"}, False),
+        ({"skip_empty": "false"}, {"min_coverage": "0"}),
+        ({"skip_empty": "true"}, {"min_coverage": "0.6"}),
+        ({"skip_empty": "true", "skip_threshold": "0.8"}, {"min_coverage": "0.8"}),
+        ({"skip_threshold": "0.8"}, {"min_coverage": "0.8"}),
     ],
 )
 def test_rest_reads_the_old_skip_options_against_the_servers_coverage(
     monkeypatch: pytest.MonkeyPatch,
     given: dict,
     expected: dict,
-    off: bool,  # noqa: FBT001
 ) -> None:
     """A server that skips below 0.6 is one whose `skip_empty` was true and whose threshold was 0.6."""
     monkeypatch.setenv("WD_TS_MIN_COVERAGE", "0.6")
 
-    pairs, messages, turned_off = translate("values", list(given.items()))
+    pairs, messages = translate("values", list(given.items()))
 
     assert dict(pairs) == expected
-    assert turned_off is off
     assert messages
 
 
@@ -248,7 +248,7 @@ def test_several_old_names_are_one_warning() -> None:
     """One line for them all, so that the other warnings of an answer stay in sight."""
     pairs = [("interpolation_station_distance_homogeneous", "50"), ("use_nearby_station_distance", "2")]
 
-    _, messages, _ = translate("interpolate", pairs)
+    _, messages = translate("interpolate", pairs)
 
     assert messages == [
         "interpolation_station_distance_homogeneous was renamed to estimate_radius_smooth",
@@ -316,3 +316,71 @@ def test_a_threshold_of_none_is_not_told_to_be_written() -> None:
         Options(skip_threshold=None)
 
     assert "write min_coverage" not in str(error.value)
+
+
+@pytest.mark.parametrize("host", [None, "0.6"])
+def test_python_takes_a_share_of_0_for_skip_nothing(monkeypatch: pytest.MonkeyPatch, host: str | None) -> None:
+    """Given with a request it turns off the server's share, as `None` does."""
+    if host:
+        monkeypatch.setenv("WD_TS_MIN_COVERAGE", host)
+
+    assert Options(min_coverage=0).min_coverage is None
+
+
+def test_a_variable_of_0_skips_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`WD_TS_MIN_COVERAGE=0` reads as not set."""
+    monkeypatch.setenv("WD_TS_MIN_COVERAGE", "0")
+
+    assert Options().min_coverage is None
+
+
+@pytest.mark.parametrize("given", [{"min_coverage": "0"}, {"skip_empty": "false"}])
+def test_rest_skips_nothing_for_0_on_a_server_that_skips(monkeypatch: pytest.MonkeyPatch, given: dict) -> None:
+    """Three days of a month are less than 0.6 of it, so the server's share leaves every station out, and 0 none."""
+    without_share = _rest("/api/v1/values", **WINDOW).json()["values"]
+    assert without_share
+    monkeypatch.setenv("WD_TS_MIN_COVERAGE", "0.6")
+
+    assert _rest("/api/v1/values", **WINDOW).json()["values"] == []
+    assert _rest("/api/v1/values", **WINDOW, **given).json()["values"] == without_share
+
+
+@pytest.mark.parametrize("given", [{"min_coverage": "0"}, {"skip_empty": "false"}])
+def test_settings_reports_that_0_skips_nothing(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, given: dict
+) -> None:
+    """`/api/settings` gives the share in effect, which is none."""
+    monkeypatch.setenv("WD_TS_MIN_COVERAGE", "0.6")
+
+    response = client.get("/api/v1/settings", params=given)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["values"]["min_coverage"] is None
+
+
+def test_the_command_line_skips_nothing_for_0_on_a_server_that_skips(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`--min-coverage=0` turns off `WD_TS_MIN_COVERAGE`."""
+    command = ["values", f"--timestamp={WINDOW['timestamp']}", f"--stations={WINDOW['stations']}"]
+    without_share = json.loads(_cli(*command).stdout)["values"]
+    assert without_share
+    monkeypatch.setenv("WD_TS_MIN_COVERAGE", "0.6")
+
+    assert json.loads(_cli(*command).stdout)["values"] == []
+    assert json.loads(_cli(*command, "--min-coverage=0").stdout)["values"] == without_share
+
+
+@pytest.mark.parametrize(("host", "refused"), [(None, False), ("0", False), ("0.6", True)])
+def test_a_tool_takes_0_where_the_server_skips_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+    host: str | None,
+    refused: bool,  # noqa: FBT001
+) -> None:
+    """The tools have no `min_coverage`: 0 is let through where it is what the server does, and refused elsewhere."""
+    if host:
+        monkeypatch.setenv("WD_TS_MIN_COVERAGE", host)
+    app, seen = _stand_in()
+
+    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "min_coverage": 0})])
+
+    assert result.is_error is refused
+    assert bool(seen) is not refused

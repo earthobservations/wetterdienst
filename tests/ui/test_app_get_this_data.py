@@ -141,7 +141,8 @@ def test_the_defaults_the_snippets_leave_out_are_the_options_defaults(monkeypatc
         monkeypatch.delenv(name)
     options = Options()
     for name, value in LIBRARY["option_defaults"].items():
-        assert getattr(options, name) == value, name
+        # as `Options` reads the value, which makes a `min_coverage` of 0 the None it is where not given
+        assert getattr(options, name) == getattr(Options(**{name: value}), name), name
     # the options of the app that are the library's `Options`, with no default left out that is not written down
     assert not set(LIBRARY["option_defaults"]) - set(Options.model_fields)
 

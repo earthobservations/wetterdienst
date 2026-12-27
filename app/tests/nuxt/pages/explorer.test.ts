@@ -732,7 +732,7 @@ describe('explorer Page skip threshold', () => {
   })
 
   it.each([
-    ['no share where no station is skipped', false, 0.8, undefined],
+    ['a share of 0 where no station is skipped', false, 0.8, '0'],
     ['the share where stations are skipped', true, 0.8, '0.8'],
     ['the default share for a cleared box', true, null, '0.95'],
   ])('sends %s (GH-5183)', async (_, skipEmpty, skipThreshold, share) => {
@@ -888,7 +888,7 @@ describe('explorer Page settings from the server (GH-2359)', () => {
     // and the page works on
     const query = await showQuery(wrapper, sent)
     expect(query).toMatchObject({ humanize: 'true', shape: 'long', drop_nulls: 'true' })
-    expect(query).not.toHaveProperty('min_coverage')
+    expect(query).toMatchObject({ min_coverage: '0' })
     expect(JSON.parse(String(query.unit_targets))).toMatchObject({ temperature: 'degree_celsius', speed: 'meter_per_second' })
     await vi.waitFor(() => expect(wrapper.text()).toContain('12.3'))
   })

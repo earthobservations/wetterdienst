@@ -234,10 +234,10 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
   How close a name has to be for `name`: `0` takes any, `1` only the exact one. Example: `name_threshold=0.6`
 
-- **`min_coverage`** · number, above 0, at most 1 · optional
+- **`min_coverage`** · number, 0 to 1 · optional
 
   Leave out stations with less than this share of the readings of the window. Left out, no station is left out (or the
-  server's `WD_TS_MIN_COVERAGE` applies). Example: `min_coverage=0.8`
+  server's `WD_TS_MIN_COVERAGE` applies); `0` leaves out none. Example: `min_coverage=0.8`
 
 - **`min_coverage_by`** · one of `min`, `mean`, `max` · default `min`
 
