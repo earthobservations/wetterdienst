@@ -399,6 +399,7 @@ describe('the places to pick (GH-5191)', () => {
     const { wrapper, get, change, submit } = await mount()
 
     await change('Latitude', '54.91')
+    await change('Height', '40')
     await submit()
     await asked(1)
     calls[0]!.answer(nothing('point-not-surrounded'))
@@ -414,6 +415,8 @@ describe('the places to pick (GH-5191)', () => {
     expect(rows).toHaveLength(4)
     expect(rows[0]!.text()).toContain('none')
     expect(get('live-estimate-value').text()).toBe('no value')
+    // there is no estimate that could be brought to the height
+    expect(wrapper.text()).not.toContain('is brought to')
     expect(get('live-estimate-legend').text()).not.toContain('Estimate')
 
     await get('live-estimate-empty').find('button').trigger('click')

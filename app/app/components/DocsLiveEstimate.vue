@@ -337,7 +337,7 @@ const notes = computed(() => {
     list.push(`${COUNTS[view.value.taken.length - 3] ?? view.value.taken.length} stations surround the point directly. The more of the point's surroundings would otherwise be nearest to a station, the more that station counts.`)
   else if (request.mode === 'summary')
     list.push('The value of each day is that of the nearest station the summary read that has a usable value on it. The stations nearest to the point are shown.')
-  if (request.elevation !== null)
+  if (request.elevation !== null && hasValues.value)
     list.push(`The stations' readings are as measured; the ${request.mode === 'summary' ? 'summary' : 'estimate'} is brought to ${request.elevation} m.`)
   if (request.parameter === 'precipitation_amount' && request.mode === 'interpolation')
     list.push('Where the stations that recorded something have less than half of the weight, the estimate is 0.')
