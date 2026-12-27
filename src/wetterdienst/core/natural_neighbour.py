@@ -48,13 +48,19 @@ def natural_neighbour_weights(stations: Sequence[Point], point: Point) -> dict[i
     members: list[list[int]] = []
     # sorted, so that which of two near stations gives the place does not depend on their order
     for x, y, index in sorted((x - point[0], y - point[1], i) for i, (x, y) in enumerate(stations)):
-        for place, (px, py) in enumerate(places):
-            if math.hypot(x - px, y - py) <= _SAME_PLACE:
-                members[place].append(index)
+        # only the places just west of the station can be near enough, and they are the last ones
+        same = None
+        for place in range(len(places) - 1, -1, -1):
+            px, py = places[place]
+            if x - px > _SAME_PLACE:
                 break
-        else:
+            if math.hypot(x - px, y - py) <= _SAME_PLACE:
+                same = place
+        if same is None:
             places.append((x, y))
             members.append([index])
+        else:
+            members[same].append(index)
     weights = _weights_of_places(places)
     if weights is None:
         return None
