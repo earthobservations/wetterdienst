@@ -62,7 +62,11 @@ def _listed_dates(df_stations_ranked: pl.DataFrame, end_buffer_days: int | None)
     listed: dict[ParameterKey, _Listed] = {}
     dated = {"start_timestamp", "end_timestamp"} <= set(df_stations_ranked.columns)
     if dated:
-        df_stations_ranked = df_stations_ranked.with_columns(pl.col("end_timestamp") + end_lag(end_buffer_days))
+        end = pl.col("end_timestamp")
+        # an end in year 9999 stands for none yet to come; moved on, it would be past what a `datetime` holds
+        df_stations_ranked = df_stations_ranked.with_columns(
+            pl.when(end.dt.year() < 9000).then(end + end_lag(end_buffer_days)).otherwise(end).alias("end_timestamp")
+        )
     for row in df_stations_ranked.iter_rows(named=True):
         key = (row["station_id"], row["resolution"], row["dataset"])
         start = row["start_timestamp"] if dated else None

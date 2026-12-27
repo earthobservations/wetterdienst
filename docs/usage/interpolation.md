@@ -142,6 +142,8 @@ Every row names them, and the stations can differ from one timestamp to the next
   `NoStationsWithElevationError`.
 - **Null at some or all timestamps, no warning:** no surrounding group of four among the stations read has all its
   readings then.
+- **Null from `summarize` although a station farther out has a reading:** for some networks it stops
+  [before reading it](interpolation/method.md#which-stations-are-used).
 - **Null values or no rows otherwise:** the stations hold nothing for the window.
 
 The [details](interpolation/answers.md#empty-or-null) say more.

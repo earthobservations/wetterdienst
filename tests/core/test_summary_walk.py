@@ -189,6 +189,19 @@ def test_a_gap_no_list_covers_is_not_read_for(monkeypatch: pytest.MonkeyPatch) -
     assert len(read) == 8
 
 
+def test_a_list_end_in_the_last_year_there_is_is_not_moved_past_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The allowance for a lagging end is not added to an end of 9999, which a `datetime` could not hold."""
+    stations = _stations(2)
+    _serve(
+        monkeypatch,
+        stations,
+        {station_id: {TEMPERATURE: _series(DAYS)} for station_id in stations},
+        ended=dict.fromkeys(stations, dt.datetime(9999, 12, 31, tzinfo=UTC)),
+    )
+
+    assert _summarize([TEMPERATURE], DAYS)["value"].null_count() == 0
+
+
 @pytest.mark.parametrize("why", ["undated", "bounds-do-not-hold", "forecast", "quota"])
 @pytest.mark.parametrize("gap", [0, 4, 9])
 def test_no_station_is_read_for_a_gap_where_nothing_can_be_told_or_a_read_costs_quota(
