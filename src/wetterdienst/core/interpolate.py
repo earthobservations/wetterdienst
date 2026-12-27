@@ -401,28 +401,30 @@ def request_stations(  # noqa: C901, PLR0915
     updated: dict[str, dt.datetime] = {}
     tqdm_out = TqdmToLogger(log, level=logging.INFO)
     surrounds: dict[tuple[str, str, str], bool] = {}
-    while wanted := _stations_wanted(plans, readings, read, weigh, surrounds):
-        # in the order of the ranking
-        batch = [station_id for station_id in stations_by_id if station_id in wanted]
-        values._sr = replace(stations_ranked, df=df_stations_ranked.filter(pl.col("station_id").is_in(batch)))  # noqa: SLF001
-        for result in tqdm(
-            values.query(),
-            total=len(batch),
-            desc="querying stations for interpolation",
-            unit="station",
-            file=tqdm_out,
-        ):
-            station_id = result.df.get_column("station_id")[0]
-            # a value a soft check flags suspect is left out, whatever the mode of the request (GH-3676)
-            result_df = leave_out_suspect(result.df)
-            for plan in plans:
-                if (series := _station_series(plan, result_df, stations_by_id[station_id], elevation)) is None:
-                    continue
-                readings[plan.key][station_id] = series
-                if data_updated is not None and result.data_updated_at is not None:
-                    updated[station_id] = result.data_updated_at
-        # a station that came back with no rows has none at any timestamp
-        read |= wanted
+    # the rounds are one walk to the provider: one run of a forecast, one count against a quota, one outage
+    with values._one_walk():  # noqa: SLF001
+        while wanted := _stations_wanted(plans, readings, read, weigh, surrounds):
+            # in the order of the ranking
+            batch = [station_id for station_id in stations_by_id if station_id in wanted]
+            values._sr = replace(stations_ranked, df=df_stations_ranked.filter(pl.col("station_id").is_in(batch)))  # noqa: SLF001
+            for result in tqdm(
+                values.query(),
+                total=len(batch),
+                desc="querying stations for interpolation",
+                unit="station",
+                file=tqdm_out,
+            ):
+                station_id = result.df.get_column("station_id")[0]
+                # a value a soft check flags suspect is left out, whatever the mode of the request (GH-3676)
+                result_df = leave_out_suspect(result.df)
+                for plan in plans:
+                    if (series := _station_series(plan, result_df, stations_by_id[station_id], elevation)) is None:
+                        continue
+                    readings[plan.key][station_id] = series
+                    if data_updated is not None and result.data_updated_at is not None:
+                        updated[station_id] = result.data_updated_at
+            # a station that came back with no rows has none at any timestamp
+            read |= wanted
     left_out.warn()
 
     stations_dict = {}

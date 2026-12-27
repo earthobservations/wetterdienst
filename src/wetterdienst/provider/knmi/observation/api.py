@@ -147,21 +147,26 @@ class KnmiObservationValues(TimeseriesValues):
         # (`_edr_read`): both belong to one walk (`query`)
         self._edr: edr.EdrReader | None = None
         self._edr_reads: dict[tuple[str, str], dict[str, edr.Reading]] = {}
+        #: the requests `_check_quota` has counted for this walk
+        self._requests_counted = 0
 
     def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
         """Answer each station of the request; what the EDR API gave is kept for the walk and no longer.
 
         A query that cannot be read within the quota of the key for an hour is refused before the walk (`_check_quota`).
         """
-        self._edr = None
-        self._edr_reads.clear()
+        self._begin_or_end_walk()
         self._check_quota()
         try:
             yield from super().query(**rows)
         finally:
             # a result keeps the values object, and so what is held here, for as long as its caller keeps it
-            self._edr = None
-            self._edr_reads.clear()
+            self._begin_or_end_walk()
+
+    def _forget_walk_state(self) -> None:
+        self._edr = None
+        self._edr_reads.clear()
+        self._requests_counted = 0
 
     def _check_quota(self) -> None:
         """Refuse a query that takes more requests than the quota of the key for an hour, before anything is asked.
@@ -178,7 +183,8 @@ class KnmiObservationValues(TimeseriesValues):
         start_date, end_date = self._sr.start, self._sr.end
         if not self._fetch_ahead_allowed or not start_date or not end_date or "wigos_id" not in self._sr.df.columns:
             return
-        total = 0
+        # the rounds of an interpolation are one query to the quota
+        total = self._requests_counted
         for resolution_name, dataset_name in self._sr.df.select("resolution", "dataset").unique().rows():
             dataset = self._sr.request.metadata[resolution_name][dataset_name]
             resolution = dataset.resolution.value
@@ -203,6 +209,7 @@ class KnmiObservationValues(TimeseriesValues):
                 "range or a smaller station distance."
             )
             raise RequestError(msg)
+        self._requests_counted = total
 
     def _count_requests(
         self,

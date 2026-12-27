@@ -31,7 +31,8 @@ Types of changes:
   stations don't surround the point, none is read and the rows are null; they were left out where
   the stations held no data for the window, so test for null values, not for an empty frame. It now
   fetches ahead as `values` does, and KNMI counts its requests against the hourly quota, refusing
-  more than 1,000 uncached ones with a `RequestError` (400) (GH-5191)
+  with a `RequestError` (400) once the query would pass 1,000 uncached ones; where gaps make it ask
+  for further stations, that can be after the first were read (GH-5191)
 
 ### Removed
 

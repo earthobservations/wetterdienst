@@ -660,11 +660,14 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
         Set and cleared here, on the values of this request: a walk is a generator, and the next request asks NCEI
         again. An estimate (`interpolate`, `summarize`) walks through this too.
         """
-        self._ncei_outage = None
+        self._begin_or_end_walk()
         try:
             yield from super().query(**rows)
         finally:
-            self._ncei_outage = None
+            self._begin_or_end_walk()
+
+    def _forget_walk_state(self) -> None:
+        self._ncei_outage = None
 
     def _download_daily(self, url: str, station_id: str, settings: Settings, *, primary: bool) -> _DailyFile:
         """Download the file of a station from one source and read it. A 429 is raised, never a failure to go round."""

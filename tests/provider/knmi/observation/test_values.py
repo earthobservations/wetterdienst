@@ -1070,3 +1070,65 @@ def test_two_unknown_stations_at_the_front_wait_and_are_left_out_when_the_others
 
     assert set(df.get_column("station_id")) == {EELDE, ROTTERDAM}
     assert len(_warnings(caplog)) == 2
+
+
+def test_the_rounds_of_an_interpolation_are_one_query_to_the_reader(
+    edr_server: EdrStub, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A station the API does not know, asked for alone in a later round, is left out and ends nothing (GH-5191)."""
+    pytest.importorskip("utm")
+    point = (52.0, 5.0)
+    # five stations around the point, and one behind them that comes in while one of the five has a gap
+    positions = {
+        f"{index + 1:05d}": (
+            point[0] + 0.1 * math.cos(2 * math.pi * index / 5 + 1),
+            point[1] + 0.1 * math.sin(2 * math.pi * index / 5 + 1) / math.cos(math.radians(point[0])),
+        )
+        for index in range(5)
+    } | {"00099": (point[0] + 0.25, point[1])}
+    ids = list(positions)
+    stations = pl.DataFrame(
+        {
+            "resolution": ["hourly"] * len(ids),
+            "dataset": ["data"] * len(ids),
+            "station_id": ids,
+            "start_timestamp": [_at(1951, 1, 1)] * len(ids),
+            "end_timestamp": [None] * len(ids),
+            "latitude": [positions[i][0] for i in ids],
+            "longitude": [positions[i][1] for i in ids],
+            "elevation": [1.0] * len(ids),
+            "name": ids,
+            "wigos_id": [f"0-20000-0-{i}" for i in ids],
+        },
+        schema_overrides={"end_timestamp": pl.Datetime("us", "UTC")},
+    )
+    monkeypatch.setattr(KnmiObservationRequest, "_all", lambda _: stations.lazy())
+    world = World.generated(Resolution.HOURLY, ids[:-1], _at(2020, 1, 1), 60)
+    for stamp in list(world.cells[ids[1]]["T"])[20:23]:
+        world.set(ids[1], "T", stamp, None)
+    edr_server.worlds[edr.COLLECTION_BY_RESOLUTION[Resolution.HOURLY]] = world
+    edr_server.known = set(world.cells)
+
+    KnmiObservationRequest(
+        parameters=["hourly/data/temperature_air_2m"],
+        start="2020-01-01T05",
+        end="2020-01-02T10",
+        settings=Settings(auth={"knmi_edr": KEY}, cache_dir=tmp_path / "cache"),
+        options={"plausibility": "soft"},
+    ).interpolate(point)
+
+    assert len(edr_server.data_requests()) == 2
+
+
+def test_the_walks_of_one_walk_count_against_the_quota_together(edr_server: EdrStub, reader: Reader) -> None:
+    """605 requests are within the quota and twice that in the rounds of one walk is not (GH-5191)."""
+    stations = list(catalogue.LOCATIONS)[:5]
+    values = reader.values([("10_minutes", "data")], _at(2016, 1, 1), _at(2025, 12, 31), stations)
+
+    with values._one_walk():  # noqa: SLF001
+        values._check_quota()  # noqa: SLF001
+        with pytest.raises(RequestError, match="1,210 requests"):
+            values._check_quota()  # noqa: SLF001
+
+    values._check_quota()  # noqa: SLF001
+    assert edr_server.data_requests() == []
