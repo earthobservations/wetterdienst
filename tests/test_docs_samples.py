@@ -1179,6 +1179,11 @@ def test_the_recording_is_not_rerun_and_runs_the_pages_that_have_cells() -> None
     assert pages
     assert all(any(sample.cell for sample in _samples(path)) for path in pages)
     assert len(pages) < len(_pages_with_python())
+    # a service that hangs does not stand before the settings and the units, which ask it little or not at all
+    names = [path.relative_to(DOCS).as_posix() for path in pages]
+    assert max(names.index("usage/settings.md"), names.index("usage/units.md")) < names.index(
+        "usage/python-examples.md"
+    )
 
 
 def test_the_recording_takes_the_machine_out_of_the_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1531,8 +1536,13 @@ def _pages_with_python() -> list[Path]:
 
 
 def _pages_with_cells() -> list[Path]:
-    """Give the pages that have something to record: a page of fenced blocks alone would cost the recording its time."""
-    return [path for path in _pages_with_python() if any(s.kind == "python" and s.cell for s in _samples(path))]
+    """Give the pages that have something to record, those that ask a weather service the least first.
+
+    A page of fenced blocks alone would cost the recording its time. So would a service that hangs, cell after cell, and
+    the pages that need none must not come after it (the settings and the units sort last by name).
+    """
+    pages = [path for path in _pages_with_python() if any(s.kind == "python" and s.cell for s in _samples(path))]
+    return sorted(pages, key=lambda path: sum("Request(" in s.code for s in _samples(path) if s.kind == "python"))
 
 
 @pytest.mark.remote
