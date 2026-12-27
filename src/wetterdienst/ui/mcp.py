@@ -1432,7 +1432,7 @@ characters keeps the first groups (`answer-truncated`).""",
     ),
     _ToolDescription(
         "interpolate",
-        "e1c4cf9c0a2d",
+        "16197ec820cb",
         """\
 Estimate a value series at a point between stations by spatial interpolation (opt-in; adds inaccuracy).
 

@@ -163,7 +163,7 @@ read what a key's response says.
 
 ## The repository's own files
 
-The repository holds real provider data of two kinds: excerpts in the tests, and a few images in the docs. **The MIT
+The repository holds real provider data of three kinds: excerpts in the tests, a few images in the docs, and the recorded answers of the documentation's live example. **The MIT
 licence (`LICENSE.md`) covers the code and what the project wrote, and does not cover this data.** The data keeps the
 licence and the credit line of its provider, which MIT neither replaces nor lifts, and which the repository did not say
 until this page. This section is the notice. Anyone who takes the repository, or a package built from it, takes the data
@@ -188,6 +188,7 @@ with the terms of its provider.
 | IMGW rows of the same files and of `tests/provider/imgw/` | a few dozen rows of station lists and daily values, some of them edited | IMGW, CC BY-NC-ND 4.0; credit: „Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy” and „Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone” |
 | LHMT rows of `tests/provider/lhmt/` | a few rows of observations, some of them edited | LHMT, CC BY-SA 4.0, credit "Lietuvos hidrometeorologijos tarnyba (LHMT)" |
 | `docs/assets/summary.png`, `interpolation.png` and the output cells of the docs and the README | charts drawn from, and tables of, DWD values | DWD, CC BY 4.0, "Based on data from Deutscher Wetterdienst" |
+| `app/app/data/live-estimate-example.json` and the tables of the live example in the documentation | recorded answers of the REST API: DWD station rows and daily values | DWD, CC BY 4.0, "Based on data from Deutscher Wetterdienst" |
 | `src/wetterdienst/provider/eumetnet/opera/sites.json.gz` (shipped in the package) | the 205 OPERA radar sites of EUMETNET's database, those with a location and a position, with their numbers converted from text | EUMETNET OPERA, credit "EUMETNET OPERA", source page: EUMETNET's [OPERA database](https://www.eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/index.html); OPERA gave its permission in November 2026 to use the list and pass it on; the page states no licence and OPERA has not decided one yet |
 | `src/wetterdienst/provider/dwd/station_names.csv` and `station_name_words.txt` (shipped in the package) | station names and words of them from DWD's observation station lists, and the accents of place names from GeoNames, matched to DWD's forecast stations and put into their names (`scripts/build_station_names.py`) | DWD, CC BY 4.0, "Source: Deutscher Wetterdienst"; [GeoNames](https://www.geonames.org), CC BY 4.0 |
 | `src/wetterdienst/util/place_names.csv.gz` (shipped in the package) | other names of places with 1,000 people or more, taken from GeoNames for the search by station name (`scripts/build_place_names.py`) | [GeoNames](https://www.geonames.org), CC BY 4.0 |

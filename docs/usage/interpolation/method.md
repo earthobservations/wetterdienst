@@ -30,10 +30,6 @@ Only the stations with a weight, and those that come in where one of them has a 
 whose requests are limited, each timestamp weighs at most
 the 12 nearest stations listed for it. So a point those 12 do not surround is not answered there.
 
-![Four stations and the point between them, with their values](../../assets/interpolation.png)
-
-An illustration of a daily temperature at 50.0° N, 8.9° E, in kelvin.
-
 **Summary** takes, at each timestamp, the value of the nearest station that has one. It stops reading once every
 timestamp has a value. While one is missing it reads as many stations as below, and further only while the station
 list's dates, end dates with the `station_window_end_buffer` allowance, say that one may have it. It does not read on
@@ -42,7 +38,24 @@ for the future, for unpublished recent values, or for `subdaily` times of day th
 Forecasts, ECCC, networks whose station list gives no dates, KNMI and AEMET (limited requests) read no further than
 below.
 
-![A summary takes the value of one station at each timestamp](../../assets/summary.png)
+An example: in February 2009 the station nearest to 50.0° N, 8.9° E has no reading for two weeks, and the summary takes the next one.
+
+<!-- live-estimate summary -->
+
+Daily mean air temperature at 50.0° N, 8.9° E:
+
+| Station | Distance | Height | 10 Feb 2009 | In the summary |
+| --- | --- | --- | --- | --- |
+| Kahl/Main | 9.8 km | 108 m | no value | not taken |
+| Schaafheim-Schlierbach | 10.2 km | 155 m | 4.6 °C | taken |
+| Offenbach-Wetterpark | 12.9 km | 119 m | 4.0 °C | not taken |
+| Darmstadt | 20.7 km | 162 m | 5.1 °C | not taken |
+| Frankfurt/Main-Westend | 21.7 km | 121 m | 3.9 °C | not taken |
+| **Summary** | | | **4.6 °C** | |
+
+Source: Deutscher Wetterdienst, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+<!-- /live-estimate -->
 
 <details>
 <summary>How many stations a summary reads</summary>

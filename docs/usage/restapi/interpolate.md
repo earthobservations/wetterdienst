@@ -95,7 +95,7 @@ average:
       "dataset": "climate_summary",
       "parameter": "temperature_air_mean_2m",
       "timestamp": "2022-01-02T00:00:00.000000+00:00",
-      "value": 8.0461,
+      "value": 8.0344,
       "distance_mean": 13.37,
       "taken_station_ids": ["02480", "04411", "07341", "00917"]
     }
