@@ -233,8 +233,8 @@ class Coverage(NamedTuple):
     nearest: float
     #: whether the candidates listed at some timestamp of the answer give the point a value, had they all a reading
     listed_surround: bool
-    #: whether those that gave a value, at whatever timestamps, do. Where none gave one, True only if each of them was
-    #: read: one not read is one that could not have given the point a value beside the others
+    #: whether those that gave a value, at whatever timestamps, do. Where none gave one, True only if each of them that
+    #: is weighed at some timestamp was read: one not read could not have given the point a value beside the others
     values_surround: bool
     #: whether any of them gave a value
     gave_values: bool
@@ -461,7 +461,7 @@ def request_stations(  # noqa: C901, PLR0915
                 values_surround=(
                     weigh(tuple(series.name for series in columns)) is not None
                     if columns
-                    else all(s in read for s in plan.station_ids)
+                    else all(s in read for s in plan.station_ids if plan.listed.get_column(s).any())
                 ),
                 gave_values=bool(columns),
                 capped=bool(at_most.any()) and len(plan.station_ids) > STATIONS_UNDER_A_QUOTA,

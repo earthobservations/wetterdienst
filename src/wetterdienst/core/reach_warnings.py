@@ -309,8 +309,10 @@ def warn_point_not_surrounded(options: Options, unanswered: Collection[Surrounde
         groups.setdefault(key, []).append(parameter.name)
     for (of_key, radius, option), names in groups.items():
         resolution, dataset, listed, nearest = of_key.resolution, of_key.dataset, of_key.listed, of_key.nearest
+        # under a quota the judgement is of the nearest listed at each time, not of all that are counted here
+        among = "the nearest of " if of_key.capped else ""
         stations = (
-            f"the {listed} stations listed within {radius:g} km (the nearest {_km(nearest)} km away)"
+            f"{among}the {listed} stations listed within {radius:g} km (the nearest {_km(nearest)} km away)"
             if listed > 1
             else f"the one station listed within {radius:g} km ({_km(nearest)} km away)"
         )
@@ -319,7 +321,7 @@ def warn_point_not_surrounded(options: Options, unanswered: Collection[Surrounde
         elif of_key.gave_values:
             why = f"those of {stations} that gave a value do not surround the point"
         else:
-            why = f"without those that gave no value, {stations} do not surround the point"
+            why = f"without those that gave no value, {stations} do not surround the point at any time"
         notes = ""
         if of_key.capped:
             notes += " Of the stations listed at a time, only the nearest are weighed."

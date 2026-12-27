@@ -601,7 +601,7 @@ def test_under_a_quota_the_warning_speaks_of_the_nearest_stations_it_weighs(
     _estimate("interpolate", INSIDE, TEMPERATURE)
 
     (warning,) = _told(POINT_NOT_SURROUNDED)
-    assert "the 14 stations listed within 40 km" in warning["message"]
+    assert "the nearest of the 14 stations listed within 40 km" in warning["message"]
     assert "only the nearest are weighed" in warning["message"]
     assert "A wider distance" not in warning["message"]
     assert "`summarize` takes the nearest station's value" in warning["message"]
@@ -635,6 +635,24 @@ def test_under_a_quota_an_empty_station_at_the_point_is_told_though_stations_nev
 
     assert result.df.get_column("value").to_list() == [None]
     assert len(_told(POINT_NOT_SURROUNDED)) == 1
+
+
+def test_under_a_quota_empty_stations_in_front_of_others_that_are_never_weighed_are_told_by_neither(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The twelve nearest hold nothing, and the ring behind them is not asked (GH-5191)."""
+    near = {
+        f"2{i:04}": (52.0 + 0.05 * math.cos(i * math.pi / 6), 8.0 + 0.08 * math.sin(i * math.pi / 6), f"N{i}")
+        for i in range(12)
+    }
+    ring = {"30000": (52.3, 8.0, "A"), "30001": (51.7, 7.7, "B"), "30002": (51.7, 8.3, "C")}
+    _serve(monkeypatch, near | ring, _on(ring, "temperature_air_mean_2m"))
+    monkeypatch.setattr(DwdObservationRequest, "_station_read_costs_quota", True)
+
+    result = _estimate("interpolate", INSIDE, TEMPERATURE)
+
+    assert result.df.get_column("value").to_list() == [None]
+    assert _told(POINT_NOT_SURROUNDED) == []
 
 
 def test_a_station_left_out_for_its_height_is_named_and_not_counted_as_absent(
