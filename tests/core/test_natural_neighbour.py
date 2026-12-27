@@ -2,8 +2,11 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Tests of the natural neighbour weights (GH-5191)."""
 
+import json
 import math
+import os
 import random
+from pathlib import Path
 
 import pytest
 
@@ -205,3 +208,61 @@ def test_a_station_without_weight_can_be_left_out(seed: int) -> None:
     of_neighbours = natural_neighbour_weights([stations[i] for i in neighbours], (0.0, 0.0))
     assert of_neighbours is not None
     assert {neighbours[i]: weight for i, weight in of_neighbours.items()} == pytest.approx(weights, abs=1e-12)
+
+
+#: the cases the TypeScript port of the app is held to (`app/tests/unit/natural-neighbour.test.ts`)
+_PORT_FIXTURE = Path(__file__).parents[2] / "app" / "tests" / "fixtures" / "natural-neighbour.json"
+
+
+def _port_cases() -> list[tuple[str, tuple[float, float], list[tuple[float, float]]]]:
+    """Give stations of each kind the weights know, from a fixed seed."""
+    rng = random.Random(5191)  # noqa: S311
+    cases = []
+    for number in range(60):
+        stations = [(rng.uniform(-4e4, 4e4), rng.uniform(-4e4, 4e4)) for _ in range(rng.randint(2, 12))]
+        point = (rng.uniform(-2e4, 2e4), rng.uniform(-2e4, 2e4))
+        cases.append((f"scattered {number}", point, stations))
+    grid = [(x * 1000.0, y * 1000.0) for x in range(-2, 3) for y in range(-2, 3)]
+    for number in range(30):
+        stations = rng.sample(grid, rng.randint(3, 14))
+        point = (rng.randrange(-3, 4) * 500.0, rng.randrange(-3, 4) * 500.0)
+        cases.append((f"grid {number}", point, stations))
+    for number in range(20):
+        stations = [(rng.uniform(-4e4, 4e4), rng.uniform(-4e4, 4e4)) for _ in range(5)]
+        stations += [(x + rng.uniform(-0.2, 0.2), y) for x, y in stations[:2]]
+        cases.append((f"two stations in one place {number}", (0.0, 0.0), stations))
+    cases += [
+        ("on a station", (10.0, 10.0), [(10.0, 10.2), (500.0, 0.0), (0.0, 500.0)]),
+        ("on the edge", (0.0, 0.0), [(-1000.0, 0.0), (3000.0, 0.0), (-2000.0, 0.0), (0.0, 1000.0)]),
+        ("between two", (0.0, 0.0), [(-1000.0, 0.0), (3000.0, 0.0)]),
+        ("one station", (0.0, 0.0), [(1000.0, 0.0)]),
+        ("on a line", (0.0, 500.0), [(-1000.0, 0.0), (0.0, 0.0), (1000.0, 0.0)]),
+    ]
+    return cases
+
+
+def test_the_cases_of_the_typescript_port_are_what_the_function_gives() -> None:
+    """The app's port is held to these weights; `UPDATE_PORT_FIXTURE=1` writes them again (GH-5191)."""
+    cases = []
+    for name, point, stations in _port_cases():
+        weights = natural_neighbour_weights(stations, point)
+        cases.append(
+            {
+                "name": name,
+                "point": list(point),
+                "stations": [list(station) for station in stations],
+                "weights": None if weights is None else [weights.get(i, 0.0) for i in range(len(stations))],
+            }
+        )
+    if os.environ.get("UPDATE_PORT_FIXTURE"):
+        _PORT_FIXTURE.write_text(json.dumps(cases, indent=2) + "\n", encoding="utf-8")
+
+    recorded = json.loads(_PORT_FIXTURE.read_text(encoding="utf-8"))
+
+    assert [case["name"] for case in recorded] == [case["name"] for case in cases]
+    for case, held in zip(cases, recorded, strict=True):
+        assert held["stations"] == case["stations"], case["name"]
+        assert held["point"] == case["point"], case["name"]
+        assert held["weights"] == (None if case["weights"] is None else pytest.approx(case["weights"], abs=1e-9)), case[
+            "name"
+        ]

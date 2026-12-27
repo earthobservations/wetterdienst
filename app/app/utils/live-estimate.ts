@@ -1,6 +1,10 @@
 // The live example of interpolation and summary on the documentation's pages (GH-5175): what it asks the REST API, how the answer is read,
-// and the one thing it works out itself, the weights of an interpolation. Pure, and with no import of the app, so that the script that records the
-// example's answers (`scripts/record-live-estimate.mjs`) asks with the same requests.
+// and the one thing it works out itself, the weights of an interpolation (`natural-neighbour.ts`). Pure, and with no import of the app but
+// that, so that the script that records the example's answers (`scripts/record-live-estimate.mjs`) asks with the same requests.
+
+// with its extension, as `node` runs this file for the recording script
+import type { XY } from './natural-neighbour.ts'
+import { naturalNeighbourWeights } from './natural-neighbour.ts'
 
 export type LiveMode = 'interpolation' | 'summary'
 
@@ -330,100 +334,6 @@ export function utmZone(latitude: number, longitude: number): number {
       return 37
   }
   return Math.min(60, Math.floor((((longitude + 180) % 360) + 360) % 360 / 6) + 1)
-}
-
-type XY = [number, number]
-/** A corner of a convex polygon and the label of the edge that leaves it, -1 for the box the cutting started from */
-type Corner = [number, number, number]
-
-/** Keep the part of a convex polygon with `a*x + b*y <= c`; the edge the line leaves gets the label */
-function cut(polygon: Corner[], a: number, b: number, c: number, label: number): Corner[] {
-  const kept: Corner[] = []
-  polygon.forEach(([x, y, edge], k) => {
-    const [nx, ny] = polygon[(k + 1) % polygon.length]!
-    const here = a * x + b * y - c
-    const there = a * nx + b * ny - c
-    if (here <= 0)
-      kept.push([x, y, edge])
-    if ((here < 0 && there > 0) || (there < 0 && here > 0)) {
-      const t = here / (here - there)
-      // leaving the half plane the next edge runs along the line, entering it along the old edge
-      kept.push([x + (nx - x) * t, y + (ny - y) * t, here < 0 ? label : edge])
-    }
-    else if (here === 0 && there > 0) {
-      kept[kept.length - 1] = [x, y, label]
-    }
-  })
-  return kept
-}
-
-/** The area of a polygon whose corners run anticlockwise */
-function area(polygon: Corner[]): number {
-  const [x0, y0] = polygon[0] ?? [0, 0]
-  let twice = 0
-  for (let k = 1; k + 1 < polygon.length; k++) {
-    const [ax, ay] = polygon[k]!
-    const [bx, by] = polygon[k + 1]!
-    twice += (ax - x0) * (by - y0) - (bx - x0) * (ay - y0)
-  }
-  return twice / 2
-}
-
-/**
- * The natural neighbour (Sibson) weight of each place as seen from the origin, as the backend's `core/natural_neighbour.py` gives it: the Voronoi
- * cell the origin would have among the places is taken out of theirs, and a place's weight is the share of that cell that was its own. Null where
- * the places do not surround the origin. Two places at one spot are not handled: the backend names only stations with a weight.
- */
-export function naturalNeighbourWeights(places: readonly XY[]): number[] | null {
-  const distances = places.map(([x, y]) => Math.hypot(x, y))
-  const on = distances.findIndex(distance => distance <= 0.5)
-  if (on >= 0)
-    return places.map((_, index) => index === on ? 1 : 0)
-  if (places.length < 2)
-    return null
-  const directions = places.map(([x, y], index) => ({ angle: Math.atan2(y, x), index })).sort((a, b) => a.angle - b.angle)
-  let gap = 0
-  directions.forEach(({ angle }, k) => {
-    const next = k + 1 < directions.length ? directions[k + 1]!.angle : directions[0]!.angle + 2 * Math.PI
-    gap = Math.max(gap, next - angle)
-  })
-  if (gap > Math.PI + 1e-6)
-    return null
-  if (gap >= Math.PI - 1e-6) {
-    // on the line between two stations of the edge: linear between them
-    if (places.length !== 2)
-      return null
-    return [distances[1]! / (distances[0]! + distances[1]!), distances[0]! / (distances[0]! + distances[1]!)]
-  }
-  const bisector = (cell: Corner[], index: number) => {
-    const [x, y] = places[index]!
-    return cut(cell, x, y, (x * x + y * y) / 2, index)
-  }
-  // cut out of a small box first, and of a larger one while the cell reaches its sides
-  let cell: Corner[] = []
-  for (let side = 2 * Math.max(...distances); ; side *= 100) {
-    cell = [[-side, -side, -1], [side, -side, -1], [side, side, -1], [-side, side, -1]]
-    for (let index = 0; index < places.length; index++)
-      cell = bisector(cell, index)
-    if (cell.every(([, , label]) => label >= 0))
-      break
-  }
-  const neighbours = [...new Set(cell.map(([, , label]) => label))]
-  const areas = places.map((_, i) => {
-    if (!neighbours.includes(i))
-      return 0
-    const [xi, yi] = places[i]!
-    let part = cell
-    for (const j of neighbours) {
-      const [xj, yj] = places[j]!
-      // nearer to i than to j
-      if (i !== j)
-        part = cut(part, xj - xi, yj - yi, (xj * xj + yj * yj - xi * xi - yi * yi) / 2, j)
-    }
-    return area(part)
-  })
-  const total = areas.reduce((sum, value) => sum + value, 0)
-  return areas.map(value => value / total)
 }
 
 export interface Share {
