@@ -83,6 +83,13 @@ describe('the sections of a page', () => {
     const body = await parseBody(`## Long\n\n${Array.from({ length: 80 }, (_, at) => `Paragraph ${at} of some words.`).join('\n\n')}\n`)
     expect(sectionsIn(body).sections[0]!.text.length).toBeLessThanOrEqual(600)
   })
+
+  it('keep the issues that are cited after those characters, each once', async () => {
+    const body = await parseBody(`## Long\n\nFirst (GH-1).\n\n${'word '.repeat(150)}\n\nLater (GH-22).\n\nLast (GH-1, GH-22).\n`)
+    const { text } = sectionsIn(body).sections[0]!
+    expect(text.match(/GH-\d+/g)).toEqual(['GH-1', 'GH-22'])
+    expect(text).not.toContain('Later')
+  })
 })
 
 describe('the entries of the index', () => {
@@ -106,6 +113,50 @@ describe('the entries of the index', () => {
     const station = searchDocs(index, 'station')
     expect(station.map(hit => [hit.kind, hit.score])).toEqual([[DOCS_PAGE_KIND, 10], [DOCS_SECTION_KIND, 3]])
     expect(searchDocs(index, 'compact').map(hit => hit.to)).toEqual(['/docs/usage/station_ids#the-compact-text'])
+  })
+})
+
+describe('the entries of the changelog', () => {
+  const sections = [
+    { id: '_230-2027-05-05', depth: 2 as const, heading: '2.3.0 - 2027-05-05', text: '' },
+    { id: 'added', depth: 3 as const, heading: 'Added', text: 'A new option.' },
+    { id: 'fixed', depth: 3 as const, heading: 'Fixed', text: 'A crash since 1.0.0 (GH-7).' },
+    { id: '_100-2026-01-01', depth: 2 as const, heading: '1.0.0 - 2026-01-01', text: '' },
+    { id: 'fixed-1', depth: 3 as const, heading: 'Fixed', text: 'A typo.' },
+  ]
+  const page = (route: string) => ({ route, title: 'Changelog', description: '', lead: '', sections })
+
+  it('are one for each version: the words and the headings under it are searched there, and the excerpt starts with the words', () => {
+    const docs = docsOf([page('/docs/changelog')])
+    expect(docs.map(doc => [doc.title, doc.to])).toEqual([
+      ['Changelog', '/docs/changelog'],
+      ['2.3.0 - 2027-05-05', '/docs/changelog#_230-2027-05-05'],
+      ['1.0.0 - 2026-01-01', '/docs/changelog#_100-2026-01-01'],
+    ])
+    expect(docs[1]!.text).toBe('A new option. A crash since 1.0.0 (GH-7). Added Fixed')
+    expect(docs[1]!.summary).toBe('A new option. A crash since 1.0.0 (GH-7).')
+    // the `###` of any other page stay results
+    expect(docsOf([page('/docs/usage/other')])).toHaveLength(1 + sections.length)
+  })
+
+  it('stand after every page and section where the query does not ask for them, however well they match', () => {
+    const index = buildIndex([
+      ...docsOf([page('/docs/changelog')]),
+      // a page and a section that hold the words only in part, below what the versions score
+      { kind: DOCS_PAGE_KIND, title: 'Upgrade', text: 'from 1.0.0', to: '/docs/upgrade' },
+      { kind: DOCS_SECTION_KIND, title: 'Installation', text: 'from 1.0.0', to: '/docs/upgrade#installation' },
+    ])
+    // 2.3.0 has `0` in its title and `1` in its text, which scores above the two: it stands after them, and scores no more than the last
+    expect(searchDocs(index, '1.0.0').map(hit => [hit.to, hit.score])).toEqual([
+      ['/docs/changelog#_100-2026-01-01', 20],
+      ['/docs/upgrade', 6],
+      ['/docs/upgrade#installation', 6],
+      ['/docs/changelog#_230-2027-05-05', 6],
+    ])
+    // the page's title is a word of the version's too: `changelog 1.0.0` asks for that version
+    expect(searchDocs(index, 'changelog 1.0.0')[0]?.to).toBe('/docs/changelog#_100-2026-01-01')
+    // what only the changelog has is found all the same
+    expect(searchDocs(index, 'typo').map(hit => hit.to)).toEqual(['/docs/changelog#_100-2026-01-01'])
   })
 })
 
