@@ -42,6 +42,7 @@ POINT = (52.0, 8.0)
 TEMPERATURE = "temperature_air_mean_2m"
 PRECIPITATION = "precipitation_amount"
 HUMIDITY = "humidity_relative_mean"
+AT_A_TERMIN = "temperature_air_2m"
 DAYS = [dt.datetime(2024, 7, day, tzinfo=UTC) for day in range(1, 11)]
 
 
@@ -69,10 +70,15 @@ def _read(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def _summarize(
-    parameters: list[str], days: list[dt.datetime], elevation: float | None = None, options: Options | None = None
+    parameters: list[str],
+    days: list[dt.datetime],
+    elevation: float | None = None,
+    options: Options | None = None,
+    resolution: str = "daily",
+    dataset: str = "climate_summary",
 ) -> pl.DataFrame:
     request = DwdObservationRequest(
-        parameters=[f"daily/climate_summary/{name}" for name in parameters],
+        parameters=[f"{resolution}/{dataset}/{name}" for name in parameters],
         start=days[0],
         end=days[-1],
         options=options,
@@ -187,6 +193,56 @@ def test_a_list_without_dates_reads_only_for_a_gap_between_values(
     _summarize([TEMPERATURE], DAYS)
 
     assert len(read) == expected_read
+
+
+@pytest.mark.parametrize(
+    ("resolution", "dataset", "days"),
+    [
+        ("monthly", "climate_summary", [dt.datetime(2020, month, 1, tzinfo=UTC) for month in range(1, 5)]),
+        ("annual", "climate_summary", [dt.datetime(year, 1, 1, tzinfo=UTC) for year in range(2017, 2021)]),
+    ],
+)
+def test_a_list_that_begins_within_a_month_or_year_covers_it(
+    monkeypatch: pytest.MonkeyPatch, resolution: str, dataset: str, days: list[dt.datetime]
+) -> None:
+    """Ten near stations lack the first month or year; two farther ones, listed from its middle on, have it."""
+    stations = _stations(12)
+    near, far = _series(days[1:]), _series(days)
+    _serve(
+        monkeypatch,
+        stations,
+        {station_id: {TEMPERATURE: near if int(station_id) < 10 else far} for station_id in stations},
+        started={station_id: days[0] + dt.timedelta(days=14) for station_id in stations},
+        resolution=resolution,
+        dataset=dataset,
+    )
+
+    df = _summarize([TEMPERATURE], days, resolution=resolution)
+
+    assert df["taken_station_id"].to_list() == ["00010", "00000", "00000", "00000"]
+
+
+@pytest.mark.parametrize("started", [dt.datetime(1850, 1, 1, tzinfo=UTC), None], ids=["dated", "dateless"])
+def test_hours_no_station_reports_are_not_read_for(
+    monkeypatch: pytest.MonkeyPatch, started: dt.datetime | None
+) -> None:
+    """A subdaily grid is hourly and DWD reads three times a day: complete data reads what it read before."""
+    days = [dt.datetime(2010, 7, day, hour, tzinfo=UTC) for day in range(1, 11) for hour in (6, 12, 18)]
+    stations = _stations(19)
+    _serve(
+        monkeypatch,
+        stations,
+        {station_id: {AT_A_TERMIN: _series(days)} for station_id in stations},
+        started=dict.fromkeys(stations, started),
+        resolution="subdaily",
+        dataset="temperature_air",
+    )
+    read = _read(monkeypatch)
+
+    df = _summarize([AT_A_TERMIN], days, resolution="subdaily", dataset="temperature_air")
+
+    assert df["value"].drop_nulls().len() == len(days)
+    assert len(read) == 8
 
 
 def test_the_options_still_say_how_far_it_reads_while_a_value_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:

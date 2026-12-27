@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import logging
+from functools import cache
 from typing import TYPE_CHECKING, cast
 
 import polars as pl
@@ -186,21 +187,20 @@ def request_stations(
     values._left_out_of_estimate = left_out  # noqa: SLF001
 
     # which stations are read is the walk's to say, asked before each one is (GH-5169)
-    walk = SummaryWalk(
-        stations_ranked,
-        stations_by_id,
-        counts,
-        param_dict,
-        grid={
-            parameter.dataset.resolution.name: build_date_grid(
-                parameter.dataset.resolution.value,
-                cast("dt.datetime", stations_ranked.request.start),
-                cast("dt.datetime", stations_ranked.request.end),
-            ).to_series()
-            for parameter in estimated_parameters(request, "summary")
-        },
-        elevation=elevation,
-    )
+    resolutions = {
+        parameter.dataset.resolution.name: parameter.dataset.resolution.value
+        for parameter in estimated_parameters(request, "summary")
+    }
+
+    @cache
+    def grid(resolution_name: str) -> pl.Series:
+        return build_date_grid(
+            resolutions[resolution_name],
+            cast("dt.datetime", stations_ranked.request.start),
+            cast("dt.datetime", stations_ranked.request.end),
+        ).to_series()
+
+    walk = SummaryWalk(stations_ranked, stations_by_id, counts, param_dict, grid=grid, elevation=elevation)
     values._passes_over = walk.passes_over  # noqa: SLF001
     for result in tqdm(
         values.query(),

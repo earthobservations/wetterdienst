@@ -27,6 +27,8 @@ from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.metadata import ParameterModel
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from wetterdienst.core.util import HeightCorrection, StationsInReach, _ParameterData
     from wetterdienst.model.result import StationsResult
     from wetterdienst.options import Options
@@ -34,10 +36,10 @@ if TYPE_CHECKING:
 ParameterKey = tuple[str, str, str]
 
 #: a timestamp this recent, and newer than every value read, is taken as not published yet and is read for no further,
-#: since a list can say a station reports up to today (GHCN gives a year) while the source lags. Longer for a month
-#: and a year, which are published once they are over (the list end lags of `limit_to_window`)
+#: since a list can say a station reports up to today (GHCN gives a year) while the source lags. Counted from the
+#: timestamp, which is the start of its month or year, so longer for those: they are published once they are over
 _PUBLICATION_LAG = dt.timedelta(days=30)
-_PUBLICATION_LAG_OF = {Resolution.MONTHLY.name: dt.timedelta(days=62), Resolution.ANNUAL.name: dt.timedelta(days=732)}
+_PUBLICATION_LAG_OF = {Resolution.MONTHLY.value: dt.timedelta(days=62), Resolution.ANNUAL.value: dt.timedelta(days=457)}
 
 
 class _Listed(NamedTuple):
@@ -61,9 +63,9 @@ def _listed_dates(df_stations_ranked: pl.DataFrame, *, bounds_hold: bool) -> dic
         end = row["end_timestamp"] if dated else None
         if start is not None:
             start = start.replace(hour=0, minute=0, second=0, microsecond=0)
-            if row["resolution"] == Resolution.MONTHLY.name:
+            if row["resolution"] == Resolution.MONTHLY.value:
                 start = start.replace(day=1)
-            elif row["resolution"] == Resolution.ANNUAL.name:
+            elif row["resolution"] == Resolution.ANNUAL.value:
                 start = start.replace(month=1, day=1)
         if end is not None:
             end = end.replace(hour=23, minute=59, second=59, microsecond=999999)
@@ -84,7 +86,7 @@ class SummaryWalk:
         counts: dict[ParameterKey, StationsInReach],
         param_dict: dict[ParameterKey, _ParameterData],
         *,
-        grid: dict[str, pl.Series],
+        grid: Callable[[str], pl.Series],
         elevation: float | None,
     ) -> None:
         """Hold the ranking and the parameter data the walk fills, which is read anew at each station.
@@ -94,7 +96,7 @@ class SummaryWalk:
             stations_by_id: one row per station, in the order the walk reads them
             counts: what each parameter has in its radius (`count_stations_in_reach`)
             param_dict: the columns each parameter took so far
-            grid: the timestamps the answer has, by resolution name
+            grid: gives the timestamps the answer has for a resolution name; asked once a station has given values
             elevation: the elevation asked about
 
         """
@@ -122,14 +124,14 @@ class SummaryWalk:
     def passes_over(self, station_id: str) -> bool:
         """Say whether the walk leaves the station unread, going by what the stations before it gave."""
         distance = self._stations_by_id[station_id]["distance"]
-        # the parameters a station this far out can still be taken for, with the timestamps they are missing
-        missing = {
-            key: self._missing(key)
+        # the parameters a station this far out can still be taken for
+        wanted = [
+            key
             for key, in_reach in self._counts.items()
             # as the walk asks it: nothing is beyond a radius that is NaN
             if in_reach.total and not distance > self._options.geo_station_distance_for(key[2], key[0])
-        }
-        if all(key in self._param_dict and gaps.is_empty() for key, gaps in missing.items()):
+        ]
+        if all(key in self._param_dict and self._missing(key).is_empty() for key in wanted):
             return True
         awaiting = parameters_awaiting_a_station(
             self._counts, self._param_dict, self._options, self._elevation, distance
@@ -137,10 +139,11 @@ class SummaryWalk:
         out_of_range = parameters_out_of_range(self._param_dict, self._options, distance)
         if not collection_is_done(self._param_dict, awaiting, out_of_range):
             return False
-        gaps = {key: timestamps for key, timestamps in missing.items() if not timestamps.is_empty()}
+        gaps = {key: missing for key in wanted if not (missing := self._missing(key)).is_empty()}
         if not any(self._could_give(station_id, key) for key in gaps):
             return True
-        for key, timestamps in gaps.items():
+        for key, gap in gaps.items():
+            timestamps = self._reportable(key, gap)
             first, last = self._values_span(key)
             if any(
                 self._listed_over(later, key, timestamps, first, last)
@@ -151,12 +154,30 @@ class SummaryWalk:
 
     def _missing(self, key: ParameterKey) -> pl.Series:
         """Give the timestamps of the answer that have no value for the parameter yet, in order."""
-        grid = self._grid[key[0]]
+        grid = self._grid(key[0])
         param_data = self._param_dict.get(key)
         if param_data is None or param_data.values.width < 2:
             return grid
         columns = param_data.values.drop("timestamp")
         return grid.filter(columns.select(pl.all_horizontal(pl.all().is_null())).to_series())
+
+    def _reportable(self, key: ParameterKey, missing: pl.Series) -> pl.Series:
+        """Leave of the missing timestamps those at a time of day the parameter has had a value at; all, if none yet.
+
+        A grid can be finer than the source: it is hourly for `subdaily`, which DWD reports three times a day, and
+        MOSMIX gives some elements every three to twenty-four hours. No station fills the hours between, and reading on
+        for them would read every station in reach.
+        """
+        param_data = self._param_dict.get(key)
+        if param_data is None or param_data.values.width < 2:
+            return missing
+        columns = param_data.values.drop("timestamp")
+        seen = param_data.values.get_column("timestamp").filter(
+            columns.select(pl.any_horizontal(pl.all().is_not_null())).to_series()
+        )
+        if seen.is_empty():
+            return missing
+        return missing.filter(missing.dt.time().is_in(seen.dt.time().unique().to_list()))
 
     def _could_give(self, station_id: str, key: ParameterKey) -> bool:
         """Say whether the station has the parameter's dataset within its radius and can answer at the elevation."""
