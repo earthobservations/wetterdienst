@@ -167,10 +167,11 @@ describe('the index of the sections', () => {
     const pages = loaded.docs.filter(doc => doc[0] === 'docs-page')
     expect(pages).toHaveLength(result.pages.length)
     expect(loaded.docs.length).toBeGreaterThan(generated ? 2500 : result.pages.length * 2)
-    // the whole index is loaded when the search first opens: 1.1 MB raw and 275 kB gzipped are the bounds this build is held to (886 kB and
-    // 215 kB when it was made, 1,020 kB and 250 kB with the pages of the REST API under `usage/restapi/`, GH-5030)
-    expect(raw().length).toBeLessThan(1_100_000)
-    expect(gzipSync(raw()).length).toBeLessThan(275_000)
+    // the whole index is loaded when the search first opens: 1.15 MB raw and 290 kB gzipped are the bounds this build is held to (886 kB and
+    // 215 kB when it was made, 1,020 kB and 250 kB with the pages of the REST API under `usage/restapi/`, GH-5030;
+    // 1,100 kB with the changelog's next entry on top of what had gathered by GH-5169)
+    expect(raw().length).toBeLessThan(1_150_000)
+    expect(gzipSync(raw()).length).toBeLessThan(290_000)
   })
 
   it('leads every result to a page of the documentation, at a heading that page has', () => {

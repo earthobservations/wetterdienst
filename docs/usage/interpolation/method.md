@@ -35,9 +35,9 @@ below.
 These counts hold for an interpolation, and for a summary while a value is missing. Once four stations have values, a
 further one is read as a matter of course if it adds at least 10 % more timestamps with four values
 (`geo_min_gain_of_value_pairs`). Three more that add less are read as well (`geo_num_additional_stations`). An
-interpolation reads more while no group surrounds the point. The search for surrounding groups looks at the nearest
-30 stations of a parameter at most; if none of their groups surrounds the point, it takes the group of the triangle the
-point lies in.
+interpolation reads more while no group surrounds the point. The search for surrounding groups looks at
+the nearest 30 stations of a parameter at most; if none of their groups surrounds the point, it takes the group of the
+triangle the point lies in.
 
 </details>
 
