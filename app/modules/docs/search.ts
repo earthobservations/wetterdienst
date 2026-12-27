@@ -13,7 +13,7 @@ import { buildIndex, excerpt } from '../../app/utils/search-index'
 /** How much of the text of a section is searched: the first paragraphs say what a section is about */
 const TEXT_LIMIT = 600
 
-/** An issue or pull request as the changelog cites it: searched wherever it stands, also past `TEXT_LIMIT` */
+/** An issue or pull request as the changelog (and now and then a page) cites it: searched wherever it stands, also past `TEXT_LIMIT` */
 const ISSUE = /\bGH-\d+\b/g
 
 /** Where the index is published, a file of the server like the navigation: `DOCS_SEARCH_URL` of the app */

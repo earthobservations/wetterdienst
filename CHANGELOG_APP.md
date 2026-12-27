@@ -19,9 +19,9 @@ Types of changes:
 ### Changed
 
 - `[Docs]` the search no longer lists the `Added`, `Changed`, `Fixed` and like headings of the
-  changelog as results: each version is one result, found by the text under those headings. An
-  issue number (`GH-1234`) is found wherever the changelog cites it, not only near the start of a
-  list (GH-5192)
+  changelog as results: each version is one result, which the words under those headings find, and
+  it comes after the pages unless its number is searched for. An issue number (`GH-1234`) is found
+  wherever the changelog cites it, not only near the start of a list (GH-5192)
 
 ## [0.71.0] - 2026-12-27
 

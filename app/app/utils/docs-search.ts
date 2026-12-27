@@ -3,7 +3,7 @@
 
 import type { Hit, SearchIndex } from './search-index'
 import { rankOfHits } from './palette'
-import { matchesQuery, searchIndex, wordCount } from './search-index'
+import { matchesQuery, searchIndex } from './search-index'
 
 /** The kind of the entry of a page and of a section */
 export const DOCS_PAGE_KIND = 'docs-page'
@@ -51,28 +51,25 @@ export function stemOf(word: string): string | null {
   return null
 }
 
-/** The most a word counts that stands in the text and not in a title (`weigh` of the matching) */
-const TEXT_WEIGHT = 3
-
 /**
- * A version of the changelog counts for its title only where its title and the page's (`changelog 0.210.0`) hold every word of the query. Its own
- * title is a number and a date, and its text all that changed: else `0.139.0` finds the `0` in the title of each version and `139` in the text of some, and puts those above the pages.
+ * Whether a hit is a version of the changelog that the query does not ask for: one whose title and page's title do not hold every word of it. Its
+ * text is all that changed, so it holds the words of many a query.
  */
-function weighChangelog(hit: Hit, query: string): Hit {
-  if (!hit.to.startsWith('/docs/changelog#') || matchesQuery(query, [hit.title, hit.context]))
-    return hit
-  return { ...hit, score: Math.min(hit.score, TEXT_WEIGHT * wordCount(query)) }
+function isAside(hit: Hit, query: string): boolean {
+  return hit.to.startsWith('/docs/changelog#') && !matchesQuery(query, [hit.title, hit.context])
 }
 
-/** The pages and sections of the documentation that answer a query, best first: a version that counts as text stands after what it then scores alike with */
+/**
+ * The pages and sections of the documentation that answer a query, best first. The versions of the changelog that it does not ask for come after
+ * all else, however well they match: they push no page down. None of them scores more than the last hit before them, so that the group is ranked
+ * by what stands first in it (`rankOfDocs`).
+ */
 export function searchDocs(index: SearchIndex, query: string): Hit[] {
-  const kept: Hit[] = []
-  const lowered: Hit[] = []
-  for (const hit of searchIndex(index, query, stemOf)) {
-    const weighed = weighChangelog(hit, query)
-    ;(weighed.score < hit.score ? lowered : kept).push(weighed)
-  }
-  return rankDocs([...kept, ...lowered])
+  const hits = searchIndex(index, query, stemOf)
+  const ranked = rankDocs(hits.filter(hit => !isAside(hit, query)))
+  const last = ranked.at(-1)
+  const aside = rankDocs(hits.filter(hit => isAside(hit, query)))
+  return [...ranked, ...aside.map(hit => last ? { ...hit, score: Math.min(hit.score, last.score) } : hit)]
 }
 
 /** Whether a value is an index the search can read: a file that is not one (the app's shell answers a missing file with a 200) is no index */

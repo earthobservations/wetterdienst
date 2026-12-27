@@ -194,12 +194,14 @@ describe('the index of the sections', () => {
     expect(searchDocs(loaded, query).find(hit => hit.to.startsWith('/docs/changelog#'))?.to).toContain(version)
   })
 
-  // the `3` is in the title of many a version, `python` and `10` are in the text of some
-  it('keeps the versions that match a query only in part below the pages', () => {
+  // words that the changelog's long entries hold as well: its versions stand after every page and section
+  it.each(['python 3.10', 'python 3.14', 'duckdb 1.4', 'forecast 10 days', 'cache', 'security'])('keeps the versions below everything else for %s', (query) => {
     const loaded = index()
     if (!isSearchIndex(loaded))
       throw new Error('no index')
-    expect(searchDocs(loaded, 'python 3.10')[0]?.to).not.toContain('/docs/changelog')
+    const version = searchDocs(loaded, query).map(hit => hit.to.startsWith('/docs/changelog#'))
+    expect(version.slice(version.indexOf(true)).every(Boolean)).toBe(true)
+    expect(version[0]).toBe(false)
   })
 
   it('finds a word that only an old entry of the changelog has', () => {

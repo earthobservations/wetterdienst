@@ -139,21 +139,24 @@ describe('the entries of the changelog', () => {
     expect(docsOf([page('/docs/usage/other')])).toHaveLength(1 + sections.length)
   })
 
-  it('count for their title only where it holds every word of the query', () => {
+  it('stand after every page and section where the query does not ask for them, however well they match', () => {
     const index = buildIndex([
       ...docsOf([page('/docs/changelog')]),
+      // a page and a section that hold the words only in part, below what the versions score
       { kind: DOCS_PAGE_KIND, title: 'Upgrade', text: 'from 1.0.0', to: '/docs/upgrade' },
       { kind: DOCS_SECTION_KIND, title: 'Installation', text: 'from 1.0.0', to: '/docs/upgrade#installation' },
     ])
-    // 2.3.0 has `0` in its title and `1` in its text: it stands below the page and the section, which have them in their text as well
+    // 2.3.0 has `0` in its title and `1` in its text, which scores above the two: it stands after them, and scores no more than the last
     expect(searchDocs(index, '1.0.0').map(hit => [hit.to, hit.score])).toEqual([
       ['/docs/changelog#_100-2026-01-01', 20],
       ['/docs/upgrade', 6],
       ['/docs/upgrade#installation', 6],
       ['/docs/changelog#_230-2027-05-05', 6],
     ])
-    // the page's title is a word of the title too: `changelog 1.0.0` asks for that version
+    // the page's title is a word of the version's too: `changelog 1.0.0` asks for that version
     expect(searchDocs(index, 'changelog 1.0.0')[0]?.to).toBe('/docs/changelog#_100-2026-01-01')
+    // what only the changelog has is found all the same
+    expect(searchDocs(index, 'typo').map(hit => hit.to)).toEqual(['/docs/changelog#_100-2026-01-01'])
   })
 })
 
