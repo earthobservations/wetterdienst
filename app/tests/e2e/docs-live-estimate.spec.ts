@@ -97,6 +97,26 @@ test('is used with the keyboard: the dates, the day shown and the point from the
   await expect.poll(() => asked).toEqual(['/api/interpolate', '/api/values'])
 })
 
+test('keeps the slider on the day shown when an answer has a longer range', async ({ page, baseURL }) => {
+  const within = (url: URL) => {
+    const [first, last] = url.searchParams.get('timestamp')!.split('/')
+    const answer = recorded.interpolation.estimate
+    return { ...answer, values: answer.values.filter((row: { timestamp: string }) => row.timestamp.slice(0, 10) >= first! && row.timestamp.slice(0, 10) <= last!) }
+  }
+  await backend(page, baseURL!, [], { interpolate: within })
+  await open(page, PAGE)
+  await page.getByLabel('First day').fill('2022-01-10')
+  await page.getByLabel(/Last day/).fill('2022-01-12')
+  await page.getByTestId('live-estimate-update').click()
+  await expect(page.getByTestId('live-estimate-date')).toHaveText('10 Jan 2022')
+  await page.getByLabel('First day').fill('2022-01-01')
+  await page.getByLabel(/Last day/).fill('2022-01-31')
+  await page.getByTestId('live-estimate-update').click()
+  const day = page.getByLabel(/Day shown/)
+  await expect(day).toHaveAttribute('max', '30')
+  await expect(day).toHaveValue('9')
+})
+
 test('says that a request failed, and keeps the example', async ({ page, baseURL }) => {
   await backend(page, baseURL!, [], { interpolate: () => new ApiFailure(503, 'The server is busy.') })
   await open(page, PAGE)

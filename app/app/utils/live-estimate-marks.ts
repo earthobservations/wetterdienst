@@ -18,7 +18,8 @@ export const STATION_PATHS = [
 ] as const
 
 export const colorOf = (slot: number, dark: boolean) => STATION_COLORS[dark ? 'dark' : 'light'][slot % STATION_COLORS.light.length]!
-export const pathOf = (slot: number) => STATION_PATHS[slot % STATION_PATHS.length]!
+// past the last colour the shapes start one further on, so that no two stations share both
+export const pathOf = (slot: number) => STATION_PATHS[(slot + Math.floor(slot / STATION_PATHS.length)) % STATION_PATHS.length]!
 
 /** The mark as markup, for Leaflet's icons; `size` in pixels, `hollow` for a station with no part in the value shown */
 export function stationMarkSvg(slot: number, dark: boolean, size: number, hollow = false): string {

@@ -11,6 +11,7 @@ import {
   utmZone,
   valuesRequest,
 } from '../../app/utils/live-estimate'
+import { colorOf, pathOf } from '../../app/utils/live-estimate-marks'
 
 // The live example of interpolation and summary (GH-5175): what it asks, and the triangle it works out from the stations' positions, which is
 // held to the backend's projection (`utm.from_latlon`) and to the values the backend answered (`live-estimate-example.test.ts`).
@@ -152,5 +153,11 @@ describe('liveData and dayView', () => {
     const request = { ...REQUEST, mode: 'summary' } as const
     expect(dayView(data, request, '2022-01-01').rows.map(r => [r.station.id, r.role, r.value])).toEqual([['near', 'not taken', null], ['far', 'taken', 1]])
     expect(dayView(data, request, '2022-01-02').rows.every(r => !r.used)).toBe(true)
+  })
+})
+
+describe('the stations\' marks', () => {
+  it('give no two stations of an answer the same colour and shape, also past the six colours', () => {
+    expect(new Set(Array.from({ length: 12 }, (_, slot) => `${colorOf(slot, false)} ${pathOf(slot)}`)).size).toBe(12)
   })
 })

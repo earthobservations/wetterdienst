@@ -251,6 +251,28 @@ describe('the live example of the documentation', () => {
     calls[2]!.answer({ values: [{ station_id: '9', timestamp: '2022-01-01T00:00:00+00:00', value: 5 }] })
   })
 
+  it('gives up what is on its way, and the Retry, when the boxes then name no request', async () => {
+    const { change, submit, get } = await mount()
+    await submit()
+    await asked(1)
+    calls[0]!.fail()
+    await settled(() => expect(get('live-estimate-error').exists()).toBe(true))
+    await change('Latitude', '')
+    await submit()
+    expect(get('live-estimate-invalid').exists()).toBe(true)
+    expect(get('live-estimate-error').exists()).toBe(false)
+    await change('Latitude', '50')
+    await submit()
+    await asked(2)
+    await change('Latitude', '')
+    await submit()
+    calls[1]!.answer(estimate(99))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(get('live-estimate-value').text()).toBe('10.1 °C')
+    expect(get('live-estimate-status').text()).not.toContain('Asking')
+  })
+
   it('links the same request in the Explorer', async () => {
     const { get } = await mount()
     expect(get('live-estimate-explorer').attributes('href')).toContain('mode=interpolation')

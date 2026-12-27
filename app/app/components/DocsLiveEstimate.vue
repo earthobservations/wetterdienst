@@ -78,10 +78,10 @@ let controller: AbortController | undefined
 
 const view = computed(() => dayView(shown.value.data, shown.value.request, date.value))
 const dates = computed(() => shown.value.data.estimates.map(row => row.date))
-const dayIndex = computed({
-  get: () => Math.max(0, dates.value.indexOf(date.value)),
-  set: (index: number) => { date.value = dates.value[index] ?? date.value },
-})
+const dayIndex = computed(() => Math.max(0, dates.value.indexOf(date.value)))
+function slide(event: Event) {
+  date.value = dates.value[Number((event.target as HTMLInputElement).value)] ?? date.value
+}
 const hasValues = computed(() => shown.value.data.estimates.some(row => row.value !== null))
 const license = computed(() => shown.value.data.license)
 
@@ -160,6 +160,10 @@ function submit() {
   const read = readForm(form, mode.value, parameter.value)
   if ('error' in read) {
     invalid.value = read.error
+    // nothing older is to arrive, or be retried, under controls that now say something else
+    controller?.abort()
+    busy.value = false
+    failure.value = ''
     return
   }
   invalid.value = ''
@@ -342,7 +346,7 @@ const localePath = useAppLocalePath()
 
     <label v-if="dates.length" :for="`${id}-day`" class="live-estimate-day">
       <span>Day shown: <strong data-testid="live-estimate-date">{{ dayText(date) }}</strong></span>
-      <input :id="`${id}-day`" v-model.number="dayIndex" type="range" min="0" :max="dates.length - 1" :aria-valuetext="dayText(date)">
+      <input :id="`${id}-day`" type="range" min="0" :max="dates.length - 1" :value="dayIndex" :aria-valuetext="dayText(date)" @input="slide">
     </label>
 
     <div class="live-estimate-tablebox">
