@@ -22,9 +22,9 @@ WORKDIR /app
 COPY uv.lock pyproject.toml ./
 
 # Install the dependencies first, without the project (GH-2952): this layer depends on the two files
-# above only, so a change in src/ leaves it cached and does not compile h5py, duckdb and the others
-# again (they have no wheel for Python 3.15 yet, GH-2568). The cache mount does not travel with the
-# layer cache of the CI, the layer itself does.
+# above only, so a change in src/ leaves it cached and does not compile again the dependencies that
+# have no wheel for Python 3.15 yet, h5py among them (GH-2568). The cache mount does not travel with
+# the layer cache of the CI, the layer itself does.
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
     uv sync --frozen --active --no-install-project \
     --extra bufr --extra cratedb --extra duckdb --extra export --extra influxdb --extra interpolation --extra plotting --extra postgresql --extra radar --extra radarplus --extra restapi --extra mcp --extra metrics
