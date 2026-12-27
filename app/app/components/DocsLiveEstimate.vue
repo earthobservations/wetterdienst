@@ -30,8 +30,9 @@ import { withinDeadline } from '~/utils/within-deadline'
 // The live example of interpolation and summary on a page of the documentation (GH-5175), which `<!-- live-estimate <mode> -->` of a page
 // becomes (`modules/docs/convert.ts`; the table between the marks is what GitHub and the served Markdown show). It opens with a recorded answer
 // (`app/data/live-estimate-example.json`, `scripts/record-live-estimate.mjs`) and asks the API only when the reader changes something: two requests
-// for each change, the estimate and the stations' readings. The server draws it with its table, so it is read without JavaScript; the map and the
-// chart, with Leaflet and ECharts, are fetched when they come into view, into boxes of their own height.
+// for each change, the estimate and the stations' readings (a third where a summary took a station beyond the nearest five). The server draws it
+// with its table, so it is read without JavaScript; the map and the chart, with Leaflet and ECharts, are fetched when they come into view, into
+// boxes of their own height.
 
 const props = defineProps<{ mode: string }>()
 
@@ -605,8 +606,8 @@ const localePath = useAppLocalePath()
 .live-estimate tbody th {
   font-weight: 400;
 }
-.live-estimate-used th,
-.live-estimate-total th {
+.live-estimate tbody .live-estimate-used th,
+.live-estimate tbody .live-estimate-total th {
   font-weight: 700;
 }
 .live-estimate-swatch {

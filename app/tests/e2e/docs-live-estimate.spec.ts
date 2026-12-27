@@ -63,6 +63,11 @@ test('opens with the recorded example and asks nothing', async ({ page, baseURL 
   await expect(value(page)).toHaveText('10.1 °C')
   await expect(page.locator('.live-estimate-triangle')).toHaveCount(1)
   await expect(page.locator('.live-estimate .live-estimate-mark')).toHaveCount(4)
+  // the stations with a part in the value, and the estimate, are bold in the table
+  const table = page.getByTestId('live-estimate-table')
+  for (const name of ['Kahl/Main', 'Estimate'])
+    await expect(table.locator('tbody th', { hasText: name })).toHaveCSS('font-weight', '700')
+  await expect(table.locator('tbody th', { hasText: 'Darmstadt' })).toHaveCSS('font-weight', '400')
   await expect(page.getByTestId('live-estimate-credit')).toContainText('Deutscher Wetterdienst')
   expect(asked).toEqual([])
 })

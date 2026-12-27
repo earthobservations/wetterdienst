@@ -50,10 +50,9 @@ function draw() {
     }).addTo(layer)
   }
   props.view.rows.forEach((row, slot) => {
-    const corner = props.view.triangle?.corners.some(c => c.id === row.station.id)
-    // a summary's taken station is the larger one; an interpolation's station with no weight is hollow
+    // a summary's taken station is the larger one; a station with no part in the value is hollow
     const size = props.request.mode === 'summary' && row.used ? 28 : 18
-    const hollow = props.request.mode === 'summary' ? !row.used : !row.used || (props.view.triangle !== null && !corner)
+    const hollow = !row.used
     // the name is the provider's: as text, not as the HTML Leaflet takes a string for
     const name = document.createElement('span')
     name.textContent = row.station.name

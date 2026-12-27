@@ -428,7 +428,9 @@ export function dayView(data: LiveData, request: LiveRequest, date: string): Day
         role = `${Math.round(corner.weight * 100)} %`
       else role = triangle ? '0 %' : 'unknown'
     }
-    return { station, slot, value: data.readings[station.id]?.[date] ?? null, role, used }
+    // the fourth station of an interpolation is named with the three of the triangle, and has no part
+    const part = used && !(triangle && !triangle.corners.some(c => c.id === station.id))
+    return { station, slot, value: data.readings[station.id]?.[date] ?? null, role, used: part }
   })
   return { date, estimate: estimate?.value ?? null, rows, taken, triangle }
 }
