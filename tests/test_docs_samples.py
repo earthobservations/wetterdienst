@@ -67,7 +67,7 @@ import click
 import pytest
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Generator, Iterator
 
 ROOT = Path(__file__).parent.parent
 DOCS = ROOT / "docs"
@@ -1297,7 +1297,7 @@ class _CellTimeoutError(BaseException):
 
 
 @contextlib.contextmanager
-def _time_limit(seconds: float | None) -> Iterator[None]:
+def _time_limit(seconds: float | None) -> Generator[None]:
     """Raise `_CellTimeoutError` inside after `seconds`; no limit without them, or where there is no ``SIGALRM``."""
     if seconds is None or not hasattr(signal, "SIGALRM"):
         yield
