@@ -18,8 +18,8 @@ Types of changes:
 
 ### Changed
 
-- The settings for skipping stations and for interpolation and summary are sent and read under
-  their new names, so the app needs a backend of 0.211.0 or later. Saved links keep working. The
+- The settings for skipping stations and the station distances of interpolation and summary are
+  sent and read under their new names, so the app needs a backend of 0.211.0 or later. Saved links keep working. The
   radius labels say "smooth" and "patchy" (GH-5183)
 
 ## [0.71.0] - 2026-12-27
