@@ -82,7 +82,7 @@ test('the method page opens with the summary, which changes station', async ({ p
   expect(asked).toEqual([])
 })
 
-test('is used with the keyboard: the dates, the day shown and the point from the map', async ({ page, baseURL }) => {
+test('is used with the keyboard: the day shown, the latitude and the point from the map', async ({ page, baseURL }) => {
   const asked: string[] = []
   await backend(page, baseURL!, asked)
   await open(page, PAGE)
@@ -266,11 +266,15 @@ test('keeps the page where the example itself could not be loaded', async ({ pag
   await backend(page, baseURL!, [])
   // as after a redeploy, for a reader who follows a link within the app: the example's chunk is gone, from before the page could fetch it ahead
   await page.route('**/_nuxt/**', async (route) => {
-    const response = await route.fetch()
+    // a cold dev server drops one of its many module requests now and then: that one goes through as it is
+    const response = await route.fetch().catch(() => null)
+    if (!response)
+      return route.continue()
     return (await response.text()).includes('Live example of interpolation and summary') ? route.abort() : route.fulfill({ response })
   })
   await page.goto('/docs/usage')
   await page.locator(`[data-testid="docs-page"] a[href="${PAGE}"]`).first().click()
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(/interpolation/i)
+  // the page's own heading: the dev server's error overlay has one too
+  await expect(page.getByTestId('docs-page').getByRole('heading', { level: 1 })).toContainText(/interpolation/i)
   await expect(page.getByText('The live example could not be loaded.')).toBeVisible()
 })
