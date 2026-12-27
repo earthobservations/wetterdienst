@@ -74,6 +74,9 @@ def _typed(key: str, value: Any) -> Any:  # noqa: ANN401
     """Give the value of a key of the query as the library holds it."""
     if key == "estimate_radius":
         return json.loads(value)
+    # a share of 0 is what `Options` holds as None, and what a snippet leaves out
+    if key == "min_coverage" and float(value) == 0:
+        return None
     return value
 
 
@@ -242,7 +245,7 @@ def test_command_is_a_command_of_the_command_line(name: str) -> None:
         if (
             key in OPTION_OF_KEY
             and OPTION_OF_KEY[key] in LIBRARY["option_defaults"]
-            and _typed(key, value) == LIBRARY["option_defaults"][OPTION_OF_KEY[key]]
+            and _typed(key, value) == _typed(key, LIBRARY["option_defaults"][OPTION_OF_KEY[key]])
         ):
             assert context.params[key] in {None, LIBRARY["option_defaults"][OPTION_OF_KEY[key]]}, key
             continue
