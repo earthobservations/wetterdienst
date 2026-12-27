@@ -117,7 +117,8 @@ writes for an unknown height. If that leaves a parameter with no station, and no
 answered, the request fails with `NoStationsWithElevationError`. An `elevation-unknown` warning names a parameter
 with no value and fewer stations left than it needs (one for a summary, four for an interpolation). With four or more
 left that do not surround the point, the warning is `point-not-surrounded`, or `elevation-unknown` where a station
-within 1 km was left out. For pressure, a height outside -500 to 9000 m is refused.
+within 1 km was left out. Before 0.211.0 some of these cases gave an empty or null interpolation without an error or a
+warning. For pressure, a height outside -500 to 9000 m is refused.
 
 A station named as the point (`*_by_station_id`) is answered at its own height unless you give another. For readings
 as they were taken, pass its coordinates to `interpolate` instead.
