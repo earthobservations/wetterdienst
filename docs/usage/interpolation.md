@@ -139,7 +139,8 @@ Every row names them, and the stations can differ from one timestamp to the next
   network. Raise the radius, or use `summarize`.
 - **Missing or null with an elevation, `elevation-unknown`:** stations of unknown height were left out, and the rest
   cannot answer. If nothing is answered and a parameter has no station left, the request fails with
-  `NoStationsWithElevationError`.
+  `NoStationsWithElevationError` (for an interpolation with one to three stations in reach and none within 1 km, from
+  0.211.0).
 - **Null at some or all timestamps, no warning:** no surrounding group of four among the stations read has all its
   readings then.
 - **Null although a station farther out has a reading:** both estimates stop reading stations once enough have values

@@ -40,7 +40,7 @@ with `result.stations.to_csv()` or `.to_target(...)`.
   value at any timestamp.
 - **Stations of unknown height were left out for an elevation, and the rest cannot answer.** An `elevation-unknown`
   warning names the parameters. If nothing at all is answered and a parameter is left with no station, the request
-  fails with `NoStationsWithElevationError` instead. This holds for any number of stations in reach: an
+  fails with `NoStationsWithElevationError` instead. From 0.211.0 this holds for any number of stations in reach: an
   interpolation with one to three of them answers as one with four.
 - **Gaps (an interpolation).** A timestamp at which no surrounding group of four of the stations read has all its
   readings is null, and that can be every timestamp. No warning is given.
