@@ -3,7 +3,7 @@
 
 import type { Hit, SearchIndex } from './search-index'
 import { rankOfHits } from './palette'
-import { searchIndex } from './search-index'
+import { matchesQuery, searchIndex, wordCount } from './search-index'
 
 /** The kind of the entry of a page and of a section */
 export const DOCS_PAGE_KIND = 'docs-page'
@@ -51,9 +51,22 @@ export function stemOf(word: string): string | null {
   return null
 }
 
+/** The most a word counts that stands in the text and not in a title (`weigh` of the matching) */
+const TEXT_WEIGHT = 3
+
+/**
+ * A version of the changelog counts for its title only where the title holds every word of the query. Its title is a number and a date, and its
+ * text all that changed: else `0.139.0` finds the `0` in the title of each version and `139` in the text of some, and puts those above the pages.
+ */
+function weighChangelog(hit: Hit, query: string): Hit {
+  if (!hit.to.startsWith('/docs/changelog#') || matchesQuery(query, [hit.title]))
+    return hit
+  return { ...hit, score: Math.min(hit.score, TEXT_WEIGHT * wordCount(query)) }
+}
+
 /** The pages and sections of the documentation that answer a query, best first */
 export function searchDocs(index: SearchIndex, query: string): Hit[] {
-  return rankDocs(searchIndex(index, query, stemOf))
+  return rankDocs(searchIndex(index, query, stemOf).map(hit => weighChangelog(hit, query)))
 }
 
 /** Whether a value is an index the search can read: a file that is not one (the app's shell answers a missing file with a 200) is no index */

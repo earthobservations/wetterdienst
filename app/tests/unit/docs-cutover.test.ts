@@ -167,11 +167,46 @@ describe('the index of the sections', () => {
     const pages = loaded.docs.filter(doc => doc[0] === 'docs-page')
     expect(pages).toHaveLength(result.pages.length)
     expect(loaded.docs.length).toBeGreaterThan(generated ? 2500 : result.pages.length * 2)
-    // the whole index is loaded when the search first opens: 1.15 MB raw and 290 kB gzipped are the bounds this build is held to (886 kB and
-    // 215 kB when it was made, 1,020 kB and 250 kB with the pages of the REST API under `usage/restapi/`, GH-5030;
-    // 1,100 kB with the changelog's next entry on top of what had gathered by GH-5169)
+    // the whole index is loaded when the search first opens: 1.15 MB raw and 283 kB gzipped are the bounds this build is held to, about 10 %
+    // above the 1,041 kB and 257 kB of the build with the generated pages when the changelog's `###` became part of its versions' entries (GH-5192)
     expect(raw().length).toBeLessThan(1_150_000)
-    expect(gzipSync(raw()).length).toBeLessThan(290_000)
+    expect(gzipSync(raw()).length).toBeLessThan(283_000)
+  })
+
+  it('has the changelog by version, and no result of its own for `Added`, `Fixed` and the like', () => {
+    const loaded = index()
+    if (!isSearchIndex(loaded))
+      throw new Error('no index')
+    const entries = loaded.docs.filter(doc => doc[4].startsWith('/docs/changelog#'))
+    expect(entries.length).toBeGreaterThan(200)
+    expect(entries.filter(doc => !/^(?:\d+\.\d+\.\d+ - |Unreleased$)/.test(doc[1]))).toEqual([])
+  })
+
+  // an issue cited far down an old version, a word that only an old entry has, and a version's number
+  it.each<[string, string]>([
+    ['beartype', '/docs/changelog#_01530-2026-10-15'],
+    ['0.210.0', '/docs/changelog#_02100-2026-12-27'],
+  ])('finds %s in the changelog, first at %s', (query, first) => {
+    const loaded = index()
+    if (!isSearchIndex(loaded))
+      throw new Error('no index')
+    expect(searchDocs(loaded, query)[0]?.to).toBe(first)
+  })
+
+  it('finds every issue the changelog cites', () => {
+    const loaded = index()
+    if (!isSearchIndex(loaded))
+      throw new Error('no index')
+    const cited = new Set(readFileSync(join(paths.source, '..', 'CHANGELOG.md'), 'utf8').match(/\bGH-\d+\b/g))
+    expect(cited.size).toBeGreaterThan(800)
+    // the number is a term of an entry of the changelog
+    const terms = new Set<string>()
+    loaded.terms.forEach((term, at) => {
+      let doc = 0
+      if (loaded.postings[at]!.some(gap => loaded.docs[(doc += gap) >> 1]![4].startsWith('/docs/changelog')))
+        terms.add(term)
+    })
+    expect([...cited].filter(issue => !terms.has(issue.slice(3)))).toEqual([])
   })
 
   it('leads every result to a page of the documentation, at a heading that page has', () => {
