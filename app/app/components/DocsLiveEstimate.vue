@@ -450,7 +450,9 @@ const localePath = useAppLocalePath()
           <!-- eslint-disable-next-line vue/no-v-html -- a fixed shape and colour of the app -->
           <span class="live-estimate-swatch" v-html="marks(row.slot)" />{{ row.station.name }}
         </li>
-        <li v-if="hasValues"><span class="live-estimate-line" aria-hidden="true" />{{ shown.request.mode === 'summary' ? 'Summary, marked as the station taken' : 'Estimate' }}</li>
+        <li v-if="hasValues">
+          <span class="live-estimate-line" aria-hidden="true" />{{ shown.request.mode === 'summary' ? 'Summary, marked as the station taken' : 'Estimate' }}
+        </li>
       </ul>
       <div v-if="hasStations" class="live-estimate-chartbox">
         <LiveEstimateChart v-if="near && dates.length" :request="shown.request" :data="shown.data" :date="date" @select="date = $event" />
