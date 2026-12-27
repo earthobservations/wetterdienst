@@ -72,12 +72,20 @@ def translate(route: str, pairs: list[tuple[str, str]]) -> tuple[list[tuple[str,
     names = {name for name, _ in pairs}
     messages = []
     new_pairs = []
-    # each new name with the old one that is written as it, as `/api/settings` has two old names for one new
-    written: dict[str, str] = {}
+    # each new name with the old one and the value written as it, as `/api/settings` has two old names for one new:
+    # the same value twice is one value, and another is left for the route to refuse
+    written: dict[str, tuple[str, str]] = {}
     for name, value in pairs:
         new = renamed.get(name)
-        if new is None or new in names or written.setdefault(new, name) != name:
+        if new is None or new in names:
             new_pairs.append((name, value))
+            continue
+        first, first_value = written.setdefault(new, (name, value))
+        if first != name:
+            if value == first_value:
+                messages.append(f"{name} was renamed to {new}")
+            else:
+                new_pairs.append((name, value))
             continue
         messages.append(f"{name} was renamed to {new}")
         new_pairs.append((new, value))
@@ -101,7 +109,11 @@ def translate(route: str, pairs: list[tuple[str, str]]) -> tuple[list[tuple[str,
         messages.append(f"{used}: replaced by min_coverage={share}")
     else:
         off = host is not None
-        messages.append(f"{used}: replaced by min_coverage, which is left out to skip nothing")
+        messages.append(
+            f"{used}: replaced by min_coverage, which is left out to skip nothing"
+            if host is None
+            else f"{used}: this server sets WD_TS_MIN_COVERAGE, which no value of min_coverage switches off"
+        )
     return new_pairs, list(dict.fromkeys(messages)), off
 
 
@@ -134,4 +146,6 @@ class RenamedQueryMiddleware:
                 log.info("Old query parameters on /%s: %s", route, "; ".join(messages))
         # set every time, as a server may answer the next request of a connection in the same context
         COVERAGE_OFF.set(off)
-        carry_warnings([{"code": DEPRECATED_OPTION, "message": f"{message}; removed in 1.0.0"} for message in messages])
+        # one warning for them all, so that they do not push the other warnings out of sight
+        message = f"{'; '.join(messages)}; the old names are removed in 1.0.0"
+        carry_warnings([{"code": DEPRECATED_OPTION, "message": message}] if messages else [])

@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 from click.testing import CliRunner
+from fastapi.testclient import TestClient
 
 from tests.ui.test_mcp_slim_schemas import _VALUES_CALL, _calls, _stand_in
 from tests.ui.test_surface_parity import (  # noqa: F401
@@ -27,6 +28,7 @@ from wetterdienst import options as options_module
 from wetterdienst.metadata.renamed_options import RENAMED_OPTIONS
 from wetterdienst.ui.cli import cli
 from wetterdienst.ui.renamed_query import translate
+from wetterdienst.ui.restapi import app
 
 WINDOW = {"timestamp": "2020-05-01/2020-05-31", "stations": "00001,00002"}
 
@@ -90,7 +92,7 @@ def test_an_old_variable_is_ignored_and_told_once(
         options = Options()
         Options()
 
-    assert options.model_dump() == Options.model_construct().model_dump() or options.min_coverage is None
+    assert options.model_dump() == Options.model_construct().model_dump()
     (record,) = [record for record in caplog.records if variable in record.getMessage()]
     assert told in record.getMessage()
     assert "is ignored" in record.getMessage()
@@ -200,7 +202,7 @@ def test_rest_takes_an_old_name_and_says_so(path: str, old: str, new: str) -> No
     assert with_old.json()["values"] == with_new.json()["values"]
     assert with_old.headers["deprecation"]
     (warning,) = [w for w in with_old.json()["metadata"]["warnings"] if w["code"] == "deprecated-option"]
-    assert warning["message"] == f"{old} was renamed to {new}; removed in 1.0.0"
+    assert warning["message"] == f"{old} was renamed to {new}; the old names are removed in 1.0.0"
     assert not [w for w in with_new.json()["metadata"].get("warnings", []) if w["code"] == "deprecated-option"]
 
 
@@ -238,3 +240,58 @@ def test_a_tool_refuses_an_old_argument_and_names_the_new_one(given: dict, messa
     assert result.is_error
     assert message in result.content[0].text
     assert not seen
+
+
+@pytest.fixture
+def client() -> TestClient:
+    """Give a client of the REST API."""
+    return TestClient(app)
+
+
+def test_several_old_names_are_one_warning() -> None:
+    """One line for them all, so that the other warnings of an answer stay in sight."""
+    pairs = [("interpolation_station_distance_homogeneous", "50"), ("num_additional_stations", "2")]
+
+    _, messages, _ = translate("interpolate", pairs)
+
+    assert messages == [
+        "interpolation_station_distance_homogeneous was renamed to estimate_radius_smooth",
+        "num_additional_stations was renamed to estimate_extra_stations",
+    ]
+
+
+@pytest.mark.parametrize(("other", "refused"), [("50", False), ("60", True)])
+def test_the_two_old_distances_of_settings_are_one_value(client: TestClient, other: str, refused: bool) -> None:  # noqa: FBT001
+    """`/api/settings` took one of each estimate: the same value twice is one, another is refused by the new name."""
+    response = client.get(
+        "/api/v1/settings",
+        params={
+            "interpolation_station_distance_homogeneous": "50",
+            "summary_station_distance_homogeneous": other,
+        },
+    )
+
+    assert response.status_code == (422 if refused else 200), response.text
+    if refused:
+        assert "summary_station_distance_homogeneous was renamed to estimate_radius_smooth" in response.text
+
+
+def test_settings_names_the_new_option_for_a_threshold_it_cannot_translate(client: TestClient) -> None:
+    """A share out of range is left to the route, which names `min_coverage`."""
+    response = client.get("/api/v1/settings", params={"skip_threshold": "5"})
+
+    assert response.status_code == 422, response.text
+    assert "skip_threshold was replaced by min_coverage" in response.text
+
+
+def test_skip_empty_off_leaves_the_estimates_of_settings_the_servers(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`interpolate` and `summarize` never had `skip_empty`, so it does not change what they report."""
+    monkeypatch.setenv("WD_TS_MIN_COVERAGE", "0.6")
+
+    reported = client.get("/api/v1/settings", params={"skip_empty": "false"}).json()
+
+    assert reported["values"]["min_coverage"] is None
+    assert reported["interpolate"].get("min_coverage", 0.6) == 0.6
+    assert reported["summarize"].get("min_coverage", 0.6) == 0.6

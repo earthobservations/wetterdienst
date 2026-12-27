@@ -7,6 +7,7 @@ It imports nothing of the library, as the command line reads it for every comman
 
 from collections.abc import Callable, Mapping
 
+#: the options renamed, old name to new. `skip_empty` and `skip_threshold` became one (`min_coverage`), which is told
 #: by `coverage_hint`, so they are not in this table
 RENAMED_OPTIONS: dict[str, str] = {
     "geo_station_distance_homogeneous": "estimate_radius_smooth",

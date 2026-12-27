@@ -398,7 +398,7 @@ one quantity, in one unit type, with the statistic its name says (see [The stati
 whoever reports it. Frozen: a name that was released keeps meaning what it meant.
 
 - **Until 1.0 a rename is a hard break, with a hint.** The old name is not an alias. A request, a filter, a wide column name and
-  a `estimate_radius` key that spells it is refused with an error that names the new one (`'wind_speed' was
+  an `estimate_radius` key that spells it is refused with an error that names the new one (`'wind_speed' was
   renamed to 'wind_speed_mean' in this dataset`), from the tables of `wetterdienst.metadata.renamed`:
   `RENAMED_PARAMETERS` and `RENAMED_PARAMETERS_IN_DATASET` for the parameters, `RENAMED_COLUMNS` for frame columns,
   `RENAMED_RESOLUTIONS`, `RENAMED_ARGUMENTS` and `RENAMED_RESULT_MEMBERS`, and the request parameters of the REST

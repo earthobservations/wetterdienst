@@ -1438,8 +1438,8 @@ Options:
   # null a temperature outside -30 to 45 degrees (in the unit asked for) and a daily rain above 200 mm, keeping what
   # the source wrote as `rejected:limits,raw:<number>`; `--plausibility-limits=soft` keeps the value and flags it
   wetterdienst values --provider=dwd --network=observation --parameters=daily/kl \
-      --stations=1048 --timestamp=2024-01 \\
-          --value-limits=temperature_air_mean_2m=-30:45 --value-limits=precipitation_amount=:200
+      --stations=1048 --timestamp=2024-01 \
+      --value-limits=temperature_air_mean_2m=-30:45 --value-limits=precipitation_amount=:200
 
   # MOSMIX and DMO forecasts
   wetterdienst values --provider=dwd --network=mosmix --parameters=hourly/large/ttt,hourly/large/ff --stations=65510

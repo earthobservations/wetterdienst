@@ -121,7 +121,7 @@ export function explorerQuery(input: ExplorerQueryInput): Record<string, any> {
     query.estimate_extra_stations = settings.numAdditionalStations
     return query
   }
-  // no `min_coverage` where no station is to be skipped. A cleared box of the share is the default the box starts with, as the server took an empty one
+  // no `min_coverage` where no station is to be skipped. A cleared box of the share is the default the box starts with
   const { skipThreshold } = settings
   const share = Number.isFinite(skipThreshold) || Number.isNaN(skipThreshold) ? skipThreshold : 0.95
   return {

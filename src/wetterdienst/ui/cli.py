@@ -1274,8 +1274,8 @@ VALUES_EXAMPLES = r"""
     # null a temperature outside -30 to 45 degrees (in the unit asked for) and a daily rain above 200 mm, keeping what
     # the source wrote as `rejected:limits,raw:<number>`; `--plausibility-limits=soft` keeps the value and flags it
     wetterdienst values --provider=dwd --network=observation --parameters=daily/kl \
-        --stations=1048 --timestamp=2024-01 \\
-            --value-limits=temperature_air_mean_2m=-30:45 --value-limits=precipitation_amount=:200
+        --stations=1048 --timestamp=2024-01 \
+        --value-limits=temperature_air_mean_2m=-30:45 --value-limits=precipitation_amount=:200
 
     # MOSMIX and DMO forecasts
     wetterdienst values --provider=dwd --network=mosmix --parameters=hourly/large/ttt,hourly/large/ff --stations=65510
@@ -1794,12 +1794,25 @@ def _refuse_old_option_names(ctx: click.Context, args: Sequence[str]) -> None:
         else:
             given[name] = value
     if given:
-        hint = coverage_hint(given, lambda option, value: f"--{option.replace('_', '-')}={value}")
+        hint = coverage_hint(
+            given, lambda option, value: f"--{option.replace('_', '-')}={value}", _how_to_skip_nothing()
+        )
         for name in given:
             hint = hint.replace(name, f"--{name.replace('_', '-')}")
         messages.append(f"{hint.replace('by min_coverage', 'by --min-coverage')}.")
     if messages:
         raise click.UsageError(" ".join(messages), ctx)
+
+
+def _how_to_skip_nothing() -> str:
+    """Say what to do where no station is to be skipped: leaving the option out keeps what the host sets."""
+    from wetterdienst.options import resolve_options
+
+    try:
+        host = resolve_options(None).min_coverage
+    except ValueError:
+        host = None
+    return "leave it out" if host is None else "unset WD_TS_MIN_COVERAGE, which skips stations here"
 
 
 class _Command(click.Command):

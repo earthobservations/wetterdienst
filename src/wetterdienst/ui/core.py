@@ -2132,7 +2132,7 @@ class CliSummaryRequest(SummaryRequest):
     sql_values: _SqlValuesField = None
 
 
-class SettingsRequest(BaseModel):
+class SettingsRequest(_RefusesRenamedParameters):
     """The settings query parameters of the values, interpolation and summary requests (GH-2383).
 
     Each is the field of the request that takes it, so it is read as that request reads it; one
@@ -2140,6 +2140,7 @@ class SettingsRequest(BaseModel):
     """
 
     model_config = {"extra": "forbid"}
+    route: ClassVar[str] = "settings"
 
     humanize: _HumanizeField = True
     convert_units: _ConvertUnitsField = True

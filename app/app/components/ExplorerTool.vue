@@ -365,7 +365,8 @@ const isPinned = (key: keyof DataSettings) => !serverAnswered && (key in setting
 // The server's defaults (GH-2359), once it reports them: each takes the place of a setting the link
 // does not name and the user has not changed while the answer was on its way. A server without
 // the endpoint, or one that fails, leaves wetterdienst's. The request still names every setting, so
-// a copied link or API URL asks for the same on any server. Whether there was an answer
+// a copied link or API URL asks for the same on any server, but for the skipping of stations: with
+// the box unticked it names no `min_coverage`, and a server that sets one applies it. Whether there was an answer
 const seededFromServer = useServerSettings().then((server) => {
   if (!server)
     return false

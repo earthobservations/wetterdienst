@@ -260,6 +260,8 @@ line. No setting was renamed.
   last three of the `geo_` options without it. All take the new name.
 - `skip_empty=true` is `min_coverage=0.95`, or the `skip_threshold` you gave. `skip_empty=false` and a
   `skip_threshold` without `skip_empty` did nothing: leave them out.
+- Where the server sets `WD_TS_MIN_COVERAGE`, `skip_empty=false` switched it off. On the command line and the REST API
+  no value of `min_coverage` does that: only `Options(min_coverage=None)` in Python does.
 - Python, the command line and the MCP tools refuse an old name and say what to write.
 - The REST API still takes an old name until 1.0.0, and the answer says so in a `deprecated-option` warning.
 - An old `WD_TS_*` variable is ignored, with a warning that names the new one.
