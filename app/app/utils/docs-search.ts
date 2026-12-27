@@ -1,5 +1,5 @@
 // What the search of the header finds of the documentation (GH-3419): the entries of its index (`modules/docs/search.ts` writes it, one entry for each
-// page and one for each `##` and `###` section), ranked. Pure, so that a test can hold it; imports the search's own matching only.
+// page and one for each `##` and `###` section, the changelog's `###` within their `##`), ranked. Pure, so that a test can hold it; imports the search's own matching only.
 
 import type { Hit, SearchIndex } from './search-index'
 import { rankOfHits } from './palette'
@@ -55,11 +55,11 @@ export function stemOf(word: string): string | null {
 const TEXT_WEIGHT = 3
 
 /**
- * A version of the changelog counts for its title only where the title holds every word of the query. Its title is a number and a date, and its
- * text all that changed: else `0.139.0` finds the `0` in the title of each version and `139` in the text of some, and puts those above the pages.
+ * A version of the changelog counts for its title only where its title and the page's (`changelog 0.210.0`) hold every word of the query. Its own
+ * title is a number and a date, and its text all that changed: else `0.139.0` finds the `0` in the title of each version and `139` in the text of some, and puts those above the pages.
  */
 function weighChangelog(hit: Hit, query: string): Hit {
-  if (!hit.to.startsWith('/docs/changelog#') || matchesQuery(query, [hit.title]))
+  if (!hit.to.startsWith('/docs/changelog#') || matchesQuery(query, [hit.title, hit.context]))
     return hit
   return { ...hit, score: Math.min(hit.score, TEXT_WEIGHT * wordCount(query)) }
 }
@@ -78,7 +78,7 @@ export function isSearchIndex(value: unknown): value is SearchIndex {
 let held: Promise<SearchIndex | null> | null = null
 
 /**
- * The index of the documentation, loaded once for the visit: the file is 200 kB compressed and 890 kB parsed, and the search is opened again and again. What
+ * The index of the documentation, loaded once for the visit: the file is 260 kB compressed and 1 MB parsed, and the search is opened again and again. What
  * `load` gives is the index or null where it is none (it fails, or the shell answers); null is not kept, so the next opening asks again.
  */
 export function docsIndex(load: () => Promise<unknown>): Promise<SearchIndex | null> {

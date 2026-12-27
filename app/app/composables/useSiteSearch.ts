@@ -91,7 +91,7 @@ export function useSiteSearch() {
 
   onMounted(async () => {
     const labels = loadPages()
-    // the documentation's index is the biggest of them (200 kB compressed) and is not waited for: what is typed is searched without it, and its group is there when it is
+    // the documentation's index is the biggest of them (260 kB compressed) and is not waited for: what is typed is searched without it, and its group is there when it is
     void loadDocs()
     await Promise.all([labels, loadChips(), loadGlossary(labels)])
     loading.value = false

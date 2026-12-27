@@ -134,7 +134,7 @@ describe('the entries of the changelog', () => {
       ['1.0.0 - 2026-01-01', '/docs/changelog#_100-2026-01-01'],
     ])
     expect(docs[1]!.text).toBe('A new option. A crash since 1.0.0 (GH-7). Added Fixed')
-    expect(docs[1]!.summary).toMatch(/^A new option\./)
+    expect(docs[1]!.summary).toBe('A new option. A crash since 1.0.0 (GH-7).')
     // the `###` of any other page stay results
     expect(docsOf([page('/docs/usage/other')])).toHaveLength(1 + sections.length)
   })
@@ -150,6 +150,8 @@ describe('the entries of the changelog', () => {
       ['/docs/upgrade', 6],
       ['/docs/changelog#_230-2027-05-05', 6],
     ])
+    // the page's title is a word of the title too: `changelog 1.0.0` asks for that version
+    expect(searchDocs(index, 'changelog 1.0.0')[0]?.to).toBe('/docs/changelog#_100-2026-01-01')
   })
 })
 

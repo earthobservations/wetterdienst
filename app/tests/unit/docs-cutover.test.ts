@@ -182,15 +182,23 @@ describe('the index of the sections', () => {
     expect(entries.filter(doc => !/^(?:\d+\.\d+\.\d+ - |Unreleased$)/.test(doc[1]))).toEqual([])
   })
 
-  // an issue cited far down an old version, a word that only an old entry has, and a version's number
+  // releases that are patched no more, so that no later version's title holds their number; a word that an old entry has may stand in a later one too,
+  // which would come before it
   it.each<[string, string]>([
-    ['beartype', '/docs/changelog#_01530-2026-10-15'],
-    ['0.210.0', '/docs/changelog#_02100-2026-12-27'],
-  ])('finds %s in the changelog, first at %s', (query, first) => {
+    ['0.150.0', '/docs/changelog#_01500-'],
+    ['changelog 0.150.0', '/docs/changelog#_01500-'],
+  ])('finds the version %s first of the changelog', (query, version) => {
     const loaded = index()
     if (!isSearchIndex(loaded))
       throw new Error('no index')
-    expect(searchDocs(loaded, query)[0]?.to).toBe(first)
+    expect(searchDocs(loaded, query).find(hit => hit.to.startsWith('/docs/changelog#'))?.to).toContain(version)
+  })
+
+  it('finds a word that only an old entry of the changelog has', () => {
+    const loaded = index()
+    if (!isSearchIndex(loaded))
+      throw new Error('no index')
+    expect(searchDocs(loaded, 'beartype').map(hit => hit.to)).toContain('/docs/changelog#_01530-2026-10-15')
   })
 
   it('finds every issue the changelog cites', () => {

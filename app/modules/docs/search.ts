@@ -100,9 +100,9 @@ const CHANGELOG_ROUTE = '/docs/changelog'
 
 /**
  * The sections with each `###` folded into the `##` above it: its words are searched under that one, its heading too, and its link goes to the
- * `##`. The headings come after the words, so that the excerpt the result shows starts with what was written.
+ * `##`. `shown` is the words alone, of which the excerpt the result shows is made: the headings are searched only.
  */
-function folded(sections: readonly DocsSection[]): DocsSection[] {
+function folded(sections: readonly DocsSection[]): (DocsSection & { shown: string })[] {
   const groups: { section: DocsSection, under: DocsSection[] }[] = []
   for (const section of sections) {
     const group = groups.at(-1)
@@ -112,9 +112,9 @@ function folded(sections: readonly DocsSection[]): DocsSection[] {
       groups.push({ section, under: [] })
   }
   return groups.map(({ section, under }) => {
-    const words = [section.text, ...under.map(sub => sub.text)]
+    const shown = [section.text, ...under.map(sub => sub.text)].filter(Boolean).join(' ')
     const headings = new Set(under.map(sub => sub.heading))
-    return { ...section, text: [...words, ...headings].filter(Boolean).join(' ') }
+    return { ...section, shown, text: [shown, ...headings].filter(Boolean).join(' ') }
   })
 }
 
@@ -130,14 +130,15 @@ export function searchDocs(pages: readonly IndexedPage[]): SearchDoc[] {
       text: page.lead,
       to: page.route,
     })
-    for (const section of page.route === CHANGELOG_ROUTE ? folded(page.sections) : page.sections) {
+    const sections: readonly (DocsSection & { shown?: string })[] = page.route === CHANGELOG_ROUTE ? folded(page.sections) : page.sections
+    for (const section of sections) {
       docs.push({
         kind: DOCS_SECTION_KIND,
         title: section.heading,
         context: page.title,
         // the page's title is where the section is, not what it is about: a word of it finds the page, not each of its sections
         contextAsText: true,
-        summary: excerpt(section.text),
+        summary: excerpt(section.shown ?? section.text),
         text: section.text,
         to: `${page.route}#${section.id}`,
       })
