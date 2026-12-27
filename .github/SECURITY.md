@@ -278,6 +278,8 @@ code and workflows (zizmor with its online audits, also weekly: an advisory agai
 not the action's commit); Dependabot proposes uv, npm, Docker and Actions updates weekly. Actions are pinned to a commit SHA
 and base images to a digest (`.github/workflows/README.md`); workflows default to `permissions: {}` (read-only at most). A release builds
 in a job without `id-token` and publishes to PyPI by trusted publishing in a job that runs no project code (`release.yml`).
+The app's release records the outputs of the documentation's code in a job with a read-only token, no secret and no
+cache, and the image's build reads that file as data (`docker-publish-app.yml`, `app/modules/docs/outputs.ts`).
 
 ### The emSign CA incident (October 2026)
 
