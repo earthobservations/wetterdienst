@@ -167,9 +167,9 @@ class KnmiObservationValues(TimeseriesValues):
         """Refuse a query that takes more requests than the quota of the key for an hour, before anything is asked.
 
         The requests are counted as the walk makes them (`edr.estimate_requests`, batch by batch), less those whose
-        answer the cache holds. A walk that stops where the data says (interpolation, summary) reads a station at a time,
-        usually a few, though a summary with timestamps no station has can read all in reach; how many is not known
-        beforehand, and it is left alone.
+        answer the cache holds. A walk that stops where the data says (interpolation, summary) reads a station at a
+        time, usually a few, though a summary with timestamps no station has can read all in reach; how many is not
+        known beforehand, and it is left alone.
 
         Raises:
             RequestError: the query takes more than `edr.MAX_REQUESTS` requests that are not cached.
