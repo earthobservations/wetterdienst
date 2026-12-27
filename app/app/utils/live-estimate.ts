@@ -207,7 +207,7 @@ export function readForm(form: LiveForm, mode: LiveMode, parameter: LiveParamete
   let elevation: number | null = null
   if (parameter !== 'precipitation_amount' && String(form.elevation).trim() !== '') {
     // "1,200" and "1.200" are each as likely twelve hundred as one point two, so they are refused rather than guessed
-    elevation = /[.,]\d{3}(?!\d)/.test(String(form.elevation)) ? Number.NaN : numberOf(form.elevation)
+    elevation = /^\s*-?[1-9][.,]\d{3}\s*$/.test(String(form.elevation)) ? Number.NaN : numberOf(form.elevation)
     if (!(elevation >= HEIGHT_RANGE[0] && elevation <= HEIGHT_RANGE[1]))
       return { error: `The height is a number of metres from ${HEIGHT_RANGE[0]} to ${HEIGHT_RANGE[1]}, written without a thousands separator.` }
   }
