@@ -24,8 +24,8 @@ Types of changes:
   refused with `NoStationsWithElevationError` (400), as `summarize` and four such stations are.
   Ask by coordinates without an elevation; with fewer than four stations and none within 1 km, also
   widen the distance or use `summarize`. A null interpolation that lost stations for their height now warns:
-  `elevation-unknown` where fewer than four are left, `point-not-surrounded` where four or more
-  do not surround the point (GH-5170)
+  `elevation-unknown` where fewer than four are left or one within 1 km was left out, else
+  `point-not-surrounded` where four or more do not surround the point (GH-5170)
 
 ## [0.210.0] - 2026-12-27
 
