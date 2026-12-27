@@ -1200,7 +1200,7 @@ def test_the_recording_is_not_rerun_and_runs_the_pages_that_have_cells() -> None
 
 
 def test_the_recording_prints_frames_that_the_web_font_can_line_up(tmp_path: Path) -> None:
-    """ASCII lines, the micro sign, and a row on one line however many columns there are (``_PRINTED``)."""
+    """ASCII lines, `us` for the microseconds, and a row on one line however many columns there are (``_PRINTED``)."""
     path = tmp_path / "page.md"
     path.write_text(
         "```{code-cell}\nimport datetime as dt\nimport polars as pl\n"
@@ -1213,7 +1213,8 @@ def test_the_recording_prints_frames_that_the_web_font_can_line_up(tmp_path: Pat
     _run_page(path, outputs=outputs, key="docs/page.md")
 
     lines = outputs[0].output.splitlines()
-    assert max(map(ord, outputs[0].output)) < 128 or set(outputs[0].output) - set(map(chr, range(128))) == {"\u00b5"}
+    assert outputs[0].output.isascii()
+    assert "datetime[us, UTC]" in outputs[0].output
     # the shape, the two borders, the names, the types and their dashes, the rule under them and the one row, twice
     assert len(lines) == 2 * 8
     assert lines[2].count("timestamp_") == 20
@@ -1500,8 +1501,8 @@ def _run_page(
             text = stdout.getvalue()
             if shown is not None:
                 text += ("" if not text or text.endswith("\n") else "\n") + shown
-            # polars writes `datetime[μs]` with the Greek letter, which the web font has not; it has the micro sign
-            text, named = _without_the_machine(text.rstrip("\n").replace("\u03bc", "\u00b5"))
+            # polars writes `datetime[μs]` with a letter the web font has not, nor the micro sign; `us` is as long
+            text, named = _without_the_machine(text.rstrip("\n").replace("[\u03bcs", "[us"))
             if named:
                 failures.append(f"{sample.where}: {named}")
             if failed:
