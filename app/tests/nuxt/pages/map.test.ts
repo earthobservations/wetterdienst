@@ -1677,6 +1677,24 @@ describe('what is chosen while the list of the stations is loading', () => {
     await vi.waitFor(() => expect(headingOf(wrapper).text()).toBe('BERLIN-TEMPELHOF'))
   })
 
+  it.each([
+    ['a position that was asked for after the linked one, and the browser gives after the chip', '/map?lat=48.1&lon=11.5', true],
+    ['a position that waits for the list beside a linked station', '/map?station=10865&lat=48.3&lon=11.9', false],
+  ])('keeps %s through a press of the warnings chip', async (_what, address, chipFirst) => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap(address)
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    if (!chipFirst)
+      browser.fix()
+    await useRouter().push(`${address}&warnings=1`)
+    if (chipFirst)
+      browser.fix()
+    await nextTick()
+    expect((await arrives(wrapper, open)).text()).toBe('BERLIN-TEMPELHOF')
+  })
+
   it('picks nothing for a position the browser gives after a click that found no station', async () => {
     const browser = mockBrowser()
     const wrapper = await mountMap('/map')

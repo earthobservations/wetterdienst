@@ -369,6 +369,11 @@ function choseByHand() {
   locateRequest++
   locating.value = false
 }
+/** The Retry is pressed: the reader asks for that lookup again, which is a choice. Not so the one that runs when the connection returns */
+function onRetry() {
+  choseByHand()
+  void retryLookup()
+}
 function onLocate() {
   choicesAtPress = readerChoices
 }
@@ -642,7 +647,7 @@ const stationLine = computed(() => {
       <p v-if="!retrying" role="alert" class="min-w-0 text-sm text-error" data-testid="place-outage-text">
         {{ t('ask.placeLookupFailed') }}
       </p>
-      <RetryButton :busy="retrying" data-testid="place-outage-retry" @retry="retryLookup" />
+      <RetryButton :busy="retrying" data-testid="place-outage-retry" @retry="onRetry" />
     </div>
 
     <!-- in the tree from the start, so that the station a town is read at, and how far it is, is announced when it is known -->

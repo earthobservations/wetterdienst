@@ -1371,3 +1371,35 @@ describe('a lookup of the position that a chosen place drops (GH-5166)', () => {
     expect(button().attributes('aria-busy')).toBe('false')
   })
 })
+
+describe('a Retry pressed while the browser is still asked for the position (GH-5166)', () => {
+  it('is the later choice: the position asked for before it is not used', async () => {
+    let fix: (() => void) | undefined
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => {
+      fix = () => success({ coords: { latitude: 53.6012, longitude: 10.0499 } })
+    })
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    holdStations = new Promise(() => {})
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date(TODAY))
+    const wrapper = await mountAsk('/?place=04466&ask=rain')
+    await vi.waitFor(() => expect(asked('stations')).toHaveLength(1))
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-outage-retry"]').exists()).toBe(true))
+    holdStations = null
+    await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(fix).toBeDefined())
+    await wrapper.find('[data-testid="place-outage-retry"]').trigger('click')
+    await vi.waitFor(() => expect(asked('stations')).toHaveLength(2))
+    fix!()
+    await vi.advanceTimersByTimeAsync(100)
+    // the station near the position is the observation network's: the rain answer asks for a forecast point by rank too
+    expect(asked('stations').filter(request => request.query.get('rank') === '1' && request.query.get('network') === 'observation')).toEqual([])
+  })
+})

@@ -1095,7 +1095,7 @@ watch(() => route.query, (query, before) => {
   // an address that differs in the text of the search alone says nothing new of the map: read again, it could say more than the map shows yet (a position
   // whose stations are on their way), and be written back without it
   if (mapQuery(query) !== mapQuery(before)) {
-    takeAddress(query)
+    takeAddress(query, before)
     takeAddressPoint(query)
   }
   // the search of the panel follows the text of an address from outside, none as well; the page's own writes bring back what it wrote. What the reader has
@@ -1107,18 +1107,21 @@ watch(() => route.query, (query, before) => {
     addressText = typed.trim()
   }
 })
-function takeAddress(query: Record<string, unknown>) {
+function takeAddress(query: Record<string, unknown>, before: Record<string, unknown>) {
   const named = stateFromQuery(query)
   if (queryOf(named) === queryOf(state.value))
     return
-  // counted here, where the map's own writes do not get: `takeAddressPoint` takes its rounded write of a longer position as another one
-  if (named.stationId || named.place)
-    readerChoices++
-  // an address from outside that names a station names something else than the positions that wait for the list, which are not picked over it (GH-5143); the
-  // map's own writes, which name what it shows, do not get here
-  if (named.stationId) {
-    pendingAddressPoint = null
-    pendingPosition = null
+  // whether the address names another station or position than the one before. Not so for the write of the warnings chip while the list is loading, which
+  // gets here: it keeps a station's `lat` and `lon` or a position, which nothing shown names yet. Nor is this read off `takeAddressPoint`, which takes the
+  // map's rounded write of a longer position as another one
+  if (queryOf(named) !== queryOf(stateFromQuery(before))) {
+    if (named.stationId || named.place)
+      readerChoices++
+    // a station is something else than the positions that wait for the list, which are not picked over it (GH-5143)
+    if (named.stationId) {
+      pendingAddressPoint = null
+      pendingPosition = null
+    }
   }
   layer.value = named.layer
   source.value = named.source
