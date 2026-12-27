@@ -146,6 +146,8 @@ def _serve(monkeypatch: pytest.MonkeyPatch, series: Series, *, now: dt.datetime 
     """Serve Oslo/Blindern with a closed and an open value of the series, at the time `now`."""
     monkeypatch.setenv("WD_AUTH__METNO_FROST", "client-id")
     monkeypatch.setenv("WD_CACHE_DISABLE", "1")
+    # one station surrounds nothing, so it answers an interpolation as a station near the point does
+    monkeypatch.setenv("WD_TS_GEO_USE_NEARBY_STATION_DISTANCE", "5")
     monkeypatch.setattr(frost_api, "_now", lambda: now)
     readings = [
         (_stamp(series.closed), series.offset, CLOSED_VALUE),
@@ -172,11 +174,6 @@ def _request(series: Series) -> MetnoFrostRequest:
 
 def _codes() -> list[str]:
     return [warning["code"] for warning in recorded_warnings()]
-
-
-def _without_unsurrounded(warnings: list[Any]) -> list[Any]:
-    """Leave out `point-not-surrounded`, which an interpolation from the one station of these tests carries."""
-    return [warning for warning in warnings if warning["code"] != "point-not-surrounded"]
 
 
 def _closed_and_open_rows(df: pl.DataFrame, series: Series) -> tuple[list[float | None], list[float | None]]:
@@ -221,10 +218,7 @@ def test_an_estimate_tells_the_values_of_an_open_window_it_left_out(
 
     getattr(_request(series), estimate)(_FROST_POINT)
 
-    # one station is no four around the point: an interpolation says so as well, in its own code, and a summary
-    # needs none (GH-4548)
-    assert _codes().count("point-not-surrounded") == (estimate == "interpolate")
-    (warning,) = _without_unsurrounded(recorded_warnings())
+    (warning,) = recorded_warnings()
     assert warning["code"] == SOURCE_DATA_LEFT_OUT
     assert warning["stations"] == ["SN18700"]
     message = warning["message"]
@@ -358,61 +352,6 @@ def test_an_unknown_resolution_is_the_current_period() -> None:
     assert "(1 for the current period)" in warning["message"]
 
 
-# --- forget and forget_since undo it --------------------------------------------------------------------------------
-
-
-def test_forget_leaves_the_open_values_of_a_station_out_of_the_count() -> None:
-    """The station the walk stops at is out of the count, the sums and the windows, and a window left empty is gone."""
-    left_out = EstimateLeftOut()
-    for station in ("A", "B"):
-        left_out.collected(station)
-    left_out.open_window("A", "daily/data/x", 1)
-    left_out.open_window("B", "daily/data/x", 2)
-    left_out.open_window("B", "monthly/data/x", 3)
-    begin_response()
-
-    left_out.forget("B")
-    left_out.warn()
-
-    (warning,) = recorded_warnings()
-    assert warning["stations"] == ["A"]
-    assert "at 1 of the 1 stations it read." in warning["message"]
-    assert "1 value at 1 station (A) was of a window that had not closed yet (1 for today)" in warning["message"]
-    assert "this month" not in warning["message"]
-
-
-def test_forget_of_the_only_station_with_open_values_leaves_no_warning() -> None:
-    """Nothing is told when the only station that lost an open window is the one the walk stopped at."""
-    left_out = EstimateLeftOut()
-    left_out.collected("A")
-    left_out.collected("B")
-    left_out.open_window("B", "monthly/data/x", 1)
-    begin_response()
-
-    left_out.forget("B")
-    left_out.warn()
-
-    assert recorded_warnings() == []
-
-
-def test_forget_since_leaves_out_the_open_values_of_the_stations_read_after_the_mark() -> None:
-    """A station read after the last one used, for which the walk was done, takes its open values with it."""
-    left_out = EstimateLeftOut()
-    left_out.collected("A")
-    left_out.open_window("A", "daily/data/x", 1)
-    mark = left_out.mark()
-    left_out.collected("B")
-    left_out.open_window("B", "daily/data/x", 4)
-    begin_response()
-
-    left_out.forget_since(mark, lambda station: station == "B")
-    left_out.warn()
-
-    (warning,) = recorded_warnings()
-    assert warning["stations"] == ["A"]
-    assert "1 value at 1 station (A)" in warning["message"]
-
-
 def test_a_value_the_provider_returned_is_not_counted_by_an_estimate() -> None:
     """Only the values left out are a cause: one returned (marked) is in the answer, and `returned` true is no tally."""
     left_out = EstimateLeftOut()
@@ -427,7 +366,7 @@ def test_a_value_the_provider_returned_is_not_counted_by_an_estimate() -> None:
     assert recorded_warnings() == []
 
 
-# --- the station the walk stops at is not counted, through the walk of both estimates ---------------------------------
+# --- through the walk of both estimates --------------------------------------------------------------------------
 
 
 def _serving_open_values(monkeypatch: pytest.MonkeyPatch, *, opening: set[str] = frozenset()) -> list[str]:
@@ -453,26 +392,6 @@ def _serving_open_values(monkeypatch: pytest.MonkeyPatch, *, opening: set[str] =
 
     monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", collect)
     return read
-
-
-@pytest.mark.parametrize("estimate", ["interpolate"])
-def test_the_station_the_walk_stops_at_does_not_count_its_open_values(
-    dwd: _Dwd,  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-    estimate: str,
-) -> None:
-    """An interpolation reads one station more than it uses; the open window that one lost is no loss to the answer."""
-    _twelve_stations(dwd, monkeypatch)
-    clean = _serving_open_values(monkeypatch)
-    getattr(_dwd_request(), estimate)(_DWD_POINT)
-    last = clean[-1]
-    assert last != "00055", "the walk read every station: there is no station it stopped at"
-
-    _serving_open_values(monkeypatch, opening={last})
-    begin_response()
-    getattr(_dwd_request(), estimate)(_DWD_POINT)
-
-    assert _summary() == []
 
 
 @pytest.mark.parametrize("estimate", ESTIMATES)
@@ -557,10 +476,6 @@ def test_the_open_window_is_told_alike_on_every_surface(monkeypatch: pytest.Monk
         estimate,
     )
 
-    assert [w["code"] for w in told["rest"]].count("point-not-surrounded") == (estimate == "interpolate")
-    told = {surface: _without_unsurrounded(warnings) for surface, warnings in told.items() if surface != "header"} | {
-        "header": [code for code in told["header"] if code["code"] != "point-not-surrounded"]
-    }
     (warning,) = told["rest"]
     assert warning["code"] == SOURCE_DATA_LEFT_OUT
     assert warning["stations"] == ["SN18700"]

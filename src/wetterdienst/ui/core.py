@@ -220,8 +220,8 @@ MAX_COUNT = 1_000_000
 #: times the default of a homogeneous parameter (40 km, `Options.geo_station_distance_homogeneous`), ten times that
 #: of a heterogeneous one (20 km). The Python API and the command line take any
 MAX_STATION_DISTANCE = 200.0
-#: the most additional stations a request of the REST API or MCP may ask `interpolate` and `summarize` for, beyond
-#: the four an interpolation needs: more than six times the default (3, `Options.geo_num_additional_stations`)
+#: the most additional stations a request of the REST API or MCP may ask `summarize` for, beyond those with values
+#: that it reads as a matter of course: more than six times the default (3, `Options.geo_num_additional_stations`)
 MAX_ADDITIONAL_STATIONS = 20
 _RankField = Annotated[
     int | None,
@@ -681,8 +681,8 @@ _MinGainOfValuePairsField = Annotated[
     float,
     Field(
         ge=0,
-        description="Minimum relative gain in value pairs required to add another interpolation station. "
-        "Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
+        description="Minimum relative gain in value pairs required to add another station of a summary. "
+        "Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1. Not used by interpolate.",
     ),
 ]
 _NumAdditionalStationsField = Annotated[
@@ -690,7 +690,7 @@ _NumAdditionalStationsField = Annotated[
     Field(
         ge=0,
         le=MAX_COUNT,
-        description="Number of additional nearby stations to consider for interpolation. "
+        description="Number of additional nearby stations to consider for a summary; interpolate does not use it. "
         "Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
     ),
 ]
@@ -742,9 +742,9 @@ _RestMinGainOfValuePairsField = Annotated[
     float,
     Field(
         gt=0,
-        description="Minimum relative gain in value pairs required to add another interpolation station, more "
+        description="Minimum relative gain in value pairs required to add another station of a summary, more "
         "than 0 on the REST API and MCP. "
-        "Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
+        "Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1. Not used by interpolate.",
     ),
 ]
 _RestNumAdditionalStationsField = Annotated[
@@ -752,7 +752,7 @@ _RestNumAdditionalStationsField = Annotated[
     Field(
         ge=0,
         le=MAX_ADDITIONAL_STATIONS,
-        description="Number of additional nearby stations to consider for interpolation. At most "
+        description="Number of additional nearby stations to consider for a summary, not used by interpolate. At most "
         f"{MAX_ADDITIONAL_STATIONS} on the REST API and MCP, which the Python API and the CLI do not hold to. "
         "Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
     ),

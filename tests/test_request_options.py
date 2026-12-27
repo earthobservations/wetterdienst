@@ -282,9 +282,9 @@ ESTIMATE_CASES = {
     "geo_min_gain_of_value_pairs": (
         {"geo_min_gain_of_value_pairs": 0.9, "geo_num_additional_stations": 1},
         {"geo_num_additional_stations": 1},
-        ("interpolate",),
+        (),
     ),
-    "geo_num_additional_stations": ({"geo_num_additional_stations": 0}, {}, ("interpolate",)),
+    "geo_num_additional_stations": ({"geo_num_additional_stations": 0}, {}, ()),
 }
 
 
@@ -296,7 +296,7 @@ def test_estimates_through_a_dict_and_through_options_are_the_same_frame(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Interpolating and summarizing give the same answer through a dict of options and through options."""
-    pytest.importorskip("shapely")
+    pytest.importorskip("utm")
     changes, baseline, changed_in = ESTIMATE_CASES[name]
     through_options, asked_options = _estimate(monkeypatch, method, options=Options(**changes))
     through_a_dict, asked_dict = _estimate(monkeypatch, method, options=changes)

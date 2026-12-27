@@ -36,7 +36,7 @@ from wetterdienst.util.response_warnings import (
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Callable, Collection
+    from collections.abc import Collection
 
     from wetterdienst.core.util import StationsInReach
     from wetterdienst.model.request import TimeseriesRequest
@@ -285,58 +285,52 @@ def _no_station_text(
 
 
 class SurroundedParameter(NamedTuple):
-    """What an `interpolate` took for a parameter that came back null, for `warn_point_not_surrounded`."""
+    """A parameter an `interpolate` answers null at every timestamp, for `warn_point_not_surrounded`."""
 
     resolution: str
     dataset: str
     name: str
-    #: the stations that gave a value to the parameter
-    station_ids: list[str]
-    #: their distances from the point, in km
-    distances: list[float]
+    #: the stations in reach that the station list holds for the parameter
+    listed: int
+    #: distance of the nearest of them, in km
+    nearest: float
+    #: whether they surround the point, going by the list: where they do, those that gave a value do not
+    listed_surround: bool
 
 
-def warn_point_not_surrounded(
-    options: Options,
-    unanswered: Collection[SurroundedParameter],
-    surrounds: Callable[[list[str]], bool],
-) -> None:
-    """Tell, for each parameter an interpolation answers null at every timestamp, that its stations do not surround it.
+def warn_point_not_surrounded(options: Options, unanswered: Collection[SurroundedParameter]) -> None:
+    """Tell, for each parameter an interpolation answers null at every timestamp, that no stations surround the point.
 
-    `unanswered` are the parameters that took stations and came back with no value at all; `surrounds` says whether
-    four of the stations given surround the point, which then leaves the nulls to the gaps of the stations (a
-    timestamp wants all four to have a reading), which this does not tell. Parameters of a dataset with the same
-    stations and distance are one warning.
+    Parameters of a dataset with the same stations and distance are one warning.
     """
-    groups: dict[tuple[str, str, float, DistanceOption, int, float], list[str]] = {}
+    groups: dict[tuple[str, str, float, DistanceOption, int, float, bool], list[str]] = {}
     for parameter in unanswered:
-        if surrounds(parameter.station_ids):
-            continue
         key = (
             parameter.resolution,
             parameter.dataset,
             options.geo_station_distance_for(parameter.name, parameter.resolution),
             distance_option(options, parameter.name, parameter.resolution),
-            len(parameter.distances),
-            min(parameter.distances),
+            parameter.listed,
+            parameter.nearest,
+            parameter.listed_surround,
         )
         groups.setdefault(key, []).append(parameter.name)
-    for (resolution, dataset, radius, option, count, nearest), names in groups.items():
-        taken = (
-            f"{count} stations within {radius:g} km gave a value"
-            if count > 1
-            else f"One station within {radius:g} km gave a value"
+    for (resolution, dataset, radius, option, listed, nearest, listed_surround), names in groups.items():
+        stations = (
+            f"the {listed} stations listed within {radius:g} km (the nearest {_km(nearest)} km away)"
+            if listed > 1
+            else f"the one station listed within {radius:g} km ({_km(nearest)} km away)"
         )
-        needs = (
-            "an interpolation needs four that surround the point"
-            if count < 4
-            else "no four of them surround the point, which an interpolation needs"
+        why = (
+            f"those of {stations} that gave a value do not surround the point"
+            if listed_surround
+            else f"{stations} {'do' if listed > 1 else 'does'} not surround the point"
         )
         warn_response(
             log,
             POINT_NOT_SURROUNDED,
-            f"No value could be interpolated for {', '.join(names)} of {resolution}/{dataset}: {taken} "
-            f"(the nearest {_km(nearest)} km away), and {needs}. A wider distance ({option.names('interpolation')}) "
-            "may reach stations that do; `summarize` takes the nearest station's value, with none around the point.",
+            f"No value could be interpolated for {', '.join(names)} of {resolution}/{dataset}: {why}, and an "
+            f"interpolation needs three that do. A wider distance ({option.names('interpolation')}) may reach stations "
+            "that do; `summarize` takes the nearest station's value, with none around the point.",
             parameter=_parameter_of(resolution, dataset, names),
         )

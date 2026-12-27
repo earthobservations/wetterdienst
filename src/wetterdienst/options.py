@@ -66,7 +66,7 @@ _STATION_DISTANCE_HETEROGENEOUS = 20.0
 #: orographically driven than temperature, not less, so it does not get to reach farther.
 #:
 #: The fine end is not tightened all the way to the correlation length either: the interpolation
-#: needs four surrounding stations, and even the DWD network rarely has four rain gauges within
+#: needs three surrounding stations, and even the DWD network rarely has four rain gauges within
 #: 8 km of a point, so 15 km at `minute_10` is as tight as still answers at all.
 #:
 #: The factors are pure multipliers of whatever the heterogeneous radius says. A radius the user
@@ -420,12 +420,12 @@ class Options(BaseSettings):
     # this option is used to define how far away a station can be so that no interpolation is done
     # but instead the station is used directly
     geo_use_nearby_station_distance: Annotated[float, Field(ge=0)] | None = 1.0
-    # this rather complicated option is used in the process of figuring out how many additional stations will be used
+    # this rather complicated option is used by `summarize` in figuring out how many additional stations will be used
     # the gain defines how many additional timestamps can be interpolated by adding the specific station and thus
     # getting more timestamps with the required minimum of four values
     # so basically this option considers the extra effort against the gain of additional interpolated timestamps
     geo_min_gain_of_value_pairs: Annotated[float, Field(ge=0)] = 0.10
-    # this option defines how many additional stations are used in the interpolation process independent of the gain
+    # this option defines how many additional stations `summarize` uses independent of the gain
     # of value pairs, so if the gain is not reached anymore, there at least `num` more stations added to the list
     geo_num_additional_stations: Annotated[int, Field(ge=0)] = 3
     # the mode of every plausibility check, `hard` (null the value, `floor`: set it to 0.0, keep the number as

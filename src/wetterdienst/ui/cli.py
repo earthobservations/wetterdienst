@@ -851,8 +851,8 @@ min_gain_of_value_pairs_opt = click.option(
     type=click.FloatRange(min=0),
     default=0.1,
     help=(
-        "Minimum relative gain in value pairs required to add another station. "
-        "Default: WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1"
+        "Minimum relative gain in value pairs required to add another station of a summary; interpolate does not "
+        "use it. Default: WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1"
     ),
 )
 num_additional_stations_opt = click.option(
@@ -860,7 +860,8 @@ num_additional_stations_opt = click.option(
     type=click.IntRange(min=0),
     default=3,
     help=(
-        "Number of additional nearby stations to consider. Default: WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3"
+        "Number of additional nearby stations to consider for a summary; interpolate does not use it. "
+        "Default: WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3"
     ),
 )
 

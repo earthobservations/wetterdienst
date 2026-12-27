@@ -1438,7 +1438,7 @@ Estimate a value series at a point between stations by spatial interpolation (op
 
 Do NOT use this for the weather at a named place (city, town, station): that is ALWAYS `stations` -> `values`, \
 even for a past date. Only when the user explicitly asks for an interpolated / between-stations estimate, or when \
-`stations` -> `values` genuinely finds no station with data near the location. It blends up to four surrounding \
+`stations` -> `values` genuinely finds no station with data near the location. It blends the surrounding \
 stations for a point that has no station of its own, so the result is a modelled estimate, not a measurement. \
 Needs a `timestamp`.
 

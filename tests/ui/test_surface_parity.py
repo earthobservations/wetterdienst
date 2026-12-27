@@ -2346,8 +2346,9 @@ def test_nothing_let_go_is_told_of_on_any_surface() -> None:
 
 @pytest.mark.parametrize(
     ("estimate", "lost", "read"),
-    # an interpolation needs four stations; a summary has every day at the nearest one with a file, and stops there
-    [("interpolate", ["00002", "00001"], 6), ("summarize", ["00006", "00003"], 3)],
+    # an interpolation reads the three neighbours of the point, and no further once those left after two are lost do
+    # not surround it; a summary has every day at the nearest one with a file, and stops there
+    [("interpolate", ["00006", "00003"], 3), ("summarize", ["00006", "00003"], 3)],
 )
 def test_an_estimate_tells_a_file_let_go_once_and_not_of_each_station(
     monkeypatch: pytest.MonkeyPatch, estimate: str, lost: list[str], read: int

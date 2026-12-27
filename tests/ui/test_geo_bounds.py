@@ -12,9 +12,7 @@ Offline: the station list is stood in for, and the reader of the values raises w
 from __future__ import annotations
 
 import datetime as dt
-import math
 import os
-from queue import Queue
 from typing import TYPE_CHECKING
 
 import polars as pl
@@ -22,14 +20,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from wetterdienst import exceptions
-from wetterdienst.core.interpolate import (
-    MAX_STATION_GROUPS,
-    apply_interpolation,
-    calculate_interpolation,
-    get_valid_station_groups,
-    has_valid_station_group,
-)
-from wetterdienst.core.util import _ParameterData
 from wetterdienst.model.result import StationsFilter, StationsResult
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.ui import restapi
@@ -338,133 +328,3 @@ def test_the_bounds_hold_for_the_mcp_tools() -> None:
         properties = tools[tool]["properties"]
         assert properties["num_additional_stations"]["maximum"] == MAX_ADDITIONAL_STATIONS, tool
         assert "min_gain_of_value_pairs" not in properties, tool
-
-
-# --- the search for a group of stations -------------------------------------------------------------------------
-
-
-def _ring_of_stations(n: int, *, nearest_last: bool = False) -> dict[str, tuple[float, float, float]]:
-    """Give `n` stations on a ring around the origin, as `(x, y, distance)`, in the order they are held.
-
-    `nearest_last` holds the farthest first, so that the order a dict gives is not the order of the distance.
-    """
-    stations = {f"s{i}": (math.cos(i) * 1e4, math.sin(i) * 1e4, 10.0 + i) for i in range(n)}
-    return dict(reversed(list(stations.items()))) if nearest_last else stations
-
-
-def test_the_groups_of_few_stations_are_all_of_them() -> None:
-    """Up to the cap every combination of four that surrounds the point is a group, as before."""
-    stations = _ring_of_stations(20)
-
-    groups = list(get_valid_station_groups(stations, 0.0, 0.0).queue)
-
-    assert groups, "a ring surrounds its centre"
-    assert math.comb(20, 4) <= MAX_STATION_GROUPS
-    assert {station for group in groups for station in group} == set(stations)
-
-
-def test_the_groups_of_many_stations_are_those_of_the_nearest(caplog: pytest.LogCaptureFixture) -> None:
-    """Past the cap only the nearest stations that fit under it are grouped, whatever order they are held in."""
-    stations = _ring_of_stations(40, nearest_last=True)
-    nearest = {f"s{i}" for i in range(30)}
-    assert math.comb(30, 4) <= MAX_STATION_GROUPS < math.comb(31, 4)
-
-    with caplog.at_level("INFO", logger="wetterdienst.core.interpolate"):
-        groups = list(get_valid_station_groups(stations, 0.0, 0.0).queue)
-
-    assert groups
-    assert {station for group in groups for station in group} <= nearest
-    assert "only the nearest 30 are grouped" in caplog.text
-
-
-def test_a_point_only_the_farther_stations_surround_still_has_a_group() -> None:
-    """The walk stops when all the stations taken surround the point: 30 on one side and a farther one are a group."""
-    near_side = {f"n{i}": (1e3 + i * 10.0, (i % 7) * 10.0 - 30.0, 1.0 + i) for i in range(30)}
-    stations = {**near_side, "far": (-5e4, 0.0, 99.0)}
-    assert has_valid_station_group(stations, 0.0, 0.0)
-
-    groups = list(get_valid_station_groups(stations, 0.0, 0.0).queue)
-
-    assert len(groups) == 1
-    assert "far" in groups[0]
-    assert len(set(groups[0])) == 4
-    assert list(get_valid_station_groups(stations, 0.0, 0.0, max_groups=10**9).queue)
-
-
-def test_the_cap_is_an_argument() -> None:
-    """A caller of the library that wants more or fewer groups says so; at least four stations are grouped."""
-    stations = _ring_of_stations(12)
-
-    few = {s for group in get_valid_station_groups(stations, 0.0, 0.0, max_groups=5).queue for s in group}
-    many = {s for group in get_valid_station_groups(stations, 0.0, 0.0, max_groups=495).queue for s in group}
-
-    assert len(few) <= 5
-    assert many == set(stations)
-
-
-def _interpolated(
-    stations: dict[str, tuple[float, float, float]], columns: dict[str, dict[str, float]]
-) -> pl.DataFrame:
-    """Interpolate to the origin the readings of one day, `columns` being those of each parameter by station."""
-    param_dict = {
-        ("daily", "climate_summary", parameter): _ParameterData(
-            values=pl.DataFrame(
-                {"timestamp": [dt.datetime(2020, 1, 1, tzinfo=dt.UTC)], **{s: [v] for s, v in readings.items()}}
-            )
-        )
-        for parameter, readings in columns.items()
-    }
-    return calculate_interpolation(0.0, 0.0, stations, param_dict, None)
-
-
-def test_a_group_around_the_point_found_past_the_cap_interpolates_to_the_value_of_the_field() -> None:
-    """The stations are a field `x + 2y + 100`: the group of the fallback gives the value of it at the point."""
-    near_side = {f"n{i}": (1e3 + i * 10.0, (i % 7) * 10.0 - 30.0, 1.0 + i) for i in range(30)}
-    stations = {**near_side, "far": (-5e4, 0.0, 99.0)}
-    assert math.comb(len(stations), 4) > MAX_STATION_GROUPS
-    readings = {s: x + 2 * y + 100 for s, (x, y, _) in stations.items()}
-
-    df = _interpolated(stations, {"temperature_air_mean_2m": readings})
-
-    assert df.get_column("value").to_list() == [pytest.approx(100.0)]
-
-
-def test_a_parameter_with_few_stations_keeps_its_groups_when_others_fill_the_cap() -> None:
-    """26 stations near the point read one parameter and 8 farther ones another: each has the groups of its own."""
-    near = {f"a{i}": (1e3 * math.cos(i), 1e3 * math.sin(i), 1.0 + i) for i in range(26)}
-    far = {f"b{i}": (1e4 * math.cos(i), 1e4 * math.sin(i), 100.0 + i) for i in range(8)}
-    stations = {**near, **far}
-    assert math.comb(len(stations), 4) > MAX_STATION_GROUPS
-
-    df = _interpolated(
-        stations,
-        {
-            "temperature_air_mean_2m": dict.fromkeys(near, 50.0),
-            "temperature_air_max_2m": dict.fromkeys(far, 100.0),
-        },
-    )
-
-    assert dict(zip(df.get_column("parameter"), df.get_column("value"), strict=True)) == {
-        "temperature_air_mean_2m": 50.0,
-        "temperature_air_max_2m": 100.0,
-    }
-
-
-def test_the_readings_are_taken_in_the_order_of_the_group() -> None:
-    """A group whose order differs from that of the row still interpolates each reading at its own station."""
-    stations = {"a": (1e3, 0.0, 1.0), "b": (0.0, 1e3, 2.0), "c": (-1e3, -1e3, 3.0), "d": (1e3, 1e3, 4.0)}
-    row = {s: x + 2 * y + 100 for s, (x, y, _) in stations.items()}
-    groups = Queue()
-    groups.put(("c", "a", "d", "b"))
-
-    df = apply_interpolation(
-        pl.DataFrame({station_id: [value] for station_id, value in row.items()}),
-        stations,
-        groups,
-        parameter="temperature_air_mean_2m",
-        utm_x=0.0,
-        utm_y=0.0,
-        nearby_stations=[],
-    )
-
-    assert df.get_column("value").to_list() == [pytest.approx(100.0)]

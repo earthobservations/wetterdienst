@@ -1322,14 +1322,13 @@ def test_a_failure_to_plan_the_stations_ahead_is_not_heard_of_before_their_turn(
     assert len(calls) == 3
 
 
-def test_a_summary_and_an_interpolation_fetch_nothing_ahead(
+def test_a_summary_fetches_nothing_ahead_and_an_interpolation_does(
     upstream: _Upstream, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """They stop the walk where the stations found are enough, which no number says: what was ahead is thrown away.
+    """A summary stops its walk where the stations found are enough, which no number says beforehand.
 
-    A plain read of the same stations makes a fetch-ahead.
+    An interpolation knows the stations it reads before it reads them, as a plain read does: both fetch ahead.
     """
-    pytest.importorskip("shapely")
     pytest.importorskip("utm")
     from wetterdienst.core.interpolate import get_interpolated_df  # noqa: PLC0415
     from wetterdienst.core.summarize import get_summarized_df  # noqa: PLC0415
@@ -1347,6 +1346,8 @@ def test_a_summary_and_an_interpolation_fetch_nothing_ahead(
                 "longitude": longitude + d_lon,
                 "elevation": 100.0,
                 "distance": 4.0 + index / 10,
+                "start_timestamp": dt.datetime(1990, 1, 1, tzinfo=ZoneInfo("UTC")),
+                "end_timestamp": dt.datetime(2020, 1, 1, tzinfo=ZoneInfo("UTC")),
             }
             for index, (d_lat, d_lon) in enumerate(offsets)
         ],
@@ -1375,9 +1376,17 @@ def test_a_summary_and_an_interpolation_fetch_nothing_ahead(
     assert len(list(reader.query())) == len(offsets)
     assert len(made) == 1
     made.clear()
-    for get_df in (get_summarized_df, get_interpolated_df):
-        get_df(request, latitude, longitude)
+    windowed = DwdObservationRequest(
+        parameters=PARAMETERS,
+        start=dt.datetime(2000, 1, 1, tzinfo=ZoneInfo("UTC")),
+        end=dt.datetime(2000, 1, 3, tzinfo=ZoneInfo("UTC")),
+        settings=request.settings,
+    )
+
+    get_summarized_df(windowed, latitude, longitude)
     assert made == []
+    get_interpolated_df(windowed, latitude, longitude)
+    assert made
 
 
 def test_a_failure_fetched_ahead_neither_silences_nor_makes_the_warning_of_a_parameter_without_rows(

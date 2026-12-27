@@ -208,10 +208,9 @@ TIMEOUT_PARTIAL = "timeout-partial"
 #: `positions-unavailable` explains it
 NO_STATION_WITHIN_DISTANCE = "no-station-within-distance"
 
-#: the code of the warning an `interpolate` carries for a parameter whose stations gave values and no four of them
-#: surround the point (GH-4548): the answer holds a row for each timestamp, all null, which is no "no station in reach".
-#: The `message` says how many stations gave a value and how near the nearest is, and that `summarize` needs no such
-#: group. Not told where a group surrounds the point (the nulls are gaps of the stations then), nor for `summarize`
+#: the code of the warning an `interpolate` carries for a parameter whose stations in reach, or those of them that
+#: gave a value, do not surround the point (GH-4548): the answer holds a row for each timestamp, all null, which is no
+#: "no station in reach". Not told where they surround it at some time (the nulls are gaps then), nor for `summarize`
 POINT_NOT_SURROUNDED = "point-not-surrounded"
 
 #: the code of the warning an estimate (`interpolate`, `summarize`) carries for a parameter it does not estimate

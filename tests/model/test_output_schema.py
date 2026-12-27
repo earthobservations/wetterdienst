@@ -344,7 +344,7 @@ def _estimate(columns: dict[str, Any], schema_of: pl.Schema, drop: str) -> pl.Da
 
 def test_an_interpolated_result_has_the_interpolated_schema(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that `interpolate()` returns `INTERPOLATED_SCHEMA`, with the point's id as a String."""
-    pytest.importorskip("shapely")
+    pytest.importorskip("utm")
     from wetterdienst.core import interpolate  # noqa: PLC0415
 
     request = _request()
@@ -360,7 +360,7 @@ def test_an_interpolated_result_has_the_interpolated_schema(monkeypatch: pytest.
 
 def test_a_summarized_result_has_the_summarized_schema(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that `summarize()` returns `SUMMARIZED_SCHEMA`, with the point's id as a String."""
-    pytest.importorskip("shapely")
+    pytest.importorskip("utm")
     from wetterdienst.core import summarize  # noqa: PLC0415
 
     request = _request()
@@ -376,7 +376,7 @@ def test_a_summarized_result_has_the_summarized_schema(monkeypatch: pytest.Monke
 
 def test_the_cores_build_their_frames_from_the_schemas() -> None:
     """Test that the intermediate frames of the cores are the schemas' columns, in the order the cores use."""
-    pytest.importorskip("shapely")
+    pytest.importorskip("utm")
     from wetterdienst.core.interpolate import calculate_interpolation  # noqa: PLC0415
     from wetterdienst.core.summarize import calculate_summary  # noqa: PLC0415
 

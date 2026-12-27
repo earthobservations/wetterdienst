@@ -426,19 +426,15 @@ def test_the_warning_of_many_stations_is_one_and_lists_the_first_ten() -> None:
 
 
 def test_an_estimate_tells_the_fallback_once_and_only_for_the_stations_it_used() -> None:
-    """`interpolate` and `summarize` count the stations read from the mirror in one `source-fallback`, not each.
-
-    The station the estimate stopped at and did not use (`forget`) is not counted.
-    """
+    """`interpolate` and `summarize` count the stations read from the mirror in one `source-fallback`, not each."""
     from wetterdienst.model.parameter_rows import EstimateLeftOut  # noqa: PLC0415
     from wetterdienst.util.response_warnings import SkipCause  # noqa: PLC0415
 
     left_out = EstimateLeftOut()
     begin_response()
-    for station in ("A", "B", "C"):
+    for station in ("A", "B"):
         left_out.collected(station)
         left_out.fell_back(station, SkipCause.FAILED, "NCEI", "the mirror")
-    left_out.forget("C")
     left_out.warn()
     (warning,) = recorded_warnings()
     assert warning["code"] == SOURCE_FALLBACK

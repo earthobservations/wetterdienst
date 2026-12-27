@@ -531,11 +531,12 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "point-not-surrounded",
         "estimates",
-        "The stations of a parameter gave values and no four of them surround the point, so its rows are null. The "
-        "message says how many stations gave a value within the distance, how near the nearest is and which option "
-        "widens the distance.",
+        "The stations within the distance, or those of them that gave a value, do not surround the point, so every "
+        "row of a parameter is null. The message says how many stations are listed within the distance, how near the "
+        "nearest is and which option widens the distance.",
         "Widen the distance as the message says, or use `summarize`, which needs no station around the point.",
-        "`interpolate`. Not told where four stations surround the point: the nulls are gaps of the readings then.",
+        "`interpolate`. Not told where stations with a value surround the point at some time: the nulls are gaps "
+        "of the readings then.",
         see=(("Interpolation", "usage/interpolation.md#when-the-answer-is-empty-or-null"),),
     ),
     WarningCode(
@@ -562,7 +563,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "cannot answer the parameters the message names at that elevation. Where something else was answered, the "
         "rest of the result stands.",
         "Ask without `elevation`, which leaves no station out for it. For an estimate at a station, ask by its "
-        "coordinates instead. Where an interpolation has fewer than four stations in reach, that alone answers only "
+        "coordinates instead. Where an interpolation has fewer than three stations in reach, that alone answers only "
         "from a station within 1 km: widen the station distance, or use `summarize`.",
         "`interpolate` and `summarize` with an `elevation`, or at a station (`station`), which asks at the station's "
         "own elevation.",

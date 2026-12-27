@@ -82,7 +82,7 @@ def test_a_summary_gives_the_jultag_of_the_nearest_station_with_its_sign(monkeyp
 
 def test_an_interpolation_leaves_the_date_out_and_names_the_summary(monkeypatch: pytest.MonkeyPatch) -> None:
     """The same request to `interpolate` answers nothing, and says that `summarize` answers it."""
-    pytest.importorskip("scipy")
+    pytest.importorskip("utm")
     _serve(monkeypatch)
     begin_response()
 

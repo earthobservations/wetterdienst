@@ -1,24 +1,29 @@
-# Copyright (c) 2018-2025, earthobservations developers.
+# Copyright (c) 2018-2026, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""Interpolation for weather data."""
+"""Interpolation for weather data.
+
+An estimate at a point is, at each timestamp, the natural neighbour (Sibson) blend (`core.natural_neighbour`) of the
+stations that have a reading then, among those in the parameter's radius that the station list lists for that time and
+that can answer at the elevation asked about. A station nearer than `geo_use_nearby_station_distance` answers alone.
+
+Which stations those weights go to follows from the positions in the station list, so the walk reads the neighbours of
+the point, takes them again without those that have no reading at a timestamp, and reads what that brings in, until
+every timestamp's neighbours are read. Leaving out a station that is no neighbour changes no weight, so the answer is
+that of all the stations in the radius, and depends neither on the order of reading nor on the window asked for.
+"""
 
 from __future__ import annotations
 
 import logging
-import math
-from functools import partial
-from itertools import combinations
-from queue import Queue
-from typing import TYPE_CHECKING, cast
+from dataclasses import replace
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 import polars as pl
 import utm
-from scipy.interpolate import LinearNDInterpolator
-from scipy.spatial import Delaunay, QhullError
-from shapely.geometry import MultiPoint, Point
 from tqdm import tqdm
 from utm.error import OutOfRangeError
 
+from wetterdienst.core.natural_neighbour import natural_neighbour_weights
 from wetterdienst.core.reach_warnings import (
     SurroundedParameter,
     estimated_parameters,
@@ -26,27 +31,23 @@ from wetterdienst.core.reach_warnings import (
     warn_parameters_not_estimated,
     warn_point_not_surrounded,
 )
+from wetterdienst.core.summary_walk import listed_dates
 from wetterdienst.core.util import (
     DroppedForElevation,
     can_answer_at_elevation,
-    collection_is_done,
     count_stations_in_reach,
     decimals_for,
-    extract_station_values,
     height_correction_for,
     hold_stations_in_reach,
     no_elevation_in_reach_error,
     one_row_per_station,
     open_parameter_data,
-    parameters_awaiting_a_station,
-    parameters_out_of_range,
     place_station,
     reduce_to_elevation,
     report_elevation_exclusions,
     require_elevation_for_pressure,
     too_few_for_an_interpolation,
     unanswerable_at_elevation,
-    walk_was_done_at,
     widest_station_distance,
     zero_elevation_is_unknown,
 )
@@ -62,23 +63,20 @@ from wetterdienst.util.polars_util import without_negative_zero
 
 if TYPE_CHECKING:
     import datetime as dt
+    from collections.abc import Callable, Iterable
 
-    import numpy as np
-    from shapely.geometry.base import BaseGeometry
-
-    from wetterdienst.core.util import StationPlacement
+    from wetterdienst.core.util import HeightCorrection, StationPlacement, _ParameterData
     from wetterdienst.model.request import TimeseriesRequest
     from wetterdienst.model.result import StationsResult
     from wetterdienst.options import Options
 
 log = logging.getLogger(__name__)
 
-# what `apply_interpolation` wants before it can answer: four stations that surround the point
-STATIONS_NEEDED = 4
-#: the most groups of four stations the search for ones that surround the point looks at. N stations make C(N,4)
-#: groups, which grows with the fourth power of N: 27,405 for 30 stations. Where the stations
-#: taken make more, the search is held to the nearest ones whose groups fit, which are 30
-MAX_STATION_GROUPS = 30_000
+# what an interpolation needs around a point: the corners of a triangle
+STATIONS_NEEDED = 3
+#: the stations listed for a timestamp that an interpolation weighs, the nearest ones, where each station read costs a
+#: request of a quota (`_station_read_costs_quota`: KNMI, AEMET). Elsewhere all in the radius are weighed
+STATIONS_UNDER_A_QUOTA = 12
 # the latitudes UTM covers, as `utm.from_latlon` checks them
 UTM_LATITUDE_MIN = -80
 UTM_LATITUDE_MAX = 84
@@ -86,9 +84,60 @@ UTM_LATITUDE_MAX = 84
 # Occurrence thresholding is applied to the quantities the canonical parameter table marks
 # `zero_inflated`: linear interpolation between a station that recorded rain and one that recorded
 # none produces a spurious small positive, a drizzle that fell nowhere. We suppress those by also
-# interpolating a binary occurrence field and zeroing out the result when fewer than half of the
-# surrounding stations recorded a positive value. Which quantities those are is a property of the
-# quantity, so it is declared once in `metadata.parameter_table` rather than listed here.
+# interpolating a binary occurrence field and zeroing out the result when less than half of the
+# weight lies with stations that recorded a positive value. Which quantities those are is a property
+# of the quantity, so it is declared once in `metadata.parameter_table` rather than listed here.
+#: the share of the weight that counts as half, short of it by no more than the rounding of the weights
+_HALF = 0.5 - 1e-9
+
+
+class Weights:
+    """The weight of each station of a set that has a reading, computed once for each set."""
+
+    def __init__(
+        self,
+        positions: dict[str, tuple[float, float, float]],
+        point: tuple[float, float],
+        nearby_station_distance: float | None,
+    ) -> None:
+        """Hold the stations as `(x, y, distance)`, the point in the same frame and the nearby-station distance."""
+        self._positions = positions
+        self._point = point
+        self._nearby = nearby_station_distance
+        self._weights: dict[tuple[str, ...], dict[str, float] | None] = {}
+
+    def __call__(self, station_ids: tuple[str, ...]) -> dict[str, float] | None:
+        """Give the weights of the stations, nearest first as the ids are, or None where they give no value.
+
+        The first station nearer than the nearby-station distance has the whole weight.
+        """
+        if station_ids not in self._weights:
+            # the work ends between two sets when the request's answer is gone
+            check_cancelled()
+            nearby = next(
+                (s for s in station_ids if self._nearby is not None and self._positions[s][2] < self._nearby), None
+            )
+            if nearby is not None:
+                self._weights[station_ids] = {nearby: 1.0}
+            else:
+                weights = natural_neighbour_weights([self._positions[s][:2] for s in station_ids], self._point)
+                self._weights[station_ids] = (
+                    None if weights is None else {station_ids[i]: weights[i] for i in sorted(weights)}
+                )
+        return self._weights[station_ids]
+
+
+class _Plan(NamedTuple):
+    """What one parameter of the request is estimated from."""
+
+    key: tuple[str, str, str]
+    parameter: ParameterModel
+    correction: HeightCorrection
+    #: the candidates, nearest first
+    station_ids: list[str]
+    #: a column for each candidate, true at the timestamps of the answer it is listed for
+    listed: pl.DataFrame
+    data: _ParameterData
 
 
 def place_in_utm(latitude: float, longitude: float) -> tuple[float, float, int, str]:
@@ -135,6 +184,7 @@ def get_interpolated_df(
     """
     utm_x, utm_y, zone_number, zone_letter = place_in_utm(latitude, longitude)
     options = cast("Options", request.options)
+    coverage: dict[tuple[str, str, str], Coverage] = {}
     stations_dict, param_dict, dropped_for_elevation, too_few = request_stations(
         request,
         latitude,
@@ -146,10 +196,11 @@ def get_interpolated_df(
         df_all=df_all,
         data_updated=data_updated,
         placements=placements,
+        coverage=coverage,
     )
     df = calculate_interpolation(utm_x, utm_y, stations_dict, param_dict, options.geo_use_nearby_station_distance)
-    warn_unsurrounded(df, param_dict, stations_dict, dropped_for_elevation, utm_x=utm_x, utm_y=utm_y, options=options)
-    # after the frame is built, not before: a parameter the exclusions left with three stations
+    warn_unsurrounded(df, coverage, dropped_for_elevation, options=options)
+    # after the frame is built, not before: a parameter the exclusions left with two stations
     # holds columns and still interpolates to nothing, and only the frame knows that
     report_elevation_exclusions(
         df,
@@ -159,56 +210,62 @@ def get_interpolated_df(
         stations_needed=STATIONS_NEEDED,
         nearby_station_distance=options.geo_use_nearby_station_distance,
         too_few=too_few,
+        # the listed stations, whether they have a value or not (GH-5191)
+        kept={key: of_key.listed for key, of_key in coverage.items()},
     )
     return df
 
 
+class Coverage(NamedTuple):
+    """What the station list holds for a parameter: how many candidates, and whether they surround the point."""
+
+    listed: int
+    #: distance of the nearest candidate, in km
+    nearest: float
+    #: whether the candidates listed at some timestamp of the answer give the point a value, had they all a reading
+    listed_surround: bool
+    #: whether those of them that gave a value, at whatever timestamps, do; True where none gave one
+    values_surround: bool
+
+
 def warn_unsurrounded(
     df: pl.DataFrame,
-    param_dict: dict,
-    stations_dict: dict,
+    coverage: dict[tuple[str, str, str], Coverage],
     dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation],
     *,
-    utm_x: float,
-    utm_y: float,
     options: Options,
 ) -> None:
-    """Tell (`point-not-surrounded`) of each parameter that took stations and came back null at every timestamp.
+    """Tell (`point-not-surrounded`) of each parameter that has stations and came back null at every timestamp.
 
     Read off the finished frame, as `report_elevation_exclusions` reads it: a parameter some row answered has a value
-    and nothing to tell. One whose stations were left out for their elevation and that has fewer than four left is
-    that function's to tell; with four or more left it is told here, as any other (GH-5170). One the walk finished is
-    not told: it stops taking stations only once four of its own surround the point (GH-4556), so the nulls it has are
-    timestamps at which one of them has no reading. Where four of the stations it took do surround the point, the
-    nulls are such gaps, and this says nothing: the whole hull of the stations decides it, as
-    `has_valid_station_group` does, which a group search that stopped at its cap cannot contradict.
+    and nothing to tell. The stations listed for one that has none may not surround the point, which the walk saw
+    before it read one, or those of them that gave a value may not. Where those do surround it, the nulls are gaps in
+    their readings, and this says nothing. One whose stations were left out
+    for their elevation and that has fewer than three left is that function's to tell; with three or more left it is
+    told here, as any other (GH-5170).
     """
-    answered = set(df.drop_nulls("value").select("resolution", "dataset", "parameter").unique().iter_rows())
+    keys = ("resolution", "dataset", "parameter")
+    # a window that holds no timestamp of the resolution has no row to be null
+    present = set(df.select(keys).unique().iter_rows())
+    answered = set(df.drop_nulls("value").select(keys).unique().iter_rows())
     nearby = options.geo_use_nearby_station_distance
     unanswered = []
-    for param_key, param_data in param_dict.items():
-        if param_key in answered or param_data.finished:
+    for param_key, of_key in coverage.items():
+        if param_key in answered or param_key not in present:
             continue
-        if param_data.values.width < 2:
-            continue
-        station_ids = [column for column in param_data.values.columns if column in stations_dict]
         # `report_elevation_exclusions` tells of these: too few left, or a station lost that would have answered alone
         if (dropped := dropped_for_elevation.get(param_key)) is not None and (
-            len(station_ids) < STATIONS_NEEDED or (nearby is not None and dropped.nearest < nearby)
+            of_key.listed < STATIONS_NEEDED or (nearby is not None and dropped.nearest < nearby)
         ):
+            continue
+        if of_key.listed_surround and of_key.values_surround:
             continue
         unanswered.append(
             SurroundedParameter(
-                *param_key,
-                station_ids=station_ids,
-                distances=[stations_dict[station_id][2] for station_id in station_ids],
+                *param_key, listed=of_key.listed, nearest=of_key.nearest, listed_surround=of_key.listed_surround
             )
         )
-    warn_point_not_surrounded(
-        options,
-        [parameter for parameter in unanswered if parameter.station_ids],
-        lambda station_ids: has_valid_station_group({s: stations_dict[s] for s in station_ids}, utm_x, utm_y),
-    )
+    warn_point_not_surrounded(options, unanswered)
 
 
 def request_stations(  # noqa: C901, PLR0915
@@ -223,6 +280,8 @@ def request_stations(  # noqa: C901, PLR0915
     df_all: pl.DataFrame | None = None,
     data_updated: dict[str, dt.datetime] | None = None,
     placements: dict[str, StationPlacement] | None = None,
+    coverage: dict[tuple[str, str, str], Coverage] | None = None,
+    weights: list[Weights] | None = None,
 ) -> tuple[dict, dict, dict[tuple[str, str, str], DroppedForElevation], set[tuple[str, str, str]]]:
     """Request the stations for the interpolation.
 
@@ -242,9 +301,11 @@ def request_stations(  # noqa: C901, PLR0915
         data_updated: where to put the date the source states for the data of each station that gave a value
         placements: where to put how far each station that gave a value is from the point, and its elevation against
             the point's
+        coverage: where to put what the station list holds for each parameter that has a station in reach
+        weights: where to put the weights of the walk
 
     Returns:
-        the stations dict, the parameter dict, how many stations each parameter lost for
+        the stations that gave a value, the parameter dict, how many listed stations each parameter lost for
         having no elevation of its own, and the parameters with too few stations in reach
 
     """
@@ -256,9 +317,6 @@ def request_stations(  # noqa: C901, PLR0915
         request._warn_no_positions()  # noqa: SLF001
         return {}, {}, {}, set()
     require_elevation_for_pressure((p.name for p in estimated_parameters(request, "interpolation")), elevation)
-    param_dict = {}
-    stations_dict = {}
-    dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation] = {}
     if zone is None:
         zone = cast("tuple[int, str]", utm.from_latlon(latitude, longitude)[2:])
     options = cast("Options", request.options)
@@ -268,17 +326,10 @@ def request_stations(  # noqa: C901, PLR0915
     )
     stations_ranked = hold_stations_in_reach(request, stations_ranked, estimated_parameters(request, "interpolation"))
     df_stations_ranked = stations_ranked.df
-    # looked up by station id rather than zipped against the ranked frame positionally: `query()`
-    # yields only the stations that returned data inside the requested window, so any station it
-    # passes over shifts a positional pairing by one and every station after it is then read with
-    # the coordinates and distance of its neighbour
-    # one row per station, the nearest: the ranked frame carries a row per station *and* dataset,
-    # so a multi-dataset request has several rows for one station, each with the coordinates and
-    # distance its own dataset's meta index reported. `query()` yields one result per station, and
-    # the row that answers for it is the closest one rather than whichever happened to sort last,
-    # with an elevation from whichever of its rows has one
     # a network that lists 0.0 for a station of which it knows no elevation has none for it here (GH-3708)
     zero_is_unknown = zero_elevation_is_unknown(request)
+    # one row per station, the nearest, in the order of the ranking: a multi-dataset request has a row per station and
+    # dataset, each with the coordinates and distance its own dataset's meta index reported
     stations_by_id = {
         station["station_id"]: station
         for station in one_row_per_station(df_stations_ranked, zero_is_unknown=zero_is_unknown).iter_rows(named=True)
@@ -299,12 +350,9 @@ def request_stations(  # noqa: C901, PLR0915
         # every parameter asked for falls with height and not one station in reach reports one:
         # true of the request whatever the stations hold, so it is said without downloading them
         raise no_elevation_in_reach_error(unanswerable, elevation, too_few=unanswerable <= too_few)
-    tqdm_out = TqdmToLogger(log, level=logging.INFO)
+
     values = stations_ranked.values()
-    # no files are fetched ahead of this walk: it stops where the stations found are enough, which only the data says,
-    # so what was fetched ahead of that point would be downloaded and never read (GH-3454)
-    values._fetch_ahead_allowed = False  # noqa: SLF001
-    # nor does it apply the window rule of the walk to the stations it reads: they are ranked from a point and cut
+    # it applies no window rule of the walk to the stations it reads: they are ranked from a point and cut
     # to the window once, by `hold_stations_in_reach` above, on every surface (GH-4426, GH-4557)
     values._window_rule_allowed = False  # noqa: SLF001
     # what it hands out is an estimate, not the readings of the source: the markers of the stations it reads are not
@@ -315,178 +363,135 @@ def request_stations(  # noqa: C901, PLR0915
     left_out = EstimateLeftOut()
     values._left_out_of_estimate = left_out  # noqa: SLF001
 
-    # the stations read up to the last one the walk used (`EstimateLeftOut.forget_since`)
-    used = 0
-    for result in tqdm(
-        values.query(),
-        total=len(stations_by_id),
-        desc="querying stations for interpolation",
-        unit="station",
-        file=tqdm_out,
-    ):
-        station = stations_by_id[result.df.get_column("station_id")[0]]
-        # a value a soft check flags suspect is left out, whatever the mode of the request (GH-3676)
-        result_df = leave_out_suspect(result.df)
-        # check if every parameter is finished, which it is only once four of its own stations surround the point, or
-        # has none left to take at this distance (GH-4556)
-        if collection_is_done(
-            param_dict,
-            parameters_awaiting_a_station(counts, param_dict, options, elevation, station["distance"]),
-            parameters_out_of_range(param_dict, options, station["distance"]),
-        ):
-            break
-        used = left_out.mark()
-        if result_df.drop_nulls("value").is_empty():
-            continue
+    # where each station of the ranking is, in the frame of the point; UTM ends at 80 deg S and 84 deg N, so a station
+    # beyond, in reach of a point inside, has no place in the frame and is left out. A longitude outside -180 to 180 is
+    # bad metadata, not this, and still raises
+    positions: dict[str, tuple[float, float, float]] = {}
+    for station_id, station in stations_by_id.items():
         if not UTM_LATITUDE_MIN <= station["latitude"] <= UTM_LATITUDE_MAX:
-            # UTM ends at 80 deg S and 84 deg N, so a station beyond, in reach of a point inside, has
-            # no place in the frame; left out before its readings are applied, as it cannot be in a
-            # hull. A longitude outside -180 to 180 is bad metadata, not this, and still raises
-            log.info(f"station {station['station_id']} lies beyond the 80 deg S to 84 deg N UTM covers and is left out")
+            log.info(f"station {station_id} lies beyond the 80 deg S to 84 deg N UTM covers and is left out")
             continue
-        contributed = apply_station_values_per_parameter(
-            result_df,
-            stations_ranked,
-            param_dict,
-            station,
-            elevation,
-            dropped_for_elevation=dropped_for_elevation,
-            stations_dict=stations_dict,
-            point=(utm_x, utm_y),
-        )
-        # only a station that gave something is one of the stations the interpolation has: the hull
-        # that says whether four of them surround the point is built from this, and a station
-        # counted here without a column of its own would let the search stop on a group that cannot
-        # be interpolated from -- which is what a station with no elevation is, once an elevation is
-        # asked for
-        if contributed:
-            if data_updated is not None and result.data_updated_at is not None:
-                data_updated[station["station_id"]] = result.data_updated_at
-            utm_x_station, utm_y_station = utm.from_latlon(
-                station["latitude"],
-                station["longitude"],
-                force_zone_number=zone[0],
-                force_zone_letter=zone[1],
-            )[:2]
-            stations_dict[station["station_id"]] = (utm_x_station, utm_y_station, station["distance"])
-            if placements is not None:
-                placements[station["station_id"]] = place_station(station, elevation)
-    # the station the walk stopped at, and those it passed over for want of rows once it was done, lost nothing
-    left_out.forget_since(
-        used,
-        partial(
-            walk_was_done_at,
-            stations_by_id=stations_by_id,
-            counts=counts,
-            param_dict=param_dict,
-            options=options,
-            elevation=elevation,
-        ),
+        utm_x_station, utm_y_station = utm.from_latlon(
+            station["latitude"], station["longitude"], force_zone_number=zone[0], force_zone_letter=zone[1]
+        )[:2]
+        positions[station_id] = (utm_x_station, utm_y_station, station["distance"])
+    weigh = Weights(positions, (utm_x, utm_y), options.geo_use_nearby_station_distance)
+    if weights is not None:
+        weights.append(weigh)
+
+    plans, param_dict, dropped_for_elevation = _plan_parameters(
+        stations_ranked,
+        stations_by_id,
+        positions,
+        elevation,
     )
+
+    read: set[str] = set()
+    # the readings of each station read, by parameter: nulled where the station is not listed
+    readings: dict[tuple[str, str, str], dict[str, pl.Series]] = {plan.key: {} for plan in plans}
+    updated: dict[str, dt.datetime] = {}
+    tqdm_out = TqdmToLogger(log, level=logging.INFO)
+    surrounds: dict[tuple[str, str, str], bool] = {}
+    while wanted := _stations_wanted(plans, readings, read, weigh, surrounds):
+        # in the order of the ranking
+        batch = [station_id for station_id in stations_by_id if station_id in wanted]
+        values._sr = replace(stations_ranked, df=df_stations_ranked.filter(pl.col("station_id").is_in(batch)))  # noqa: SLF001
+        for result in tqdm(
+            values.query(),
+            total=len(batch),
+            desc="querying stations for interpolation",
+            unit="station",
+            file=tqdm_out,
+        ):
+            station_id = result.df.get_column("station_id")[0]
+            # a value a soft check flags suspect is left out, whatever the mode of the request (GH-3676)
+            result_df = leave_out_suspect(result.df)
+            for plan in plans:
+                if (series := _station_series(plan, result_df, stations_by_id[station_id], elevation)) is None:
+                    continue
+                readings[plan.key][station_id] = series
+                if data_updated is not None and result.data_updated_at is not None:
+                    updated[station_id] = result.data_updated_at
+        # a station that came back with no rows has none at any timestamp
+        read |= wanted
     left_out.warn()
+
+    stations_dict = {}
+    for plan in plans:
+        columns = [readings[plan.key][s] for s in plan.station_ids if s in readings[plan.key]]
+        plan.data.values = plan.data.values.with_columns(columns)
+        for series in columns:
+            stations_dict[series.name] = positions[series.name]
+        if coverage is not None:
+            coverage[plan.key] = Coverage(
+                listed=len(plan.station_ids),
+                nearest=positions[plan.station_ids[0]][2],
+                listed_surround=surrounds.get(plan.key, False),
+                values_surround=not columns or weigh(tuple(series.name for series in columns)) is not None,
+            )
+    for station_id in stations_dict:
+        if data_updated is not None and station_id in updated:
+            data_updated[station_id] = updated[station_id]
+        if placements is not None:
+            placements[station_id] = place_station(stations_by_id[station_id], elevation)
     return stations_dict, param_dict, dropped_for_elevation, too_few
 
 
-def own_stations_surround_point(
-    columns: list[str],
-    stations_dict: dict,
-    point: tuple[float, float],
-    asked: dict[tuple[str, ...], bool],
-) -> bool:
-    """Say whether four of the stations a parameter holds (its columns) surround the point.
-
-    The stations of its own, not those other parameters took (GH-4556). With fewer than four no group is asked about,
-    as a station is taken whatever the group. `asked` holds the answers for the sets met at this station, since
-    parameters of one dataset often hold the same.
-    """
-    own = tuple(column for column in columns if column in stations_dict)
-    if own not in asked:
-        asked[own] = len(own) >= STATIONS_NEEDED and has_valid_station_group({s: stations_dict[s] for s in own}, *point)
-    return asked[own]
-
-
-def apply_station_values_per_parameter(
-    result_df: pl.DataFrame,
+def _plan_parameters(
     stations_ranked: StationsResult,
-    param_dict: dict,
-    station: dict,
-    elevation: float | None = None,
-    *,
-    dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation],
-    stations_dict: dict,
-    point: tuple[float, float],
-) -> bool:
-    """Apply the station values to the parameter data.
+    stations_by_id: dict[str, dict],
+    positions: dict[str, tuple[float, float, float]],
+    elevation: float | None,
+) -> tuple[list[_Plan], dict, dict[tuple[str, str, str], DroppedForElevation]]:
+    """Give the candidates of each parameter that has any, off the station list alone.
 
-    A parameter is finished (takes no more stations) only once four stations of its own surround the point, as it
-    would be asked for on its own (GH-4556): the stations other parameters took do not count, since they are no
-    stations of its. A parameter whose stations lie on one side of the point therefore keeps taking stations, though
-    the stations of the others surround the point already.
-
-    Args:
-        result_df: DataFrame containing the station values
-        stations_ranked: stations_result with stations ranked by distance
-        param_dict: dict containing the parameter data
-        station: dict containing the station data
-        elevation: elevation of the point in metres, to bring each station's readings to
-        dropped_for_elevation: how many stations each parameter lost for having no elevation
-        min_gain_of_value_pairs: minimum gain of value pairs to add a station
-        num_additional_stations: number of additional stations to add if the gain is not reached
-        stations_dict: the stations taken so far, by id, with their place in the frame of the point and their distance
-        point: the point in that frame
-
-    Returns:
-        Whether the station gave a value to any parameter; the parameter data is updated in place
-
+    A candidate holds the parameter's dataset, is within its radius, and can answer at the elevation. Where the list's
+    dates bound the data, it is one at the timestamps from its listed start to its listed end, the end moved on by the
+    lag the ranking allows it (`end_lag`): a forecast's list has no dates, and ECCC's bound no data.
     """
-    contributed = False
-    # whether four of a set of stations surround the point, for the sets met at this station: parameters of one
-    # dataset often hold the same
-    own_group: dict[tuple[str, ...], bool] = {}
+    request = stations_ranked.request
     options = stations_ranked.options
-    # once, not once per parameter per station: `values()` builds a `TimeseriesValues` and with it a
-    # `UnitConverter`, whose tables run to a couple of hundred entries
+    dates = listed_dates(stations_ranked.df, options.station_window_end_buffer)
+    dated = request._station_list_bounds_hold and request.metadata.kind != "forecast"  # noqa: SLF001
+    quota = STATIONS_UNDER_A_QUOTA if request._station_read_costs_quota else None  # noqa: SLF001
     unit_converter = stations_ranked.values()._unit_converter  # noqa: SLF001
-    for parameter in stations_ranked.request.parameters:
+    plans: list[_Plan] = []
+    param_dict: dict = {}
+    dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation] = {}
+    for parameter in request.parameters:
         if not isinstance(parameter, ParameterModel):
             continue
         dataset = parameter.dataset
-        if parameter.name not in stations_ranked.request.interpolatable_parameters:
+        if parameter.name not in request.interpolatable_parameters:
             log.info(f"parameter {parameter.name} can not be interpolated")
             continue
         # the radius follows the resolution for a parameter that decorrelates fast in space, so it
         # is asked for per parameter and resolution rather than read off a mapping
         station_distance = options.geo_station_distance_for(parameter.name, dataset.resolution.name)
-        if station["distance"] > station_distance:
-            log.info(f"Station for parameter {parameter.name} is too far away")
-            continue
         param_key = (dataset.resolution.name, dataset.name, parameter.name)
-        if param_key in param_dict and param_dict[param_key].finished:
-            continue
-        # Filter only for exact parameter
-        result_series_param = result_df.filter(
-            pl.col("resolution").eq(dataset.resolution.name),
-            pl.col("dataset").eq(dataset.name),
-            pl.col("parameter").eq(parameter.name),
-        )
-        if result_series_param.drop_nulls("value").is_empty():
-            continue
         correction = height_correction_for(parameter, unit_converter, convert_units=options.convert_units)
-        if not can_answer_at_elevation(station.get("elevation"), correction, elevation):
-            # asked before the parameter gets an entry of its own: an entry with no station column
-            # in it comes back as rows with no resolution, dataset or parameter either, the date
-            # grid padded out with nulls where the values would have been
-            log.info(
-                f"station {station['station_id']} has no usable elevation, so it says nothing about "
-                f"{parameter.name} at {elevation} m and is left out",
-            )
-            # noted, not only logged: where this empties a parameter the caller is owed the
-            # reason, and a log line is the one place a caller cannot read it from
-            lost = dropped_for_elevation.get(param_key)
-            dropped_for_elevation[param_key] = DroppedForElevation(
-                count=lost.count + 1 if lost else 1,
-                nearest=min(lost.nearest, station["distance"]) if lost else station["distance"],
-            )
+        candidates = []
+        for station_id, station in stations_by_id.items():
+            # as the count asks it: nothing is beyond a radius that is NaN
+            if (station_id, *param_key[:2]) not in dates or station["distance"] > station_distance:
+                continue
+            if station_id not in positions:
+                continue
+            if not can_answer_at_elevation(station.get("elevation"), correction, elevation):
+                log.info(
+                    f"station {station_id} has no usable elevation, so it says nothing about "
+                    f"{parameter.name} at {elevation} m and is left out",
+                )
+                # noted, not only logged: where this empties a parameter the caller is owed the
+                # reason, and a log line is the one place a caller cannot read it from
+                lost = dropped_for_elevation.get(param_key)
+                dropped_for_elevation[param_key] = DroppedForElevation(
+                    count=lost.count + 1 if lost else 1,
+                    nearest=min(lost.nearest, station["distance"]) if lost else station["distance"],
+                )
+                continue
+            candidates.append(station_id)
+        if not candidates:
             continue
         # cast, not parsed: the request declares its dates as `str | datetime | None` because
         # that is what a caller may hand it, and resolves them to datetimes in `__post_init__`
@@ -494,31 +499,109 @@ def apply_station_values_per_parameter(
             param_dict,
             param_key,
             dataset.resolution.value,
-            cast("dt.datetime | None", stations_ranked.request.start),
-            cast("dt.datetime | None", stations_ranked.request.end),
+            cast("dt.datetime | None", request.start),
+            cast("dt.datetime | None", request.end),
             decimals=decimals_for(parameter, unit_converter, convert_units=options.convert_units),
         )
         if param_data is None:
             continue
-        result_series_param = param_data.values.select("timestamp").join(
-            result_series_param, on="timestamp", how="left"
+        listed = _listed_at(
+            param_data.values.get_column("timestamp"),
+            {s: dates[(s, *param_key[:2])] if dated else (None, None) for s in candidates},
+            quota,
         )
-        result_series_param = result_series_param.get_column("value")
-        reduced = reduce_to_elevation(result_series_param, correction, station.get("elevation"), elevation)
-        if reduced is None:  # pragma: no cover - the check above turns such a station away already
+        plans.append(_Plan(param_key, parameter, correction, candidates, listed, param_data))
+    return plans, param_dict, dropped_for_elevation
+
+
+def _listed_at(
+    timestamps: pl.Series,
+    dates: dict[str, tuple[dt.datetime | None, dt.datetime | None]],
+    quota: int | None,
+) -> pl.DataFrame:
+    """Give a column for each station, nearest first, true at the timestamps it is listed for.
+
+    With a `quota`, only the first so many stations listed at a timestamp are true.
+    """
+    columns = []
+    # how many stations before this one are listed, at each timestamp
+    nearer = pl.zeros(timestamps.len(), dtype=pl.UInt32, eager=True)
+    for station_id, (start, end) in dates.items():
+        listed = pl.repeat(value=True, n=timestamps.len(), dtype=pl.Boolean, eager=True)
+        if start is not None:
+            listed &= timestamps >= start
+        if end is not None:
+            listed &= timestamps <= end
+        if quota is not None:
+            listed &= nearer < quota
+            nearer += listed.cast(pl.UInt32)
+        columns.append(listed.alias(station_id))
+    return pl.DataFrame(columns)
+
+
+def _stations_wanted(
+    plans: Iterable[_Plan],
+    readings: dict[tuple[str, str, str], dict[str, pl.Series]],
+    read: set[str],
+    weigh: Callable[[tuple[str, ...]], dict[str, float] | None],
+    surrounds: dict[tuple[str, str, str], bool],
+) -> set[str]:
+    """Give the unread stations that have a weight at some timestamp, going by what is known.
+
+    A station not read yet is taken to have a reading wherever it is listed. So the first call asks for the
+    neighbours of the point among the listed stations, and each later one for what comes in where those read have no
+    reading. Nothing is wanted where the stations left do not surround the point. `surrounds` is told, on the first
+    call for a parameter, whether its listed stations give a value anywhere.
+    """
+    wanted: set[str] = set()
+    for plan in plans:
+        columns = []
+        for station_id in plan.station_ids:
+            listed = plan.listed.get_column(station_id)
+            if station_id not in read:
+                columns.append(listed)
+            elif (series := readings[plan.key].get(station_id)) is not None:
+                columns.append((listed & series.is_not_null()).alias(station_id))
+        if not columns:
             continue
-        result_series_param = reduced.rename(station["station_id"])
-        own = own_stations_surround_point(param_data.values.columns, stations_dict, point, own_group)
-        # only a column actually taken makes this a station the answer draws on: `finished` turns
-        # one away, and counting it would put a station with no column of its own into the hull
-        contributed |= extract_station_values(
-            param_data,
-            result_series_param,
-            min_gain_of_value_pairs=stations_ranked.options.geo_min_gain_of_value_pairs,
-            num_additional_stations=stations_ranked.options.geo_num_additional_stations,
-            valid_station_groups_exists=own,
-        )
-    return contributed
+        for pattern in pl.DataFrame(columns).unique(maintain_order=True).iter_rows():
+            available = tuple(column.name for column, present in zip(columns, pattern, strict=True) if present)
+            weights = weigh(available)
+            surrounds[plan.key] = surrounds.get(plan.key, False) or weights is not None
+            if weights is not None:
+                wanted.update(station_id for station_id in weights if station_id not in read)
+    return wanted
+
+
+def _station_series(
+    plan: _Plan,
+    result_df: pl.DataFrame,
+    station: dict,
+    elevation: float | None,
+) -> pl.Series | None:
+    """Give a station's readings of a parameter on the timestamps of the answer, at the elevation asked about.
+
+    Null where the station is not listed. None where the station is no candidate or has no reading at all.
+    """
+    station_id = station["station_id"]
+    if station_id not in plan.listed.columns:
+        return None
+    dataset = plan.parameter.dataset
+    series = result_df.filter(
+        pl.col("resolution").eq(dataset.resolution.name),
+        pl.col("dataset").eq(dataset.name),
+        pl.col("parameter").eq(plan.parameter.name),
+    ).select("timestamp", pl.col("value").fill_nan(None))
+    if series.drop_nulls("value").is_empty():
+        return None
+    values = plan.data.values.select("timestamp").join(series, on="timestamp", how="left", maintain_order="left")
+    values = values.get_column("value")
+    reduced = reduce_to_elevation(values, plan.correction, station.get("elevation"), elevation)
+    if reduced is None:  # pragma: no cover - such a station is no candidate
+        return None
+    listed = plan.listed.get_column(station_id)
+    reduced = pl.select(pl.when(listed).then(reduced)).to_series().rename(station_id)
+    return None if reduced.null_count() == reduced.len() else reduced
 
 
 def calculate_interpolation(
@@ -527,6 +610,8 @@ def calculate_interpolation(
     stations_dict: dict,
     param_dict: dict,
     use_nearby_station_distance: float | None,
+    *,
+    weights: Weights | None = None,
 ) -> pl.DataFrame:
     """Calculate the interpolation for the given data.
 
@@ -534,13 +619,16 @@ def calculate_interpolation(
         utm_x: longitude in UTM
         utm_y: latitude in UTM
         stations_dict: dict containing the station data including the location
-        param_dict: dict containing the parameter data
+        param_dict: dict containing the parameter data, the columns of each nearest first
         use_nearby_station_distance: distance in km to use nearby stations for interpolation
+        weights: the weights of the walk, so that none is computed twice
 
     Returns:
         DataFrame containing the interpolated data
 
     """
+    if weights is None:
+        weights = Weights(stations_dict, (utm_x, utm_y), use_nearby_station_distance)
     data = [
         pl.DataFrame(
             schema=select_schema(
@@ -549,38 +637,13 @@ def calculate_interpolation(
             ),
         ),
     ]
-    # the groups by the stations they are searched among: parameters of one dataset often have the same
-    groups_of: dict[tuple[str, ...], Queue] = {}
-    nearby_stations = [
-        station_id
-        for station_id, (_, _, distance) in stations_dict.items()
-        if use_nearby_station_distance is not None and distance < use_nearby_station_distance
-    ]
     for (resolution, dataset, parameter), param_data in param_dict.items():
-        if param_data.values.width < 2:
-            # a date grid and no station to answer against it. Concatenating that horizontally
-            # pads the grid with nulls, and the rows come back with no resolution, dataset or
-            # parameter either -- which is not a result for the parameter, it is noise
-            continue
-        param_df = pl.DataFrame({"timestamp": param_data.values.get_column("timestamp")})
-        # the groups of the stations that have a column for this parameter: the others are never in a group a row
-        # can use, and a search over all of them would leave a parameter with few stations without a group
-        # where those of another fill the cap
-        param_stations = tuple(s for s in param_data.values.columns if s in stations_dict)
-        if param_stations not in groups_of:
-            groups_of[param_stations] = get_valid_station_groups(
-                {s: stations_dict[s] for s in param_stations}, utm_x, utm_y
-            )
-        valid_station_groups = groups_of[param_stations]
-        results = apply_interpolation(
-            param_data.values.drop("timestamp"),
-            stations_dict,
-            valid_station_groups,
-            parameter=parameter,
-            utm_x=utm_x,
-            utm_y=utm_y,
-            nearby_stations=nearby_stations,
-        ).select(
+        readings = param_data.values.drop("timestamp")
+        if readings.width:
+            results = apply_interpolation(readings, stations_dict, weights, parameter=parameter)
+        else:
+            results = _no_values(param_data.values.height)
+        results = results.select(
             pl.lit(resolution, dtype=pl.String).alias("resolution"),
             pl.lit(dataset, dtype=pl.String).alias("dataset"),
             pl.lit(parameter, dtype=pl.String).alias("parameter"),
@@ -588,8 +651,7 @@ def calculate_interpolation(
             "distance_mean",
             "taken_station_ids",
         )
-        param_df = pl.concat([param_df, results], how="horizontal_extend")
-        data.append(param_df)
+        data.append(pl.concat([param_data.values.select("timestamp"), results], how="horizontal_extend"))
     df = pl.concat(data)
     # the value is rounded per parameter above, see `decimals_for`; the distance is kilometres
     df = df.with_columns(pl.col("distance_mean").round(2))
@@ -603,256 +665,80 @@ def calculate_interpolation(
     )
 
 
-def _covers(hull: BaseGeometry, point: Point) -> bool:
-    """Say whether the hull surrounds the point with room to interpolate in.
-
-    Shapely below 2.0.6 raises out of `create_collection` when a geometry is built from
-    coordinates under numpy 2, which is what the dependency floor rules out.
-
-    Stations on a line, or all in one place, have a hull with no width. It still covers a point
-    lying on it, and answering yes there would call such a group valid -- one that stops the
-    collection of further stations while being no region to interpolate over, since
-    `LinearNDInterpolator` has no triangle to work with. Duplicate coordinates still give a
-    polygon, so the interpolator is guarded where it is called as well.
-    """
-    return hull.geom_type == "Polygon" and hull.covers(point)
-
-
-def has_valid_station_group(stations_dict: dict, utm_x: float, utm_y: float) -> bool:
-    """Say whether any four of the stations surround the given point.
-
-    Asked once per station collected, where the groups themselves are not wanted -- only whether
-    one exists. Enumerating them to find out costs C(N,4) hulls, which is 91390 of them for the 40
-    stations a wide radius can reach, and seconds per station.
-
-    The hull of all the stations answers it outright: if the point lies inside it, some three of
-    them contain the point (Carathéodory in the plane) and any fourth station only widens the hull
-    of those three, so a covering group exists. If it lies outside, no subset can cover it, every
-    subset's hull being contained in the whole's.
-    """
-    if len(stations_dict) < 4:
-        return False
-    coords = [(x, y) for x, y, _ in stations_dict.values()]
-    return _covers(MultiPoint(coords).convex_hull, Point(utm_x, utm_y))
-
-
-def get_valid_station_groups(
-    stations_dict: dict, utm_x: float, utm_y: float, max_groups: int = MAX_STATION_GROUPS
-) -> Queue:
-    """Get all valid station groups that cover the given point.
-
-    The groups are the combinations of four of the stations, and there are C(N,4) of them. Where that is more
-    than `max_groups`, only the nearest stations (the smallest distance a station is held with) are grouped,
-    the most whose combinations fit. Where none of their groups surrounds the point but all the stations do,
-    the group of the triangle the point lies in, and the nearest other station, is the only one.
-
-    Args:
-        stations_dict: dict containing the station data including the location
-        utm_x: longitude in UTM
-        utm_y: latitude in UTM
-        max_groups: the most combinations of four stations to look at
-
-    Returns:
-        Queue containing the valid station groups
-
-    """
-    point = Point(utm_x, utm_y)
-    valid_groups = Queue()
-    station_ids = list(stations_dict)
-    truncated = math.comb(len(station_ids), STATIONS_NEEDED) > max_groups
-    if truncated:
-        grouped = len(station_ids)
-        while math.comb(grouped, STATIONS_NEEDED) > max_groups and grouped > STATIONS_NEEDED:
-            grouped -= 1
-        # a stable sort: stations of one distance keep the order they were taken in
-        station_ids = sorted(station_ids, key=lambda station_id: stations_dict[station_id][2])[:grouped]
-        log.info(f"{len(stations_dict)} stations were taken, so only the nearest {grouped} are grouped")
-    # get all combinations of 4 stations
-    for station_group in combinations(station_ids, STATIONS_NEEDED):
-        coords = [(stations_dict[s][0], stations_dict[s][1]) for s in station_group]
-        # the convex hull of the four, not a polygon through them in the order they are held. That
-        # order is by distance from the point, which says nothing about the order around it, so
-        # roughly half of all groups describe a self-intersecting polygon -- and `covers` on an
-        # invalid polygon is undefined. Measured over random groups ordered as these are, one in
-        # six disagreed with its own hull, every time by rejecting a group that does surround the
-        # point. The hull is the region `LinearNDInterpolator` interpolates over, up to the
-        # degenerate cases at its edge -- four stations on a line have a hull with no width, which
-        # the interpolator cannot triangulate at all
-        if _covers(MultiPoint(coords).convex_hull, point):
-            valid_groups.put(station_group)
-    if truncated and valid_groups.empty() and (group := _group_around(stations_dict, point)) is not None:
-        # the nearest stations do not surround the point, the stations taken do (that is what ended the
-        # collection): the one group of them that does
-        valid_groups.put(group)
-    return valid_groups
-
-
-def _group_around(stations_dict: dict, point: Point) -> tuple[str, ...] | None:
-    """Give four of the stations that surround the point, from the triangle of their triangulation it lies in.
-
-    The triangle is three stations, and a fourth keeps the hull around the point. None where no triangle holds
-    it, or the stations are on a line.
-    """
-    station_ids = list(stations_dict)
-    try:
-        triangulation = Delaunay([(stations_dict[s][0], stations_dict[s][1]) for s in station_ids])
-    except QhullError:
-        return None
-    simplex = int(triangulation.find_simplex((point.x, point.y)))
-    if simplex < 0:
-        return None
-    corners = [station_ids[i] for i in triangulation.simplices[simplex]]
-    fourth = min((s for s in station_ids if s not in corners), key=lambda s: stations_dict[s][2], default=None)
-    if fourth is None:
-        return None
-    group = (*corners, fourth)
-    coords = [(stations_dict[s][0], stations_dict[s][1]) for s in group]
-    if not _covers(MultiPoint(coords).convex_hull, point):
-        return None
-    # in the order the stations are held, as every other group is
-    return tuple(s for s in station_ids if s in group)
-
-
-def get_station_group_ids(valid_station_groups: Queue, station_ids: set[str]) -> list[str]:
-    """Get the first of the station groups whose stations are all among `station_ids`, or an empty list."""
-    for group in valid_station_groups.queue:
-        if station_ids.issuperset(group):
-            return list(group)
-    return []
+def _no_values(height: int) -> pl.DataFrame:
+    """Give the rows of a parameter for which no station was read or gave a value."""
+    schema = select_schema(INTERPOLATED_SCHEMA, ("value", "distance_mean", "taken_station_ids"))
+    return pl.select(
+        pl.repeat(None, height, dtype=schema["value"]).alias("value"),
+        pl.repeat(None, height, dtype=schema["distance_mean"]).alias("distance_mean"),
+        pl.repeat([], height, dtype=schema["taken_station_ids"]).alias("taken_station_ids"),
+    )
 
 
 def apply_interpolation(
     values: pl.DataFrame,
     stations_dict: dict,
-    valid_station_groups: Queue,
+    weights: Weights,
     *,
     parameter: str,
-    utm_x: float,
-    utm_y: float,
-    nearby_stations: list[str],
 ) -> pl.DataFrame:
     """Interpolate the readings of one parameter, one row per timestamp.
 
     Which stations a value is made of, and with what weights, depends only on which stations have a reading at the
-    timestamp. So the rows are grouped by that, and the stations are chosen and triangulated once per group rather
-    than once per timestamp: a series of thousands of rows mostly has a handful of such groups.
-
-    Where a station nearer than `nearby_stations` allows has a reading, it is taken as it is. Otherwise the first
-    valid group whose four stations all have one is interpolated, and a row with no such group has no value.
+    timestamp. So the weights are computed once for each such set and joined to its rows: a series of thousands of
+    rows mostly has a few hundred sets at most.
 
     Args:
-        values: the readings, one column per station, in the order the stations were collected
+        values: the readings, one column per station, nearest first
         stations_dict: dict containing the station data including the location
-        valid_station_groups: Queue containing the valid station groups to use for interpolation
+        weights: the weights of a set of stations
         parameter: parameter name
-        utm_x: longitude in UTM
-        utm_y: latitude in UTM
-        nearby_stations: list of nearby stations
 
     Returns:
         DataFrame with the columns `value`, `distance_mean` and `taken_station_ids`, a row for each row of `values`
 
     """
-    # here and not at the top: numpy comes with scipy and no extra lists it, so importing it first would leave a base
-    # install without the name of the extra to install
-    import numpy as np  # noqa: PLC0415  # deptry: ignore[DEP003]
-
-    column_of = {station_id: column for column, station_id in enumerate(values.columns)}
-    # nulls arrive as NaN here, which is why which stations have a reading is asked of the frame below: a reading
-    # that is NaN is one all the same
-    readings = values.cast(pl.Float64).to_numpy()
-    rows_by_availability = (
-        values.select(pl.all().is_not_null())
-        .with_row_index("row_number")
-        .group_by(values.columns, maintain_order=True)
-        .agg("row_number")
+    schema = select_schema(INTERPOLATED_SCHEMA, ("value", "distance_mean", "taken_station_ids"))
+    station_ids = values.columns
+    # a column per station of whether it has a reading, under a name no station id can be
+    has = [f"has:{station_id}" for station_id in station_ids]
+    values = values.with_columns(
+        pl.col(station_id).is_not_null().alias(name) for station_id, name in zip(station_ids, has, strict=True)
     )
-    result = np.full(values.height, np.nan)
-    # what a value was made of, as (distance_mean, taken_station_ids), the first being for no value; each row
-    # points at one of them
-    sources: list[tuple[float | None, list[str]]] = [(None, [])]
-    source_of_row = np.zeros(values.height, dtype=np.int64)
-    for *has_reading, row_numbers in rows_by_availability.iter_rows():
-        # the work ends between two groups when the request's answer is gone
-        check_cancelled()
-        available = [station_id for station_id, has in zip(values.columns, has_reading, strict=True) if has]
-        rows = np.array(row_numbers)
-        # the first is the nearest: the columns are in the order the stations were collected, which is the order
-        # `filter_by_distance` ranked them in
-        nearby = next((station_id for station_id in available if station_id in nearby_stations), None)
-        if nearby is not None:
-            result[rows] = readings[rows, column_of[nearby]]
-            source_of_row[rows] = len(sources)
-            sources.append((stations_dict[nearby][2], [nearby]))
-            continue
-        group = get_station_group_ids(valid_station_groups, set(available))
-        if not group:
-            continue
-        xs, ys, distances = zip(*[stations_dict[station_id] for station_id in group], strict=True)
-        result[rows] = _interpolate_group(
-            readings[np.ix_(rows, [column_of[station_id] for station_id in group])],
-            points=np.column_stack((xs, ys)),
-            station_ids=group,
-            point=(utm_x, utm_y),
-            zero_inflated=PARAMETERS[parameter].zero_inflated,
+    patterns = values.select(has).unique(maintain_order=True)
+    of_pattern = [
+        weights(tuple(station_id for station_id, present in zip(station_ids, pattern, strict=True) if present)) or {}
+        for pattern in patterns.iter_rows()
+    ]
+    weight = [f"weight:{station_id}" for station_id in station_ids]
+    patterns = patterns.with_columns(
+        *(
+            pl.Series(name, [of.get(station_id, 0.0) for of in of_pattern], dtype=pl.Float64)
+            for station_id, name in zip(station_ids, weight, strict=True)
+        ),
+        pl.Series("taken_station_ids", [list(of) for of in of_pattern], dtype=schema["taken_station_ids"]),
+        pl.Series(
+            "distance_mean",
+            [sum(stations_dict[s][2] for s in of) / len(of) if of else None for of in of_pattern],
+            dtype=schema["distance_mean"],
+        ),
+    )
+    blend = pl.sum_horizontal(
+        pl.when(pl.col(name) > 0).then(pl.col(station_id) * pl.col(name)).otherwise(0.0)
+        for station_id, name in zip(station_ids, weight, strict=True)
+    )
+    if PARAMETERS[parameter].zero_inflated:
+        # the share of the weight that lies with stations where it occurred
+        occurrence = pl.sum_horizontal(
+            pl.when(pl.col(station_id) > 0).then(pl.col(name)).otherwise(0.0)
+            for station_id, name in zip(station_ids, weight, strict=True)
         )
-        # a row the interpolation had no answer for names no stations
-        source_of_row[rows[~np.isnan(result[rows])]] = len(sources)
-        sources.append((sum(distances) / len(distances), group))
-    df_sources = pl.DataFrame(
-        sources,
-        schema=select_schema(INTERPOLATED_SCHEMA, ("distance_mean", "taken_station_ids")),
-        orient="row",
-    )
-    # a nearby station's reading is kept even where it is NaN, so no value is told by the source, not by the number
-    return df_sources[source_of_row].select(
-        pl.when(pl.Series(source_of_row != 0)).then(pl.Series(result)).alias("value"),
+        # a station that answers alone is taken as it is
+        blend = (
+            pl.when((pl.col("taken_station_ids").list.len() == 1) | (occurrence >= _HALF)).then(blend).otherwise(0.0)
+        )
+    return values.join(patterns, on=has, how="left", maintain_order="left").select(
+        pl.when(pl.col("taken_station_ids").list.len() > 0).then(blend).alias("value"),
         "distance_mean",
         "taken_station_ids",
     )
-
-
-def _interpolate_group(
-    readings: np.ndarray,
-    *,
-    points: np.ndarray,
-    station_ids: list[str],
-    point: tuple[float, float],
-    zero_inflated: bool,
-) -> np.ndarray:
-    """Interpolate linearly to `point` the readings of one group of stations, at many timestamps at once.
-
-    scipy weighs the three corners of the triangle the point lies in, and with one column of values per timestamp
-    finds that triangle and its weights once for all of them.
-
-    Args:
-        readings: one row per timestamp and one column per station of the group
-        points: the place of each of those stations, in the order of the columns
-        station_ids: the ids of those stations, for the log
-        point: the point to interpolate to
-        zero_inflated: whether the parameter is zero where it did not occur, as precipitation is
-
-    Returns:
-        A value for each row, NaN where there is none
-
-    """
-    import numpy as np  # noqa: PLC0415  # deptry: ignore[DEP003] -- as in `apply_interpolation`
-
-    try:
-        triangulation = Delaunay(points)
-    except QhullError:
-        # a group with no triangle to interpolate over. `_covers` turns away the collinear ones
-        # before they are queued, so nothing production builds should arrive here; what remains is
-        # whatever else Qhull declines to triangulate -- duplicate coordinates give a polygon and
-        # so pass that check -- and scipy says so by raising rather than by answering NaN
-        log.debug(f"stations {station_ids} do not span a triangle, so they interpolate nothing")
-        return np.full(len(readings), np.nan)
-    # scipy wants a row per station
-    values = LinearNDInterpolator(triangulation, readings.T)(*point)
-    if zero_inflated:
-        # the share of the weight that lies with stations where it occurred
-        occurrence = LinearNDInterpolator(triangulation, (readings.T > 0).astype(float))(*point)
-        # where there is no value it stays none: read through the occurrence test, a NaN would come out as a
-        # confident zero
-        values = np.where((occurrence >= 0.5) | np.isnan(values), values, 0.0)
-    return values
