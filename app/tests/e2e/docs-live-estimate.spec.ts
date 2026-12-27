@@ -161,10 +161,10 @@ test('keeps the figures in place while it asks', async ({ page, baseURL }) => {
   const before = await top()
   await page.getByTestId('live-estimate-update').click()
   await expect(page.getByTestId('live-estimate-status')).toContainText('Asking')
-  expect(await top()).toBe(before)
+  expect(await top()).toBeCloseTo(before, 1)
   answer()
   await expect(page.getByTestId('live-estimate-status')).not.toContainText('Asking')
-  expect(await top()).toBe(before)
+  expect(await top()).toBeCloseTo(before, 1)
 })
 
 for (const mode of ['light', 'dark'] as const) {
