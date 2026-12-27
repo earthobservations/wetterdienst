@@ -272,8 +272,8 @@ It is `null` where the source states no date, for the radar, for a list of stati
   no flag of the source has `source_flag_note`, which says that this library carries none (`null` where it does).
 - The `settings` block is named as the query parameters are. [Ask about the server](server.md#settings) shows the
   settings without a request.
-- `interpolate` and `summarize` also report what the server sets alone for them: `skip_empty`, `skip_threshold`,
-  `skip_criteria`, `drop_nulls` and `station_distance_resolution_factors`.
+- `interpolate` and `summarize` also report what the server sets alone for them: `min_coverage`, `min_coverage_by`,
+  `drop_nulls` and `estimate_radius_factors`.
 
 </details>
 

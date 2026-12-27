@@ -88,10 +88,10 @@ wetterdienst interpolate \
   --latitude=52.8 \
   --longitude=12.9 \
   --timestamp=2022-01-01/2022-01-20 \
-  --interpolation-station-distance='{"precipitation_amount": 25}'
+  --estimate-radius='{"precipitation_amount": 25}'
 ```
 
-`summarize` takes the same under `--summary-…`. It has no `--use-nearby-station-distance`: a summary takes the
+`summarize` takes the same options. It has no `--estimate-nearby-radius`: a summary takes the
 nearest station anyway.
 
 ## REST API
@@ -99,11 +99,11 @@ nearest station anyway.
 The endpoints are [`/api/v1/interpolate`](../restapi/interpolate.md) and
 [`/api/v1/summarize`](../restapi/summarize.md).
 
-Both take the distances as query parameters, such as `interpolation_station_distance_heterogeneous`, and
-`summary_…` for `summarize`. A parameter name that does not exist is a 400 and a negative distance a 422. The
+Both take the distances as query parameters, such as `estimate_radius_patchy`, the
+same names on both. A parameter name that does not exist is a 400 and a negative distance a 422. The
 resolution factors are not query parameters: a server scales by its own configuration.
 
-The server bounds the work of a request: a distance is at most 200 km (the heterogeneous one is scaled by the
-resolution on top), `num_additional_stations` at most 20 and `min_gain_of_value_pairs` above 0, else a 422. The
+The server bounds the work of a request: a distance is at most 200 km (`estimate_radius_patchy` is scaled by the
+resolution on top), `estimate_extra_stations` at most 20 and `estimate_min_gain` above 0, else a 422. The
 stations within the widest radius are held to the server's [limit of stations](../restapi/limits.md), 100 by default,
 else a 400. The library and the command line have none of these bounds.

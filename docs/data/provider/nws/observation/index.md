@@ -26,8 +26,8 @@ there".
 
 A station that returns nothing is walked past by `filter_by_rank` without any option and without
 using up a rank, so a request for the two nearest stations still returns two that carry data. What
-the `skip_empty` option adds is the next step: passing over a station that *did* return data but too
-little of it, as `skip_threshold` and `skip_criteria` define. Naming a silent station outright with
+the `min_coverage` option adds is the next step: passing over a station that *did* return data but too
+little of it, as `min_coverage` and `min_coverage_by` define. Naming a silent station outright with
 `filter_by_station_id` returns an empty frame either way.
 
 MADIS gives three codes to American territories, and the reader takes each whole: Puerto Rico is
@@ -95,7 +95,7 @@ filed at :51 to :54. The minute of the report is not kept, as in `noaa/ghcn` hou
 the reading of each parameter nearest to the full hour rather than a whole report (GH-3000).
 A full-hour
 stamp is what `interpolate` and `summarize` join on, and a stamp at :54 would count for nothing
-there; `skip_empty` counts by the truncated hour, and a day of KDEN with its own minutes came to 23
+there; `min_coverage` counts by the truncated hour, and a day of KDEN with its own minutes came to 23
 of 25 hours, below its default threshold of 0.95. A missing or late METAR shows as a SPECI or a
 5-minute row in its place. Which report an hour keeps does not depend on the window of a request: the
 endpoint is asked for half an hour more on either side, and what lies outside the window is cut

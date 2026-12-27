@@ -157,7 +157,7 @@ none of the elements `hourly` reads. For each parameter:
    was filed closer, a SYNOP at :00 included; then the earlier of two at the same distance.
 
 The kept reading is stamped with the full hour (15:00 for the METAR of 14:53), as DWD and ECCC stamp
-their hourly readings, so that `interpolate`, `summarize` and `skip_empty`, which count the readings
+their hourly readings, so that `interpolate`, `summarize` and `min_coverage`, which count the readings
 of an hour on the full-hour grid, find them. The parameters of an hour may come from different
 reports (temperature from the SPECI of 22:59, sea level pressure from the METAR of 22:53), and the
 `source:` token of `quality_flags` says which source a reading is from. The minute of the report is
@@ -263,7 +263,7 @@ of source 382 (deleted, missing, an accumulation).
 
 With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`, except
 for the milder level (`Suspect`, `R` of source 382 and `f` of a derived humidity), which stays `suspect:source`; the default is `soft`, which keeps the value and writes
-`suspect:source` for both, so interpolation, summaries and `skip_empty` leave it out. See [the check `source`](../../../plausibility.md#the-sources-own-verdict-source).
+`suspect:source` for both, so interpolation, summaries and `min_coverage` leave it out. See [the check `source`](../../../plausibility.md#the-sources-own-verdict-source).
 
 ## License
 

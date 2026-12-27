@@ -73,17 +73,14 @@ How the rows come back. `--shape`, `--drop-nulls` and the skip options are for `
 
   Leave out rows without a value. It does nothing with `--shape=wide`.
 
-- **`--skip-empty`** · true or false · default `false`
+- **`--min-coverage`** · number, above 0, at most 1 · optional
 
-  Leave out stations that have data for too little of the time asked for.
+  Leave out stations with less than this share of the readings of the time asked for. Left out, no station is left out
+  (or `WD_TS_MIN_COVERAGE` applies).
 
-- **`--skip-threshold`** · number, above 0, at most 1 · default `0.95`
+- **`--min-coverage-by`** · one of `min`, `mean`, `max` · default `min`
 
-  The share of the window a station has to cover, with `--skip-empty`.
-
-- **`--skip-criteria`** · one of `min`, `mean`, `max` · default `min`
-
-  With several parameters, judge a station by its worst (`min`), average (`mean`) or best (`max`) one.
+  With several parameters, judge a station by its worst (`min`), average (`mean`) or best (`max`) one. For `--min-coverage`.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -214,9 +211,9 @@ is on [plausibility checks](../../data/plausibility.md).
 
   The mode of one check.
 
-- **`--limits`** · text · optional
+- **`--value-limits`** · text · optional
 
-  Your own bounds for the check `limits`, as `name=low:high`. Repeat the option for more parameters.
+  Your own bounds, judged by the check `limits`, as `name=low:high`. Repeat the option for more parameters.
 
 <!-- /parameters -->
 <!-- /options -->
@@ -225,8 +222,8 @@ is on [plausibility checks](../../data/plausibility.md).
 # empty a mean temperature outside -30 to 45 degrees and a daily rain above 200 mm
 wetterdienst values --provider=dwd --network=observation \
   --parameters=daily/kl --stations=01048 --timestamp=2024-01 \
-  --limits=temperature_air_mean_2m=-30:45 \
-  --limits=precipitation_amount=:200
+  --value-limits=temperature_air_mean_2m=-30:45 \
+  --value-limits=precipitation_amount=:200
 ```
 
 <details>
@@ -253,7 +250,7 @@ wetterdienst values --provider=dwd --network=observation \
 - A bound is in the unit the values come back in: `--unit-targets`, or the source's unit with `--convert-units=false`.
 - A value outside is null with `rejected:limits,raw:<number>`; with `--plausibility-limits=soft` it is kept and flagged
   `suspect:limits`. A forecast network follows this mode too.
-- `WD_TS_LIMITS` (JSON) sets bounds for a machine; a name given on the command line replaces its value. An unknown
+- `WD_TS_VALUE_LIMITS` (JSON) sets bounds for a machine; a name given on the command line replaces its value. An unknown
   name, `low` above `high` and a bound that is not a number are usage errors.
 
 ```bash
@@ -261,7 +258,7 @@ wetterdienst values --provider=dwd --network=observation \
 wetterdienst values --provider=dwd --network=observation \
   --parameters=daily/kl --stations=01048 --timestamp=2024-01 \
   --unit-targets='{"temperature": "degree_fahrenheit"}' \
-  --limits='{"daily/climate_summary/temperature_air_mean_2m": [-22, 113]}'
+  --value-limits='{"daily/climate_summary/temperature_air_mean_2m": [-22, 113]}'
 ```
 
 </details>

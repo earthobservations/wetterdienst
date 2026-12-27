@@ -91,7 +91,7 @@ ELEMENTS: dict[str, Cadence] = {
         ALL,
         (1, 247),
         None,
-        note="0 for most rainy hours at 10382, not given at 10961 (Zugspitze): `skip_empty` drops that station",
+        note="0 for most rainy hours at 10382, not given at 10961 (Zugspitze): `min_coverage` drops that station",
     ),
     "FX1": Cadence(1, ALL, (1, 247), (1, 240)),
     "R101": Cadence(1, ALL, (1, 247), None),

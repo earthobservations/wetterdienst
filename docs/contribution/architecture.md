@@ -67,7 +67,7 @@ that say how `df` was selected. Every filter (`filter_by_station_id`, `filter_by
 3. Shape what came back to the long form (`shape_provider_frame`), cut a `grouped` frame to the requested parameters,
    convert units (unless `convert_units` is off), make one row of the rows that share a reading (the first that has a
    value, with its flags), and drop null values (unless the options keep them).
-4. Cut to the window, skip the station if it is empty or covered too sparsely (`skip_empty`), humanize the parameter
+4. Cut to the window, skip the station if it is empty or covered too sparsely (`min_coverage`), humanize the parameter
    names, widen if the shape is `wide`, and sort.
 
 A station that returns nothing in the window does not count towards a `filter_by_rank` selection, so the ranked walk
@@ -312,7 +312,7 @@ Two pydantic-settings classes, kept apart on purpose ([the user's view](../usage
 | --- | --- | --- |
 | Belongs to | the host: one per process | one request |
 | Environment | `WD_*`, nested with `__` (`WD_AUTH__KNMI_EDR`) | `WD_TS_*` |
-| Holds | `cache_dir`, `cache_disable`, `fsspec_client_kwargs`, `use_certifi`, `fetch_ahead`, the credentials (`auth`), and the limits, timeout and allowed hosts of the REST API (`restapi_*`) | `shape`, `humanize`, `convert_units`, `unit_targets`, `skip_empty`, `skip_threshold`, `skip_criteria`, `drop_nulls`, `station_window_end_buffer`, and the interpolation distances (`geo_*`) |
+| Holds | `cache_dir`, `cache_disable`, `fsspec_client_kwargs`, `use_certifi`, `fetch_ahead`, the credentials (`auth`), and the limits, timeout and allowed hosts of the REST API (`restapi_*`) | `shape`, `humanize`, `convert_units`, `unit_targets`, `min_coverage`, `min_coverage_by`, `drop_nulls`, `station_end_tolerance_days`, and the interpolation distances (`estimate_*`) |
 | Read by | the providers (through `request.settings`), the network layer, `ui/` | the values, the interpolation and the summary; never a provider |
 | Passed as | `settings=` on the request (a `Settings` or a dict) | `options=` on the request (an `Options`, a dict, or none to take the environment) |
 | Mutable | by assignment, which is validated | no: frozen, `replace()` makes a changed copy |
@@ -397,20 +397,20 @@ document and the command line keep the full text.
 `filter_by_distance`, read their values through the request's own values class (as a long, humanized copy of the request,
 `_for_estimating`, whatever the caller's options are) and compute one series for the point: `get_interpolated_df`
 blends the stations, `get_summarized_df` takes the nearest station that has a reading. How far a station may be, per
-parameter and resolution, is `Options.geo_*` together with the `interpolation` property of the canonical parameter, which decides whether a
+parameter and resolution, is `Options.estimate_radius*` together with the `interpolation` property of the canonical parameter, which decides whether a
 quantity is interpolated at all, and its `summary`, which decides what only `summarize` covers (a category, a count, a
 phenology date: it takes the nearest station's value). The ranking is cut to the stations with a record in the window
 (`hold_stations_in_reach`) on every surface; the REST API and MCP also set a check (`TimeseriesRequest._check_reach`) that
 refuses a point with too many of them in reach before the first download.
 
-Why the radius of precipitation follows the resolution (`Options.geo_station_distance_resolution_factors`): a quantity
+Why the radius of precipitation follows the resolution (`Options.estimate_radius_factors`): a quantity
 that differs much in space does so less the longer it is accumulated. Gauge studies put the correlation length of
 precipitation at roughly 8 km over ten minutes, 27 km over three hours and 33 to 94 km over a day, the upper end for
 the stratiform rain of north-western Europe. The factor stops at 2.0 rather than following that up: past a day terrain
 binds, not correlation (`apply_interpolation` works on UTM x/y and never reads station heights), so precipitation
 reaches no farther than temperature. It stops short at the fine end because an interpolation needs four surrounding
 stations, and even DWD rarely has four rain gauges within 8 km of a point. The factors multiply whatever
-`geo_station_distance_heterogeneous` is set to, with nothing clipping the product.
+`estimate_radius_patchy` is set to, with nothing clipping the product.
 
 **Export** (`wetterdienst/io/export.py`) is `ExportMixin`, shared by the stations and values results. It renders to a
 dictionary, JSON, an OGC feature collection and GeoJSON, CSV, a plot and an image, and writes to a target named by a

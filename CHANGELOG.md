@@ -16,13 +16,26 @@ Types of changes:
 
 ## [Unreleased]
 
+### Deprecated
+
+- REST API: the old names of the renamed options are still taken and translated, with a
+  `deprecated-option` warning and a `Deprecation` header, until 1.0.0 (GH-5183)
+
 ### Changed
 
+- **Breaking**: options are renamed, the same in Python, the command line, REST and MCP:
+  `geo_*` and the `*_station_distance*` of an estimate are `estimate_radius*`,
+  `estimate_nearby_radius`, `estimate_extra_stations` and `estimate_min_gain`; `skip_empty` with
+  `skip_threshold` is `min_coverage`, `skip_criteria` is `min_coverage_by`, `limits` is
+  `value_limits` and `station_window_end_buffer` is `station_end_tolerance_days`. Python, the
+  command line and MCP refuse an old name with the new one. Rename `WD_TS_*` variables too: an old
+  one is ignored with a warning. `/api/settings` and `with_metadata` answer with the new names
+  (GH-5183)
 - `summarize` can now give a value where it gave null although a station in reach had a reading: it
   reads on while the station list's dates say a station may have it, except where the list gives no
   dates (forecasts, IMGW and others), and for ECCC, KNMI and AEMET. It reads no station once every
-  timestamp has a value, so fewer for complete data. `geo_num_additional_stations` and
-  `geo_min_gain_of_value_pairs` only matter to it while a value is missing (GH-5169)
+  timestamp has a value, so fewer for complete data. `estimate_extra_stations` and
+  `estimate_min_gain` only matter to it while a value is missing (GH-5169)
 
 ### Fixed
 

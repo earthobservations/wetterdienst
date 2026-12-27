@@ -111,7 +111,7 @@ stations.values().all().df_stations.select(
 )
 ```
 
-`Options(skip_empty=True)` also passes over a station with too little data, as `skip_threshold` and `skip_criteria`
+`Options(min_coverage=0.95)` also passes over a station with too little data, as `min_coverage_by`
 define ([options](../settings.md#options)).
 
 (filter-by-region)=
@@ -173,8 +173,8 @@ a `stations-outside-window` warning says so. Name the stations by id to have eve
   first value of most stations, so all its stations count.
 - `filter_by_name` uses a tighter rule: a station is left out if it began after the window, or ended before it by
   more than 2 days (62 for monthly, 732 for annual data). A start or end that is not published keeps the station.
-- `Options(station_window_end_buffer=...)` sets that buffer in days for `filter_by_name`; `0` compares the end
-  exactly. The command line (`--station-window-end-buffer`), the REST API and `WD_TS_STATION_WINDOW_END_BUFFER` set it
+- `Options(station_end_tolerance_days=...)` sets that buffer in days for `filter_by_name`; `0` compares the end
+  exactly. The command line (`--station-end-tolerance-days`), the REST API and `WD_TS_STATION_END_TOLERANCE_DAYS` set it
   too.
 
 </details>

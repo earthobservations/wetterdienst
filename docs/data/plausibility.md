@@ -74,7 +74,7 @@ written as short as it goes (`4021.0` as `4021`).
 | `relations` | two readings of one row that contradict each other (a maximum below the mean, a dew point above the air temperature, a gust below the mean wind), or a day of sunshine longer than the day | **soft** | **Every observation network**, for the parameters of one file (a dataset the provider collects whole), as [the table of relations](#the-relations-of-one-row-relations) says: the maximum is not below the mean and the mean not below the minimum (temperature, humidity, pressure, wind), the dew point is at most 0.2 K above the air temperature, a gust is not below the mean wind of its interval, and the sunshine of a day is at most the longest day length of its date at the station, and 5 % more. **Both readings of a broken pair are flagged**, since nothing says which is wrong; the check never downloads the other parameter and stands aside where it is missing. Not `consistency`, which is the hard check of a provider's own rules ([how they differ](#how-relations-differs-from-consistency)) |
 | `consistency` | a reading that another parameter of the same file contradicts | hard | DWD road: a road surface more than 20 K above the air of the same minute with the sun more than 6 degrees below the horizon, the air counting only where it passed `range` and is not marked suspect by DWD's own flag. Météo-France: the humidity of an hour whose dew point lies below 0 °C at a station without frost (the same hygrometer), and a `tn12` that is the text of the `tx12` beside it (a copy, no minimum) |
 | `floor` | a model value a little below the floor of its quantity | hard | DWD DMO and MOSMIX (a forecast, soft in every other built-in check, but `floor` corrects and does not reject, so it keeps its mode): ICON writes -0.02 mm for the precipitation of an hour, down to -0.10, and the radiation of a night below 0; MOSMIX-SNOW writes the snow depth of a melting snow at -0.01 and -0.02 m, and at -0.07 m in the run of 2026-11-18. **hard sets the floor**, 0.0, and keeps the number; soft keeps the number as the value. Only round-off is clipped: down to a tolerance for each quantity (an amount of precipitation 0.2 mm, a radiation sum 0.01 MJ/m2, a depth of snow 10 cm, a duration 0.02 h), which `FLOORS` of `model/judge.py` gives with the largest round-off read; a value further below is the range's (`suspect:range` on a forecast) |
-| `limits` | a reading outside the bounds **you** set for its parameter ([below](#bounds-of-your-own-limits)) | hard | Judges nothing until you set a bound (`Options(limits=...)`, `WD_TS_LIMITS`, `--limits`, `limits` of REST), and then only the parameters you name. The bounds are in the unit the values come back in, and are a check of their own beside `range`, whose bounds they neither narrow nor widen: a value outside both carries both verdicts, as far as both are in one mode ([the tokens](#the-tokens)) |
+| `limits` | a reading outside the bounds **you** set for its parameter ([below](#bounds-of-your-own-limits)) | hard | Judges nothing until you set a bound (`Options(value_limits=...)`, `WD_TS_VALUE_LIMITS`, `--value-limits`, `value_limits` of REST), and then only the parameters you name. The bounds are in the unit the values come back in, and are a check of their own beside `range`, whose bounds they neither narrow nor widen: a value outside both carries both verdicts, as far as both are in one mode ([the tokens](#the-tokens)) |
 | `source` | a value the source itself marks as erroneous or doubtful in its own quality flag and returns | **soft** | The codes the provider's documentation words as a failed check, erroneous, suspect, doubtful or poor, per provider ([below](#the-sources-own-verdict-source)): GHCN-Daily `QFLAG`, GHCNh `Suspect`/`Erroneous`, the letters of its source 382, source 345's `3` and `o`/`f` of a derived humidity, Frost `qualityCode` 7, CHMI `Suspect` and `Poor`, Environment Agency `Suspect`, Météo-France `Q` 2, DMI `validity:false`, NWS/MADIS `X`, `Q` and `B`, Hub'Eau `12`, DWD road `1`, Met Office MIDAS status `1`. Soft keeps the value and writes `suspect:source`; hard nulls it and writes `rejected:source,raw:<text>`, except the suspect level of a source that has two (GHCNh `Suspect` and source 382 `R`, CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`), which stays `suspect:source` |
 
 `stuck` is soft by default because it judges a series and not a value: identical readings are a sign of a stuck sensor
@@ -714,6 +714,9 @@ A bound that holds for every provider cannot see a defect that lies inside it. T
 
 ## Bounds of your own (`limits`)
 
+The option `value_limits` and the check `limits` belong together: the option gives the bounds, and the check judges by
+them (`plausibility_limits` sets its mode, and `rejected:limits` or `suspect:limits` flags a value).
+
 The table of ranges is generous on purpose: it finds a value that is a defect of the source and never a record (the one
 exception is the 1 % floor of a relative humidity, [above](#relative-humidity-under-one-percent)). Where
 you know more (a station in a valley that never reads 45 °C, a rain gauge that cannot have caught 200 mm in an hour), you
@@ -739,7 +742,7 @@ request = DwdObservationRequest(
     start="2024-01-01",
     end="2024-01-31",
     options=Options(
-        limits={"temperature_air_mean_2m": (-30, 45), "precipitation_amount": (None, 200)},
+        value_limits={"temperature_air_mean_2m": (-30, 45), "precipitation_amount": (None, 200)},
         plausibility={"limits": "soft"},  # keep what is outside, flagged `suspect:limits` (hard is the default)
     ),
 )
@@ -750,32 +753,32 @@ A bound in another unit, and one for a single dataset (bounds for `temperature_a
 alone, in degrees Fahrenheit):
 
 ```python
-Options(unit_targets={"temperature": "degree_fahrenheit"}, limits={"daily/climate_summary/temperature_air_mean_2m": (-22, 113)})
+Options(unit_targets={"temperature": "degree_fahrenheit"}, value_limits={"daily/climate_summary/temperature_air_mean_2m": (-22, 113)})
 ```
 
 The same on the other surfaces. A pair is `[low, high]` in JSON, with `null` for an end that is not set:
 
 ```bash
-export WD_TS_LIMITS='{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}'
+export WD_TS_VALUE_LIMITS='{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}'
 export WD_TS_PLAUSIBILITY__LIMITS=soft
 
 wetterdienst values --provider dwd --network observation --parameters daily/kl --stations 01048 --timestamp 2024-01 \
-    --limits temperature_air_mean_2m=-30:45 --limits precipitation_amount=:200 --plausibility-limits soft
+    --value-limits temperature_air_mean_2m=-30:45 --value-limits precipitation_amount=:200 --plausibility-limits soft
 
 curl -G "http://localhost:7890/api/v1/values" --data-urlencode "provider=dwd" --data-urlencode "network=observation" \
     --data-urlencode "parameters=daily/kl" --data-urlencode "stations=01048" --data-urlencode "timestamp=2024-01" \
-    --data-urlencode 'limits={"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}' \
+    --data-urlencode 'value_limits={"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}' \
     --data-urlencode "plausibility_limits=soft"
 ```
 
-`--limits` is repeated for more parameters and takes either `name=low:high` (an end left empty is no bound) or a JSON
+`--value-limits` is repeated for more parameters and takes either `name=low:high` (an end left empty is no bound) or a JSON
 object. The bounds that a command or a request gives are merged into the ones the environment sets, the entry of the
-request winning for a name both give (as the unit targets are); `WD_TS_LIMITS__<NAME>='[low, high]'` sets one name from
-the environment, and a name with a dataset (it has slashes) can only be set in the JSON of `WD_TS_LIMITS`. The REST API
-takes `limits` (JSON) and `plausibility_limits` on `values`, and `/api/settings` reports both as set; the MCP tools take
-neither (a value that changes nothing is let go: the server's own, the mode the check has anyway, an empty `limits`;
+request winning for a name both give (as the unit targets are); `WD_TS_VALUE_LIMITS__<NAME>='[low, high]'` sets one name from
+the environment, and a name with a dataset (it has slashes) can only be set in the JSON of `WD_TS_VALUE_LIMITS`. The REST API
+takes `value_limits` (JSON) and `plausibility_limits` on `values`, and `/api/settings` reports both as set; the MCP tools take
+neither (a value that changes nothing is let go: the server's own, the mode the check has anyway, an empty `value_limits`;
 any other is refused, see [MCP](../usage/mcp/arguments.md#what-a-tool-does-not-take)).
-`interpolate` and `summarize` take neither as a parameter, but read `WD_TS_LIMITS` of the server like any option, and
+`interpolate` and `summarize` take neither as a parameter, but read `WD_TS_VALUE_LIMITS` of the server like any option, and
 leave out a value that is `suspect:limits`.
 
 **A forecast follows the mode.** Unlike `range` and the other built-in checks but `floor`, `limits` is not made soft on a network whose `kind` is
@@ -808,7 +811,7 @@ the mode you chose:
 - **soft** (the default): the value is kept and `quality_flags` gains `suspect:source`
   (`X,measurement:T,source:0,suspect:source`). Nothing is nulled, so a default request returns the same values as
   before, with one more token on the readings the source doubts. An interpolation, a summary and
-  `skip_empty` leave a `suspect:` value out, as they do for every soft check, so only the flagged values are left out of them, and a station can be skipped
+  `min_coverage` leave a `suspect:` value out, as they do for every soft check, so only the flagged values are left out of them, and a station can be skipped
   where it was counted. A bare `plausibility="hard"` (`WD_TS_PLAUSIBILITY=hard`,
   `plausibility=hard` of REST) sets `source` too, and nulls those values: name `source` beside it to keep them.
 - **hard**: the value is null and the text the source wrote stays as `rejected:source,raw:<text>`
@@ -1280,7 +1283,7 @@ What no check covers, and why:
   against the station list and are bad readings, not station moves.
 - **`relations` flags a good reading beside a bad one, by design.** A broken pair has one wrong reading at most (or
   two), and nothing says which; both are flagged, so each false alarm costs two readings and not one, and an
-  interpolation, a summary and `skip_empty` leave both out. That is why the check is soft by default. The false alarms
+  interpolation, a summary and `min_coverage` leave both out. That is why the check is soft by default. The false alarms
   measured are one class, the dew point of a saturated hygrometer ([above](#what-relations-found-in-real-data)); a
   tolerance of 0.2 K is the table's, and a different one is a change of the table.
 - **A relation reads its partner whether or not you asked for it.** Asking for the daily maximum alone reads the mean
@@ -1316,7 +1319,7 @@ What no check covers, and why:
 - **Interpolation and summary** always leave out a `suspect` value, whatever the mode: a number a check
   finds implausible has no place in a weighted mean, or a nearest station's answer. The mode changes only what a station's own values show. The values stay rows with no value, as a
   rejected one does.
-- **`skip_empty`** judges a station by its unflagged values alone: a value flagged `suspect` is no coverage, so a station
+- **`min_coverage`** judges a station by its unflagged values alone: a value flagged `suspect` is no coverage, so a station
   with only such values is skipped. For the checks that used to null (`range`, `elevation`, `consistency`, `floor`, and
   `stuck` of the DWD observation barometer and RMI) this is as before. For `stuck` of DWD road, which used to keep the
   value with the flag `1` and count it, it is a change: a road station with long stuck runs can be skipped where it was

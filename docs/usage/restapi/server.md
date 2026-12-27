@@ -68,11 +68,10 @@ part of `values`:
 <summary>Which parameter applies to which endpoint</summary>
 
 - All three: `humanize`, `convert_units`, `unit_targets`.
-- `values` only: `shape`, `skip_*`, `drop_nulls`, `station_window_end_buffer`, `limits`, `plausibility`,
+- `values` only: `shape`, `min_coverage*`, `drop_nulls`, `station_end_tolerance_days`, `value_limits`, `plausibility`,
   `plausibility_<check>`.
-- `interpolate` only: `interpolation_station_distance*`, `use_nearby_station_distance`.
-- `summarize` only: `summary_station_distance*`.
-- `interpolate` and `summarize`: `min_gain_of_value_pairs`, `num_additional_stations`.
+- `interpolate` only: `estimate_nearby_radius`.
+- `interpolate` and `summarize`: `estimate_radius*`, `estimate_min_gain`, `estimate_extra_stations`.
 
 `unit_targets` in the answer names the unit of every quantity.
 

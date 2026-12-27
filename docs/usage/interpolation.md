@@ -67,8 +67,8 @@ Change it for a request, in km:
 from wetterdienst import Options
 
 options = Options(
-    geo_station_distance_homogeneous=60.0,
-    geo_station_distance={"precipitation_amount": 25.0},
+    estimate_radius_smooth=60.0,
+    estimate_radius={"precipitation_amount": 25.0},
 )
 DwdObservationRequest(
     parameters=["hourly/precipitation/precipitation_amount"],
