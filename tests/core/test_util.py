@@ -452,9 +452,9 @@ def test_count_stations_in_reach_asks_per_parameter_radius() -> None:
     )
     counts = count_stations_in_reach(df_stations_ranked, parameters, Options(), INTERPOLATABLE)
     # 40 km for temperature: three stations, the furthest of them the only one with an elevation
-    assert counts[("hourly", "temperature_air", "temperature_air_2m")] == (3, 1, 35.0)
+    assert counts[("hourly", "temperature_air", "temperature_air_2m")] == (3, 1, 35.0, 5.0)
     # 20 km for precipitation: two stations, and the station that has an elevation is outside it
-    assert counts[("hourly", "precipitation", "precipitation_amount")] == (2, 0, None)
+    assert counts[("hourly", "precipitation", "precipitation_amount")] == (2, 0, None, 5.0)
 
 
 def test_unanswerable_at_elevation_names_what_no_walk_can_reach() -> None:
@@ -470,43 +470,49 @@ def test_unanswerable_at_elevation_names_what_no_walk_can_reach() -> None:
         TEMPERATURE: StationsInReach(total=9, with_elevation=0, furthest_with_elevation=None),
         PRECIPITATION: StationsInReach(total=9, with_elevation=0, furthest_with_elevation=None),
     }
-    assert unanswerable_at_elevation(counts, 200.0, 4) == {TEMPERATURE}
+    assert unanswerable_at_elevation(counts, 200.0) == {TEMPERATURE}
     # one station reporting an elevation is enough to be worth walking for
     with_one = {TEMPERATURE: StationsInReach(total=9, with_elevation=1, furthest_with_elevation=12.0)}
-    assert unanswerable_at_elevation(with_one, 200.0, 4) == set()
+    assert unanswerable_at_elevation(with_one, 200.0) == set()
     # a point with no station in reach at all -- out at sea, or a mistyped coordinate -- is empty
     # for a reason that has nothing to do with elevations
-    assert unanswerable_at_elevation({TEMPERATURE: StationsInReach(0, 0, None)}, 200.0, 4) == set()
-    # and neither has a neighbourhood too thin to have answered from in the first place
-    assert unanswerable_at_elevation({TEMPERATURE: StationsInReach(3, 0, None)}, 200.0, 4) == set()
-    # which a summary, asking for one station, is not
-    assert unanswerable_at_elevation({TEMPERATURE: StationsInReach(3, 0, None)}, 200.0, 1) == {TEMPERATURE}
-    assert unanswerable_at_elevation(counts, None, 4) == set()
+    assert unanswerable_at_elevation({TEMPERATURE: StationsInReach(0, 0, None)}, 200.0) == set()
+    # and fewer stations than an interpolation wants are refused as any number is (GH-5170)
+    assert unanswerable_at_elevation({TEMPERATURE: StationsInReach(3, 0, None)}, 200.0) == {TEMPERATURE}
+    assert unanswerable_at_elevation(counts, None) == set()
 
 
-def test_report_elevation_exclusions_weighs_the_stations_that_held_the_parameter(
+def test_report_elevation_exclusions_tells_of_fewer_stations_than_wanted(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """What the exclusions took is stations that held the parameter, not stations in the radius.
+    """A parameter that lost stations and has fewer left than wanted is named, however many it lost (GH-5170).
 
-    Six stations stand within reach and two of them report the parameter in the window asked for,
-    one without an elevation. Counting the radius says four were there to be had and blames the
-    elevations; counting what was turned away says two, which is short of the four an interpolation
-    wants either way. Sending that caller back to ask without an elevation returns the same nulls.
+    One station taken and one turned away is two, and an interpolation wants four: asking without an
+    elevation would not answer it either, but the answer is null and says which stations were left out.
+    Four or more taken is not the exclusions' doing.
     """
     from wetterdienst.core.util import _ParameterData, report_elevation_exclusions  # noqa: PLC0415
 
     grid = build_date_grid(Resolution.DAILY, dt.datetime(2022, 1, 1, tzinfo=UTC), dt.datetime(2022, 1, 3, tzinfo=UTC))
-    kept = grid.with_columns(pl.Series("a", [None, None, None], dtype=pl.Float64))
-    param_dict = {TEMPERATURE: _ParameterData(kept)}
+    nulls = [pl.Series(name, [None, None, None], dtype=pl.Float64) for name in "abcd"]
     df = _answer((*TEMPERATURE, None))
     with caplog.at_level(logging.WARNING):
-        # one taken and one turned away is two, and four are wanted: not the exclusions' doing
-        report_elevation_exclusions(df, param_dict, {TEMPERATURE: DroppedForElevation(1)}, 200.0, stations_needed=4)
+        report_elevation_exclusions(
+            df,
+            {TEMPERATURE: _ParameterData(grid.with_columns(nulls))},
+            {TEMPERATURE: DroppedForElevation(3)},
+            200.0,
+            stations_needed=4,
+        )
     assert not caplog.text
     with caplog.at_level(logging.WARNING):
-        # three turned away would have made four, so they are named
-        report_elevation_exclusions(df, param_dict, {TEMPERATURE: DroppedForElevation(3)}, 200.0, stations_needed=4)
+        report_elevation_exclusions(
+            df,
+            {TEMPERATURE: _ParameterData(grid.with_columns(nulls[:1]))},
+            {TEMPERATURE: DroppedForElevation(1)},
+            200.0,
+            stations_needed=4,
+        )
     assert "daily/climate_summary/temperature_air_mean_2m" in caplog.text
 
 
@@ -529,7 +535,7 @@ def test_count_stations_in_reach_reads_the_nearest_row_of_a_station() -> None:
         ],
     )
     assert count_stations_in_reach(df_stations_ranked, parameters, Options(), INTERPOLATABLE) == {
-        ("hourly", "temperature_air", "temperature_air_2m"): (1, 1, 5.0),
+        ("hourly", "temperature_air", "temperature_air_2m"): (1, 1, 5.0, 5.0),
     }
 
 
@@ -656,7 +662,9 @@ def test_report_elevation_exclusions_names_the_uncertain_losses_beside_the_certa
     assert "daily/climate_summary/temperature_air_max_2m" in caplog.text
 
 
-def test_report_elevation_exclusions_counts_a_station_near_enough_to_answer_alone() -> None:
+def test_report_elevation_exclusions_counts_a_station_near_enough_to_answer_alone(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A station turned away from under the point cost one station, not four.
 
     An interpolation answers from a single station standing inside the nearby-station distance,
@@ -664,22 +672,32 @@ def test_report_elevation_exclusions_counts_a_station_near_enough_to_answer_alon
     standing on top of the one station in reach -- and it without an elevation -- is told nothing at
     all, though that station is exactly what the elevation cost them.
     """
-    from wetterdienst.core.util import report_elevation_exclusions  # noqa: PLC0415
-    from wetterdienst.exceptions import NoStationsWithElevationError  # noqa: PLC0415
+    from wetterdienst.core.util import _ParameterData, report_elevation_exclusions  # noqa: PLC0415
 
     df = _answer((*TEMPERATURE, None))
-    lost_nearby = {TEMPERATURE: DroppedForElevation(count=1, nearest=0.5)}
-    with pytest.raises(NoStationsWithElevationError, match=r"nothing that can answer"):
-        report_elevation_exclusions(df, {}, lost_nearby, 200.0, stations_needed=4, nearby_station_distance=1.0)
-    # the same station a kilometre further out answers nothing on its own, and four is the bar again
-    lost_far = {TEMPERATURE: DroppedForElevation(count=1, nearest=8.0)}
-    report_elevation_exclusions(df, {}, lost_far, 200.0, stations_needed=4, nearby_station_distance=1.0)
-    # nor one standing at exactly the distance: `calculate_interpolation` takes what is nearer than
-    # it, so a station on the line is not one it would have answered from alone either
-    lost_on_the_line = {TEMPERATURE: DroppedForElevation(count=1, nearest=1.0)}
-    report_elevation_exclusions(df, {}, lost_on_the_line, 200.0, stations_needed=4, nearby_station_distance=1.0)
-    # nor where the shortcut is switched off
-    report_elevation_exclusions(df, {}, lost_nearby, 200.0, stations_needed=4, nearby_station_distance=None)
+    grid = build_date_grid(Resolution.DAILY, dt.datetime(2022, 1, 1, tzinfo=UTC), dt.datetime(2022, 1, 3, tzinfo=UTC))
+    # four stations kept, so that only the shortcut can blame the elevations
+    kept = grid.with_columns(pl.Series(station_id, [None, None, None], dtype=pl.Float64) for station_id in "abcd")
+    param_dict = {TEMPERATURE: _ParameterData(kept)}
+
+    def report(distance: float, nearby_station_distance: float | None) -> None:
+        dropped = {TEMPERATURE: DroppedForElevation(count=1, nearest=distance)}
+        report_elevation_exclusions(
+            df, param_dict, dropped, 200.0, stations_needed=4, nearby_station_distance=nearby_station_distance
+        )
+
+    with caplog.at_level(logging.WARNING):
+        # a station further out answers nothing on its own
+        report(8.0, 1.0)
+        # nor one standing at exactly the distance: `calculate_interpolation` takes what is nearer than
+        # it, so a station on the line is not one it would have answered from alone either
+        report(1.0, 1.0)
+        # nor where the shortcut is switched off
+        report(0.5, None)
+    assert not caplog.text
+    with caplog.at_level(logging.WARNING):
+        report(0.5, 1.0)
+    assert "nothing that can answer" in caplog.text
 
 
 def test_count_stations_in_reach_counts_a_station_under_its_own_dataset() -> None:
@@ -701,7 +719,7 @@ def test_count_stations_in_reach_counts_a_station_under_its_own_dataset() -> Non
     )
     counts = count_stations_in_reach(df_stations_ranked, [daily], Options(), INTERPOLATABLE)
     # one station, no elevation, and nothing to walk out to 39 km for
-    assert counts[("daily", "climate_summary", "temperature_air_mean_2m")] == (1, 0, None)
+    assert counts[("daily", "climate_summary", "temperature_air_mean_2m")] == (1, 0, None, 5.0)
 
 
 def test_report_elevation_exclusions_claims_a_standing_result_only_where_there_is_one(
@@ -760,7 +778,7 @@ def test_count_stations_in_reach_reads_the_elevation_the_walk_will_read() -> Non
     )
     counts = count_stations_in_reach(df_stations_ranked, [daily], Options(), INTERPOLATABLE)
     # the station holds the daily dataset, so it counts -- and it has an elevation, so nothing is refused
-    assert counts[("daily", "climate_summary", "temperature_air_mean_2m")] == (1, 1, 4.0)
+    assert counts[("daily", "climate_summary", "temperature_air_mean_2m")] == (1, 1, 4.0, 4.0)
 
 
 def test_report_elevation_exclusions_names_a_nearby_station_lost_beside_others_kept(
@@ -787,41 +805,6 @@ def test_report_elevation_exclusions_names_a_nearby_station_lost_beside_others_k
             nearby_station_distance=1.0,
         )
     assert "daily/climate_summary/temperature_air_mean_2m" in caplog.text
-
-
-def test_report_elevation_exclusions_says_what_the_ranking_already_proved(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """A parameter the ranking proved unanswerable is named however far the walk got.
-
-    No station inside its radius reports an elevation, so every station that held it was turned away --
-    and the walk, having nothing to wait for on its behalf, stops as soon as the other parameters
-    are done. Counting the few drops it managed against the four a hull wants would leave the
-    caller with a null column and no word about it.
-    """
-    from wetterdienst.core.util import report_elevation_exclusions  # noqa: PLC0415
-
-    with caplog.at_level(logging.WARNING):
-        report_elevation_exclusions(
-            _answer((*TEMPERATURE, None), (*PRECIPITATION, 1.2)),
-            {},
-            {TEMPERATURE: DroppedForElevation(count=1)},
-            200.0,
-            stations_needed=4,
-            unanswerable={TEMPERATURE},
-        )
-    assert "daily/climate_summary/temperature_air_mean_2m" in caplog.text
-    caplog.clear()
-    # without that proof one drop is one station, and four are wanted: nothing to say
-    with caplog.at_level(logging.WARNING):
-        report_elevation_exclusions(
-            _answer((*TEMPERATURE, None), (*PRECIPITATION, 1.2)),
-            {},
-            {TEMPERATURE: DroppedForElevation(count=1)},
-            200.0,
-            stations_needed=4,
-        )
-    assert not caplog.text
 
 
 def test_one_row_per_station_reads_a_zero_elevation_as_none_only_where_asked() -> None:
