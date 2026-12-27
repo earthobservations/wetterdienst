@@ -1913,7 +1913,7 @@ class TimeseriesRequest:
         """Interpolate values across multiple stations.
 
         At each timestamp it picks four stations that surround the point and blends, linearly, the three whose
-        triangle the point lies in. A station within 1 km of the point (`geo_use_nearby_station_distance`) answers
+        triangle the point lies in. A station within 1 km of the point (`estimate_nearby_radius`) answers
         alone.
 
         Args:
