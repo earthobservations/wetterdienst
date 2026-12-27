@@ -41,6 +41,15 @@ def _needs(job: dict[str, Any]) -> set[str]:
     return {needs} if isinstance(needs, str) else set(needs)
 
 
+#: the jobs whose success a job of the app's chain asks for
+_ASKED = {"docker_meta", *CHAINS["docker-publish-app.yml"]}
+
+
+def _ordered_needs(job: dict[str, Any]) -> list[str]:
+    needs = job.get("needs", [])
+    return [needs] if isinstance(needs, str) else list(needs)
+
+
 def _ancestors(jobs: dict[str, Any], name: str) -> set[str]:
     found: set[str] = set()
     todo = [name]
@@ -132,8 +141,33 @@ def test_every_job_of_a_release_runs_on_a_tag_push_only(workflow: str) -> None:
     jobs = _jobs(workflow)
     for name in CHAINS[workflow]:
         # exactly this condition: an `|| dispatch` or an `always()` would let a manual run or a failed check through
-        assert jobs[name]["if"] == "${{ github.event_name == 'push' }}", name
+        if workflow == "docker-publish-app.yml":
+            # `docs_outputs` is before the chain and may fail, which `success()` would pass on down to every job
+            # (GH-5178): each job asks for the success of every job it takes from
+            results = [f"needs.{need}.result == 'success'" for need in _ordered_needs(jobs[name]) if need in _ASKED]
+            expected = " && ".join(["!cancelled()", "github.event_name == 'push'", *results])
+        else:
+            expected = "github.event_name == 'push'"
+        assert jobs[name]["if"] == f"${{{{ {expected} }}}}", name
         assert "continue-on-error" not in jobs[name], name
+
+
+def test_the_recording_of_the_outputs_holds_nothing_a_release_needs_and_cannot_stop_it() -> None:
+    """The job that runs the documentation's code reads and no more, and no job asks how it went (GH-5178)."""
+    jobs = _jobs("docker-publish-app.yml")
+    record = jobs["docs_outputs"]
+    assert record["permissions"] == {"contents": "read"}
+    assert "environment" not in record
+    assert "secrets." not in str(record)
+    assert all(step.get("continue-on-error") is True and step["timeout-minutes"] for step in record["steps"])
+    assert sum(step["timeout-minutes"] for step in record["steps"]) < record["timeout-minutes"]
+    uv = next(step["with"] for step in record["steps"] if "setup-uv@" in step.get("uses", ""))
+    assert uv["enable-cache"] is False
+    assert [name for name, job in jobs.items() if "docs_outputs" in _needs(job)] == ["docker_app_build"]
+    assert not [name for name, job in jobs.items() if "needs.docs_outputs" in str(job)]
+    download = next(step for step in jobs["docker_app_build"]["steps"] if "download-artifact@" in step.get("uses", ""))
+    assert download["continue-on-error"] is True
+    assert download["timeout-minutes"]
 
 
 @pytest.mark.parametrize("workflow", CHAINS)

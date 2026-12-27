@@ -45,7 +45,7 @@ settings = Settings()
 
 # the history of station 1048, one history for each dataset the request names
 request = DwdObservationRequest(
-    parameters=[("daily", "kl")],
+    parameters=["daily/kl"],
     settings=settings
 ).filter_by_station_id(1048)
 history = next(request.history().query())

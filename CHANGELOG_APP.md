@@ -25,6 +25,9 @@ Types of changes:
 
 ### Changed
 
+- `[Explorer, History, Climate stripes]` the Python of "Get this data" names its
+  parameters as strings (`parameters=["daily/climate_summary"]`), as the documentation does, instead
+  of tuples of their parts (GH-5184)
 - `[Share]` the Share button does the same in every tool: with a mouse one press copies the link, on
   a touch screen it opens the device's share sheet (or copies the link where there is none). Its list
   is gone. The picture's address is now copied beside the picture: by the icon next to the widget's
@@ -35,6 +38,10 @@ Types of changes:
 
 ### Fixed
 
+- `[Docs]` the pages show the output below their code examples again: each app release records it from
+  the released code and builds it into the image. A long output is cut at 60 lines or 8000 characters.
+  An example that could not be recorded, because a weather service did not answer, shows its code
+  alone (GH-5178)
 - `[Docs]` a recorded output of a code example keeps its lines whole and scrolls sideways where it
   is wider than the text, instead of wrapping its tables apart; it still wraps in print (GH-5104)
 - `[Forecast, Explorer, History, Climate stripes, Map]` station lists and lookups of a single

@@ -206,7 +206,7 @@ project and legal pages, the page of each provider and every page of the documen
 `CHANGELOG_APP.md`, and none for a build with unreleased entries; `NUXT_APP_LASTMOD` sets it at run time), a page of the documentation
 the day of the last commit of the page's source and of the files it includes (from git where the build has the whole history, else from
 the `.docs-dates.json` that the image's workflow writes; none for a page whose text the code generates, and the recorded outputs of its
-code cells are not tracked), a page of a provider none. `pnpm check:seo <url>` fetches every URL of a server's sitemap as Googlebot and reports the
+code cells, which the release records into the image, do not move it), a page of a provider none. `pnpm check:seo <url>` fetches every URL of a server's sitemap as Googlebot and reports the
 words, title and canonical link of each; `/llms.txt` lists the pages of the documentation with a line
 each and `/llms-full.txt` holds them all as Markdown, both with this instance's own address (`NUXT_PUBLIC_SITE_URL`); the 4 MB of the second are sent as brotli or gzip to a client that accepts them. The page of a provider
 (`/providers/dwd`) has its own title and description; the server reads the list of providers from the backend's

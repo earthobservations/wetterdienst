@@ -23,7 +23,7 @@ def values_sql_example() -> None:
     options = Options(shape="long", humanize=True, convert_units=False)
 
     request = DwdObservationRequest(
-        parameters=("hourly", "temperature_air"),
+        parameters=["hourly/temperature_air"],
         start="2019-01-01",
         end="2020-01-01",
         options=options,
