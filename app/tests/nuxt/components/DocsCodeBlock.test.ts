@@ -29,17 +29,28 @@ describe('the code block of the documentation', () => {
     wrapper.unmount()
   })
 
-  it('keeps the lines of an output of several whole and lets the keyboard scroll it, and wraps one line', async () => {
-    const table = await mountSuspended(DocsCodeBlock, { attrs: { filename: 'Output', code: 'a\nb\n' }, slots: { default: () => 'a\nb' } })
-    expect(table.classes()).toContain('docs-output-whole')
-    expect(table.find('pre').attributes('tabindex')).toBe('0')
-    table.unmount()
-
-    for (const attrs of [{ filename: 'Output', code: 'one line\n' }, { filename: 'Output', code: 'one long line\n… (output cut)\n' }, { code: 'a\nb' }]) {
-      const wraps = await mountSuspended(DocsCodeBlock, { attrs, slots: { default: () => 'x' } })
-      expect(wraps.classes()).not.toContain('docs-output-whole')
-      expect(wraps.find('pre').attributes('tabindex')).toBeUndefined()
-      wraps.unmount()
+  it.each([
+    ['an output wider than its box takes the focus, with a name', 'Output', 500, '0'],
+    ['an output that fits its box does not', 'Output', 300, undefined],
+    ['a wide block that is no output does not', undefined, 500, undefined],
+  ])('%s', async (_, filename, width, tabindex) => {
+    // happy-dom lays nothing out, so the widths are given
+    Object.defineProperty(HTMLPreElement.prototype, 'scrollWidth', { configurable: true, get: () => width })
+    Object.defineProperty(HTMLPreElement.prototype, 'clientWidth', { configurable: true, get: () => 300 })
+    try {
+      const wrapper = await mountSuspended(DocsCodeBlock, { attrs: { filename }, slots: { default: () => '1' } })
+      await flushPromises()
+      const pre = wrapper.find('pre')
+      expect(pre.attributes('tabindex')).toBe(tabindex)
+      expect(pre.attributes('aria-label')).toBe(tabindex ? 'Output' : undefined)
+      // the box that scrolls is the only stop of the keyboard, and the only group of that name
+      const stops = [wrapper.element, ...wrapper.element.querySelectorAll('[tabindex="0"]')].filter((element: Element) => element.getAttribute('tabindex') === '0')
+      expect(stops).toHaveLength(tabindex ? 1 : 0)
+      wrapper.unmount()
+    }
+    finally {
+      delete (HTMLPreElement.prototype as { scrollWidth?: number }).scrollWidth
+      delete (HTMLPreElement.prototype as { clientWidth?: number }).clientWidth
     }
   })
 })

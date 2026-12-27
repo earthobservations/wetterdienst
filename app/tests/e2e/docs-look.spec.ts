@@ -190,6 +190,25 @@ test.describe('on a phone', () => {
   })
 })
 
+test('keeps the lines of a recorded output whole, in a box that scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/docs/usage/python-api')
+  // the build of the suite has no recorded outputs, so a block of the page is made one, with a line of a table
+  const block = page.locator('.docs-prose .docs-code').first()
+  const pre = block.locator('pre')
+  await block.evaluate((element) => {
+    element.classList.add('docs-output')
+    element.querySelector('pre code')!.textContent = `│ ${'─'.repeat(40)} ┆ ${'value '.repeat(20)}│`
+  })
+  await expect(pre).toHaveCSS('white-space', 'pre')
+  expect(await pre.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  // paper cannot scroll
+  await page.emulateMedia({ media: 'print' })
+  await expect(pre).toHaveCSS('white-space', 'pre-wrap')
+  expect(await pre.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1)
+})
+
 test('shows the title a link names, below the table of contents of a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/docs/usage/quickstart#quickstart')
@@ -288,7 +307,7 @@ for (const width of [320, 360, 390, 430]) {
   test(`cuts a long word of inline code at its signs, not inside a part, at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     // the MOSMIX elements and DMI's pages have names of `_` alone that are wider than a phone's line
-    for (const path of ['/docs/usage/concepts', '/docs/usage/interpolation', '/docs/usage/station_history', '/docs/data/provider/dwd/mosmix/elements', '/docs/data/provider/dmi/observation']) {
+    for (const path of ['/docs/usage/concepts', '/docs/usage/interpolation/method', '/docs/usage/station_history', '/docs/data/provider/dwd/mosmix/elements', '/docs/data/provider/dmi/observation']) {
       await page.goto(path)
       expect(await cutParts(page), path).toEqual([])
     }
@@ -366,7 +385,7 @@ for (const width of [320, 390]) {
   test.describe(`a shell sample at ${width} px`, () => {
     test.use({ viewport: { width, height: 700 } })
     // one page with short options, one with an option name longer than the line
-    for (const path of ['/docs/usage/cli/read', '/docs/usage/interpolation']) {
+    for (const path of ['/docs/usage/cli/read', '/docs/usage/interpolation/answers']) {
       test(`breaks between words, or after a sign of a word wider than the line, and is the text as written (${path})`, async ({ page, request }) => {
         await page.goto(path)
         const blocks = page.locator('.docs-prose pre.language-bash')

@@ -56,7 +56,7 @@ told a narrower request, one with a `filter` alone that or a stream.
 
 - `stations` counts per station, not per dataset read; a `rank` counts as that many. For `interpolate` and `summarize`
   it is the stations with a record in the window within the widest radius, read outwards from the point (the radius is
-  bounded too, see [Interpolation](../interpolation.md#rest-api)).
+  bounded too, see [Interpolation](../interpolation/answers.md#rest-api)).
 - `rows` holds for `json`, `geojson`, a chart, `interpolate`, `summarize`, the listing of `stations`, and what a
   `filter` or `first` of `values` holds.
 - `stream_rows` holds for `ndjson` and `csv` of `stations` and `values`, for what `statistics` reads, and for what a

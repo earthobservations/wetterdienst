@@ -141,7 +141,7 @@ The image runs as the unprivileged user `wetterdienst` (uid 10001), whose cache 
 `/home/wetterdienst/.cache/wetterdienst`. To keep the cache across runs, mount a volume there, or
 mount it anywhere and point `WD_CACHE_DIR` to it; it has to be writable by uid 10001. The image holds the cache to
 5 GiB (`WD_CACHE_MAX_BYTES`: the files used least recently go first); `-e WD_CACHE_MAX_BYTES=20GiB` changes it and
-`-e WD_CACHE_MAX_BYTES=0` takes it off, see [Cache size](settings.md#cache-size).
+`-e WD_CACHE_MAX_BYTES=0` takes it off, see [Cache size](settings/cache.md#cache-size).
 
 ```bash
 docker run -it --rm --publish=7890:7890 --volume wetterdienst-cache:/home/wetterdienst/.cache/wetterdienst ghcr.io/earthobservations/wetterdienst wetterdienst restapi --listen 0.0.0.0:7890

@@ -36,9 +36,11 @@ Types of changes:
 ### Fixed
 
 - `[Docs]` the pages show the output below their code examples again: each app release records it from
-  the released code and builds it into the image. A table keeps its lines and scrolls sideways; a
-  long output is cut at 60 lines or 8000 characters. An example that could not be recorded, because a
-  weather service did not answer, shows its code alone (GH-5178)
+  the released code and builds it into the image. A long output is cut at 60 lines or 8000 characters.
+  An example that could not be recorded, because a weather service did not answer, shows its code
+  alone (GH-5178)
+- `[Docs]` a recorded output of a code example keeps its lines whole and scrolls sideways where it
+  is wider than the text, instead of wrapping its tables apart; it still wraps in print (GH-5104)
 - `[Forecast, Explorer, History, Climate stripes, Map]` station lists and lookups of a single
   station that no answer comes to are given up after 90 seconds (6 minutes for the Explorer's and
   History's NOAA GHCN lists) instead of loading for ever; where the failure is shown, it can be

@@ -191,7 +191,7 @@ The probes are for a server you run yourself, such as `http://localhost:7890/rea
 - A full disk means answers come from the source without being kept, which is slower. The probe writes one byte into the
   cache directory, at most once in 30 seconds, and counts a full or over-quota volume, as it counts a download that
   failed so in the last minute. A read-only directory or a disabled cache says nothing.
-  [`WD_CACHE_MAX_BYTES`](../settings.md#cache-size) keeps the cache from filling the disk.
+  [`WD_CACHE_MAX_BYTES`](../settings/cache.md#cache-size) keeps the cache from filling the disk.
 - Neither probe needs a credential, is an MCP tool, or is held to the host check, the request cap or the timeout. A
   server busy with its cap answers other requests with `server-busy` and stays ready. `/ready` is
   `Cache-Control: no-store`.
