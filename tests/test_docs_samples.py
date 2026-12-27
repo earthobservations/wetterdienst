@@ -32,7 +32,11 @@ The same run can record what the ``{code-cell}`` blocks print (``WD_DOCS_RECORD=
 tests/test_docs_samples.py -k record``, GH-3419): the app's documentation shows no notebook, so the outputs of its cells
 are text that this writes, one JSON document keyed by page, the place of the cell on it and a hash of its code. The
 build of the pages puts it into the page where the hash still matches (a cell that was edited shows its code until the
-next recording). ``test_the_recording_*`` hold the recording with cells that call no provider.
+next recording). The release of the app records it (`docker-publish-app.yml`, GH-5178): a cell has
+``_CELL_SECONDS`` to end, the document is written after every cell, so that a run that is cut short keeps what it
+has, and what names the machine is taken out of the text (`_without_the_machine`).
+``tests/docs_outputs_report.py`` says which cells have an output. ``test_the_recording_*`` hold the recording with
+cells that call no provider.
 
 A block that cannot run is named in `NOT_RUN` with the reason, and a statement that is meant to fail says so in a
 comment before it, ``# raises InvalidParameterError``.
@@ -50,6 +54,10 @@ import json
 import os
 import re
 import shlex
+import signal
+import socket
+import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -59,7 +67,7 @@ import click
 import pytest
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 ROOT = Path(__file__).parent.parent
 DOCS = ROOT / "docs"
@@ -1118,6 +1126,86 @@ def test_a_cell_that_is_meant_to_fail_is_no_failure(tmp_path: Path) -> None:
     assert [(item.output, item.error) for item in outputs] == [("on", None)]
 
 
+def test_a_cell_that_does_not_end_is_cut_and_the_cells_after_it_are_recorded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A provider that hangs costs its cell the output, not the recording (no ``except Exception`` takes it)."""
+    if not hasattr(signal, "SIGALRM"):
+        pytest.skip("no SIGALRM")
+    monkeypatch.setattr(sys.modules[__name__], "_CELL_SECONDS", 0.2)
+    path = tmp_path / "page.md"
+    path.write_text(
+        "```{code-cell}\nimport time\nprint('start')\ntry:\n    time.sleep(30)\nexcept Exception:\n    pass\n```\n\n"
+        "```{code-cell}\nprint('after')\n```\n",
+        encoding="utf8",
+    )
+    outputs: list[CellOutput] = []
+    seen: list[int] = []
+
+    with pytest.raises(AssertionError, match="did not end"):
+        _run_page(path, outputs=outputs, key="docs/page.md", recorded=lambda: seen.append(len(outputs)))
+
+    assert [(item.output, item.error is None) for item in outputs] == [("start", False), ("after", True)]
+    # written after each cell, not at the end
+    assert seen == [1, 2]
+
+
+def test_the_recording_takes_the_machine_out_of_the_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The cache folder and the folders of the run are not shown to the readers of the page."""
+    cache = tmp_path / "wd-cache"
+    monkeypatch.setenv("WD_CACHE_DIR", str(cache))
+
+    text, error = _without_the_machine(f'{{"cache_dir": "{cache}"}} in {Path.home()}/x and {ROOT}/docs')
+
+    assert error is None
+    assert text == '{"cache_dir": "~/.cache/wetterdienst"} in ~/x and <repository>/docs'
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["/home/somebody/file", "/Users/somebody/file", "/var/folders/ab/T/x", "/opt/hostedtoolcache/Python"],
+)
+def test_an_output_that_still_names_a_machine_is_not_shown(text: str) -> None:
+    """What `_without_the_machine` cannot rewrite costs the cell its output."""
+    shown, error = _without_the_machine(f"at {text}")
+
+    assert shown == ""
+    assert error is not None
+
+
+def test_the_report_of_a_recording_counts_its_cells_by_page_and_place(tmp_path: Path) -> None:
+    """A full recording of the pages' own cells counts each one; an empty one warns and names them."""
+    from tests.docs_outputs_report import _expected, report  # noqa: PLC0415
+
+    expected = _expected()
+    outputs = [CellOutput(page, index, line, code_hash, "x") for page, index, line, code_hash in expected]
+    outputs[0] = CellOutput(*expected[0], "", "NoInternetError: down")
+    target = tmp_path / "outputs.json"
+    _write_outputs(target, outputs)
+
+    summary, warning = report(target)
+
+    assert (
+        f"{len(expected) - 1} of {len(expected)} cells have an output, 1 have none. Cells that print nothing: 0."
+        in summary
+    )
+    assert "NoInternetError: down" in summary
+    assert warning is None
+    summary, warning = report(tmp_path / "none.json")
+    assert f"0 of {len(expected)} cells" in summary
+    assert warning is not None
+
+
+def test_the_document_of_a_recording_is_replaced_whole(tmp_path: Path) -> None:
+    """A run that is stopped while it writes leaves the file of the write before."""
+    target = tmp_path / "folder" / "outputs.json"
+    _write_outputs(target, [CellOutput("a.md", 0, 1, "h", "x")])
+    _write_outputs(target, [CellOutput("a.md", 0, 1, "h", "y")])
+
+    assert json.loads(target.read_text(encoding="utf8"))["pages"]["a.md"][0]["output"] == "y"
+    assert [path.name for path in target.parent.iterdir()] == ["outputs.json"]
+
+
 def test_the_hash_of_a_cell_ignores_the_space_at_the_ends_of_its_lines_and_around_it() -> None:
     """The build of the pages hashes the same text (``app/tests/unit/docs-convert.test.ts`` holds the value)."""
     assert cell_hash("a = 1  \nb = 2\n\n") == cell_hash("\na = 1\nb = 2")
@@ -1199,10 +1287,112 @@ def cell_hash(code: str) -> str:
     return hashlib.sha256(normal.encode("utf8")).hexdigest()[:16]
 
 
-def _run_page(path: Path, *, outputs: list[CellOutput] | None = None, key: str | None = None) -> None:  # noqa: C901
-    """Run the Python blocks of a page in order in one namespace; with ``outputs``, record what each cell printed."""
+#: how long a cell may run while it is recorded, in seconds; the slowest cell of a recording with a cold cache takes a
+#: few seconds, so this is for a provider that does not answer
+_CELL_SECONDS = 90.0
+
+
+class _CellTimeoutError(BaseException):
+    """A cell has not ended: no ``Exception``, so that neither the cell nor a library it calls takes it for its own."""
+
+
+@contextlib.contextmanager
+def _time_limit(seconds: float | None) -> Iterator[None]:
+    """Raise `_CellTimeoutError` inside after `seconds`; no limit without them, or where there is no ``SIGALRM``."""
+    if seconds is None or not hasattr(signal, "SIGALRM"):
+        yield
+        return
+
+    def interrupt(_signum: int, _frame: object) -> None:
+        msg = f"the cell did not end within {seconds:g} seconds"
+        raise _CellTimeoutError(msg)
+
+    previous = signal.signal(signal.SIGALRM, interrupt)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+#: a folder of a person or of a runner, which no output is to show
+_MACHINE_PATH = re.compile(r"(?<![\w.~>-])/(?:home|Users|root|tmp|private|var/folders|opt/hostedtoolcache)/")
+
+
+def _without_the_machine(text: str) -> tuple[str, str | None]:
+    """Give an output without the folders and the name of the machine, or no output and why.
+
+    The settings show the cache folder, which is one of the test run here: it is written as the default of a reader's
+    Linux. What still looks like a folder of a machine after that is not shown at all.
+    """
+    cache = os.environ.get("WD_CACHE_DIR")
+    replacements = {
+        cache: "~/.cache/wetterdienst",
+        str(Path.cwd()): ".",
+        str(ROOT): "<repository>",
+        sys.prefix: "<python>",
+        tempfile.gettempdir(): "<tmp>",
+        str(Path.home()): "~",
+    }
+    for folder, shown in list(replacements.items()):
+        if folder:
+            replacements[os.path.realpath(folder)] = shown
+    # the longest first: the cache of a run is inside the temporary folder
+    for folder in sorted((folder for folder in replacements if folder and len(folder) > 1), key=len, reverse=True):
+        text = text.replace(folder, replacements[folder])
+    host = socket.gethostname()
+    if _MACHINE_PATH.search(text) or (len(host) > 5 and host != "localhost" and host in text):
+        return "", "the output names a folder or the name of the machine it was recorded on"
+    return text, None
+
+
+def _run_statements(
+    sample: Sample, namespace: dict[str, Any], stdout: io.StringIO, failures: list[str]
+) -> tuple[str | None, str | None]:
+    """Run the statements of a block: what a notebook shows as its value, and the error of one that failed."""
     import polars as pl  # noqa: PLC0415
 
+    shown: str | None = None
+    failed: str | None = None
+    statements = list(_statements(sample))
+    last = statements[-1][0] if statements else None
+    for statement, expected in statements:
+        module = ast.Module([statement], [])
+        if isinstance(statement, ast.Expr):  # keep the value of an expression, as a notebook cell does
+            assign = ast.Assign([ast.Name("_", ast.Store())], statement.value)
+            module = ast.Module([ast.copy_location(assign, statement)], [])
+        ast.fix_missing_locations(module)
+        try:
+            with pl.Config(tbl_cols=-1, tbl_width_chars=1000), contextlib.redirect_stdout(stdout):
+                exec(compile(module, sample.where, "exec"), namespace)  # noqa: S102
+        except Exception as error:  # noqa: BLE001
+            if expected is not None and type(error).__name__ == expected:
+                continue
+            failed = f"{type(error).__name__}: {str(error)[:200]}"
+            failures.append(f"{sample.where}:{statement.lineno}: {failed}")
+            continue
+        if expected is not None:
+            failures.append(f"{sample.where}:{statement.lineno}: did not raise {expected}")
+        _compare_printed_table(sample, statement, namespace, failures)
+        # a notebook shows the value of the last statement of a cell, where it is an expression and not None
+        if isinstance(statement, ast.Expr) and statement is last:
+            with pl.Config(tbl_cols=-1, tbl_width_chars=200):
+                shown = None if namespace["_"] is None else repr(namespace["_"])
+    return shown, failed
+
+
+def _run_page(
+    path: Path,
+    *,
+    outputs: list[CellOutput] | None = None,
+    key: str | None = None,
+    recorded: Callable[[], None] | None = None,
+) -> None:
+    """Run the Python blocks of a page in order in one namespace; with ``outputs``, record what each cell printed.
+
+    A cell that is recorded has ``_CELL_SECONDS`` to end; ``recorded`` is called after each one.
+    """
     key = key or _page_namespace_key(path)
     namespace: dict[str, Any] = {"__name__": "__docs__"}
     failures = []
@@ -1220,35 +1410,24 @@ def _run_page(path: Path, *, outputs: list[CellOutput] | None = None, key: str |
         stdout = io.StringIO()
         shown: str | None = None
         failed: str | None = None
-        statements = list(_statements(sample))
-        last = statements[-1][0] if statements else None
-        for statement, expected in statements:
-            module = ast.Module([statement], [])
-            if isinstance(statement, ast.Expr):  # keep the value of an expression, as a notebook cell does
-                assign = ast.Assign([ast.Name("_", ast.Store())], statement.value)
-                module = ast.Module([ast.copy_location(assign, statement)], [])
-            ast.fix_missing_locations(module)
-            try:
-                with pl.Config(tbl_cols=-1, tbl_width_chars=1000), contextlib.redirect_stdout(stdout):
-                    exec(compile(module, sample.where, "exec"), namespace)  # noqa: S102
-            except Exception as error:  # noqa: BLE001
-                if expected is not None and type(error).__name__ == expected:
-                    continue
-                failed = f"{type(error).__name__}: {str(error)[:200]}"
-                failures.append(f"{sample.where}:{statement.lineno}: {failed}")
-                continue
-            if expected is not None:
-                failures.append(f"{sample.where}:{statement.lineno}: did not raise {expected}")
-            _compare_printed_table(sample, statement, namespace, failures)
-            # a notebook shows the value of the last statement of a cell, where it is an expression and not None
-            if isinstance(statement, ast.Expr) and statement is last:
-                with pl.Config(tbl_cols=-1, tbl_width_chars=200):
-                    shown = None if namespace["_"] is None else repr(namespace["_"])
+        try:
+            with _time_limit(_CELL_SECONDS if outputs is not None else None):
+                shown, failed = _run_statements(sample, namespace, stdout, failures)
+        except _CellTimeoutError as error:
+            failed = f"TimeoutError: {error}"
+            failures.append(f"{sample.where}: {failed}")
         if outputs is not None and sample.cell:
             text = stdout.getvalue()
             if shown is not None:
                 text += ("" if not text or text.endswith("\n") else "\n") + shown
-            outputs.append(CellOutput(page, index, sample.line, cell_hash(sample.code), text.rstrip("\n"), failed))
+            text, named = _without_the_machine(text.rstrip("\n"))
+            if named:
+                failures.append(f"{sample.where}: {named}")
+            if failed:
+                failed = _without_the_machine(failed)[0] or "the error names the machine"
+            outputs.append(CellOutput(page, index, sample.line, cell_hash(sample.code), text, failed or named))
+            if recorded:
+                recorded()
     assert not failures, "\n".join(failures)
 
 
@@ -1266,6 +1445,14 @@ def outputs_document(outputs: list[CellOutput]) -> dict[str, Any]:
             },
         )
     return {"version": 1, "pages": pages}
+
+
+def _write_outputs(target: Path, outputs: list[CellOutput]) -> None:
+    """Write the document whole: a run that is stopped leaves the one of the write before."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_name(f"{target.name}.partial")
+    partial.write_text(json.dumps(outputs_document(outputs), indent=1, ensure_ascii=False) + "\n", encoding="utf8")
+    partial.replace(target)
 
 
 _TABLE_ROW = re.compile(r"^#\s*[│┆]")
@@ -1330,24 +1517,26 @@ def test_python_samples_run(path: Path, tmp_path: Path, monkeypatch: pytest.Monk
 def test_record_the_outputs_of_the_code_cells(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Run every page and write what its ``{code-cell}`` blocks print to ``$WD_DOCS_RECORD`` (GH-3419).
 
-    The file is what the build of the app's pages reads (``.docs-generated/outputs.json``, never committed). A cell
-    that fails stays in the file with its error and no output, and fails this test, as it fails
-    ``test_python_samples_run``, an outage of a provider included: it is a red run of the remote tests, which is read
-    and rerun, and there is no rule here that excuses it.
+    The file is what the build of the app's pages reads (``.docs-generated/outputs.json``, never committed). It is
+    written after every cell. A cell that fails or does not end stays in it with its error and no output, and fails
+    this test, as it fails ``test_python_samples_run``, an outage of a provider included: it is a red run of the remote
+    tests, which is read and rerun. The release of the app goes on with what was recorded.
     """
     monkeypatch.chdir(tmp_path)
-    target = Path(os.environ["WD_DOCS_RECORD"]).resolve()
+    target = Path(os.environ["WD_DOCS_RECORD"])
+    target = target if target.is_absolute() else ROOT / target
     outputs: list[CellOutput] = []
     failures: list[str] = []
     for path in _pages_with_python():
         try:
-            _run_page(path, outputs=outputs)
+            _run_page(path, outputs=outputs, recorded=lambda: _write_outputs(target, outputs))
+        except (KeyboardInterrupt, SystemExit):
+            raise
         except pytest.skip.Exception:
             continue
-        except AssertionError as error:
-            failures.append(str(error))
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(outputs_document(outputs), indent=1, ensure_ascii=False) + "\n", encoding="utf8")
+        except BaseException as error:  # noqa: BLE001 -- one page is not to cost the others theirs
+            failures.append(f"{path.relative_to(ROOT).as_posix()}: {type(error).__name__}: {str(error)[:2000]}")
+    _write_outputs(target, outputs)
     assert not failures, "\n".join(failures)
 
 
