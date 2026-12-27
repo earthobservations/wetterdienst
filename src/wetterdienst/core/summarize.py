@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import logging
-from functools import partial
 from typing import TYPE_CHECKING, cast
 
 import polars as pl
@@ -16,10 +15,11 @@ from wetterdienst.core.reach_warnings import (
     warn_no_station_within_distance,
     warn_parameters_not_estimated,
 )
+from wetterdienst.core.summary_walk import SummaryWalk
 from wetterdienst.core.util import (
     DroppedForElevation,
+    build_date_grid,
     can_answer_at_elevation,
-    collection_is_done,
     count_stations_in_reach,
     decimals_for,
     extract_station_values,
@@ -28,14 +28,11 @@ from wetterdienst.core.util import (
     no_elevation_in_reach_error,
     one_row_per_station,
     open_parameter_data,
-    parameters_awaiting_a_station,
-    parameters_out_of_range,
     place_station,
     reduce_to_elevation,
     report_elevation_exclusions,
     require_elevation_for_pressure,
     unanswerable_at_elevation,
-    walk_was_done_at,
     widest_station_distance,
     zero_elevation_is_unknown,
 )
@@ -49,7 +46,7 @@ from wetterdienst.util.polars_util import without_negative_zero
 if TYPE_CHECKING:
     import datetime as dt
 
-    from wetterdienst.core.util import StationPlacement
+    from wetterdienst.core.util import StationPlacement, _ParameterData
     from wetterdienst.model.request import TimeseriesRequest
     from wetterdienst.model.result import StationsResult
     from wetterdienst.options import Options
@@ -188,8 +185,23 @@ def request_stations(
     left_out = EstimateLeftOut()
     values._left_out_of_estimate = left_out  # noqa: SLF001
 
-    # the stations read up to the last one the walk used (`EstimateLeftOut.forget_since`)
-    used = 0
+    # which stations are read is the walk's to say, asked before each one is (GH-5169)
+    walk = SummaryWalk(
+        stations_ranked,
+        stations_by_id,
+        counts,
+        param_dict,
+        grid={
+            parameter.dataset.resolution.name: build_date_grid(
+                parameter.dataset.resolution.value,
+                cast("dt.datetime", stations_ranked.request.start),
+                cast("dt.datetime", stations_ranked.request.end),
+            ).to_series()
+            for parameter in estimated_parameters(request, "summary")
+        },
+        elevation=elevation,
+    )
+    values._passes_over = walk.passes_over  # noqa: SLF001
     for result in tqdm(
         values.query(),
         total=len(stations_by_id),
@@ -200,14 +212,6 @@ def request_stations(
         station = stations_by_id[result.df.get_column("station_id")[0]]
         # a value a soft check flags suspect is left out, whatever the mode of the request (GH-3676)
         result_df = leave_out_suspect(result.df)
-        # check if all parameters found enough stations and the stations build a valid station group
-        if collection_is_done(
-            param_dict,
-            parameters_awaiting_a_station(counts, param_dict, options, elevation, station["distance"]),
-            parameters_out_of_range(param_dict, options, station["distance"]),
-        ):
-            break
-        used = left_out.mark()
         if result_df.drop_nulls("value").is_empty():
             continue
         if apply_station_values_per_parameter(
@@ -223,18 +227,6 @@ def request_stations(
             stations_dict[station["station_id"]] = (station["longitude"], station["latitude"], station["distance"])
             if placements is not None:
                 placements[station["station_id"]] = place_station(station, elevation)
-    # the station the walk stopped at, and those it passed over for want of rows once it was done, lost nothing
-    left_out.forget_since(
-        used,
-        partial(
-            walk_was_done_at,
-            stations_by_id=stations_by_id,
-            counts=counts,
-            param_dict=param_dict,
-            options=options,
-            elevation=elevation,
-        ),
-    )
     left_out.warn()
     return stations_dict, param_dict, dropped_for_elevation
 
@@ -275,8 +267,6 @@ def apply_station_values_per_parameter(
             log.info(f"Station for parameter {parameter.name} is too far away")
             continue
         param_key = (dataset.resolution.name, dataset.name, parameter.name)
-        if param_key in param_dict and param_dict[param_key].finished:
-            continue
         # Filter only for exact parameter
         result_series_param = result_df.filter(
             pl.col("resolution").eq(dataset.resolution.name),
@@ -322,14 +312,30 @@ def apply_station_values_per_parameter(
         if reduced is None:  # pragma: no cover - the check above turns such a station away already
             continue
         result_series_param = reduced.rename(station["station_id"])
-        contributed |= extract_station_values(
-            param_data,
-            result_series_param,
-            min_gain_of_value_pairs=options.geo_min_gain_of_value_pairs,
-            num_additional_stations=options.geo_num_additional_stations,
-            valid_station_groups_exists=True,
-        )
+        contributed |= _take_station_values(param_data, result_series_param, options)
     return contributed
+
+
+def _take_station_values(param_data: _ParameterData, series: pl.Series, options: Options) -> bool:
+    """Take a station's readings as a column of the parameter, and say whether they were.
+
+    `finished` is the rule that stood alone before GH-5169 and still says how far the walk reads while a value is
+    missing. Once it holds, a station is taken only where it has a value no nearer one has.
+    """
+    columns = param_data.values.drop("timestamp")
+    missing = columns.select(pl.all_horizontal(pl.all().is_null())).to_series() if columns.width else None
+    fills = bool((series.is_not_null() if missing is None else missing & series.is_not_null()).any())
+    if not param_data.finished and extract_station_values(
+        param_data,
+        series,
+        min_gain_of_value_pairs=options.geo_min_gain_of_value_pairs,
+        num_additional_stations=options.geo_num_additional_stations,
+        valid_station_groups_exists=True,
+    ):
+        return True
+    if fills:
+        param_data.values = param_data.values.with_columns(series)
+    return fills
 
 
 def calculate_summary(stations_dict: dict, param_dict: dict) -> pl.DataFrame:
