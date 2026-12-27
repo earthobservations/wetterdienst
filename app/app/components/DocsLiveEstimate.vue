@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EstimateAnswer, LiveData, LiveMode, LiveParameter, LiveRequest, ValuesAnswer } from '~/utils/live-estimate'
+import type { EstimateAnswer, LiveData, LiveMode, LiveParameter, LivePlace, LiveRequest, ValuesAnswer } from '~/utils/live-estimate'
 import { useIntersectionObserver } from '@vueuse/core'
 import LiveEstimateNotLoaded from '~/components/LiveEstimateNotLoaded.vue'
 import recorded from '~/data/live-estimate-example.json'
@@ -13,10 +13,12 @@ import {
   formOf,
   heightText,
   LIVE_PARAMETERS,
+  LIVE_PLACES,
   liveData,
   liveExplorerAddress,
   MAX_DAYS,
   PARAMETER_LABELS,
+  PLACE_DAYS,
   readForm,
   takenIds,
   valuesRequest,
@@ -45,7 +47,8 @@ const MODES = [{ value: 'interpolation' as const, label: 'Interpolation' }, { va
 const PARAMETERS = LIVE_PARAMETERS.map(value => ({ value, label: PARAMETER_LABELS[value] }))
 const WORDS = {
   section: 'Live example of interpolation and summary',
-  hint: 'Click the map to move the point.',
+  hint: 'Pick a place, or click anywhere in Germany.',
+  places: 'Places',
   mode: 'Method',
   settings: 'Change the example',
   update: 'Update',
@@ -86,6 +89,15 @@ function slide(event: Event) {
   date.value = dates.value[Number((event.target as HTMLInputElement).value)] ?? date.value
 }
 const hasValues = computed(() => shown.value.data.estimates.some(row => row.value !== null))
+/** Why there is no value, in the words of the example where it knows the reason */
+const whyNothing = computed(() => {
+  const { warningCodes, warnings } = shown.value.data
+  if (warningCodes.includes('point-not-surrounded'))
+    return 'No value: the weather stations within reach that have a value do not surround this point, so there is nothing to interpolate between. Summary takes the nearest station instead.'
+  if (warningCodes.includes('no-station-within-distance'))
+    return 'No value: no station of the German Weather Service with data for these days is near enough to this point. Pick a place, or click inside Germany.'
+  return `The API gave no value for this request. ${warnings.join(' ')}`
+})
 const license = computed(() => shown.value.data.license)
 
 function show(next: Shown) {
@@ -200,24 +212,53 @@ function chooseMode(value: LiveMode) {
   submit()
 }
 
-/** The height the page filled in for pressure, which goes when pressure does */
-let filled = false
+/** The place the point is at, which is marked as pressed until the point is moved */
+const place = computed(() => LIVE_PLACES.find(p => Number(form.latitude) === p.latitude && Number(form.longitude) === p.longitude))
+
+/** A height the page filled in: for pressure, which goes when pressure does, or for a place, which goes when the point leaves it */
+let filled: { height: string, by: 'pressure' | 'place' } | null = null
 function chooseParameter(value: LiveParameter) {
   parameter.value = value
   if (value === 'pressure_air_site_mean' && form.elevation === '') {
-    form.elevation = PRESSURE_HEIGHT
-    filled = true
+    form.elevation = String(place.value?.ground ?? PRESSURE_HEIGHT)
+    filled = { height: form.elevation, by: 'pressure' }
   }
-  else if (value !== 'pressure_air_site_mean' && filled) {
+  else if (value !== 'pressure_air_site_mean' && filled?.by === 'pressure') {
     // a height the reader has typed over the page's stays
-    if (form.elevation === PRESSURE_HEIGHT)
+    if (form.elevation === filled.height)
       form.elevation = ''
-    filled = false
+    filled = null
+  }
+  submit()
+}
+
+function choosePlace(chosen: LivePlace) {
+  const recordedPlace = chosen.id === 'frankfurt'
+  const days = recordedPlace ? examples[mode.value].request : PLACE_DAYS
+  Object.assign(form, { latitude: String(chosen.latitude), longitude: String(chosen.longitude), start: days.start, end: days.end })
+  const pressure = parameter.value === 'pressure_air_site_mean'
+  const height = chosen.elevation ?? (pressure ? chosen.ground : null)
+  form.elevation = height === null ? '' : String(height)
+  filled = height === null ? null : { height: form.elevation, by: chosen.elevation === null ? 'pressure' : 'place' }
+  // the recorded answer is at hand, and asked for nothing
+  if (recordedPlace && parameter.value === examples[mode.value].request.parameter) {
+    controller?.abort()
+    busy.value = false
+    failure.value = ''
+    invalid.value = ''
+    pristine.value = true
+    show(exampleOf(mode.value))
+    return
   }
   submit()
 }
 
 function pick(latitude: number, longitude: number) {
+  // the height of the place left behind is not the new point's
+  if (filled && form.elevation === filled.height) {
+    form.elevation = parameter.value === 'pressure_air_site_mean' ? PRESSURE_HEIGHT : ''
+    filled = form.elevation ? { height: form.elevation, by: 'pressure' } : null
+  }
   form.latitude = String(latitude)
   form.longitude = String(longitude)
   submit()
@@ -282,6 +323,18 @@ const localePath = useAppLocalePath()
   <section class="live-estimate not-prose" :aria-label="WORDS.section" data-testid="live-estimate">
     <form class="live-estimate-controls" novalidate @submit.prevent="submit">
       <SegmentedControl :model-value="mode" :options="MODES" :label="WORDS.mode" @update:model-value="chooseMode" />
+      <div class="live-estimate-buttons" role="group" :aria-label="WORDS.places" data-testid="live-estimate-places">
+        <UButton
+          v-for="item in LIVE_PLACES"
+          :key="item.id"
+          :label="item.name"
+          size="sm"
+          :color="place?.id === item.id ? 'primary' : 'neutral'"
+          :variant="place?.id === item.id ? 'solid' : 'outline'"
+          :aria-pressed="place?.id === item.id"
+          @click="choosePlace(item)"
+        />
+      </div>
       <details ref="settings" class="live-estimate-settings" data-testid="live-estimate-settings">
         <summary>{{ WORDS.settings }}</summary>
         <div class="live-estimate-settings-body">
@@ -338,7 +391,7 @@ const localePath = useAppLocalePath()
       <span v-if="busy">Asking the API …</span>
     </p>
     <p v-if="!hasValues" class="text-sm" data-testid="live-estimate-empty">
-      The API gave no value for this request. {{ shown.data.warnings.join(' ') }}
+      {{ whyNothing }}
     </p>
 
     <div class="live-estimate-figures" :class="{ 'opacity-60': busy }">

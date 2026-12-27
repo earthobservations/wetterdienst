@@ -11,6 +11,7 @@ import {
   toUtm,
   utmZone,
   valuesRequest,
+  weightText,
 } from '../../app/utils/live-estimate'
 import { colorOf, pathOf } from '../../app/utils/live-estimate-marks'
 
@@ -181,5 +182,11 @@ describe('readingPoints', () => {
   it('marks the readings that no line would show', () => {
     expect(readingPoints([3])).toEqual([{ value: 3, symbolSize: 7 }])
     expect(readingPoints([1, 2, null, 3, null, 4])).toEqual([1, 2, null, { value: 3, symbolSize: 7 }, null, { value: 4, symbolSize: 7 }])
+  })
+})
+
+describe('a weight', () => {
+  it('of a named station is not written as 0 %', () => {
+    expect([weightText(0.254), weightText(0.004), weightText(0)]).toEqual(['25 %', 'under 1 %', '0 %'])
   })
 })

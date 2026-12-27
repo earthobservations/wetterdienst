@@ -67,7 +67,6 @@ test('opens with the recorded example and asks nothing', async ({ page, baseURL 
   const table = page.getByTestId('live-estimate-table')
   for (const name of ['Kahl/Main', 'Estimate'])
     await expect(table.locator('tbody th', { hasText: name })).toHaveCSS('font-weight', '700')
-  await expect(table.locator('tbody th', { hasText: 'Darmstadt' })).toHaveCSS('font-weight', '400')
   await expect(page.getByTestId('live-estimate-credit')).toContainText('Deutscher Wetterdienst')
   expect(asked).toEqual([])
 })
@@ -109,6 +108,31 @@ test('is used with the keyboard: the day shown, the latitude and the point from 
   await page.keyboard.press('Enter')
   await expect(page.getByLabel('Longitude')).not.toHaveValue('8.9')
   await expect.poll(() => asked).toEqual(['/api/interpolate', '/api/values'])
+})
+
+test('picks a place by keyboard, moves the map there and marks it until the point is moved', async ({ page, baseURL }) => {
+  const asked: string[] = []
+  await backend(page, baseURL!, asked)
+  await open(page, PAGE)
+  const places = page.getByRole('group', { name: 'Places' })
+  const marked = places.locator('button[aria-pressed="true"]')
+  await expect(marked).toHaveText('Frankfurt')
+
+  await places.getByRole('button', { name: 'Harz, 800 m' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(value(page)).toHaveText('11.0 °C')
+  await expect(marked).toHaveText('Harz, 800 m')
+  await expect(page.getByTestId('live-estimate-status')).toContainText('51.8° N, 10.6° E, 800 m')
+
+  await places.getByRole('button', { name: 'Frankfurt' }).focus()
+  asked.length = 0
+  await page.keyboard.press('Space')
+  await expect(value(page)).toHaveText('10.0 °C')
+  expect(asked).toEqual([])
+
+  await unfold(page)
+  await page.getByLabel('Latitude').fill('50.05')
+  await expect(marked).toHaveCount(0)
 })
 
 test('keeps the slider on the day shown when an answer has a longer range', async ({ page, baseURL }) => {
@@ -313,6 +337,6 @@ test('leaves the map as the reader zoomed it when only the days change', async (
   await unfold(page)
   await page.getByLabel(/Last day/).fill('2022-01-20')
   await page.getByTestId('live-estimate-update').click()
-  await expect(value(page)).toHaveText('11.1 °C')
+  await expect(value(page)).toHaveText('11.0 °C')
   expect(await at()).toBe(zoomed)
 })

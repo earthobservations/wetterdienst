@@ -102,7 +102,8 @@ function fit() {
   const bounds = L.latLngBounds([[props.request.latitude, props.request.longitude]])
   for (const station of props.stations)
     bounds.extend([station.latitude, station.longitude])
-  map.fitBounds(bounds, { padding: [30, 30], maxZoom: 11, animate: false })
+  // with no station to frame, far enough out to show where the point lies
+  map.fitBounds(bounds, { padding: [30, 30], maxZoom: props.stations.length ? 11 : 8, animate: false })
 }
 
 onMounted(() => {

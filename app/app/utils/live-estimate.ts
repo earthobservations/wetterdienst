@@ -37,6 +37,30 @@ export interface LiveRequest {
   end: string
 }
 
+/** A place the example offers, one press away */
+export interface LivePlace {
+  id: string
+  name: string
+  latitude: number
+  longitude: number
+  /** The height the point is given here, or null where none is set */
+  elevation: number | null
+  /** The height of the ground, which station pressure needs */
+  ground: number
+}
+
+/** The days the places other than the recorded one are asked for */
+export const PLACE_DAYS = { start: '2022-01-01', end: '2022-01-31' }
+
+/** Each shows something of its own: the recorded example, two other regions, a mountain range and an island no stations surround */
+export const LIVE_PLACES: LivePlace[] = [
+  { id: 'frankfurt', name: 'Frankfurt', latitude: 50, longitude: 8.9, elevation: null, ground: 120 },
+  { id: 'hamburg', name: 'Hamburg', latitude: 53.6, longitude: 10, elevation: null, ground: 10 },
+  { id: 'munich', name: 'Munich', latitude: 48.14, longitude: 11.58, elevation: null, ground: 520 },
+  { id: 'harz', name: 'Harz, 800 m', latitude: 51.8, longitude: 10.6, elevation: 800, ground: 800 },
+  { id: 'sylt', name: 'Sylt', latitude: 54.91, longitude: 8.31, elevation: null, ground: 10 },
+]
+
 export interface LiveStation {
   id: string
   name: string
@@ -65,6 +89,7 @@ export interface LiveData {
   processingNote: string
   /** What the backend says about an answer that is not all there */
   warnings: string[]
+  warningCodes: string[]
 }
 
 /** The parts of an estimate's answer (`/api/interpolate`, `/api/summarize` with `with_metadata` and `with_stations`) that are read */
@@ -73,7 +98,7 @@ export interface EstimateAnswer {
     provider?: { attribution?: string | null, license?: { name: string, url: string } | null }
     processing_note?: string
     parameters?: { unit_symbol?: string | null }[]
-    warnings?: { message?: string }[]
+    warnings?: { code?: string, message?: string }[]
   }
   stations?: StationRow[]
   values: { timestamp: string, value: number | null, taken_station_id?: string | null, taken_station_ids?: string[] | null }[]
@@ -169,6 +194,7 @@ export function liveData(estimate: EstimateAnswer, values: ValuesAnswer | null):
     license: provider?.license ?? null,
     processingNote: estimate.metadata?.processing_note ?? '',
     warnings: (estimate.metadata?.warnings ?? []).map(warning => warning.message ?? '').filter(Boolean),
+    warningCodes: (estimate.metadata?.warnings ?? []).flatMap(warning => warning.code ? [warning.code] : []),
   }
 }
 
@@ -430,6 +456,9 @@ export function valueText(value: number | null | undefined, unit: string): strin
   return value === null || value === undefined ? 'no value' : `${(Math.round(value * 10) / 10 || 0).toFixed(1)} ${unit}`.trim()
 }
 
+/** A weight as a whole percentage; a station the answer names has one, so a small one is not written as 0 % */
+export const weightText = (weight: number) => Math.round(weight * 100) || !weight ? `${Math.round(weight * 100)} %` : 'under 1 %'
+
 export const distanceText = (km: number) => `${km.toFixed(1)} km`
 
 export const heightText = (metres: number | null) => metres === null ? 'not given' : `${Math.round(metres)} m`
@@ -477,7 +506,7 @@ export function dayView(data: LiveData, request: LiveRequest, date: string): Day
         role = 'none'
       else if (!used)
         role = '0 %'
-      else role = share ? `${Math.round(share.weight * 100)} %` : 'unknown'
+      else role = share ? weightText(share.weight) : 'unknown'
     }
     return { station, slot, value: data.readings[station.id]?.[date] ?? null, role, used }
   })

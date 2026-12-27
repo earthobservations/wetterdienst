@@ -24,6 +24,9 @@ Types of changes:
   third where a summary takes a station beyond the nearest five).
   Its map loads tiles from OpenStreetMap once it is scrolled to, which the privacy policy now says.
   It replaces the two pictures of the method page (GH-5175)
+- `[Docs]` the live example of interpolation and summary has places to pick above its map:
+  Frankfurt, Hamburg, Munich, a point in the Harz at 800 m and Sylt, where no stations surround the
+  point. Where there is no value it says why in plain words (GH-5191)
 
 ### Changed
 

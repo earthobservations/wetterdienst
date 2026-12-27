@@ -303,3 +303,76 @@ describe('the live example of the documentation', () => {
     expect(get('live-estimate-explorer').attributes('href')).toContain('lat=50&lon=8.9')
   })
 })
+
+describe('the places to pick (GH-5191)', () => {
+  const press = async (wrapper: Awaited<ReturnType<typeof mount>>['wrapper'], name: string) => {
+    await wrapper.find('[data-testid="live-estimate-places"]').findAll('button').find(b => b.text() === name)!.trigger('click')
+    await flushPromises()
+  }
+  const pressed = (wrapper: Awaited<ReturnType<typeof mount>>['wrapper']) =>
+    wrapper.find('[data-testid="live-estimate-places"]').findAll('button').filter(b => b.attributes('aria-pressed') === 'true').map(b => b.text())
+
+  it('stand outside the settings, the recorded one marked', async () => {
+    const { wrapper, get } = await mount()
+
+    expect(get('live-estimate-places').findAll('button').map(b => b.text())).toEqual(['Frankfurt', 'Hamburg', 'Munich', 'Harz, 800 m', 'Sylt'])
+    expect(get('live-estimate-settings').find('[data-testid="live-estimate-places"]').exists()).toBe(false)
+    expect(pressed(wrapper)).toEqual(['Frankfurt'])
+    expect(wrapper.text()).toContain('Pick a place, or click anywhere in Germany.')
+  })
+
+  it('ask the API for the place pressed, with its height, and Frankfurt asks nothing', async () => {
+    const { wrapper, get, change, submit } = await mount()
+
+    await press(wrapper, 'Harz, 800 m')
+    await asked(1)
+    expect(calls[0]!.query).toMatchObject({ latitude: '51.8', longitude: '10.6', elevation: '800', timestamp: '2022-01-01/2022-01-31' })
+    expect(pressed(wrapper)).toEqual(['Harz, 800 m'])
+    await answer(7)
+    await settled(() => expect(get('live-estimate-value').text()).toBe('7.0 °C'))
+
+    await press(wrapper, 'Frankfurt')
+    expect(get('live-estimate-value').text()).toBe('10.0 °C')
+    expect(get('live-estimate-status').text()).toContain('Recorded example.')
+    expect(calls).toHaveLength(2)
+
+    // the height of a place left is not the next point's, and a point moved is no place
+    await press(wrapper, 'Harz, 800 m')
+    await asked(3)
+    await press(wrapper, 'Hamburg')
+    await asked(4)
+    expect(calls[3]!.query).toMatchObject({ latitude: '53.6', longitude: '10' })
+    expect(calls[3]!.query).not.toHaveProperty('elevation')
+    await change('Latitude', '52')
+    await submit()
+    await asked(5)
+    expect(pressed(wrapper)).toEqual([])
+  })
+
+  it('give a point its ground height for station pressure', async () => {
+    const { wrapper, change } = await mount()
+
+    await change('Quantity', 'pressure_air_site_mean')
+    await asked(1)
+    await press(wrapper, 'Munich')
+    await asked(2)
+
+    expect(calls[1]!.query).toMatchObject({ latitude: '48.14', elevation: '520' })
+  })
+
+  it.each([
+    ['point-not-surrounded', 'do not surround this point'],
+    ['no-station-within-distance', 'click inside Germany'],
+  ])('say why there is no value: %s', async (code, words) => {
+    const { wrapper, get } = await mount()
+
+    await press(wrapper, 'Sylt')
+    await asked(1)
+    const nothing = estimate(null)
+    calls[0]!.answer({ ...nothing, metadata: { ...nothing.metadata, warnings: [{ code, message: 'Technical.' }] } })
+
+    await settled(() => expect(get('live-estimate-empty').text()).toContain(words))
+    expect(get('live-estimate-empty').text()).not.toContain('Technical.')
+    expect(pressed(wrapper)).toEqual(['Sylt'])
+  })
+})
