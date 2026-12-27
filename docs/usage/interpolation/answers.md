@@ -40,8 +40,10 @@ with `result.stations.to_csv()` or `.to_target(...)`.
   those of them that gave a value, leave the point outside; the listed ones are judged time by time, as their dates have
   them. It is told where a parameter has no value at any timestamp
   and the stations with a value at some timestamp, taken together, do not surround the point
-  (before 0.211.0 not where a station was left out for its height). Where the listed stations do not surround the point,
-  none is read.
+  (before 0.211.0 not where a station was left out for its height); where none of those read has a value, as with a
+  station near the point that answers alone but has none, the listed ones not read are judged. Where the listed stations
+  do not surround the point, none is read. For KNMI and AEMET the warning speaks of the 12 nearest listed stations, the
+  ones that are weighed.
 - **Stations of unknown height were left out for an elevation, and the rest cannot answer.** An `elevation-unknown`
   warning names the parameters. If nothing at all is answered and a parameter is left with no station, the request
   fails with `NoStationsWithElevationError` instead. This holds for any number of stations in reach: an

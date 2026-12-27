@@ -570,6 +570,42 @@ def test_stations_of_which_those_with_a_value_do_not_surround_the_point_are_told
     assert "that gave a value do not surround the point" in warning["message"]
 
 
+def test_a_station_at_the_point_without_readings_is_told_where_the_others_do_not_surround_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It alone is read, having the whole weight, and the others, all on one side, are not worth reading (GH-5191)."""
+    stations = {"00000": (*INSIDE, "Here"), "10001": AROUND["10001"], "10002": AROUND["10002"]}
+    _serve(monkeypatch, stations, _on(dict(list(stations.items())[1:]), "temperature_air_mean_2m"))
+
+    result = _estimate("interpolate", INSIDE, TEMPERATURE)
+
+    assert result.df.get_column("value").to_list() == [None]
+    (warning,) = _told(POINT_NOT_SURROUNDED)
+    assert "without those that gave no value, the 3 stations listed within 40 km" in warning["message"]
+    assert "do not surround the point" in warning["message"]
+
+
+@pytest.mark.parametrize("surrounded", [True, False])
+def test_under_a_quota_the_warning_speaks_of_the_nearest_stations_it_weighs(
+    monkeypatch: pytest.MonkeyPatch, *, surrounded: bool
+) -> None:
+    """Twelve stations north of the point fill the number; three farther out would surround it (GH-5191)."""
+    stations = {f"2{i:04}": (52.05 + 0.002 * i, 7.9 + 0.02 * i, f"N{i}") for i in range(12)}
+    if surrounded:
+        stations |= {"30000": (51.8, 7.8, "A"), "30001": (51.8, 8.2, "B")}
+    else:
+        stations |= {"30000": (52.2, 8.0, "A"), "30001": (52.21, 8.1, "B")}
+    _serve(monkeypatch, stations, _on(stations, "temperature_air_mean_2m"))
+    monkeypatch.setattr(DwdObservationRequest, "_station_read_costs_quota", True)
+
+    _estimate("interpolate", INSIDE, TEMPERATURE)
+
+    (warning,) = _told(POINT_NOT_SURROUNDED)
+    assert "the 12 nearest of the 14 stations listed within 40 km" in warning["message"]
+    assert "A wider distance" not in warning["message"]
+    assert "`summarize` takes the nearest station's value" in warning["message"]
+
+
 def test_stations_that_surround_the_point_but_hold_no_readings_at_one_time_are_told_by_neither(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
