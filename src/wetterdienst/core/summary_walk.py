@@ -168,9 +168,9 @@ class SummaryWalk:
         return grid.filter(columns.select(pl.all_horizontal(pl.all().is_null())).to_series())
 
     def _reportable(self, key: ParameterKey, missing: pl.Series) -> pl.Series:
-        """Where the grid is finer than the source, leave the missing timestamps at a time of day that has a value.
-
         """Where the grid is finer than the source, leave the missing timestamps at a time of day with a value.
+
+        It is hourly for `subdaily`, which DWD reports three times a day, and a list without dates is a forecast's, where
         MOSMIX gives some elements every three to twenty-four hours. No station fills the hours between, and reading on
         for them would read every station in reach. Elsewhere, and while there is no value yet, every one is left.
         """
