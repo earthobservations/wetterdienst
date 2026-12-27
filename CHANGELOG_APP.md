@@ -25,7 +25,7 @@ Types of changes:
 
 ### Changed
 
-- `[Forecast, Explorer, History, Climate stripes, Map]` the Python of "Get this data" names its
+- `[Explorer, History, Climate stripes]` the Python of "Get this data" names its
   parameters as strings (`parameters=["daily/climate_summary"]`), as the documentation does, instead
   of tuples of their parts (GH-5184)
 - `[Share]` the Share button does the same in every tool: with a mouse one press copies the link, on
