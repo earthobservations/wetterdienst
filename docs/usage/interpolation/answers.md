@@ -37,7 +37,8 @@ with `result.stations.to_csv()` or `.to_target(...)`.
   before the window is not counted, except for ECCC, whose list cannot say.
 - **The stations do not surround the point** (an interpolation only). The answer has a row per timestamp with a null
   value, and a `point-not-surrounded` warning says how many stations are listed within the radius and whether they, or
-  those of them that gave a value, leave the point outside. It is told where a parameter has no value at any timestamp
+  those of them that gave a value, leave the point outside; the listed ones are judged time by time, as their dates have
+  them. It is told where a parameter has no value at any timestamp
   and the stations with a value at some timestamp, taken together, do not surround the point
   (before 0.211.0 not where a station was left out for its height). Where the listed stations do not surround the point,
   none is read.

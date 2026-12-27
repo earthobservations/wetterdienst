@@ -324,7 +324,7 @@ def warn_point_not_surrounded(options: Options, unanswered: Collection[Surrounde
         why = (
             f"those of {stations} that gave a value do not surround the point"
             if listed_surround
-            else f"{stations} {'do' if listed > 1 else 'does'} not surround the point"
+            else f"{stations} {'do' if listed > 1 else 'does'} not surround the point at any time"
         )
         warn_response(
             log,

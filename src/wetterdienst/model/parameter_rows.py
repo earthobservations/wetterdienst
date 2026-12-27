@@ -745,7 +745,8 @@ class EstimateLeftOut:
 
     `interpolate` and `summarize` read stations around a point as candidates and stop where they have what they need,
     and neither `file-skipped` nor `other-window-left-out` is told of a station there (`ParameterRows.warn` is reached
-    by a walk read to its end, which an estimate stops). The walk hands each station it reads to this (the
+    by a walk that warns of its rows,
+    which the walk of an estimate does not). The walk hands each station it reads to this (the
     `ParameterRows` of `TimeseriesValues.query`, as `ParameterRows.collecting` is told by the provider) and the
     estimate calls `warn` once the walk is over, so that the answer says that source data was left out, by which cause
     and at how many stations, and never once for each station:

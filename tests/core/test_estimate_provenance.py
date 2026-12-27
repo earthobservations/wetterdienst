@@ -41,7 +41,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 pytest.importorskip("utm")
-pytest.importorskip("utm")
 
 UTC = ZoneInfo("UTC")
 LATITUDE, LONGITUDE = 50.0, 8.9

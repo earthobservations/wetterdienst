@@ -29,8 +29,9 @@ Types of changes:
   dates its list gives, except for ECCC, forecasts and lists without dates. Long series read more
   stations and have fewer gaps; KNMI and AEMET weigh at most the 12 nearest listed. Where the listed
   stations don't surround the point, none is read and the rows are null; they were left out where
-  the stations held no data for the window, so test for null values, not for an empty frame
-  (GH-5191)
+  the stations held no data for the window, so test for null values, not for an empty frame. It now
+  fetches ahead as `values` does, and KNMI counts its requests against the hourly quota, refusing
+  more than 1,000 uncached ones with a `RequestError` (400) (GH-5191)
 
 ### Removed
 

@@ -90,8 +90,8 @@ failed request, by up to twice the client timeout.
 What is limited: the fetch-ahead's own connections, to `fetch_ahead` for a read and to 8 per host for all the reads of a
 process (`HOST_CONNECTIONS` in `model/fetch_ahead.py`). What is not: the connections of the station in hand (the
 provider's own download, which may fetch its files side by side) and those of other reads. It is off where nothing is
-cached (`cache_disable`), for one station, for a provider that does not implement the hook, and for `interpolate` and
-`summarize` (`TimeseriesValues._fetch_ahead_allowed`), which stop where the data says. `dwd/observation`,
+cached (`cache_disable`), for one station, for a provider that does not implement the hook, and for `summarize`
+(`TimeseriesValues._fetch_ahead_allowed`), which stops where the data says. `dwd/observation`,
 `dwd/derived`, `chmi`, `hungaromet/observation`, `imgw/meteorology` and `smhi/observation` implement it; `dwd/phenology`, `dwd/road` and `meteofrance` read files of
 the whole network or of a department, which the first station downloads and the others find in the cache.
 

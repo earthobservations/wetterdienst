@@ -73,7 +73,7 @@ take longer than 30.
 
 While one station is read, the files of the next `fetch_ahead` stations are fetched, for `dwd/observation`,
 `dwd/derived`, `chmi`, `hungaromet`, `imgw/meteorology` and `smhi`. `0` reads one station after the other. It needs the
-cache, and `interpolate` and `summarize` do not use it. A host sees at most 8 such connections from one process.
+cache, and `summarize` does not use it (`interpolate` does). A host sees at most 8 such connections from one process.
 
 ## Files that cannot be read
 

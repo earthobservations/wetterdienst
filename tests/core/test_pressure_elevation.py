@@ -31,7 +31,6 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 pytest.importorskip("utm")
-pytest.importorskip("utm")
 
 UTC = ZoneInfo("UTC")
 LATITUDE, LONGITUDE = 47.5, 11.0

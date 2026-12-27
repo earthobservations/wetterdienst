@@ -167,8 +167,8 @@ class KnmiObservationValues(TimeseriesValues):
         """Refuse a query that takes more requests than the quota of the key for an hour, before anything is asked.
 
         The requests are counted as the walk makes them (`edr.estimate_requests`, batch by batch), less those whose
-        answer the cache holds. A walk that stops where the data says (interpolation, summary) reads the one station in
-        hand, and a few of them, and is left alone.
+        answer the cache holds. A walk that stops where the data says (summary) reads the one station
+        in hand, and a few of them, and is left alone.
 
         Raises:
             RequestError: the query takes more than `edr.MAX_REQUESTS` requests that are not cached.
@@ -199,7 +199,8 @@ class KnmiObservationValues(TimeseriesValues):
             msg = (
                 f"This query takes {total:,} requests of KNMI's EDR API, which allows {edr.MAX_REQUESTS:,} an hour "
                 "for a key. Ask for a narrower range or fewer stations (the stations of one query that are read "
-                "together share a request, a shorter range fits more of them in one)."
+                "together share a request, a shorter range fits more of them in one). An interpolation takes a shorter "
+                "range or a smaller station distance."
             )
             raise RequestError(msg)
 
@@ -328,7 +329,7 @@ class KnmiObservationValues(TimeseriesValues):
         Empty if the station in hand has no WIGOS identifier to ask by. As many as fit the memory that is held before
         the first is handed over (`edr.MEMORY_POINTS`: a long range is a station at a time, a day is all of them), and
         no more than `edr.STATIONS_AT_MOST`; only the station in hand where the walk stops where the data says
-        (interpolation, summary), and no more than the rank asked for.
+        (summary), and no more than the rank asked for.
         """
         if "wigos_id" not in self._sr.df.columns:
             return []

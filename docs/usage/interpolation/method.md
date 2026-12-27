@@ -5,8 +5,8 @@ the point and dry stations change.
 
 ## Which stations are used
 
-The stations are read nearest first, out to [the search radius](../interpolation.md#the-search-radius). A station
-needs a reading at a timestamp to count at it.
+Stations count out to [the search radius](../interpolation.md#the-search-radius), and at a timestamp a station needs a
+reading there to count at it.
 
 **Interpolation** blends, at each timestamp, the stations that surround the point and have a value then, with
 [natural neighbour weights](https://en.wikipedia.org/wiki/Natural_neighbor_interpolation) (Sibson's). Think of the
@@ -30,7 +30,8 @@ Only the stations with a weight, and those that come in where one of them has a 
 whose requests are limited, each timestamp weighs at most
 the 12 nearest stations listed for it. So a point those 12 do not surround is not answered there.
 
-**Summary** takes, at each timestamp, the value of the nearest station that has one. It stops reading once every
+**Summary** reads the stations nearest first and takes, at each timestamp, the value of the nearest one that has one. It
+stops reading once every
 timestamp has a value. While one is missing it reads as many stations as below, and further only while the station
 list's dates, end dates with the `station_window_end_buffer` allowance, say that one may have it. It does not read on
 for the future, for unpublished recent values, or for `subdaily` times of day that no value read has.

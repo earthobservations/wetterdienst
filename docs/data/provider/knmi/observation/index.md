@@ -56,7 +56,8 @@ that is times times parameters times stations; beyond it the API answers 413.
   (measured 2026-11-12), so a query of many stations costs no fewer requests that way.
 - **Memory.** The readings of the stations that are read ahead are held until the walk comes to them, so no more than
   about 3 million points are read ahead: a long range is read one station at a time, a day of every station at once.
-  `interpolate` and `summarize`, which stop where the data says, read the one station in hand.
+  `summarize`, which stops where the data says, reads the one station in hand; `interpolate`, which knows its stations
+  from their positions, reads them together.
 - **Cost** (counted as the walk makes the requests, `edr.estimate_requests`). One station: a day of hourly values, 1
   request; a year, 1; ten years, 10; ten years of 10-minute values, 120. For 77 stations: a day of hourly or of 10-minute
   values, 1; a year of daily values, 2; ten years of hourly values, 314. All of the hourly values from 1951 for the 73
@@ -64,7 +65,8 @@ that is times times parameters times stations; beyond it the API answers 413.
   first time and none for 12 hours (settled) or 5 minutes (the last 6 hours).
 - **Quota.** A query that takes more than 1,000 requests that the cache does not hold, which is the quota of the key for an
   hour, is refused before anything is asked, with a `RequestError` (REST 400) that gives the count and asks for a
-  narrower range or fewer stations. `interpolate` and `summarize`, which stop where the data says, are not counted.
+  narrower range or fewer stations. `interpolate` is counted too, each time it asks for further stations; `summarize`, which stops where the data says, is
+  not.
 - **Not asked for.** A period that has not ended (the running 10 minutes, hour, day, month or year) and anything before
   the start of the collection (2012 at 10 minutes, 1951 hourly, 1901 for the other three).
 - **Cache.** A chunk is kept under its URL, which holds the collection, the stations, the parameters and the stamps: a

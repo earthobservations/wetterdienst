@@ -399,7 +399,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     #: the dates a provider noted while it collected the station in hand (`_note_data_updated`)
     _data_updated: list[dt.datetime] = field(default_factory=list, init=False, repr=False, compare=False)
     #: whether `query` may have the files of the next stations fetched while one is read (GH-3454); a caller that stops
-    #: the walk where the data says, not at a number it knows (interpolation, summary), sets it False
+    #: the walk where the data says, not at a number it knows (summary), sets it False
     _fetch_ahead_allowed: bool = field(default=True, init=False, repr=False, compare=False)
     #: whether the walk leaves out the stations the window cannot have data in (`model.station_window`, GH-4426); a
     #: caller whose walk stops where the data says and is held to a limit of its own (interpolation, summary) sets it

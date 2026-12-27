@@ -545,7 +545,7 @@ def test_a_range_that_the_memory_budget_cannot_hold_for_two_stations_is_read_sta
 def test_a_walk_that_stops_where_the_data_says_asks_for_one_station_at_a_time(
     edr_server: EdrStub, reader: Reader
 ) -> None:
-    """An interpolation or a summary stops at the first stations that have data: it reads the one in hand only."""
+    """A summary stops at the first stations that have data: it reads the one in hand only."""
     stations = [DE_BILT, SCHIPHOL]
     _serve(edr_server, _hourly(100, stations))
     values = reader.values([("hourly", "data")], _at(2020, 1, 1, 1), _at(2020, 1, 4, 3), stations)

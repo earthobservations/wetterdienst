@@ -3,7 +3,7 @@
 """`interpolate` and `summarize` say why their answer is empty or null where the distance is the cause (GH-4548).
 
 With no station of a dataset within the distance of the point the answer was an empty `values` and no word; with
-stations that gave values and none four of which surround the point an `interpolate` answered null rows and no word
+stations that gave values and did not surround the point an `interpolate` answered null rows and no word
 either, and a caller took the second for the first. `no-station-within-distance` is told from the station list the
 ranking read, `point-not-surrounded` from the stations a parameter took, and a case that is neither (stations in reach
 that hold nothing for the window, a group that surrounds the point whose stations have gaps) is told by neither.

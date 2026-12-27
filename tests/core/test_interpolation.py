@@ -430,7 +430,7 @@ def test_extract_station_values_says_whether_it_took_the_column() -> None:
     """A parameter that has what it needs turns a station away, and says so.
 
     The caller counts the stations an answer draws on from this, and a station counted without a
-    column of its own goes into the hull that decides whether four of them surround the point.
+    column of its own goes into what decides where a summary keeps reading.
     """
     from wetterdienst.core.util import _ParameterData, extract_station_values  # noqa: PLC0415
 
@@ -779,7 +779,7 @@ def test_interpolation_at_an_elevation_too_few_stations_left_to_interpolate(
 ) -> None:
     """Stations left over that cannot interpolate are named, the answer being null either way.
 
-    An interpolation wants four that surround the point, so two of known elevation among neighbours of
+    An interpolation wants three that surround the point, so two of known elevation among neighbours of
     unknown elevation hold columns and still come back null. Whether keeping the other eight would
     have helped is not something a count can say -- they may not have surrounded the point either
     -- so it is said in the log rather than raised over the caller's result.

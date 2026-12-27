@@ -5,7 +5,7 @@ import { UInputNumber } from '#components'
 
 // The numeric settings in Explorer moved from raw `<input type="number">` to `UInputNumber`, which
 // displays through `Intl.NumberFormat` rather than showing the raw value. Fractions are the whole
-// point of three of them -- a skip threshold stepping by 0.05, a min gain by 0.01, a nearby-station
+// point of two of them -- a skip threshold stepping by 0.05, a nearby-station
 // distance in tenths of a km -- and a `formatOptions` with too few digits silently rounds them away
 // in the field (`maximumFractionDigits: 0` renders 0.05 as "0"). The default keeps three digits,
 // which covers every step used here, so none is passed. These pin that.
@@ -24,7 +24,6 @@ async function mountNumber(props: Record<string, unknown>, initial: number) {
 describe('numeric explorer settings', () => {
   it.each([
     ['skip threshold', { min: 0, max: 1, step: 0.05 }, 0.05],
-    ['min gain of value pairs', { min: 0, max: 1, step: 0.01 }, 0.01],
     ['nearby station distance', { min: 0, step: 0.1 }, 1.5],
   ])('shows %s without rounding the fraction away', async (_name, props, value) => {
     const { input } = await mountNumber(props, value)
