@@ -3,7 +3,8 @@
 """Read the query parameters the REST API took before GH-5183 as the ones it takes now, until 1.0.0.
 
 The web app of 0.71.0 sends the old names with every request of the Explorer, and the backend is deployed before the
-app, so a refusal would fail the live site. A request that uses one is answered as before, with the header
+app, so a refusal would fail the live site. A request that uses one is answered as before (but `/api/settings`, where
+one new name serves both estimates, reports an old distance of one of them for both), with the header
 `Deprecation`, and a `deprecated-option` warning in the answer's metadata. The command line, the MCP tools and the
 library refuse the old names and name the new ones.
 """

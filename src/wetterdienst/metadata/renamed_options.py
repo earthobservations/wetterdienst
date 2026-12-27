@@ -81,6 +81,8 @@ def coverage_hint(given: Mapping[str, object], spell: Callable[[str, object], st
     threshold = given.get("skip_threshold")
     names = " and ".join(name for name in COVERAGE_OPTIONS if name in given)
     verb = "were" if " and " in names else "was"
+    if "skip_empty" not in given and str(threshold).strip().lower() in {"none", ""}:
+        return f"{names} {verb} replaced by min_coverage: {off}"
     if "skip_empty" not in given:
         return (
             f"{names} {verb} replaced by min_coverage: a threshold had no effect without skip_empty, so {off}, "

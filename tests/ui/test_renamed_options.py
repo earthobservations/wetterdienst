@@ -295,3 +295,28 @@ def test_skip_empty_off_leaves_the_estimates_of_settings_the_servers(
     assert reported["values"]["min_coverage"] is None
     assert reported["interpolate"].get("min_coverage", 0.6) == 0.6
     assert reported["summarize"].get("min_coverage", 0.6) == 0.6
+
+
+@pytest.mark.parametrize(("host", "told"), [(None, "leaves out no station"), ("0.6", "less than 0.6 of the window")])
+def test_a_tool_says_what_the_server_does_where_nothing_was_to_be_skipped(
+    monkeypatch: pytest.MonkeyPatch, host: str | None, told: str
+) -> None:
+    """`skip_empty=false` needs no REST call: the call without it is the answer, and the server may skip anyway."""
+    if host:
+        monkeypatch.setenv("WD_TS_MIN_COVERAGE", host)
+    app, seen = _stand_in()
+
+    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "skip_empty": False})])
+
+    assert result.is_error
+    assert told in result.content[0].text
+    assert "REST API" not in result.content[0].text
+    assert seen == []
+
+
+def test_a_threshold_of_none_is_not_told_to_be_written() -> None:
+    """`min_coverage=None` skips nothing, so it is no way to skip below a share."""
+    with pytest.raises(ValueError, match="leave it out") as error:
+        Options(skip_threshold=None)
+
+    assert "write min_coverage" not in str(error.value)

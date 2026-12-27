@@ -7,9 +7,9 @@ to a model that reads JSON, and were in the schema of every session. The REST AP
 them. A call that still sends one is answered or refused as `ui.mcp._refuse_unknown_arguments` says: `pretty` at any
 value and `width`, `height` and `scale` as `null` (the default they had) are let go, by a tool whose route took them; a
 `width`, `height` or `scale` with a value, and a `format` the tool does not offer, are refused, with every other
-refusal of the call in the same error. `skip_empty`, `skip_threshold` and `min_coverage_by` (`values`, GH-4471) are let
-go as `null` or as the value the server uses (its `WD_TS_SKIP_*`) and refused at any other; so are the twelve options
-that no plain request needs (`_UNUSED_OPTIONS`, GH-4318), where a value that changes nothing (the server's own, the mode
+refusal of the call in the same error. `min_coverage` and `min_coverage_by` (`values`, GH-4471) are let
+go as `null` or as the value the server uses (its `WD_TS_MIN_COVERAGE*`) and refused at any other; so are the twelve
+options that no plain request needs (`_UNUSED_OPTIONS`, GH-4318), where a value that changes nothing (the server's own, the mode
 the check has anyway, an empty `limits`) is let go and any other refused.
 
 Offline: the REST app is stood in for by one that answers every route with a csv and records the request it got, so

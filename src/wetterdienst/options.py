@@ -194,9 +194,7 @@ def _warn_about_old_variables(*sources: PydanticBaseSettingsSource) -> None:
     for message in _old_variable_messages(found):
         if message not in _REPORTED_OLD_VARIABLES:
             _REPORTED_OLD_VARIABLES.add(message)
-            log.warning(
-                f"{message}. The old variable is ignored.", extra={RESPONSE_WARNING_RECORD: "deprecated-option"}
-            )
+            log.warning(f"{message}. An old variable is ignored.", extra={RESPONSE_WARNING_RECORD: "deprecated-option"})
 
 
 def _build_estimate_radius(

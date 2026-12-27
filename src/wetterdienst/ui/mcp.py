@@ -1877,7 +1877,12 @@ def _refused_old_options(
     messages = [f"{name} was renamed to {renamed[name]}{beside(renamed[name])}" for name in old if name in renamed]
     if given := {name: arguments[name] for name in old if name in coverage}:
         hint = coverage_hint(given, lambda option, value: f"{option}={value}")
-        messages.append(f"{hint}{beside('min_coverage')}")
+        # the call without the argument is the answer where no share is to be written, unless the server skips anyway
+        if "write " in hint:
+            hint += beside("min_coverage")
+        if "leave it out" in hint:
+            hint += f". {_skip_state(_server_skip_options()).removesuffix('.')}"
+        messages.append(hint)
     return old, messages
 
 

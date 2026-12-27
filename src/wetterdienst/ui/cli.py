@@ -7,6 +7,7 @@ from __future__ import annotations
 import importlib
 import json
 import logging
+import re
 import sys
 import textwrap
 from pathlib import Path
@@ -1797,8 +1798,8 @@ def _refuse_old_option_names(ctx: click.Context, args: Sequence[str]) -> None:
         hint = coverage_hint(
             given, lambda option, value: f"--{option.replace('_', '-')}={value}", _how_to_skip_nothing()
         )
-        for name in given:
-            hint = hint.replace(name, f"--{name.replace('_', '-')}")
+        for name in COVERAGE_OPTIONS:
+            hint = re.sub(rf"(?<!-)\b{name}\b", f"--{name.replace('_', '-')}", hint)
         messages.append(f"{hint.replace('by min_coverage', 'by --min-coverage')}.")
     if messages:
         raise click.UsageError(" ".join(messages), ctx)
