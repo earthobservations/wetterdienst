@@ -8,12 +8,27 @@ the point and dry stations change.
 The stations are read nearest first, out to [the search radius](../interpolation.md#the-search-radius). A station
 needs a reading at a timestamp to count at it.
 
-**Interpolation** takes, at each timestamp, the first group of four of the stations read, nearest first, that surrounds
-the point and in which all four have a value. That need not be the four closest, which may all lie on one side. The value is
-linear within a triangle (scipy's `LinearNDInterpolator`): the three corners of the triangle the point lies in are
-weighted, the nearer the more. The fourth station has the weight 0, though it is named and counts in `distance_mean`.
+**Interpolation** blends, at each timestamp, the stations that surround the point and have a value then, with
+[natural neighbour weights](https://en.wikipedia.org/wiki/Natural_neighbor_interpolation) (Sibson's). Think of the
+map as divided into the parts that are nearest to each station. Added to it as one more station, the point would get a
+part of its own, taken from the stations around it. Each station's weight is the share of that part it gave up:
 
-A station nearer than 1 km (`geo_use_nearby_station_distance`) that has a value answers alone.
+- The stations that give a share are the *natural neighbours* of the point: three or more, often five or six. A
+  station behind them has no weight, however close it is.
+- Stations have to surround the point. Three are enough. On the line between two stations of the edge, those two are
+  blended.
+- The value changes continuously with the point: a station gains or loses weight gradually.
+- A station without a reading at a timestamp is left out at that timestamp, and its share goes to its neighbours.
+- Which stations have a weight depends on their positions and readings alone, not on the order they are read in or on
+  the window you ask for.
+
+A station is only weighed for the times the station list dates it, with the `station_window_end_buffer` allowance at its
+end, unless the list gives no dates or the data is a forecast. A station nearer than 1 km
+(`geo_use_nearby_station_distance`) that has a value answers alone.
+
+Only the stations with a weight, and those that come in where one of them has a gap, are read. For KNMI and AEMET,
+whose requests are limited, each timestamp weighs at most
+the 12 nearest stations listed for it. So a point those 12 do not surround is not answered there.
 
 ![Four stations and the point between them, with their values](../../assets/interpolation.png)
 
@@ -30,14 +45,11 @@ below.
 ![A summary takes the value of one station at each timestamp](../../assets/summary.png)
 
 <details>
-<summary>How many stations are read</summary>
+<summary>How many stations a summary reads</summary>
 
-These counts hold for an interpolation, and for a summary while a value is missing. Once four stations have values, a
-further one is read as a matter of course if it adds at least 10 % more timestamps with four values
-(`geo_min_gain_of_value_pairs`). Three more that add less are read as well (`geo_num_additional_stations`). An
-interpolation reads more while no group surrounds the point. The search for surrounding groups looks at
-the nearest 30 stations of a parameter at most; if none of their groups surrounds the point, it takes the group of the
-triangle the point lies in.
+These counts hold for a summary while a value is missing. Once four stations have values, a further one is read as a
+matter of course if it adds at least 10 % more timestamps with four values (`geo_min_gain_of_value_pairs`). Three more
+that add less are read as well (`geo_num_additional_stations`). An interpolation uses neither option.
 
 </details>
 
@@ -96,7 +108,7 @@ options.geo_station_distance_for(
 ```
 
 Raising `geo_station_distance_heterogeneous` moves every resolution with it. In a sparse network, 15 km may not reach
-four stations.
+three stations.
 
 A key of `geo_station_distance` must be a parameter name, and a distance must not be negative. A radius for a
 parameter that neither estimate covers is a warning. A name renamed in one dataset only (`wind_speed`, which is
@@ -120,7 +132,7 @@ vapour pressure. The answer says what was done in `metadata.request.elevation` a
 A station of unknown height is left out for these quantities. So is a `noaa/ghcn` station listed at 0.0, which GHCN
 writes for an unknown height. If that leaves a parameter with no station, and nothing else in the request can be
 answered, the request fails with `NoStationsWithElevationError`. An `elevation-unknown` warning names a parameter
-with no value and fewer stations left than it needs (one for a summary, four for an interpolation). With four or more
+with no value and fewer stations left than it needs (one for a summary, three for an interpolation). With three or more
 left that do not surround the point, the warning is `point-not-surrounded`, or `elevation-unknown` where a station
 within 1 km was left out. Before 0.211.0 some of these cases gave an empty or null interpolation without an error or a
 warning. For pressure, a height outside -500 to 9000 m is refused.

@@ -128,7 +128,7 @@ Only the `-heterogeneous` distance grows for daily and coarser data, see [the se
 | What you see | Why | Exit |
 | --- | --- | --- |
 | `summarize` gives an empty value | no station with a value is near enough | `0` |
-| `interpolate` gives an empty value | it needs four near stations that surround the point | `0` |
+| `interpolate` gives an empty value | it needs stations within the radius that surround the point | `0` |
 | `Provide either --timestamp or --start / --end.` | no time window | `2` |
 | a point or station refused | it has no position, or lies beyond where the estimate works | `2` |
 | a missing extra | `interpolate` needs the `interpolation` extra | `1` |

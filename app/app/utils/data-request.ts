@@ -409,7 +409,7 @@ export function snippetsOf(request: DataRequest, origin: string): Snippets {
 }
 
 /**
- * The extras of the library the request needs, which `pip install` has to name: `interpolation` (scipy, shapely and utm) for an interpolation, `bufr` for DWD's road
+ * The extras of the library the request needs, which `pip install` has to name: `interpolation` (utm) for an interpolation, `bufr` for DWD's road
  * weather (`DwdRoadRequest` decodes BUFR). Read from the whole request, so that the hint holds for every request and not the first one asked.
  */
 export function extrasOf(request: DataRequest): string[] {

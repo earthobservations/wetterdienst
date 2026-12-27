@@ -392,7 +392,7 @@ document and the command line keep the full text.
 
 **Interpolation and summary** (`wetterdienst/core/`) are computed from a request, not by a provider.
 `TimeseriesRequest.interpolate()` and `summarize()` import `core/interpolate.py` and `core/summarize.py` on demand
-(`interpolate()` through `import_optional`, because it needs the `interpolation` extra: scipy, shapely, utm;
+(`interpolate()` through `import_optional`, because it needs the `interpolation` extra: utm;
 `summarize()` needs no extra), rank the stations around the point with
 `filter_by_distance`, read their values through the request's own values class (as a long, humanized copy of the request,
 `_for_estimating`, whatever the caller's options are) and compute one series for the point: `get_interpolated_df`
@@ -407,8 +407,8 @@ Why the radius of precipitation follows the resolution (`Options.geo_station_dis
 that differs much in space does so less the longer it is accumulated. Gauge studies put the correlation length of
 precipitation at roughly 8 km over ten minutes, 27 km over three hours and 33 to 94 km over a day, the upper end for
 the stratiform rain of north-western Europe. The factor stops at 2.0 rather than following that up: past a day terrain
-binds, not correlation (`apply_interpolation` works on UTM x/y and never reads station heights), so precipitation
-reaches no farther than temperature. It stops short at the fine end because an interpolation needs four surrounding
+binds, not correlation (the weights are of the positions in UTM x/y alone), so precipitation
+reaches no farther than temperature. It stops short at the fine end because an interpolation needs three surrounding
 stations, and even DWD rarely has four rain gauges within 8 km of a point. The factors multiply whatever
 `geo_station_distance_heterogeneous` is set to, with nothing clipping the product.
 

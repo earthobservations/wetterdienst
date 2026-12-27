@@ -262,8 +262,8 @@ quality flags, for an estimate has none.
 `values`: a table has `# basis: <default> (all rows)` where every reading has the same, `# basis_by_column: a=...,
 b=...` where its columns have different defaults, and `(periods that differ are listed after the table)` where some
 readings differ, which the table of exceptions lists with the same rules as the periods of flags (a reading with the
-default ends a period, a missing reading does not). For `interpolate` the distance is the mean one, in km, of the up to
-four stations the reading was calculated from, and the stations are their ids joined by `+`, in the order the core held them,
+default ends a period, a missing reading does not). For `interpolate` the distance is the mean one, in km, of the
+stations the reading was calculated from, and the stations are their ids joined by `+`, in the order the core held them,
 `11.91@01048+04411`; for `summarize` they are the distance of the one station the reading was taken
 from and its id, `5.83@01048`, which changes from day to day where the nearest station with a reading does. A station
 id that holds a `+`, an `@`, a space or anything else that is not a letter, a digit or `_.:-` is a JSON string inside

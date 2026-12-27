@@ -23,17 +23,30 @@ Types of changes:
   dates (forecasts, IMGW and others), and for ECCC, KNMI and AEMET. It reads no station once every
   timestamp has a value, so fewer for complete data. `geo_num_additional_stations` and
   `geo_min_gain_of_value_pairs` only matter to it while a value is missing (GH-5169)
+- **Breaking**: `interpolate` weighs the stations around the point with natural neighbour (Sibson)
+  weights, no longer a triangle of four, so its values differ. Three surrounding stations are
+  enough. `taken_station_ids` names the stations with a weight, often more than four, and
+  `distance_mean` is their mean: split the column by its length. A station counts only within the
+  dates its list gives. Long series read more stations and have fewer gaps; KNMI and AEMET weigh at
+  most the 12 nearest listed. Where the listed stations don't surround the point, none is read and
+  the rows are null. `geo_num_additional_stations` and `geo_min_gain_of_value_pairs` no longer
+  affect it (GH-5191)
+
+### Removed
+
+- **Breaking**: the `interpolation` extra no longer installs scipy and shapely; depend on them
+  yourself if your code imports them (GH-5191)
 
 ### Fixed
 
 - **Breaking**: `interpolate` with an elevation (also `interpolate_by_station_id`, which asks at the
-  station's height) answered empty or null without a word where one to three stations of unknown
-  height were in reach and no station of known height gave the parameter. With nothing else to answer, it is now
-  refused with `NoStationsWithElevationError` (400), as `summarize` and four such stations are.
-  Ask by coordinates without an elevation; with fewer than four stations and none within 1 km, also
-  widen the distance or use `summarize`. A null interpolation that lost stations for their height now warns:
-  `elevation-unknown` where fewer than four are left or one within 1 km was left out, else
-  `point-not-surrounded` where four or more do not surround the point (GH-5170)
+  station's height) answered empty or null without a word where stations of unknown height were
+  listed in reach and no station of known height gave the parameter. With nothing else to answer, it
+  is now refused with `NoStationsWithElevationError` (400), as `summarize` is. Ask by coordinates
+  without an elevation; with fewer than three stations and none within 1 km, also widen the distance
+  or use `summarize`. A null interpolation that lost stations for their height now warns:
+  `elevation-unknown` where fewer than three listed stations are left or one within 1 km was left
+  out, else `point-not-surrounded` where those left do not surround the point (GH-5170)
 
 ## [0.210.0] - 2026-12-27
 

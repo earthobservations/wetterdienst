@@ -35,17 +35,19 @@ with `result.stations.to_csv()` or `.to_target(...)`.
   is not sure to give a value: the list does not say that station has this parameter. Where no station of the list has
   a record in the window, the warning names none and says to ask for another window. A station whose record ended
   before the window is not counted, except for ECCC, whose list cannot say.
-- **No four stations surround the point** (an interpolation only). The answer has a row per timestamp with a null
-  value, and a `point-not-surrounded` warning says how many stations gave a value. It is told where a parameter has no
-  value at any timestamp (before 0.211.0 not where a station was left out for its height).
+- **The stations do not surround the point** (an interpolation only). The answer has a row per timestamp with a null
+  value, and a `point-not-surrounded` warning says how many stations are listed within the radius and whether they, or
+  those of them that gave a value, leave the point outside. It is told where a parameter has no value at any timestamp
+  (before 0.211.0 not where a station was left out for its height). Where the listed stations do not surround the point,
+  none is read.
 - **Stations of unknown height were left out for an elevation, and the rest cannot answer.** An `elevation-unknown`
   warning names the parameters. If nothing at all is answered and a parameter is left with no station, the request
   fails with `NoStationsWithElevationError` instead. This holds for any number of stations in reach: an
-  interpolation with one to three of them answers as one with four. Before 0.211.0 some of these cases gave an empty or
+  interpolation with one or two of them answers as one with three. Before 0.211.0 some of these cases gave an empty or
   null interpolation without an error or a warning.
-- **Gaps (an interpolation).** A timestamp at which no surrounding group of four of the stations read has all its
-  readings is null, and that can be every timestamp. No warning is given.
-- **The search stopped early.** See [which stations are used](method.md#which-stations-are-used).
+- **Gaps (an interpolation).** A timestamp at which the stations with a reading do not surround the point is null. No
+  warning is given where that is some timestamps only.
+- **A summary stopped early.** See [which stations are used](method.md#which-stations-are-used).
 - **The stations in reach hold nothing for the window.** Neither of these warnings is given. A file or value that was
   let go is told as [left out](#what-the-source-left-out).
 
@@ -104,6 +106,7 @@ Both take the distances as query parameters, such as `interpolation_station_dist
 resolution factors are not query parameters: a server scales by its own configuration.
 
 The server bounds the work of a request: a distance is at most 200 km (the heterogeneous one is scaled by the
-resolution on top), `num_additional_stations` at most 20 and `min_gain_of_value_pairs` above 0, else a 422. The
+resolution on top), `num_additional_stations` at most 20 and `min_gain_of_value_pairs` above 0, else a 422 (only a
+summary uses the last two). The
 stations within the widest radius are held to the server's [limit of stations](../restapi/limits.md), 100 by default,
 else a 400. The library and the command line have none of these bounds.

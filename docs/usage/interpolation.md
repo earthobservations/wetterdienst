@@ -12,7 +12,8 @@ the observation data of any provider.
 
 ## Which one to use
 
-- **`interpolate`** blends four stations that surround the point. Use it for quantities that vary smoothly, such as
+- **`interpolate`** blends the stations around the point, weighted by
+  [natural neighbour](interpolation/method.md#which-stations-are-used). Use it for quantities that vary smoothly, such as
   temperature. It needs an extra: `pip install "wetterdienst[interpolation]"`.
 - **`summarize`** takes, at each timestamp, the value of the nearest station that has one. Nothing is averaged, so
   it also answers for codes, counts and dates, and at the edge of a network. It needs no extra.
@@ -135,16 +136,13 @@ Every row names them, and the stations can differ from one timestamp to the next
 - **No rows, `parameter-not-estimated`:** the parameter is not estimated. Try `summarize`, or `values` of a station.
 - **No rows, `no-station-within-distance`:** no station is within the radius. The warning names the nearest one and
   the option to raise, or, if no station has a record in the window, says to ask for another window.
-- **Null values, `point-not-surrounded`:** no four stations surround the point, such as at a coast or the edge of a
-  network. Raise the radius, or use `summarize`.
+- **Null values, `point-not-surrounded`:** the stations in the radius do not surround the point, such as at a coast or
+  the edge of a network. Raise the radius, or use `summarize`.
 - **Missing or null with an elevation, `elevation-unknown`:** stations of unknown height were left out, and the rest
   cannot answer. If nothing is answered and a parameter has no station left, the request fails with
   `NoStationsWithElevationError`. Before 0.211.0 some of these cases gave an empty or null interpolation without an
   error or a warning.
-- **Null at some or all timestamps, no warning:** no surrounding group of four among the stations read has all its
-  readings then.
-- **Null although a station farther out has a reading:**
-  [the search stopped](interpolation/method.md#which-stations-are-used).
+- **Null at some timestamps, no warning:** the stations with a reading then do not surround the point.
 - **Null values or no rows otherwise:** the stations hold nothing for the window.
 
 The [details](interpolation/answers.md#empty-or-null) say more.

@@ -228,11 +228,11 @@ write dashes: `--use-nearby-station-distance`.
 
 - **`geo_num_additional_stations`** · `WD_TS_GEO_NUM_ADDITIONAL_STATIONS` · default `3`
 
-  Stations still read after one adds too little. For a summary, only while a value is missing.
+  Stations still read after one adds too little. For a summary only, while a value is missing.
 
 - **`geo_min_gain_of_value_pairs`** · `WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS` · default `0.1`
 
-  The share of new timestamps below which a station adds too little.
+  The share of new timestamps below which a station adds too little. For a summary only.
 
 On the command line and the REST API, the options of the first three groups belong to `values`. `interpolate` and
 `summarize` take only `humanize`, `convert_units` and `unit_targets` of them, and `stations` only

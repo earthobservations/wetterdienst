@@ -107,8 +107,9 @@ average:
 
 ## How it estimates
 
-The value is blended from four stations that surround the point. A station nearer than 1 km that has a reading answers
-alone. How far a station may be depends on the quantity:
+The value is blended from the stations that surround the point, weighted by
+[natural neighbour](../interpolation/method.md#which-stations-are-used). A station nearer than 1 km that has a reading
+answers alone. How far a station may be depends on the quantity:
 
 | Quantity | Stations up to |
 | --- | --- |
@@ -292,14 +293,9 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
   A station nearer than this many km answers alone, with its reading (brought to the `elevation`, if one is given). Example: `use_nearby_station_distance=0`
 
-- **`min_gain_of_value_pairs`** · number, above 0 · default `0.1`
+- **`min_gain_of_value_pairs`** and **`num_additional_stations`** · optional
 
-  Past four stations, the share of further times with four readings that a station has to add to be read as a matter
-  of course. Example: `min_gain_of_value_pairs=0.2`
-
-- **`num_additional_stations`** · whole number, 0 to 20 · default `3`
-
-  How many stations that add less than that are read all the same; more while none surround the point. Example: `num_additional_stations=5`
+  Taken and not used: the positions of the stations say which ones an interpolation reads.
 
 <!-- /parameters -->
 
@@ -317,8 +313,8 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 - `station_id` of a value is made up from the point, so it names no station. Entries have no `quality_flags`: a reading
   that a [quality check](../../data/plausibility.md) rejects or flags is not used.
 - `metadata.request` has the `elevation` used (null for none) and `elevation_corrected`, the parameters brought to it.
-- A `value` can be null: no four stations with a reading surround the point. A warning says so where the stations
-  found do not surround it at all.
+- A `value` can be null: the stations with a reading then do not surround the point. A warning says so where a
+  parameter has no value at any time.
 - A parameter that is not interpolated has no rows, and the warning
   `parameter-not-estimated` names it. An empty `values` is a 200, not an error.
 - `format=geojson` is a [FeatureCollection](answers.md#geojson) with one feature for the point.

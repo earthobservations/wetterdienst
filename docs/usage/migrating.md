@@ -65,6 +65,7 @@ backend ([Command line](#command-line)). The import path of a request class
 | `.env` read in the locale's encoding | read as UTF-8; a `.env` in a Windows code page with a non-ASCII value raises `UnicodeDecodeError` on `Settings()`: save it as UTF-8 | 0.147.0, GH-2568 |
 | the `knmi` extra (`knmi/observation` read NetCDF files) | the extra is gone: KNMI is read from its EDR API, which needs no package. `wetterdienst[radar]` and `[export]` still install `h5netcdf`; drop `knmi` from the extras you ask for | 0.187.0, GH-3928 |
 | the `mcp` extra installed `authlib` | it no longer does, as nothing in it needs it: if your own code imports `authlib`, depend on it yourself | 0.210.0, GH-5117 (not marked Breaking) |
+| the `interpolation` extra installed `scipy`, `shapely` and `utm` | it installs `utm` only: if your own code imports `scipy` or `shapely`, depend on them yourself | from 0.211.0, GH-5191 |
 | `fsspec_client_kwargs` (or `WD_FSSPEC_CLIENT_KWARGS`) replaced the defaults | it is merged into them, `headers` one level deep; give `"timeout": None` for aiohttp's own timeout, a `User-Agent` of your own to replace ours | 0.140.0, GH-2269 |
 
 ## Python API
@@ -205,7 +206,7 @@ needs a new `except`. The classes are those of [Errors](python-api/exceptions.md
 | `DwdWeatherAlertRequest` raised `OSError` for a snapshot that did not download or is no zip | `DownloadError`; a granularity, language or timestamp it cannot read is a `RequestError` | 0.156.0, GH-2985 |
 | `from wetterdienst.exceptions import NotEnoughDataError`, `wetterdienst.ui.stripes_scale`, `wetterdienst.ui.stripes_annual` | an `ImportError`: they went with the climate stripes and nothing raises the error any more (the stripes row of the [REST API](#requests)) | 0.195.0, GH-4258 |
 | an invalid time interval, enumeration or bounding box raised a bare `ValueError`, `IndexError` or `OverflowError`; a point outside UTM raised `utm.error.OutOfRangeError` | `InvalidTimeIntervalError`, `InvalidEnumerationError`, `InvalidBoundingBoxError`, `LocationOutOfRangeError`, `IssueNotFoundError`, each still a `ValueError` or `IndexError`; the `9999-12-31` day and the UTM range are those two | 0.140.0, GH-2252 |
-| `interpolate` with an elevation (and `interpolate_by_station_id`, which asks at the station's height) answered empty rows or null values where one to three stations of unknown height were in reach, no station of known height gave the parameter and nothing else was answered | **Breaking**: `NoStationsWithElevationError`, REST 400, as `summarize` has always answered. Catch the error, or ask by coordinates without an elevation; with fewer than four stations and none within 1 km also widen the station distance or use `summarize` | from 0.211.0, GH-5170 |
+| `interpolate` with an elevation (and `interpolate_by_station_id`, which asks at the station's height) answered empty rows or null values where one to three stations of unknown height were listed in reach, no station of known height gave the parameter and nothing else was answered | **Breaking**: `NoStationsWithElevationError`, REST 400, as `summarize` has always answered. Catch the error, or ask by coordinates without an elevation; with fewer than three stations and none within 1 km also widen the station distance or use `summarize` | from 0.211.0, GH-5170 |
 | `issues` for `dwd/dmo` with `dataset=icon_eu` and `lead_time=long` (REST, the tool, the command, the library) answered `[]`, which read as "no runs were issued" | **Breaking**: refused as `values` refuses it (a 400, a usage error on the command line, `ParameterNotCarriedError` in Python), since `icon_eu` publishes no 168 h run. Ask for `lead_time=short`, or leave `lead_time` out | 0.204.0, GH-4552 |
 | a `timestamp`, `date`, `start`/`end` bound or `issue` that is a day, month or year with an offset (`2025-07-16+02:00`, `-05:00`, `+0200`) was read as a time of day (02:00 UTC) and answered empty with no hint (a month, a year and `Z` were refused already) | **Breaking**: refused (a 400, a usage error on the command line, `InvalidTimeIntervalError` in Python) with what to write: `2025-07-16` (read as UTC) or `2025-07-16T00:00+02:00`. A time with an offset is accepted as before. It holds for the `timestamp` of `values`, `stations`, `interpolate`, `summarize`, `statistics`, `alerts` and `storm_cells`, the `issue` of `dwd/dmo`, `dwd/mosmix` and `dwd/swsmos`, the `time` and `run` of the radar frames and the `start`/`end` of `dwd/radar` | 0.204.0, GH-4553, GH-4565 |
 | `station_ids` of an `icao_id` alone (no `wmo_id` or `wigos_id`) where every list that holds ICAO codes failed (DWD's `mosmix`, `dmo` and `poi`, FMI's `observation`) answered `[]` with `network-failed` warnings, which read as no station having the code | **Breaking**: an `UpstreamError` (a 502) that names them, or the `ProviderRateLimitError` (a 503) with a 429 among them. Handle the error and ask again later, or add the station's `wmo_id` or `wigos_id`; a search with one, or where a list that holds codes answered, is unchanged | 0.204.0, GH-4598 |
@@ -323,6 +324,20 @@ These keep their names and their request, and give other numbers or other stamps
 series you stored before does not join the new one. From 1.0 a correction of this kind is marked
 **Breaking** and made in a minor release, with an entry that says what to do with stored values
 ([Compatibility](compatibility.md#what-counts-as-breaking)).
+
+### Interpolation
+
+`interpolate` uses another method from 0.211.0 (GH-5191). Ask again for a series you stored, or keep it apart from new
+values.
+
+| Before | Now |
+| --- | --- |
+| linear within a triangle of the first four stations, nearest first, that surround the point | [natural neighbour weights](interpolation/method.md#which-stations-are-used) of all the stations around it: values differ |
+| four stations surrounding the point were needed | three are enough, so fewer values are null |
+| `taken_station_ids` held four ids, one of them with no weight | the ids of the stations with a weight, two or more (one where a nearby station answers alone): split the column by its length |
+| `distance_mean` was the mean distance of the four | of the stations with a weight |
+| a station was weighed wherever it had a value | within the dates its station list gives as well |
+| `knmi` and `aemet` read the stations up to the four | each timestamp weighs the 12 nearest listed stations at most |
 
 ### Units and meaning
 
