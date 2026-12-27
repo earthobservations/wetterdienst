@@ -128,6 +128,12 @@ git push origin app-v1.1.0
 gh release create app-v1.1.0 --title "App v1.1.0" --notes "Release notes..."
 ```
 
+The tag also records the outputs of the documentation's code cells (job `docs_outputs` of `docker-publish-app.yml`),
+with the code of the tagged commit, and builds them into the image. It never stops the release; read the summary of
+the job afterwards. It says how many cells have an output and why the others have none. The pages of those cells show
+their code alone until the next app release; re-running the whole run of the newest release records again, and
+republishes and redeploys it (see "Deployment").
+
 ### The contract checks
 
 Three contracts are held by snapshots, so that a change to one is a diff in the pull request that makes it:

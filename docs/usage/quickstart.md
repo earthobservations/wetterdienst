@@ -66,7 +66,7 @@ request = DwdObservationRequest(
     parameters=[
         "daily/climate_summary/temperature_air_mean_2m",
     ],
-    periods="recent",
+    periods=["recent"],
 )
 stations = request.filter_by_station_id(station_id="1048")
 stations.df

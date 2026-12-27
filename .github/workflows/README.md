@@ -153,16 +153,16 @@ carries the base image pinned on that day, a newer base image reaches the live s
 (Dependabot proposes the digest bumps of `docker/` weekly), and the Coolify deploy hook, the `deploy` job of each
 publish workflow, runs only then. The jobs of the backend workflow (`build_and_test`, `build`, `merge`, `check`,
 `attest`, `tag`, `deploy`; the app's are `build_and_test_app`, `docker_meta`, `docker_app_build`, `docker_app_merge`,
-`docker_app_check`, `docker_app_attest`, `docker_app_tag`, `docker_app_deploy`):
+`docker_app_check`, `docker_app_attest`, `docker_app_tag`, `docker_app_deploy`, and `docs_outputs` beside them):
 
 | Event | Backend workflow | App workflow |
 |---|---|---|
 | pull request (path filter) | `build_and_test`, cache on; the rest skipped | `build_and_test_app`, cache on; the rest skipped |
 | push to `main` | no run | no run |
 | tag push `v*.*.*` | all seven jobs, no cache | no run |
-| tag push `app-v*.*.*` | no run | all eight jobs, no cache |
-| `workflow_dispatch` on `main` or a branch | `build_and_test`, cache on; the rest skipped | `build_and_test_app`, cache on; the rest skipped |
-| `workflow_dispatch` on a tag | `build_and_test` without cache; the rest skipped | `build_and_test_app` without cache; the rest skipped |
+| tag push `app-v*.*.*` | no run | all nine jobs, no cache |
+| `workflow_dispatch` on `main` or a branch | `build_and_test`, cache on; the rest skipped | `build_and_test_app`, cache on, and `docs_outputs`; the rest skipped |
+| `workflow_dispatch` on a tag | `build_and_test` without cache; the rest skipped | `build_and_test_app` without cache, and `docs_outputs`; the rest skipped |
 | re-run of a failed job of a release run | the same run, event and ref again: the failed jobs and the jobs that waited for them | likewise |
 
 A re-run takes the workflow file of the commit of the tag, not of `main`, and so does a manual run on a tag: the
@@ -192,6 +192,16 @@ Every `setup-buildx-action` of the two workflows starts its builder from the Bui
 `BUILDKIT_IMAGE` env, by version and digest like the base images (GH-4952; the action would take
 `moby/buildkit:buildx-stable-1`, a tag that moves). Dependabot does not read it: move both by hand (the comment on the
 line says how); `tests/test_ci_image_workflows.py` holds the two to one value.
+
+`docs_outputs` (GH-5178) records what the `{code-cell}` blocks of the documentation print, with the code of the
+tagged commit, and uploads one JSON file, which `docker_app_build` puts into the build context
+(`.docs-outputs.json`, git-ignored; `app/modules/docs/outputs.ts` reads it as data). It runs the project's code and
+dependencies with the network open, so it has `contents: read` and nothing else: no secret, no environment, no cache.
+No release waits on how it went: its steps are all `continue-on-error` with limits of their own (15 minutes for the
+recording, which keeps what it has written), and since a job whose `if` names no status function is skipped where any
+job before it failed, `docker_app_build` and every job after it name what they need (`!cancelled()` and the success of
+the jobs they take from; `tests/test_ci_image_workflows.py` holds the conditions). A pull request does not record: its
+image has no outputs. A `workflow_dispatch` run records as a trial, and nothing uses the file.
 
 The order of a release is `build` (each platform, by digest) → `merge` → `check` → `attest` → `tag` → `deploy`, and
 the tags move last (GH-4950): until `tag` has run, `docker pull` of a version or of `latest` gets the previous release,

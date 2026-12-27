@@ -24,7 +24,7 @@ def dwd_road_weather_example() -> None:
     end_date = dt.datetime.now(ZoneInfo("UTC")).replace(tzinfo=None)
     start_date = end_date - dt.timedelta(days=1)
     drw_request = DwdRoadRequest(
-        parameters=[("15_minutes", "data", "airTemperature")],
+        parameters=["15_minutes/data/airTemperature"],
         start=start_date,
         end=end_date,
     ).filter_by_station_id("A006")
@@ -33,7 +33,7 @@ def dwd_road_weather_example() -> None:
     print(df_drw)
 
     dobs_request = DwdObservationRequest(
-        parameters=[("10_minutes", "temperature_air", "temperature_air_2m")],
+        parameters=["10_minutes/temperature_air/temperature_air_2m"],
         start=start_date,
         end=end_date,
     ).summarize(latlon=(54.8892, 8.9087))
