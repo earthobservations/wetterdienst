@@ -43,12 +43,12 @@ The same point with the whole of January 2022: the stations, their readings and 
 
 Daily mean air temperature at 50.0° N, 8.9° E:
 
-| Station | Distance | Height | 1 Jan 2022 | Part in the estimate |
+| Station | Distance | Height | 1 Jan 2022 | Weight |
 | --- | --- | --- | --- | --- |
-| Kahl/Main | 9.8 km | 108 m | 10.2 °C | corner, weight 10 % |
-| Schaafheim-Schlierbach | 10.2 km | 155 m | 10.2 °C | corner, weight 51 % |
-| Offenbach-Wetterpark | 12.9 km | 119 m | 9.9 °C | corner, weight 39 % |
-| Darmstadt | 20.7 km | 162 m | 8.9 °C | no weight |
+| Kahl/Main | 9.8 km | 108 m | 10.2 °C | 10 % |
+| Schaafheim-Schlierbach | 10.2 km | 155 m | 10.2 °C | 51 % |
+| Offenbach-Wetterpark | 12.9 km | 119 m | 9.9 °C | 39 % |
+| Darmstadt | 20.7 km | 162 m | 8.9 °C | 0 % |
 | **Estimate** | | | **10.1 °C** | |
 
 Source: Deutscher Wetterdienst, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

@@ -31,7 +31,7 @@ const round = (degrees: number) => Math.round(degrees * 1e4) / 1e4
 /** What a station's mark says to a screen reader and on hover */
 function describe(slot: number): string {
   const row = props.view.rows[slot]!
-  return `${row.station.name}: ${row.role}`
+  return `${row.station.name}: ${props.request.mode === 'interpolation' ? 'weight ' : ''}${row.role}`
 }
 
 function draw() {
@@ -71,7 +71,7 @@ function draw() {
       iconSize: [30, 30],
     }),
     keyboard: false,
-    title: 'The point of the estimate',
+    title: 'The point asked for',
     interactive: false,
     zIndexOffset: 200,
   }).addTo(layer)

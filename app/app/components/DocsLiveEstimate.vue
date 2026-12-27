@@ -44,8 +44,9 @@ const MODES = [{ value: 'interpolation' as const, label: 'Interpolation' }, { va
 const PARAMETERS = LIVE_PARAMETERS.map(value => ({ value, label: PARAMETER_LABELS[value] }))
 const WORDS = {
   section: 'Live example of interpolation and summary',
-  hint: 'Move the point or change the days.',
-  mode: 'Estimate',
+  hint: 'Click the map to move the point.',
+  mode: 'Method',
+  settings: 'Change the example',
   update: 'Update',
   centre: 'Use the centre of the map',
   explorer: 'Open in Explorer',
@@ -155,12 +156,17 @@ async function ask(request: LiveRequest) {
   }
 }
 
+const settings = useTemplateRef<HTMLDetailsElement>('settings')
+
 /** The reader changed the request: ask for it, or say why the boxes name none */
 function submit() {
   pristine.value = false
   const read = readForm(form, mode.value, parameter.value)
   if ('error' in read) {
     invalid.value = read.error
+    // the message stands with the boxes, which may be folded: a click on the map or the switch of the method gets here too
+    if (settings.value)
+      settings.value.open = true
     // nothing older is to arrive, or be retried, under controls that now say something else
     controller?.abort()
     busy.value = false
@@ -225,7 +231,7 @@ function pickCentre() {
 
 onBeforeUnmount(() => controller?.abort())
 
-// the map's box and not the whole example, whose controls stand a screen's height above the figures
+// the map's box and not the whole example, whose caption and controls stand above the figures
 const figures = useTemplateRef<HTMLElement>('figures')
 const near = ref(false)
 const { stop } = useIntersectionObserver(figures, ([entry]) => {
@@ -262,12 +268,13 @@ const notes = computed(() => {
   else if (request.mode === 'summary')
     list.push('The value of each day is that of the nearest station the summary read that has a usable value on it. The stations nearest to the point are shown.')
   if (request.elevation !== null)
-    list.push(`The stations' readings are as measured; the estimate is brought to ${request.elevation} m.`)
+    list.push(`The stations' readings are as measured; the ${request.mode === 'summary' ? 'summary' : 'estimate'} is brought to ${request.elevation} m.`)
   if (request.parameter === 'precipitation_amount' && request.mode === 'interpolation')
     list.push('Where the stations that recorded something have less than half of the weight, the estimate is 0.')
   return list
 })
 
+const totalName = computed(() => shown.value.request.mode === 'summary' ? 'Summary' : 'Estimate')
 const explorer = computed(() => liveExplorerAddress(shown.value.request))
 const localePath = useAppLocalePath()
 </script>
@@ -275,46 +282,50 @@ const localePath = useAppLocalePath()
 <template>
   <section class="live-estimate not-prose" :aria-label="WORDS.section" data-testid="live-estimate">
     <form class="live-estimate-controls" novalidate @submit.prevent="submit">
-      <p class="live-estimate-hint">
-        {{ WORDS.hint }}
-      </p>
       <SegmentedControl :model-value="mode" :options="MODES" :label="WORDS.mode" @update:model-value="chooseMode" />
-      <div class="live-estimate-fields">
-        <label class="live-estimate-wide" :for="`${id}-parameter`">
-          <span>Quantity</span>
-          <select :id="`${id}-parameter`" :value="parameter" @change="chooseParameter(($event.target as HTMLSelectElement).value as LiveParameter)">
-            <option v-for="item in PARAMETERS" :key="item.value" :value="item.value">{{ item.label }}</option>
-          </select>
-        </label>
-        <label :for="`${id}-latitude`">
-          <span>Latitude</span>
-          <input :id="`${id}-latitude`" v-model="form.latitude" inputmode="decimal" autocomplete="off">
-        </label>
-        <label :for="`${id}-longitude`">
-          <span>Longitude</span>
-          <input :id="`${id}-longitude`" v-model="form.longitude" inputmode="decimal" autocomplete="off">
-        </label>
-        <label v-show="parameter !== 'precipitation_amount'" :for="`${id}-elevation`">
-          <span>Height (m){{ parameter === 'pressure_air_site_mean' ? '' : ', optional' }}</span>
-          <input :id="`${id}-elevation`" v-model="form.elevation" inputmode="decimal" autocomplete="off">
-        </label>
-        <label :for="`${id}-start`">
-          <span>First day</span>
-          <input :id="`${id}-start`" v-model="form.start" type="date">
-        </label>
-        <label :for="`${id}-end`">
-          <span>Last day (at most {{ MAX_DAYS }})</span>
-          <input :id="`${id}-end`" v-model="form.end" type="date">
-        </label>
-      </div>
-      <div class="live-estimate-buttons">
-        <UButton type="submit" :label="WORDS.update" icon="i-ph-arrow-clockwise" size="sm" data-testid="live-estimate-update" />
-        <UButton :label="WORDS.centre" icon="i-ph-crosshair" size="sm" color="neutral" variant="outline" data-testid="live-estimate-centre" :disabled="!map" @click="pickCentre" />
-        <UButton :label="WORDS.explorer" icon="i-ph-compass" size="sm" color="neutral" variant="ghost" :to="localePath(explorer)" data-testid="live-estimate-explorer" />
-      </div>
-      <p v-if="invalid" class="text-error text-sm" role="alert" data-testid="live-estimate-invalid">
-        {{ invalid }}
-      </p>
+      <details ref="settings" class="live-estimate-settings" data-testid="live-estimate-settings">
+        <summary>{{ WORDS.settings }}</summary>
+        <div class="live-estimate-settings-body">
+          <div class="live-estimate-fields">
+            <label class="live-estimate-wide" :for="`${id}-parameter`">
+              <span>Quantity</span>
+              <select :id="`${id}-parameter`" :value="parameter" @change="chooseParameter(($event.target as HTMLSelectElement).value as LiveParameter)">
+                <option v-for="item in PARAMETERS" :key="item.value" :value="item.value">{{ item.label }}</option>
+              </select>
+            </label>
+            <label :for="`${id}-latitude`">
+              <span>Latitude</span>
+              <input :id="`${id}-latitude`" v-model="form.latitude" inputmode="decimal" autocomplete="off">
+            </label>
+            <label :for="`${id}-longitude`">
+              <span>Longitude</span>
+              <input :id="`${id}-longitude`" v-model="form.longitude" inputmode="decimal" autocomplete="off">
+            </label>
+            <label v-show="parameter !== 'precipitation_amount'" class="live-estimate-wide" :for="`${id}-elevation`">
+              <span>Height (m){{ parameter === 'pressure_air_site_mean' ? '' : ', optional' }}</span>
+              <input :id="`${id}-elevation`" v-model="form.elevation" inputmode="decimal" autocomplete="off">
+            </label>
+            <label :for="`${id}-start`">
+              <span>First day</span>
+              <input :id="`${id}-start`" v-model="form.start" type="date">
+            </label>
+            <label :for="`${id}-end`">
+              <span>Last day</span>
+              <input :id="`${id}-end`" v-model="form.end" type="date">
+            </label>
+          </div>
+          <p class="text-muted m-0 text-xs">
+            At most {{ MAX_DAYS }} days.
+          </p>
+          <div class="live-estimate-buttons">
+            <UButton type="submit" :label="WORDS.update" icon="i-ph-arrow-clockwise" size="sm" data-testid="live-estimate-update" />
+            <UButton :label="WORDS.centre" icon="i-ph-crosshair" size="sm" color="neutral" variant="outline" data-testid="live-estimate-centre" :disabled="!map" @click="pickCentre" />
+          </div>
+          <p v-if="invalid" class="text-error text-sm" role="alert" data-testid="live-estimate-invalid">
+            {{ invalid }}
+          </p>
+        </div>
+      </details>
     </form>
 
     <div v-if="failure" ref="notice" class="live-estimate-failure" role="alert" data-testid="live-estimate-error">
@@ -335,12 +346,15 @@ const localePath = useAppLocalePath()
       <div ref="figures" class="live-estimate-mapbox">
         <LiveEstimateMap v-if="near" ref="map" :request="shown.request" :stations="shown.data.stations" :view="view" @pick="pick" />
       </div>
+      <p class="live-estimate-hint">
+        {{ WORDS.hint }}
+      </p>
       <ul class="live-estimate-legend" :aria-label="WORDS.legend" data-testid="live-estimate-legend">
         <li v-for="row in view.rows" :key="row.station.id">
           <!-- eslint-disable-next-line vue/no-v-html -- a fixed shape and colour of the app -->
           <span class="live-estimate-swatch" v-html="marks(row.slot)" />{{ row.station.name }}
         </li>
-        <li><span class="live-estimate-line" aria-hidden="true" />{{ shown.request.mode === 'summary' ? 'Estimate, marked as the station taken' : 'Estimate' }}</li>
+        <li><span class="live-estimate-line" aria-hidden="true" />{{ shown.request.mode === 'summary' ? 'Summary, marked as the station taken' : 'Estimate' }}</li>
       </ul>
       <div class="live-estimate-chartbox">
         <LiveEstimateChart v-if="near && dates.length" :request="shown.request" :data="shown.data" :date="date" @select="date = $event" />
@@ -372,7 +386,7 @@ const localePath = useAppLocalePath()
               Value
             </th>
             <th scope="col">
-              {{ shown.request.mode === 'interpolation' ? 'Part in the estimate' : 'Summary' }}
+              {{ shown.request.mode === 'interpolation' ? 'Weight' : 'In the summary' }}
             </th>
           </tr>
         </thead>
@@ -396,7 +410,7 @@ const localePath = useAppLocalePath()
           </tr>
           <tr class="live-estimate-total">
             <th scope="row">
-              <span class="live-estimate-swatch live-estimate-ink" aria-hidden="true" />Estimate
+              <span class="live-estimate-swatch live-estimate-ink" aria-hidden="true" />{{ totalName }}
             </th>
             <td class="live-estimate-aside" />
             <td class="live-estimate-aside" />
@@ -419,6 +433,11 @@ const localePath = useAppLocalePath()
         {{ ', ' }}<a v-if="safeHref(license.url)" :href="license.url" target="_blank" rel="noopener" class="underline underline-offset-2">{{ license.name }}</a><span v-else>{{ license.name }}</span>
       </template>. {{ shown.data.processingNote }}
     </p>
+    <p class="live-estimate-more">
+      <ULink :to="localePath(explorer)" class="underline underline-offset-2" data-testid="live-estimate-explorer">
+        {{ WORDS.explorer }}
+      </ULink>
+    </p>
   </section>
 </template>
 
@@ -439,9 +458,22 @@ const localePath = useAppLocalePath()
   gap: 0.5rem;
   font-size: 0.875rem;
 }
+.live-estimate-settings summary {
+  cursor: pointer;
+  width: fit-content;
+  padding: 0.25rem 0;
+  font-weight: 600;
+}
+.live-estimate-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+/* what belongs together, the two coordinates and the two days, stands side by side at every width */
 .live-estimate-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5rem;
 }
 .live-estimate-fields label {
@@ -492,9 +524,14 @@ const localePath = useAppLocalePath()
 .live-estimate-status > * {
   grid-area: 1 / 1;
 }
-.live-estimate-hint {
+.live-estimate-hint,
+.live-estimate-more {
   margin: 0;
   font-size: 0.875rem;
+}
+.live-estimate-hint {
+  margin-top: -0.5rem;
+  color: var(--ui-text-muted);
 }
 .live-estimate-figures {
   display: grid;
@@ -504,10 +541,9 @@ const localePath = useAppLocalePath()
 .live-estimate-wide {
   grid-column: span 2;
 }
-/* a narrow box has one column, which a span of two would widen past the card */
 @media (max-width: 40rem) {
-  .live-estimate-wide {
-    grid-column: 1 / -1;
+  .live-estimate-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .live-estimate-status {
     min-height: 4.5rem;

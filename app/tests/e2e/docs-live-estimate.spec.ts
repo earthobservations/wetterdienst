@@ -41,6 +41,13 @@ function backend(page: Page, baseURL: string, asked: string[], override = {}) {
 
 const example = (page: Page) => page.getByTestId('live-estimate')
 const value = (page: Page) => page.getByTestId('live-estimate-value')
+const settings = (page: Page) => page.getByTestId('live-estimate-settings')
+
+/** Unfold the boxes, which are folded at first */
+async function unfold(page: Page) {
+  await settings(page).locator('summary').click()
+  await expect(page.getByTestId('live-estimate-update')).toBeVisible()
+}
 
 async function open(page: Page, path: string) {
   await page.goto(path)
@@ -82,6 +89,8 @@ test('is used with the keyboard: the dates, the day shown and the point from the
   // the chart marks the day with a dashed line
   await expect(page.locator('.live-estimate-chartbox svg path[stroke-dasharray]')).not.toHaveCount(0)
 
+  await settings(page).locator('summary').focus()
+  await page.keyboard.press('Enter')
   await page.getByLabel('Latitude').fill('50.05')
   await page.keyboard.press('Enter')
   await expect(value(page)).toHaveText('9.0 °C')
@@ -105,6 +114,7 @@ test('keeps the slider on the day shown when an answer has a longer range', asyn
   }
   await backend(page, baseURL!, [], { interpolate: within })
   await open(page, PAGE)
+  await unfold(page)
   await page.getByLabel('First day').fill('2022-01-10')
   await page.getByLabel(/Last day/).fill('2022-01-12')
   await page.getByTestId('live-estimate-update').click()
@@ -120,6 +130,7 @@ test('keeps the slider on the day shown when an answer has a longer range', asyn
 test('says that a request failed, and keeps the example', async ({ page, baseURL }) => {
   await backend(page, baseURL!, [], { interpolate: () => new ApiFailure(503, 'The server is busy.') })
   await open(page, PAGE)
+  await unfold(page)
   await page.getByTestId('live-estimate-update').click()
   await expect(page.getByTestId('live-estimate-error')).toContainText('The server is busy.')
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
@@ -131,6 +142,13 @@ for (const width of [320, 360]) {
     await page.setViewportSize({ width, height: 780 })
     await backend(page, baseURL!, [])
     await open(page, PAGE)
+    // the result comes first: the map is on the first screen of the card
+    const from = (selector: string) => example(page).evaluate((card, of) => card.querySelector(of)!.getBoundingClientRect().top - card.getBoundingClientRect().top, selector)
+    expect(await from('.live-estimate-mapbox')).toBeLessThan(300)
+    await unfold(page)
+    const top = async (label: string | RegExp) => (await page.getByLabel(label).boundingBox())!.y
+    expect(await top('Longitude')).toBe(await top('Latitude'))
+    expect(await top(/Last day/)).toBe(await top('First day'))
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     const past = await example(page).evaluate((card) => {
       const right = card.getBoundingClientRect().right
@@ -156,6 +174,7 @@ test('keeps the figures in place while it asks', async ({ page, baseURL }) => {
     },
   })
   await open(page, PAGE)
+  await unfold(page)
   // within the card, so that no scroll of the page counts
   const top = () => example(page).evaluate(card => card.querySelector('.live-estimate-mapbox')!.getBoundingClientRect().top - card.getBoundingClientRect().top)
   const before = await top()
@@ -172,6 +191,7 @@ for (const mode of ['light', 'dark'] as const) {
     await page.addInitScript(scheme => localStorage.setItem('nuxt-color-mode', scheme), mode)
     await backend(page, baseURL!, [])
     await open(page, PAGE)
+    await unfold(page)
     // not under the page's sticky header, where the zoom buttons would count as covered
     await page.locator('.live-estimate-mapbox').evaluate(element => element.scrollIntoView({ block: 'center' }))
     const found = await new AxeBuilder({ page }).include('[data-testid="live-estimate"]').withTags(WCAG_TAGS).exclude('.leaflet-control-attribution').analyze()
@@ -185,12 +205,12 @@ test('is read as a table without a script, and in the served Markdown', async ({
   await page.goto(`${baseURL}${PAGE}`)
   await expect(page.getByTestId('live-estimate-table')).toContainText('Kahl/Main')
   await expect(value(page)).toHaveText('10.1 °C')
-  await expect(page.getByTestId('live-estimate-update')).toBeHidden()
+  await expect(settings(page)).toBeHidden()
   await expect(page.locator('.live-estimate-mapbox')).toBeHidden()
   await context.close()
 
   const markdown = await (await request.get(`${PAGE}.md`)).text()
-  expect(markdown).toContain('| Kahl/Main | 9.8 km | 108 m | 10.2 °C | corner, weight 10 % |')
+  expect(markdown).toContain('| Kahl/Main | 9.8 km | 108 m | 10.2 °C | 10 % |')
   expect(markdown).not.toContain('live-estimate')
 })
 
@@ -226,6 +246,7 @@ test('hands the focus on when a Retry works', async ({ page, baseURL }) => {
   let failing = true
   await backend(page, baseURL!, [], { interpolate: () => failing ? new ApiFailure(503, 'The server is busy.') : recorded.interpolation.estimate })
   await open(page, PAGE)
+  await unfold(page)
   await page.getByTestId('live-estimate-update').click()
   const retry = page.getByRole('button', { name: 'Retry' })
   await expect(retry).toBeVisible()

@@ -52,7 +52,7 @@ function option() {
     z: 2,
   }))
   const estimate = {
-    name: 'Estimate',
+    name: summary ? 'Summary' : 'Estimate',
     type: 'line' as const,
     data: data.estimates.map((row) => {
       if (!summary || row.value === null)
@@ -107,7 +107,7 @@ function option() {
           return ''
         // as text: the names are the provider's
         const box = document.createElement('div')
-        const lines = [dayText(row.date), `Estimate: ${valueText(row.value, data.unit)}`]
+        const lines = [dayText(row.date), `${summary ? 'Summary' : 'Estimate'}: ${valueText(row.value, data.unit)}`]
         if (summary && row.taken[0])
           lines.push(`Taken from ${data.stations[slotOf(row.taken[0])]?.name}`)
         for (const station of data.stations)
@@ -155,6 +155,6 @@ watch([() => props.data, () => props.date, theme], draw)
     ref="root"
     class="h-full w-full"
     role="img"
-    :aria-label="`Chart of ${PARAMETER_LABELS[request.parameter].toLowerCase()} by day: the estimate and the stations' readings. The table below holds the values of the day shown.`"
+    :aria-label="`Chart of ${PARAMETER_LABELS[request.parameter].toLowerCase()} by day: the ${request.mode === 'summary' ? 'summary' : 'estimate'} and the stations' readings. The table below holds the values of the day shown.`"
   />
 </template>
