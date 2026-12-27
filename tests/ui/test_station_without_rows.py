@@ -456,7 +456,7 @@ def test_a_station_that_skip_empty_dropped_is_named_by_station_skipped_alone(mon
     _serving(monkeypatch, s00002=lambda df: df.filter(pl.col("timestamp").dt.day() == 1), s00003=_nothing)
 
     # the stub's three days are 10 % of the window, one day 3 %
-    (warning,) = _told(["00001", "00002", "00003"], options={"skip_empty": True, "skip_threshold": 0.05})
+    (warning,) = _told(["00001", "00002", "00003"], options={"min_coverage": 0.05})
 
     assert warning["stations"] == ["00003"]
     assert "station-skipped" in _codes()
@@ -468,7 +468,7 @@ def test_a_station_skip_empty_leaves_out_for_nulls_is_named_by_station_skipped_a
     """All its readings are null and dropped, which `skip_empty` tells as it does a share below the threshold."""
     _serving(monkeypatch, s00002=_nulls, s00003=_nothing)
 
-    (warning,) = _told(["00001", "00002", "00003"], options={"skip_empty": True, "skip_threshold": 0.05})
+    (warning,) = _told(["00001", "00002", "00003"], options={"min_coverage": 0.05})
 
     assert warning["stations"] == ["00003"]
     assert any(w["code"] == "station-skipped" and "00002" in w["message"] for w in recorded_warnings())

@@ -21,10 +21,10 @@ ANSWERS = (ROOT / "interpolation" / "answers.md").read_text(encoding="utf-8")
 FACTOR_ROW = re.compile(r"^\| (.*`.*?) \| ([\d.]+) \| (\d+) km \|$", re.MULTILINE)
 
 
-def test_every_geo_option_is_on_the_pages() -> None:
+def test_every_estimate_option_is_on_the_pages() -> None:
     """Each option of an estimate is named on these pages."""
     text = START + METHOD + ANSWERS
-    assert [name for name in Options.model_fields if name.startswith("geo_") and f"`{name}`" not in text] == []
+    assert [name for name in Options.model_fields if name.startswith("estimate_") and f"`{name}`" not in text] == []
 
 
 def test_the_resolution_factors_are_those_of_the_code() -> None:
@@ -40,7 +40,7 @@ def test_the_resolution_factors_are_those_of_the_code() -> None:
             names = keys[keys.index(names[0]) : keys.index(names[1]) + 1]
         for name in names:
             assert _STATION_DISTANCE_RESOLUTION_FACTORS[name] == float(factor), name
-            assert options.geo_station_distance_for("precipitation_amount", name) == float(radius), name
+            assert options.estimate_radius_for("precipitation_amount", name) == float(radius), name
         seen.update(names)
     assert seen == set(_STATION_DISTANCE_RESOLUTION_FACTORS)
 

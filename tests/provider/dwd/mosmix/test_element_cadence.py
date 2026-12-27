@@ -197,11 +197,11 @@ def test_the_zero_tail_is_in_the_description_of_the_elements_the_table_names_it_
 
 
 def test_the_description_of_the_duration_of_precipitation_says_which_station_skip_empty_drops() -> None:
-    """`DRR1` is given at no step at the Zugspitze, so `skip_empty` drops it: the parameter says so (MOSMIX-L only)."""
+    """`DRR1` comes at no step at the Zugspitze, so `min_coverage` drops it: the parameter says so (MOSMIX-L only)."""
     parameter = next(p for p in DwdMosmixMetadata.hourly.large.parameters if p.name_original == "drr1")
 
     assert "10961" in parameter.description
-    assert "skip_empty" in parameter.description
+    assert "min_coverage" in parameter.description
     assert "drr1" not in {p.name_original for p in DwdMosmixMetadata.hourly.small.parameters}
 
 
@@ -425,7 +425,7 @@ def _values(station_id: str, parameter: str, *, skip_empty: bool) -> Iterator[Va
     request = DwdMosmixRequest(
         parameters=[("hourly", "large", parameter)],
         settings=_settings(),
-        options=Options(skip_empty=skip_empty, skip_threshold=0.95),
+        options=Options(min_coverage=0.95 if skip_empty else None),
     )
     return stations_result(request, "hourly", "large", station_id).values().query()
 

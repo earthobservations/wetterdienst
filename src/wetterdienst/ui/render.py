@@ -21,7 +21,7 @@ from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.limits import Limit  # noqa: TC001, needed at runtime by pydantic
 from wetterdienst.model.plausibility import CHECKS, Mode, forecast_note, hard_means
 from wetterdienst.model.unit import UnitConverter
-from wetterdienst.options import SkipThreshold, StationWindowEndBuffer  # noqa: TC001, needed at runtime by pydantic
+from wetterdienst.options import MinCoverage, StationEndToleranceDays  # noqa: TC001, needed at runtime by pydantic
 from wetterdienst.ui.response_metadata import (
     ResponseMetadata,
     StationIdsMetadata,
@@ -98,9 +98,11 @@ class _AppliedSettings(BaseModel):
         description="The unit values of each quantity are converted to, for every quantity, where `convert_units` "
         "is on; off, they come in the unit the source publishes.",
     )
-    skip_empty: bool = Field(validation_alias="skip_empty")
-    skip_threshold: SkipThreshold = Field(validation_alias="skip_threshold")
-    skip_criteria: Literal["min", "mean", "max"] = Field(validation_alias="skip_criteria")
+    min_coverage: MinCoverage | None = Field(
+        validation_alias="min_coverage",
+        description="The share of readings a station must have not to be left out. Null: none is left out.",
+    )
+    min_coverage_by: Literal["min", "mean", "max"] = Field(validation_alias="min_coverage_by")
     drop_nulls: bool = Field(
         validation_alias="drop_nulls",
         description="Whether rows without a value are dropped. The wide shape, the server's or the request's, "
@@ -108,7 +110,7 @@ class _AppliedSettings(BaseModel):
     )
 
 
-_STATION_WINDOW_END_BUFFER_DESCRIPTION = (
+_STATION_END_TOLERANCE_DAYS_DESCRIPTION = (
     "How many days after the end its catalogue publishes a station is still kept for the window of the request, "
     "for every resolution; 0 is the exact end. Null: the buffer of the resolution, two days up to daily, 62 for "
     "monthly and 732 for annual. The start is compared exactly."
@@ -120,8 +122,8 @@ class StationsSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
-    station_window_end_buffer: StationWindowEndBuffer | None = Field(
-        validation_alias="station_window_end_buffer", description=_STATION_WINDOW_END_BUFFER_DESCRIPTION
+    station_end_tolerance_days: StationEndToleranceDays | None = Field(
+        validation_alias="station_end_tolerance_days", description=_STATION_END_TOLERANCE_DAYS_DESCRIPTION
     )
 
 
@@ -138,8 +140,8 @@ class ValuesSettings(_AppliedSettings):
     """The settings of `/api/values`."""
 
     shape: Literal["long", "wide"] = Field(validation_alias="shape")
-    station_window_end_buffer: StationWindowEndBuffer | None = Field(
-        validation_alias="station_window_end_buffer", description=_STATION_WINDOW_END_BUFFER_DESCRIPTION
+    station_end_tolerance_days: StationEndToleranceDays | None = Field(
+        validation_alias="station_end_tolerance_days", description=_STATION_END_TOLERANCE_DAYS_DESCRIPTION
     )
     plausibility_range: Mode = _plausibility_setting("range")
     plausibility_elevation: Mode = _plausibility_setting("elevation")
@@ -150,8 +152,8 @@ class ValuesSettings(_AppliedSettings):
     plausibility_source: Mode = _plausibility_setting("source")
     plausibility_step: Mode = _plausibility_setting("step")
     plausibility_relations: Mode = _plausibility_setting("relations")
-    limits: dict[str, Limit] = Field(
-        validation_alias="limits",
+    value_limits: dict[str, Limit] = Field(
+        validation_alias="value_limits",
         description="The bounds set per parameter for the check `limits`, in the unit the values of the request come "
         "back in: `{name: [low, high]}`, a bound null for none. The server's, with the ones the request gave laid "
         "over them. Empty where none are set.",
@@ -160,10 +162,10 @@ class ValuesSettings(_AppliedSettings):
 
 _STATION_DISTANCE_DESCRIPTION = (
     "The radius (km) set for a parameter by name, which applies at every resolution. A parameter it "
-    "leaves out takes the homogeneous or the heterogeneous radius."
+    "leaves out takes the smooth or the patchy radius."
 )
-_STATION_DISTANCE_HETEROGENEOUS_DESCRIPTION = (
-    "The radius (km) of a parameter that decorrelates fast, at hourly resolution: at another "
+_STATION_DISTANCE_PATCHY_DESCRIPTION = (
+    "The radius (km) of a patchy parameter, one that decorrelates fast, at hourly resolution: at another "
     "resolution it is multiplied by that resolution's factor."
 )
 
@@ -171,14 +173,13 @@ _STATION_DISTANCE_HETEROGENEOUS_DESCRIPTION = (
 class _GeoSettings(_AppliedSettings):
     """The settings `/api/interpolate` and `/api/summarize` share."""
 
-    min_gain_of_value_pairs: _Unbounded = Field(validation_alias="geo_min_gain_of_value_pairs")
-    num_additional_stations: int = Field(validation_alias="geo_num_additional_stations")
+    estimate_min_gain: _Unbounded = Field(validation_alias="estimate_min_gain")
+    estimate_extra_stations: int = Field(validation_alias="estimate_extra_stations")
     # set by the server alone, as are the skipping of sparse stations and the dropping of nulls
     # here: neither request has a field for them, and the stations' values are read with them
-    station_distance_resolution_factors: dict[str, _Unbounded] = Field(
-        validation_alias="geo_station_distance_resolution_factors",
-        description="The factor the heterogeneous radius is multiplied by, for every resolution. Set by the "
-        "server alone.",
+    estimate_radius_factors: dict[str, _Unbounded] = Field(
+        validation_alias="estimate_radius_factors",
+        description="The factor the patchy radius is multiplied by, for every resolution. Set by the server alone.",
     )
 
 
@@ -186,29 +187,29 @@ class InterpolationSettings(_GeoSettings):
     """The settings of `/api/interpolate`."""
 
     # a summary has no such field: it takes the nearest station with data, so there is nothing for it to decide
-    use_nearby_station_distance: _Unbounded | None = Field(validation_alias="geo_use_nearby_station_distance")
-    interpolation_station_distance: dict[str, _Unbounded] = Field(
-        validation_alias="geo_station_distance",
+    estimate_nearby_radius: _Unbounded | None = Field(validation_alias="estimate_nearby_radius")
+    estimate_radius: dict[str, _Unbounded] = Field(
+        validation_alias="estimate_radius",
         description=_STATION_DISTANCE_DESCRIPTION,
     )
-    interpolation_station_distance_homogeneous: _Unbounded = Field(validation_alias="geo_station_distance_homogeneous")
-    interpolation_station_distance_heterogeneous: _Unbounded = Field(
-        validation_alias="geo_station_distance_heterogeneous",
-        description=_STATION_DISTANCE_HETEROGENEOUS_DESCRIPTION,
+    estimate_radius_smooth: _Unbounded = Field(validation_alias="estimate_radius_smooth")
+    estimate_radius_patchy: _Unbounded = Field(
+        validation_alias="estimate_radius_patchy",
+        description=_STATION_DISTANCE_PATCHY_DESCRIPTION,
     )
 
 
 class SummarySettings(_GeoSettings):
     """The settings of `/api/summarize`."""
 
-    summary_station_distance: dict[str, _Unbounded] = Field(
-        validation_alias="geo_station_distance",
+    estimate_radius: dict[str, _Unbounded] = Field(
+        validation_alias="estimate_radius",
         description=_STATION_DISTANCE_DESCRIPTION,
     )
-    summary_station_distance_homogeneous: _Unbounded = Field(validation_alias="geo_station_distance_homogeneous")
-    summary_station_distance_heterogeneous: _Unbounded = Field(
-        validation_alias="geo_station_distance_heterogeneous",
-        description=_STATION_DISTANCE_HETEROGENEOUS_DESCRIPTION,
+    estimate_radius_smooth: _Unbounded = Field(validation_alias="estimate_radius_smooth")
+    estimate_radius_patchy: _Unbounded = Field(
+        validation_alias="estimate_radius_patchy",
+        description=_STATION_DISTANCE_PATCHY_DESCRIPTION,
     )
 
 
@@ -235,10 +236,9 @@ def _applied_settings(model: type[_M], options: Options) -> _M:
         **{f"plausibility_{check}": functools.partial(options.plausibility.mode, check) for check in CHECKS},
         "unit_targets": unit_targets,
         "drop_nulls": lambda: options.drop_nulls_effective,
-        "geo_station_distance": lambda: options.model_dump(include={"geo_station_distance"})["geo_station_distance"],
-        "geo_station_distance_resolution_factors": lambda: {
-            resolution.value: options.geo_station_distance_resolution_factor(resolution.value)
-            for resolution in Resolution
+        "estimate_radius": lambda: options.model_dump(include={"estimate_radius"})["estimate_radius"],
+        "estimate_radius_factors": lambda: {
+            resolution.value: options.estimate_radius_factor(resolution.value) for resolution in Resolution
         },
     }
     return model.model_validate(

@@ -74,10 +74,10 @@ def test_a_request_without_a_window_counts_every_listed_station(monkeypatch: pyt
 
 
 def test_the_buffer_of_the_request_is_not_the_lag(monkeypatch: pytest.MonkeyPatch, read: list[str]) -> None:
-    """`station_window_end_buffer=0` does not make the seven open stations "closed": they are counted and read."""
+    """`station_end_tolerance_days=0` does not make the seven open stations "closed": they are counted and read."""
     monkeypatch.setenv("WD_RESTAPI_MAX_STATIONS", "7")
 
-    response = _rest("/api/values", all="true", station_window_end_buffer="0", **WINDOW)
+    response = _rest("/api/values", all="true", station_end_tolerance_days="0", **WINDOW)
 
     assert response.status_code == 200, response.text
     assert len(set(read)) == 7

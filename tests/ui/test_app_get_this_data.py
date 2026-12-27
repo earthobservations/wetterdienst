@@ -58,25 +58,21 @@ OPTION_OF_KEY = {
     "humanize": "humanize",
     "convert_units": "convert_units",
     "shape": "shape",
-    "skip_empty": "skip_empty",
-    "skip_threshold": "skip_threshold",
-    "skip_criteria": "skip_criteria",
+    "min_coverage": "min_coverage",
+    "min_coverage_by": "min_coverage_by",
     "drop_nulls": "drop_nulls",
-    "interpolation_station_distance": "geo_station_distance",
-    "interpolation_station_distance_homogeneous": "geo_station_distance_homogeneous",
-    "interpolation_station_distance_heterogeneous": "geo_station_distance_heterogeneous",
-    "summary_station_distance": "geo_station_distance",
-    "summary_station_distance_homogeneous": "geo_station_distance_homogeneous",
-    "summary_station_distance_heterogeneous": "geo_station_distance_heterogeneous",
-    "use_nearby_station_distance": "geo_use_nearby_station_distance",
-    "min_gain_of_value_pairs": "geo_min_gain_of_value_pairs",
-    "num_additional_stations": "geo_num_additional_stations",
+    "estimate_radius": "estimate_radius",
+    "estimate_radius_smooth": "estimate_radius_smooth",
+    "estimate_radius_patchy": "estimate_radius_patchy",
+    "estimate_nearby_radius": "estimate_nearby_radius",
+    "estimate_min_gain": "estimate_min_gain",
+    "estimate_extra_stations": "estimate_extra_stations",
 }
 
 
 def _typed(key: str, value: Any) -> Any:  # noqa: ANN401
     """Give the value of a key of the query as the library holds it."""
-    if key in {"interpolation_station_distance", "summary_station_distance"}:
+    if key == "estimate_radius":
         return json.loads(value)
     return value
 

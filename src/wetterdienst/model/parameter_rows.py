@@ -21,7 +21,7 @@ When it fires, for each parameter of the request:
 
 A row is a row of the answer, so a parameter whose readings were all null and left with `drop_nulls` has none. A station
 counts only for the datasets its index lists it for, and only if the window reaches its record (`start_timestamp`),
-and one skipped for having too few readings (`skip_empty`) had rows.
+and one skipped for having too few readings (`min_coverage`) had rows.
 
 It is not told where it would say what is not so:
 
@@ -48,7 +48,8 @@ does invite the retry: what is missing there may well be there later. The statio
 out are those, so it does not repeat `file-skipped`. Which stations it names:
 
 - every station whose file was let go (every collected station for a file all of them are read from), whether the
-  station came back empty or `skip_empty` dropped it below its threshold: it is missing for the failure, not for lack of
+  station came back empty or `min_coverage` dropped it below its threshold: it is missing for the failure, not for
+  lack of
   data, and a station may carry `station-skipped` besides, for a different cause;
 - except the stations a rank walk (`filter_by_rank`) passed over for the next ones, when it filled its `rank`: the
   answer holds as many stations as were asked for, and the ones replaced are not a gap in it. A rank walk that ends
@@ -231,7 +232,7 @@ class ParameterRows:
         self._fallback_sources: tuple[str, str] | None = None
         #: the stations the walk collected, which a file that serves every station of the request was let go for
         self._collected: dict[str, None] = {}
-        #: the candidates a rank walk passed over for the next one (an empty frame, or below `skip_threshold`)
+        #: the candidates a rank walk passed over for the next one (an empty frame, or below `min_coverage`)
         self._passed_over: set[str] = set()
         #: whether the provider let go a file that every station of the request is read from
         self._skipped_all = False
@@ -396,7 +397,7 @@ class ParameterRows:
         by `no-station-read` where none was. Stations read are not named when no station has rows, which
         `parameter-without-rows` tells where it can (a station that has rows of one parameter and none of another has
         rows, and is not named). Left out are the
-        stations another warning already explains: the file of which was let go (`file-skipped`), and one `skip_empty`
+        stations another warning already explains: the file of which was let go (`file-skipped`), and one `min_coverage`
         dropped (`station-skipped`), or whose values were left out for another window (`other-window-left-out`); an id
         the network has no station for was never in the walk (`unknown-station`).
 

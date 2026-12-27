@@ -34,8 +34,19 @@ BASELINE = DIRECTORY / "mcp.baseline.json"
 #: the packages whose version shapes the input schemas
 SHAPED_BY = ("fastapi", "pydantic", "fastmcp")
 
+_RENAMED = "renamed (GH-5183): an old argument is refused and the error names the new one"
+
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
-ACCEPTED_BREAKS: dict[str, str] = {}
+ACCEPTED_BREAKS: dict[str, str] = {
+    "tool interpolate: argument interpolation_station_distance was removed": _RENAMED,
+    "tool interpolate: argument interpolation_station_distance_heterogeneous was removed": _RENAMED,
+    "tool interpolate: argument interpolation_station_distance_homogeneous was removed": _RENAMED,
+    "tool interpolate: argument num_additional_stations was removed": _RENAMED,
+    "tool summarize: argument num_additional_stations was removed": _RENAMED,
+    "tool summarize: argument summary_station_distance was removed": _RENAMED,
+    "tool summarize: argument summary_station_distance_heterogeneous was removed": _RENAMED,
+    "tool summarize: argument summary_station_distance_homogeneous was removed": _RENAMED,
+}
 
 #: the keys of a schema that describe it for a reader and promise nothing
 _PROSE = frozenset({"description", "title", "examples", "example"})

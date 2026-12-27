@@ -43,7 +43,7 @@ def _listing(
         },
     )
     start, end = (None, None) if window is None else (_utc(date) for date in window)
-    days = (options or Options()).station_window_end_buffer
+    days = (options or Options()).station_end_tolerance_days
     request: Any = SimpleNamespace(
         start=start,
         end=end,

@@ -575,7 +575,7 @@ def test_the_readme_request_is_read_with_all_its_parameters() -> None:
     )
     request_ = next(request_ for request_ in REQUESTS if request_.where == sample.where)
     flags = len(re.findall(r"(?<!\S)-d\s", sample.code))
-    assert flags >= 16
+    assert flags >= 14
     assert len(request_.query) == flags
     assert {"provider", "network", "parameters", "stations", "timestamp"} <= {name for name, _ in request_.query}
 

@@ -349,7 +349,7 @@ def widest_station_distance(request: TimeseriesRequest, covered: Collection[str]
     radii = [
         _LONGEST_DISTANCE_IN_KM if math.isnan(radius) else radius
         for radius in (
-            options.geo_station_distance_for(parameter.name, parameter.dataset.resolution.name)
+            options.estimate_radius_for(parameter.name, parameter.dataset.resolution.name)
             for parameter in request.parameters
             if isinstance(parameter, ParameterModel) and parameter.name in covered
         )
@@ -391,7 +391,7 @@ def hold_stations_in_reach(
     The stations a point is ranked against are what the walk may read, one by one, until it has what it needs. They are
     those of the datasets of the parameters the estimate reads (`estimated`, `reach_warnings.estimated_parameters`), and
     of them the stations whose list record reaches the window (`limit_to_window`: its end is not before the window by
-    more than the request's `station_window_end_buffer`, its start not after it), on every surface: the ranking selects
+    more than the request's `station_end_tolerance_days`, its start not after it), on every surface: the ranking selects
     from the whole station list, with the stations whose record ended before the window, which are unlikely to have
     readings in it, and which would otherwise be ranked, counted against the distance, and told as the station "within
     reach" that none was (GH-4557). The warnings that read the ranking (`reach_warnings`) and the count of what each
@@ -412,7 +412,7 @@ def hold_stations_in_reach(
             df,
             cast("dt.datetime | None", request.start),
             cast("dt.datetime | None", request.end),
-            cast("Options", request.options).station_window_end_buffer,
+            cast("Options", request.options).station_end_tolerance_days,
         )
     if request._check_reach is not None:  # noqa: SLF001
         request._check_reach(df.get_column("station_id").n_unique())  # noqa: SLF001
@@ -485,7 +485,7 @@ def count_stations_in_reach(
         if not isinstance(parameter, ParameterModel) or parameter.name not in covered:
             continue
         dataset = parameter.dataset
-        radius = options.geo_station_distance_for(parameter.name, dataset.resolution.name)
+        radius = options.estimate_radius_for(parameter.name, dataset.resolution.name)
         # which stations can answer this parameter is a different question from what they report:
         # a station that stands only in another dataset's index holds none of this dataset's
         # readings, so the walk passes over it however near it is, and counting it here would keep
@@ -571,7 +571,7 @@ def parameters_awaiting_a_station(
     A parameter opens an entry of its own in `param_dict` only at the first station it takes, so one whose stations
     are all further out than those the others finished on is not in it, and `all(finished)` over `param_dict` would
     let the walk end before it: it would have no value, where asked alone it has one (GH-4567). Every parameter asked
-    for waits for its first station until the walk is past its own radius (`geo_station_distance_for`), and not at
+    for waits for its first station until the walk is past its own radius (`estimate_radius_for`), and not at
     all where the ranking holds no station of its dataset within it.
 
     One that falls with height, where an elevation is asked about, can be answered only by a station that reports
@@ -584,7 +584,7 @@ def parameters_awaiting_a_station(
     for param_key, in_reach in counts.items():
         if param_key in param_dict or not in_reach.total:
             continue
-        if station_distance > options.geo_station_distance_for(param_key[2], param_key[0]):
+        if station_distance > options.estimate_radius_for(param_key[2], param_key[0]):
             continue
         if elevation is not None and falls_with_height(param_key[2]):
             furthest = in_reach.furthest_with_elevation
@@ -622,13 +622,13 @@ def parameters_out_of_range(param_dict: dict, options: Options, station_distance
     """Find the parameters of the walk no station this far out, or further, can still be taken for (GH-4556).
 
     The walk goes outwards, and a parameter takes only the stations within its own radius
-    (`geo_station_distance_for`): once a station stands beyond it, none after it can add to the parameter, finished
+    (`estimate_radius_for`): once a station stands beyond it, none after it can add to the parameter, finished
     or not, so one that is not finished (its stations never surround the point) does not keep the walk reading.
     """
     return {
         param_key
         for param_key in param_dict
-        if station_distance > options.geo_station_distance_for(param_key[2], param_key[0])
+        if station_distance > options.estimate_radius_for(param_key[2], param_key[0])
     }
 
 
@@ -865,8 +865,8 @@ def reduce_to_elevation(
 def extract_station_values(
     param_data: _ParameterData,
     result_series_param: pl.Series,
-    min_gain_of_value_pairs: float,
-    num_additional_stations: int,
+    estimate_min_gain: float,
+    estimate_extra_stations: int,
     *,
     valid_station_groups_exists: bool,
 ) -> bool:
@@ -880,8 +880,8 @@ def extract_station_values(
     # 2. a gain of 10% of timestamps with at least 4 existing values over all stations is seen OR
     # 3. an additional stations_counter is below 3 (used if a station has really no or few values)
     cond1 = param_data.values.shape[1] < 5  # 5: dates plus 4 values
-    cond2 = calculate_gain_of_value_pairs(param_data.values, result_series_param) >= min_gain_of_value_pairs
-    cond3 = param_data.additional_station_counter < num_additional_stations
+    cond2 = calculate_gain_of_value_pairs(param_data.values, result_series_param) >= estimate_min_gain
+    cond3 = param_data.additional_station_counter < estimate_extra_stations
     if not valid_station_groups_exists or cond1 or cond2 or cond3:  # timestamps + 4 stations
         if not (cond1 or cond2):
             param_data.additional_station_counter += 1

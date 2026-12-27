@@ -167,7 +167,6 @@ def _estimate(estimate: str, point: tuple[float, float], *parameters: str, **kwa
 
 
 ESTIMATES = ["interpolate", "summarize"]
-PREFIX = {"interpolate": "interpolation", "summarize": "summary"}
 
 
 # --- no station within the distance ------------------------------------------------------------------------------
@@ -186,10 +185,9 @@ def test_no_station_within_the_distance_is_told_with_the_distance_the_nearest_st
     (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
     assert warning["parameter"] == TEMPERATURE
     message = warning["message"]
-    option = f"{PREFIX[estimate]}_station_distance_homogeneous"
+    option = "estimate_radius_smooth"
     assert message.startswith("No station of daily/climate_summary with a record in the window is within 40 km")
     assert f"`{option}`" in message
-    assert "`geo_station_distance_homogeneous` of `Options` in the library" in message
     assert "The nearest station with a record in the window, 00001 (Alpha), is 64.4 km away" in message
     # 64.4 km: the option at 65 reaches it, and the text does not say that the station holds a value
     assert f"`{option}` at 65 or more reaches it" in message
@@ -204,7 +202,7 @@ def test_the_value_the_warning_names_reaches_the_station_and_the_answer_is_not_e
     """65 km, as the warning says, reaches the station: a summary has its value, an interpolation is null (below)."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
 
-    result = _estimate(estimate, POINT, TEMPERATURE, options=Options(geo_station_distance_homogeneous=65))
+    result = _estimate(estimate, POINT, TEMPERATURE, options=Options(estimate_radius_smooth=65))
 
     assert not result.df.is_empty()
     assert _told(NO_STATION_WITHIN_DISTANCE) == []
@@ -215,7 +213,7 @@ def test_the_value_the_warning_names_reaches_the_station_and_the_answer_is_not_e
 def test_the_distance_of_a_quantity_that_decorrelates_fast_is_the_option_times_the_resolution(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Precipitation at daily resolution has 20 km times 2: the warning says 40, names `heterogeneous`, the factor."""
+    """Daily precipitation has 20 km times 2: the warning says 40, names the patchy option and the factor."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "precipitation_amount"))
 
     _estimate("summarize", POINT, PRECIPITATION)
@@ -223,28 +221,22 @@ def test_the_distance_of_a_quantity_that_decorrelates_fast_is_the_option_times_t
     (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
     message = warning["message"]
     assert "within 40 km of the point (the distance for precipitation_amount, set by " in message
-    assert "`summary_station_distance_heterogeneous`;" in message
+    assert "`estimate_radius_patchy`" in message
     # 64.4 km is 32.2 times the factor 2: the option at 33 reaches it
-    assert (
-        "`summary_station_distance_heterogeneous` at 33 or more (the distance is the option times 2 at daily" in message
-    )
+    assert "`estimate_radius_patchy` at 33 or more (the distance is the option times 2 at daily" in message
 
 
 def test_a_distance_named_for_the_parameter_is_told_as_that_option(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A radius set for the parameter by hand is `*_station_distance`, and the warning says what to set it to."""
+    """A radius set for the parameter by hand is `estimate_radius`, and the warning says what to set it to."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
-    options = Options(geo_station_distance={"temperature_air_mean_2m": 10})
+    options = Options(estimate_radius={"temperature_air_mean_2m": 10})
 
     _estimate("interpolate", POINT, TEMPERATURE, options=options)
 
     (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
     message = warning["message"]
-    assert (
-        "within 10 km of the point (the distance for temperature_air_mean_2m, set by `interpolation_station_distance`;"
-        in message
-    )
-    assert "`geo_station_distance` of `Options` in the library" in message
-    assert "`interpolation_station_distance` with temperature_air_mean_2m at 65 or more reaches it" in message
+    assert "within 10 km of the point (the distance for temperature_air_mean_2m, set by `estimate_radius`)" in message
+    assert "`estimate_radius` with temperature_air_mean_2m at 65 or more reaches it" in message
 
 
 def test_parameters_of_a_dataset_with_the_same_distance_are_told_once_and_others_apart(
@@ -270,7 +262,7 @@ def test_a_parameter_with_a_station_in_reach_is_not_told_while_another_without_o
 ) -> None:
     """The warning is per parameter: the nearest station is 64.4 km away, in reach of 70 km and out of the 40 km."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m", "precipitation_amount"))
-    options = Options(geo_station_distance={"temperature_air_mean_2m": 70})
+    options = Options(estimate_radius={"temperature_air_mean_2m": 70})
 
     result = _estimate("summarize", POINT, TEMPERATURE, PRECIPITATION, options=options)
 
@@ -299,9 +291,9 @@ def _suggested(message: str) -> float:
 @pytest.mark.parametrize(
     ("parameter", "name", "option", "tool"),
     [
-        (TEMPERATURE, "temperature_air_mean_2m", "geo_station_distance_homogeneous", "summarize"),
-        (PRECIPITATION, "precipitation_amount", "geo_station_distance_heterogeneous", "summarize"),
-        (TEMPERATURE, "temperature_air_mean_2m", "geo_station_distance_homogeneous", "interpolate"),
+        (TEMPERATURE, "temperature_air_mean_2m", "estimate_radius_smooth", "summarize"),
+        (PRECIPITATION, "precipitation_amount", "estimate_radius_patchy", "summarize"),
+        (TEMPERATURE, "temperature_air_mean_2m", "estimate_radius_smooth", "interpolate"),
     ],
     ids=["homogeneous", "heterogeneous, times the factor of daily", "interpolate"],
 )
@@ -325,7 +317,7 @@ def test_a_factor_of_zero_for_the_resolution_gets_no_number_and_the_request_stil
 ) -> None:
     """The distance is the option times 0: no value of the option reaches a station, and nothing divides by 0."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "precipitation_amount"))
-    options = Options(geo_station_distance_resolution_factors={"daily": 0})
+    options = Options(estimate_radius_factors={"daily": 0})
 
     result = _estimate("summarize", POINT, PRECIPITATION, options=options)
 
@@ -333,10 +325,8 @@ def test_a_factor_of_zero_for_the_resolution_gets_no_number_and_the_request_stil
     (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
     message = warning["message"]
     assert "within 0 km of the point" in message
-    assert (
-        "00001 (Alpha), is 64.4 km away, but no value of `summary_station_distance_heterogeneous` reaches it" in message
-    )
-    assert "the option times 0 at daily resolution (`geo_station_distance_resolution_factors`)" in message
+    assert "00001 (Alpha), is 64.4 km away, but no value of `estimate_radius_patchy` reaches it" in message
+    assert "the option times 0 at daily resolution (`estimate_radius_factors`)" in message
     assert "or more" not in message
 
 
@@ -346,15 +336,15 @@ def test_an_infinite_radius_times_a_factor_of_zero_is_0_and_not_unbounded(
 ) -> None:
     """`inf * 0` is NaN, read as unbounded; a factor of 0 reaches no station, and that is what is told (GH-4809)."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "precipitation_amount"))
-    options = Options(geo_station_distance_heterogeneous=math.inf, geo_station_distance_resolution_factors={"daily": 0})
+    options = Options(estimate_radius_patchy=math.inf, estimate_radius_factors={"daily": 0})
 
-    assert options.geo_station_distance_for("precipitation_amount", "daily") == 0.0
+    assert options.estimate_radius_for("precipitation_amount", "daily") == 0.0
     # the option is not 0 at another resolution, and a factor that is infinite does not make a 0 radius unbounded either
-    assert options.geo_station_distance_for("precipitation_amount", "hourly") == math.inf
+    assert options.estimate_radius_for("precipitation_amount", "hourly") == math.inf
     assert (
-        Options(
-            geo_station_distance_heterogeneous=0, geo_station_distance_resolution_factors={"daily": math.inf}
-        ).geo_station_distance_for("precipitation_amount", "daily")
+        Options(estimate_radius_patchy=0, estimate_radius_factors={"daily": math.inf}).estimate_radius_for(
+            "precipitation_amount", "daily"
+        )
         == 0.0
     )
 
@@ -372,14 +362,14 @@ def test_an_option_of_zero_times_an_infinite_factor_asks_for_more_than_zero(
 ) -> None:
     """The reverse: an option of 0 is 0 whatever the factor, and the text says any value above 0 reaches the station."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "precipitation_amount"))
-    options = Options(geo_station_distance_heterogeneous=0, geo_station_distance_resolution_factors={"daily": math.inf})
+    options = Options(estimate_radius_patchy=0, estimate_radius_factors={"daily": math.inf})
 
     result = _estimate(estimate, POINT, PRECIPITATION, options=options)
 
     assert result.df.is_empty()
     (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
     assert "within 0 km of the point" in warning["message"]
-    assert "`" + PREFIX[estimate] + "_station_distance_heterogeneous` above 0" in warning["message"]
+    assert "`estimate_radius_patchy` above 0" in warning["message"]
     assert "or more" not in warning["message"]
 
 
@@ -389,7 +379,7 @@ def test_a_nan_factor_with_an_option_of_zero_is_still_unbounded_and_answers(
 ) -> None:
     """A NaN stays unbounded, as it was read: the request is answered, with no text built from the NaN."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "precipitation_amount"))
-    options = Options(geo_station_distance_heterogeneous=0, geo_station_distance_resolution_factors={"daily": math.nan})
+    options = Options(estimate_radius_patchy=0, estimate_radius_factors={"daily": math.nan})
 
     result = _estimate(estimate, POINT, PRECIPITATION, options=options)
 
@@ -540,7 +530,7 @@ def test_stations_that_do_not_surround_the_point_are_told_as_such_and_not_as_out
     """Widened to 120 km the four stations are in reach, all on one side: the row is null, and the warning says why."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
 
-    result = _estimate("interpolate", POINT, TEMPERATURE, options=Options(geo_station_distance_homogeneous=120))
+    result = _estimate("interpolate", POINT, TEMPERATURE, options=Options(estimate_radius_smooth=120))
 
     assert result.df.get_column("value").to_list() == [None]
     assert result.df.get_column("taken_station_ids").to_list() == [[]]
@@ -552,7 +542,7 @@ def test_stations_that_do_not_surround_the_point_are_told_as_such_and_not_as_out
         "4 stations within 120 km gave a value (the nearest 64.4 km away), and no four of them surround the point"
         in message
     )
-    assert "`interpolation_station_distance_homogeneous`; `geo_station_distance_homogeneous` of `Options`" in message
+    assert "`estimate_radius_smooth`" in message
     assert "`summarize` takes the nearest station's value" in message
 
 
@@ -562,7 +552,7 @@ def test_fewer_than_four_stations_are_told_as_such(monkeypatch: pytest.MonkeyPat
     readings.pop("00004")
 
     _serve(monkeypatch, SOUTH_EAST, readings)
-    _estimate("interpolate", POINT, TEMPERATURE, options=Options(geo_station_distance_homogeneous=120))
+    _estimate("interpolate", POINT, TEMPERATURE, options=Options(estimate_radius_smooth=120))
 
     (warning,) = _told(POINT_NOT_SURROUNDED)
     assert "3 stations within 120 km gave a value" in warning["message"]
@@ -574,7 +564,7 @@ def test_one_station_is_told_in_the_singular(monkeypatch: pytest.MonkeyPatch) ->
     """A single station that gave a value: the text does not say stations."""
     _serve(monkeypatch, SOUTH_EAST, {"00001": {"temperature_air_mean_2m": {DAY: 15.0}}})
 
-    _estimate("interpolate", POINT, TEMPERATURE, options=Options(geo_station_distance_homogeneous=120))
+    _estimate("interpolate", POINT, TEMPERATURE, options=Options(estimate_radius_smooth=120))
 
     (warning,) = _told(POINT_NOT_SURROUNDED)
     assert "One station within 120 km gave a value (the nearest 64.4 km away)" in warning["message"]
@@ -773,7 +763,7 @@ def test_a_parameter_that_can_take_no_station_further_out_does_not_keep_the_walk
     }
     _serve(monkeypatch, stations, readings)
     downloaded = _downloaded(monkeypatch)
-    options = Options(geo_station_distance={"precipitation_amount": 15.0})
+    options = Options(estimate_radius={"precipitation_amount": 15.0})
 
     def read(*parameters: str) -> set[str]:
         downloaded.clear()
@@ -811,7 +801,7 @@ def test_the_loss_of_a_station_read_after_the_walk_was_done_by_the_radius_is_not
     }
     _serve(monkeypatch, stations, readings)
     _withdrawing(monkeypatch, "20005")
-    options = Options(geo_station_distance={"precipitation_amount": 15.0})
+    options = Options(estimate_radius={"precipitation_amount": 15.0})
 
     _estimate("interpolate", INSIDE, TEMPERATURE, PRECIPITATION, options=options)
 
@@ -829,7 +819,7 @@ def test_a_station_exactly_at_the_radius_is_still_taken_and_the_walk_does_not_st
     ranked = _request(TEMPERATURE).filter_by_distance(latlon=INSIDE, distance=40)
     distances = dict(zip(ranked.df.get_column("station_id"), ranked.df.get_column("distance"), strict=True))
     farthest = max(distances, key=distances.__getitem__)
-    options = Options(geo_station_distance={"temperature_air_mean_2m": distances[farthest]})
+    options = Options(estimate_radius={"temperature_air_mean_2m": distances[farthest]})
 
     result = _estimate("interpolate", INSIDE, TEMPERATURE, options=options)
 
@@ -921,7 +911,7 @@ def test_a_parameter_that_no_station_within_its_radius_holds_does_not_keep_the_w
     }
     _serve(monkeypatch, {**AROUND, **CLOSE, **beyond}, readings)
     downloaded = _downloaded(monkeypatch)
-    options = Options(geo_station_distance={"temperature_air_mean_2m": 90.0})
+    options = Options(estimate_radius={"temperature_air_mean_2m": 90.0})
 
     def read(*parameters: str) -> set[str]:
         downloaded.clear()
@@ -1164,7 +1154,7 @@ def test_the_warning_is_told_alike_on_the_library_the_command_line_rest_and_the_
 
     (warning,) = told["rest"]
     assert warning["code"] == NO_STATION_WITHIN_DISTANCE
-    assert f"`{PREFIX[estimate]}_station_distance_homogeneous`" in warning["message"]
+    assert "`estimate_radius_smooth`" in warning["message"]
     assert told["cli"] == told["rest"] == told["mcp"] == told["library"]
     assert told["header"] == [{"code": NO_STATION_WITHIN_DISTANCE}]
 
@@ -1179,7 +1169,7 @@ def test_rest_answers_an_empty_list_with_the_warning_and_the_widened_answer_with
     first = client.get("/api/interpolate", params=_arguments(TEMPERATURE, POINT)).json()
     widened = client.get(
         "/api/interpolate",
-        params=_arguments(TEMPERATURE, POINT, {"interpolation_station_distance_homogeneous": "120"}),
+        params=_arguments(TEMPERATURE, POINT, {"estimate_radius_smooth": "120"}),
     ).json()
 
     assert first["values"] == []
@@ -1189,9 +1179,9 @@ def test_rest_answers_an_empty_list_with_the_warning_and_the_widened_answer_with
 
 
 def test_the_point_not_surrounded_warning_is_told_alike_on_every_surface(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The distance is the host's default here (`WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS`), which every surface reads."""
+    """The distance is the host's default here (`WD_TS_ESTIMATE_RADIUS_SMOOTH`), which every surface reads."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS", "120")
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS_SMOOTH", "120")
 
     told = _surfaces(
         lambda: _request(TEMPERATURE).interpolate(POINT),
@@ -1398,15 +1388,15 @@ def test_a_category_is_summarized_within_the_radius_of_its_class(monkeypatch: py
     """A form of precipitation decorrelates as precipitation does: 20 km at hourly resolution, the table's class."""
     options = Options()
 
-    assert options.geo_station_distance_for("precipitation_form", "hourly") == 20.0
-    assert options.geo_station_distance_for("uv_index_max", "hourly") == 40.0
-    assert options.geo_station_distance_for("count_days_frost", "monthly") == 40.0
+    assert options.estimate_radius_for("precipitation_form", "hourly") == 20.0
+    assert options.estimate_radius_for("uv_index_max", "hourly") == 40.0
+    assert options.estimate_radius_for("count_days_frost", "monthly") == 40.0
     # a category outside the radius of its class is not taken from a station beyond it
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "precipitation_form"))
-    result = _estimate("summarize", POINT, FORM, options=Options(geo_station_distance_heterogeneous=5))
+    result = _estimate("summarize", POINT, FORM, options=Options(estimate_radius_patchy=5))
     assert result.df.is_empty()
     (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
-    assert "set by `summary_station_distance_heterogeneous`" in warning["message"]
+    assert "set by `estimate_radius_patchy`" in warning["message"]
 
 
 @pytest.mark.parametrize("estimate", ESTIMATES)
@@ -1468,7 +1458,7 @@ def test_the_radius_and_the_count_of_stations_read_the_parameters_that_are_estim
     left_out = UNCOVERED[estimate][0].rsplit("/", 1)[1]
     reached: list[int] = []
     begin_response()
-    request = _request(UNCOVERED[estimate][0], TEMPERATURE, options=Options(geo_station_distance={left_out: 500.0}))
+    request = _request(UNCOVERED[estimate][0], TEMPERATURE, options=Options(estimate_radius={left_out: 500.0}))
     request._check_reach = reached.append  # noqa: SLF001
 
     getattr(request, estimate)(POINT)
@@ -1552,7 +1542,7 @@ def test_an_infinite_radius_still_reaches_every_station(monkeypatch: pytest.Monk
     """`filter_by_distance` refuses an infinite distance (GH-4770); the options' radius is capped for the ranking."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
 
-    result = _estimate(estimate, POINT, TEMPERATURE, options=Options(geo_station_distance_homogeneous=math.inf))
+    result = _estimate(estimate, POINT, TEMPERATURE, options=Options(estimate_radius_smooth=math.inf))
 
     assert not result.df.is_empty()
     assert _told(NO_STATION_WITHIN_DISTANCE) == []
@@ -1580,7 +1570,7 @@ def test_a_nan_radius_is_not_taken_for_a_distance_the_caller_gave(
 ) -> None:
     """The options do not refuse NaN; it is read as unbounded, as before, and not refused as a NaN `distance`."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
-    options = Options(geo_station_distance={"temperature_air_mean_2m": math.nan})
+    options = Options(estimate_radius={"temperature_air_mean_2m": math.nan})
 
     result = _estimate(estimate, POINT, TEMPERATURE, options=options)
 
@@ -1590,7 +1580,7 @@ def test_a_nan_radius_is_not_taken_for_a_distance_the_caller_gave(
 def test_a_nan_radius_after_another_does_not_cut_the_ranking_to_the_other(monkeypatch: pytest.MonkeyPatch) -> None:
     """`max(40, nan)` is 40: the NaN radius is unbounded wherever it stands, so the station 64 km away is ranked."""
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m", "precipitation_amount"))
-    options = Options(geo_station_distance={"precipitation_amount": math.nan})
+    options = Options(estimate_radius={"precipitation_amount": math.nan})
 
     result = _estimate("summarize", POINT, TEMPERATURE, PRECIPITATION, options=options)
 
@@ -1768,7 +1758,7 @@ def test_a_nearby_station_left_out_beside_four_that_do_not_surround_the_point_is
     _serve(monkeypatch, stations, _on(stations, "temperature_air_mean_2m"), elevations={"00005": None})
     begin_response()
 
-    _request(TEMPERATURE, options=Options(geo_station_distance_homogeneous=200)).interpolate(POINT, elevation=500.0)
+    _request(TEMPERATURE, options=Options(estimate_radius_smooth=200)).interpolate(POINT, elevation=500.0)
 
     assert [warning["code"] for warning in recorded_warnings()] == ["elevation-unknown"]
 
@@ -1811,9 +1801,7 @@ def test_four_stations_of_known_height_that_do_not_surround_the_point_are_told_a
     _serve(monkeypatch, stations, _on(stations, "temperature_air_mean_2m"), elevations={"00005": None})
     begin_response()
 
-    result = _request(TEMPERATURE, options=Options(geo_station_distance_homogeneous=200)).interpolate(
-        POINT, elevation=500.0
-    )
+    result = _request(TEMPERATURE, options=Options(estimate_radius_smooth=200)).interpolate(POINT, elevation=500.0)
 
     assert result.df["value"].to_list() == [None]
     (warning,) = recorded_warnings()

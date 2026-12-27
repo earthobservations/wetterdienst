@@ -68,6 +68,10 @@ MISSING_VALUE_MARKER_MESSAGE = (
     "not in the answer, without it the text the source wrote is the `raw:` token of their quality_flags."
 )
 
+#: the code of the warning a REST answer carries when the request named an option by the name it had before 1.0.0
+#: (GH-5183, `ui.renamed_query`), one for each such name
+DEPRECATED_OPTION = "deprecated-option"
+
 #: the code of the warning that counts the wind directions the source wrote as a calm (GH-3696): a calm is a state of
 #: the wind with no direction, not a reading that is missing, so `missing-value-marker` does not count them
 CALM_WIND_DIRECTION = "calm-wind-direction"
@@ -530,13 +534,23 @@ def note_skipped_download(cause: SkipCause, *, whole_request: bool = False) -> N
         note(whole_request, cause)
 
 
+#: what was said of the request before its handler began its record, such as an old query parameter that was read
+_CARRIED: ContextVar[tuple[ResponseWarning, ...]] = ContextVar("wetterdienst_carried_warnings", default=())
+
+
+def carry_warnings(warnings: Sequence[ResponseWarning]) -> None:
+    """Have the next `begin_response` of this context start with `warnings`."""
+    _CARRIED.set(tuple(warnings))
+
+
 def begin_response() -> None:
     """Start recording the warnings of the request being served, forgetting those of an earlier one.
 
     Whatever served the request before is forgotten too: the lists belong to the context the request runs
-    in, which is a thread of the server for each request and the process for the command line.
+    in, which is a thread of the server for each request and the process for the command line. What was carried to
+    the request (`carry_warnings`) begins the record.
     """
-    _RECORDED.set([])
+    _RECORDED.set([*_CARRIED.get()])
     _COUNTED.set({})
 
 

@@ -147,7 +147,7 @@ def get_interpolated_df(
         data_updated=data_updated,
         placements=placements,
     )
-    df = calculate_interpolation(utm_x, utm_y, stations_dict, param_dict, options.geo_use_nearby_station_distance)
+    df = calculate_interpolation(utm_x, utm_y, stations_dict, param_dict, options.estimate_nearby_radius)
     warn_unsurrounded(df, param_dict, stations_dict, dropped_for_elevation, utm_x=utm_x, utm_y=utm_y, options=options)
     # after the frame is built, not before: a parameter the exclusions left with three stations
     # holds columns and still interpolates to nothing, and only the frame knows that
@@ -157,7 +157,7 @@ def get_interpolated_df(
         dropped_for_elevation,
         elevation,
         stations_needed=STATIONS_NEEDED,
-        nearby_station_distance=options.geo_use_nearby_station_distance,
+        nearby_station_distance=options.estimate_nearby_radius,
         too_few=too_few,
     )
     return df
@@ -184,7 +184,7 @@ def warn_unsurrounded(
     `has_valid_station_group` does, which a group search that stopped at its cap cannot contradict.
     """
     answered = set(df.drop_nulls("value").select("resolution", "dataset", "parameter").unique().iter_rows())
-    nearby = options.geo_use_nearby_station_distance
+    nearby = options.estimate_nearby_radius
     unanswered = []
     for param_key, param_data in param_dict.items():
         if param_key in answered or param_data.finished:
@@ -292,9 +292,9 @@ def request_stations(  # noqa: C901, PLR0915
         request.interpolatable_parameters,
         zero_is_unknown=zero_is_unknown,
     )
-    warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude), kind="interpolation")
+    warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude))
     unanswerable = unanswerable_at_elevation(counts, elevation)
-    too_few = too_few_for_an_interpolation(counts, STATIONS_NEEDED, options.geo_use_nearby_station_distance)
+    too_few = too_few_for_an_interpolation(counts, STATIONS_NEEDED, options.estimate_nearby_radius)
     if unanswerable and unanswerable == set(counts):
         # every parameter asked for falls with height and not one station in reach reports one:
         # true of the request whatever the stations hold, so it is said without downloading them
@@ -430,8 +430,8 @@ def apply_station_values_per_parameter(
         station: dict containing the station data
         elevation: elevation of the point in metres, to bring each station's readings to
         dropped_for_elevation: how many stations each parameter lost for having no elevation
-        min_gain_of_value_pairs: minimum gain of value pairs to add a station
-        num_additional_stations: number of additional stations to add if the gain is not reached
+        estimate_min_gain: minimum gain of value pairs to add a station
+        estimate_extra_stations: number of additional stations to add if the gain is not reached
         stations_dict: the stations taken so far, by id, with their place in the frame of the point and their distance
         point: the point in that frame
 
@@ -456,7 +456,7 @@ def apply_station_values_per_parameter(
             continue
         # the radius follows the resolution for a parameter that decorrelates fast in space, so it
         # is asked for per parameter and resolution rather than read off a mapping
-        station_distance = options.geo_station_distance_for(parameter.name, dataset.resolution.name)
+        station_distance = options.estimate_radius_for(parameter.name, dataset.resolution.name)
         if station["distance"] > station_distance:
             log.info(f"Station for parameter {parameter.name} is too far away")
             continue
@@ -514,8 +514,8 @@ def apply_station_values_per_parameter(
         contributed |= extract_station_values(
             param_data,
             result_series_param,
-            min_gain_of_value_pairs=stations_ranked.options.geo_min_gain_of_value_pairs,
-            num_additional_stations=stations_ranked.options.geo_num_additional_stations,
+            estimate_min_gain=stations_ranked.options.estimate_min_gain,
+            estimate_extra_stations=stations_ranked.options.estimate_extra_stations,
             valid_station_groups_exists=own,
         )
     return contributed
@@ -526,7 +526,7 @@ def calculate_interpolation(
     utm_y: float,
     stations_dict: dict,
     param_dict: dict,
-    use_nearby_station_distance: float | None,
+    estimate_nearby_radius: float | None,
 ) -> pl.DataFrame:
     """Calculate the interpolation for the given data.
 
@@ -535,7 +535,7 @@ def calculate_interpolation(
         utm_y: latitude in UTM
         stations_dict: dict containing the station data including the location
         param_dict: dict containing the parameter data
-        use_nearby_station_distance: distance in km to use nearby stations for interpolation
+        estimate_nearby_radius: distance in km to use nearby stations for interpolation
 
     Returns:
         DataFrame containing the interpolated data
@@ -554,7 +554,7 @@ def calculate_interpolation(
     nearby_stations = [
         station_id
         for station_id, (_, _, distance) in stations_dict.items()
-        if use_nearby_station_distance is not None and distance < use_nearby_station_distance
+        if estimate_nearby_radius is not None and distance < estimate_nearby_radius
     ]
     for (resolution, dataset, parameter), param_data in param_dict.items():
         if param_data.values.width < 2:

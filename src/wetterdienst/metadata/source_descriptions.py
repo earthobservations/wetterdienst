@@ -1263,7 +1263,7 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
         ("hourly", "large", "dd"): "Wind direction",
         ("hourly", "large", "drr1"): (
             "Duration of precipitation within the last hour. 0 for most rainy hours at 10382 (Berlin-Tegel) and not "
-            "given at all at some stations (10961, Zugspitze), which `skip_empty` then drops."
+            "given at all at some stations (10961, Zugspitze), which `min_coverage` then drops."
         ),
         ("hourly", "large", "e_dd"): "Absolute error wind direction",
         ("hourly", "large", "e_ff"): "Absolute error wind speed 10m above surface",

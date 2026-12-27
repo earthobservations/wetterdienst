@@ -422,15 +422,15 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     #: (GH-3682)
     _rejected_in_window: int = field(default=0, init=False, repr=False, compare=False)
     _rejected_by_check: dict[str, int] = field(default_factory=dict, init=False, repr=False, compare=False)
-    #: under `skip_empty` with the nulls dropped, the `resolution, dataset, parameter` of the readings in the window
+    #: under `min_coverage` with the nulls dropped, the `resolution, dataset, parameter` of the readings in the window
     #: before `drop_nulls` took the nulls out (null or not), in the station in hand: the rows the station has with the
     #: nulls kept, which tell `station-skipped` of a station they empty just the same (GH-3567)
     _window_parameters: list[pl.DataFrame] = field(default_factory=list, init=False, repr=False, compare=False)
-    #: under `skip_empty`, the span of the readings in the window per `resolution, dataset` (`first`, `last`) before
+    #: under `min_coverage`, the span of the readings in the window per `resolution, dataset` (`first`, `last`) before
     #: `drop_nulls` took the nulls out, in the station in hand: the series `_get_actual_percentage` measures a request
     #: without a window against, which is the same with the nulls dropped as with them kept (GH-3578)
     _window_spans: list[pl.DataFrame] = field(default_factory=list, init=False, repr=False, compare=False)
-    #: under `skip_empty`, the number of readings in the window per `resolution, dataset, parameter` (`rows`) before
+    #: under `min_coverage`, the number of readings in the window per `resolution, dataset, parameter` (`rows`) before
     #: `drop_nulls` took the nulls out, in the station in hand: what `_get_actual_percentage` divides by where the
     #: resolution has no grid to count against, the same with the nulls dropped as with them kept (GH-3578)
     _window_rows: list[pl.DataFrame] = field(default_factory=list, init=False, repr=False, compare=False)
@@ -486,13 +486,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         Converted for every dataset the request reads, as it is for each station later (`limits_in_canonical`): a bound
         outside the domain of a unit (a negative Beaufort number as m/s) is the request's error, a 400 for REST.
         """
-        if not self._sr.options.limits:
+        if not self._sr.options.value_limits:
             return
         for dataset, _ in group_parameters_by_dataset(cast("Iterable[ParameterModel]", self._sr.request.parameters)):
             limits_in_canonical(
                 plan_for(self._network(), dataset),
                 dataset,
-                self._sr.options.limits,
+                self._sr.options.value_limits,
                 self._unit_converter,
                 convert_units=self._sr.options.convert_units,
             )
@@ -651,7 +651,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
         `filter`, `sort`, `first` and `by` choose the rows of each station (`RowSelection`): the readings that meet the
         conditions, the first of each group in the order of `sort`. They are applied to a station after it is counted
-        for a `rank` and for `skip_empty`, so that they change which rows come back and never which stations are read.
+        for a `rank` and for `min_coverage`, so that they change which rows come back and never which stations are read.
         Each result carries what was searched of its station (`ValuesResult.search`). A `by` that spans stations needs
         the whole answer, and is refused here: use `all`. `max_rows` caps the answer, which `query` has station by
         station: each station's rows are cut to it, and the cap of the whole is the caller's (`all` does it).
@@ -720,8 +720,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 for (station_id,), meta in groups
                 if asked is not None and self._begins_after_window(meta)
             ],
-            # `skip_empty` tells a station with a reading, all null, by `station-skipped` (`_leave_out_emptied`)
-            nulls_dropped=self._sr.options.drop_nulls_effective and not self._sr.options.skip_empty,
+            # `min_coverage` tells a station with a reading, all null, by `station-skipped` (`_leave_out_emptied`)
+            nulls_dropped=self._sr.options.drop_nulls_effective and self._sr.options.min_coverage is None,
             left_out=self._left_out_of_estimate,
         )
         # mapping of original to humanized parameter names is always the same
@@ -778,9 +778,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 self._leave_out_emptied(station_id, rows, df_station_meta)
                 self._pass_over(rows, station_id)
                 continue
-            if self._sr.options.skip_empty:
+            if self._sr.options.min_coverage is not None:
                 percentage = self._get_actual_percentage(df=df, spans=self._station_spans(), rows=self._station_rows())
-                if percentage < self._sr.options.skip_threshold:
+                if percentage < self._sr.options.min_coverage:
                     # a parameter that holds nothing but nulls is a row the station has, with the nulls kept
                     self._note_nulls_dropped(rows)
                     self._warn_station_skipped(station_id, percentage, rows)
@@ -791,7 +791,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 df = self._humanize(df=df, humanized_parameters_mapping=hpm)
             uncut = df
             if self._cut_station_rows is not None:
-                # after the station counts (it read rows, a rank slot is spent, `skip_empty` judged it): the rows the
+                # after the station counts (it read rows, a rank slot is spent, `min_coverage` judged it): the rows the
                 # caller leaves out are no row of the answer, so they are neither searched nor chosen (GH-4767)
                 df = self._cut_station_rows(df)
             # what the selection searches, as the answer names it, counted before it chooses
@@ -891,7 +891,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     ) -> tuple[pl.DataFrame, Searched | None]:
         """Apply the selection to the rows of a station that is counted, and say what it searched there.
 
-        After the station is counted for a rank and for `skip_empty`: the rows chosen are the answer's, the station
+        After the station is counted for a rank and for `min_coverage`: the rows chosen are the answer's, the station
         read is what the options of the request decided.
         """
         if selection is None or searched is None:
@@ -905,7 +905,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         return df, search
 
     def _pass_over(self, rows: ParameterRows, station_id: str) -> None:
-        """Note that a rank walk passed a candidate over (an empty frame, or one below `skip_threshold`) for the next.
+        """Note that a rank walk passed a candidate over (an empty frame, or one below `min_coverage`) for the next.
 
         Only a rank walk replaces a station: a pick by ids, distance or name that drops one leaves the answer short of
         it, which `file-skipped` tells if its file was let go (GH-3552). Whether the replacement filled the rank is
@@ -915,20 +915,20 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             rows.passed_over(station_id)
 
     def _warn_station_skipped(self, station_id: str, percentage: float, rows: ParameterRows) -> None:
-        """Tell that `skip_empty` leaves the station out, for a share of actual values below the threshold."""
+        """Tell that `min_coverage` leaves the station out, for a share of actual values below the threshold."""
         rows.explained(station_id)
         warn_response(
             log,
             "station-skipped",
             f"station {station_id} is skipped as percentage of actual values ({percentage}) "
-            f"is below threshold ({self._sr.options.skip_threshold}).",
+            f"is below threshold ({self._sr.options.min_coverage}).",
             level=logging.INFO,
         )
 
     def _leave_out_emptied(self, station_id: str, rows: ParameterRows, df_station_meta: pl.DataFrame) -> None:
         """Tell of a station with nothing left in the window: `station-skipped` if it held readings, all nulls."""
         if self._note_nulls_dropped(rows):
-            # `skip_empty` leaves it out, as it does with the nulls kept
+            # `min_coverage` leaves it out, as it does with the nulls kept
             self._warn_station_skipped(station_id, 0.0, rows)
         self._tell_missing_value_markers(station_id, df_station_meta, emptied=True)
 
@@ -954,12 +954,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         )
 
     def _note_nulls_dropped(self, rows: ParameterRows) -> bool:
-        """Note the parameters the station has in the window before `drop_nulls`, of a station `skip_empty` leaves out.
+        """Note the parameters in the window before `drop_nulls`, of a station `min_coverage` leaves out.
 
-        With the nulls kept such a station has frames of nulls, which `skip_empty` leaves out and tells so; with them
+        With the nulls kept such a station has frames of nulls, which `min_coverage` leaves out and tells so; with them
         dropped (the long shape's default) the same station has the same rows, and `parameter-without-rows` says
         nothing of their parameters, as it says nothing of them with the nulls kept (GH-3567). `_window_parameters`
-        holds the parameters of every reading in the window, null or not, and is filled under `skip_empty` only. Gives
+        holds the parameters of every reading in the window, null or not, and is filled under `min_coverage` only. Gives
         whether the station had any reading in the window: one with none is left out unsaid, as it is with the nulls
         kept.
         """
@@ -990,18 +990,20 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     ) -> None:
         """Add the markers of the station in hand to the warning of the request, unless the station is left out.
 
-        Counted by `_process_dataset` for the station and told here, once the walk has not skipped it (`skip_empty`):
+        Counted by `_process_dataset` for the station and told here, once the walk has not skipped it (`min_coverage`):
         the count is of the readings of the answer, and a station that is not in it, or one that an estimate reads
         (`_count_missing_value_markers`), has none to tell (GH-3554). One sum for the request, which
         `count_response_warning` keeps, with the count at each station (and its name), which the message tells for the
         first few (GH-4424).
 
         A station `emptied` of its frame because the nulls were dropped is told when the request names it: the markers
-        are what the nulls were. Not where it would be left out all the same -- `skip_empty` skips a frame without a
+        are what the nulls were. Not where it would be left out all the same -- `min_coverage` skips a frame without a
         reading, as it does with the nulls kept, and a rank walk (`filter_by_rank`) walks past it. A pick by name
         takes the stations the name matches, and none takes the place of an emptied one.
         """
-        if emptied and (self._sr.options.skip_empty or self._sr._stations_filter == StationsFilter.BY_RANK):  # noqa: SLF001
+        if emptied and (
+            self._sr.options.min_coverage is not None or self._sr._stations_filter == StationsFilter.BY_RANK  # noqa: SLF001
+        ):
             return
         if self._count_missing_value_markers:
             name = self._name_of(df_station_meta)
@@ -1383,11 +1385,11 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         # straight to the unit asked for
         plan = plan_for(self._network(), dataset)
         rules = self._plausibility_rules(station_id, dataset)
-        # the bounds the caller set for the parameters of this dataset, in canonical units (`Options.limits`)
+        # the bounds the caller set for the parameters of this dataset, in canonical units (`Options.value_limits`)
         limits = limits_in_canonical(
             plan,
             dataset,
-            self._sr.options.limits,
+            self._sr.options.value_limits,
             self._unit_converter,
             convert_units=self._sr.options.convert_units,
         )
@@ -1459,7 +1461,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             self._calm_in_window += calms
             self._markers_in_window += written.height - calms
             self._count_rejected(nulled.filter(rejected))
-        if self._sr.options.skip_empty:
+        if self._sr.options.min_coverage is not None:
             # the span the nulls make with them kept, and the readings they are, which the coverage is measured
             # against where there is no window or no grid to count readings by, whether the nulls are dropped or not
             # (`_get_actual_percentage`)
@@ -1472,8 +1474,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 in_window.group_by("resolution", "dataset", "parameter").agg(pl.len().alias("rows"))
             )
         if self._sr.options.drop_nulls_effective:
-            if self._sr.options.skip_empty:
-                # what the station has with the nulls kept, were `skip_empty` to leave it out (`_query_stations`)
+            if self._sr.options.min_coverage is not None:
+                # what the station has with the nulls kept, were `min_coverage` to leave it out (`_query_stations`)
                 self._window_parameters.append(in_window.select("resolution", "dataset", "parameter").unique())
             df = df.drop_nulls(subset=["value"])
         return df
@@ -2011,7 +2013,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         return df_parameter.height
 
     def _given_timestamps(self, parameter: ParameterModel) -> pl.Series | None:  # noqa: ARG002
-        """Name the steps at which the source gives a parameter at the station in hand, for `skip_empty`, or None.
+        """Name the steps at which the source gives a parameter at the station in hand, for `min_coverage`, or None.
 
         Implemented by a provider whose product gives an element at some steps of its resolution only, which a share
         measured against every step of the grid (`_get_actual_percentage`) would read as a station that lacks values
@@ -2022,15 +2024,16 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         share is then the distinct slots of the resolution among them that the station has a value at, of those that
         lie in the window (or the span of the station's series). An empty series is a parameter given at no step at all,
         which counts as zero, as a parameter that came back with nothing does. A parameter given at steps, none of them
-        in the window, is not measured: there is nothing to share, so it is left out of `skip_criteria`'s min, mean and
+        in the window, is not measured: there is nothing to share, so it is left out of `min_coverage_by`'s min,
+        mean and
         max beside the parameters that are measured (a source that gives an element at 06 and 18 UTC has no say about a
         window of 07 to 17). A station whose every parameter is left out has nothing in the window and is skipped, as
         it is whatever `drop_nulls` and the shape are.
 
         Which of the file's steps to name is the provider's to say, and MOSMIX names those of the station's own rhythm
         (GH-5023). A station that has all the steps named is complete. An element the station never gives (`DRR1` at
-        10961, the Zugspitze) is named at every step the file gives, so it is zero coverage and `skip_empty` (with
-        `skip_criteria` "min") skips the station.
+        10961, the Zugspitze) is named at every step the file gives, so it is zero coverage and `min_coverage` (with
+        `min_coverage_by` "min") skips the station.
 
         Not implemented, which is what a provider that does not name its steps does, the steps are every slot of the
         resolution's grid over the window, as they always were.
@@ -2149,11 +2152,11 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             # station has nothing in the window and is skipped, as it is with the nulls dropped (an empty frame) and
             # as it was before the steps were named. Not measured only means a parameter has no say beside the others
             return 0.0
-        if self._sr.options.skip_criteria == "min":
+        if self._sr.options.min_coverage_by == "min":
             return min(measured)
-        if self._sr.options.skip_criteria == "mean":
+        if self._sr.options.min_coverage_by == "mean":
             return sum(measured) / len(measured)
-        if self._sr.options.skip_criteria == "max":
+        if self._sr.options.min_coverage_by == "max":
             return max(measured)
-        msg = "skip_criteria must be one of min, mean, max"
+        msg = "min_coverage_by must be one of min, mean, max"
         raise KeyError(msg)

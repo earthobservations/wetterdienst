@@ -2007,7 +2007,7 @@ def test_metno_frost_the_zero_of_a_daily_minus_one_is_not_judged_by_the_checks_a
             [("daily", "data", "precipitation_amount")],
             start=dt.datetime.fromisoformat(MEAN_STAMPS[0]),
             end=dt.datetime.fromisoformat(MEAN_STAMPS[2]),
-            options={"drop_nulls": drop_nulls, "limits": {"precipitation_amount": (0.5, None)}},
+            options={"drop_nulls": drop_nulls, "value_limits": {"precipitation_amount": (0.5, None)}},
         )
         df = values.all().df.sort("timestamp")
         measured_zero = [] if drop_nulls else [None]

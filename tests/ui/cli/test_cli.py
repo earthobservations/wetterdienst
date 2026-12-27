@@ -984,9 +984,8 @@ def test_cli_values_leaves_a_setting_no_option_was_given_for_to_the_environment(
         "WD_TS_HUMANIZE": "false",
         "WD_TS_CONVERT_UNITS": "false",
         "WD_TS_UNIT_TARGETS": '{"temperature": "degree_fahrenheit"}',
-        "WD_TS_SKIP_EMPTY": "true",
-        "WD_TS_SKIP_CRITERIA": "max",
-        "WD_TS_SKIP_THRESHOLD": "0.5",
+        "WD_TS_MIN_COVERAGE": "0.5",
+        "WD_TS_MIN_COVERAGE_BY": "max",
         "WD_TS_DROP_NULLS": "false",
     }
     options = _settings_of(monkeypatch, ["values", *_DWD_KL, "--stations=01048"], env)
@@ -994,9 +993,8 @@ def test_cli_values_leaves_a_setting_no_option_was_given_for_to_the_environment(
     assert options.humanize is False
     assert options.convert_units is False
     assert options.unit_targets == {"temperature": "degree_fahrenheit"}
-    assert options.skip_empty is True
-    assert options.skip_criteria == "max"
-    assert options.skip_threshold == 0.5
+    assert options.min_coverage == 0.5
+    assert options.min_coverage_by == "max"
     assert options.drop_nulls is False
     # an option given at its default value is given all the same
     options = _settings_of(
@@ -1008,9 +1006,8 @@ def test_cli_values_leaves_a_setting_no_option_was_given_for_to_the_environment(
             "--shape=long",
             "--humanize=true",
             "--convert-units=true",
-            "--skip-empty=false",
-            "--skip-criteria=min",
-            "--skip-threshold=0.95",
+            "--min-coverage=0.95",
+            "--min-coverage-by=min",
             "--drop-nulls=true",
         ],
         env,
@@ -1018,37 +1015,35 @@ def test_cli_values_leaves_a_setting_no_option_was_given_for_to_the_environment(
     assert options.shape == "long"
     assert options.humanize is True
     assert options.convert_units is True
-    assert options.skip_empty is False
-    assert options.skip_criteria == "min"
-    assert options.skip_threshold == 0.95
+    assert options.min_coverage == 0.95
+    assert options.min_coverage_by == "min"
     assert options.drop_nulls is True
 
 
 @pytest.mark.usefixtures("_no_ambient_settings")
-@pytest.mark.parametrize(("command", "kind"), [("interpolate", "interpolation"), ("summarize", "summary")])
+@pytest.mark.parametrize("command", ["interpolate", "summarize"])
 def test_cli_estimate_leaves_a_setting_no_option_was_given_for_to_the_environment(
     monkeypatch: pytest.MonkeyPatch,
     command: str,
-    kind: str,
 ) -> None:
     """Test the WD_TS_* variables set what `interpolate` and `summarize` were given no option for."""
     env = {
         "WD_TS_HUMANIZE": "false",
         "WD_TS_CONVERT_UNITS": "false",
-        "WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS": "60",
-        "WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS": "15",
-        "WD_TS_GEO_USE_NEARBY_STATION_DISTANCE": "0",
-        "WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS": "0.5",
-        "WD_TS_GEO_NUM_ADDITIONAL_STATIONS": "5",
+        "WD_TS_ESTIMATE_RADIUS_SMOOTH": "60",
+        "WD_TS_ESTIMATE_RADIUS_PATCHY": "15",
+        "WD_TS_ESTIMATE_NEARBY_RADIUS": "0",
+        "WD_TS_ESTIMATE_MIN_GAIN": "0.5",
+        "WD_TS_ESTIMATE_EXTRA_STATIONS": "5",
     }
     options = _settings_of(monkeypatch, [command, *_POINT_ARGS], env)
     assert options.humanize is False
     assert options.convert_units is False
-    assert options.geo_station_distance_homogeneous == 60
-    assert options.geo_station_distance_heterogeneous == 15
-    assert options.geo_use_nearby_station_distance == 0
-    assert options.geo_min_gain_of_value_pairs == 0.5
-    assert options.geo_num_additional_stations == 5
+    assert options.estimate_radius_smooth == 60
+    assert options.estimate_radius_patchy == 15
+    assert options.estimate_nearby_radius == 0
+    assert options.estimate_min_gain == 0.5
+    assert options.estimate_extra_stations == 5
     options = _settings_of(
         monkeypatch,
         [
@@ -1056,18 +1051,18 @@ def test_cli_estimate_leaves_a_setting_no_option_was_given_for_to_the_environmen
             *_POINT_ARGS,
             "--humanize=true",
             "--convert-units=true",
-            f"--{kind}-station-distance-homogeneous=40",
-            f"--{kind}-station-distance-heterogeneous=20",
+            "--estimate-radius-smooth=40",
+            "--estimate-radius-patchy=20",
             # a summary has no such option, it takes the nearest station with data
-            *(["--use-nearby-station-distance=0.5"] if command == "interpolate" else []),
+            *(["--estimate-nearby-radius=0.5"] if command == "interpolate" else []),
         ],
         env,
     )
     assert options.humanize is True
     assert options.convert_units is True
-    assert options.geo_station_distance_homogeneous == 40
-    assert options.geo_station_distance_heterogeneous == 20
-    assert options.geo_use_nearby_station_distance == (0.5 if command == "interpolate" else 0)
+    assert options.estimate_radius_smooth == 40
+    assert options.estimate_radius_patchy == 20
+    assert options.estimate_nearby_radius == (0.5 if command == "interpolate" else 0)
 
 
 @pytest.mark.usefixtures("_no_ambient_settings")
@@ -1075,17 +1070,17 @@ def test_cli_estimate_leaves_a_setting_no_option_was_given_for_to_the_environmen
     ("args", "message"),
     [
         (
-            ["interpolate", *_POINT_ARGS, '--interpolation-station-distance={"temperature_air_median": 10}'],
+            ["interpolate", *_POINT_ARGS, '--estimate-radius={"temperature_air_median": 10}'],
             (
-                "Error: Invalid value for '--interpolation-station-distance': Invalid parameters in "
-                "geo_station_distance: ['temperature_air_median'] not in the canonical parameters "
+                "Error: Invalid value for '--estimate-radius': Invalid parameters in "
+                "estimate_radius: ['temperature_air_median'] not in the canonical parameters "
                 "(got {'temperature_air_median': 10.0}).\n"
             ),
         ),
         (
-            ["summarize", *_POINT_ARGS, '--summary-station-distance={"temperature_air_mean_2m": -1}'],
+            ["summarize", *_POINT_ARGS, '--estimate-radius={"temperature_air_mean_2m": -1}'],
             (
-                "Error: Invalid value for '--summary-station-distance': temperature_air_mean_2m: "
+                "Error: Invalid value for '--estimate-radius': temperature_air_mean_2m: "
                 "Input should be greater than or equal to 0 (got -1).\n"
             ),
         ),
@@ -1110,7 +1105,7 @@ def test_cli_estimate_refuses_a_setting_by_its_option(args: list[str], message: 
     [
         ({"WD_CACHE_DISABLE": "notabool"}, '--unit-targets={"temperature": "degree_fahrenheit"}'),
         # merged into the dict the option gives, so where pydantic locates the error does not tell
-        ({"WD_TS_GEO_STATION_DISTANCE": '{"foo": 5}'}, '--KIND-station-distance={"precipitation_amount": 5}'),
+        ({"WD_TS_ESTIMATE_RADIUS": '{"foo": 5}'}, '--estimate-radius={"precipitation_amount": 5}'),
         ({"WD_TS_UNIT_TARGETS": '{"foo": "bar"}'}, '--unit-targets={"temperature": "degree_fahrenheit"}'),
     ],
 )
@@ -1176,11 +1171,11 @@ def test_cli_values_option_outranks_a_malformed_variable_for_its_option(monkeypa
 @pytest.mark.usefixtures("_no_ambient_settings")
 def test_cli_estimate_refuses_an_option_with_the_value_it_gave(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test a refused dict is shown as the option gave it, not merged with the environment's."""
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE", '{"precipitation_amount": 5}')
-    result = CliRunner().invoke(cli, ["summarize", *_POINT_ARGS, '--summary-station-distance={"foo": 1}'])
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS", '{"precipitation_amount": 5}')
+    result = CliRunner().invoke(cli, ["summarize", *_POINT_ARGS, '--estimate-radius={"foo": 1}'])
     assert result.exit_code == 2, result.output
     assert (
-        "Error: Invalid value for '--summary-station-distance': Invalid parameters in geo_station_distance: "
+        "Error: Invalid value for '--estimate-radius': Invalid parameters in estimate_radius: "
         "['foo'] not in the canonical parameters (got {'foo': 1.0}).\n"
     ) in result.output
 
@@ -1218,8 +1213,8 @@ def test_cli_refuses_unknown_unit_targets_unit(monkeypatch: pytest.MonkeyPatch, 
 
 
 @pytest.mark.usefixtures("_no_ambient_settings")
-def test_cli_summarize_has_no_use_nearby_station_distance(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`summarize` has no `--use-nearby-station-distance`, which no summary read (GH-3077); `interpolate` has it."""
+def test_cli_summarize_has_no_estimate_nearby_radius(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`summarize` has no `--estimate-nearby-radius`, which no summary read (GH-3077); `interpolate` has it."""
 
     def run(args: list[str]) -> Result:
         def take(_get: object, *, options: Options, **_kwargs: object) -> None:
@@ -1228,12 +1223,12 @@ def test_cli_summarize_has_no_use_nearby_station_distance(monkeypatch: pytest.Mo
         monkeypatch.setattr("wetterdienst.ui.cli._collect_or_exit", take)
         return CliRunner().invoke(cli, args, env={})
 
-    refused = run(["summarize", *_POINT_ARGS, "--use-nearby-station-distance=0.5"])
+    refused = run(["summarize", *_POINT_ARGS, "--estimate-nearby-radius=0.5"])
     assert refused.exit_code == 2, refused.output
-    assert is_no_such_option(refused.output, "--use-nearby-station-distance")
-    taken = run(["interpolate", *_POINT_ARGS, "--use-nearby-station-distance=0.5"])
+    assert is_no_such_option(refused.output, "--estimate-nearby-radius")
+    taken = run(["interpolate", *_POINT_ARGS, "--estimate-nearby-radius=0.5"])
     assert isinstance(taken.exception, _SettingsTaken), taken.output
-    assert taken.exception.args[0].geo_use_nearby_station_distance == 0.5
+    assert taken.exception.args[0].estimate_nearby_radius == 0.5
 
 
 @pytest.mark.usefixtures("_no_ambient_settings")
@@ -1318,12 +1313,12 @@ def test_cli_leaves_another_models_error_beside_a_malformed_setting(monkeypatch:
     assert "WD_CACHE_DISABLE" not in result.output
 
 
-def test_cli_values_refuses_a_skip_threshold_from_the_environment_outside_zero_to_one(
+def test_cli_values_refuses_a_min_coverage_from_the_environment_outside_zero_to_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Test a WD_TS_SKIP_THRESHOLD above 1 is refused by its setting, not run into "No data" (GH-2334).
+    """Test a WD_TS_MIN_COVERAGE above 1 is refused by its setting, not run into "No data" (GH-2334).
 
-    `values` reads it when --skip-threshold is not given; one above 1 used to skip every station.
+    `values` reads it when --min-coverage is not given; one above 1 used to skip every station.
     It is told by its variable with status 1 (GH-2335): a usage error blaming the option nobody gave
     would be status 2 instead.
     """
@@ -1333,11 +1328,11 @@ def test_cli_values_refuses_a_skip_threshold_from_the_environment_outside_zero_t
 
     # settings that got through would be fetched with; stop there rather than reach DWD
     monkeypatch.setattr("wetterdienst.ui.cli._collect_or_exit", take)
-    monkeypatch.setenv("WD_TS_SKIP_THRESHOLD", "5")
+    monkeypatch.setenv("WD_TS_MIN_COVERAGE", "5")
     runner = CliRunner()
-    result = runner.invoke(cli, ["values", *_DWD_KL, "--stations=01048", "--skip-empty=true"])
+    result = runner.invoke(cli, ["values", *_DWD_KL, "--stations=01048"])
     assert result.exit_code == 1, result.output
-    assert "Error: WD_TS_SKIP_THRESHOLD is invalid: Input should be less than or equal to 1" in result.output
+    assert "Error: WD_TS_MIN_COVERAGE is invalid: Input should be less than or equal to 1" in result.output
 
 
 def test_issues_dwd_swsmos(monkeypatch: pytest.MonkeyPatch) -> None:

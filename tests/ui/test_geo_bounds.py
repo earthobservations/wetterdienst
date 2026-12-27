@@ -50,8 +50,8 @@ _OBSERVATION = {"provider": "dwd", "network": "observation", "parameters": "dail
 _POINT = {"latitude": 50.0, "longitude": 10.0, "timestamp": "2020-01-01/2020-01-03"}
 _DOWNLOAD = "a download began"
 _ENDPOINTS = [
-    pytest.param("interpolate", "interpolation_station_distance", id="interpolate"),
-    pytest.param("summarize", "summary_station_distance", id="summarize"),
+    pytest.param("interpolate", "estimate_radius", id="interpolate"),
+    pytest.param("summarize", "estimate_radius", id="summarize"),
 ]
 
 
@@ -147,7 +147,7 @@ def test_a_wider_radius_that_reaches_more_stations_than_the_limit_is_refused(
 
     narrow = client.get(f"/api/v1/{endpoint}", params={**_OBSERVATION, **_POINT})
     wide = client.get(
-        f"/api/v1/{endpoint}", params={**_OBSERVATION, **_POINT, f"{distance}_homogeneous": MAX_STATION_DISTANCE}
+        f"/api/v1/{endpoint}", params={**_OBSERVATION, **_POINT, f"{distance}_smooth": MAX_STATION_DISTANCE}
     )
 
     # within the limit the request goes on to the values, where it is stopped by the stand-in
@@ -239,13 +239,13 @@ def test_the_library_is_not_held_to_the_limit(monkeypatch: pytest.MonkeyPatch) -
 @pytest.mark.parametrize(
     ("name", "value"),
     [
-        ("{distance}_homogeneous", MAX_STATION_DISTANCE + 1),
-        ("{distance}_heterogeneous", 1e9),
+        ("{distance}_smooth", MAX_STATION_DISTANCE + 1),
+        ("{distance}_patchy", 1e9),
         ("{distance}", '{"temperature_air_mean_2m": 20000}'),
-        ("num_additional_stations", MAX_ADDITIONAL_STATIONS + 1),
-        ("num_additional_stations", 1_000_000),
-        ("min_gain_of_value_pairs", 0),
-        ("min_gain_of_value_pairs", -1),
+        ("estimate_extra_stations", MAX_ADDITIONAL_STATIONS + 1),
+        ("estimate_extra_stations", 1_000_000),
+        ("estimate_min_gain", 0),
+        ("estimate_min_gain", -1),
     ],
 )
 def test_a_request_past_the_bounds_is_a_422(
@@ -275,11 +275,11 @@ def test_a_request_at_the_bounds_is_let_through(
         params={
             **_OBSERVATION,
             **_POINT,
-            f"{distance}_homogeneous": MAX_STATION_DISTANCE,
-            f"{distance}_heterogeneous": MAX_STATION_DISTANCE,
+            f"{distance}_smooth": MAX_STATION_DISTANCE,
+            f"{distance}_patchy": MAX_STATION_DISTANCE,
             distance: f'{{"temperature_air_mean_2m": {MAX_STATION_DISTANCE}}}',
-            "num_additional_stations": MAX_ADDITIONAL_STATIONS,
-            "min_gain_of_value_pairs": 1e-9,
+            "estimate_extra_stations": MAX_ADDITIONAL_STATIONS,
+            "estimate_min_gain": 1e-9,
         },
     )
 
@@ -289,18 +289,16 @@ def test_a_request_at_the_bounds_is_let_through(
 
 def test_the_bounds_are_the_requests_of_the_server_alone() -> None:
     """The request of the library and the command line takes the radius, the count and the gain as it always did."""
-    arguments = {**_OBSERVATION, **_POINT, "num_additional_stations": 1000, "min_gain_of_value_pairs": 0.0}
+    arguments = {**_OBSERVATION, **_POINT, "estimate_extra_stations": 1000, "estimate_min_gain": 0.0}
 
-    request = InterpolationRequest(
-        **arguments, interpolation_station_distance_homogeneous=5000.0, interpolation_station_distance_heterogeneous=1e6
-    )
-    summary = SummaryRequest(**arguments, summary_station_distance={"temperature_air_mean_2m": 5000.0})
+    request = InterpolationRequest(**arguments, estimate_radius_smooth=5000.0, estimate_radius_patchy=1e6)
+    summary = SummaryRequest(**arguments, estimate_radius={"temperature_air_mean_2m": 5000.0})
 
-    assert request.interpolation_station_distance_homogeneous == 5000.0
-    assert summary.summary_station_distance == {"temperature_air_mean_2m": 5000.0}
-    assert (request.num_additional_stations, request.min_gain_of_value_pairs) == (1000, 0.0)
+    assert request.estimate_radius_smooth == 5000.0
+    assert summary.estimate_radius == {"temperature_air_mean_2m": 5000.0}
+    assert (request.estimate_extra_stations, request.estimate_min_gain) == (1000, 0.0)
     with pytest.raises(ValueError, match="less than or equal to"):
-        RestInterpolationRequest(**arguments, interpolation_station_distance_homogeneous=5000.0)
+        RestInterpolationRequest(**arguments, estimate_radius_smooth=5000.0)
     with pytest.raises(ValueError, match="greater than 0"):
         RestSummaryRequest(**arguments)
 
@@ -310,17 +308,17 @@ def test_the_bounds_are_in_the_schema_of_the_routes(client: TestClient) -> None:
     schema = client.get("/openapi.json").json()
     for route in ("interpolate", "summarize", "settings"):
         parameters = {p["name"]: p["schema"] for p in schema["paths"][f"/api/v1/{route}"]["get"]["parameters"]}
-        assert parameters["num_additional_stations"]["maximum"] == MAX_ADDITIONAL_STATIONS, route
-        assert parameters["min_gain_of_value_pairs"]["exclusiveMinimum"] == 0, route
+        assert parameters["estimate_extra_stations"]["maximum"] == MAX_ADDITIONAL_STATIONS, route
+        assert parameters["estimate_min_gain"]["exclusiveMinimum"] == 0, route
         for name, bound in parameters.items():
-            if name.endswith(("_homogeneous", "_heterogeneous")):
+            if name.endswith(("_smooth", "_patchy")):
                 assert bound["anyOf"][0]["maximum"] == MAX_STATION_DISTANCE, (route, name)
 
 
 def test_the_bounds_hold_for_the_mcp_tools() -> None:
     """The MCP tools are the routes, and carry their bounds in their input schema, as far as they take the option.
 
-    `min_gain_of_value_pairs` is not an argument of a tool (GH-4318): a value other than the server's is refused.
+    `estimate_min_gain` is not an argument of a tool (GH-4318): a value other than the server's is refused.
     """
     pytest.importorskip("fastmcp")
     import asyncio  # noqa: PLC0415
@@ -336,8 +334,8 @@ def test_the_bounds_hold_for_the_mcp_tools() -> None:
     tools = asyncio.run(_tools())
     for tool in ("interpolate", "summarize"):
         properties = tools[tool]["properties"]
-        assert properties["num_additional_stations"]["maximum"] == MAX_ADDITIONAL_STATIONS, tool
-        assert "min_gain_of_value_pairs" not in properties, tool
+        assert properties["estimate_extra_stations"]["maximum"] == MAX_ADDITIONAL_STATIONS, tool
+        assert "estimate_min_gain" not in properties, tool
 
 
 # --- the search for a group of stations -------------------------------------------------------------------------

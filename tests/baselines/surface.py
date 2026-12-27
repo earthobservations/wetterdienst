@@ -31,8 +31,23 @@ from tests.public_surface import build_surface
 
 BASELINE = DIRECTORY / "surface.baseline.json"
 
+_RENAMED = "renamed (GH-5183): an old name is refused and the error names the new one"
+
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a caller
-ACCEPTED_BREAKS: dict[str, str] = {}
+ACCEPTED_BREAKS: dict[str, str] = {
+    "Options: geo_min_gain_of_value_pairs was removed": _RENAMED,
+    "Options: geo_num_additional_stations was removed": _RENAMED,
+    "Options: geo_station_distance was removed": _RENAMED,
+    "Options: geo_station_distance_heterogeneous was removed": _RENAMED,
+    "Options: geo_station_distance_homogeneous was removed": _RENAMED,
+    "Options: geo_station_distance_resolution_factors was removed": _RENAMED,
+    "Options: geo_use_nearby_station_distance was removed": _RENAMED,
+    "Options: limits was removed": _RENAMED,
+    "Options: skip_criteria was removed": _RENAMED,
+    "Options: skip_empty was removed": _RENAMED,
+    "Options: skip_threshold was removed": _RENAMED,
+    "Options: station_window_end_buffer was removed": _RENAMED,
+}
 
 
 def read_baseline() -> dict[str, Any]:

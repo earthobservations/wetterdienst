@@ -114,7 +114,7 @@ OWN_WORDS: dict[str, set[str]] = {
         "rank",
         "all",
         "timestamp",
-        "station_window_end_buffer",
+        "station_end_tolerance_days",
         "with_metadata",
     },
     "/api/v1/history": {"parameters", "format", "with_stations", "with_metadata", "pretty"},

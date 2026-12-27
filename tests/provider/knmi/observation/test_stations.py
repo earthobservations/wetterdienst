@@ -164,7 +164,7 @@ def test_the_end_of_a_closed_station_is_a_day_later_at_10_minutes_and_hourly(tmp
     """The finer data runs past the last day of the daily collection: F16-A has 10-minute values 12 hours after it.
 
     So the end of the hourly and the 10-minute listing is a day after that of the daily one, which keeps the station in
-    a window that starts then even with no buffer (`station_window_end_buffer=0`); the daily, monthly and annual ones
+    a window that starts then even with no buffer (`station_end_tolerance_days=0`); the daily, monthly and annual ones
     are the end of the last day.
     """
     from wetterdienst.model.request import limit_to_window  # noqa: PLC0415

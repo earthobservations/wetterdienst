@@ -46,6 +46,7 @@ from wetterdienst.exceptions import (
 )
 from wetterdienst.metadata.aliases import PARAMETER_ALIASES, use_alias
 from wetterdienst.metadata.parameter_table import Aggregation  # noqa: TC001, needed at runtime by FastAPI
+from wetterdienst.metadata.renamed_options import COVERAGE_OPTIONS, RENAMED_OPTION_PARAMETERS, ROUTES_WITH_COVERAGE
 from wetterdienst.metadata.unit_type import UnitType  # noqa: TC001, needed at runtime by FastAPI
 from wetterdienst.model.group_statistics import MAX_MISSING, parse_statistics
 from wetterdienst.model.limits import LIMITS_DESCRIPTION_REST, Limit, with_aliases_resolved, with_normal_names
@@ -68,7 +69,7 @@ from wetterdienst.model.row_selection import (
 )
 from wetterdienst.model.station_ids import search_icao_id, search_wigos_id, search_wmo_id
 from wetterdienst.model.unit import UnitConverter
-from wetterdienst.options import Options, SkipThreshold, StationWindowEndBuffer, options_from_mapping
+from wetterdienst.options import MinCoverage, Options, StationEndToleranceDays, options_from_mapping
 from wetterdienst.provider.dwd.kostra.metadata import ALL_DURATIONS as KOSTRA_DURATIONS
 from wetterdienst.provider.dwd.kostra.metadata import ALL_RETURN_PERIODS as KOSTRA_RETURN_PERIODS
 from wetterdienst.provider.dwd.kostra.metadata import DEFAULT_VERSION as KOSTRA_DEFAULT_VERSION
@@ -216,12 +217,12 @@ _LongitudeField = Annotated[
 #: fixed-width integer holds, which a larger number overflows in the conversion (GH-3101)
 MAX_COUNT = 1_000_000
 #: the largest radius, in km, a request of the REST API or MCP may name for the stations of `interpolate` and
-#: `summarize`, as it is given (the heterogeneous radius is scaled by the resolution on top, up to twice): five
-#: times the default of a homogeneous parameter (40 km, `Options.geo_station_distance_homogeneous`), ten times that
-#: of a heterogeneous one (20 km). The Python API and the command line take any
+#: `summarize`, as it is given (the patchy radius is scaled by the resolution on top, up to twice): five
+#: times the default of a smooth parameter (40 km, `Options.estimate_radius_smooth`), ten times that
+#: of a patchy one (20 km). The Python API and the command line take any
 MAX_STATION_DISTANCE = 200.0
 #: the most additional stations a request of the REST API or MCP may ask `interpolate` and `summarize` for, beyond
-#: the four an interpolation needs: more than six times the default (3, `Options.geo_num_additional_stations`)
+#: the four an interpolation needs: more than six times the default (3, `Options.estimate_extra_stations`)
 MAX_ADDITIONAL_STATIONS = 20
 _RankField = Annotated[
     int | None,
@@ -402,19 +403,19 @@ _StationsTimestampField = Annotated[
         description=_TIMESTAMP_DESCRIPTION
         + " Given, only the stations whose record overlaps it are listed, as for `values`: a station is "
         "left out when it started after the window, or ended before it by more than the buffer "
-        "(`station_window_end_buffer`), as the end a source publishes lags a station that is still "
+        "(`station_end_tolerance_days`), as the end a source publishes lags a station that is still "
         "reporting. A station whose start or end is not published is kept."
     ),
 ]
-_StationWindowEndBufferField = Annotated[
-    StationWindowEndBuffer | None,
+_StationEndToleranceDaysField = Annotated[
+    StationEndToleranceDays | None,
     Field(
         description="How many days after the end its catalogue publishes a station is still kept for the window "
         "of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a "
         "week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, "
         "as the end a source publishes lags a station that is still reporting. The start is compared exactly. "
         "Applies where stations are matched by `name` and in a listing of `stations`. "
-        "Default: the server's WD_TS_STATION_WINDOW_END_BUFFER if set, else the buffer by resolution.",
+        "Default: the server's WD_TS_STATION_END_TOLERANCE_DAYS if set, else the buffer by resolution.",
     ),
 ]
 _ShapeField = Annotated[
@@ -451,25 +452,18 @@ _UNIT_TARGETS_DESCRIPTION = (
     "An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
 )
 _UnitTargetsField = Annotated[dict[str, str] | None, Field(description=_UNIT_TARGETS_DESCRIPTION)]
-_SkipEmptyField = Annotated[
-    bool,
+_MinCoverageField = Annotated[
+    MinCoverage | None,
     Field(
-        description="Skip stations whose coverage falls below `skip_threshold`. "
-        "Default: the server's WD_TS_SKIP_EMPTY if set, else false."
+        description="Leave out a station whose share of readings in the window is below this, above 0 and up to 1. "
+        "Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out."
     ),
 ]
-_SkipThresholdField = Annotated[
-    SkipThreshold,
-    Field(
-        description="Coverage fraction below which a station is skipped (requires `skip_empty`). "
-        "Default: the server's WD_TS_SKIP_THRESHOLD if set, else 0.95.",
-    ),
-]
-_SkipCriteriaField = Annotated[
+_MinCoverageByField = Annotated[
     Literal["min", "mean", "max"],
     Field(
-        description="Aggregation over the requested parameters' coverage: min, mean or max. "
-        "Default: the server's WD_TS_SKIP_CRITERIA if set, else min."
+        description="Which share of the requested parameters `min_coverage` is held against: min, mean or max. "
+        "Default: the server's WD_TS_MIN_COVERAGE_BY if set, else min."
     ),
 ]
 _DropNullsField = Annotated[
@@ -587,7 +581,9 @@ _PlausibilityFloorField = Annotated[
 _PlausibilityLimitsField = Annotated[
     Mode,
     Field(
-        description=_plausibility_description("limits", "a reading outside the bounds `limits` sets for its parameter")
+        description=_plausibility_description(
+            "limits", "a reading outside the bounds `value_limits` sets for its parameter"
+        )
     ),
 ]
 _PlausibilitySourceField = Annotated[
@@ -619,11 +615,12 @@ _PlausibilityRelationsField = Annotated[
         )
     ),
 ]
-_LimitsField = Annotated[
+_ValueLimitsField = Annotated[
     dict[str, Limit] | None,
     Field(
         description=LIMITS_DESCRIPTION_REST + ' Given as a JSON object, e.g. {"temperature_air_mean_2m": [-30, 45], '
-        '"precipitation_amount": [null, 200]}. A name it leaves out keeps the server\'s WD_TS_LIMITS entry, if set.'
+        '"precipitation_amount": [null, 200]}. A name it leaves out keeps the server\'s WD_TS_VALUE_LIMITS '
+        "entry, if set."
     ),
 ]
 #: the query parameters and command line options that set the mode of a check, by the check they set (GH-3676)
@@ -635,63 +632,55 @@ _SectionsField = Annotated[
         "gives its station_id, resolution and dataset, whichever are included.",
     ),
 ]
-_InterpolationStationDistanceField = Annotated[
+_EstimateRadiusField = Annotated[
     dict[str, Annotated[float, Field(ge=0.0)]] | None,
     Field(
-        description="Per-parameter maximum interpolation-station distance in km, keyed by canonical parameter "
+        description="Per-parameter maximum station distance in km, keyed by canonical parameter "
         "name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's "
-        "WD_TS_GEO_STATION_DISTANCE entry, if set.",
+        "WD_TS_ESTIMATE_RADIUS entry, if set.",
     ),
 ]
-_SummaryStationDistanceField = Annotated[
-    dict[str, Annotated[float, Field(ge=0.0)]] | None,
-    Field(
-        description="Per-parameter maximum summary-station distance in km, keyed by canonical parameter "
-        "name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's "
-        "WD_TS_GEO_STATION_DISTANCE entry, if set.",
-    ),
-]
-_StationDistanceHomogeneousField = Annotated[
+_EstimateRadiusSmoothField = Annotated[
     float | None,
     Field(
         ge=0,
-        description="Maximum distance (km) to a station for a parameter that varies slowly across a region, "
-        "such as air temperature. Default: the server's WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS if set, else 40.",
+        description="Maximum distance (km) to a station for a smooth parameter, one that varies slowly across a "
+        "region, such as air temperature. Default: the server's WD_TS_ESTIMATE_RADIUS_SMOOTH if set, else 40.",
     ),
 ]
-_StationDistanceHeterogeneousField = Annotated[
+_EstimateRadiusPatchyField = Annotated[
     float | None,
     Field(
         ge=0,
-        description="The same for a parameter that decorrelates faster, such as precipitation, at hourly "
+        description="The same for a patchy parameter, one that decorrelates faster, such as precipitation, at hourly "
         "resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute "
         "resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. "
-        "Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20.",
+        "Default: the server's WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20.",
     ),
 ]
-_UseNearbyStationDistanceField = Annotated[
+_EstimateNearbyRadiusField = Annotated[
     float,
     Field(
         ge=0,
         description="Use a nearby station's values directly when it is within this distance (km) of the target. "
-        "Default: the server's WD_TS_GEO_USE_NEARBY_STATION_DISTANCE if set, else 1.",
+        "Default: the server's WD_TS_ESTIMATE_NEARBY_RADIUS if set, else 1.",
     ),
 ]
-_MinGainOfValuePairsField = Annotated[
+_EstimateMinGainField = Annotated[
     float,
     Field(
         ge=0,
         description="Minimum relative gain in value pairs required to add another interpolation station. "
-        "Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
+        "Default: the server's WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1.",
     ),
 ]
-_NumAdditionalStationsField = Annotated[
+_EstimateExtraStationsField = Annotated[
     int,
     Field(
         ge=0,
         le=MAX_COUNT,
         description="Number of additional nearby stations to consider for interpolation. "
-        "Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
+        "Default: the server's WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3.",
     ),
 ]
 
@@ -701,60 +690,52 @@ _NumAdditionalStationsField = Annotated[
 _REST_BOUND = (
     f" At most {MAX_STATION_DISTANCE:g} km on the REST API and MCP, which the Python API and the CLI do not hold to."
 )
-_RestInterpolationStationDistanceField = Annotated[
+_RestEstimateRadiusField = Annotated[
     dict[str, Annotated[float, Field(ge=0.0, le=MAX_STATION_DISTANCE)]] | None,
     Field(
-        description="Per-parameter maximum interpolation-station distance in km, keyed by canonical parameter "
+        description="Per-parameter maximum station distance in km, keyed by canonical parameter "
         "name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's "
-        f"WD_TS_GEO_STATION_DISTANCE entry, if set.{_REST_BOUND}",
+        f"WD_TS_ESTIMATE_RADIUS entry, if set.{_REST_BOUND}",
     ),
 ]
-_RestSummaryStationDistanceField = Annotated[
-    dict[str, Annotated[float, Field(ge=0.0, le=MAX_STATION_DISTANCE)]] | None,
-    Field(
-        description="Per-parameter maximum summary-station distance in km, keyed by canonical parameter "
-        "name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's "
-        f"WD_TS_GEO_STATION_DISTANCE entry, if set.{_REST_BOUND}",
-    ),
-]
-_RestStationDistanceHomogeneousField = Annotated[
+_RestEstimateRadiusSmoothField = Annotated[
     float | None,
     Field(
         ge=0,
         le=MAX_STATION_DISTANCE,
-        description="Maximum distance (km) to a station for a parameter that varies slowly across a region, "
-        "such as air temperature. Default: the server's WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS if set, else 40."
+        description="Maximum distance (km) to a station for a smooth parameter, one that varies slowly across a "
+        "region, such as air temperature. Default: the server's WD_TS_ESTIMATE_RADIUS_SMOOTH if set, else 40."
         + _REST_BOUND,
     ),
 ]
-_RestStationDistanceHeterogeneousField = Annotated[
+_RestEstimateRadiusPatchyField = Annotated[
     float | None,
     Field(
         ge=0,
         le=MAX_STATION_DISTANCE,
-        description="The same for a parameter that decorrelates faster, such as precipitation, at hourly "
+        description="The same for a patchy parameter, one that decorrelates faster, such as precipitation, at hourly "
         "resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute "
         "resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. "
-        "Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20." + _REST_BOUND,
+        "Default: the server's WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20." + _REST_BOUND,
     ),
 ]
-_RestMinGainOfValuePairsField = Annotated[
+_RestEstimateMinGainField = Annotated[
     float,
     Field(
         gt=0,
         description="Minimum relative gain in value pairs required to add another interpolation station, more "
         "than 0 on the REST API and MCP. "
-        "Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
+        "Default: the server's WD_TS_ESTIMATE_MIN_GAIN if set, else 0.1.",
     ),
 ]
-_RestNumAdditionalStationsField = Annotated[
+_RestEstimateExtraStationsField = Annotated[
     int,
     Field(
         ge=0,
         le=MAX_ADDITIONAL_STATIONS,
         description="Number of additional nearby stations to consider for interpolation. At most "
         f"{MAX_ADDITIONAL_STATIONS} on the REST API and MCP, which the Python API and the CLI do not hold to. "
-        "Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
+        "Default: the server's WD_TS_ESTIMATE_EXTRA_STATIONS if set, else 3.",
     ),
 ]
 
@@ -989,8 +970,8 @@ REMOVED_ON_ROUTES: dict[str, dict[str, str]] = {
 #: (GH-4411)
 HINTED_ON_VALUES: dict[str, str] = {
     "limit": (
-        "the most rows of an answer are `max_rows`; `limits` bounds values for the plausibility check, and `first` "
-        "keeps the first rows of each group"
+        "the most rows of an answer are `max_rows`; `value_limits` bounds values for the plausibility check, and "
+        "`first` keeps the first rows of each group"
     ),
     "offset": (
         "there is no offset and no paging: `max_rows` keeps the first rows of the answer, and `filter`, `sort` and "
@@ -1000,7 +981,7 @@ HINTED_ON_VALUES: dict[str, str] = {
 
 
 #: what a tool says instead of `HINTED_ON_VALUES` where the hint names an option the tool no longer takes (GH-4318): the
-#: MCP tools take no `limits`, so the hint for `limit` leaves it out and keeps the rest
+#: MCP tools take no `value_limits`, so the hint for `limit` leaves it out and keeps the rest
 HINTED_ON_VALUES_OF_TOOL: dict[str, str] = {
     "limit": "the most rows of an answer are `max_rows`, and `first` keeps the first rows of each group",
 }
@@ -1009,7 +990,7 @@ HINTED_ON_VALUES_OF_TOOL: dict[str, str] = {
 def hinted_parameter_message(name: str, route: str = "", *, tool: bool = False) -> str | None:
     """Say what to write instead of a name that is no parameter of the route, None where there is no such hint.
 
-    A `tool` (an MCP tool) has `HINTED_ON_VALUES_OF_TOOL` where it has an entry, since it takes no `limits`.
+    A `tool` (an MCP tool) has `HINTED_ON_VALUES_OF_TOOL` where it has an entry, since it takes no `value_limits`.
     """
     if route == "values" and name in HINTED_ON_VALUES:
         hint = HINTED_ON_VALUES_OF_TOOL.get(name, HINTED_ON_VALUES[name]) if tool else HINTED_ON_VALUES[name]
@@ -1051,6 +1032,19 @@ class _RefusesRenamedParameters(BaseModel):
                 for old, new in RENAMED_REQUEST_PARAMETERS.items()
                 if old in data and old not in cls.model_fields and new in cls.model_fields
                 if old in old_names_of_route(cls.route)
+            ]
+            # an old name of an option is translated by the REST API, so it is here only beside the new one, or unread
+            errors += [
+                _rule_error("renamed", f"{old} was renamed to {new}", (old,), data[old], renamed_to=new)
+                for old, new in RENAMED_OPTION_PARAMETERS.get(cls.route, {}).items()
+                if old in data and old not in cls.model_fields and old not in RENAMED_REQUEST_PARAMETERS
+            ]
+            errors += [
+                _rule_error(
+                    "renamed", f"{old} was replaced by min_coverage", (old,), data[old], renamed_to="min_coverage"
+                )
+                for old in COVERAGE_OPTIONS
+                if old in data and cls.route in ROUTES_WITH_COVERAGE
             ]
             errors += [
                 _rule_error("removed", removed_parameter_message(name, cls.route), (name,), data[name])
@@ -1362,7 +1356,7 @@ class StationsRequest(_RefusesRenamedParameters):
 
     # the window the stations listed are to have a record in, as for `values` (GH-2635)
     timestamp: _StationsTimestampField = None
-    station_window_end_buffer: _StationWindowEndBufferField = None
+    station_end_tolerance_days: _StationEndToleranceDaysField = None
 
     with_metadata: _WithMetadataField = False
 
@@ -1577,11 +1571,10 @@ class ValuesRequest(_RefusesRenamedParameters):
     shape: _ShapeField = "long"
     convert_units: _ConvertUnitsField = True
     unit_targets: _UnitTargetsField = None
-    skip_empty: _SkipEmptyField = False
-    skip_threshold: _SkipThresholdField = 0.95
-    skip_criteria: _SkipCriteriaField = "min"
+    min_coverage: _MinCoverageField = None
+    min_coverage_by: _MinCoverageByField = "min"
     drop_nulls: _DropNullsField = True
-    station_window_end_buffer: _StationWindowEndBufferField = None
+    station_end_tolerance_days: _StationEndToleranceDaysField = None
     plausibility: _PlausibilityField = None
     plausibility_range: _PlausibilityRangeField = "hard"
     plausibility_elevation: _PlausibilityElevationField = "hard"
@@ -1592,7 +1585,7 @@ class ValuesRequest(_RefusesRenamedParameters):
     plausibility_source: _PlausibilitySourceField = "soft"
     plausibility_step: _PlausibilityStepField = "soft"
     plausibility_relations: _PlausibilityRelationsField = "soft"
-    limits: _LimitsField = None
+    value_limits: _ValueLimitsField = None
 
     # the rows of the answer (GH-4411): read by `RowSelection`, applied by the reader of the values
     filter: _FilterField = None
@@ -1601,10 +1594,10 @@ class ValuesRequest(_RefusesRenamedParameters):
     by: _ByField = None
     max_rows: _MaxRowsField = None
 
-    @field_validator("unit_targets", "limits", mode="before")
+    @field_validator("unit_targets", "value_limits", mode="before")
     @classmethod
     def validate_unit_targets(cls, v: str | dict | None) -> dict | None:
-        """Validate unit targets and limits: a mapping, or the JSON text of one."""
+        """Validate unit targets and value limits: a mapping, or the JSON text of one."""
         if not v:
             return None
         if isinstance(v, dict):
@@ -1942,13 +1935,13 @@ class InterpolationRequest(_RefusesRenamedParameters):
             return v
         return _load_json(v)
 
-    interpolation_station_distance: _InterpolationStationDistanceField = None
-    interpolation_station_distance_homogeneous: _StationDistanceHomogeneousField = None
-    interpolation_station_distance_heterogeneous: _StationDistanceHeterogeneousField = None
+    estimate_radius: _EstimateRadiusField = None
+    estimate_radius_smooth: _EstimateRadiusSmoothField = None
+    estimate_radius_patchy: _EstimateRadiusPatchyField = None
 
-    @field_validator("interpolation_station_distance", mode="before")
+    @field_validator("estimate_radius", mode="before")
     @classmethod
-    def validate_interpolation_station_distance(cls, v: str | None) -> dict[str, float] | None:
+    def validate_estimate_radius(cls, v: str | None) -> dict[str, float] | None:
         """Validate interpolation station distance."""
         if not v:
             return None
@@ -1956,9 +1949,9 @@ class InterpolationRequest(_RefusesRenamedParameters):
             return v
         return _load_json(v)
 
-    use_nearby_station_distance: _UseNearbyStationDistanceField = 1.0
-    min_gain_of_value_pairs: _MinGainOfValuePairsField = 0.10
-    num_additional_stations: _NumAdditionalStationsField = 3
+    estimate_nearby_radius: _EstimateNearbyRadiusField = 1.0
+    estimate_min_gain: _EstimateMinGainField = 0.10
+    estimate_extra_stations: _EstimateExtraStationsField = 3
     format: _FormatField = "json"
 
     with_metadata: _WithMetadataSettingsField = False
@@ -2046,13 +2039,13 @@ class SummaryRequest(_RefusesRenamedParameters):
             return None
         return _load_json(v)
 
-    summary_station_distance: _SummaryStationDistanceField = None
-    summary_station_distance_homogeneous: _StationDistanceHomogeneousField = None
-    summary_station_distance_heterogeneous: _StationDistanceHeterogeneousField = None
+    estimate_radius: _EstimateRadiusField = None
+    estimate_radius_smooth: _EstimateRadiusSmoothField = None
+    estimate_radius_patchy: _EstimateRadiusPatchyField = None
 
-    @field_validator("summary_station_distance", mode="before")
+    @field_validator("estimate_radius", mode="before")
     @classmethod
-    def validate_summary_station_distance(cls, v: str | None) -> dict[str, float] | None:
+    def validate_estimate_radius(cls, v: str | None) -> dict[str, float] | None:
         """Validate summary station distance."""
         if not v:
             return None
@@ -2060,8 +2053,8 @@ class SummaryRequest(_RefusesRenamedParameters):
             return v
         return _load_json(v)
 
-    min_gain_of_value_pairs: _MinGainOfValuePairsField = 0.10
-    num_additional_stations: _NumAdditionalStationsField = 3
+    estimate_min_gain: _EstimateMinGainField = 0.10
+    estimate_extra_stations: _EstimateExtraStationsField = 3
     format: _FormatField = "json"
 
     with_metadata: _WithMetadataSettingsField = False
@@ -2084,26 +2077,26 @@ class SummaryRequest(_RefusesRenamedParameters):
 class RestInterpolationRequest(InterpolationRequest):
     """The interpolation request of the REST API and MCP: the one of the library, with its work bounded.
 
-    The distances, `num_additional_stations` and `min_gain_of_value_pairs` of a caller who is not the host's own
+    The distances, `estimate_extra_stations` and `estimate_min_gain` of a caller who is not the host's own
     user cannot ask for an unbounded amount of work (see `MAX_STATION_DISTANCE` and `MAX_ADDITIONAL_STATIONS`),
     and the stations in reach are counted against the limit of the server (`ui.limits`).
     """
 
-    interpolation_station_distance: _RestInterpolationStationDistanceField = None
-    interpolation_station_distance_homogeneous: _RestStationDistanceHomogeneousField = None
-    interpolation_station_distance_heterogeneous: _RestStationDistanceHeterogeneousField = None
-    min_gain_of_value_pairs: _RestMinGainOfValuePairsField = 0.10
-    num_additional_stations: _RestNumAdditionalStationsField = 3
+    estimate_radius: _RestEstimateRadiusField = None
+    estimate_radius_smooth: _RestEstimateRadiusSmoothField = None
+    estimate_radius_patchy: _RestEstimateRadiusPatchyField = None
+    estimate_min_gain: _RestEstimateMinGainField = 0.10
+    estimate_extra_stations: _RestEstimateExtraStationsField = 3
 
 
 class RestSummaryRequest(SummaryRequest):
     """The summary request of the REST API and MCP: the one of the library, bounded as `RestInterpolationRequest`."""
 
-    summary_station_distance: _RestSummaryStationDistanceField = None
-    summary_station_distance_homogeneous: _RestStationDistanceHomogeneousField = None
-    summary_station_distance_heterogeneous: _RestStationDistanceHeterogeneousField = None
-    min_gain_of_value_pairs: _RestMinGainOfValuePairsField = 0.10
-    num_additional_stations: _RestNumAdditionalStationsField = 3
+    estimate_radius: _RestEstimateRadiusField = None
+    estimate_radius_smooth: _RestEstimateRadiusSmoothField = None
+    estimate_radius_patchy: _RestEstimateRadiusPatchyField = None
+    estimate_min_gain: _RestEstimateMinGainField = 0.10
+    estimate_extra_stations: _RestEstimateExtraStationsField = 3
 
 
 class CliStationsRequest(StationsRequest):
@@ -2153,11 +2146,10 @@ class SettingsRequest(BaseModel):
     unit_targets: _UnitTargetsField = None
     # values
     shape: _ShapeField = "long"
-    skip_empty: _SkipEmptyField = False
-    skip_threshold: _SkipThresholdField = 0.95
-    skip_criteria: _SkipCriteriaField = "min"
+    min_coverage: _MinCoverageField = None
+    min_coverage_by: _MinCoverageByField = "min"
     drop_nulls: _DropNullsField = True
-    station_window_end_buffer: _StationWindowEndBufferField = None
+    station_end_tolerance_days: _StationEndToleranceDaysField = None
     plausibility: _PlausibilityField = None
     plausibility_range: _PlausibilityRangeField = "hard"
     plausibility_elevation: _PlausibilityElevationField = "hard"
@@ -2168,23 +2160,18 @@ class SettingsRequest(BaseModel):
     plausibility_source: _PlausibilitySourceField = "soft"
     plausibility_step: _PlausibilityStepField = "soft"
     plausibility_relations: _PlausibilityRelationsField = "soft"
-    limits: _LimitsField = None
-    # interpolate
-    interpolation_station_distance: _RestInterpolationStationDistanceField = None
-    interpolation_station_distance_homogeneous: _RestStationDistanceHomogeneousField = None
-    interpolation_station_distance_heterogeneous: _RestStationDistanceHeterogeneousField = None
-    use_nearby_station_distance: _UseNearbyStationDistanceField = 1.0
-    # summarize
-    summary_station_distance: _RestSummaryStationDistanceField = None
-    summary_station_distance_homogeneous: _RestStationDistanceHomogeneousField = None
-    summary_station_distance_heterogeneous: _RestStationDistanceHeterogeneousField = None
+    value_limits: _ValueLimitsField = None
     # interpolate and summarize
-    min_gain_of_value_pairs: _RestMinGainOfValuePairsField = 0.10
-    num_additional_stations: _RestNumAdditionalStationsField = 3
+    estimate_radius: _RestEstimateRadiusField = None
+    estimate_radius_smooth: _RestEstimateRadiusSmoothField = None
+    estimate_radius_patchy: _RestEstimateRadiusPatchyField = None
+    # interpolate
+    estimate_nearby_radius: _EstimateNearbyRadiusField = 1.0
+    # interpolate and summarize
+    estimate_min_gain: _RestEstimateMinGainField = 0.10
+    estimate_extra_stations: _RestEstimateExtraStationsField = 3
 
-    @field_validator(
-        "unit_targets", "limits", "interpolation_station_distance", "summary_station_distance", mode="before"
-    )
+    @field_validator("unit_targets", "value_limits", "estimate_radius", mode="before")
     @classmethod
     def validate_json_mapping(cls, v: str | dict | None) -> dict | None:
         """Read a mapping given as JSON, as the requests read it."""
@@ -3302,8 +3289,8 @@ def overlay_options(base: Options, given: Mapping[str, Any]) -> Options:
         given = {**given, "plausibility": {**given.get("plausibility", {}), **checks}}
     # the names of the bounds are spelled one way before they are merged, so that the host's entry cannot decide which
     # of two spellings of one key in the request is the later one (GH-3687)
-    if isinstance(given.get("limits"), Mapping):
-        given = {**given, "limits": with_normal_names(with_aliases_resolved(given["limits"]))}
+    if isinstance(given.get("value_limits"), Mapping):
+        given = {**given, "value_limits": with_normal_names(with_aliases_resolved(given["value_limits"]))}
     merged = {name: {**dumped[name], **value} if isinstance(value, Mapping) else value for name, value in given.items()}
     return options_from_mapping(merged, base)
 
@@ -3466,7 +3453,7 @@ def limit_stations_to_window(stations: StationsResult) -> StationsResult:
     `wetterdienst.model.request`, which `filter_by_name` applies as well): a row is left out when its
     `start_timestamp` is after the window (for `eccc/observation`, whose list start bounds no
     values, the station's `FIRST_DATE`), or its `end_timestamp` is before the window by more than
-    the buffer: the `station_window_end_buffer` option of the request in days, else the default of its
+    the buffer: the `station_end_tolerance_days` option of the request in days, else the default of its
     resolution (two days, 62 for monthly, 732 for annual). Without a window the listing is returned as it is.
 
     Applied before `limit_stations_to_rank`, so that the N closest are the N closest of those that
@@ -3483,8 +3470,8 @@ def limit_stations_to_rank(stations: StationsResult) -> StationsResult:
 
     ``filter_by_rank`` intentionally keeps *all* stations with a position (distance-sorted) in ``df`` because the real
     ``rank`` limit is applied later, during value collection: that walk takes the ``rank`` closest
-    stations that actually carry data -- as sparsely as the ``skip_empty`` / ``skip_threshold`` /
-    ``skip_criteria`` options allow -- and exposes them via ``ValuesResult.df_stations``.
+    stations that actually carry data -- as sparsely as the ``min_coverage`` /
+    ``min_coverage_by`` options allow -- and exposes them via ``ValuesResult.df_stations``.
 
     A plain stations listing does no value collection, so it cannot apply that data-aware selection --
     but returning every station (e.g. 1284 for DWD) when the caller asked for the N closest is both
