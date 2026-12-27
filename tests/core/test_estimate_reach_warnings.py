@@ -682,7 +682,7 @@ def test_the_stations_worked_through_for_one_parameter_are_not_taken_for_another
     def walk(*parameters: str) -> tuple[set[str], dict[Any, Any]]:
         read.clear()
         request = _request(*parameters)
-        _, param_dict, _ = request_stations(request, *INSIDE, **_utm(INSIDE))
+        _, param_dict, _, _ = request_stations(request, *INSIDE, **_utm(INSIDE))
         return set(read), {key[2]: set(data.values.columns) - {"timestamp"} for key, data in param_dict.items()}
 
     read_for_humidity, taken_for_humidity_alone = walk(HUMIDITY)
@@ -1056,7 +1056,7 @@ def test_a_parameter_the_walk_finished_whose_own_stations_surround_the_point_is_
     request = _request(TEMPERATURE, end=NEXT_DAY)
     begin_response()
 
-    _, param_dict, _ = request_stations(request, *INSIDE, **_utm(INSIDE))
+    _, param_dict, _, _ = request_stations(request, *INSIDE, **_utm(INSIDE))
     result = request.interpolate(INSIDE)
 
     # the walk did finish the parameter, which is what the warning used to skip
@@ -1766,6 +1766,36 @@ def test_a_nearby_station_left_out_beside_four_that_do_not_surround_the_point_is
     _request(TEMPERATURE, options=Options(geo_station_distance_homogeneous=200)).interpolate(POINT, elevation=500.0)
 
     assert [warning["code"] for warning in recorded_warnings()] == ["elevation-unknown"]
+
+
+def test_a_walk_that_stops_before_all_stations_in_reach_does_not_call_them_too_few(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Temperature has five stations in reach, none with a height: the walk ends before it has seen four."""
+    stations = {**AROUND, "00009": (52.25, 8.0, "Far")}
+    readings = _on(stations, "temperature_air_mean_2m", "precipitation_amount")
+    del readings["00009"]["precipitation_amount"]
+    _serve(monkeypatch, stations, readings, elevations=dict.fromkeys(stations))
+    begin_response()
+
+    _request(TEMPERATURE, PRECIPITATION).interpolate(INSIDE, elevation=500.0)
+
+    (warning,) = _told("elevation-unknown")
+    assert "needs four stations" not in warning["message"]
+
+
+@pytest.mark.parametrize(("distance", "advised"), [(0.005, False), (0.05, True)])
+def test_a_station_near_enough_to_answer_alone_is_not_called_too_few(
+    monkeypatch: pytest.MonkeyPatch, distance: float, *, advised: bool
+) -> None:
+    """Without the elevation the station 0.3 km from the point answers, the one 3 km from it does not."""
+    stations = {"00001": (INSIDE[0], INSIDE[1] + distance, "Echo")}
+    _serve(monkeypatch, stations, _on(stations, "temperature_air_mean_2m"), elevations={"00001": None})
+
+    with pytest.raises(NoStationsWithElevationError) as error:
+        _request(TEMPERATURE).interpolate(INSIDE, elevation=500.0)
+
+    assert ("needs four stations" in str(error.value)) == advised
 
 
 def test_four_stations_of_known_height_that_do_not_surround_the_point_are_told_as_such(

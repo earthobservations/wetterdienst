@@ -452,9 +452,9 @@ def test_count_stations_in_reach_asks_per_parameter_radius() -> None:
     )
     counts = count_stations_in_reach(df_stations_ranked, parameters, Options(), INTERPOLATABLE)
     # 40 km for temperature: three stations, the furthest of them the only one with an elevation
-    assert counts[("hourly", "temperature_air", "temperature_air_2m")] == (3, 1, 35.0)
+    assert counts[("hourly", "temperature_air", "temperature_air_2m")] == (3, 1, 35.0, 5.0)
     # 20 km for precipitation: two stations, and the station that has an elevation is outside it
-    assert counts[("hourly", "precipitation", "precipitation_amount")] == (2, 0, None)
+    assert counts[("hourly", "precipitation", "precipitation_amount")] == (2, 0, None, 5.0)
 
 
 def test_unanswerable_at_elevation_names_what_no_walk_can_reach() -> None:
@@ -535,7 +535,7 @@ def test_count_stations_in_reach_reads_the_nearest_row_of_a_station() -> None:
         ],
     )
     assert count_stations_in_reach(df_stations_ranked, parameters, Options(), INTERPOLATABLE) == {
-        ("hourly", "temperature_air", "temperature_air_2m"): (1, 1, 5.0),
+        ("hourly", "temperature_air", "temperature_air_2m"): (1, 1, 5.0, 5.0),
     }
 
 
@@ -719,7 +719,7 @@ def test_count_stations_in_reach_counts_a_station_under_its_own_dataset() -> Non
     )
     counts = count_stations_in_reach(df_stations_ranked, [daily], Options(), INTERPOLATABLE)
     # one station, no elevation, and nothing to walk out to 39 km for
-    assert counts[("daily", "climate_summary", "temperature_air_mean_2m")] == (1, 0, None)
+    assert counts[("daily", "climate_summary", "temperature_air_mean_2m")] == (1, 0, None, 5.0)
 
 
 def test_report_elevation_exclusions_claims_a_standing_result_only_where_there_is_one(
@@ -778,7 +778,7 @@ def test_count_stations_in_reach_reads_the_elevation_the_walk_will_read() -> Non
     )
     counts = count_stations_in_reach(df_stations_ranked, [daily], Options(), INTERPOLATABLE)
     # the station holds the daily dataset, so it counts -- and it has an elevation, so nothing is refused
-    assert counts[("daily", "climate_summary", "temperature_air_mean_2m")] == (1, 1, 4.0)
+    assert counts[("daily", "climate_summary", "temperature_air_mean_2m")] == (1, 1, 4.0, 4.0)
 
 
 def test_report_elevation_exclusions_names_a_nearby_station_lost_beside_others_kept(

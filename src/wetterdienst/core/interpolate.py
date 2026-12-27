@@ -44,6 +44,7 @@ from wetterdienst.core.util import (
     reduce_to_elevation,
     report_elevation_exclusions,
     require_elevation_for_pressure,
+    too_few_for_an_interpolation,
     unanswerable_at_elevation,
     walk_was_done_at,
     widest_station_distance,
@@ -134,7 +135,7 @@ def get_interpolated_df(
     """
     utm_x, utm_y, zone_number, zone_letter = place_in_utm(latitude, longitude)
     options = cast("Options", request.options)
-    stations_dict, param_dict, dropped_for_elevation = request_stations(
+    stations_dict, param_dict, dropped_for_elevation, too_few = request_stations(
         request,
         latitude,
         longitude,
@@ -157,6 +158,7 @@ def get_interpolated_df(
         elevation,
         stations_needed=STATIONS_NEEDED,
         nearby_station_distance=options.geo_use_nearby_station_distance,
+        too_few=too_few,
     )
     return df
 
@@ -209,7 +211,7 @@ def warn_unsurrounded(
     )
 
 
-def request_stations(  # noqa: C901
+def request_stations(  # noqa: C901, PLR0915
     request: TimeseriesRequest,
     latitude: float,
     longitude: float,
@@ -221,7 +223,7 @@ def request_stations(  # noqa: C901
     df_all: pl.DataFrame | None = None,
     data_updated: dict[str, dt.datetime] | None = None,
     placements: dict[str, StationPlacement] | None = None,
-) -> tuple[dict, dict, dict[tuple[str, str, str], DroppedForElevation]]:
+) -> tuple[dict, dict, dict[tuple[str, str, str], DroppedForElevation], set[tuple[str, str, str]]]:
     """Request the stations for the interpolation.
 
     Args:
@@ -242,8 +244,8 @@ def request_stations(  # noqa: C901
             the point's
 
     Returns:
-        the stations dict, the parameter dict and how many stations each parameter lost for
-        having no elevation of its own
+        the stations dict, the parameter dict, how many stations each parameter lost for
+        having no elevation of its own, and the parameters with too few stations in reach
 
     """
     # told before a station is ranked, so that a request the ranking then refuses has recorded why a parameter is
@@ -252,7 +254,7 @@ def request_stations(  # noqa: C901
         # nothing asked for is estimated: the answer is empty, and no station is ranked or read for it (GH-4808). A
         # network whose stations have no position is told so all the same, which needs no station list
         request._warn_no_positions()  # noqa: SLF001
-        return {}, {}, {}
+        return {}, {}, {}, set()
     require_elevation_for_pressure((p.name for p in estimated_parameters(request, "interpolation")), elevation)
     param_dict = {}
     stations_dict = {}
@@ -292,12 +294,11 @@ def request_stations(  # noqa: C901
     )
     warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude), kind="interpolation")
     unanswerable = unanswerable_at_elevation(counts, elevation)
+    too_few = too_few_for_an_interpolation(counts, STATIONS_NEEDED, options.geo_use_nearby_station_distance)
     if unanswerable and unanswerable == set(counts):
         # every parameter asked for falls with height and not one station in reach reports one:
         # true of the request whatever the stations hold, so it is said without downloading them
-        raise no_elevation_in_reach_error(
-            unanswerable, elevation, too_few=all(counts[key].total < STATIONS_NEEDED for key in unanswerable)
-        )
+        raise no_elevation_in_reach_error(unanswerable, elevation, too_few=unanswerable <= too_few)
     tqdm_out = TqdmToLogger(log, level=logging.INFO)
     values = stations_ranked.values()
     # no files are fetched ahead of this walk: it stops where the stations found are enough, which only the data says,
@@ -383,7 +384,7 @@ def request_stations(  # noqa: C901
         ),
     )
     left_out.warn()
-    return stations_dict, param_dict, dropped_for_elevation
+    return stations_dict, param_dict, dropped_for_elevation, too_few
 
 
 def own_stations_surround_point(

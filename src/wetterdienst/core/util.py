@@ -323,6 +323,8 @@ class StationsInReach(NamedTuple):
     #: how far out the last station that reports an elevation stands, or None where there is none.
     #: Stations are walked in this order, so once it is passed there is no elevation left to find
     furthest_with_elevation: float | None
+    #: distance of the nearest station, in km, with or without an elevation
+    nearest: float = math.inf
 
 
 #: no two points of the globe are further apart than half its circumference; the full one is a margin over it
@@ -508,8 +510,27 @@ def count_stations_in_reach(
             total=in_radius.height,
             with_elevation=with_elevation.height,
             furthest_with_elevation=float(cast("float", furthest)) if furthest is not None else None,
+            nearest=math.inf if in_radius.is_empty() else float(cast("float", in_radius.get_column("distance").min())),
         )
     return counts
+
+
+def too_few_for_an_interpolation(
+    counts: dict[tuple[str, str, str], StationsInReach],
+    stations_needed: int,
+    nearby_station_distance: float | None,
+) -> set[tuple[str, str, str]]:
+    """Find the parameters an interpolation has too few stations for, whatever their elevations.
+
+    Read off the ranking, not off the stations the walk visited, which it stops at before it has seen all in reach.
+    One with a station near enough to answer on its own is not among them.
+    """
+    return {
+        param_key
+        for param_key, in_reach in counts.items()
+        if in_reach.total < stations_needed
+        and not (nearby_station_distance is not None and in_reach.nearest < nearby_station_distance)
+    }
 
 
 def unanswerable_at_elevation(
@@ -671,6 +692,7 @@ def report_elevation_exclusions(
     *,
     stations_needed: int,
     nearby_station_distance: float | None = None,
+    too_few: Collection[tuple[str, str, str]] = (),
 ) -> None:
     """Say what asking about an elevation cost, once the answer is in.
 
@@ -712,6 +734,8 @@ def report_elevation_exclusions(
             surrounding the point for an interpolation, one for a summary
         nearby_station_distance: how near a station has to stand to answer on its own, where the
             calculation has such a shortcut, so that losing one is the whole answer
+        too_few: the parameters with too few stations in reach whatever their elevations
+            (`too_few_for_an_interpolation`), for which asking without an elevation is not advice enough
 
     Raises:
         NoStationsWithElevationError: where nothing was answered at all and a parameter took not one
@@ -744,13 +768,8 @@ def report_elevation_exclusions(
         return
 
     def said_of_too_few(param_keys: list[tuple[str, str, str]]) -> str:
-        """Give the advice for too few stations, where each of the parameters has too few even with those it lost."""
-        too_few = all(
-            (param_dict[key].values.width - 1 if key in param_dict else 0) + dropped_for_elevation[key].count
-            < stations_needed
-            for key in param_keys
-        )
-        return _TOO_FEW_STATIONS if too_few else ""
+        """Give the advice for too few stations, where each of the parameters has too few."""
+        return _TOO_FEW_STATIONS if set(param_keys) <= set(too_few) else ""
 
     listing = ", ".join("/".join(param_key) for param_key in emptied)
     # a parameter that took not one station is the whole story: nothing to interpolate from and
