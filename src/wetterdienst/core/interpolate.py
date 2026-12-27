@@ -4,7 +4,7 @@
 
 An estimate at a point is, at each timestamp, the natural neighbour (Sibson) blend (`core.natural_neighbour`) of the
 stations that have a reading then, among those in the parameter's radius that the station list lists for that time and
-that can answer at the elevation asked about. A station nearer than `geo_use_nearby_station_distance` answers alone.
+that can answer at the elevation asked about. A station nearer than `estimate_nearby_radius` answers alone.
 
 Which stations those weights go to follows from the positions in the station list, so the walk reads the neighbours of
 the point, takes them again without those that have no reading at a timestamp, and reads what that brings in, until
@@ -205,7 +205,7 @@ def get_interpolated_df(
         utm_y,
         stations_dict,
         param_dict,
-        options.geo_use_nearby_station_distance,
+        options.estimate_nearby_radius,
         weights=walk_weights[0] if walk_weights else None,
     )
     warn_unsurrounded(df, coverage, dropped_for_elevation, options=options)
@@ -217,7 +217,7 @@ def get_interpolated_df(
         dropped_for_elevation,
         elevation,
         stations_needed=STATIONS_NEEDED,
-        nearby_station_distance=options.geo_use_nearby_station_distance,
+        nearby_station_distance=options.estimate_nearby_radius,
         too_few=too_few,
         # the listed stations, whether they have a value or not (GH-5191)
         kept={key: of_key.listed for key, of_key in coverage.items()},
@@ -257,7 +257,7 @@ def warn_unsurrounded(
     # a window that holds no timestamp of the resolution has no row to be null
     present = set(df.select(keys).unique().iter_rows())
     answered = set(df.drop_nulls("value").select(keys).unique().iter_rows())
-    nearby = options.geo_use_nearby_station_distance
+    nearby = options.estimate_nearby_radius
     unanswered = []
     for param_key, of_key in coverage.items():
         if param_key in answered or param_key not in present:
@@ -352,9 +352,9 @@ def request_stations(  # noqa: C901, PLR0915
         request.interpolatable_parameters,
         zero_is_unknown=zero_is_unknown,
     )
-    warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude), kind="interpolation")
+    warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude))
     unanswerable = unanswerable_at_elevation(counts, elevation)
-    too_few = too_few_for_an_interpolation(counts, STATIONS_NEEDED, options.geo_use_nearby_station_distance)
+    too_few = too_few_for_an_interpolation(counts, STATIONS_NEEDED, options.estimate_nearby_radius)
     if unanswerable and unanswerable == set(counts):
         # every parameter asked for falls with height and not one station in reach reports one:
         # true of the request whatever the stations hold, so it is said without downloading them
@@ -384,7 +384,7 @@ def request_stations(  # noqa: C901, PLR0915
             station["latitude"], station["longitude"], force_zone_number=zone[0], force_zone_letter=zone[1]
         )[:2]
         positions[station_id] = (utm_x_station, utm_y_station, station["distance"])
-    weigh = Weights(positions, (utm_x, utm_y), options.geo_use_nearby_station_distance)
+    weigh = Weights(positions, (utm_x, utm_y), options.estimate_nearby_radius)
     if weights is not None:
         weights.append(weigh)
 
@@ -462,7 +462,7 @@ def _plan_parameters(
     """
     request = stations_ranked.request
     options = stations_ranked.options
-    dates = listed_dates(stations_ranked.df, options.station_window_end_buffer)
+    dates = listed_dates(stations_ranked.df, options.station_end_tolerance_days)
     dated = request._station_list_bounds_hold and request.metadata.kind != "forecast"  # noqa: SLF001
     quota = STATIONS_UNDER_A_QUOTA if request._station_read_costs_quota else None  # noqa: SLF001
     unit_converter = stations_ranked.values()._unit_converter  # noqa: SLF001
@@ -478,7 +478,7 @@ def _plan_parameters(
             continue
         # the radius follows the resolution for a parameter that decorrelates fast in space, so it
         # is asked for per parameter and resolution rather than read off a mapping
-        station_distance = options.geo_station_distance_for(parameter.name, dataset.resolution.name)
+        station_distance = options.estimate_radius_for(parameter.name, dataset.resolution.name)
         param_key = (dataset.resolution.name, dataset.name, parameter.name)
         correction = height_correction_for(parameter, unit_converter, convert_units=options.convert_units)
         candidates = []
@@ -620,7 +620,7 @@ def calculate_interpolation(
     utm_y: float,
     stations_dict: dict,
     param_dict: dict,
-    use_nearby_station_distance: float | None,
+    estimate_nearby_radius: float | None,
     *,
     weights: Weights | None = None,
 ) -> pl.DataFrame:
@@ -631,7 +631,7 @@ def calculate_interpolation(
         utm_y: latitude in UTM
         stations_dict: dict containing the station data including the location
         param_dict: dict containing the parameter data, the columns of each nearest first
-        use_nearby_station_distance: distance in km to use nearby stations for interpolation
+        estimate_nearby_radius: distance in km to use nearby stations for interpolation
         weights: the weights of the walk, so that none is computed twice
 
     Returns:
@@ -639,7 +639,7 @@ def calculate_interpolation(
 
     """
     if weights is None:
-        weights = Weights(stations_dict, (utm_x, utm_y), use_nearby_station_distance)
+        weights = Weights(stations_dict, (utm_x, utm_y), estimate_nearby_radius)
     data = [
         pl.DataFrame(
             schema=select_schema(

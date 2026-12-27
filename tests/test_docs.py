@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from wetterdienst.metadata.parameter_table import PARAMETERS
+from wetterdienst.metadata.renamed_options import OLD_OPTIONS
 
 if TYPE_CHECKING:
     from wetterdienst.model.metadata import ResolutionModel
@@ -1774,8 +1775,12 @@ def test_docs_name_only_environment_variables_that_exist() -> None:
     variables = _environment_variables()
     errors = []
     for path in _prose_files():
+        # the guide from an older release names the variables as that release read them
+        former = {f"WD_TS_{option}".upper() for option in OLD_OPTIONS} if path.name == "migrating.md" else set()
         for token in set(re.findall(r"(?<![A-Za-z0-9_])WD_[A-Z0-9_]+", path.read_text(encoding="utf8"))):
             name = token if token.startswith("WD_AUTH__") else token.split("__")[0]
+            if name in former:
+                continue
             if (
                 token.endswith("_")
                 or name in variables

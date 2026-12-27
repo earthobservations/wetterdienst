@@ -25,7 +25,7 @@ function radius(value: unknown): number | undefined {
 /**
  * The explorer's settings as `GET /api/settings` reports them: the `values` block's for the values
  * settings, the `interpolate` block's for the interpolation and summary ones, which the `summarize`
- * block reports alike, both being read from the same `WD_TS_GEO_*` variables. The names and units are
+ * block reports alike, both being read from the same `WD_TS_ESTIMATE_*` variables. The names and units are
  * not among them: they are the app settings', which every request names (GH-3878).
  *
  * Only the settings the explorer holds one value for. Each is checked, as a backend of another
@@ -38,20 +38,23 @@ export function serverDataSettings(server: ServerSettings): Partial<DataSettings
   const settings: Partial<DataSettings> = {}
   if (values.shape === 'long' || values.shape === 'wide')
     settings.shape = values.shape
-  if (typeof values.skip_empty === 'boolean')
-    settings.skipEmpty = values.skip_empty
-  if (finite(values.skip_threshold))
-    settings.skipThreshold = values.skip_threshold
-  if (values.skip_criteria === 'min' || values.skip_criteria === 'mean' || values.skip_criteria === 'max')
-    settings.skipCriteria = values.skip_criteria
+  // null is the server skipping no station, a number the share it asks of one; an answer without the key says neither
+  if (values.min_coverage === null)
+    settings.skipEmpty = false
+  if (finite(values.min_coverage)) {
+    settings.skipEmpty = true
+    settings.skipThreshold = values.min_coverage
+  }
+  if (values.min_coverage_by === 'min' || values.min_coverage_by === 'mean' || values.min_coverage_by === 'max')
+    settings.skipCriteria = values.min_coverage_by
   if (typeof values.drop_nulls === 'boolean')
     settings.dropNulls = values.drop_nulls
-  if (finite(geo.use_nearby_station_distance))
-    settings.useNearbyStationDistance = geo.use_nearby_station_distance
-  const homogeneous = radius(geo.interpolation_station_distance_homogeneous)
+  if (finite(geo.estimate_nearby_radius))
+    settings.useNearbyStationDistance = geo.estimate_nearby_radius
+  const homogeneous = radius(geo.estimate_radius_smooth)
   if (homogeneous !== undefined)
     settings.stationDistanceHomogeneous = homogeneous
-  const heterogeneous = radius(geo.interpolation_station_distance_heterogeneous)
+  const heterogeneous = radius(geo.estimate_radius_patchy)
   if (heterogeneous !== undefined)
     settings.stationDistanceHeterogeneous = heterogeneous
   return settings

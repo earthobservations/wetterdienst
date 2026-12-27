@@ -116,7 +116,7 @@ A warning about the answer says that:
 - a plausibility check rejected values,
 - the source's own code for a missing value was turned into an empty value,
 - the provider left a file out,
-- `--skip-empty` left a station out,
+- `--min-coverage` left a station out,
 - a parameter has no rows, or
 - a station id was left out.
 

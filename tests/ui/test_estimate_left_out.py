@@ -76,7 +76,7 @@ def frost(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("WD_AUTH__METNO_FROST", "client-id")
     monkeypatch.setenv("WD_CACHE_DISABLE", "1")
     # one station surrounds nothing, so it answers an interpolation as a station near the point does
-    monkeypatch.setenv("WD_TS_GEO_USE_NEARBY_STATION_DISTANCE", "5")
+    monkeypatch.setenv("WD_TS_ESTIMATE_NEARBY_RADIUS", "5")
     readings = [
         (_STAMPS[0], "PT18H", 4.0),
         (_STAMPS[0], "PT6H", 22.3),

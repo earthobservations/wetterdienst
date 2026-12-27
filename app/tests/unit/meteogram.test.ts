@@ -310,7 +310,8 @@ describe('the request of a meteogram', () => {
 
   it('asks DWD MOSMIX for the station, each series of the chart under its dataset, in the layout the meteogram reads', () => {
     const query = meteogramValuesQuery('10147', metric)
-    expect(query).toMatchObject({ provider: 'dwd', network: 'mosmix', stations: '10147', shape: 'long', humanize: 'true', skip_empty: 'false' })
+    expect(query).toMatchObject({ provider: 'dwd', network: 'mosmix', stations: '10147', shape: 'long', humanize: 'true' })
+    expect(query.min_coverage).toBe('0')
     expect(query.parameters!.split(',')).toEqual(MOSMIX_METEOGRAM.parameters.map(parameter => `hourly/large/${parameter}`))
   })
 

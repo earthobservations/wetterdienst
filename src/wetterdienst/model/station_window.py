@@ -10,7 +10,7 @@ walk of `TimeseriesValues` and its fetch-ahead (`_files_ahead`) all ask it, so t
 
 - **The rule.** A station is read, and counted, if its list start is on or before the window's end (a null start
   counts), and its list end is null or lies at most the *lag* before the window's start: 366 days, 732 for annual data.
-  It is fixed. It is never the `station_window_end_buffer` of the request or any other option: with a buffer of 0 a
+  It is fixed. It is never the `station_end_tolerance_days` of the request or any other option: with a buffer of 0 a
   window on today has no station "ending in time", and the count would have been 0 for a request that reads them all.
   A station asked for several datasets has a row for each, and is read if any one row passes (it is then read for all
   its datasets): the count is of stations, not of datasets read.

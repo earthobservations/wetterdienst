@@ -3,7 +3,7 @@
 // word only where the word is wider than the line, after `/`, `_`, `=` or `,`. DocsCodeBlock.vue holds each word together
 // (`.docs-word`) and each part of it (`.docs-nowrap`) by these pieces, with a place to break between two parts
 // (`.docs-break`). Only elements are added, so the text a reader copies or searches is the sample's own. A part that is itself
-// longer than a phone's line, such as `--interpolation-station-distance-heterogeneous`, may be broken after a hyphen inside
+// longer than a phone's line, such as `--station-end-tolerance-days`, may be broken after a hyphen inside
 // its name as well, never after the two it starts with, and after a `.` or `[`.
 
 /** The characters of a part that a line of a sample holds on a screen of 320 px, beside an indentation */

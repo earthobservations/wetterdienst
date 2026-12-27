@@ -232,7 +232,7 @@ _POTENTIAL_EVAPOTRANSPIRATION_TOTALS = {
 #: (the sub-daily `_mean_` temperatures follow a rule, `model.metadata._spot_name`), but each one
 #: that is has the old name in the table (or in the short list of names that left it) and the new one in the
 #: dataset, which `tests/metadata/test_renamed.py` holds it to. The old name stays a canonical parameter where
-#: another dataset still declares it, which is why a key of `Options(geo_station_distance=...)` that is one is
+#: another dataset still declares it, which is why a key of `Options(estimate_radius=...)` that is one is
 #: accepted, and sets the radius of the datasets that still have it; a name that no dataset declares any more is no
 #: table entry, and its rename stays here, as the baseline of a release records it and
 #: `tests/baselines/parameters.py` reports an entry that is gone. A SQL column of a wide frame that is one is

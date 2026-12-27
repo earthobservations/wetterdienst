@@ -85,7 +85,7 @@ A spelling mistake is not always reported:
   dictionary is written as JSON, quoted in a shell: `WD_TS_UNIT_TARGETS='{"temperature": "degree_fahrenheit"}'`.
 - A dict in Python, `options={"unit_targets": {...}}`, replaces what the environment set for that option.
   `Options(unit_targets={...})` adds to it, entry by entry. `plausibility` is always added check by check.
-- On the command line and the REST API, `unit_targets`, `limits` and the distances add to the environment's in the
+- On the command line and the REST API, `unit_targets`, `value_limits` and the distances add to the environment's in the
   same way. A single check has a name of its own, see [Quality checks](#quality-checks).
 - An `Options` cannot be changed; `options.replace(shape="long")` gives a changed copy. A request reads its options
   when it is built.
@@ -102,8 +102,8 @@ A spelling mistake is not always reported:
 | use a provider that needs a key | `WD_AUTH__*`, see [Keys](#keys) |
 | get one column per parameter | `shape="wide"` |
 | get other units | `unit_targets`, see [Units](units.md) |
-| leave out stations with many gaps | `skip_empty=True` |
-| reach further when interpolating | `geo_station_distance_*`, see [Interpolation](#interpolation-and-summary) |
+| leave out stations with many gaps | `min_coverage=0.95` |
+| reach further when interpolating | `estimate_radius_*`, see [Interpolation](#interpolation-and-summary) |
 
 ## Options
 
@@ -133,19 +133,16 @@ In the environment, an option is `WD_TS_` and its name in capitals.
 
 ### Which stations count
 
-- **`skip_empty`** · `WD_TS_SKIP_EMPTY` · default `False`
+- **`min_coverage`** · `WD_TS_MIN_COVERAGE` · default `None`
 
-  Leave out a station with too many gaps.
+  Leave out a station with less than this share of the readings of the window (0 to 1). `None` and `0` leave out none,
+  and a `0` given with a request turns off a `WD_TS_MIN_COVERAGE` of the server.
 
-- **`skip_threshold`** · `WD_TS_SKIP_THRESHOLD` · default `0.95`
+- **`min_coverage_by`** · `WD_TS_MIN_COVERAGE_BY` · default `"min"`
 
-  The share of readings a station must have.
+  Which parameter's share counts: `"min"`, `"mean"`, `"max"`. Without `min_coverage` it does nothing.
 
-- **`skip_criteria`** · `WD_TS_SKIP_CRITERIA` · default `"min"`
-
-  Which parameter's share counts: `"min"`, `"mean"`, `"max"`.
-
-- **`station_window_end_buffer`** · `WD_TS_STATION_WINDOW_END_BUFFER` · default `None`
+- **`station_end_tolerance_days`** · `WD_TS_STATION_END_TOLERANCE_DAYS` · default `None`
 
   Days a station still counts after its listed end.
 
@@ -156,7 +153,7 @@ In the environment, an option is `WD_TS_` and its name in capitals.
   measured over the station's own series. `drop_nulls` does not change which stations are skipped.
 - `dwd/mosmix` gives some elements only at some hours. A station is measured against its own rhythm there: `TX` at
   18 UTC only is complete when each of these values is there. An element a station never gives counts as empty, so with
-  `skip_criteria="min"` the station is left out, see [the elements](../data/provider/dwd/mosmix/elements/index.md).
+  `min_coverage_by="min"` the station is left out, see [the elements](../data/provider/dwd/mosmix/elements/index.md).
 - A source publishes the end of a station with some delay. With `None`, a station still counts two days after that end
   (62 days for monthly data, 732 for annual). `0` compares exactly; the largest value is 3660. The start is always
   compared exactly. The buffer applies to `filter_by_name`, to the station lists of the command line, REST API and
@@ -170,13 +167,13 @@ In the environment, an option is `WD_TS_` and its name in capitals.
 
   What a check does with an implausible value.
 
-- **`limits`** · `WD_TS_LIMITS` · default `{}`
+- **`value_limits`** · `WD_TS_VALUE_LIMITS` · default `{}`
 
   Your own lowest and highest value of a parameter.
 
 ```python
 Options(plausibility={"range": "soft"})
-Options(limits={"temperature_air_mean_2m": (-30, 45)})
+Options(value_limits={"temperature_air_mean_2m": (-30, 45)})
 ```
 
 <details>
@@ -192,9 +189,11 @@ Options(limits={"temperature_air_mean_2m": (-30, 45)})
   their rules under [Plausibility checks](../data/plausibility.md).
 - A forecast network (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) is only flagged, except by the
   checks `floor` and `limits`.
-- A bound of `limits` is in the unit the values come back in; one of the two may be `None`. A key is a parameter name
+- `value_limits` are the bounds that the check `limits` judges by: `plausibility_limits` sets its mode, and a value
+  outside is flagged `rejected:limits`.
+- A bound of `value_limits` is in the unit the values come back in; one of the two may be `None`. A key is a parameter name
   or `resolution/dataset/parameter`. In the environment it is JSON:
-  `WD_TS_LIMITS='{"temperature_air_mean_2m": [-30, 45]}'`. See [your own bounds](../data/plausibility.md#bounds-of-your-own-limits).
+  `WD_TS_VALUE_LIMITS='{"temperature_air_mean_2m": [-30, 45]}'`. See [your own bounds](../data/plausibility.md#bounds-of-your-own-limits).
 
 </details>
 
@@ -202,34 +201,59 @@ Options(limits={"temperature_air_mean_2m": (-30, 45)})
 
 These apply to `interpolate` and `summarize` only, see [Interpolation & Summary](interpolation.md). Distances are in km.
 
-On the command line and the REST API the names differ. A `geo_station_distance…` is `interpolation_station_distance…`
-for `interpolate` and `summary_station_distance…` for `summarize`; the others drop the `geo_`. On the command line
-write dashes: `--use-nearby-station-distance`.
+The names are the same in Python, on the REST API and, written with dashes, on the command line
+(`--estimate-nearby-radius`).
 
-- **`geo_station_distance_homogeneous`** · `WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS` · default `40.0`
+- **`estimate_radius_smooth`** · `WD_TS_ESTIMATE_RADIUS_SMOOTH` · default `40.0`
 
   Farthest station for smooth values such as temperature.
 
-- **`geo_station_distance_heterogeneous`** · `WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS` · default `20.0`
+- **`estimate_radius_patchy`** · `WD_TS_ESTIMATE_RADIUS_PATCHY` · default `20.0`
 
   The same for patchy values such as precipitation, at hourly data.
 
-- **`geo_station_distance`** · `WD_TS_GEO_STATION_DISTANCE` · default `{}`
+- **`estimate_radius`** · `WD_TS_ESTIMATE_RADIUS` · default `{}`
 
   The distance of one parameter, used as given: `{"precipitation_amount": 25}`.
 
-- **`geo_station_distance_resolution_factors`** · `WD_TS_GEO_STATION_DISTANCE_RESOLUTION_FACTORS` · default `{}`
+- **`estimate_radius_factors`** · `WD_TS_ESTIMATE_RADIUS_FACTORS` · default `{}`
 
   How the patchy distance grows with the resolution, such as `{"10_minutes": 1.0}` (environment and Python only).
 
-- **`geo_use_nearby_station_distance`** · `WD_TS_GEO_USE_NEARBY_STATION_DISTANCE` · default `1.0`
+- **`estimate_nearby_radius`** · `WD_TS_ESTIMATE_NEARBY_RADIUS` · default `1.0`
 
   A station this near is taken as it is (`interpolate` only).
 
 On the command line and the REST API, the options of the first three groups belong to `values`. `interpolate` and
 `summarize` take only `humanize`, `convert_units` and `unit_targets` of them, and `stations` only
-`station_window_end_buffer`. In Python and the environment, `limits`, `plausibility`, `skip_empty` and
-`station_window_end_buffer` act on an interpolation and a summary as well.
+`station_end_tolerance_days`. In Python and the environment, `value_limits`, `plausibility`, `min_coverage` and
+`station_end_tolerance_days` act on an interpolation and a summary as well.
+
+## Renamed options
+
+From 0.211.0 these options have new names, the same in Python, the environment, on the REST API and on the command
+line. No setting was renamed.
+
+| Old name | New name |
+| --- | --- |
+| `geo_station_distance_homogeneous` | `estimate_radius_smooth` |
+| `geo_station_distance_heterogeneous` | `estimate_radius_patchy` |
+| `geo_station_distance` | `estimate_radius` |
+| `geo_station_distance_resolution_factors` | `estimate_radius_factors` |
+| `geo_use_nearby_station_distance` | `estimate_nearby_radius` |
+| `skip_empty` with `skip_threshold` | `min_coverage` |
+| `skip_criteria` | `min_coverage_by` |
+| `limits` | `value_limits` |
+| `station_window_end_buffer` | `station_end_tolerance_days` |
+
+- The REST API and the command line wrote the distances with `interpolation_` or `summary_` instead of `geo_`, and
+  `geo_use_nearby_station_distance` without it. All take the new name.
+- `skip_empty=true` is `min_coverage=0.95`, or the `skip_threshold` you gave. `skip_empty=false` and a
+  `skip_threshold` without `skip_empty` did nothing: leave them out.
+- Where the server sets `WD_TS_MIN_COVERAGE`, `skip_empty=false` switched it off: `min_coverage=0` does that now.
+- Python, the command line and the MCP tools refuse an old name and say what to write.
+- The REST API still takes an old name until 1.0.0, and the answer says so in a `deprecated-option` warning.
+- An old `WD_TS_*` variable is ignored, with a warning that names the new one.
 
 ## Settings
 

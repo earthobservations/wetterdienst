@@ -113,7 +113,7 @@ DEFAULT_NAME_RANK_LISTING = 5
 # it, by resolution: two readings, as the end a source publishes lags a station that is still
 # reporting (DWD's daily index ends yesterday, its annual one the year before last). Two days for
 # every resolution up to daily, and, as a month and a year are no fixed span, 62 and 732 days.
-# The `station_window_end_buffer` option replaces them with one number of days for every resolution
+# The `station_end_tolerance_days` option replaces them with one number of days for every resolution
 _END_LAG_DEFAULT = dt.timedelta(days=2)
 _END_LAG = {Resolution.MONTHLY.value: dt.timedelta(days=62), Resolution.ANNUAL.value: dt.timedelta(days=732)}
 
@@ -121,7 +121,7 @@ _END_LAG = {Resolution.MONTHLY.value: dt.timedelta(days=62), Resolution.ANNUAL.v
 def end_lag(end_buffer_days: int | None) -> pl.Expr:
     """Give how long after a row's `end_timestamp` its station may still hold a reading, by the `resolution` column.
 
-    `end_buffer_days` for every resolution (the `station_window_end_buffer` option), and where it is None the default
+    `end_buffer_days` for every resolution (the `station_end_tolerance_days` option), and where it is None the default
     of the resolution (`_END_LAG`).
     """
     if end_buffer_days is None:
@@ -154,7 +154,7 @@ def limit_to_window(
     the default of the resolution applies: two days, 62 for monthly and 732 for annual (`_END_LAG`).
 
     This is the one rule of "has a record in the window": `filter_by_name` applies it with the
-    `station_window_end_buffer` option of the request, and so does the stations listing of the command line,
+    `station_end_tolerance_days` option of the request, and so does the stations listing of the command line,
     the REST API and MCP (`ui.core.limit_stations_to_window`), all through `TimeseriesRequest._limit_to_window`.
     """
     if start is None or end is None or df.is_empty():
@@ -1175,7 +1175,7 @@ class TimeseriesRequest:
             df,
             cast("dt.datetime | None", self.start),
             cast("dt.datetime | None", self.end),
-            cast("Options", self.options).station_window_end_buffer,
+            cast("Options", self.options).station_end_tolerance_days,
             compare_start=self._station_list_bounds_hold,
         )
 
@@ -1551,7 +1551,7 @@ class TimeseriesRequest:
         `limit_to_window`: a station whose record ends before the window or begins after it is not matched, so that
         the best match is a station that can have a reading in it and not one that closed long ago (GH-3026). The end
         a catalogue publishes lags a station that is still reporting, so a station is kept until the end is that far
-        before the window: two days, 62 for monthly and 732 for annual, or the `station_window_end_buffer` option
+        before the window: two days, 62 for monthly and 732 for annual, or the `station_end_tolerance_days` option
         (days, 0 for the exact end) for every resolution. The start is compared exactly, except where the list start
         is not the first value of a station (`eccc/observation`, which compares the station's `FIRST_DATE`). The
         other filters
@@ -1689,8 +1689,8 @@ class TimeseriesRequest:
 
         In other words, use ``stations.values().all().df_stations`` (not
         ``stations.df``) to see the ``rank`` closest stations that actually returned
-        data. Enable the option ``skip_empty`` to walk past a station that returned data but
-        too little of it, as ``skip_threshold`` and ``skip_criteria`` define.
+        data. Enable the option ``min_coverage`` to walk past a station that returned data but
+        too little of it, with its share judged as ``min_coverage_by`` says.
 
         Args:
             latlon: Latitude and longitude for the requested point, within -90..90 and -180..180 degrees.
@@ -1914,7 +1914,7 @@ class TimeseriesRequest:
 
         At each timestamp it blends the natural neighbours of the point among the stations with a reading, with their
         natural neighbour (Sibson) weights; where those stations do not surround the point, the value is null. A
-        station within 1 km of the point (`geo_use_nearby_station_distance`) answers alone.
+        station within 1 km of the point (`estimate_nearby_radius`) answers alone.
 
         Args:
             latlon: Latitude and longitude for the requested point.

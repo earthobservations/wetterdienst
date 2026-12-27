@@ -353,7 +353,7 @@ def _one_report_per_hour(df: pl.DataFrame) -> pl.DataFrame:
 
     The kept reading is stamped with the full hour (15:00 for the METAR of 14:53), as DWD and ECCC stamp their hourly
     readings, the instant ones among them (DWD's are those of about ten minutes before the stamp). On the full-hour
-    grid that `interpolate` and `summarize` join on, a reading at :53 would count for nothing, and `skip_empty` counts
+    grid that `interpolate` and `summarize` join on, a reading at :53 would count for nothing, and `min_coverage` counts
     the rows of an hour by its truncated hour. The parameters of an hour come from the reports nearest to it each, so
     they may come from different reports. An hour in which a parameter has no value at all keeps one null for it,
     which only `drop_nulls=False` shows. The precipitation holds one reading an hour already (`_closes_its_hour`), and

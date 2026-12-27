@@ -73,19 +73,19 @@ Give either `--station`, or both [`--latitude` and `--longitude`](select.md#whic
 <!-- options: interpolate -->
 <!-- parameters -->
 
-- **`--interpolation-station-distance`** · text · optional
+- **`--estimate-radius`** · text · optional
 
   A maximum distance in km per parameter, as JSON: `{"precipitation_amount":10}`.
 
-- **`--interpolation-station-distance-homogeneous`** · number · optional
+- **`--estimate-radius-smooth`** · number · optional
 
   The maximum for quantities that differ little from place to place, such as temperature (default 40 km).
 
-- **`--interpolation-station-distance-heterogeneous`** · number · optional
+- **`--estimate-radius-patchy`** · number · optional
 
   The same for those that differ much, such as rain (default 20 km for hourly data, larger for daily and coarser).
 
-- **`--use-nearby-station-distance`** · number · default `1`
+- **`--estimate-nearby-radius`** · number · default `1`
 
   A station closer to the point than this many km gives its values as they are.
 
@@ -95,22 +95,22 @@ Give either `--station`, or both [`--latitude` and `--longitude`](select.md#whic
 <!-- options: summarize -->
 <!-- parameters -->
 
-- **`--summary-station-distance`** · text · optional
+- **`--estimate-radius`** · text · optional
 
   A maximum distance in km per parameter, as JSON: `{"precipitation_amount":10}`.
 
-- **`--summary-station-distance-homogeneous`** · number · optional
+- **`--estimate-radius-smooth`** · number · optional
 
   The maximum for quantities that differ little from place to place (default 40 km).
 
-- **`--summary-station-distance-heterogeneous`** · number · optional
+- **`--estimate-radius-patchy`** · number · optional
 
   The same for those that differ much (default 20 km for hourly data, larger for daily and coarser).
 
 <!-- /parameters -->
 <!-- /options -->
 
-Only the `-heterogeneous` distance grows for daily and coarser data, see [the search radius](../interpolation.md#the-search-radius). The `WD_TS_GEO_*`
+Only the `--estimate-radius-patchy` distance grows for daily and coarser data, see [the search radius](../interpolation.md#the-search-radius). The `WD_TS_ESTIMATE_*`
 [settings](../settings.md) set these defaults for a machine.
 
 ## What can go wrong

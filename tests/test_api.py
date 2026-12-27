@@ -354,7 +354,7 @@ def test_every_resolution_and_period_is_served_by_a_provider() -> None:
     """Test that neither vocabulary carries a member no provider declares.
 
     Both are closed vocabularies rather than free labels: `Resolution` validates the keys of
-    `geo_station_distance_resolution_factors`, is looked up by name in `Frequency`, and is
+    `estimate_radius_factors`, is looked up by name in `Frequency`, and is
     restated in the app's types. A member nothing serves is therefore a setting that can be
     written and never read, and a value the app can offer that no request answers. That is what
     `undefined` and `dynamic` became once the providers resolving to them started reporting the
@@ -417,11 +417,11 @@ def test_interpolation_behaviour_derives_from_parameter_table() -> None:
     from wetterdienst.options import (  # noqa: PLC0415
         _STATION_DISTANCE_HETEROGENEOUS,
         _STATION_DISTANCE_HOMOGENEOUS,
-        _build_geo_station_distance,
+        _build_estimate_radius,
     )
 
     assert set(TimeseriesRequest.interpolatable_parameters) == {p.name for p in PARAMETER_TABLE if p.interpolation}
-    default_distances = _build_geo_station_distance(
+    default_distances = _build_estimate_radius(
         _STATION_DISTANCE_HOMOGENEOUS,
         _STATION_DISTANCE_HETEROGENEOUS,
         {},
@@ -460,7 +460,7 @@ def test_every_canonical_name_is_declared_by_a_dataset() -> None:
     """Test that the table holds no name that no provider declares in any dataset.
 
     A name no dataset declares cannot be requested, yet it was listed by the table, the glossary of the docs and the app
-    and accepted as a key of `geo_station_distance`: `groundwater_level_max` after the Environment Agency's river level
+    and accepted as a key of `estimate_radius`: `groundwater_level_max` after the Environment Agency's river level
     became `stage_max`, `radiation_global_last_3h` after DMO's balances were named for what they are, and quality flags
     of a provider that has long stopped declaring them. When the last dataset to declare a name drops it, the name goes
     from the table with it; a rename of it stays as the hint that says what it is called now (`renamed.py`).

@@ -197,5 +197,5 @@ def test_no_description_names_a_server_setting_or_an_option_the_tools_lack() -> 
     """A model cannot set an environment variable, and a tool does not take the options it has left out."""
     for entry in _TOOL_DESCRIPTIONS:
         assert "WD_" not in entry.text, entry.tool
-        for option in ("pretty", "skip_empty", "skip_threshold", "skip_criteria"):
+        for option in ("pretty", "skip_empty", "skip_threshold", "min_coverage", "min_coverage_by"):
             assert option not in entry.text, (entry.tool, option)

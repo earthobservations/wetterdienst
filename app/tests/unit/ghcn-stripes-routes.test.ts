@@ -262,7 +262,6 @@ describe('the annual values route', () => {
       stations: 'USW00000001',
       shape: 'long',
       humanize: 'true',
-      skip_empty: 'false',
       with_metadata: 'true',
       drop_nulls: 'true',
       unit_targets: '{"temperature":"degree_fahrenheit"}',

@@ -275,20 +275,20 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 <!-- parameters -->
 
-- **`summary_station_distance`** · JSON object · optional
+- **`estimate_radius`** · JSON object · optional
 
   The greatest distance in km for single parameters, at most 200. With `curl`, send it with `--data-urlencode`.
-  Example: `summary_station_distance={"precipitation_amount": 30}`
+  Example: `estimate_radius={"precipitation_amount": 30}`
 
-- **`summary_station_distance_homogeneous`** · number, 0 to 200 · optional
+- **`estimate_radius_smooth`** · number, 0 to 200 · optional
 
   The greatest distance in km for quantities that vary slowly, such as air temperature. Left out, 40.
-  Example: `summary_station_distance_homogeneous=60`
+  Example: `estimate_radius_smooth=60`
 
-- **`summary_station_distance_heterogeneous`** · number, 0 to 200 · optional
+- **`estimate_radius_patchy`** · number, 0 to 200 · optional
 
   The same for precipitation, new snow, visibility and their codes, at hourly resolution: 20 if left out, and scaled for other
-  resolutions. Example: `summary_station_distance_heterogeneous=30`
+  resolutions. Example: `estimate_radius_patchy=30`
 
 - **`min_gain_of_value_pairs`** · number · optional
 
@@ -375,5 +375,5 @@ curl -G "https://wetterdienst.eobs.org/api/v1/summarize" \
   -d "latitude=52.8" \
   -d "longitude=12.9" \
   -d "timestamp=2022-01-01/2022-01-20" \
-  -d "summary_station_distance_heterogeneous=15"
+  -d "estimate_radius_patchy=15"
 ```

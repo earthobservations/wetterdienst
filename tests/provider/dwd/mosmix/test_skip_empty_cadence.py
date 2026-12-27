@@ -1,6 +1,6 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""Tests for `skip_empty` over the elements MOSMIX gives at some steps only: the cadence is the file's (GH-4093).
+"""Tests for `min_coverage` over the elements MOSMIX gives at some steps only: the cadence is the file's (GH-4093).
 
 The run of MOSMIX-SNOW beside `test_snow.py` gives `SnCv` at every 3rd of 48 steps (16) at all of its 15 stations; a
 share measured against every hour would skip each station at 0.33.
@@ -29,7 +29,7 @@ __all__ = ["parses", "run_of_the_14th"]  # the fixtures, used by name
 
 UTC = dt.UTC
 
-SKIP_EMPTY = Options(skip_empty=True, skip_threshold=0.95)
+SKIP_EMPTY = Options(min_coverage=0.95)
 
 
 def _snow(
@@ -150,7 +150,7 @@ def test_the_threshold_still_judges_what_the_file_gives(
     monkeypatch.setattr(api.KMLReader, "download", lambda _self, _url: BytesIO(run))
 
     assert _snow("Z914") == []
-    assert len(_snow("Z914", Options(skip_empty=True, skip_threshold=0.5))) == 1
+    assert len(_snow("Z914", Options(min_coverage=0.5))) == 1
 
 
 def test_a_step_another_station_gives_outside_the_rhythm_of_one_is_no_hole_in_it(
@@ -166,7 +166,7 @@ def test_a_step_another_station_gives_outside_the_rhythm_of_one_is_no_hole_in_it
 
     assert len(_snow("Z914")) == 1
     assert len(_snow("Z901")) == 1
-    assert len(_snow("Z914", Options(skip_empty=True, skip_threshold=1.0))) == 1
+    assert len(_snow("Z914", Options(min_coverage=1.0))) == 1
 
 
 def test_an_element_no_station_has_a_value_of_is_a_station_without_it(
@@ -184,11 +184,11 @@ def test_an_element_no_station_has_a_value_of_is_a_station_without_it(
     monkeypatch.setattr(api.KMLReader, "download", lambda _self, _url: BytesIO(run))
 
     # with the nulls kept the station has the element, all null: the share is 0, and it is skipped
-    assert _snow("Z914", Options(drop_nulls=False, skip_empty=True, skip_threshold=0.95)) == []
+    assert _snow("Z914", Options(drop_nulls=False, min_coverage=0.95)) == []
 
 
 def test_skip_empty_off_is_the_answer_it_was(run_of_the_14th: list[str]) -> None:  # noqa: ARG001
-    """Without `skip_empty` the reader collects nothing and the answer is the same station's values."""
+    """Without `min_coverage` the reader collects nothing and the answer is the same station's values."""
     request = DwdMosmixRequest(parameters=[("hourly", "snow", "snow_depth")], settings=_settings(), options=Options())
     values = stations_result(request, "hourly", "snow", "Z914").values()
     kept = [result.df for result in values.query()]
@@ -203,9 +203,9 @@ def test_skip_empty_off_is_the_answer_it_was(run_of_the_14th: list[str]) -> None
 
 #: how the answer is shaped must not change which stations are skipped (`docs/usage/settings.md`)
 SHAPES = [
-    pytest.param(Options(skip_empty=True, skip_threshold=0.95), id="defaults"),
-    pytest.param(Options(skip_empty=True, skip_threshold=0.95, drop_nulls=False), id="nulls-kept"),
-    pytest.param(Options(skip_empty=True, skip_threshold=0.95, shape="wide"), id="wide"),
+    pytest.param(Options(min_coverage=0.95), id="defaults"),
+    pytest.param(Options(min_coverage=0.95, drop_nulls=False), id="nulls-kept"),
+    pytest.param(Options(min_coverage=0.95, shape="wide"), id="wide"),
 ]
 
 
@@ -285,7 +285,7 @@ def test_tx_given_at_two_steps_has_no_say_in_the_share_beside_a_dense_element(
         start=dt.datetime(2026, 10, 10, 13, tzinfo=UTC),
         end=dt.datetime(2026, 10, 10, 21, tzinfo=UTC),
         settings=_settings(),
-        options=Options(skip_empty=True, skip_threshold=0.95),
+        options=Options(min_coverage=0.95),
     )
 
     df = stations_result(request, "hourly", "large", "01001").values().all().df
@@ -313,7 +313,7 @@ def test_each_dataset_of_a_mixed_request_is_measured_by_its_own_file(
     request = DwdMosmixRequest(
         parameters=[("hourly", "small", "ttt"), ("hourly", "large", "tx")],
         settings=_settings(),
-        options=Options(skip_empty=True, skip_threshold=0.95),
+        options=Options(min_coverage=0.95),
     )
     result = StationsResult(
         request=request, df=stations, _df_all=stations, _stations_filter=StationsFilter.BY_STATION_ID

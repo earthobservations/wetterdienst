@@ -147,7 +147,7 @@ def _serve(monkeypatch: pytest.MonkeyPatch, series: Series, *, now: dt.datetime 
     monkeypatch.setenv("WD_AUTH__METNO_FROST", "client-id")
     monkeypatch.setenv("WD_CACHE_DISABLE", "1")
     # one station surrounds nothing, so it answers an interpolation as a station near the point does
-    monkeypatch.setenv("WD_TS_GEO_USE_NEARBY_STATION_DISTANCE", "5")
+    monkeypatch.setenv("WD_TS_ESTIMATE_NEARBY_RADIUS", "5")
     monkeypatch.setattr(frost_api, "_now", lambda: now)
     readings = [
         (_stamp(series.closed), series.offset, CLOSED_VALUE),

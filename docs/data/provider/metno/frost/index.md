@@ -516,11 +516,11 @@ The evidence is the mainstream, and these are the places where it is not. They a
 
 The code is kept as a `raw:` token, as snow depth's is, and a reading with a `raw:` token is not judged by the checks:
 
-- `limits={"precipitation_amount": (0.5, None)}` keeps the `0.0` of a `-1`, where a measured `0` becomes `null` with
+- `value_limits={"precipitation_amount": (0.5, None)}` keeps the `0.0` of a `-1`, where a measured `0` becomes `null` with
   `rejected:limits`.
 - A `-1` of quality 7 comes back as `7,raw:-1` at `0.0`, where a measured reading of quality 7 is `7,suspect:source` (or
   `null` with `7,rejected:source,raw:0.5` under `plausibility={"source": "hard"}`; the decoded `0.0` stays under both).
-  `leave_out_suspect`, which interpolation, summaries and `skip_empty` apply, nulls the measured one and keeps
+  `leave_out_suspect`, which interpolation, summaries and `min_coverage` apply, nulls the measured one and keeps
   the decoded `0.0`.
 
 Read the `raw:-1` token to tell the two zeros apart.

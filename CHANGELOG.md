@@ -16,43 +16,41 @@ Types of changes:
 
 ## [Unreleased]
 
+### Deprecated
+
+- REST API: the old names of the renamed options are still taken and translated, with a
+  `deprecated-option` warning and a `Deprecation` header, until 1.0.0 (GH-5183)
+
 ### Changed
 
+- **Breaking**: options are renamed, the same in Python, the command line, REST and MCP: the
+  `*station_distance*` of an estimate are `estimate_radius*`, `geo_use_nearby_station_distance` is
+  `estimate_nearby_radius`, `skip_empty` with `skip_threshold` is `min_coverage`, `skip_criteria` is
+  `min_coverage_by`, `limits` is `value_limits` and `station_window_end_buffer` is
+  `station_end_tolerance_days`. Python, the command line and MCP refuse an old name with the new
+  one. `min_coverage=0` (new) skips nothing, whatever `WD_TS_MIN_COVERAGE` sets. Rename `WD_TS_*`
+  variables too: an old one is ignored with a warning. `/api/settings` and `with_metadata` answer
+  with the new names (GH-5183)
 - `summarize` can now give a value where it gave null although a station in reach had a reading: it
   reads on while the station list's dates say a station may have it, except where the list gives no
   dates (forecasts, IMGW and others), and for ECCC, KNMI and AEMET. It reads no station once every
   timestamp has a value, so fewer for complete data (GH-5169)
-- **Breaking**: `interpolate` weighs the stations around the point with natural neighbour (Sibson)
-  weights, no longer a triangle of four, so its values differ. Three surrounding stations are
-  enough. `taken_station_ids` names the stations with a weight, often more than four, and
-  `distance_mean` is their mean: split the column by its length. A station counts only within the
-  dates its list gives, except for ECCC, forecasts and lists without dates. Long series read more
-  stations and have fewer gaps; KNMI and AEMET weigh at most the 12 nearest listed. Where the listed
-  stations don't surround the point, none is read and the rows are null; they were left out where
-  the stations held no data for the window, so test for null values, not for an empty frame. It now
-  fetches ahead as `values` does, and KNMI counts its requests against the hourly quota, refusing
-  with a `RequestError` (400) once the query would pass 1,000 uncached ones; where gaps make it ask
-  for further stations, that can be after the first were read (GH-5191)
+- **Breaking**: `interpolate` weighs the stations around the point with natural neighbour weights
+  instead of a triangle of four, so values differ, and three surrounding stations are enough.
+  `taken_station_ids` names those with a weight, two or more as a rule: split it by its length.
+  Where no value can be given the rows are null rather than absent, and a long KNMI query can be
+  refused by its quota. See the migration guide (GH-5191)
 
 ### Removed
 
 - **Breaking**: the options `geo_min_gain_of_value_pairs` and `geo_num_additional_stations` are
-  removed. `Options`, their `WD_TS_*` variables and the command line flags
-  `--min-gain-of-value-pairs` and `--num-additional-stations` refuse them: remove them. The REST API
-  and MCP ignore `min_gain_of_value_pairs` and `num_additional_stations` with a
-  `deprecated-parameter` warning until 1.0. A server with one of the variables still set refuses to
-  start and names it: unset them before upgrading. `summarize` reads by the former defaults.
-  `/api/settings` and the `settings` of an answer with metadata no longer name the two, and
-  `/api/settings` ignores them without a warning (GH-5191)
+  removed: take them out of `Options` calls and command lines, which refuse them. Their `WD_TS_*`
+  variables are ignored with a warning, as are the REST and MCP parameters until 1.0 (GH-5191)
 - **Breaking**: the `interpolation` extra no longer installs scipy and shapely; depend on them
   yourself if your code imports them (GH-5191)
 
 ### Fixed
 
-- The documentation, the descriptions of `/interpolate` and of the MCP tool `interpolate`, and the
-  docstring said unclearly how many stations `interpolate` blends: it picks four that surround the
-  point and blends the three whose triangle the point lies in. A nearer one of them does not always
-  count more, as the method page had it (GH-5175)
 - **Breaking**: `interpolate` with an elevation (also `interpolate_by_station_id`, which asks at the
   station's height) answered empty or null without a word where stations of unknown height were
   listed in reach and no station of known height was. With nothing else to answer, it is now refused

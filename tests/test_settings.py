@@ -62,7 +62,7 @@ def test_settings_envs(caplog: pytest.LogCaptureFixture) -> None:
     """Test default settings but with multiple envs set, those of the options being no settings'."""
     os.environ["WD_CACHE_DISABLE"] = "1"
     os.environ["WD_TS_SHAPE"] = "wide"
-    os.environ["WD_TS_GEO_STATION_DISTANCE"] = '{"precipitation_amount":40.0,"humidity_relative":42}'
+    os.environ["WD_TS_ESTIMATE_RADIUS"] = '{"precipitation_amount":40.0,"humidity_relative":42}'
     caplog.set_level(logging.INFO)
     settings = Settings()
     # the options of the environment are `Options`' to read: the settings say nothing of the wide shape
@@ -368,10 +368,10 @@ def _no_ambient_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Non
             id="nested",
         ),
         pytest.param(
-            {"WD_TS_GEO_STATION_DISTANCE": '{"precipitation_amount": "secret-ish"}'},
+            {"WD_TS_ESTIMATE_RADIUS": '{"precipitation_amount": "secret-ish"}'},
             [
                 (
-                    "WD_TS_GEO_STATION_DISTANCE__PRECIPITATION_AMOUNT is invalid: "
+                    "WD_TS_ESTIMATE_RADIUS__PRECIPITATION_AMOUNT is invalid: "
                     "Input should be a valid number, unable to parse string as a number"
                 )
             ],

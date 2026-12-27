@@ -126,10 +126,9 @@ options = Options(
     convert_units=True,  # default: one unit per quantity, whichever provider reports it
     unit_targets={},  # default: none, {"temperature": "degree_fahrenheit"} changes one quantity
     drop_nulls=True,  # default: leave out rows without a value (long shape only)
-    skip_empty=False,  # default: keep every station; True skips one that covers too few readings:
-    skip_threshold=0.95,  # less than this share of what its window can hold,
-    skip_criteria="min",  # judged by its "min", "mean" or "max" parameter
-    station_window_end_buffer=None,  # default: days a station may have ended before the window, by resolution
+    min_coverage=None,  # default: keep every station; a share such as 0.95 skips one that covers less of the window,
+    min_coverage_by="min",  # judged by its "min", "mean" or "max" parameter
+    station_end_tolerance_days=None,  # default: days a station may have ended before the window, by resolution
 )
 
 request = DwdObservationRequest(
@@ -183,7 +182,7 @@ wetterdienst values \
   --parameters=daily/climate_summary/precipitation_amount \
   --stations=05779 --start=2002-08-11 --end=2002-08-13 \
   --shape=long --humanize=true --convert-units=true --drop-nulls=true \
-  --skip-empty=false --skip-threshold=0.95 --skip-criteria=min \
+  --min-coverage-by=min \
   --format=json --pretty=false --with-metadata=false --with-stations=false
 ```
 
@@ -222,7 +221,7 @@ curl -G "http://localhost:7890/api/v1/values" \
   -d parameters=daily/climate_summary/precipitation_amount \
   -d stations=05779 -d timestamp=2002-08-11/2002-08-13 \
   -d shape=long -d humanize=true -d convert_units=true -d drop_nulls=true \
-  -d skip_empty=false -d skip_threshold=0.95 -d skip_criteria=min \
+  -d min_coverage_by=min \
   -d format=json -d pretty=false -d with_metadata=false -d with_stations=false
 ```
 
@@ -256,11 +255,11 @@ from wetterdienst import Options
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 options = Options(
-    geo_station_distance_homogeneous=40.0,  # default: km a station may be away, for a slowly varying quantity
-    geo_station_distance_heterogeneous=20.0,  # default: the same for precipitation and the like
-    geo_station_distance={},  # default: no override per parameter, e.g. {"precipitation_amount": 25.0}
-    geo_station_distance_resolution_factors={},  # default: no change to how the radius scales with the resolution
-    geo_use_nearby_station_distance=1.0,  # default: a station within this many km is used as it is
+    estimate_radius_smooth=40.0,  # default: km a station may be away, for a slowly varying quantity
+    estimate_radius_patchy=20.0,  # default: the same for precipitation and the like
+    estimate_radius={},  # default: no override per parameter, e.g. {"precipitation_amount": 25.0}
+    estimate_radius_factors={},  # default: no change to how the radius scales with the resolution
+    estimate_nearby_radius=1.0,  # default: a station within this many km is used as it is
 )
 request = DwdObservationRequest(
     parameters=["daily/climate_summary/precipitation_amount"],
@@ -274,7 +273,7 @@ summarized = request.summarize(latlon=(50.79, 13.79), elevation=700)
 
 On the command line these are `wetterdienst interpolate` and `wetterdienst summarize`, with `--latitude`
 and `--longitude` (or `--station`), `--elevation`, and the options above as flags, such as
-`--interpolation-station-distance-homogeneous`.
+`--estimate-radius-smooth`.
 
 More in [examples](https://github.com/earthobservations/wetterdienst/tree/main/examples) and in the
 [quickstart](https://wetterdienst.eobs.org/docs/usage/quickstart).

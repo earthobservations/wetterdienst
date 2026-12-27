@@ -18,6 +18,8 @@ const NOT_MET = [
   'stations-outside-window',
   'period-not-published',
   'period-not-narrowing',
+  // the pages send the options by their names of today
+  'deprecated-option',
   'rows-capped',
   'extreme-flagged',
   // an MCP tool's answers

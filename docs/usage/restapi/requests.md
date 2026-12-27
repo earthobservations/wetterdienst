@@ -154,8 +154,8 @@ list to the stations whose record overlaps it.
 - The buffer is 2 days up to daily data, 62 days for monthly and 732 for annual. The start is compared exactly; for
   `eccc/observation` the station's `FIRST_DATE` is compared instead, as its list start is after the first value of most
   stations. A station whose start or end is not published is kept.
-- `station_window_end_buffer` sets the buffer in days (0 to 3660) for every resolution. Left out it is the default
-  above, or the server's `WD_TS_STATION_WINDOW_END_BUFFER`. `0` compares the end exactly.
+- `station_end_tolerance_days` sets the buffer in days (0 to 3660) for every resolution. Left out it is the default
+  above, or the server's `WD_TS_STATION_END_TOLERANCE_DAYS`. `0` compares the end exactly.
 - It applies to `stations` and to `values` with a `name`, as `filter_by_name` applies the option of the same name, and
   `values` reports it in the `settings` block.
 - With a point and `rank`, the window leaves out stations before the nearest are taken.

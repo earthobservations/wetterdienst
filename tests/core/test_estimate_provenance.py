@@ -206,12 +206,12 @@ def test_interpolate_lists_each_station_once_with_its_distance(stubbed: pl.DataF
 
 
 def test_a_nearby_station_reads_as_the_one_station_a_row_was_made_from(stubbed: pl.DataFrame) -> None:  # noqa: ARG001
-    """A station within `geo_use_nearby_station_distance` answers alone: its row has the one id and its distance.
+    """A station within `estimate_nearby_radius` answers alone: its row has the one id and its distance.
 
     An interpolation needs three, so one id is how a row made from a nearby station reads. Where the station has no
     reading the row is made from the stations around the point, whatever its distance.
     """
-    options = {"geo_use_nearby_station_distance": 1.0}
+    options = {"estimate_nearby_radius": 1.0}
     result = _request(**options).interpolate((LATITUDE, LONGITUDE), elevation=ELEVATION)
     stations = _stations_of(result)
     rows = result.df.sort("timestamp")
@@ -226,7 +226,7 @@ def test_a_nearby_station_reads_as_the_one_station_a_row_was_made_from(stubbed: 
     assert all(size >= 3 for size in sizes - {1})
 
     # not asked for, every row with a value is a blend of three stations or more
-    blended = _request(geo_use_nearby_station_distance=None).interpolate((LATITUDE, LONGITUDE), elevation=ELEVATION)
+    blended = _request(estimate_nearby_radius=None).interpolate((LATITUDE, LONGITUDE), elevation=ELEVATION)
     sizes = {len(ids) for ids in blended.df.filter(pl.col("value").is_not_null()).get_column("taken_station_ids")}
     assert min(sizes) >= 3
 

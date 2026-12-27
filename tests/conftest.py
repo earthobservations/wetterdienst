@@ -925,9 +925,9 @@ def options_convert_units_false() -> Options:
 
 # True options
 @pytest.fixture
-def options_skip_empty_true() -> Options:
+def options_min_coverage() -> Options:
     """Provide skip empty options."""
-    return Options(skip_empty=True)
+    return Options(min_coverage=0.95)
 
 
 # False options

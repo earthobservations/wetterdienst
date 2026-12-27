@@ -36,9 +36,16 @@ SHAPED_BY = ("fastapi", "pydantic", "fastmcp")
 
 #: why the options of an estimate that said how many stations to read are accepted as gone
 _ESTIMATE_OPTIONS_GONE = "removed before 1.0: how many stations an estimate reads follows from the data (GH-5191)"
+_RENAMED = "renamed (GH-5183): an old argument is refused and the error names the new one"
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
 ACCEPTED_BREAKS: dict[str, str] = {
+    "tool interpolate: argument interpolation_station_distance was removed": _RENAMED,
+    "tool interpolate: argument interpolation_station_distance_heterogeneous was removed": _RENAMED,
+    "tool interpolate: argument interpolation_station_distance_homogeneous was removed": _RENAMED,
+    "tool summarize: argument summary_station_distance was removed": _RENAMED,
+    "tool summarize: argument summary_station_distance_heterogeneous was removed": _RENAMED,
+    "tool summarize: argument summary_station_distance_homogeneous was removed": _RENAMED,
     "tool interpolate: argument num_additional_stations was removed": _ESTIMATE_OPTIONS_GONE,
     "tool summarize: argument num_additional_stations was removed": _ESTIMATE_OPTIONS_GONE,
 }

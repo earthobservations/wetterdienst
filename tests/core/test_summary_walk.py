@@ -261,7 +261,7 @@ def test_a_list_end_that_lags_the_data_is_allowed_for_as_the_ranking_does(
     )
 
     # a window that begins within the lists, so that the ranking keeps them whatever the buffer
-    df = _summarize([TEMPERATURE], years, options=Options(station_window_end_buffer=buffer), resolution="annual")
+    df = _summarize([TEMPERATURE], years, options=Options(station_end_tolerance_days=buffer), resolution="annual")
 
     assert (df["value"].null_count() == 0) is filled
 

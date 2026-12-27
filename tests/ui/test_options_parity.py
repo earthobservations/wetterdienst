@@ -100,22 +100,21 @@ CASES = [
         },
         {"values": [f"--unit-targets={json.dumps(_FAHRENHEIT)}"]},
     ),
-    Case("skip_empty", True, "true", _VALUES, {"values": {"skip_empty": "true"}}, {"values": ["--skip-empty=true"]}),  # noqa: FBT003
     Case(
-        "skip_threshold",
+        "min_coverage",
         0.5,
         "0.5",
         _VALUES,
-        {"values": {"skip_threshold": "0.5"}},
-        {"values": ["--skip-threshold=0.5"]},
+        {"values": {"min_coverage": "0.5"}},
+        {"values": ["--min-coverage=0.5"]},
     ),
     Case(
-        "skip_criteria",
+        "min_coverage_by",
         "max",
         "max",
         _VALUES,
-        {"values": {"skip_criteria": "max"}},
-        {"values": ["--skip-criteria=max"]},
+        {"values": {"min_coverage_by": "max"}},
+        {"values": ["--min-coverage-by=max"]},
     ),
     Case(
         "drop_nulls",
@@ -126,62 +125,62 @@ CASES = [
         {"values": ["--drop-nulls=false"]},
     ),
     Case(
-        "geo_station_distance_homogeneous",
+        "estimate_radius_smooth",
         60.0,
         "60",
         _GEO,
         {
-            "interpolate": {"interpolation_station_distance_homogeneous": "60"},
-            "summarize": {"summary_station_distance_homogeneous": "60"},
+            "interpolate": {"estimate_radius_smooth": "60"},
+            "summarize": {"estimate_radius_smooth": "60"},
         },
         {
-            "interpolate": ["--interpolation-station-distance-homogeneous=60"],
-            "summarize": ["--summary-station-distance-homogeneous=60"],
+            "interpolate": ["--estimate-radius-smooth=60"],
+            "summarize": ["--estimate-radius-smooth=60"],
         },
     ),
     Case(
-        "geo_station_distance_heterogeneous",
+        "estimate_radius_patchy",
         15.0,
         "15",
         _GEO,
         {
-            "interpolate": {"interpolation_station_distance_heterogeneous": "15"},
-            "summarize": {"summary_station_distance_heterogeneous": "15"},
+            "interpolate": {"estimate_radius_patchy": "15"},
+            "summarize": {"estimate_radius_patchy": "15"},
         },
         {
-            "interpolate": ["--interpolation-station-distance-heterogeneous=15"],
-            "summarize": ["--summary-station-distance-heterogeneous=15"],
+            "interpolate": ["--estimate-radius-patchy=15"],
+            "summarize": ["--estimate-radius-patchy=15"],
         },
     ),
     Case(
-        "geo_station_distance",
+        "estimate_radius",
         {"precipitation_amount": 25.0},
         '{"precipitation_amount": 25}',
         _GEO,
         {
-            "interpolate": {"interpolation_station_distance": '{"precipitation_amount": 25}'},
-            "summarize": {"summary_station_distance": '{"precipitation_amount": 25}'},
+            "interpolate": {"estimate_radius": '{"precipitation_amount": 25}'},
+            "summarize": {"estimate_radius": '{"precipitation_amount": 25}'},
         },
         {
-            "interpolate": ['--interpolation-station-distance={"precipitation_amount": 25}'],
-            "summarize": ['--summary-station-distance={"precipitation_amount": 25}'],
+            "interpolate": ['--estimate-radius={"precipitation_amount": 25}'],
+            "summarize": ['--estimate-radius={"precipitation_amount": 25}'],
         },
     ),
     Case(
-        "geo_use_nearby_station_distance",
+        "estimate_nearby_radius",
         0.5,
         "0.5",
         _GEO,
-        {"interpolate": {"use_nearby_station_distance": "0.5"}},
-        {"interpolate": ["--use-nearby-station-distance=0.5"]},
+        {"interpolate": {"estimate_nearby_radius": "0.5"}},
+        {"interpolate": ["--estimate-nearby-radius=0.5"]},
     ),
     Case(
-        "station_window_end_buffer",
+        "station_end_tolerance_days",
         7,
         "7",
         _VALUES,
-        {"values": {"station_window_end_buffer": "7"}},
-        {"values": ["--station-window-end-buffer=7"]},
+        {"values": {"station_end_tolerance_days": "7"}},
+        {"values": ["--station-end-tolerance-days=7"]},
     ),
     Case(
         "plausibility",
@@ -192,15 +191,15 @@ CASES = [
         {"values": ["--plausibility-range=soft"]},
     ),
     Case(
-        "limits",
+        "value_limits",
         {"temperature_air_mean_2m": (-30.0, 45.0), "precipitation_amount": (None, 200.0)},
         '{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}',
         _VALUES,
-        {"values": {"limits": '{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}'}},
-        {"values": ["--limits=temperature_air_mean_2m=-30:45", "--limits=precipitation_amount=:200"]},
+        {"values": {"value_limits": '{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}'}},
+        {"values": ["--value-limits=temperature_air_mean_2m=-30:45", "--value-limits=precipitation_amount=:200"]},
     ),
     # set by the server alone: no query parameter and no command line option names it
-    Case("geo_station_distance_resolution_factors", {"daily": 3.0}, '{"daily": 3.0}', _GEO),
+    Case("estimate_radius_factors", {"daily": 3.0}, '{"daily": 3.0}', _GEO),
 ]
 
 
@@ -354,11 +353,11 @@ def test_cli_environment_sets_the_option(monkeypatch: pytest.MonkeyPatch, case: 
 #: (`test_mcp_slim_schemas.py`); the server's `WD_TS_*` variable still sets them for a call that gives none, which
 #: `test_mcp_environment_sets_the_option` holds
 _NOT_MCP_ARGUMENTS = frozenset(
-    {("skip_empty", "values"), ("skip_threshold", "values"), ("skip_criteria", "values")}
-    | {(name, "values") for name in ("limits", "station_window_end_buffer")}
+    {("min_coverage", "values"), ("min_coverage_by", "values")}
+    | {(name, "values") for name in ("value_limits", "station_end_tolerance_days")}
     | {(f"plausibility_{check}", "values") for check in _UNUSED_CHECKS}
-    | {("station_window_end_buffer", "stations")}
-    | {("use_nearby_station_distance", "interpolate")}
+    | {("station_end_tolerance_days", "stations")}
+    | {("estimate_nearby_radius", "interpolate")}
 )
 
 
@@ -393,7 +392,7 @@ def test_the_options_no_mcp_tool_takes_are_in_no_schema(mcp_server: object) -> N
 
 
 #: what an operator who sets the skip options in the environment has, which `_mcp` calls are held to below
-_SKIPPING = {"WD_TS_SKIP_EMPTY": "true", "WD_TS_SKIP_THRESHOLD": "0.5", "WD_TS_SKIP_CRITERIA": "max"}
+_SKIPPING = {"WD_TS_MIN_COVERAGE": "0.5", "WD_TS_MIN_COVERAGE_BY": "max"}
 
 
 def test_a_call_that_sends_what_the_server_uses_for_an_option_no_mcp_tool_takes_gets_the_servers_options(
@@ -402,31 +401,31 @@ def test_a_call_that_sends_what_the_server_uses_for_an_option_no_mcp_tool_takes_
     """Test the value the server uses is let go, so the fetch has the options of the environment, whatever is sent.
 
     With the environment set this tells a let-go value from a constant: a tool that compared with wetterdienst's
-    defaults would refuse these three and make no fetch.
+    defaults would refuse these two and make no fetch.
     """
     for name, value in _SKIPPING.items():
         monkeypatch.setenv(name, value)
-    sent = {"skip_empty": True, "skip_threshold": 0.5, "skip_criteria": "max"}
+    sent = {"min_coverage": 0.5, "min_coverage_by": "max"}
     options = _mcp(monkeypatch, mcp_server, "values", sent)
-    assert (options.skip_empty, options.skip_threshold, options.skip_criteria) == (True, 0.5, "max")
+    assert (options.min_coverage, options.min_coverage_by) == (0.5, "max")
 
 
 def test_a_call_that_sends_what_the_server_does_not_use_is_refused_and_fetches_nothing(
     monkeypatch: pytest.MonkeyPatch, mcp_server: object
 ) -> None:
-    """Test `skip_empty=false` on a server that skips is refused: it was let go, and the fetch skipped all the same."""
+    """Test another share than the one a server skips below is refused: let go, the fetch would skip all the same."""
     for name, value in _SKIPPING.items():
         monkeypatch.setenv(name, value)
-    assert _mcp_fetches(monkeypatch, mcp_server, "values", {"skip_empty": False}) == []
+    assert _mcp_fetches(monkeypatch, mcp_server, "values", {"min_coverage": 0.9}) == []
 
 
 def test_a_call_that_sends_the_default_to_a_server_with_the_defaults_gets_the_defaults(
     monkeypatch: pytest.MonkeyPatch, mcp_server: object
 ) -> None:
     """Test the defaults of the server are let go, and the fetch has them."""
-    sent = {"skip_empty": False, "skip_threshold": 0.95, "skip_criteria": "min"}
+    sent = {"min_coverage": None, "min_coverage_by": "min"}
     options = _mcp(monkeypatch, mcp_server, "values", sent)
-    assert (options.skip_empty, options.skip_threshold, options.skip_criteria) == (False, 0.95, "min")
+    assert (options.min_coverage, options.min_coverage_by) == (None, "min")
 
 
 def _object_cases() -> list[Any]:
@@ -605,12 +604,12 @@ def test_the_check_source_is_soft_by_default_and_set_the_same_way_on_every_surfa
 
 def test_the_limits_of_a_request_are_merged_into_the_ones_the_environment_sets(monkeypatch: pytest.MonkeyPatch) -> None:
     """A name a request gives replaces the environment's bounds for it; the others stay, as unit targets do."""
-    monkeypatch.setenv("WD_TS_LIMITS", '{"temperature_air_mean_2m": [-30, 45], "humidity_relative": [0, 100]}')
+    monkeypatch.setenv("WD_TS_VALUE_LIMITS", '{"temperature_air_mean_2m": [-30, 45], "humidity_relative": [0, 100]}')
     monkeypatch.setenv("WD_TS_PLAUSIBILITY__LIMITS", "soft")
-    rest = _rest(monkeypatch, "values", {"limits": '{"temperature_air_mean_2m": [-10, null]}'})
-    assert rest.limits == {"temperature_air_mean_2m": (-10.0, None), "humidity_relative": (0.0, 100.0)}
-    cli_options = _cli(monkeypatch, "values", ["--limits=temperature_air_mean_2m=-10:"])
-    assert cli_options.limits == rest.limits
+    rest = _rest(monkeypatch, "values", {"value_limits": '{"temperature_air_mean_2m": [-10, null]}'})
+    assert rest.value_limits == {"temperature_air_mean_2m": (-10.0, None), "humidity_relative": (0.0, 100.0)}
+    cli_options = _cli(monkeypatch, "values", ["--value-limits=temperature_air_mean_2m=-10:"])
+    assert cli_options.value_limits == rest.value_limits
     assert rest.plausibility.limits == "soft"
     # the mode of the check, given beside them
     assert _rest(monkeypatch, "values", {"plausibility_limits": "hard"}).plausibility.limits == "hard"
@@ -618,16 +617,16 @@ def test_the_limits_of_a_request_are_merged_into_the_ones_the_environment_sets(m
 
 
 def test_the_command_line_reads_limits_as_json_or_as_name_low_high(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`--limits` is a JSON object or `name=low:high`, repeated for more, an end left empty for none (GH-3687)."""
-    as_json = _cli(monkeypatch, "values", ['--limits={"temperature_air_mean_2m": [-30, 45]}'])
-    as_text = _cli(monkeypatch, "values", ["--limits=temperature_air_mean_2m=-30:45"])
-    assert as_json.limits == as_text.limits == {"temperature_air_mean_2m": (-30.0, 45.0)}
+    """`--value-limits` is a JSON object or `name=low:high`, repeated for more, an end left empty for none (GH-3687)."""
+    as_json = _cli(monkeypatch, "values", ['--value-limits={"temperature_air_mean_2m": [-30, 45]}'])
+    as_text = _cli(monkeypatch, "values", ["--value-limits=temperature_air_mean_2m=-30:45"])
+    assert as_json.value_limits == as_text.value_limits == {"temperature_air_mean_2m": (-30.0, 45.0)}
     both = _cli(
         monkeypatch,
         "values",
-        ['--limits={"humidity_relative": [0, 100]}', "--limits=daily/kl/temperature_air_max_2m=:50"],
+        ['--value-limits={"humidity_relative": [0, 100]}', "--value-limits=daily/kl/temperature_air_max_2m=:50"],
     )
-    assert both.limits == {
+    assert both.value_limits == {
         "humidity_relative": (0.0, 100.0),
         "daily/climate_summary/temperature_air_max_2m": (None, 50.0),
     }
@@ -639,9 +638,9 @@ def test_the_last_limit_given_wins_for_a_key_spelled_in_two_ways(monkeypatch: py
     options = _cli(
         monkeypatch,
         "values",
-        ["--limits=daily/kl/tmk=1:2", f"--limits={spelled}=3:4", "--limits=daily/kl/tmk=5:6"],
+        ["--value-limits=daily/kl/tmk=1:2", f"--value-limits={spelled}=3:4", "--value-limits=daily/kl/tmk=5:6"],
     )
-    assert options.limits == {spelled: (5.0, 6.0)}
+    assert options.value_limits == {spelled: (5.0, 6.0)}
 
 
 @pytest.mark.parametrize(
@@ -659,7 +658,7 @@ def test_the_last_limit_given_wins_for_a_key_spelled_in_two_ways(monkeypatch: py
 def test_limits_that_are_no_limits_are_refused_by_rest(limits: str) -> None:
     """An unknown name, an inverted or empty pair and text that is no object are the request's 4xx (GH-3687)."""
     response = TestClient(restapi.app, raise_server_exceptions=False).get(
-        "/api/values", params={**_REST_BASE["values"], "limits": limits}
+        "/api/values", params={**_REST_BASE["values"], "value_limits": limits}
     )
     assert response.status_code in {400, 422}, response.text
 
@@ -676,7 +675,7 @@ def test_limits_that_are_no_limits_are_refused_by_rest(limits: str) -> None:
 )
 def test_limits_that_are_no_limits_are_a_usage_error_of_the_command_line(limit: str) -> None:
     """The same, as a usage error (GH-3687)."""
-    result = CliRunner().invoke(cli, ["values", *_CLI_BASE["values"], f"--limits={limit}"])
+    result = CliRunner().invoke(cli, ["values", *_CLI_BASE["values"], f"--value-limits={limit}"])
     assert result.exit_code == 2, result.output
 
 
@@ -765,8 +764,8 @@ def test_a_malformed_host_setting_is_the_bare_500_where_only_options_are_read(
     "args",
     [
         ["values", *_CLI_BASE["values"], '--unit-targets={"foo": "bar"}'],
-        ["interpolate", *_CLI_BASE["interpolate"], '--interpolation-station-distance={"foo": 1}'],
-        ["summarize", *_CLI_BASE["summarize"], '--summary-station-distance={"foo": 1}'],
+        ["interpolate", *_CLI_BASE["interpolate"], '--estimate-radius={"foo": 1}'],
+        ["summarize", *_CLI_BASE["summarize"], '--estimate-radius={"foo": 1}'],
     ],
 )
 def test_a_malformed_host_setting_is_told_before_an_option_is(monkeypatch: pytest.MonkeyPatch, args: list[str]) -> None:

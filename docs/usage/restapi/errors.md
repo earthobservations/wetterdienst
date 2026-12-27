@@ -154,7 +154,7 @@ stderr. A code is never reused; a new one is an addition.
 | `row-selection-refused` | `request-refused` | a `filter`, `sort`, `first` or `by` this request cannot apply |
 | `date-out-of-range` | `request-refused` | a date at the edge of what a datetime holds |
 | `network-required` | `request-refused` | `coverage` without `provider` and `network` |
-| `invalid-option` | `request-refused` | a refused value of `unit_targets`, `limits`, `plausibility`, ... |
+| `invalid-option` | `request-refused` | a refused value of `unit_targets`, `value_limits`, `plausibility`, ... |
 | `ndjson-refused` | `request-refused` | `format=ndjson` with `with_stations` |
 | `invalid-row-selection` | `invalid-parameters` | a `filter`, `sort`, `first` or `by` the parameters refuse |
 | `no-station-positions` | `invalid-parameters` | a map of stations without positions |

@@ -739,7 +739,7 @@ def test_nws_hourly_fills_the_full_hour_grid_that_skip_empty_reads(monkeypatch: 
         ["temperature_air_2m"],
         _stamp("10-14 12:00"),
         _stamp("10-15 12:00"),
-        Options(skip_empty=True, skip_threshold=1.0),
+        Options(min_coverage=1.0),
     )
 
     assert df.height == len(KDEN_KEPT)

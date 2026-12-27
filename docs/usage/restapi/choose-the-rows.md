@@ -115,8 +115,8 @@ The answer to the REST call, shortened to the report of the search and the one r
 | cut the whole answer | `max_rows` | below |
 | have one column per parameter | `shape=wide` | [Shape and empty rows](#shape-and-empty-rows) |
 | keep rows without a value | `drop_nulls=false` | [Shape and empty rows](#shape-and-empty-rows) |
-| have implausible readings removed or flagged | `plausibility`, `limits` | [Quality checks](values.md#quality-checks) |
-| leave out stations with gaps | `skip_empty` | [Choose the stations](values.md#choose-the-stations) |
+| have implausible readings removed or flagged | `plausibility`, `value_limits` | [Quality checks](values.md#quality-checks) |
+| leave out stations with gaps | `min_coverage` | [Choose the stations](values.md#choose-the-stations) |
 
 ## Filter, sort and first
 
@@ -263,7 +263,7 @@ The options act on the values as the answer would have them: after the plausibil
 (`value` is in the unit the answer is in, and a value a hard check nulled is null), after the humanizing of the names, and
 before the shape, the export formats and the cut of a tool's answer. They act on a station when it has been read, so that
 the memory of the server holds the rows chosen and not the series read. The stations read are the ones the selection
-names: a `rank` is counted with the stations that returned values, and `skip_empty` skips a station by its coverage, both
+names: a `rank` is counted with the stations that returned values, and `min_coverage` skips a station by its coverage, both
 before the options choose the rows.
 
 - **Missing values never match.** A null `value` meets no condition on `value`, `!=` and `value>=-1000` included, and has no

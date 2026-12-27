@@ -234,17 +234,14 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
   How close a name has to be for `name`: `0` takes any, `1` only the exact one. Example: `name_threshold=0.6`
 
-- **`skip_empty`** · true or false · default `false`
+- **`min_coverage`** · number, 0 to 1 · optional
 
-  Leave out stations that cover too little of the window. Example: `skip_empty=true`
+  Leave out stations with less than this share of the readings of the window. Left out, no station is left out (or the
+  server's `WD_TS_MIN_COVERAGE` applies); `0` leaves out none. Example: `min_coverage=0.8`
 
-- **`skip_threshold`** · number, above 0, at most 1 · default `0.95`
+- **`min_coverage_by`** · one of `min`, `mean`, `max` · default `min`
 
-  The share of readings a station needs with `skip_empty`. Example: `skip_threshold=0.8`
-
-- **`skip_criteria`** · one of `min`, `mean`, `max` · default `min`
-
-  Which of the parameters' shares counts: the lowest, the average or the highest. Example: `skip_criteria=mean`
+  Which of the parameters' shares counts: the lowest, the average or the highest. It does nothing without `min_coverage`. Example: `min_coverage_by=mean`
 
 <!-- /parameters -->
 
@@ -266,10 +263,10 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 <!-- parameters -->
 
-- **`station_window_end_buffer`** · whole number, 0 to 3660 · optional
+- **`station_end_tolerance_days`** · whole number, 0 to 3660 · optional
 
   With `name`: how many days before the window a station may have ended and still be matched. Left out, 2 days for
-  data up to daily, 62 for monthly and 732 for annual. Example: `station_window_end_buffer=0`
+  data up to daily, 62 for monthly and 732 for annual. Example: `station_end_tolerance_days=0`
 
 <!-- /parameters -->
 
@@ -394,11 +391,11 @@ To see those rows and their flags, add `drop_nulls=false` (or `shape=wide`).
 
   One mode for every check at once. A `plausibility_…` parameter beside it wins. Example: `plausibility=soft`
 
-- **`limits`** · JSON object · optional
+- **`value_limits`** · JSON object · optional
 
   Your own lowest and highest value per parameter, `null` for no bound. With `curl`, send it with
   `--data-urlencode`.
-  Example: `limits={"temperature_air_mean_2m": [-30, 45]}`
+  `plausibility_limits` sets what happens to a value outside (the check `limits`). Example: `value_limits={"temperature_air_mean_2m": [-30, 45]}`
 
 <!-- /parameters -->
 
@@ -431,7 +428,7 @@ To see those rows and their flags, add `drop_nulls=false` (or `shape=wide`).
 
 - **`plausibility_limits`** · one of `soft`, `hard` · default `hard`
 
-  A value outside your `limits`. Example: `plausibility_limits=soft`
+  A value outside your `value_limits`. Example: `plausibility_limits=soft`
 
 - **`plausibility_source`** · one of `soft`, `hard` · default `soft`
 
@@ -455,13 +452,13 @@ To see those rows and their flags, add `drop_nulls=false` (or `shape=wide`).
 <details>
 <summary>How limits and forecasts are judged</summary>
 
-- A key of `limits` is a parameter name, which holds in every dataset, or `resolution/dataset/parameter`, which holds
+- A key of `value_limits` is a parameter name, which holds in every dataset, or `resolution/dataset/parameter`, which holds
   in that one and wins over the name.
 - The bounds are in the unit of the answer. A value outside them is removed, or flagged `suspect:limits` with
   `plausibility_limits=soft`.
 - A name that is no parameter is refused with a 400. A low bound above the high one, two `null`, a bound that is no
   finite number and text that is no JSON object are a 422.
-- Your entries are added to the server's `WD_TS_LIMITS`, and yours win where both give the same key. `/api/settings` reports the server's under `values`.
+- Your entries are added to the server's `WD_TS_VALUE_LIMITS`, and yours win where both give the same key. `/api/settings` reports the server's under `values`.
 - On a forecast network (`kind` `forecast`: `dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) every
   check but `floor` and `limits` only flags, whatever its mode.
 - A server can set each mode with `WD_TS_PLAUSIBILITY__RANGE` and so on. A check you do not name keeps the server's.
@@ -492,7 +489,7 @@ JSON has these parts:
 
 > [!NOTE]
 > **A station you named is missing?** Look in `metadata.warnings`: `station-without-rows` (no readings, told if another
-> named station has rows), `unknown-station`, `station-skipped` (with `skip_empty`) or `file-skipped`. A station whose
+> named station has rows), `unknown-station`, `station-skipped` (with `min_coverage`) or `file-skipped`. A station whose
 > rows `filter`, `first` or `max_rows` left out is not named.
 
 ## Time windows
@@ -604,5 +601,5 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "parameters=daily/kl" \
   -d "stations=01048" \
   -d "timestamp=2024-01" \
-  --data-urlencode 'limits={"precipitation_amount": [null, 200]}'
+  --data-urlencode 'value_limits={"precipitation_amount": [null, 200]}'
 ```

@@ -91,7 +91,7 @@ def _kept(
         start=window[0] if window else None,
         end=window[1] if window else None,
         settings=_settings(),
-        options=Options(skip_empty=True, skip_threshold=threshold),
+        options=Options(min_coverage=threshold),
         **kwargs,
     )
     return bool(list(stations_result(request, "hourly", dataset, station_id).values().query()))
@@ -281,7 +281,7 @@ def test_every_station_of_a_snow_run_has_all_of_it(monkeypatch: pytest.MonkeyPat
     skipped = []
     for station_id in api.MOSMIX_SNOW_STATION_IDS:
         request = DwdMosmixRequest(
-            parameters=[("hourly", "snow")], settings=_settings(), options=Options(skip_empty=True)
+            parameters=[("hourly", "snow")], settings=_settings(), options=Options(min_coverage=0.95)
         )
         if not list(stations_result(request, "hourly", "snow", station_id).values().query()):
             skipped.append(station_id)

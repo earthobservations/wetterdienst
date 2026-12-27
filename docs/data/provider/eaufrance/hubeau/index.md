@@ -117,7 +117,7 @@ distinct text in a process.
 
 A station's listing describes its last hours, not the 30 days `values` reads. A `values` request
 spans the whole window at the cadences the station had in it, so a station listed at 15 minutes that
-was on 30 minutes for half of it comes back with both cadences, and with `skip_empty` it may be
+was on 30 minutes for half of it comes back with both cadences, and with `min_coverage` it may be
 dropped, as it covers about three quarters of the slots of its resolution, below the default 95 %.
 
 ## The source's own verdict (`source`)

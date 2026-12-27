@@ -85,7 +85,8 @@ class Plausibility(BaseModel):
     ``consistency``, which is the hard check of the rules a provider hands the core for its own source (a road surface
     far above the air at night): ``consistency`` rejects, ``relations`` only flags.
 
-    ``limits`` is the check of the bounds the caller sets per parameter (``Options(limits=...)``, GH-3687). It is hard
+    ``limits`` is the check of the bounds the caller sets per parameter (``Options(value_limits=...)``, GH-3687).
+    It is hard
     by default, as ``range`` is, and judges nothing where no bound is set.
 
     ``source`` is the check of the source's own verdict: a value the source returns and marks, in its own quality flag,
@@ -129,7 +130,7 @@ class Plausibility(BaseModel):
     )
     limits: Mode = Field(
         default="hard",
-        description="A reading outside the bounds you set for its parameter (`Options(limits=...)`), beside the "
+        description="A reading outside the bounds you set for its parameter (`Options(value_limits=...)`), beside the "
         "physical range of the check `range`, which they leave as it is. " + _HARD_MEANS.format(check="limits"),
     )
     source: Mode = Field(
@@ -363,7 +364,7 @@ COVERAGE: dict[str, dict[str, tuple[str, ...]]] = {
 def leave_out_suspect(df: pl.DataFrame) -> pl.DataFrame:
     """Null the value of every reading a soft plausibility check flagged ``suspect:`` (GH-3676).
 
-    An interpolation, a summary and the coverage of ``skip_empty`` read what a station measured, and a
+    An interpolation, a summary and the coverage of ``min_coverage`` read what a station measured, and a
     number that a check finds implausible has no place in them, whatever mode the request gave the check: the mode
     changes what a station's own values show, not what is made of them. The reading stays a row, as a rejected one
     does, with no value.

@@ -213,6 +213,7 @@ from wetterdienst.ui.problems import (
 from wetterdienst.ui.providers import ProvidersAnswer, get_providers
 from wetterdienst.ui.radar import RadarFramesWithMetadataDict, render_radar_frames
 from wetterdienst.ui.readiness import CHECKS, degraded_checks, failed_checks
+from wetterdienst.ui.renamed_query import RenamedQueryMiddleware
 from wetterdienst.ui.render import (
     InterpolationSettings,
     StationsSettings,
@@ -443,6 +444,9 @@ class _RefuseInvalidSettings:
 
 
 app.add_middleware(_RefuseInvalidSettings)
+# the query parameters renamed for 1.0 are read by their old names (GH-5183); inside the middleware below, which sends
+# the `Deprecation` header. The prefixes are those the routes are served under
+app.add_middleware(RenamedQueryMiddleware, prefixes=(API_PREFIX, API_ALIAS_PREFIX))
 # the request id, the timeout and the deprecation headers of every request (GH-3065); added after the check of the
 # settings, so it is the outer of the two
 app.add_middleware(RequestContextMiddleware)
@@ -1431,7 +1435,7 @@ def server_settings(request: Annotated[SettingsRequest, Query()], http_request: 
     Each is the server's `WD_TS_*` variable where it sets one, else wetterdienst's default, keyed
     by endpoint and named as the endpoint's query parameters are; the ones an endpoint has no query
     parameter for are the server's alone. `unit_targets` names the unit of every quantity, and
-    `station_distance_resolution_factors` the factor of every resolution. Each is the one in effect,
+    `estimate_radius_factors` the factor of every resolution. Each is the one in effect,
     as a request leaving out every setting gets it: the server's wide shape turns `drop_nulls` off.
 
     The query parameters are those of the three endpoints' settings, and a parameter given here is
@@ -3613,7 +3617,7 @@ def _geo_values(
     decisions in both places, so they are made here rather than twice over.
     """
     kind: Kind = "interpolation" if isinstance(request, InterpolationRequest) else "summary"
-    distance = f"{kind}_station_distance"
+    distance = "estimate_radius"
     # the stations around the point, or around the station, are counted after the first check (`hold_stations_in_reach`)
     pending: list[int] = []
     try:

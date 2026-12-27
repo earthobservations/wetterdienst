@@ -1511,7 +1511,7 @@ class MetnoFrostRequest(TimeseriesRequest):
             df_all,
             cast("datetime | None", self.start),
             cast("datetime | None", self.end),
-            cast("Options", self.options).station_window_end_buffer,
+            cast("Options", self.options).station_end_tolerance_days,
         )
 
     def _all(self) -> pl.LazyFrame:

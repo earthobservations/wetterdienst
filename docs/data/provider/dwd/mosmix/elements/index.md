@@ -88,19 +88,19 @@ with `raw:-` in `quality_flags`, which is no rain: count the hours given before 
 `DRR1` (MOSMIX-L only, in seconds) is 0 for most rainy hours at `10382`: in the run of 03 UTC all of its 247 hourly
 values are 0 while `RR1c` is above zero in 75 of them (in the run of 09 UTC of the 16th 10 values are above zero),
 where at `10147` and `P0489` 239 and 241 of the 247 values are above zero. At the Zugspitze (`10961`) it is not given
-at all: the file has a `-` at every step. With `skip_empty=True` a station whose requested parameter is given at no
-step counts as having no values and is skipped, so asking for {term}`precipitation_duration` with `skip_empty=True`
+at all: the file has a `-` at every step. With `min_coverage=0.95` a station whose requested parameter is given at no
+step counts as having no values and is skipped, so asking for {term}`precipitation_duration` with `min_coverage=0.95`
 drops `10961`; the default returns its nulls.
 
-## `skip_empty` and the rhythm of a station
+## `min_coverage` and the rhythm of a station
 
-`skip_empty` measures a station against its own rhythm, not against every hour and not against what other stations of
+`min_coverage` measures a station against its own rhythm, not against every hour and not against what other stations of
 the file give (GH-5023). The steps are those at which some station of the file has a value (GH-4093). A step the
 station has a value at always counts. A step without one is a hole only if it is at one of the station's hours of the
 day: one at which the station has a value at least half as often as at the hour it has the most values at.
 
 So `TX` at 18 UTC alone is complete with one value a day, though other stations give it at 06 and 18 UTC, and one value
-missing is a hole. An element the station never gives is not covered at all, and with `skip_criteria="min"` (the
+missing is a hole. An element the station never gives is not covered at all, and with `min_coverage_by="min"` (the
 default) the station is skipped: of the 5,648 MOSMIX-S stations of the run of 2026-12-23 09 UTC, 2,727 give every
 element, and 2,724 are kept for the whole dataset.
 

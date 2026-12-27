@@ -862,7 +862,7 @@ def test_the_checks_of_interpolate_and_summarize_reserve_the_rows_of_the_window(
     limits = _limits(max_rows=100_000)
     pending: list[int] = []
     check = restapi._geo_limit_check(limits, "interpolation", pending)  # noqa: SLF001
-    reach = restapi._geo_reach_check(limits, "interpolation_station_distance", pending)  # noqa: SLF001
+    reach = restapi._geo_reach_check(limits, "estimate_radius", pending)  # noqa: SLF001
 
     def run(_: RowTicket) -> None:
         check(type("Request", (), {"start": None, "end": None})())  # ty: ignore[invalid-argument-type]
@@ -880,7 +880,7 @@ def test_a_budget_without_a_row_limit_still_holds_what_the_point_routes_read(mon
     limits = _limits(max_rows=0)
     pending: list[int] = []
     check = restapi._geo_limit_check(limits, "summary", pending)  # noqa: SLF001
-    reach = restapi._geo_reach_check(limits, "summary_station_distance", pending)  # noqa: SLF001
+    reach = restapi._geo_reach_check(limits, "estimate_radius", pending)  # noqa: SLF001
 
     def run(_: RowTicket) -> None:
         check(type("Request", (), {"start": None, "end": None})())  # ty: ignore[invalid-argument-type]
@@ -898,7 +898,7 @@ def test_a_point_request_is_refused_for_its_stations_before_it_waits_for_rows(mo
     pending: list[int] = []
     limits = _limits(max_rows=100_000, max_stations=2)
     check = restapi._geo_limit_check(limits, "interpolation", pending)  # noqa: SLF001
-    reach = restapi._geo_reach_check(limits, "interpolation_station_distance", pending)  # noqa: SLF001
+    reach = restapi._geo_reach_check(limits, "estimate_radius", pending)  # noqa: SLF001
     budget = RowBudget()
     ticket = _ticket(budget)
 

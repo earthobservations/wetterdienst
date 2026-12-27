@@ -1071,7 +1071,7 @@ def test_a_deprecated_route_is_marked_in_openapi_and_answers_the_headers() -> No
 def test_a_deprecated_parameter_answers_the_headers_and_is_a_warning() -> None:
     """A handler that reads a deprecated parameter marks it: the headers, and the `deprecated-parameter` warning.
 
-    Nothing real is deprecated at the moment (`summarize`'s `use_nearby_station_distance` was removed, GH-3077), so
+    Nothing real is deprecated at the moment (`summarize`'s `estimate_nearby_radius` was removed, GH-3077), so
     the helper that marks a parameter is exercised by a synthetic route, as the one for an endpoint is above.
     """
     app = FastAPI()

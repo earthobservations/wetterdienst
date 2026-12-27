@@ -274,24 +274,24 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 <!-- parameters -->
 
-- **`interpolation_station_distance`** · JSON object · optional
+- **`estimate_radius`** · JSON object · optional
 
   The greatest distance in km for single parameters, at most 200. With `curl`, send it with `--data-urlencode`.
-  Example: `interpolation_station_distance={"precipitation_amount": 30}`
+  Example: `estimate_radius={"precipitation_amount": 30}`
 
-- **`interpolation_station_distance_homogeneous`** · number, 0 to 200 · optional
+- **`estimate_radius_smooth`** · number, 0 to 200 · optional
 
   The greatest distance in km for quantities that vary slowly, such as air temperature. Left out, 40.
-  Example: `interpolation_station_distance_homogeneous=60`
+  Example: `estimate_radius_smooth=60`
 
-- **`interpolation_station_distance_heterogeneous`** · number, 0 to 200 · optional
+- **`estimate_radius_patchy`** · number, 0 to 200 · optional
 
   The same for precipitation, new snow and visibility, at hourly resolution: 20 if left out, and scaled for other
-  resolutions. Example: `interpolation_station_distance_heterogeneous=30`
+  resolutions. Example: `estimate_radius_patchy=30`
 
-- **`use_nearby_station_distance`** · number, 0 or more · default `1.0`
+- **`estimate_nearby_radius`** · number, 0 or more · default `1.0`
 
-  A station nearer than this many km answers alone, with its reading (brought to the `elevation`, if one is given). Example: `use_nearby_station_distance=0`
+  A station nearer than this many km answers alone, with its reading (brought to the `elevation`, if one is given). Example: `estimate_nearby_radius=0`
 
 - **`min_gain_of_value_pairs`** · number · optional
 
@@ -361,7 +361,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/interpolate" \
   -d "latitude=47.48" \
   -d "longitude=11.06" \
   -d "elevation=1500" \
-  -d "use_nearby_station_distance=0" \
+  -d "estimate_nearby_radius=0" \
   -d "timestamp=2022-01-02"
 
 # A station as the point: its own readings, with the gaps filled from the stations around it.
@@ -381,5 +381,5 @@ curl -G "https://wetterdienst.eobs.org/api/v1/interpolate" \
   -d "latitude=52.8" \
   -d "longitude=12.9" \
   -d "timestamp=2022-01-01/2022-01-20" \
-  -d "interpolation_station_distance_heterogeneous=30"
+  -d "estimate_radius_patchy=30"
 ```

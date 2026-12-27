@@ -125,11 +125,10 @@ VALUES_CASES = {
         {"unit_targets": {"temperature": "degree_fahrenheit"}},
     ),
     "unit_targets": ({"unit_targets": {"temperature": "degree_fahrenheit"}}, {}),
-    "skip_empty": ({"skip_empty": True}, {}),
-    "skip_threshold": ({"skip_empty": True, "skip_threshold": 0.4}, {"skip_empty": True}),
-    "skip_criteria": (
-        {"skip_empty": True, "skip_threshold": 0.6, "skip_criteria": "max"},
-        {"skip_empty": True, "skip_threshold": 0.6},
+    "min_coverage": ({"min_coverage": 0.95}, {}),
+    "min_coverage_by": (
+        {"min_coverage": 0.6, "min_coverage_by": "max"},
+        {"min_coverage": 0.6},
     ),
     "drop_nulls": ({"drop_nulls": False}, {}),
 }
@@ -253,32 +252,31 @@ ESTIMATE_CASES = {
     "shape": ({"shape": "wide"}, {}, ()),
     "convert_units": ({"convert_units": False, "unit_targets": _MILE}, {"unit_targets": _MILE}, ("interpolate",)),
     "unit_targets": ({"unit_targets": _MILE}, {}, ("interpolate", "summarize")),
-    "skip_empty": ({"skip_empty": True}, {}, ()),
-    "skip_threshold": ({"skip_threshold": 0.5}, {}, ()),
-    "skip_criteria": ({"skip_criteria": "max"}, {}, ()),
+    "min_coverage": ({"min_coverage": 0.5}, {}, ()),
+    "min_coverage_by": ({"min_coverage_by": "max"}, {}, ()),
     "drop_nulls": ({"drop_nulls": False}, {}, ()),
     # the modes of the checks are read by the providers' readers, held in `tests/model/test_plausibility.py`; an
     # estimate leaves out a suspect value in any mode, so the answer is the same
     "plausibility": ({"plausibility": {"range": "soft"}}, {}, ()),
     # the bounds of the caller are judged by the values core, held in `tests/model/test_limits.py`
-    "limits": ({"limits": {"temperature_air_mean_2m": (-30.0, 45.0)}}, {}, ()),
-    "geo_station_distance_homogeneous": ({"geo_station_distance_homogeneous": 3.5}, {}, ("interpolate", "summarize")),
-    "geo_station_distance_heterogeneous": (
-        {"geo_station_distance_heterogeneous": 1.5},
+    "value_limits": ({"value_limits": {"temperature_air_mean_2m": (-30.0, 45.0)}}, {}, ()),
+    "estimate_radius_smooth": ({"estimate_radius_smooth": 3.5}, {}, ("interpolate", "summarize")),
+    "estimate_radius_patchy": (
+        {"estimate_radius_patchy": 1.5},
         {},
         ("interpolate", "summarize"),
     ),
-    "geo_station_distance": (
-        {"geo_station_distance": {"temperature_air_mean_2m": 3.5}},
+    "estimate_radius": (
+        {"estimate_radius": {"temperature_air_mean_2m": 3.5}},
         {},
         ("interpolate", "summarize"),
     ),
-    "geo_station_distance_resolution_factors": (
-        {"geo_station_distance_resolution_factors": {"daily": 0.1}},
+    "estimate_radius_factors": (
+        {"estimate_radius_factors": {"daily": 0.1}},
         {},
         ("interpolate", "summarize"),
     ),
-    "geo_use_nearby_station_distance": ({"geo_use_nearby_station_distance": 4.05}, {}, ("interpolate",)),
+    "estimate_nearby_radius": ({"estimate_nearby_radius": 4.05}, {}, ("interpolate",)),
 }
 
 
@@ -306,7 +304,7 @@ def test_estimating_reads_a_long_humanized_copy_and_leaves_the_requests_options(
     """The copy `interpolate` and `summarize` read through is long and humanized, and the request keeps its own."""
     request = DwdObservationRequest(
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
-        options=Options(shape="wide", humanize=False, drop_nulls=False, skip_empty=True, convert_units=False),
+        options=Options(shape="wide", humanize=False, drop_nulls=False, min_coverage=0.95, convert_units=False),
     )
 
     copy = request._for_estimating()  # noqa: SLF001
@@ -346,16 +344,15 @@ CARRIED = {
     "shape": "wide",
     "convert_units": False,
     "unit_targets": {"temperature": "degree_fahrenheit"},
-    "skip_empty": True,
-    "skip_threshold": 0.5,
-    "skip_criteria": "max",
+    "min_coverage": 0.5,
+    "min_coverage_by": "max",
     "drop_nulls": False,
-    "geo_station_distance_homogeneous": 50.0,
-    "geo_station_distance_heterogeneous": 25.0,
-    "geo_station_distance": {"temperature_air_mean_2m": 60.0},
-    "geo_station_distance_resolution_factors": {"daily": 3.0},
-    "geo_use_nearby_station_distance": 2.0,
-    "station_window_end_buffer": 7,
+    "estimate_radius_smooth": 50.0,
+    "estimate_radius_patchy": 25.0,
+    "estimate_radius": {"temperature_air_mean_2m": 60.0},
+    "estimate_radius_factors": {"daily": 3.0},
+    "estimate_nearby_radius": 2.0,
+    "station_end_tolerance_days": 7,
     "plausibility": {
         "range": "soft",
         "elevation": "hard",
@@ -367,14 +364,14 @@ CARRIED = {
         "step": "hard",
         "relations": "hard",
     },
-    "limits": {"temperature_air_mean_2m": (-30.0, 45.0)},
+    "value_limits": {"temperature_air_mean_2m": (-30.0, 45.0)},
 }
 #: the options the choice of stations reads and no values frame shows, held in
 #: `tests/model/test_station_window_buffer.py`
-SELECTION_OPTIONS = {"station_window_end_buffer"}
+SELECTION_OPTIONS = {"station_end_tolerance_days"}
 #: the options the providers' readers read, which the stubbed station here has nothing to judge for, held in
 #: `tests/model/test_plausibility.py` and `tests/provider/test_value_stubs.py`
-READER_OPTIONS = {"plausibility", "limits"}
+READER_OPTIONS = {"plausibility", "value_limits"}
 
 
 def _request(**given: Any) -> DwdObservationRequest:  # noqa: ANN401
@@ -388,7 +385,7 @@ def test_the_cases_name_every_option() -> None:
     assert (
         set(CARRIED) - unread
         == set(Options.model_fields) - unread
-        == set(VALUES_CASES) | {name for name in ESTIMATE_CASES if name.startswith("geo_")}
+        == set(VALUES_CASES) | {name for name in ESTIMATE_CASES if name.startswith(("estimate_", "geo_"))}
     )
     assert set(CARRIED) - SELECTION_OPTIONS == set(ESTIMATE_CASES)
     assert set(Options.model_fields) >= unread
@@ -408,20 +405,20 @@ def test_a_request_takes_every_option_as_options_and_as_a_dict(name: str) -> Non
 def test_a_request_takes_the_radii_a_dict_of_options_expands_to() -> None:
     """The radius for a parameter and a resolution is the same through a dict of options and through `Options`."""
     changes = {
-        "geo_station_distance_heterogeneous": 25.0,
-        "geo_station_distance": {"temperature_air_mean_2m": 60.0},
-        "geo_station_distance_resolution_factors": {"daily": 3.0},
+        "estimate_radius_patchy": 25.0,
+        "estimate_radius": {"temperature_air_mean_2m": 60.0},
+        "estimate_radius_factors": {"daily": 3.0},
     }
     through_dict = _request(options=changes).options
     through_options = _request(options=Options(**changes)).options
 
     for parameter in ("temperature_air_mean_2m", "precipitation_amount", "snow_depth"):
         for resolution in ("minute_10", "hourly", "daily"):
-            assert through_dict.geo_station_distance_for(parameter, resolution) == (
-                through_options.geo_station_distance_for(parameter, resolution)
+            assert through_dict.estimate_radius_for(parameter, resolution) == (
+                through_options.estimate_radius_for(parameter, resolution)
             )
-    assert through_options.geo_station_distance_for("precipitation_amount", "daily") == 75.0
-    assert through_options.geo_station_distance_for("temperature_air_mean_2m", "daily") == 60.0
+    assert through_options.estimate_radius_for("precipitation_amount", "daily") == 75.0
+    assert through_options.estimate_radius_for("temperature_air_mean_2m", "daily") == 60.0
 
 
 def test_a_request_given_neither_has_the_default_options() -> None:
@@ -432,11 +429,11 @@ def test_a_request_given_neither_has_the_default_options() -> None:
 def test_the_options_follow_the_environment_where_none_are_given(monkeypatch: pytest.MonkeyPatch) -> None:
     """`WD_TS_*` sets the options of a request given neither options nor settings, as it set its settings."""
     monkeypatch.setenv("WD_TS_SHAPE", "wide")
-    monkeypatch.setenv("WD_TS_SKIP_THRESHOLD", "0.5")
+    monkeypatch.setenv("WD_TS_MIN_COVERAGE", "0.5")
 
     options = _request().options
 
-    assert (options.shape, options.skip_threshold) == ("wide", 0.5)
+    assert (options.shape, options.min_coverage) == ("wide", 0.5)
     assert options == _request(settings=Settings()).options
 
 
@@ -481,13 +478,13 @@ def test_a_dict_of_options_is_not_merged_into_the_environment(monkeypatch: pytes
     a target they never asked for stayed.
     """
     monkeypatch.setenv("WD_TS_UNIT_TARGETS", '{"temperature": "degree_fahrenheit"}')
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE", '{"snow_depth": 30}')
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS", '{"snow_depth": 30}')
     monkeypatch.setenv("WD_TS_SHAPE", "wide")
 
-    options = _request(options={"unit_targets": {"length_short": "mile"}, "geo_station_distance": {}}).options
+    options = _request(options={"unit_targets": {"length_short": "mile"}, "estimate_radius": {}}).options
 
     assert options.unit_targets == {"length_short": "mile"}
-    assert options.geo_station_distance_for("snow_depth", "hourly") == 40.0
+    assert options.estimate_radius_for("snow_depth", "hourly") == 40.0
     assert options.shape == "wide"
     # whereas the constructor merges, which is what the dict avoids
     assert Options(unit_targets={"length_short": "mile"}).unit_targets == {
@@ -498,7 +495,7 @@ def test_a_dict_of_options_is_not_merged_into_the_environment(monkeypatch: pytes
 
 @pytest.mark.parametrize(
     "given",
-    [{"shpae": "wide"}, {"shape": "tall"}, {"skip_threshold": 2}, {"unit_targets": {"temperature": "kelvins"}}],
+    [{"shpae": "wide"}, {"shape": "tall"}, {"min_coverage": 2}, {"unit_targets": {"temperature": "kelvins"}}],
     ids=["unknown", "choice", "bound", "unit"],
 )
 def test_a_dict_of_options_is_refused_where_options_would_be(given: dict[str, object]) -> None:
@@ -513,7 +510,7 @@ def test_a_dict_of_options_warns_of_a_radius_for_a_parameter_never_interpolated(
 ) -> None:
     """The warning of `Options` for a radius that is never read is given for a dict naming it too."""
     with caplog.at_level(logging.WARNING, logger="wetterdienst.options"):
-        _request(options={"geo_station_distance": {"stage": 5.0}})
+        _request(options={"estimate_radius": {"stage": 5.0}})
     messages = [record.getMessage() for record in caplog.records if record.name == "wetterdienst.options"]
     assert len(messages) == 1
     assert "['stage'], which are never interpolated or summarized" in messages[0]
