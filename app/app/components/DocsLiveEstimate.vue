@@ -260,12 +260,10 @@ const summaryText = computed(() => {
 const notes = computed(() => {
   const { request } = shown.value
   const list: string[] = []
-  if (request.mode === 'interpolation' && view.value.triangle)
-    list.push('Of the four stations, the three whose triangle the point lies in are blended into the value; the fourth has no weight.')
-  else if (request.mode === 'interpolation' && view.value.taken.length === 1)
+  if (request.mode === 'interpolation' && view.value.taken.length === 1)
     list.push('A station within 1 km of the point answers alone.')
-  else if (request.mode === 'interpolation' && view.value.taken.length === 4)
-    list.push('Which three of the four stations are weighted is not certain from their positions, so no triangle is drawn.')
+  else if (request.mode === 'interpolation' && view.value.taken.length)
+    list.push(`The value blends ${view.value.taken.length} natural neighbours of the point, each with the share of its surrounding area that the point would take over as a station of its own. A station with no weight is not named.`)
   else if (request.mode === 'summary')
     list.push('The value of each day is that of the nearest station the summary read that has a usable value on it. The stations nearest to the point are shown.')
   if (request.elevation !== null)

@@ -82,7 +82,7 @@ async function answer(value: number, from = calls.length - 1) {
 describe('the live example of the documentation', () => {
   it('opens with the recorded answer and asks nothing, also when the reader switches to the other example', async () => {
     const { get, radio, wrapper } = await mount()
-    expect(get('live-estimate-value').text()).toBe('10.1 °C')
+    expect(get('live-estimate-value').text()).toBe('10.0 °C')
     expect(get('live-estimate-status').text()).toContain('Recorded example. Interpolation')
     expect(get('live-estimate-credit').text()).toContain('Deutscher Wetterdienst')
     await radio('Summary')
@@ -108,7 +108,7 @@ describe('the live example of the documentation', () => {
     expect(calls[0]!.query.latitude).toBe('50.05')
     expect(get('live-estimate-status').text()).toContain('Asking the API …')
     // the answer before stays while the new one is on its way
-    expect(get('live-estimate-value').text()).toBe('10.1 °C')
+    expect(get('live-estimate-value').text()).toBe('10.0 °C')
     await answer(7)
     await settled(() => expect(get('live-estimate-value').text()).toBe('7.0 °C'))
     expect(calls.map(c => c.path)).toEqual(['/api/interpolate', '/api/values'])
@@ -139,7 +139,7 @@ describe('the live example of the documentation', () => {
     calls[0]!.fail()
     await settled(() => expect(get('live-estimate-error').exists()).toBe(true))
     expect(get('live-estimate-error').text()).toContain('The request failed (503): The server is busy.')
-    expect(get('live-estimate-value').text()).toBe('10.1 °C')
+    expect(get('live-estimate-value').text()).toBe('10.0 °C')
     await wrapper.findAll('button').find(b => b.text() === 'Retry')!.trigger('click')
     await asked(2)
     expect(calls[1]!.query.longitude).toBe('9')
@@ -273,7 +273,7 @@ describe('the live example of the documentation', () => {
     calls[1]!.answer(estimate(99))
     await new Promise(resolve => setTimeout(resolve, 50))
     await flushPromises()
-    expect(get('live-estimate-value').text()).toBe('10.1 °C')
+    expect(get('live-estimate-value').text()).toBe('10.0 °C')
     expect(get('live-estimate-status').text()).not.toContain('Asking')
   })
 

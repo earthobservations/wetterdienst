@@ -60,8 +60,8 @@ test('opens with the recorded example and asks nothing', async ({ page, baseURL 
   const asked: string[] = []
   await backend(page, baseURL!, asked)
   await open(page, PAGE)
-  await expect(value(page)).toHaveText('10.1 °C')
-  await expect(page.locator('.live-estimate-triangle')).toHaveCount(1)
+  await expect(value(page)).toHaveText('10.0 °C')
+  await expect(page.locator('.live-estimate-neighbours')).toHaveCount(1)
   await expect(page.locator('.live-estimate .live-estimate-mark')).toHaveCount(4)
   // the stations with a part in the value, and the estimate, are bold in the table
   const table = page.getByTestId('live-estimate-table')
@@ -77,7 +77,7 @@ test('the method page opens with the summary, which changes station', async ({ p
   await backend(page, baseURL!, asked)
   await open(page, METHOD)
   await expect(page.getByTestId('live-estimate-status')).toContainText('Summary')
-  await expect(page.locator('.live-estimate-triangle')).toHaveCount(0)
+  await expect(page.locator('.live-estimate-neighbours')).toHaveCount(0)
   await expect(page.getByTestId('live-estimate-table')).toContainText('Schaafheim-Schlierbach')
   expect(asked).toEqual([])
 })
@@ -139,7 +139,7 @@ test('says that a request failed, and keeps the example', async ({ page, baseURL
   await page.getByTestId('live-estimate-update').click()
   await expect(page.getByTestId('live-estimate-error')).toContainText('The server is busy.')
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
-  await expect(value(page)).toHaveText('10.1 °C')
+  await expect(value(page)).toHaveText('10.0 °C')
 })
 
 for (const width of [320, 360]) {
@@ -209,13 +209,13 @@ test('is read as a table without a script, and in the served Markdown', async ({
   const page = await context.newPage()
   await page.goto(`${baseURL}${PAGE}`)
   await expect(page.getByTestId('live-estimate-table')).toContainText('Kahl/Main')
-  await expect(value(page)).toHaveText('10.1 °C')
+  await expect(value(page)).toHaveText('10.0 °C')
   await expect(settings(page)).toBeHidden()
   await expect(page.locator('.live-estimate-mapbox')).toBeHidden()
   await context.close()
 
   const markdown = await (await request.get(`${PAGE}.md`)).text()
-  expect(markdown).toContain('| Kahl/Main | 9.8 km | 108 m | 10.2 °C | 10 % |')
+  expect(markdown).toContain('| Kahl/Main | 9.8 km | 108 m | 10.2 °C | 25 % |')
   expect(markdown).not.toContain('live-estimate')
 })
 
@@ -244,7 +244,7 @@ test('says where the map or the chart could not be loaded, and keeps the table',
   await page.route('**/_nuxt/**', route => route.abort())
   await page.locator('.live-estimate-mapbox').scrollIntoViewIfNeeded()
   await expect(example(page).getByText('could not be loaded')).toHaveCount(2)
-  await expect(value(page)).toHaveText('10.1 °C')
+  await expect(value(page)).toHaveText('10.0 °C')
 })
 
 test('hands the focus on when a Retry works', async ({ page, baseURL }) => {
