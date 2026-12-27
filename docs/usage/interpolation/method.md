@@ -72,21 +72,22 @@ Precipitation amounts, intensities and durations, and new snow, are zero when no
 interpolation also blends "something fell" (1) or "nothing fell" (0) with the same weights, and answers 0 where that
 is below 0.5.
 
-Measured by leaving out one DWD station at a time (`daily/precipitation_more`, 2018 to 2020, 90 stations around
-Berlin, in the Harz and around Garmisch, 98,061 station days). Mean error in mm a day:
+Measured by leaving out one DWD station at a time (`daily/precipitation_more`, 2018 to 2020, 88 stations around
+Berlin, in the Harz and around Garmisch, 95,099 station days). Mean error in mm a day:
 
 | Method | Mean error | Days with rain |
 | --- | --- | --- |
-| measured | | 45.2 % |
-| the library | 0.72 | 46.0 % |
-| without the zero rule | 0.73 | 49.8 % |
-| nearest station | 0.87 | 45.9 % |
+| measured | | 45.0 % |
+| the library | 0.68 | 45.1 % |
+| without the zero rule | 0.69 | 55.3 % |
+| nearest station | 0.85 | 45.6 % |
 
-By region, the library's error was 0.38 around Berlin, 0.66 in the Harz and 1.00 around Garmisch.
+By region, the library's error was 0.37 around Berlin, 0.65 in the Harz and 1.04 around Garmisch.
 
-The totals over the period were 0.7 % higher than measured. Precipitation depends on the terrain, and the library does
-not adjust for it: scaling the amounts by long-term averages brought the error to 0.68 mm, but that test used the
-left-out station's own average, which a point without a station does not have, so the real gain would be smaller
+The totals over the period were 0.5 % higher than measured. Precipitation depends on the terrain, and the library does
+not adjust for it: scaling the amounts by long-term averages lowered the error by some 0.04 mm (tried with the method
+before 0.211.0), but that test used the left-out station's own average, which a point without a station does not
+have, so the real gain would be smaller
 ([#5154](https://github.com/earthobservations/wetterdienst/issues/5154)). Hourly amounts were not tested.
 
 ## The radius and the resolution
@@ -183,7 +184,7 @@ that one read, in winter 2022/23 and summer 2023. Mean error, and the error 95 %
 | over 2000 m | 5.6 (14) | 8.1 (16) | 235 |
 
 Beyond about 1000 m it is off by several hPa, as much as a change of the weather, so it then tells the level and not
-small differences from day to day. An interpolation from the surrounding stations was off by 1.6 hPa (winter) and
+small differences from day to day. An interpolation from the surrounding stations, as computed before 0.211.0, was off by 1.6 hPa (winter) and
 2.4 hPa (summer), and by 1.3 hPa where all stations are within a few hundred metres of one another, as around Berlin.
 The height is the ground's: a barometer mounted higher or lower is off by about 1 hPa per 10 m. To compare places,
 ask for pressure reduced to sea level.

@@ -120,12 +120,12 @@ Rain and new snow are often zero. An interpolation answers **0** where the stati
 than half of the weight, so that a wet station beside a dry one does not give a drizzle that fell nowhere. A summary
 takes one station's reading, zeros included.
 
-How good is it? DWD stations were left out one at a time and estimated from the others (daily rain, 2018 to 2020, 90
+How good is it? DWD stations were left out one at a time and estimated from the others (daily rain, 2018 to 2020, 88
 stations around Berlin, in the Harz and around Garmisch):
 
-- The mean error was 0.72 mm a day: 0.38 around Berlin, 0.66 in the Harz, 1.00 around Garmisch. Taking the nearest
-  station instead gave 0.87 mm.
-- It rained on 46.0 % of the days, measured 45.2 %. Without the rule it was 49.8 %.
+- The mean error was 0.68 mm a day: 0.37 around Berlin, 0.65 in the Harz, 1.04 around Garmisch. Taking the nearest
+  station instead gave 0.85 mm.
+- It rained on 45.1 % of the days, measured 45.0 %. Without the rule it was 55.3 %.
 
 The limits: amounts are not adjusted for hills and mountains, hourly rain was not tested, and a shower between the
 stations can be missed altogether. More in [How an estimate is made](interpolation/method.md#rain-and-new-snow).
