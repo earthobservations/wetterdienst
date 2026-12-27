@@ -2,6 +2,7 @@
 import type { DayView, LiveRequest, LiveStation } from '~/utils/live-estimate'
 import * as L from 'leaflet'
 import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { hullOf } from '~/utils/live-estimate'
 import { stationMarkSvg } from '~/utils/live-estimate-marks'
 import { OSM_ATTRIBUTION, OSM_TILES } from '~/utils/map-tiles'
 
@@ -13,6 +14,8 @@ const props = defineProps<{
   request: LiveRequest
   stations: LiveStation[]
   view: DayView
+  /** No day has a value: the area the stations with a reading span is drawn, so that the point is seen to lie outside */
+  reach: boolean
 }>()
 
 const emit = defineEmits<{ pick: [latitude: number, longitude: number] }>()
@@ -45,6 +48,19 @@ function drawWeights(into: L.LayerGroup, byId: Map<string, LiveStation>) {
     })
     // in turn around the point, so that the ring does not cross itself
     .sort((a, b) => Math.atan2(a.station.latitude - latitude, a.station.longitude - longitude) - Math.atan2(b.station.latitude - latitude, b.station.longitude - longitude))
+  if (props.reach) {
+    const corners = hullOf(props.view.rows.filter(row => row.value !== null).map(row => row.station))
+    if (corners.length) {
+      L.polygon(corners.map(station => [station.latitude, station.longitude] as [number, number]), {
+        color,
+        weight: 1.5,
+        dashArray: '6 6',
+        fillOpacity: 0.08,
+        interactive: false,
+        className: 'live-estimate-reach',
+      }).addTo(into)
+    }
+  }
   if (neighbours.length >= 3) {
     L.polygon(neighbours.map(({ station }) => [station.latitude, station.longitude] as [number, number]), {
       color,
@@ -91,7 +107,8 @@ function draw() {
     keyboard: false,
     title: 'The point asked for',
     interactive: false,
-    zIndexOffset: 200,
+    // below the stations, so that the cross hides none of their marks
+    zIndexOffset: -1000,
   }).addTo(layer)
 }
 
@@ -154,6 +171,17 @@ defineExpose({
   height: 100%;
   width: 100%;
   z-index: 0;
+}
+/* a click sets the point, also while the map can be dragged; a station's mark takes no click */
+.live-estimate-map.leaflet-container,
+.live-estimate-map.leaflet-grab {
+  cursor: crosshair;
+}
+.leaflet-dragging .live-estimate-map.leaflet-grab {
+  cursor: grabbing;
+}
+.live-estimate-map .live-estimate-mark.leaflet-interactive {
+  cursor: default;
 }
 /* the tiles are calmed at night, as a page's picture is */
 .dark .live-estimate-map .leaflet-tile-pane {

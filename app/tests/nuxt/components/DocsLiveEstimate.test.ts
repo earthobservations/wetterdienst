@@ -191,10 +191,12 @@ describe('the live example of the documentation', () => {
     await submit()
     await asked(1)
     calls[0]!.answer(estimate(null))
+    await asked(2)
+    expect(calls[1]!.query).toMatchObject({ distance: '40' })
+    calls[1]!.answer({ stations: [], values: [] })
     await settled(() => expect(get('live-estimate-empty').exists()).toBe(true))
-    expect(calls).toHaveLength(1)
     expect(get('live-estimate-empty').text()).toContain('No station near.')
-    expect(get('live-estimate-value').text()).toBe('no value')
+    expect(get('live-estimate-table').exists()).toBe(false)
   })
 
   it('keeps what was typed when the estimate is switched before Update, and says Recorded only of the recorded', async () => {
@@ -315,10 +317,10 @@ describe('the places to pick (GH-5191)', () => {
   it('stand outside the settings, the recorded one marked', async () => {
     const { wrapper, get } = await mount()
 
-    expect(get('live-estimate-places').findAll('button').map(b => b.text())).toEqual(['Frankfurt', 'Hamburg', 'Munich', 'Harz, 800 m', 'Sylt'])
+    expect(get('live-estimate-places').findAll('button').map(b => b.text())).toEqual(['Frankfurt', 'Hamburg', 'Munich', 'Berlin', 'Harz, 800 m', 'Your own point'])
     expect(get('live-estimate-settings').find('[data-testid="live-estimate-places"]').exists()).toBe(false)
     expect(pressed(wrapper)).toEqual(['Frankfurt'])
-    expect(wrapper.text()).toContain('Pick a place, or click anywhere in Germany.')
+    expect(wrapper.text()).toContain('Pick a place, or click anywhere on the map in Germany.')
   })
 
   it('ask the API for the place pressed, with its height, and Frankfurt asks nothing', async () => {
@@ -346,7 +348,22 @@ describe('the places to pick (GH-5191)', () => {
     await change('Latitude', '52')
     await submit()
     await asked(5)
-    expect(pressed(wrapper)).toEqual([])
+    expect(pressed(wrapper)).toEqual(['Your own point'])
+    await press(wrapper, 'Berlin')
+    expect(pressed(wrapper)).toEqual(['Berlin'])
+  })
+
+  it('open the settings at the latitude for a point of one\'s own, which asks nothing by itself', async () => {
+    const { wrapper, get } = await mount()
+    document.body.appendChild(wrapper.element)
+
+    await press(wrapper, 'Your own point')
+
+    expect((get('live-estimate-settings').element as HTMLDetailsElement).open).toBe(true)
+    expect(document.activeElement).toBe(get('live-estimate-settings').findAll('input')[0]!.element)
+    expect(pressed(wrapper)).toEqual(['Frankfurt'])
+    expect(calls).toHaveLength(0)
+    wrapper.element.remove()
   })
 
   it('take the height of a place back when other coordinates are typed', async () => {
@@ -373,19 +390,50 @@ describe('the places to pick (GH-5191)', () => {
     expect(calls[1]!.query).toMatchObject({ latitude: '48.14', elevation: '520' })
   })
 
-  it.each([
-    ['point-not-surrounded', 'do not surround this point'],
-    ['no-station-within-distance', 'click inside Germany'],
-  ])('say why there is no value: %s', async (code, words) => {
-    const { wrapper, get } = await mount()
+  const nothing = (code: string) => {
+    const none = estimate(null)
+    return { ...none, metadata: { ...none.metadata, warnings: [{ code, message: 'Technical.' }] } }
+  }
 
-    await press(wrapper, 'Sylt')
+  it('show the stations within reach of a point they do not surround, say why, and offer the summary', async () => {
+    const { wrapper, get, change, submit } = await mount()
+
+    await change('Latitude', '54.91')
+    await submit()
     await asked(1)
-    const nothing = estimate(null)
-    calls[0]!.answer({ ...nothing, metadata: { ...nothing.metadata, warnings: [{ code, message: 'Technical.' }] } })
+    calls[0]!.answer(nothing('point-not-surrounded'))
+    await asked(2)
+    expect(calls[1]!.query).toMatchObject({ latitude: '54.91', distance: '40' })
+    expect(calls[1]!.query).not.toHaveProperty('stations')
+    // one of them has no reading, and nothing to show
+    calls[1]!.answer({ stations: STATIONS, values: readings.values.slice(0, 3) })
 
-    await settled(() => expect(get('live-estimate-empty').text()).toContain(words))
+    await settled(() => expect(get('live-estimate-empty').text()).toContain('do not surround this point'))
     expect(get('live-estimate-empty').text()).not.toContain('Technical.')
-    expect(pressed(wrapper)).toEqual(['Sylt'])
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows).toHaveLength(4)
+    expect(rows[0]!.text()).toContain('none')
+    expect(get('live-estimate-value').text()).toBe('no value')
+    expect(get('live-estimate-legend').text()).not.toContain('Estimate')
+
+    await get('live-estimate-empty').find('button').trigger('click')
+    await asked(3)
+    expect(calls[2]!.path).toMatch(/summarize|values/)
+  })
+
+  it('leave chart, slider and table away where no station is in reach', async () => {
+    const { wrapper, get, change, submit } = await mount()
+
+    await change('Latitude', '56')
+    await submit()
+    await asked(1)
+    calls[0]!.answer(nothing('no-station-within-distance'))
+
+    await settled(() => expect(get('live-estimate-empty').text()).toContain('click inside Germany'))
+    expect(get('live-estimate-empty').find('button').exists()).toBe(false)
+    expect(get('live-estimate-table').exists()).toBe(false)
+    expect(get('live-estimate-legend').exists()).toBe(false)
+    expect(wrapper.find('input[type="range"]').exists()).toBe(false)
+    expect(calls).toHaveLength(1)
   })
 })

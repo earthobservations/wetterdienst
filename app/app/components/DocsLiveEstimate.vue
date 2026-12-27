@@ -47,8 +47,10 @@ const MODES = [{ value: 'interpolation' as const, label: 'Interpolation' }, { va
 const PARAMETERS = LIVE_PARAMETERS.map(value => ({ value, label: PARAMETER_LABELS[value] }))
 const WORDS = {
   section: 'Live example of interpolation and summary',
-  hint: 'Pick a place, or click anywhere in Germany.',
+  hint: 'Pick a place, or click anywhere on the map in Germany.',
   places: 'Places',
+  own: 'Your own point',
+  weights: 'How the weights are made',
   mode: 'Method',
   settings: 'Change the example',
   update: 'Update',
@@ -59,6 +61,8 @@ const WORDS = {
 }
 /** The height a point is given where station pressure needs one and the reader has named none */
 const PRESSURE_HEIGHT = '120'
+const METHOD = '/docs/usage/interpolation/method#which-stations-are-used'
+const COUNTS = ['Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
 
 interface Shown { request: LiveRequest, data: LiveData, recorded?: boolean }
 
@@ -89,14 +93,16 @@ function slide(event: Event) {
   date.value = dates.value[Number((event.target as HTMLInputElement).value)] ?? date.value
 }
 const hasValues = computed(() => shown.value.data.estimates.some(row => row.value !== null))
-/** Why there is no value, in the words of the example where it knows the reason */
+/** True where there is something to show beside the map: an answer with a value, or the stations within reach of a point without one */
+const hasStations = computed(() => hasValues.value || shown.value.data.stations.length > 0)
+/** Why there is no value, in the words of the example where it knows the reason; `summary` offers the other method */
 const whyNothing = computed(() => {
   const { warningCodes, warnings } = shown.value.data
   if (warningCodes.includes('point-not-surrounded'))
-    return 'No value: the weather stations within reach that have a value do not surround this point, so there is nothing to interpolate between. Summary takes the nearest station instead.'
+    return { text: 'No value: the weather stations within reach that have a value do not surround this point, so there is nothing to interpolate between.', summary: shown.value.request.mode === 'interpolation' }
   if (warningCodes.includes('no-station-within-distance'))
-    return 'No value: no station of the German Weather Service with data for these days is near enough to this point. Pick a place, or click inside Germany.'
-  return `The API gave no value for this request. ${warnings.join(' ')}`
+    return { text: 'No value: no station of the German Weather Service with data for these days is near enough to this point. Pick a place, or click inside Germany.', summary: false }
+  return { text: `The API gave no value for this request. ${warnings.join(' ')}`, summary: false }
 })
 const license = computed(() => shown.value.data.license)
 
@@ -147,7 +153,10 @@ async function ask(request: LiveRequest) {
     else {
       estimate = await get<EstimateAnswer>(estimateRequest(request))
       const ids = takenIds(estimate)
-      if (ids.length && !own.signal.aborted)
+      // where no day has a value, the stations within reach are shown, unless the answer says there is none
+      const inReach = !ids.length && estimate.values.every(row => row.value === null)
+        && !estimate.metadata?.warnings?.some(warning => warning.code === 'no-station-within-distance')
+      if ((ids.length || inReach) && !own.signal.aborted)
         values = await get<ValuesAnswer>(valuesRequest(request, ids))
     }
     if (own.signal.aborted)
@@ -262,6 +271,15 @@ function choosePlace(chosen: LivePlace) {
   submit()
 }
 
+const latitudeBox = useTemplateRef<HTMLInputElement>('latitudeBox')
+/** Open the boxes at the latitude, which is where a point of one's own is typed */
+async function ownPoint() {
+  if (settings.value)
+    settings.value.open = true
+  await nextTick()
+  latitudeBox.value?.focus()
+}
+
 function pick(latitude: number, longitude: number) {
   form.latitude = String(latitude)
   form.longitude = String(longitude)
@@ -292,6 +310,12 @@ const notice = useTemplateRef<HTMLElement>('notice')
 const status = useTemplateRef<HTMLElement>('status')
 useFocusAfterRetry(() => Boolean(failure.value), notice, status)
 
+/** The button in the sentence that says why there is no value goes with that sentence: the focus moves on to the line that says what is shown */
+function takeSummary() {
+  chooseMode('summary')
+  status.value?.focus()
+}
+
 const { isDark } = useChartTheme()
 const marks = (slot: number) => stationMarkSvg(slot, isDark.value, 14)
 const id = useId()
@@ -307,8 +331,10 @@ const notes = computed(() => {
   const list: string[] = []
   if (request.mode === 'interpolation' && view.value.taken.length === 1)
     list.push('A station within 1 km of the point answers alone.')
+  else if (request.mode === 'interpolation' && view.value.taken.length === 2)
+    list.push('The point lies on the line between two stations. The nearer it is to one, the more that station counts.')
   else if (request.mode === 'interpolation' && view.value.taken.length)
-    list.push(`The value blends ${view.value.taken.length} natural neighbours of the point, each with the part it would give up to the area around the point if the point were a station itself. A station with no weight is not named.`)
+    list.push(`${COUNTS[view.value.taken.length - 3] ?? view.value.taken.length} stations surround the point directly. The more of the point's surroundings would otherwise be nearest to a station, the more that station counts.`)
   else if (request.mode === 'summary')
     list.push('The value of each day is that of the nearest station the summary read that has a usable value on it. The stations nearest to the point are shown.')
   if (request.elevation !== null)
@@ -327,6 +353,9 @@ const localePath = useAppLocalePath()
   <section class="live-estimate not-prose" :aria-label="WORDS.section" data-testid="live-estimate">
     <form class="live-estimate-controls" novalidate @submit.prevent="submit">
       <SegmentedControl :model-value="mode" :options="MODES" :label="WORDS.mode" @update:model-value="chooseMode" />
+      <p class="live-estimate-hint">
+        {{ WORDS.hint }}
+      </p>
       <div class="live-estimate-buttons" role="group" :aria-label="WORDS.places" data-testid="live-estimate-places">
         <UButton
           v-for="item in LIVE_PLACES"
@@ -337,6 +366,15 @@ const localePath = useAppLocalePath()
           :variant="place?.id === item.id ? 'solid' : 'outline'"
           :aria-pressed="place?.id === item.id"
           @click="choosePlace(item)"
+        />
+        <UButton
+          :label="WORDS.own"
+          icon="i-ph-map-pin"
+          size="sm"
+          :color="place ? 'neutral' : 'primary'"
+          :variant="place ? 'outline' : 'solid'"
+          :aria-pressed="!place"
+          @click="ownPoint"
         />
       </div>
       <details ref="settings" class="live-estimate-settings" data-testid="live-estimate-settings">
@@ -351,7 +389,7 @@ const localePath = useAppLocalePath()
             </label>
             <label :for="`${id}-latitude`">
               <span>Latitude</span>
-              <input :id="`${id}-latitude`" v-model="form.latitude" inputmode="decimal" autocomplete="off">
+              <input :id="`${id}-latitude`" ref="latitudeBox" v-model="form.latitude" inputmode="decimal" autocomplete="off">
             </label>
             <label :for="`${id}-longitude`">
               <span>Longitude</span>
@@ -389,40 +427,42 @@ const localePath = useAppLocalePath()
       <UButton :label="WORDS.retry" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="failed && ask(failed)" />
     </div>
 
-    <p ref="status" class="live-estimate-status" tabindex="-1" role="status" data-testid="live-estimate-status">
+    <p ref="status" class="live-estimate-status" :class="{ 'live-estimate-status-tight': !hasValues }" tabindex="-1" role="status" data-testid="live-estimate-status">
       <!-- the sentence keeps its lines while it is asked anew, so that nothing below moves -->
       <span :class="{ invisible: busy }">{{ shown.recorded ? 'Recorded example. ' : '' }}{{ summaryText }}</span>
       <span v-if="busy">Asking the API …</span>
     </p>
-    <p v-if="!hasValues" class="text-sm" data-testid="live-estimate-empty">
-      {{ whyNothing }}
+    <p v-if="!hasValues" class="live-estimate-nothing text-sm" data-testid="live-estimate-empty">
+      {{ whyNothing.text }}
+      <template v-if="whyNothing.summary">
+        <button type="button" class="live-estimate-inline" @click="takeSummary">
+          Summary
+        </button> takes the nearest station instead.
+      </template>
     </p>
 
     <div class="live-estimate-figures" :class="{ 'opacity-60': busy }">
       <div ref="figures" class="live-estimate-mapbox">
-        <LiveEstimateMap v-if="near" ref="map" :request="shown.request" :stations="shown.data.stations" :view="view" @pick="pick" />
+        <LiveEstimateMap v-if="near" ref="map" :request="shown.request" :stations="shown.data.stations" :view="view" :reach="!hasValues" @pick="pick" />
       </div>
-      <p class="live-estimate-hint">
-        {{ WORDS.hint }}
-      </p>
-      <ul class="live-estimate-legend" :aria-label="WORDS.legend" data-testid="live-estimate-legend">
+      <ul v-if="hasStations" class="live-estimate-legend" :aria-label="WORDS.legend" data-testid="live-estimate-legend">
         <li v-for="row in view.rows" :key="row.station.id">
           <!-- eslint-disable-next-line vue/no-v-html -- a fixed shape and colour of the app -->
           <span class="live-estimate-swatch" v-html="marks(row.slot)" />{{ row.station.name }}
         </li>
-        <li><span class="live-estimate-line" aria-hidden="true" />{{ shown.request.mode === 'summary' ? 'Summary, marked as the station taken' : 'Estimate' }}</li>
+        <li v-if="hasValues"><span class="live-estimate-line" aria-hidden="true" />{{ shown.request.mode === 'summary' ? 'Summary, marked as the station taken' : 'Estimate' }}</li>
       </ul>
-      <div class="live-estimate-chartbox">
+      <div v-if="hasStations" class="live-estimate-chartbox">
         <LiveEstimateChart v-if="near && dates.length" :request="shown.request" :data="shown.data" :date="date" @select="date = $event" />
       </div>
     </div>
 
-    <label v-if="dates.length" :for="`${id}-day`" class="live-estimate-day">
+    <label v-if="dates.length && hasStations" :for="`${id}-day`" class="live-estimate-day">
       <span>Day shown: <strong data-testid="live-estimate-date">{{ dayText(date) }}</strong></span>
       <input :id="`${id}-day`" type="range" min="0" :max="dates.length - 1" :value="dayIndex" :aria-valuetext="dayText(date)" @input="slide">
     </label>
 
-    <div class="live-estimate-tablebox">
+    <div v-if="hasStations" class="live-estimate-tablebox">
       <table data-testid="live-estimate-table">
         <caption class="sr-only">
           Stations on {{ dayText(date) }}
@@ -482,6 +522,11 @@ const localePath = useAppLocalePath()
     <ul class="live-estimate-notes">
       <li v-for="note in notes" :key="note">
         {{ note }}
+      </li>
+      <li v-if="shown.request.mode === 'interpolation' && view.taken.length > 1">
+        <ULink :to="localePath(METHOD)" class="underline underline-offset-2">
+          {{ WORDS.weights }}
+        </ULink>
       </li>
     </ul>
     <p class="text-muted text-xs" data-testid="live-estimate-credit">
@@ -577,6 +622,10 @@ const localePath = useAppLocalePath()
   align-content: start;
   min-height: 3rem;
 }
+/* no value: the sentence that says why stands right under the line */
+.live-estimate-status.live-estimate-status-tight {
+  min-height: 0;
+}
 .live-estimate-status > * {
   grid-area: 1 / 1;
 }
@@ -586,8 +635,17 @@ const localePath = useAppLocalePath()
   font-size: 0.875rem;
 }
 .live-estimate-hint {
-  margin-top: -0.5rem;
   color: var(--ui-text-muted);
+}
+.live-estimate-nothing {
+  margin: 0;
+}
+.live-estimate-inline {
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: var(--ui-primary);
 }
 .live-estimate-figures {
   display: grid;

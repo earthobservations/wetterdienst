@@ -132,7 +132,31 @@ test('picks a place by keyboard, moves the map there and marks it until the poin
 
   await unfold(page)
   await page.getByLabel('Latitude').fill('50.05')
-  await expect(marked).toHaveCount(0)
+  await expect(marked).toHaveText('Your own point')
+})
+
+test('marks a point of one\'s own after a click on the map and after its centre, and opens at the latitude by keyboard', async ({ page, baseURL }) => {
+  await backend(page, baseURL!, [])
+  await open(page, PAGE)
+  const places = page.getByRole('group', { name: 'Places' })
+  const marked = places.locator('button[aria-pressed="true"]')
+
+  const map = page.locator('.live-estimate .leaflet-container')
+  await expect(map).toHaveCSS('cursor', 'crosshair')
+  await map.click({ position: { x: 40, y: 200 } })
+  await expect(marked).toHaveText('Your own point')
+
+  await places.getByRole('button', { name: 'Berlin' }).click()
+  await expect(marked).toHaveText('Berlin')
+
+  await places.getByRole('button', { name: 'Your own point' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Latitude')).toBeFocused()
+  await expect(marked).toHaveText('Berlin')
+  await map.focus()
+  await page.keyboard.press('ArrowLeft')
+  await page.getByTestId('live-estimate-centre').press('Enter')
+  await expect(marked).toHaveText('Your own point')
 })
 
 test('keeps the slider on the day shown when an answer has a longer range', async ({ page, baseURL }) => {
@@ -171,9 +195,9 @@ for (const width of [320, 360]) {
     await page.setViewportSize({ width, height: 780 })
     await backend(page, baseURL!, [])
     await open(page, PAGE)
-    // the result comes first: the map is on the first screen of the card
+    // the result comes first: the map is on the first screen of the card, under the places and their hint
     const from = (selector: string) => example(page).evaluate((card, of) => card.querySelector(of)!.getBoundingClientRect().top - card.getBoundingClientRect().top, selector)
-    expect(await from('.live-estimate-mapbox')).toBeLessThan(300)
+    expect(await from('.live-estimate-mapbox')).toBeLessThan(400)
     await unfold(page)
     const top = async (label: string | RegExp) => (await page.getByLabel(label).boundingBox())!.y
     expect(await top('Longitude')).toBe(await top('Latitude'))

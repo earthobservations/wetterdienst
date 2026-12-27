@@ -3,6 +3,7 @@ import {
   dayView,
   estimateRequest,
   firstDayOf,
+  hullOf,
   liveData,
   liveExplorerAddress,
   readForm,
@@ -187,6 +188,19 @@ describe('readingPoints', () => {
 
 describe('a weight', () => {
   it('of a named station is not written as 0 %', () => {
-    expect([weightText(0.254), weightText(0.004), weightText(0)]).toEqual(['25 %', 'under 1 %', '0 %'])
+    expect([weightText(0.254), weightText(0.004), weightText(0)]).toEqual(['25 %', '<\u00A01\u00A0%', '0 %'])
+  })
+})
+
+describe('the area stations span (GH-5191)', () => {
+  const at = (latitude: number, longitude: number) => ({ latitude, longitude })
+
+  it('has the outer ones as corners, in turn', () => {
+    expect(hullOf([at(0, 0), at(1, 1), at(0, 2), at(2, 2), at(2, 0)])).toEqual([at(0, 0), at(0, 2), at(2, 2), at(2, 0)])
+  })
+
+  it('is none for two stations or stations on a line', () => {
+    expect(hullOf([at(0, 0), at(1, 1)])).toEqual([])
+    expect(hullOf([at(0, 0), at(1, 1), at(2, 2)])).toEqual([])
   })
 })

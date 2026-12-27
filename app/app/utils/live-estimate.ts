@@ -23,6 +23,9 @@ export const LIVE_DATASET = 'daily/climate_summary'
 /** The longest window, in days: daily values, and an example is no export */
 export const MAX_DAYS = 31
 
+/** How far around the point the stations are shown where an interpolation gave no value, in km: the search radius of daily values */
+export const REACH_KM = 40
+
 /** How many stations a summary shows around the point */
 export const SUMMARY_STATIONS = 5
 
@@ -56,13 +59,13 @@ export interface LivePlace {
 /** The days the places other than the recorded one are asked for */
 export const PLACE_DAYS = { start: '2022-01-01', end: '2022-01-31' }
 
-/** Each shows something of its own: the recorded example, two other regions, a mountain range and an island no stations surround */
+/** Each shows something of its own: the recorded example, three other regions and a mountain range */
 export const LIVE_PLACES: LivePlace[] = [
   { id: 'frankfurt', name: 'Frankfurt', latitude: 50, longitude: 8.9, elevation: null, ground: 120 },
   { id: 'hamburg', name: 'Hamburg', latitude: 53.6, longitude: 10, elevation: null, ground: 10 },
   { id: 'munich', name: 'Munich', latitude: 48.14, longitude: 11.58, elevation: null, ground: 520 },
+  { id: 'berlin', name: 'Berlin', latitude: 52.52, longitude: 13.4, elevation: null, ground: 40 },
   { id: 'harz', name: 'Harz, 800 m', latitude: 51.8, longitude: 10.6, elevation: 800, ground: 800 },
-  { id: 'sylt', name: 'Sylt', latitude: 54.91, longitude: 8.31, elevation: null, ground: 10 },
 ]
 
 export interface LiveStation {
@@ -148,17 +151,21 @@ export function estimateRequest(request: LiveRequest): { path: string, query: Re
 }
 
 /**
- * The request of the stations' own readings, `GET /api/values`: of the stations an interpolation took (`ids`), or for a summary, whose answer names
- * only the stations it took, of the nearest ones to the point.
+ * The request of the stations' own readings, `GET /api/values`: of the stations an interpolation took (`ids`), or where it took none, of those
+ * within reach; or for a summary, whose answer names only the stations it took, of the nearest ones to the point.
  */
 export function valuesRequest(request: LiveRequest, ids: readonly string[]): { path: string, query: Record<string, string> } {
   return {
     path: '/api/values',
     query: {
       ...baseQuery(request),
-      ...(request.mode === 'interpolation'
+      ...(request.mode === 'interpolation' && ids.length
         ? { stations: ids.join(',') }
-        : { latitude: String(request.latitude), longitude: String(request.longitude), rank: String(SUMMARY_STATIONS) }),
+        : {
+            latitude: String(request.latitude),
+            longitude: String(request.longitude),
+            ...(request.mode === 'summary' ? { rank: String(SUMMARY_STATIONS) } : { distance: String(REACH_KM) }),
+          }),
       with_stations: 'true',
     },
   }
@@ -189,9 +196,12 @@ export function liveData(estimate: EstimateAnswer, values: ValuesAnswer | null):
     station[dayOf(row.timestamp)] = row.value
   }
   const provider = estimate.metadata?.provider
+  // with no value at all the stations are those within reach, of which one without a reading has nothing to show
+  const nothing = estimates.every(row => row.value === null)
+  const shown = [...stations.values()].filter(station => !nothing || Object.values(readings[station.id] ?? {}).some(value => value !== null))
   return {
     estimates,
-    stations: [...stations.values()].sort((a, b) => a.distance - b.distance),
+    stations: shown.sort((a, b) => a.distance - b.distance),
     readings,
     unit: estimate.metadata?.parameters?.[0]?.unit_symbol ?? '',
     attribution: provider?.attribution ?? '',
@@ -359,6 +369,23 @@ export function sharesOf(point: { latitude: number, longitude: number }, station
   return weights && stations.map((station, index) => ({ id: station.id, weight: weights[index]! }))
 }
 
+/** The corners of the area a set of stations spans, in turn around it; empty where they span none (fewer than three, or all on a line) */
+export function hullOf<T extends { latitude: number, longitude: number }>(stations: readonly T[]): T[] {
+  const sorted = [...stations].sort((a, b) => a.longitude - b.longitude || a.latitude - b.latitude)
+  const turn = (o: T, a: T, b: T) => (a.longitude - o.longitude) * (b.latitude - o.latitude) - (a.latitude - o.latitude) * (b.longitude - o.longitude)
+  const half = (points: T[]) => {
+    const chain: T[] = []
+    for (const point of points) {
+      while (chain.length >= 2 && turn(chain.at(-2)!, chain.at(-1)!, point) <= 0)
+        chain.pop()
+      chain.push(point)
+    }
+    return chain.slice(0, -1)
+  }
+  const hull = [...half(sorted), ...half([...sorted].reverse())]
+  return hull.length >= 3 ? hull : []
+}
+
 // -------------------------------------------------------------------------------------------- words
 
 /** A value as the example writes it, one decimal, with its unit; "no value" where there is none */
@@ -367,7 +394,7 @@ export function valueText(value: number | null | undefined, unit: string): strin
 }
 
 /** A weight as a whole percentage; a station the answer names has one, so a small one is not written as 0 % */
-export const weightText = (weight: number) => Math.round(weight * 100) || !weight ? `${Math.round(weight * 100)} %` : 'under 1 %'
+export const weightText = (weight: number) => Math.round(weight * 100) || !weight ? `${Math.round(weight * 100)} %` : '<\u00A01\u00A0%'
 
 export const distanceText = (km: number) => `${km.toFixed(1)} km`
 
