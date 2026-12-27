@@ -245,6 +245,49 @@ def test_hours_no_station_reports_are_not_read_for(
     assert len(read) == 8
 
 
+def test_an_hour_the_near_stations_lack_in_a_single_day_is_read_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    """In a window of a day each time of day comes once, so a gap is a time with no value yet."""
+    hours = [dt.datetime(2024, 7, 1, hour, tzinfo=UTC) for hour in range(24)]
+    stations = _stations(12)
+    near = _series([hour for hour in hours if hour.hour != 5])
+    _serve(
+        monkeypatch,
+        stations,
+        {station_id: {AT_A_TERMIN: near if int(station_id) < 10 else _series(hours)} for station_id in stations},
+        resolution="hourly",
+        dataset="temperature_air",
+    )
+
+    df = _summarize([AT_A_TERMIN], hours, resolution="hourly", dataset="temperature_air")
+
+    assert df["value"].null_count() == 0
+    assert df.filter(timestamp=hours[5])["taken_station_id"].to_list() == ["00010"]
+
+
+def test_the_later_stations_are_looked_through_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A gap no list covers is found to be one once, not anew at each of the stations left."""
+    stations = _stations(19)
+    _serve(
+        monkeypatch,
+        stations,
+        {station_id: {TEMPERATURE: _series(DAYS[1:])} for station_id in stations},
+        started=dict.fromkeys(stations, DAYS[1]),
+    )
+    asked: list[str] = []
+    listed_over = SummaryWalk._listed_over  # noqa: SLF001
+
+    def counting(self: SummaryWalk, station_id: str, *args: Any) -> bool:  # noqa: ANN401
+        asked.append(station_id)
+        return listed_over(self, station_id, *args)
+
+    monkeypatch.setattr(SummaryWalk, "_listed_over", counting)
+
+    _summarize([TEMPERATURE], DAYS)
+
+    # the stations from the ninth on, each once
+    assert len(asked) == len(set(asked))
+
+
 def test_the_options_still_say_how_far_it_reads_while_a_value_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     """`geo_num_additional_stations` moves how far it reads where a value stays missing."""
     stations = _stations(19)

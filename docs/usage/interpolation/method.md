@@ -24,8 +24,8 @@ once every timestamp of every parameter has a value. While one is missing it rea
 further only while the station list's dates say that a station not yet read may have it. It does not read on for a
 timestamp in the future, nor for one of the last 30 days (62 for monthly, 457 for annual values) that is newer than
 every value read, as the source may not have published it, nor for a time of day at which none of the values read
-lies, as between the three daily readings of `subdaily` values. Where the list states no dates, as for MOSMIX, it reads
-on only for a gap between two values.
+lies where the values are `subdaily` ones, three a day at DWD, or the list states no dates, as for MOSMIX. Where the
+list states no dates, or dates that do not bound the data, as for ECCC, it reads on only for a gap between two values.
 
 ![A summary takes the value of one station at each timestamp](../../assets/summary.png)
 

@@ -120,9 +120,13 @@ class SummaryWalk:
             if isinstance(parameter, ParameterModel)
         }
         self._now = dt.datetime.now(dt.UTC)
+        #: no station from here on can fill a missing timestamp; nothing more is read, so it stays so
+        self._exhausted = False
 
     def passes_over(self, station_id: str) -> bool:
         """Say whether the walk leaves the station unread, going by what the stations before it gave."""
+        if self._exhausted:
+            return True
         distance = self._stations_by_id[station_id]["distance"]
         # the parameters a station this far out can still be taken for
         wanted = [
@@ -150,6 +154,8 @@ class SummaryWalk:
                 for later in self._order[self._position[station_id] :]
             ):
                 return False
+        # once, and not again for each station left, which would cost the square of their number
+        self._exhausted = True
         return True
 
     def _missing(self, key: ParameterKey) -> pl.Series:
@@ -162,12 +168,15 @@ class SummaryWalk:
         return grid.filter(columns.select(pl.all_horizontal(pl.all().is_null())).to_series())
 
     def _reportable(self, key: ParameterKey, missing: pl.Series) -> pl.Series:
-        """Leave of the missing timestamps those at a time of day the parameter has had a value at; all, if none yet.
+        """Where the grid is finer than the source, leave the missing timestamps at a time of day that has a value.
 
-        A grid can be finer than the source: it is hourly for `subdaily`, which DWD reports three times a day, and
+        It is hourly for `subdaily`, which DWD reports three times a day, and a list without dates is a forecast's, where
         MOSMIX gives some elements every three to twenty-four hours. No station fills the hours between, and reading on
-        for them would read every station in reach.
+        for them would read every station in reach. Elsewhere, and while there is no value yet, every one is left.
         """
+        dataset_dates = (self._dates.get((station_id, key[0], key[1])) for station_id in self._order)
+        if key[0] != Resolution.SUBDAILY.value and any(d and (d.start or d.end) for d in dataset_dates):
+            return missing
         param_data = self._param_dict.get(key)
         if param_data is None or param_data.values.width < 2:
             return missing
