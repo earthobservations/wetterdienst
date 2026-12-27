@@ -48,7 +48,7 @@ def station_example(
 ) -> StationsResult:
     """Retrieve stations of DWD that measure temperature."""
     stations = DwdObservationRequest(
-        parameters=("daily", "climate_summary", "temperature_air_mean_2m"),
+        parameters=["daily/climate_summary/temperature_air_mean_2m"],
         start=start_date,
         end=end_date,
         options=Options(convert_units=False),

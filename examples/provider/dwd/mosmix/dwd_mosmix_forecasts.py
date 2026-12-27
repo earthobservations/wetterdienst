@@ -22,7 +22,7 @@ def mosmix_example() -> None:
     options = Options(shape="wide", humanize=True)
 
     request = DwdMosmixRequest(
-        parameters=[("hourly", "large", "DD"), ("hourly", "large", "ww")],
+        parameters=["hourly/large/DD", "hourly/large/ww"],
         issue=DwdForecastDate.LATEST,  # automatically set if left empty
         options=options,
     )
@@ -41,7 +41,7 @@ def mosmix_example() -> None:
     options = Options(shape="long", humanize=True)
 
     request = DwdMosmixRequest(
-        parameters=[("hourly", "large", "DD"), ("hourly", "large", "ww")],
+        parameters=["hourly/large/DD", "hourly/large/ww"],
         issue=DwdForecastDate.LATEST,  # automatically set if left empty
         station_group="all_stations",
         options=options,
@@ -60,7 +60,7 @@ def mosmix_example() -> None:
     # C. MOSMIX-S -- All stations - specified stations are extracted.
 
     request = DwdMosmixRequest(
-        parameters=[("hourly", "small", "DD"), ("hourly", "small", "ww")],
+        parameters=["hourly/small/DD", "hourly/small/ww"],
         issue=DwdForecastDate.LATEST,  # automatically set if left empty
     )
 

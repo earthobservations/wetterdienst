@@ -2,7 +2,8 @@ name: Docs
 
 # The documentation is read and rendered by the app (app/modules/docs, https://wetterdienst.eobs.org/docs), which
 # converts the MyST Markdown of docs/ itself; there is no Sphinx build. What is held here: the generators of the pages
-# the code makes (the API reference, the parameter glossary, the tables) and the recording of the outputs of the cells,
+# the code makes (the API reference, the parameter glossary, the tables) and the recording of the outputs of the cells
+# (which the app's release runs, `docker-publish-app.yml`),
 # and that every page converts, so a toctree that names a page that is not there, a link to an anchor that does not
 # exist, a `{term}`, a `{ref}` or a generated page that does not resolve is an error. The notebook cells are not
 # executed here (they fetch from the providers, which tests/test_docs_samples.py does under the `remote` marker).
@@ -16,6 +17,7 @@ on:
       - 'tests/test_docs_provider_licenses.py'
       - 'tests/test_docs_generate.py'
       - 'tests/test_docs_samples.py'
+      - 'tests/docs_outputs_report.py'
       - 'tests/conftest.py'
       - 'app/modules/docs/**'
       - 'app/shared/utils/docs-*.ts'
@@ -43,6 +45,7 @@ on:
       - 'tests/test_docs_provider_licenses.py'
       - 'tests/test_docs_generate.py'
       - 'tests/test_docs_samples.py'
+      - 'tests/docs_outputs_report.py'
       - 'tests/conftest.py'
       - 'app/modules/docs/**'
       - 'app/shared/utils/docs-*.ts'
@@ -109,7 +112,7 @@ jobs:
       - name: Test the generated pages and the recording of the outputs of the cells
         run: >-
           uv run --group docs pytest tests/test_docs_generate.py tests/test_docs_samples.py -m "not remote"
-          -k "test_docs_generate or the_recording or a_cell_that or the_hash_of_a_cell or the_outputs_are_one_document"
+          -k "test_docs_generate or the_recording or a_cell_that or the_hash_of_a_cell or the_outputs_are_one_document or of_a_recording or names_a_machine"
 
   converter:
     name: Convert the pages for the app, links and anchors are errors

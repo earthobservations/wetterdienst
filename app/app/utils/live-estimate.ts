@@ -391,7 +391,7 @@ export interface TableRow {
   /** The station's place among the stations of the answer, nearest first, which its mark is drawn by */
   slot: number
   value: number | null
-  /** What the estimate of the day made of the station */
+  /** Of an interpolation the station's weight, of a summary whether it was taken */
   role: string
   /** The station has a part in the value of the day */
   used: boolean
@@ -416,16 +416,21 @@ export function dayView(data: LiveData, request: LiveRequest, date: string): Day
     const used = taken.includes(station.id)
     let role = used ? 'taken' : 'not taken'
     if (request.mode === 'interpolation') {
+      // the station's weight in the value of the day
       const corner = triangle?.corners.find(c => c.id === station.id)
-      if (!used)
-        role = 'not used'
+      if (!taken.length)
+        role = 'none'
+      else if (!used)
+        role = '0 %'
       else if (taken.length === 1)
-        role = 'answers alone'
+        role = '100 %'
       else if (corner)
-        role = `corner, weight ${Math.round(corner.weight * 100)} %`
-      else role = triangle ? 'no weight' : 'one of the four'
+        role = `${Math.round(corner.weight * 100)} %`
+      else role = triangle ? '0 %' : 'unknown'
     }
-    return { station, slot, value: data.readings[station.id]?.[date] ?? null, role, used }
+    // the fourth station of an interpolation is named with the three of the triangle, and has no part
+    const part = used && !(triangle && !triangle.corners.some(c => c.id === station.id))
+    return { station, slot, value: data.readings[station.id]?.[date] ?? null, role, used: part }
   })
   return { date, estimate: estimate?.value ?? null, rows, taken, triangle }
 }
@@ -448,12 +453,12 @@ export function firstDayOf(data: LiveData, request: LiveRequest): string {
 /** The table of a day as text, as the documentation's pages hold it for GitHub and the served Markdown */
 export function tableMarkdown(data: LiveData, request: LiveRequest, date: string): string {
   const view = dayView(data, request, date)
-  const height = request.mode === 'interpolation' ? 'Part in the estimate' : 'Summary'
+  const [column, total] = request.mode === 'interpolation' ? ['Weight', 'Estimate'] : ['In the summary', 'Summary']
   const lines = [
-    `| Station | Distance | Height | ${dayText(date)} | ${height} |`,
+    `| Station | Distance | Height | ${dayText(date)} | ${column} |`,
     '| --- | --- | --- | --- | --- |',
     ...view.rows.map(row => `| ${row.station.name} | ${distanceText(row.station.distance)} | ${heightText(row.station.elevation)} | ${valueText(row.value, data.unit)} | ${row.role} |`),
-    `| **Estimate** | | | **${valueText(view.estimate, data.unit)}** | |`,
+    `| **${total}** | | | **${valueText(view.estimate, data.unit)}** | |`,
   ]
   return lines.join('\n')
 }

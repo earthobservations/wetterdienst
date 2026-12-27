@@ -55,12 +55,15 @@ describe.each(['interpolation', 'summary'] as const)('the recorded %s', (mode) =
     expect(example.values.stations.every((station: { distance?: number }) => mode === 'interpolation' || typeof station.distance === 'number')).toBe(true)
   })
 
-  it('has a reading or a gap for every station of the answer, and the stations the example asks for', () => {
+  it('has the readings of every station of the answer, and the stations the example asks for', () => {
     expect(data.estimates.length).toBeGreaterThan(20)
     for (const row of data.estimates) {
       for (const id of row.taken)
         expect(data.stations.map(s => s.id)).toContain(id)
     }
+    // `/values` gives no row for a day without a reading, so the gaps are counted: Kahl/Main's two weeks of February 2009 and no other
+    const gaps = data.stations.map(station => [station.name, data.estimates.filter(row => typeof data.readings[station.id]?.[row.date] !== 'number').length])
+    expect(Object.fromEntries(gaps.filter(([, days]) => days))).toEqual(mode === 'summary' ? { 'Kahl/Main': 14 } : {})
     if (mode === 'interpolation')
       expect(valuesRequest(example.request, data.estimates[0]!.taken).query.stations!.split(',')).toHaveLength(4)
   })

@@ -198,12 +198,16 @@ describe('the live example of the documentation', () => {
   })
 
   it('keeps what was typed when the estimate is switched before Update, and says Recorded only of the recorded', async () => {
-    const { change, radio } = await mount()
+    const { change, radio, get } = await mount()
     await change('Latitude', '52.5')
     await radio('Summary')
     await asked(2)
     expect(calls.map(c => c.path)).toEqual(['/api/summarize', '/api/values'])
     expect(calls[0]!.query.latitude).toBe('52.5')
+    calls[0]!.answer(estimate(5))
+    calls[1]!.answer(readings)
+    await settled(() => expect(get('live-estimate-status').text()).toContain('52.5° N'))
+    expect(get('live-estimate-status').text()).not.toContain('Recorded')
   })
 
   it('asks nothing for a press of the choice already made', async () => {
@@ -271,6 +275,26 @@ describe('the live example of the documentation', () => {
     await flushPromises()
     expect(get('live-estimate-value').text()).toBe('10.1 °C')
     expect(get('live-estimate-status').text()).not.toContain('Asking')
+  })
+
+  it('folds its settings at first, and unfolds them to say why they name no request', async () => {
+    const { change, radio, get } = await mount()
+    const details = () => get('live-estimate-settings').element as HTMLDetailsElement
+    expect(details().open).toBe(false)
+    await change('Latitude', '')
+    await radio('Summary')
+    expect(details().open).toBe(true)
+    expect(get('live-estimate-invalid').exists()).toBe(true)
+    expect(calls).toHaveLength(0)
+  })
+
+  it('calls the value of a summary a summary, not an estimate', async () => {
+    const { wrapper, radio } = await mount()
+    const words = () => [wrapper.find('tbody tr:last-child').text(), wrapper.find('[data-testid="live-estimate-legend"]').text()].join(' ')
+    expect(words()).toContain('Estimate')
+    await radio('Summary')
+    expect(words()).toContain('Summary')
+    expect(words()).not.toContain('Estimate')
   })
 
   it('links the same request in the Explorer', async () => {

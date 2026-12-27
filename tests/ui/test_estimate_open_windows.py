@@ -455,13 +455,13 @@ def _serving_open_values(monkeypatch: pytest.MonkeyPatch, *, opening: set[str] =
     return read
 
 
-@pytest.mark.parametrize("estimate", ESTIMATES)
+@pytest.mark.parametrize("estimate", ["interpolate"])
 def test_the_station_the_walk_stops_at_does_not_count_its_open_values(
     dwd: _Dwd,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
     estimate: str,
 ) -> None:
-    """An estimate reads one station more than it uses; the open window that one lost is no loss to the answer."""
+    """An interpolation reads one station more than it uses; the open window that one lost is no loss to the answer."""
     _twelve_stations(dwd, monkeypatch)
     clean = _serving_open_values(monkeypatch)
     getattr(_dwd_request(), estimate)(_DWD_POINT)

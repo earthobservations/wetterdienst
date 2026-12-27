@@ -177,13 +177,27 @@ page, so a broken link to a page or an anchor, or an unreadable directive, is a 
 ## Cells that fail
 
 The app does not execute a cell: it shows the output that was recorded for it, where the cell's code is still the code
-that printed it, and none where nothing was recorded. No workflow records the outputs: a person runs
-`WD_DOCS_RECORD=<file> pytest -m remote tests/test_docs_samples.py -k record` (the file is read from
-`.docs-generated/outputs.json` unless `WD_DOCS_OUTPUTS` says otherwise). Every Python block of every page is also run,
-in order and in one namespace, by `test_python_samples_run` of the same file, which the nightly remote run of `tests.yml`
-starts (its matrix is `continue-on-error`, so a red run is read, not blocking). In both a block that raises fails the
-test, an outage of a provider included; the recording keeps it in the file with its error and no output. A statement
-that is meant to fail says so in the comment before it (`# raises InvalidParameterError`) and is not a failure.
+that printed it, and none where nothing was recorded. The release of the app records them: the job `docs_outputs` of
+`docker-publish-app.yml` runs, on the tagged commit,
+
+```bash
+WD_DOCS_RECORD=<file> uv run pytest -m remote tests/test_docs_samples.py -k record_the_outputs
+```
+
+and hands the file to the image's build. Nothing of it is committed. A cell has 90 seconds; the file is written after
+every cell; only the pages that have a cell are run; the job's step has 15 minutes and keeps what was recorded by then.
+A provider that is down, or does not answer, costs its own cells their output and does not stop the release: the summary
+of the job lists the cells without one (`python -m tests.docs_outputs_report <file>`), with a warning where less than 80
+% have one. The paths of the machine are taken out of the text, an output that still names one is not shown, and the
+build cuts an output at 60 lines or 8000 characters. A frame is recorded as a table of ASCII characters that keeps each
+row on one line, as the web font of the pages has no box-drawing characters and a browser would draw them from a font of
+another width. A recorded cell that raises fails the test, an outage of a provider included; the file keeps it with its
+error and no output. A statement that is meant to fail says so in the comment before it (`# raises
+InvalidParameterError`) and is not a failure.
+
+Every Python block of every page is also run, in order and in one namespace, by `test_python_samples_run` of the same
+file, which the nightly remote run of `tests.yml` starts (its matrix is `continue-on-error`, so a red run is read, not
+blocking).
 
 ## Building
 
@@ -208,8 +222,8 @@ link, anchor, `{term}`, `{ref}` and generated page of every page is checked by
 asks for a generated page that is not there fails it too). A link to another page is a relative path of the file, as above;
 the generator writes `docs:library/core.md#anchor` for the objects of the API reference, which is the same from the root of
 `docs/`. The outputs of the `{code-cell}` blocks are what `WD_DOCS_RECORD=.docs-generated/outputs.json uv run pytest -m remote
-tests/test_docs_samples.py -k record` writes, by hand (no workflow does); the app shows the recorded output where the cell's code is
-still the code that printed it.
+tests/test_docs_samples.py -k record_the_outputs` writes, which the release of the app does ([Cells that fail](#cells-that-fail)); run
+it by hand to see the outputs in `pnpm dev`. A build without the file, a pull request's image included, shows the code alone.
 
 ## Changelog
 

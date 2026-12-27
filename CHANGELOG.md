@@ -16,8 +16,20 @@ Types of changes:
 
 ## [Unreleased]
 
+### Changed
+
+- `summarize` can now give a value where it gave null although a station in reach had a reading: it
+  reads on while the station list's dates say a station may have it, except where the list gives no
+  dates (forecasts, IMGW and others), and for ECCC, KNMI and AEMET. It reads no station once every
+  timestamp has a value, so fewer for complete data. `geo_num_additional_stations` and
+  `geo_min_gain_of_value_pairs` only matter to it while a value is missing (GH-5169)
+
 ### Fixed
 
+- The documentation, the descriptions of `/interpolate` and of the MCP tool `interpolate`, and the
+  docstring said unclearly how many stations `interpolate` blends: it picks four that surround the
+  point and blends the three whose triangle the point lies in. A nearer one of them does not always
+  count more, as the method page had it (GH-5175)
 - **Breaking**: `interpolate` with an elevation (also `interpolate_by_station_id`, which asks at the
   station's height) answered empty or null without a word where one to three stations of unknown
   height were in reach and no station of known height gave the parameter. With nothing else to answer, it is now

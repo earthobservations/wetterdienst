@@ -5,9 +5,9 @@ REST API.
 
 ## Stations of each row
 
-A row names the stations its value was made from at that timestamp: those that had a reading there and went into it. In an
-interpolation, a row made from one station is a nearby station that answered alone; a summary row always names one.
-A row with no value names none.
+A row names the stations of its value at that timestamp, each of which had a reading there. An interpolation names the
+four stations it picked, of which it blends the three whose triangle the point lies in; a row with one station is a
+nearby station that answered alone. A summary row always names one. A row with no value names none.
 
 The stations of the answer are listed once per dataset, with `distance` (km) from the point and
 `elevation_difference` (m, the height of the point less the station's own, null where either is unknown):
@@ -37,15 +37,15 @@ with `result.stations.to_csv()` or `.to_target(...)`.
   before the window is not counted, except for ECCC, whose list cannot say.
 - **No four stations surround the point** (an interpolation only). The answer has a row per timestamp with a null
   value, and a `point-not-surrounded` warning says how many stations gave a value. It is told where a parameter has no
-  value at any timestamp.
+  value at any timestamp (before 0.211.0 not where a station was left out for its height).
 - **Stations of unknown height were left out for an elevation, and the rest cannot answer.** An `elevation-unknown`
   warning names the parameters. If nothing at all is answered and a parameter is left with no station, the request
   fails with `NoStationsWithElevationError` instead. This holds for any number of stations in reach: an
-  interpolation with one to three of them answers as one with four.
+  interpolation with one to three of them answers as one with four. Before 0.211.0 some of these cases gave an empty or
+  null interpolation without an error or a warning.
 - **Gaps (an interpolation).** A timestamp at which no surrounding group of four of the stations read has all its
   readings is null, and that can be every timestamp. No warning is given.
-- **The search stopped early.** Both estimates stop reading stations once enough have values, so a timestamp can be
-  null although stations farther out have readings ([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
+- **The search stopped early.** See [which stations are used](method.md#which-stations-are-used).
 - **The stations in reach hold nothing for the window.** Neither of these warnings is given. A file or value that was
   let go is told as [left out](#what-the-source-left-out).
 

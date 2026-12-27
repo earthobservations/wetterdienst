@@ -8,16 +8,25 @@ the point and dry stations change.
 The stations are read nearest first, out to [the search radius](../interpolation.md#the-search-radius). A station
 needs a reading at a timestamp to count at it.
 
-**Interpolation** takes, at each timestamp, the first group of four of the stations read, nearest first, that surrounds
-the point and in which all four have a value. That need not be the four closest, which may all lie on one side. The value is
-linear within a triangle (scipy's `LinearNDInterpolator`): the three corners of the triangle the point lies in are
-weighted, the nearer the more. The fourth station has the weight 0, though it is named and counts in `distance_mean`.
+**Interpolation** makes each value in three steps, at each timestamp on its own:
+
+1. It picks the first group of four of the stations read, nearest first, that surrounds the point and in which all four
+   have a value. That need not be the four closest, which may all lie on one side.
+2. It finds the triangle of them that the point lies in.
+3. It blends the three corners of that triangle into the value, linearly (scipy's `LinearNDInterpolator`). The weights
+   follow where the point lies in the triangle, so a nearer corner usually counts more, but not always.
+
+The fourth station has no weight, but is named in `taken_station_ids` and counts in `distance_mean`.
 
 A station nearer than 1 km (`geo_use_nearby_station_distance`) that has a value answers alone.
 
-**Summary** takes, at each timestamp, the value of the nearest station read that has one. Reading stops as described
-below (the condition of surrounding groups is the interpolation's alone), so in either estimate a timestamp can be null
-although stations farther out, within the radius, have readings ([#5169](https://github.com/earthobservations/wetterdienst/issues/5169)).
+**Summary** takes, at each timestamp, the value of the nearest station that has one. It stops reading once every
+timestamp has a value. While one is missing it reads as many stations as below, and further only while the station
+list's dates, end dates with the `station_window_end_buffer` allowance, say that one may have it. It does not read on
+for the future, for unpublished recent values, or for `subdaily` times of day that no value read has.
+
+Forecasts, ECCC, networks whose station list gives no dates, KNMI and AEMET (limited requests) read no further than
+below.
 
 An example: in February 2009 the station nearest to 50.0° N, 8.9° E has no reading for two weeks, and the summary takes the next one.
 
@@ -25,14 +34,14 @@ An example: in February 2009 the station nearest to 50.0° N, 8.9° E has no rea
 
 Daily mean air temperature at 50.0° N, 8.9° E:
 
-| Station | Distance | Height | 10 Feb 2009 | Summary |
+| Station | Distance | Height | 10 Feb 2009 | In the summary |
 | --- | --- | --- | --- | --- |
 | Kahl/Main | 9.8 km | 108 m | no value | not taken |
 | Schaafheim-Schlierbach | 10.2 km | 155 m | 4.6 °C | taken |
 | Offenbach-Wetterpark | 12.9 km | 119 m | 4.0 °C | not taken |
 | Darmstadt | 20.7 km | 162 m | 5.1 °C | not taken |
 | Frankfurt/Main-Westend | 21.7 km | 121 m | 3.9 °C | not taken |
-| **Estimate** | | | **4.6 °C** | |
+| **Summary** | | | **4.6 °C** | |
 
 Source: Deutscher Wetterdienst, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -41,11 +50,12 @@ Source: Deutscher Wetterdienst, [CC BY 4.0](https://creativecommons.org/licenses
 <details>
 <summary>How many stations are read</summary>
 
-Once four stations have values, a further one is read as a matter of course if it adds at least 10 % more timestamps
-with four values (`geo_min_gain_of_value_pairs`). Three more that add less are read as well
-(`geo_num_additional_stations`), and more while none of the groups surrounds the point. The search for surrounding
-groups looks at the nearest 30 stations of a parameter at most; if none of their groups surrounds the point, it takes
-the group of the triangle the point lies in.
+These counts hold for an interpolation, and for a summary while a value is missing. Once four stations have values, a
+further one is read as a matter of course if it adds at least 10 % more timestamps with four values
+(`geo_min_gain_of_value_pairs`). Three more that add less are read as well (`geo_num_additional_stations`). An
+interpolation reads more while no group surrounds the point. The search for surrounding groups looks at
+the nearest 30 stations of a parameter at most; if none of their groups surrounds the point, it takes the group of the
+triangle the point lies in.
 
 </details>
 
@@ -130,7 +140,8 @@ writes for an unknown height. If that leaves a parameter with no station, and no
 answered, the request fails with `NoStationsWithElevationError`. An `elevation-unknown` warning names a parameter
 with no value and fewer stations left than it needs (one for a summary, four for an interpolation). With four or more
 left that do not surround the point, the warning is `point-not-surrounded`, or `elevation-unknown` where a station
-within 1 km was left out. For pressure, a height outside -500 to 9000 m is refused.
+within 1 km was left out. Before 0.211.0 some of these cases gave an empty or null interpolation without an error or a
+warning. For pressure, a height outside -500 to 9000 m is refused.
 
 A station named as the point (`*_by_station_id`) is answered at its own height unless you give another. For readings
 as they were taken, pass its coordinates to `interpolate` instead.

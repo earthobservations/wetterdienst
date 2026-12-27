@@ -1432,14 +1432,14 @@ characters keeps the first groups (`answer-truncated`).""",
     ),
     _ToolDescription(
         "interpolate",
-        "e1c4cf9c0a2d",
+        "16197ec820cb",
         """\
 Estimate a value series at a point between stations by spatial interpolation (opt-in; adds inaccuracy).
 
 Do NOT use this for the weather at a named place (city, town, station): that is ALWAYS `stations` -> `values`, \
 even for a past date. Only when the user explicitly asks for an interpolated / between-stations estimate, or when \
-`stations` -> `values` genuinely finds no station with data near the location. It blends up to four surrounding \
-stations for a point that has no station of its own, so the result is a modelled estimate, not a measurement. \
+`stations` -> `values` genuinely finds no station with data near the location. It picks four stations surrounding \
+the point and blends the three whose triangle holds it, so the result is a modelled estimate, not a measurement. \
 Needs a `timestamp`.
 
 Compact text: the stations used, then a table of values per dataset.""",

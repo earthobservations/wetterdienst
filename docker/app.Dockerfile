@@ -106,9 +106,12 @@ COPY docs /docs
 #   .docs-dates.json   is the day each file of the documentation was last committed, which `docker-publish-app.yml` writes on a checkout of the
 #                      whole history (`app/scripts/docs-dates.mjs`) and `modules/docs/build.ts` reads where there is no git. A build that has none
 #                      (a local `docker build`) is not an error: the bracket makes the pattern one that may match nothing, and the pages have no `lastmod`.
-COPY README.md LICENSE.md CHANGELOG.md CHANGELOG_APP.md .docs-dates.jso[n] /
+#   .docs-outputs.json is what the `{code-cell}` blocks of the documentation printed, which the release records (the job `docs_outputs` of
+#                      `docker-publish-app.yml`, GH-5178) and `modules/docs/outputs.ts` reads as data. A build that has none shows the code alone.
+COPY README.md LICENSE.md CHANGELOG.md CHANGELOG_APP.md .docs-dates.jso[n] .docs-outputs.jso[n] /
 COPY --from=docs /w/.docs-generated /.docs-generated
 ENV WD_DOCS_STRICT=1
+ENV WD_DOCS_OUTPUTS=/.docs-outputs.json
 
 RUN pnpm run build
 

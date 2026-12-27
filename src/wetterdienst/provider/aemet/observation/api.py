@@ -697,6 +697,8 @@ class AemetObservationRequest(TimeseriesRequest):
 
     metadata = AemetObservationMetadata
     _values = AemetObservationValues
+    # each station is at least two requests of the key, which AEMET limits by the minute (a 429)
+    _station_read_costs_quota = True
 
     _endpoint = _BASE_URL + "/valores/climatologicos/inventarioestaciones/todasestaciones"
 

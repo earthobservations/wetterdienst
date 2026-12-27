@@ -161,9 +161,10 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   const files = [...sources.keys()].sort()
   const glossary = join(paths.generated, 'parameter-glossary.md')
   const terms = existsSync(glossary) ? new Set([...readFileSync(glossary, 'utf8').matchAll(/^### (.+)$/gm)].map(match => match[1]!)) : undefined
+  // a recording that cannot be read costs the pages their outputs and not the build: a release goes on without them (GH-5178)
   const { document, problem } = readOutputs(paths.outputs)
   if (problem)
-    problems.push(problem)
+    console.warn(`[docs] no outputs of the code cells: ${problem}`)
   // the lookups of the first pass and of the `.md` are not counted: a cell is shown once, on its page
   const quiet = outputLookup(document)
   const counting = outputLookup(document)
@@ -176,10 +177,10 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
     const file = join(paths.source, path)
     return existsSync(file) ? readFileSync(file, 'utf8') : undefined
   }
-  const common = { generated, include, terms, cellOutput: quiet }
+  const common = { generated, include, terms }
 
-  // the first pass converts every page to know what it holds: its toctrees (the order), its labels, and its headings, with those of what it
-  // includes and generates; the ids of those are what MDC, which renders the pages, gives them, and a link to one is checked against them
+  // the first pass, without the recorded outputs (which are neither searched nor the description of a page), converts every page to know
+  // what it holds: its toctrees (the order), its labels, and its headings, with those of what it includes and generates; the ids of those are what MDC, which renders the pages, gives them, and a link to one is checked against them
   const first = new Map(files.map(file => [file, convertMyst(sources.get(file)!, {
     ...common,
     file,
@@ -259,7 +260,7 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
       anchorsOf: (file: string) => anchors.get(file),
     }
     const mdc = convertMyst(sources.get(entry.file)!, { ...settings, cellOutput: counting, target: 'mdc' })
-    const gfm = convertMyst(sources.get(entry.file)!, { ...settings, target: 'gfm' })
+    const gfm = convertMyst(sources.get(entry.file)!, { ...settings, cellOutput: quiet, target: 'gfm' })
     const title = mdc.title || entry.file.replace(/\.md$/, '').split('/').pop()!
     // (the title is a section for Sphinx as well: `usage/migrating.html#migrating-from-0-139-0`)
     const aliases = aliasesOf([{ id: titleIds.get(entry.file)!, text: title, depth: 1 }, ...headings.get(entry.file)!], entry.file === 'data/parameters.md' ? terms : undefined)

@@ -163,7 +163,7 @@ read what a key's response says.
 
 ## The repository's own files
 
-The repository holds real provider data of two kinds: excerpts in the tests, and a few images in the docs. **The MIT
+The repository holds real provider data of two kinds: excerpts in the tests, and recorded answers and tables in the documentation and its live example. **The MIT
 licence (`LICENSE.md`) covers the code and what the project wrote, and does not cover this data.** The data keeps the
 licence and the credit line of its provider, which MIT neither replaces nor lifts, and which the repository did not say
 until this page. This section is the notice. Anyone who takes the repository, or a package built from it, takes the data

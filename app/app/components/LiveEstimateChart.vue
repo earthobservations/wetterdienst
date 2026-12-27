@@ -52,7 +52,7 @@ function option() {
     z: 2,
   }))
   const estimate = {
-    name: 'Estimate',
+    name: summary ? 'Summary' : 'Estimate',
     type: 'line' as const,
     data: data.estimates.map((row) => {
       if (!summary || row.value === null)
@@ -98,6 +98,11 @@ function option() {
     tooltip: {
       trigger: 'axis' as const,
       confine: true,
+      // the pointer can move onto the box, which stays; Escape closes it (below), as the Query page's chart does (WCAG 1.4.13)
+      className: 'live-estimate-tip',
+      enterable: true,
+      transitionDuration: 0,
+      hideDelay: 150,
       backgroundColor: colors.paper,
       borderColor: colors.axis,
       textStyle: { color: colors.text, fontSize: 12 },
@@ -107,7 +112,7 @@ function option() {
           return ''
         // as text: the names are the provider's
         const box = document.createElement('div')
-        const lines = [dayText(row.date), `Estimate: ${valueText(row.value, data.unit)}`]
+        const lines = [dayText(row.date), `${summary ? 'Summary' : 'Estimate'}: ${valueText(row.value, data.unit)}`]
         if (summary && row.taken[0])
           lines.push(`Taken from ${data.stations[slotOf(row.taken[0])]?.name}`)
         for (const station of data.stations)
@@ -128,7 +133,22 @@ function draw() {
   chart?.setOption(option(), true)
 }
 
+// Escape closes the tooltip wherever the pointer or the focus is, and a key that closed one says so
+function onKey(event: KeyboardEvent) {
+  if (event.key !== 'Escape')
+    return
+  chart?.dispatchAction({ type: 'hideTip' })
+  // ECharts leaves a tooltip that the pointer is in: it is hidden here
+  const tip = root.value?.querySelector<HTMLElement>('.live-estimate-tip')
+  // (the box is in the page, empty, from the first drawing on: only one with content has been shown, and takes the key)
+  if (tip?.childElementCount && tip.style.visibility !== 'hidden' && tip.style.display !== 'none') {
+    tip.style.visibility = 'hidden'
+    event.preventDefault()
+  }
+}
+
 onMounted(() => {
+  document.addEventListener('keydown', onKey, true)
   const echarts = loadEcharts()
   // the line at the chosen day, which no other chart of the app draws
   echarts.use([MarkLineComponent])
@@ -146,7 +166,10 @@ useResizeObserver(root, () => {
   chart?.resize()
   draw()
 })
-onBeforeUnmount(() => chart?.dispose())
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKey, true)
+  chart?.dispose()
+})
 watch([() => props.data, () => props.date, theme], draw)
 </script>
 
@@ -155,6 +178,6 @@ watch([() => props.data, () => props.date, theme], draw)
     ref="root"
     class="h-full w-full"
     role="img"
-    :aria-label="`Chart of ${PARAMETER_LABELS[request.parameter].toLowerCase()} by day: the estimate and the stations' readings. The table below holds the values of the day shown.`"
+    :aria-label="`Chart of ${PARAMETER_LABELS[request.parameter].toLowerCase()} by day: the ${request.mode === 'summary' ? 'summary' : 'estimate'} and the stations' readings. The table below holds the values of the day shown.`"
   />
 </template>

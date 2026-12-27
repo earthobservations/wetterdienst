@@ -735,7 +735,7 @@ from wetterdienst import Options
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters=[("daily", "climate_summary", "temperature_air_mean_2m"), ("daily", "climate_summary", "precipitation_amount")],
+    parameters=["daily/climate_summary/temperature_air_mean_2m", "daily/climate_summary/precipitation_amount"],
     start="2024-01-01",
     end="2024-01-31",
     options=Options(
@@ -941,7 +941,7 @@ from wetterdienst import Options
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
-    parameters=[("hourly", "moisture", "pressure_air_site")],
+    parameters=["hourly/moisture/pressure_air_site"],
     start="2024-01-01",
     end="2024-01-31",
     options=Options(plausibility={"range": "soft", "stuck": "hard"}),  # a dict of options works as well

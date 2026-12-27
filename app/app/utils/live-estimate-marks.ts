@@ -1,6 +1,5 @@
 // How the live example draws the stations (GH-5175): a colour and a shape for each, nearest first, the same on the map, in the chart and in the
-// table, so that a station is told apart by more than its colour. The colours are the first five of the validated categorical palette of the
-// app's charts guidance, checked against the white and the navy paper (worst adjacent colour-vision distance 9.1 light, 8.4 dark).
+// table, so that a station is told apart by more than its colour. Six colours, each with a tone for the white and one for the navy paper.
 
 export const STATION_COLORS = {
   light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#4a3aa7'],

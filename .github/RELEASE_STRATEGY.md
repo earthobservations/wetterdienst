@@ -128,6 +128,12 @@ git push origin app-v1.1.0
 gh release create app-v1.1.0 --title "App v1.1.0" --notes "Release notes..."
 ```
 
+The tag also records the outputs of the documentation's code cells (job `docs_outputs` of `docker-publish-app.yml`),
+with the code of the tagged commit, and builds them into the image. It never stops the release; read the summary of
+the job afterwards. It says how many cells have an output and why the others have none. The pages of those cells show
+their code alone until the next app release; re-running the whole run of the newest release records again, and
+republishes and redeploys it (see "Deployment").
+
 ### The contract checks
 
 Three contracts are held by snapshots, so that a change to one is a diff in the pull request that makes it:
@@ -173,7 +179,7 @@ The checklist for the release that makes 0.x into 1.0.0, in the order to do it. 
 #2561 (REST, CLI, MCP) and the issues under them promise for the tag; every file named is in the repository. The
 release steps above (and the release commit of the last 0.x release, which did them last) are the
 mechanics; this list adds what only 1.0.0 needs. The app stays 0.x (`docs/usage/compatibility.md`, "The web app and
-the image"), so its release after this one is the next 0.x app version (after 0.70.0 today), not `app-v1.0.0`.
+the image"), so its release after this one is the next 0.x app version (after 0.71.0 today), not `app-v1.0.0`.
 
 ### 0. What must be true first
 
@@ -403,7 +409,7 @@ Decided on 2026-11-08 and recorded on #2625 and #3137.
 ## Version Management
 
 - **Backend**: Version in `pyproject.toml` (currently `0.210.0`)
-- **App**: Version in `app/package.json` (currently `0.70.0`; the package is also marked `private`)
+- **App**: Version in `app/package.json` (currently `0.71.0`; the package is also marked `private`)
 - Both can be versioned independently
 - Consider semantic versioning for both
 

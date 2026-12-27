@@ -1,5 +1,7 @@
 # A release moves its tags last (GH-4950): `docker pull` of a version tag or of `latest` gets the new image only
 # when it has been built, started on both platforms and signed, and the live site is deployed after that.
+# `docs_outputs` records what the documentation's code cells print, for the build (GH-5178).
+#   docs_outputs ─┐
 #   docker_meta -> docker_app_build (amd64, arm64) -> docker_app_merge (the manifest list, by digest, no tag)
 #   -> docker_app_check (each platform starts it) -> docker_app_attest (signs the digest)
 #   -> docker_app_tag (the version tags and latest, to that digest) -> docker_app_deploy
@@ -45,6 +47,8 @@ concurrency:
 # The name for the produced image at ghcr.io.
 env:
   IMAGE_NAME_APP: "${{ github.repository }}-app"
+  # the Python the recording of the documentation's outputs runs on (`docs_outputs`)
+  PYTHON: "3.14"
   # The BuildKit image of every builder this workflow starts, by version and digest like the base images (GH-4952);
   # `docker/setup-buildx-action` would take `moby/buildkit:buildx-stable-1`, a tag that moves. Nothing updates this
   # line by itself (Dependabot does not read an env value): when a release of https://github.com/moby/buildkit/releases is
@@ -97,6 +101,78 @@ jobs:
       # a build proves the image assembles, not that it boots, and this is the artifact that gets deployed
       - name: Start the image and check it
         run: .github/workflows/check-image-app.sh wd-app:test
+
+  # Records what the `{code-cell}` blocks of the documentation print (GH-5178), with the code of the commit that is released, for
+  # `docker_app_build` to build into the pages: nothing of it is committed, and the app has no Python to run a cell itself. It runs
+  # the project's code and its dependencies with the network open (the cells ask the weather services), so it holds nothing a
+  # release needs: no secret, no environment, a token that can read and no more, and no cache. It hands over one JSON file as an
+  # artifact, which the build reads as data (`app/modules/docs/outputs.ts`).
+  # It never holds up a release: each cell has 90 s (`tests/test_docs_samples.py`), the step that records has 15 minutes and
+  # keeps what it has written by then, every step may fail, and the jobs after it run whatever became of this one. A cell
+  # without output shows its code alone; the summary of this job lists them.
+  # It runs on a tag push, and on a manual run, where it is a trial of the recording and nothing uses the file. Not on a pull
+  # request: the image a pull request builds has no outputs.
+  docs_outputs:
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    # above the sum of the steps' limits, so that a step is cut and not the job, which would skip the upload
+    timeout-minutes: 45
+    permissions:
+      contents: read
+
+    steps:
+      - name: Acquire sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          enable-cache: false
+          python-version: ${{ env.PYTHON }}
+
+      # what the test jobs install, which holds what the cells call (`test_the_test_jobs_install_what_the_code_cells_call`)
+      - name: Install the project
+        timeout-minutes: 10
+        continue-on-error: true
+        run: .github/workflows/install.sh testing
+
+      # no provider key: no cell asks a provider that needs one
+      - name: Record the outputs of the code cells
+        timeout-minutes: 15
+        continue-on-error: true
+        env:
+          WD_DOCS_RECORD: ${{ runner.temp }}/docs-outputs.json
+          UV_NO_SYNC: "1"
+        run: uv run pytest -m remote tests/test_docs_samples.py -k record_the_outputs
+
+      - name: Say which cells have an output
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        continue-on-error: true
+        env:
+          RECORDED: ${{ runner.temp }}/docs-outputs.json
+          UV_NO_SYNC: "1"
+        run: uv run python -m tests.docs_outputs_report "$RECORDED"
+
+      - name: Upload the recorded outputs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          name: docs-outputs
+          path: ${{ runner.temp }}/docs-outputs.json
+          if-no-files-found: warn
+          # a re-run of the job records again
+          overwrite: true
+          # longer than the digests: a re-run of a build leg takes this run's file and does not record again
+          retention-days: 7
 
   # Computes the version/tags/labels once, shared by the per-platform build jobs
   # and the tag job. Runs on a tag push only, like the jobs that publish, so it
@@ -161,9 +237,12 @@ jobs:
   # which is CPU-bound and emulates very poorly); native arm64 runners
   # (free for public repos: https://github.blog/changelog/2025-08-07-arm64-hosted-runners-for-public-repositories-are-now-generally-available/)
   # build at native speed instead.
+  # `docs_outputs` is waited for and not asked how it went. A job whose `if` names no status function is skipped where any job
+  # before it failed, however far back, so this one and each job after it say what they need: `!cancelled()` and the success of
+  # the jobs they take from.
   docker_app_build:
-    needs: docker_meta
-    if: ${{ github.event_name == 'push' }}
+    needs: [ docker_meta, docs_outputs ]
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.docker_meta.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -190,6 +269,27 @@ jobs:
       # code of the build itself (`app/modules/docs/dates.mjs`) and fails where there is no history to read, so an image is not built without it.
       - name: Write the dates of the documentation
         run: node app/scripts/docs-dates.mjs
+
+      # the outputs of the documentation's code cells, which `docs_outputs` recorded: into a folder of its own first, as
+      # the file is that job's, and from there into the build context where it is a file of a plausible size
+      - name: Download the recorded outputs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          name: docs-outputs
+          path: ${{ runner.temp }}/docs-outputs
+
+      - name: Take the recorded outputs into the build context
+        env:
+          RECORDED: ${{ runner.temp }}/docs-outputs/docs-outputs.json
+        run: |
+          rm -rf .docs-outputs.json
+          if [ -f "$RECORDED" ] && [ ! -L "$RECORDED" ] && [ "$(wc -c < "$RECORDED")" -le 2000000 ]; then
+            cp "$RECORDED" .docs-outputs.json
+          else
+            echo "::warning::no recorded outputs: the documentation of this image shows the code of its cells alone"
+          fi
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -247,7 +347,7 @@ jobs:
   # edit away from running on a manual run.
   docker_app_merge:
     needs: docker_app_build
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.docker_app_build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -323,7 +423,7 @@ jobs:
   # the runner takes the image of its platform from it. A leg that fails is run again alone (`gh run rerun <id> --failed`).
   docker_app_check:
     needs: docker_app_merge
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.docker_app_merge.result == 'success' }}
     runs-on: ${{ matrix.runs-on }}
     timeout-minutes: 15
     permissions:
@@ -369,7 +469,7 @@ jobs:
   # SBOM that BuildKit made in the build jobs are unsigned records in the registry.
   docker_app_attest:
     needs: [ docker_app_merge, docker_app_check ]
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.docker_app_merge.result == 'success' && needs.docker_app_check.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -402,7 +502,7 @@ jobs:
   # release and some on the old one until it has been (`.github/RELEASE_STRATEGY.md`, "Deployment").
   docker_app_tag:
     needs: [ docker_meta, docker_app_merge, docker_app_attest ]
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.docker_meta.result == 'success' && needs.docker_app_merge.result == 'success' && needs.docker_app_attest.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -457,7 +557,7 @@ jobs:
   # condition here is what stops a manual run on an old release from deploying it.
   docker_app_deploy:
     needs: docker_app_tag
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.docker_app_tag.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # see `deploy` in docker-publish.yml: the same environment, the same tag patterns (GH-3344)
