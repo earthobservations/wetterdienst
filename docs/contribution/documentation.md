@@ -177,11 +177,11 @@ WD_DOCS_RECORD=<file> uv run pytest -m remote tests/test_docs_samples.py -k reco
 ```
 
 and hands the file to the image's build. Nothing of it is committed. A cell has 90 seconds; the file is written after
-every cell; the job's step has 15 minutes and keeps what was recorded by then. A provider that is down, or does not
+every cell; only the pages that have a cell are run; the job's step has 15 minutes and keeps what was recorded by then. A provider that is down, or does not
 answer, costs its own cells their output and does not stop the release: the summary of the job lists the cells without
 one (`python -m tests.docs_outputs_report <file>`), with a warning where less than 80 % have one. The paths of the
 machine are taken out of the text, an output that still names one is not shown, and the build cuts an output at
-60 lines or 4000 characters. A recorded cell that raises fails the test, an outage of a provider included; the file
+60 lines or 8000 characters. A recorded cell that raises fails the test, an outage of a provider included; the file
 keeps it with its error and no output. A statement that is meant to fail says so in the comment before it
 (`# raises InvalidParameterError`) and is not a failure.
 

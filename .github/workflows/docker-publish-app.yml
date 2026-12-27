@@ -171,7 +171,8 @@ jobs:
           if-no-files-found: warn
           # a re-run of the job records again
           overwrite: true
-          retention-days: 1
+          # longer than the digests: a re-run of a build leg takes this run's file and does not record again
+          retention-days: 7
 
   # Computes the version/tags/labels once, shared by the per-platform build jobs
   # and the tag job. Runs on a tag push only, like the jobs that publish, so it
@@ -273,6 +274,7 @@ jobs:
       # the file is that job's, and from there into the build context where it is a file of a plausible size
       - name: Download the recorded outputs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 3
         continue-on-error: true
         with:
           name: docs-outputs

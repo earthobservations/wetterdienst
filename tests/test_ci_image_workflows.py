@@ -167,6 +167,7 @@ def test_the_recording_of_the_outputs_holds_nothing_a_release_needs_and_cannot_s
     assert not [name for name, job in jobs.items() if "needs.docs_outputs" in str(job)]
     download = next(step for step in jobs["docker_app_build"]["steps"] if "download-artifact@" in step.get("uses", ""))
     assert download["continue-on-error"] is True
+    assert download["timeout-minutes"]
 
 
 @pytest.mark.parametrize("workflow", CHAINS)
