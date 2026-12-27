@@ -13,18 +13,20 @@ parameter, column or parameter says `... was renamed to ...`. What cannot be ref
 [Values, units and timestamps](#values-units-and-timestamps) and [Failures](#failures). If you come from a release
 before 0.139.0, read the **Breaking** entries up to it first.
 
-The web app is released as a pair with the backend: `app-v0.70.0` is the app of 0.209.0 and works with 0.210.0, 0.208.0,
-0.207.0 and 0.206.0 too; `app-v0.69.0`, `app-v0.68.0` and `app-v0.67.0` are the apps of 0.208.0 and work with 0.210.0, 0.209.0,
-0.207.0 and 0.206.0 too; `app-v0.66.0` is the app of 0.207.0 and works with 0.210.0, 0.209.0,
-0.208.0 and 0.206.0.
+The web app is released as a pair with the backend: `app-v0.71.0` is the app of 0.210.0 and works with 0.209.0, 0.208.0,
+0.207.0 and 0.206.0 too (its search for a station by another name of its place, such as "Munich", needs 0.209.0 or
+later); `app-v0.70.0` is the app of 0.209.0 and works with 0.210.0, 0.208.0, 0.207.0 and 0.206.0 too; `app-v0.69.0`,
+`app-v0.68.0` and `app-v0.67.0` are the apps of 0.208.0 and work with 0.210.0, 0.209.0, 0.207.0 and 0.206.0 too;
+`app-v0.66.0` is the app of 0.207.0 and works with 0.210.0, 0.209.0, 0.208.0 and 0.206.0.
 `app-v0.65.0` is the app of 0.206.0 and needs it: it reads the
 envelope of `coverage` and `glossary` (GH-4890) and the `unit_symbol` of `metadata.parameters` (GH-4893), which no backend
 before 0.206.0 answers (it works with 0.207.0 to 0.210.0 as well), and every app up to `app-v0.64.0` needs a backend before 0.206.0 for the same reason (the app of
 0.205.0 is `app-v0.64.0`). From 0.209.0 on the station searches of `app-v0.65.0` to `app-v0.69.0` no longer find all of the
-new names typed without umlauts or accents (`muenchen`, `lodz`); `app-v0.70.0` finds them (GH-5105).
+new names typed without umlauts or accents (`muenchen`, `lodz`); `app-v0.70.0` and later find them (GH-5105).
 With 0.210.0 the Explorer of `app-v0.65.0` to `app-v0.70.0` also brings station pressure to sea level when the chosen
 station is listed at 0 m because its height is unknown (`noaa/ghcn`), as it did with air temperature before: clear the
-elevation box there. Later apps leave it empty (GH-5158). The older apps: `app-v0.62.0` is the app of 0.204.0 and needs it for the
+elevation box there. `app-v0.71.0` leaves it empty (GH-5158). The older apps: `app-v0.62.0` is the app of 0.204.0 and
+needs it for the
 Heavy-rainfall tool's choice of KOSTRA version (`version` of `/api/kostra`, 0.204.0), and no route newer than 0.195.0
 otherwise (its UV & pollen panel needs the `dwd/uvi` and `dwd/pollen` networks of 0.192.0); `app-v0.61.1` is the app of
 0.203.0 and works with 0.204.0 (the REST API only gained parameters, formats and answer fields since 0.203.0);
@@ -203,7 +205,7 @@ needs a new `except`. The classes are those of [Errors](python-api/exceptions.md
 | `DwdWeatherAlertRequest` raised `OSError` for a snapshot that did not download or is no zip | `DownloadError`; a granularity, language or timestamp it cannot read is a `RequestError` | 0.156.0, GH-2985 |
 | `from wetterdienst.exceptions import NotEnoughDataError`, `wetterdienst.ui.stripes_scale`, `wetterdienst.ui.stripes_annual` | an `ImportError`: they went with the climate stripes and nothing raises the error any more (the stripes row of the [REST API](#requests)) | 0.195.0, GH-4258 |
 | an invalid time interval, enumeration or bounding box raised a bare `ValueError`, `IndexError` or `OverflowError`; a point outside UTM raised `utm.error.OutOfRangeError` | `InvalidTimeIntervalError`, `InvalidEnumerationError`, `InvalidBoundingBoxError`, `LocationOutOfRangeError`, `IssueNotFoundError`, each still a `ValueError` or `IndexError`; the `9999-12-31` day and the UTM range are those two | 0.140.0, GH-2252 |
-| `interpolate` with an elevation (and `interpolate_by_station_id`, which asks at the station's height) answered empty rows or null values where one to three stations of unknown height were in reach, no station of known height gave the parameter and nothing else was answered | **Breaking**: `NoStationsWithElevationError`, REST 400, as `summarize` has always answered. Catch the error, or ask by coordinates without an elevation; with fewer than four stations and none within 1 km also widen the station distance or use `summarize` | after 0.210.0, GH-5170 |
+| `interpolate` with an elevation (and `interpolate_by_station_id`, which asks at the station's height) answered empty rows or null values where one to three stations of unknown height were in reach, no station of known height gave the parameter and nothing else was answered | **Breaking**: `NoStationsWithElevationError`, REST 400, as `summarize` has always answered. Catch the error, or ask by coordinates without an elevation; with fewer than four stations and none within 1 km also widen the station distance or use `summarize` | from 0.211.0, GH-5170 |
 | `issues` for `dwd/dmo` with `dataset=icon_eu` and `lead_time=long` (REST, the tool, the command, the library) answered `[]`, which read as "no runs were issued" | **Breaking**: refused as `values` refuses it (a 400, a usage error on the command line, `ParameterNotCarriedError` in Python), since `icon_eu` publishes no 168 h run. Ask for `lead_time=short`, or leave `lead_time` out | 0.204.0, GH-4552 |
 | a `timestamp`, `date`, `start`/`end` bound or `issue` that is a day, month or year with an offset (`2025-07-16+02:00`, `-05:00`, `+0200`) was read as a time of day (02:00 UTC) and answered empty with no hint (a month, a year and `Z` were refused already) | **Breaking**: refused (a 400, a usage error on the command line, `InvalidTimeIntervalError` in Python) with what to write: `2025-07-16` (read as UTC) or `2025-07-16T00:00+02:00`. A time with an offset is accepted as before. It holds for the `timestamp` of `values`, `stations`, `interpolate`, `summarize`, `statistics`, `alerts` and `storm_cells`, the `issue` of `dwd/dmo`, `dwd/mosmix` and `dwd/swsmos`, the `time` and `run` of the radar frames and the `start`/`end` of `dwd/radar` | 0.204.0, GH-4553, GH-4565 |
 | `station_ids` of an `icao_id` alone (no `wmo_id` or `wigos_id`) where every list that holds ICAO codes failed (DWD's `mosmix`, `dmo` and `poi`, FMI's `observation`) answered `[]` with `network-failed` warnings, which read as no station having the code | **Breaking**: an `UpstreamError` (a 502) that names them, or the `ProviderRateLimitError` (a 503) with a 429 among them. Handle the error and ask again later, or add the station's `wmo_id` or `wigos_id`; a search with one, or where a list that holds codes answered, is unchanged | 0.204.0, GH-4598 |

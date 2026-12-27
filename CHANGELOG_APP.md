@@ -16,87 +16,81 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-12-27
+
 ### Added
 
+- `[Docs]` the pages show the output below their code examples: each app release records it from its
+  own code and builds it into the image. An output is one box with its code, keeps its lines whole
+  and scrolls sideways where it is wider than the text (it wraps in print). A long one is cut at 60
+  lines or 8000 characters. An example that could not be recorded, because a weather service did not
+  answer, shows its code alone (GH-5104, GH-5178)
 - `[Map, Forecast, Explorer, History, Climate stripes, Compare]` the search of a station list finds
   a station by another name of its place too ("Munich" for München), where the text matches fewer
   than five stations itself: the backend is then asked for the text (backend 0.209.0 or later), and
   what it finds is listed behind the list's own matches (GH-5108)
+- `[Docs]` the documentation of the command line, the MCP server, the Python API, the settings and
+  interpolation is split: each is a start page with shorter pages under it (GH-5104)
 
 ### Changed
 
-- `[Explorer, History, Climate stripes]` the Python of "Get this data" names its
-  parameters as strings (`parameters=["daily/climate_summary"]`), as the documentation does, instead
-  of tuples of their parts (GH-5184)
+- `[Explorer]` `[Query]` the server's warnings about an answer are written for readers of the page,
+  in its language, instead of the server's English text with option names (GH-5066)
 - `[Share]` the Share button does the same in every tool: with a mouse one press copies the link, on
   a touch screen it opens the device's share sheet (or copies the link where there is none). Its list
   is gone. The picture's address is now copied beside the picture: by the icon next to the widget's
   on the Forecast, in the Download image menu of the Climate stripes, and under the warnings of a
   place on the Map (GH-5128)
-- `[Explorer]` `[Query]` the server's warnings about an answer are written for readers of the page,
-  in its language, instead of the server's English text with option names (GH-5066)
+- `[Explorer, History, Climate stripes]` the Python of "Get this data" names its
+  parameters as strings (`parameters=["daily/climate_summary"]`), as the documentation does, instead
+  of tuples of their parts (GH-5184)
 
 ### Fixed
 
-- `[Docs]` the pages show the output below their code examples again: each app release records it from
-  the released code and builds it into the image. A long output is cut at 60 lines or 8000 characters.
-  An example that could not be recorded, because a weather service did not answer, shows its code
-  alone (GH-5178)
-- `[Docs]` a recorded output of a code example keeps its lines whole and scrolls sideways where it
-  is wider than the text, instead of wrapping its tables apart; it still wraps in print (GH-5104)
-- `[Forecast, Explorer, History, Climate stripes, Map]` station lists and lookups of a single
-  station that no answer comes to are given up after 90 seconds (6 minutes for the Explorer's and
-  History's NOAA GHCN lists) instead of loading for ever; where the failure is shown, it can be
-  retried (GH-5137)
 - `[Explorer]` interpolation and summary at a chosen station no longer take a listed 0 m or a
-  missing-value code such as -999 as its height, which corrected the readings to sea level or below.
-  The elevation box then stays empty and says that the height is not given; a shared link holding
-  such a height is read the same way. For a station that really stands at 0 m, type 0, which a
-  reload of the link does not keep (GH-5158)
+  missing-value code such as -999 as its height, which corrected the readings to sea level or below
+  (with backend 0.210.0 station pressure too). The elevation box then stays empty and says that the
+  height is not given; a shared link holding such a height is read the same way. For a station that
+  really stands at 0 m, type 0, which a reload of the link does not keep (GH-5158)
 - `[Explorer]` the description of the interpolation says that it needs 4 stations around the point,
   not 3, and how it uses them (GH-5156)
-- `[Map, Climate stripes, Compare]` a list of stations that no answer comes to is given up after 90
-  seconds (the NOAA GHCN daily lists, which take longer to make, after 6 minutes) and can be
-  asked for again with Retry, as are the server's settings by whatever needs them next. The station
-  list of Climate stripes has a Retry now where it failed for want of an answer (GH-5094)
-- `[Docs]` a command in a shell sample that is too long for a narrow screen breaks between its
-  words, not inside or after the `--` of an option (GH-5104)
-- `[Docs]` a link to a section that a documentation page folds away opens the fold and scrolls to
-  it (GH-5104)
-- `[Docs]` a line break between two words, such as two words of code, no longer shows them run
-  together (GH-5100)
-- `[Docs]` the paragraphs of a note or warning are shown apart, no longer run into one (GH-5109)
-- `[Docs]` a printed page no longer starts with the folded "On this page" bar (GH-5101)
-- `[Docs]` the cards of the previous and next page show a whole first sentence, or end with an
-  ellipsis at a word, instead of cutting the text off at two lines (GH-5123)
-- `[Docs]` the recorded output of a Python sample is one box with its code, no longer a title, a gap
-  and a second box (GH-5104)
-- `[Docs]` no "Previous" card leads into another part of the documentation, where it named a page by
-  its own title alone ("hourly") (GH-5104)
-- `[Search]` a place or page typed with its umlaut written out (`zuerich`) ranks as its exact name,
-  as `zurich` does (GH-5114)
+- `[Map, Forecast, Explorer, History, Climate stripes, Compare]` lists of stations, lookups of a
+  single station and the server's settings that no answer comes to are given up after 90 seconds (6
+  minutes for the NOAA GHCN lists, which take longer to make) instead of loading for ever. Where the
+  failure is shown, it can be retried; the station list of Climate stripes has a Retry for this now
+  (GH-5094, GH-5137)
 - `[Navigation]` the link to the tool that is open (its tab, the menu's, the footer's) leaves the
   view and its address as they are, on every tool. It emptied the address while the Forecast, the
   Explorer, the Climate stripes and the History kept their view, so that a reload or a shared link
-  showed an empty tool. On the Map and Heavy rainfall it started the tool over (GH-4853)
-- `[Navigation]` Back, Forward and a search result that leads to the tool that is open now show what
-  the address says in the Explorer, the Climate stripes and the History (GH-4853)
+  showed an empty tool; on the Map and Heavy rainfall it started the tool over. Back, Forward and a
+  search result that leads to the open Explorer, Climate stripes or History now show what the address
+  says (GH-4853)
 - `[Map]` the text of the panel's search is in the address (`?q=`), so that a shared link lists the
   same stations, and it stays there when a station is picked (GH-4843)
+- `[History, Stripes]` a History link with stations and no resolution keeps the stations, and a
+  setting changed on the Climate stripes before the station list has arrived no longer drops the
+  linked station from the address (GH-4909)
 - `[Ask]` a saved station without the daily climate summary, such as a precipitation gauge, is now
   answered by the nearest station that has it, under its saved name. The questions stayed empty
   (GH-4881)
 - `[Ask]` the search for a town or station waits longer for the server's first answer after a
   restart, instead of saying that places could not be searched (GH-4909)
 - `[Ask]` an answer about a town that arrives while a picked language is still loading no longer
-  cancels the change of language (GH-5147)
-- `[Ask]` a place chosen and left before its answer arrives is no longer kept; choose it again. Its
-  answer also wrote its address onto the page the reader had gone to (GH-5147)
-- `[History]` a link with stations and no resolution keeps the stations (GH-4909)
-- `[Stripes]` a setting changed before the station list has arrived no longer drops the linked
-  station from the address (GH-4909)
+  cancels the change of language. A place chosen and left before its answer arrives is no longer
+  kept (choose it again), and its answer no longer writes its address onto the page the reader has
+  gone to (GH-5147)
 - `[Providers]` a visitor who picked a language gets a provider's page in it also right after the
   server has started (GH-4909)
+- `[Search]` a place or page typed with its umlaut written out (`zuerich`) ranks as its exact name,
+  as `zurich` does (GH-5114)
+- `[Docs]` text of the pages is laid out as written: a line break between two words no longer shows
+  them run together, the paragraphs of a note or warning are shown apart, and a command in a shell
+  sample that is too long for a narrow screen breaks between its words, not inside or after the `--`
+  of an option (GH-5100, GH-5104, GH-5109)
+- `[Docs]` a link to a section that a page folds away opens the fold and scrolls to it, the cards of
+  the previous and next page show a whole first sentence or end with an ellipsis at a word, no
+  "Previous" card leads into another part of the documentation, and a printed page no longer starts
+  with the folded "On this page" bar (GH-5101, GH-5104, GH-5123)
 
 ## [0.70.0] - 2026-12-25
 
@@ -3651,7 +3645,8 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 - Add Andreas Motl to authors list
 -
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.70.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.71.0...HEAD
+[0.71.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.70.0...app-v0.71.0
 [0.70.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.69.0...app-v0.70.0
 [0.69.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.68.0...app-v0.69.0
 [0.68.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.67.0...app-v0.68.0
