@@ -114,8 +114,9 @@ vapour pressure. The answer says what was done in `metadata.request.elevation` a
 
 A station of unknown height is left out for these quantities. So is a `noaa/ghcn` station listed at 0.0, which GHCN
 writes for an unknown height. If that leaves a parameter with no station, and nothing else in the request can be
-answered, the request fails with `NoStationsWithElevationError`. Otherwise the rest is answered and an
-`elevation-unknown` warning names what is missing. For pressure, a height outside -500 to 9000 m is refused.
+answered, the request fails with `NoStationsWithElevationError`. An `elevation-unknown` warning names a parameter
+with no value and fewer stations left than it needs (one for a summary, four for an interpolation). With four or more
+left that do not surround the point, the warning is `point-not-surrounded`. For pressure, a height outside -500 to 9000 m is refused.
 
 A station named as the point (`*_by_station_id`) is answered at its own height unless you give another. For readings
 as they were taken, pass its coordinates to `interpolate` instead.

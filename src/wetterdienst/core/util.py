@@ -40,6 +40,13 @@ _ASK_INSTEAD = (
     "publishes the elevations of its stations."
 )
 
+#: added where an interpolation has too few stations even with those left out for their elevation: asking without an
+#: elevation alone would answer it with nulls, unless a station is near enough to answer on its own
+_TOO_FEW_STATIONS = (
+    " An interpolation also needs four stations that surround the point, and this has fewer: widen the station "
+    "distance, or use `summarize`."
+)
+
 
 @dataclass
 class _ParameterData:
@@ -569,6 +576,8 @@ def parameters_awaiting_a_station(
 def no_elevation_in_reach_error(
     unanswerable: set[tuple[str, str, str]],
     elevation: float | None,
+    *,
+    too_few: bool = False,
 ) -> NoStationsWithElevationError:
     """Refuse a request no station in reach reports an elevation for, before anything is downloaded.
 
@@ -577,11 +586,13 @@ def no_elevation_in_reach_error(
     hold. It is deliberately not the claim `report_elevation_exclusions` makes -- that one weighs how
     many stations held the parameter, which is knowable only by downloading them, and downloading
     every station in the radius to say what the ranking already said is what this avoids.
+
+    `too_few` adds that an interpolation has fewer stations than it needs, whatever their heights.
     """
     listing = ", ".join("/".join(param_key) for param_key in sorted(unanswerable))
     msg = (
         f"no station near the point reports an elevation of its own, so nothing can be brought to "
-        f"{elevation} m for {listing}. {_ASK_INSTEAD}"
+        f"{elevation} m for {listing}. {_ASK_INSTEAD}{_TOO_FEW_STATIONS if too_few else ''}"
     )
     return NoStationsWithElevationError(msg)
 
@@ -731,6 +742,16 @@ def report_elevation_exclusions(
     )
     if not emptied:
         return
+
+    def said_of_too_few(param_keys: list[tuple[str, str, str]]) -> str:
+        """Give the advice for too few stations, where each of the parameters has too few even with those it lost."""
+        too_few = all(
+            (param_dict[key].values.width - 1 if key in param_dict else 0) + dropped_for_elevation[key].count
+            < stations_needed
+            for key in param_keys
+        )
+        return _TOO_FEW_STATIONS if too_few else ""
+
     listing = ", ".join("/".join(param_key) for param_key in emptied)
     # a parameter that took not one station is the whole story: nothing to interpolate from and
     # nothing left to wonder about. Where it kept some, the count is all the evidence there is --
@@ -740,11 +761,12 @@ def report_elevation_exclusions(
     if answered or not took_nothing:
         # only where something was answered is there a rest of the result to stand
         stands = "; the rest of the result stands" if answered else ""
+        advice = said_of_too_few(emptied)
         warn_response(
             log,
             "elevation-unknown",
             f"leaving out the stations of unknown elevation leaves nothing that can answer {listing} "
-            f"at {elevation} m{stands}",
+            f"at {elevation} m{stands}{'.' if advice else ''}{advice}",
         )
         return
     # the ones that kept a station are the same loss under a weaker light, and the exception speaks
@@ -755,12 +777,13 @@ def report_elevation_exclusions(
         warn_response(
             log,
             "elevation-unknown",
-            f"leaving out the stations of unknown elevation leaves nothing that can answer {listing} at {elevation} m",
+            f"leaving out the stations of unknown elevation leaves nothing that can answer {listing} at {elevation} m"
+            f"{'.' + said_of_too_few(kept_some) if said_of_too_few(kept_some) else ''}",
         )
     listing = ", ".join("/".join(param_key) for param_key in took_nothing)
     msg = (
         f"leaving out the stations of unknown elevation leaves nothing that can answer {listing} at "
-        f"{elevation} m. {_ASK_INSTEAD}"
+        f"{elevation} m. {_ASK_INSTEAD}{said_of_too_few(took_nothing)}"
     )
     raise NoStationsWithElevationError(msg)
 

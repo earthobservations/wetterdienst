@@ -1708,8 +1708,10 @@ def test_an_elevation_no_station_in_reach_has_a_height_for_is_refused_whatever_t
     _serve_heights(monkeypatch, listed, unknown=listed)
     begin_response()
 
-    with pytest.raises(NoStationsWithElevationError):
+    with pytest.raises(NoStationsWithElevationError) as error:
         getattr(_request(TEMPERATURE), estimate)(INSIDE, elevation=500.0)
+
+    assert ("needs four stations" in str(error.value)) == (estimate == "interpolate" and listed < 4)
 
 
 @pytest.mark.parametrize(("estimate", "listed"), [("summarize", 1), ("summarize", 3), ("interpolate", 4)])
@@ -1750,6 +1752,20 @@ def test_fewer_than_four_stations_of_known_height_are_told_as_elevation_unknown(
     (warning,) = recorded_warnings()
     assert warning["code"] == "elevation-unknown"
     assert TEMPERATURE in warning["message"]
+    assert ("needs four stations" in warning["message"]) == (listed < 4)
+
+
+def test_a_nearby_station_left_out_beside_four_that_do_not_surround_the_point_is_told_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The station under the point would have answered alone: its height is the cause, and the only one told."""
+    stations = {**SOUTH_EAST, "00005": (POINT[0], POINT[1] + 0.005, "Echo")}
+    _serve(monkeypatch, stations, _on(stations, "temperature_air_mean_2m"), elevations={"00005": None})
+    begin_response()
+
+    _request(TEMPERATURE, options=Options(geo_station_distance_homogeneous=200)).interpolate(POINT, elevation=500.0)
+
+    assert [warning["code"] for warning in recorded_warnings()] == ["elevation-unknown"]
 
 
 def test_four_stations_of_known_height_that_do_not_surround_the_point_are_told_as_such(

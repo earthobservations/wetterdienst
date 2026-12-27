@@ -182,6 +182,7 @@ def warn_unsurrounded(
     `has_valid_station_group` does, which a group search that stopped at its cap cannot contradict.
     """
     answered = set(df.drop_nulls("value").select("resolution", "dataset", "parameter").unique().iter_rows())
+    nearby = options.geo_use_nearby_station_distance
     unanswered = []
     for param_key, param_data in param_dict.items():
         if param_key in answered or param_data.finished:
@@ -189,7 +190,10 @@ def warn_unsurrounded(
         if param_data.values.width < 2:
             continue
         station_ids = [column for column in param_data.values.columns if column in stations_dict]
-        if param_key in dropped_for_elevation and len(station_ids) < STATIONS_NEEDED:
+        # `report_elevation_exclusions` tells of these: too few left, or a station lost that would have answered alone
+        if (dropped := dropped_for_elevation.get(param_key)) is not None and (
+            len(station_ids) < STATIONS_NEEDED or (nearby is not None and dropped.nearest < nearby)
+        ):
             continue
         unanswered.append(
             SurroundedParameter(
@@ -291,7 +295,9 @@ def request_stations(  # noqa: C901
     if unanswerable and unanswerable == set(counts):
         # every parameter asked for falls with height and not one station in reach reports one:
         # true of the request whatever the stations hold, so it is said without downloading them
-        raise no_elevation_in_reach_error(unanswerable, elevation)
+        raise no_elevation_in_reach_error(
+            unanswerable, elevation, too_few=all(counts[key].total < STATIONS_NEEDED for key in unanswerable)
+        )
     tqdm_out = TqdmToLogger(log, level=logging.INFO)
     values = stations_ranked.values()
     # no files are fetched ahead of this walk: it stops where the stations found are enough, which only the data says,
