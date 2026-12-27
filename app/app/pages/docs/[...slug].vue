@@ -153,9 +153,9 @@ useSeoMeta({
 // what can be done with the page: in its head, and on the home below it
 const [DefineActions, ReuseActions] = createReusableTemplate()
 // one object, not one for each render: ContentRenderer reads its tags again where this changes
-// (the live example of interpolation and summary is fetched by the pages that have it only, GH-5175)
-// a chunk that is gone, as after a redeploy, would otherwise take the whole article with it
-// Behind a plain component: the content's renderer loads an async component itself before it draws the page, and one that fails there fails all of it
+// (the live example of interpolation and summary is a chunk of its own, GH-5175: the other documentation pages may prefetch it, but not its map and chart.
+// A chunk that is gone, as after a redeploy, would otherwise take the whole article with it, so it has its own message. It stands behind a plain
+// component, as the content's renderer loads an async component itself before it draws the page, and one that fails there fails all of it)
 const LiveEstimate = defineAsyncComponent({ loader: () => import('~/components/DocsLiveEstimate.vue'), errorComponent: LiveEstimateNotLoaded })
 const DocsLiveEstimate = (props: { mode: string }) => h(LiveEstimate, { mode: props.mode })
 const contentComponents = { 'pre': DocsCodeBlock, 'code': DocsInlineCode, 'docs-tabs': DocsTabs, 'docs-tab': DocsTab, 'docs-live-estimate': DocsLiveEstimate }

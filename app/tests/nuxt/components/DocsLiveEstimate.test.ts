@@ -198,12 +198,16 @@ describe('the live example of the documentation', () => {
   })
 
   it('keeps what was typed when the estimate is switched before Update, and says Recorded only of the recorded', async () => {
-    const { change, radio } = await mount()
+    const { change, radio, get } = await mount()
     await change('Latitude', '52.5')
     await radio('Summary')
     await asked(2)
     expect(calls.map(c => c.path)).toEqual(['/api/summarize', '/api/values'])
     expect(calls[0]!.query.latitude).toBe('52.5')
+    calls[0]!.answer(estimate(5))
+    calls[1]!.answer(readings)
+    await settled(() => expect(get('live-estimate-status').text()).toContain('52.5° N'))
+    expect(get('live-estimate-status').text()).not.toContain('Recorded')
   })
 
   it('asks nothing for a press of the choice already made', async () => {
