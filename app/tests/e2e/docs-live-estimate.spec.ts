@@ -278,3 +278,35 @@ test('keeps the page where the example itself could not be loaded', async ({ pag
   await expect(page.getByTestId('docs-page').getByRole('heading', { level: 1 })).toContainText(/interpolation/i)
   await expect(page.getByText('The live example could not be loaded.')).toBeVisible()
 })
+
+test('closes the chart\'s tooltip at Escape, and the pointer can move onto it', async ({ page, baseURL }) => {
+  await backend(page, baseURL!, [])
+  await open(page, PAGE)
+  const chart = page.locator('.live-estimate-chartbox')
+  await chart.scrollIntoViewIfNeeded()
+  await chart.hover({ position: { x: 200, y: 100 } })
+  const tip = page.locator('.live-estimate-tip')
+  await expect(tip).toBeVisible()
+  await tip.hover()
+  await expect(tip).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(tip).toBeHidden()
+})
+
+test('leaves the map as the reader zoomed it when only the days change', async ({ page, baseURL }) => {
+  await backend(page, baseURL!, [])
+  await open(page, PAGE)
+  const mark = page.locator('.live-estimate .live-estimate-mark').first()
+  const at = async () => (await mark.getAttribute('style'))!
+  const framed = await at()
+  await page.locator('.live-estimate .leaflet-control-zoom-in').click()
+  await expect.poll(at).not.toBe(framed)
+  // Leaflet moves the marks once its zoom has ended
+  await page.waitForTimeout(500)
+  const zoomed = await at()
+  await unfold(page)
+  await page.getByLabel(/Last day/).fill('2022-01-20')
+  await page.getByTestId('live-estimate-update').click()
+  await expect(value(page)).toHaveText('11.1 °C')
+  expect(await at()).toBe(zoomed)
+})

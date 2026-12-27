@@ -98,6 +98,11 @@ function option() {
     tooltip: {
       trigger: 'axis' as const,
       confine: true,
+      // the pointer can move onto the box, which stays; Escape closes it (below), as the Query page's chart does (WCAG 1.4.13)
+      className: 'live-estimate-tip',
+      enterable: true,
+      transitionDuration: 0,
+      hideDelay: 150,
       backgroundColor: colors.paper,
       borderColor: colors.axis,
       textStyle: { color: colors.text, fontSize: 12 },
@@ -128,7 +133,21 @@ function draw() {
   chart?.setOption(option(), true)
 }
 
+// Escape closes the tooltip wherever the pointer or the focus is, and a key that closed one says so
+function onKey(event: KeyboardEvent) {
+  if (event.key !== 'Escape')
+    return
+  chart?.dispatchAction({ type: 'hideTip' })
+  // ECharts leaves a tooltip that the pointer is in: it is hidden here
+  const tip = root.value?.querySelector<HTMLElement>('.live-estimate-tip')
+  if (tip && tip.style.visibility !== 'hidden' && tip.style.display !== 'none') {
+    tip.style.visibility = 'hidden'
+    event.preventDefault()
+  }
+}
+
 onMounted(() => {
+  document.addEventListener('keydown', onKey, true)
   const echarts = loadEcharts()
   // the line at the chosen day, which no other chart of the app draws
   echarts.use([MarkLineComponent])
@@ -146,7 +165,10 @@ useResizeObserver(root, () => {
   chart?.resize()
   draw()
 })
-onBeforeUnmount(() => chart?.dispose())
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKey, true)
+  chart?.dispose()
+})
 watch([() => props.data, () => props.date, theme], draw)
 </script>
 
