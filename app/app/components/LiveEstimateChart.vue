@@ -5,7 +5,7 @@ import { useResizeObserver } from '@vueuse/core'
 import { MarkLineComponent } from 'echarts/components'
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { loadEcharts } from '~/utils/echarts-loader'
-import { dayText, PARAMETER_LABELS, valueText } from '~/utils/live-estimate'
+import { dayText, PARAMETER_LABELS, readingPoints, valueText } from '~/utils/live-estimate'
 import { colorOf, pathOf } from '~/utils/live-estimate-marks'
 
 // The chart of the live example of the documentation (GH-5175): for an interpolation the estimate against the four stations' readings; for a
@@ -33,16 +33,22 @@ function option() {
   const colors = theme.value
   const summary = request.mode === 'summary'
   const slotOf = (id: string) => data.stations.findIndex(station => station.id === id)
+  const pointsOf = (readings: Record<string, number | null>) => {
+    const values = dates().map(date => readings[date] ?? null)
+    return summary ? readingPoints(values) : values
+  }
   const stationSeries = data.stations.map((station, slot) => ({
     name: station.name,
     type: 'line' as const,
-    data: dates().map(date => data.readings[station.id]?.[date] ?? null),
+    data: pointsOf(data.readings[station.id] ?? {}),
     symbol: `path://${pathOf(slot)}`,
-    symbolSize: 7,
+    symbolSize: summary ? 0 : 7,
     // a summary's readings are the background to the value taken, which is drawn on top with the taken station's mark
     lineStyle: { width: summary ? 1 : 1.5, opacity: summary ? 0.5 : 0.9 },
     itemStyle: { color: colorOf(slot, isDark.value), opacity: summary ? 0.6 : 1 },
-    showSymbol: !summary,
+    // a summary's readings are bare lines, but for one with no neighbour, which no line would show
+    showSymbol: true,
+    showAllSymbol: true,
     z: 2,
   }))
   const estimate = {

@@ -455,3 +455,13 @@ export function tableMarkdown(data: LiveData, request: LiveRequest, date: string
   ]
   return lines.join('\n')
 }
+
+/**
+ * A station's readings as the chart's points. A summary's are bare lines (`symbolSize` 0 on the series), and a reading with no reading either side
+ * makes no line at all, so it keeps a mark: the only one of a one-day window, or one between two gaps.
+ */
+export function readingPoints(values: (number | null)[]): (number | null | { value: number, symbolSize: number })[] {
+  return values.map((value, at) => value !== null && (values[at - 1] ?? null) === null && (values[at + 1] ?? null) === null
+    ? { value, symbolSize: 7 }
+    : value)
+}

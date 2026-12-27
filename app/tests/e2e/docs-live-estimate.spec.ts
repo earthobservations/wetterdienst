@@ -180,3 +180,15 @@ test('loads its map and chart only once it is scrolled to', async ({ page, baseU
   await example(page).locator('.live-estimate-mapbox').scrollIntoViewIfNeeded()
   await expect(page.locator('.live-estimate .leaflet-container')).toBeVisible()
 })
+
+test('says where the map or the chart could not be loaded, and keeps the table', async ({ page, baseURL }) => {
+  await backend(page, baseURL!, [])
+  await page.goto(PAGE)
+  await expect(page.getByTestId('live-estimate-table')).toBeAttached()
+  await page.waitForLoadState('networkidle')
+  // as after a redeploy: the script files the page has not loaded yet are gone
+  await page.route('**/_nuxt/**', route => route.abort())
+  await page.locator('.live-estimate-mapbox').scrollIntoViewIfNeeded()
+  await expect(example(page).getByText('could not be loaded')).toHaveCount(2)
+  await expect(value(page)).toHaveText('10.1 °C')
+})

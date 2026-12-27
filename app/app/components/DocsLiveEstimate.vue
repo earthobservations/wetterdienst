@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { EstimateAnswer, LiveData, LiveMode, LiveParameter, LiveRequest, ValuesAnswer } from '~/utils/live-estimate'
 import { useIntersectionObserver } from '@vueuse/core'
+import LiveEstimateNotLoaded from '~/components/LiveEstimateNotLoaded.vue'
 import recorded from '~/data/live-estimate-example.json'
 import { API_FETCH } from '~/utils/api-answer'
 import {
@@ -34,8 +35,8 @@ import { withinDeadline } from '~/utils/within-deadline'
 
 const props = defineProps<{ mode: string }>()
 
-const LiveEstimateMap = defineAsyncComponent(() => import('~/components/LiveEstimateMap.vue'))
-const LiveEstimateChart = defineAsyncComponent(() => import('~/components/LiveEstimateChart.vue'))
+const LiveEstimateMap = defineAsyncComponent({ loader: () => import('~/components/LiveEstimateMap.vue'), errorComponent: LiveEstimateNotLoaded })
+const LiveEstimateChart = defineAsyncComponent({ loader: () => import('~/components/LiveEstimateChart.vue'), errorComponent: LiveEstimateNotLoaded })
 
 // the documentation is English, so the words are here, not in `t()`
 const initialMode: LiveMode = props.mode === 'summary' ? 'summary' : 'interpolation'

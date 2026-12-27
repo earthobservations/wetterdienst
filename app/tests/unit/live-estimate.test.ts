@@ -6,6 +6,7 @@ import {
   liveData,
   liveExplorerAddress,
   readForm,
+  readingPoints,
   toUtm,
   triangleOf,
   utmZone,
@@ -159,5 +160,12 @@ describe('liveData and dayView', () => {
 describe('the stations\' marks', () => {
   it('give no two stations of an answer the same colour and shape, also past the six colours', () => {
     expect(new Set(Array.from({ length: 12 }, (_, slot) => `${colorOf(slot, false)} ${pathOf(slot)}`)).size).toBe(12)
+  })
+})
+
+describe('readingPoints', () => {
+  it('marks the readings that no line would show', () => {
+    expect(readingPoints([3])).toEqual([{ value: 3, symbolSize: 7 }])
+    expect(readingPoints([1, 2, null, 3, null, 4])).toEqual([1, 2, null, { value: 3, symbolSize: 7 }, null, { value: 4, symbolSize: 7 }])
   })
 })
