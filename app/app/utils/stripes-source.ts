@@ -101,7 +101,6 @@ export function dwdStripesQuery(kind: StripesKind, stationId: string, unitTarget
     // fixed as the backend's stripes fixed them: one row for each reading, whatever the server's settings say
     shape: 'long',
     humanize: 'true',
-    skip_empty: 'false',
     unit_targets: JSON.stringify(unitTargets),
   }
 }

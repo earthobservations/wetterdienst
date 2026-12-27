@@ -259,7 +259,6 @@ export function meteogramValuesSettings(settings: { units: Record<string, string
     humanize: 'true',
     convert_units: String(settings.convertUnits),
     unit_targets: JSON.stringify(requestUnitTargets(settings.units)),
-    skip_empty: 'false',
     with_metadata: 'true',
   }
 }

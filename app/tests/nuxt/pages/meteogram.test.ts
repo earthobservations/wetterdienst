@@ -377,7 +377,7 @@ describe('meteogram Page values request', () => {
     expect(query.get('shape')).toBe('long')
     expect(query.get('humanize')).toBe('true')
     expect(query.get('convert_units')).toBe('true')
-    expect(query.get('skip_empty')).toBe('false')
+    expect(query.has('min_coverage')).toBe(false)
     // the answer says the unit of each parameter, which the charts are labelled by
     expect(query.get('with_metadata')).toBe('true')
     // each quantity the charts give a unit for, in the unit the app settings choose (the app's defaults here), and every

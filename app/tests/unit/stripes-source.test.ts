@@ -138,7 +138,6 @@ describe('the stripes of a station of DWD', () => {
         stations: '01048',
         shape: 'long',
         humanize: 'true',
-        skip_empty: 'false',
         with_metadata: 'true',
         unit_targets: '{"temperature":"degree_celsius"}',
       },

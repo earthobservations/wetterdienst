@@ -214,16 +214,16 @@ export type StatisticsQuery = Query<'statistics_api_statistics_get'>
 // ============================================================================
 
 /** The settings `/api/values` reports */
-export type ValuesSettings = Reads<Schemas['ValuesSettings'], 'humanize' | 'convert_units' | 'unit_targets' | 'skip_empty' | 'skip_threshold' | 'skip_criteria' | 'drop_nulls' | 'shape'>
+export type ValuesSettings = Reads<Schemas['ValuesSettings'], 'humanize' | 'convert_units' | 'unit_targets' | 'min_coverage' | 'min_coverage_by' | 'drop_nulls' | 'shape'>
 
 /**
  * The settings `/api/interpolate` reports (and `/api/summarize`, below): a radius, factor or gain the server holds as
  * infinite or NaN is the string "Infinity" or "NaN", JSON having no number for it
  */
-export type InterpolationSettings = Reads<Schemas['InterpolationSettings'], 'humanize' | 'convert_units' | 'unit_targets' | 'skip_empty' | 'skip_threshold' | 'skip_criteria' | 'drop_nulls' | 'min_gain_of_value_pairs' | 'num_additional_stations' | 'station_distance_resolution_factors' | 'use_nearby_station_distance' | 'interpolation_station_distance' | 'interpolation_station_distance_homogeneous' | 'interpolation_station_distance_heterogeneous'>
+export type InterpolationSettings = Reads<Schemas['InterpolationSettings'], 'humanize' | 'convert_units' | 'unit_targets' | 'min_coverage' | 'min_coverage_by' | 'drop_nulls' | 'estimate_min_gain' | 'estimate_extra_stations' | 'estimate_radius_factors' | 'estimate_nearby_radius' | 'estimate_radius' | 'estimate_radius_smooth' | 'estimate_radius_patchy'>
 
 /** The settings `/api/summarize` reports */
-export type SummarySettings = Reads<Schemas['SummarySettings'], 'humanize' | 'convert_units' | 'unit_targets' | 'skip_empty' | 'skip_threshold' | 'skip_criteria' | 'drop_nulls' | 'min_gain_of_value_pairs' | 'num_additional_stations' | 'station_distance_resolution_factors' | 'summary_station_distance' | 'summary_station_distance_homogeneous' | 'summary_station_distance_heterogeneous'>
+export type SummarySettings = Reads<Schemas['SummarySettings'], 'humanize' | 'convert_units' | 'unit_targets' | 'min_coverage' | 'min_coverage_by' | 'drop_nulls' | 'estimate_min_gain' | 'estimate_extra_stations' | 'estimate_radius_factors' | 'estimate_radius' | 'estimate_radius_smooth' | 'estimate_radius_patchy'>
 
 /**
  * Response from GET /api/settings: what each endpoint takes for a setting a request leaves out,
