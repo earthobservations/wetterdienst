@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from io import BytesIO, StringIO
 from typing import TYPE_CHECKING, cast
 
@@ -42,6 +43,11 @@ DATASETS_WITH_LISTS_BY_YEAR = (
     DwdObservationMetadata.minute_1.precipitation,
     DwdObservationMetadata.minute_5.precipitation,
 )
+
+#: how the row of a station starts: its id of five digits, or a number followed by the date its record starts
+_STATION_ROW = re.compile(r"\d{5}\s|\s*\d+\s+\d{8}\s")
+#: where the last column of the lists, `Abgabe`, begins: they are of fixed width and the region ends before it
+_ABGABE_START = 143
 
 DWD_COLUMN_NAMES_MAPPING = {
     "column_1": "station_id",
@@ -287,20 +293,41 @@ def _read_meta_df(file: File, *, urban: bool = False) -> pl.LazyFrame:
         return pl.LazyFrame()
     if urban:
         return _read_meta_df_urban(file.content.readlines())
-    lines = file.content.readlines()[2:]
-    first = lines[0].decode("latin-1")
-    if first.startswith("SP"):
-        # Skip first line if it contains a header
-        lines = lines[1:]
-    lines = [line.decode("latin-1") for line in lines]
-    lines_split = [line.split() for line in lines]
-    # drop the last column where it is "Frei": rows of that kind are still in the station lists of every dataset of the
-    # climate directory (all 98 lists checked in December 2026)
+    rows = _station_rows(file.content.readlines())
+    lines_split = [row.split() for row in rows]
+    # drop the last column where it is "Frei", which a row that is not padded to the width of the columns still has
     lines_split = [line[:-1] if line[-1] == "Frei" else line for line in lines_split]
+    for row, line in zip(rows, lines_split, strict=True):
+        # all but the end date, which may be blank; fewer would be read as a station with empty fields
+        if len(line) < 7:
+            msg = f"Expected at least 7 fields in station row: {row!r}"
+            raise MetaFileFormatError(msg)
     lines_csv = [_create_csv_line(line) for line in lines_split]
     text = "\n".join(lines_csv)
     df = read_csv_without_header(StringIO(text), infer_schema_length=0)
     return df.rename(mapping=lambda col: DWD_COLUMN_NAMES_MAPPING.get(col, col)).lazy()
+
+
+def _station_rows(raw_lines: list[bytes]) -> list[str]:
+    """Give the rows of the stations of a list, without its head and without the column `Abgabe`.
+
+    Blank lines and lines that continue a row are passed over: since 2026-12-28 the list of the recent daily values has
+    the operators of a station in `Abgabe`, with a line break inside (GH-5217). Raises MetaFileFormatError where
+    there are lines and none of them is the row of a station.
+    """
+    # the first two lines are the header and its ruler; the bytes break at line ends only, unlike str.splitlines
+    lines = [line.decode("latin-1") for line in raw_lines[2:]]
+    rows = [
+        # cut only between two columns, so that a list of another layout keeps its whole region
+        line[:_ABGABE_START] if line[_ABGABE_START - 1 : _ABGABE_START] == " " else line
+        for line in lines
+        if _STATION_ROW.match(line)
+    ]
+    # a first line starting with SP names the columns once more
+    if not rows and any(line.strip() and not line.startswith("SP") for line in lines):
+        msg = "Expected rows of stations in the list of stations, found none"
+        raise MetaFileFormatError(msg)
+    return rows
 
 
 def _create_csv_line(columns: list[str]) -> str:
@@ -341,10 +368,7 @@ def _read_meta_df_urban(raw_lines: list[bytes]) -> pl.LazyFrame:
     silently shifting every field.
     """
     records = []
-    for raw in raw_lines[2:]:
-        line = raw.decode("latin-1")
-        if not line.strip():
-            continue
+    for line in _station_rows(raw_lines):
         tokens = line.split()
         decimals = [i for i, token in enumerate(tokens) if "." in token]
         if len(decimals) < 2:
