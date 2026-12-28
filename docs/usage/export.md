@@ -155,7 +155,8 @@ With `skip`, an existing table stays as it is, whatever the number of stations: 
 ## Errors
 
 Every refusal raises `ExportRefusedError` (from `wetterdienst.exceptions`): a mode the sink does not do, a target that
-holds data under `fail`, or a format or protocol nothing writes. Its message says it all. Anything else out of
+holds data under `fail`, or a format or protocol nothing writes. Its message says it all. A package a target
+needs that is not installed raises `MissingDependencyError`, an `ImportError` naming the extra. Anything else out of
 `to_target` is a defect or an environment problem, and keeps its class and traceback.
 
 ## Run it every night
@@ -190,7 +191,8 @@ A `duckdb://` target is a path, and the table is `?table=`.
 
 - The slash after `duckdb://` ends the host: `duckdb:///obs.duckdb` is the relative file `obs.duckdb`, and
   `duckdb:////var/lib/obs.duckdb` an absolute one. Without that slash, everything after `duckdb://` is the relative file
-  (`duckdb://dir/obs.duckdb` is `dir/obs.duckdb`), as after `file://`. Before GH-4856 the two wrote elsewhere.
+  (`duckdb://obs.duckdb` is `obs.duckdb`, `duckdb://dir/obs.duckdb` is `dir/obs.duckdb`), as after `file://`. Before
+  GH-4856 these two wrote to a file named `dwd` and to `obs.duckdb`.
 - The table is any name, written as an identifier: `my-table`, `select` and `we ather` work as in SQLite. A dot is part
   of the name: `?table=archive.weather` is the table `"archive.weather"` of the current schema, not `weather` of
   `archive`.
@@ -302,12 +304,13 @@ none writes it. It comes from:
   [Compact format](compact.md#history))
 - `providers`, `coverage`, `statistics`, `station-ids`, `kostra`, `glossary`, `alerts`, `storm-cells` and `issues`
 
-Their answers (`ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()`,
-`StatisticsResult.to_compact()`, `StationIdSearchResult.to_compact()`, `DwdKostraResult.to_compact()`,
-`wetterdienst.io.compact.glossary_text()`, `DwdWeatherAlertResult.to_compact()`, `DwdStormCellsResult.to_compact()`
-and `wetterdienst.ui.core.get_issues_compact()`) are not results of this page, though the alerts and storm cells results
-render `json`, `geojson`, `csv` and `compact`. Statistics and station-ids have no `to_format`; `kostra` renders `json`,
-`csv` and `compact`; glossary and `issues` have no result.
+- Their answers are `ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()`,
+  `StatisticsResult.to_compact()`, `StationIdSearchResult.to_compact()`, `DwdKostraResult.to_compact()`,
+  `wetterdienst.io.compact.glossary_text()`, `DwdWeatherAlertResult.to_compact()`, `DwdStormCellsResult.to_compact()`
+  and `wetterdienst.ui.core.get_issues_compact()`.
+- None is a result of this page, though the alerts and storm cells results render `json`, `geojson`, `csv` and `compact`.
+- Statistics and station-ids have no `to_format`; `kostra` renders `json`, `csv` and `compact`; glossary and `issues`
+  have no result.
 
 The other results:
 
@@ -315,7 +318,7 @@ The other results:
   small `typing.Protocol` of `to_dict`, `to_json` and `to_format`. The radar result is a set of arrays and does not.
 - The history result has JSON and compact text only. `to_format("json")` (any case) is its `to_json`,
   `to_format("compact")` its `to_compact`, and `to_format("csv")` an `UnknownFormatError` naming the two.
-- The alerts result has `json`, `geojson`, `csv` and `compact`, and takes `indent` and `with_metadata`. Its `to_target`
+- The alerts result has `json`, `geojson`, `csv` and `compact`, in any case, and takes `indent` and `with_metadata`. Its `to_target`
   writes `.json`, `.geojson` and `.csv` only, with writers of its own that read the extension first: an alert is nested,
   so a database and every other file type is an `ExportRefusedError` naming the three
   ([alerts page](../data/provider/dwd/alerts/index.md#to-a-file)).

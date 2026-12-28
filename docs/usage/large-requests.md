@@ -33,21 +33,23 @@ A request is counted before any value is downloaded, so a refusal costs nothing.
 
 - **Window.** `timestamp=2020` is a year, `timestamp=2020-08` a month, `timestamp=2020-08-01/2020-08-05` five days.
   A date covers everything it names, see [Time windows](restapi/values.md#time-windows).
-- **Periods.** Where a provider reads per period (DWD does), `periods=recent` is about the last two years.
+- **Periods.** Without a `timestamp`, a provider read per period (DWD) is counted over the release:
+  `periods=recent` is about the last two years.
 - **Parameters.** Name one (`daily/climate_summary/temperature_air_mean_2m`), not a whole dataset (`daily/kl`).
 - **Stations.** A list of ids, or a smaller `rank`, `distance` or bounding box.
 
 For a few rows out of a long series (the lowest value, the days over a limit, the coldest day of each year), have the
 server [choose the rows](restapi/choose-the-rows.md): `sort=value&first=1` or `filter=value>=35`.
 
-Ask the instance what its limits are, under `limits`. A server sets its own, so size a request with these:
+`GET /api/version` reports the limits of the instance you talk to, under `limits`. A server sets its own, so size a
+request with those.
+
+<details>
+<summary>What the rows of a request come to</summary>
 
 ```bash
 http localhost:7890/api/version
 ```
-
-<details>
-<summary>What the rows of a request come to</summary>
 
 The rows of `values` are an estimate and an upper bound (see [Limits](restapi/limits.md)): the readings each station can
 hold in the window, times the parameters. Without a `timestamp` they are counted over the record of each station, so
@@ -312,12 +314,12 @@ paths = sorted(Path().glob("slice-*.parquet"))
 df = pl.concat([pl.read_parquet(path) for path in paths], how="vertical_relaxed") if paths else pl.DataFrame()
 ```
 
-</details>
-
 - A server that answers 502, 503 or 504 (the web app: 429, see [Rate limit](../web-app/run-your-own.md#rate-limit)) says
   when to ask again in `Retry-After`. `get()` tries up to five times, then raises.
 - A 400 has to be rephrased, and its `detail` says how.
 - A window without readings is a 200 with no `values`, and writes no file.
+
+</details>
 
 <details>
 <summary>Batches of stations</summary>
@@ -433,15 +435,15 @@ The limits are settings of the host, so your own server sets them for its users.
 - `WD_RESTAPI_MAX_ROWS_IN_FLIGHT`
 - `WD_RESTAPI_TIMEOUT`
 
+In a container, pass them as environment variables (`docker run --env ...`), see [Docker](docker.md).
+
+<details>
+<summary>Start a server with its own limits, and what they protect</summary>
+
 ```bash
 WD_RESTAPI_MAX_ROWS=2000000 WD_RESTAPI_MAX_ROWS_IN_FLIGHT=4000000 WD_RESTAPI_MAX_STATIONS=500 WD_RESTAPI_TIMEOUT=300 \
     wetterdienst restapi --listen 0.0.0.0:7890
 ```
-
-In a container, pass them as environment variables (`docker run --env ...`), see [Docker](docker.md).
-
-<details>
-<summary>What the limits protect, before you raise them</summary>
 
 - An answer sent as one body is built in memory. A long JSON row is about 200 bytes, and about 1 KB while built, so
   500,000 rows are about 0.5 GB per request.
@@ -511,8 +513,9 @@ The Explorer calls the REST API, so it is held to the backend's limits (see
   replaced, while the selection stays within one dataset.
 - Where a range is required (1, 5 and 10 minute data), it starts
   with the newest window of at most 100,000 values, where one day of it fits.
-- A refusal over rows (or, for a series of stations, over stations) names, in the page's language, what the request
-  comes to: a shorter date range, fewer parameters or fewer stations. An interpolation or summary names no stations.
+- A refusal over rows (or, for a series of stations, over stations) says, in the page's language, what the request
+  comes to and what to narrow: a shorter date range, fewer parameters or, for a series of stations, fewer stations. An
+  interpolation or summary names no stations.
 - The CSV download is held to `stream_rows` and offered where the rows fit it, for a series of stations only. The browser
   saves it as it arrives.
 - The app does not read the file, so the browser decides whether a refused or cut download is

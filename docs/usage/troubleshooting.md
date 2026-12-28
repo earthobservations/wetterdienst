@@ -6,7 +6,7 @@ Python, the exit code on the command line, and the status and `type` of the prob
 | You see | Go to |
 | --- | --- |
 | nothing: an empty `values` or `stations` | [An empty answer](#an-empty-answer) |
-| exit 2, 400, 404 or 422: the request is refused | [A refused request](#a-refused-request) |
+| exit 2, 400, 403, 404 or 422: the request is refused | [A refused request](#a-refused-request) |
 | 501 or `MissingDependencyError`, `Credential...Error` | [Missing extra or key](#missing-extra-or-key) |
 | `No internet connection`, `Failed to download`, 502, 503, 504 | [Upstream outages](#upstream-outages) |
 | `limit-exceeded`, `request-timeout`, `server-busy`, 429 | [Limits and timeouts](#limits-and-timeouts) |
@@ -25,17 +25,19 @@ This is no failure: an empty frame in Python, exit 0 with that line on stderr, a
 `stations` over REST. The `warnings` of the `metadata` block usually say why
 ([partial answers](restapi/partial-answers.md), [warning codes](warnings.md)).
 
-- **No warning**: the window has no readings. Check the station's `start_timestamp` and `end_timestamp`.
-- **`no-station-read`**: no station of the selection has a record in the window, or none matched. Check with
+- **No warning**: nothing matched (`stations` gives no warning for that), or see *Also check* below.
+- **`no-station-read`**: every station of the selection begins after the window, or none matched. Check with
   `stations`.
 - **`no-station-within-distance`**: no station near the point of `interpolate` or `summarize`. Widen the radius, as
   the warning says.
 - **`parameter-not-estimated`**: the estimate does not cover the parameter. Ask `summarize` or a station's `values`.
 - **`point-not-surrounded`**: stations do not surround the point. Use `summarize`, or a wider distance.
 - **`unknown-station`**: the station has none of the parameters. Ask `stations` with the same `parameters` first.
-- **`parameter-without-rows`**: the source has nothing of it there. Another station or window, or leave it out.
-- **`station-without-rows`**: a named station returned nothing. See its record with `stations`.
-- **`other-window-left-out`**: the source has these dates for another series. Do not retry: it is not a failure.
+- **`parameter-without-rows`**: the source has nothing of it there. Check the station's `start_timestamp` and
+  `end_timestamp`, ask another station or window, or leave it out.
+- **`station-without-rows`**: a named station returned nothing. Ask `stations` without `timestamp` for its record.
+- **`other-window-left-out`**: the source has no value of the parameter's window on these dates. Do not retry: it
+  is not a failure.
 - **`window-not-closed`**: the day, month or year is not over. Ask again after it closes.
 - **`file-skipped`, `source-data-left-out`**: a file of the provider could not be used. Try later, or report it.
 - **`station-skipped`**: too little data for `min_coverage`. Lower `min_coverage`.
@@ -109,14 +111,17 @@ Also check:
   only one of the two 12 hour windows. In both cases the answer is not partial for a failure: do not try again.
 - The one exception is 1 January after the last MIDAS Open release: told as `window-not-closed`, as the next release
   brings the rest.
-- **`window-not-closed`:** `metno/frost` gives the daily maximum and minimum until 18 UTC of the date, the precipitation
-  sum until 06 UTC, the mean and other daily elements until the end of the date, and monthly values until the last day of the
-  month at the same hours.
-- `dmi/observation` does so for the running day, month and year; `metoffice/observation` for 1 January
-  after the last MIDAS Open release.
+- **`window-not-closed`:** the source serves values of a window that is still open and marks nothing. It is told for:
+  - `metno/frost`: the daily maximum and minimum until 18 UTC of the date, the precipitation sum until 06 UTC, the mean
+    and every other daily element until the end of the date; monthly values until the last day of the month at the same
+    hours
+  - `dmi/observation`: the day, month and year still running
+  - `metoffice/observation`: the daily maximum, minimum and grass minimum temperature of 1 January after the last MIDAS
+    Open release
 - A daily value of an open window is left out; a monthly one is returned with `completeness:Incomplete` in
-  `quality_flags`. The warning names the parameter, stations and when the earliest window closes (for the Met Office,
-  which release completes it; it is published about once a year, and no date).
+  `quality_flags`. The answer is not partial for a failure.
+- The warning names the parameter, the stations and when the earliest window closes. For the Met Office it names the
+  next MIDAS Open release (about one a year) and no date.
 - Ask again after that time, or end the window before the current month (or that 1 January). `interpolate` and
   `summarize` cannot carry the mark, so they leave open monthly and annual values out and tell it as a cause of
   `source-data-left-out`.
@@ -166,20 +171,21 @@ It is one warning whatever the number of stations or causes, and an estimate tel
   message: it names the entry and the close match.
 - **422 `invalid-parameters`**: a query parameter is unknown or malformed. `errors` names each; check the
   [vocabulary](restapi/requests.md#one-vocabulary).
-- **`NotFoundError`, 404**: a provider, network, dataset, station or run that does not exist. Look it up with
-  `providers` and `coverage`.
+- **`NotFoundError`, 404**: a provider, network, resolution, dataset, station or run that does not exist. Look up
+  providers and networks with `providers`, and resolutions and datasets with `coverage` of the network.
 - **`... has no station in the region '...'`**: `region` is not one of the network's. Use a region it names, or select
   by name, point or box.
-- **422 `sql was removed`**: REST and MCP take no SQL. Do as the message says; the library and command line keep it.
+- **422 `sql was removed` or `sql_values was removed`**: REST and MCP take no SQL. Do as the message says; the library and command line keep it.
 - **`... was renamed to ...`**: an old option or name. Follow the message; the [changelog](../changelog.md) lists the
   renames.
 - **`This server draws no charts, so format=png is refused.` (403)**: the server draws no charts. Ask for data, or see
   below.
 - **`... renders no side longer than 8192 px.` (400 `image-too-large`)**: the chart is too long. Lower `width`,
   `height` or `scale`.
-- **`The request names a host this server does not answer to.` (400 `host-not-allowed`, `origin-not-allowed`)**: the
-  server answers only to names it lists. Use a listed name, or add yours, see [Allowed
-  hosts](restapi/running.md#allowed-hosts).
+- **`The request names a host this server does not answer to.` (400 `host-not-allowed`)**, or
+  **`The Origin of the request is not a host this server answers to` (400 `origin-not-allowed`, MCP)**: the server
+  answers only to the names in `WD_RESTAPI_ALLOWED_HOSTS`. Use one, or add yours, see
+  [Allowed hosts](restapi/running.md#allowed-hosts).
 
 <details>
 <summary>Regions, renames, charts, and the SQL setting</summary>
@@ -193,7 +199,6 @@ It is one warning whatever the number of stations or causes, and an estimate tel
   are refused. Ask for `json`, `geojson` or `csv`, or run a server with `WD_RESTAPI_PLOTTING=true`
   ([Charts](restapi/charts.md)). The command line and Python draw charts without it. Nothing was read, so repeating it is
   cheap.
-- **`422` `sql was removed` or `sql_values was removed`:** see above.
 - A warning at start naming `WD_RESTAPI_SQL`: the setting was removed and the variable is true. The server runs without
   SQL. Remove the variable.
 
@@ -282,12 +287,15 @@ The provider limits how fast you may ask (a 429), or the quota of the key is use
 - A burst of downloads can make a provider refuse your address for a while (DWD has been seen to). Failures differ from
   run to run and pass later. Request less (one parameter, shorter window, fewer stations) or wait; the
   [cache](python-api/exceptions.md#cache) keeps what was downloaded.
-- `Retry-After` is 30 seconds for the other 502, 503 and 504 of the REST API. A quota says its own wait, or 10 minutes.
+- `Retry-After` is 30 seconds for the other 502, 503 and 504 of the REST API. `upstream-quota-exhausted` says its own wait, else 60 seconds for a 429 and
+  10 minutes for a used-up quota.
 
 </details>
 
 <details>
 <summary>What the messages and the command line leave out</summary>
+
+For `NoInternetError`:
 
 - The URL in the message has no query and no credentials, and the connection error is the exception's `__cause__`.
 - Nothing was written to a `--target`.
@@ -296,8 +304,9 @@ The provider limits how fast you may ask (a 429), or the quota of the key is use
 
 ## Limits and timeouts
 
-The library and command line have no limits. The REST API and MCP tools hold a request to three, so that one request
-cannot take the server down. `GET /api/version` reports them (`limits`).
+The library and command line have no limits. The REST API and MCP tools hold a request to limits, so that one request
+cannot take the server down. `GET /api/version` reports them (`limits`). The three you meet most are below;
+`statistics` and charts have limits of their own, see [Limits](restapi/limits.md).
 
 ```text
 This request would return about 614,866 rows, more than the 500,000 this server sends as one answer.
@@ -307,7 +316,7 @@ That is a 400 `limit-exceeded`, and `limit` names which:
 
 | `limit` | Default | Fix |
 | --- | --- | --- |
-| `stations` | 100 stations of `values` or `history` | fewer stations, or a smaller `rank`, `distance` or box |
+| `stations` | 100 stations of `values` or `history`, or in the radius of an estimate | fewer stations, or a smaller `rank`, `distance` or box |
 | `rows` | 500,000 rows sent as one body | a shorter window or fewer parameters; `values` can stream |
 | `stream_rows` | 10,000,000 rows streamed or read | narrow it, or use the library or command line |
 
