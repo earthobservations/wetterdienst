@@ -7,7 +7,7 @@ import { getQuery, setResponseStatus } from 'h3'
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { clearNuxtData } from '#app'
-import { UApp } from '#components'
+import { UApp, UPagination, USelect } from '#components'
 import { useToast } from '#imports'
 import DataViewer from '~/components/DataViewer.vue'
 import QueryPanel from '~/components/QueryPanel.vue'
@@ -608,7 +608,44 @@ describe('dataViewer downloads', () => {
     expect(asked[0]!.stations).toBe('04411')
   })
 
+  // the test's document has an abort reason that is no instance of its own `DOMException`, by which Nuxt knows an abort; a browser's is
+  function browserAbort() {
+    const controller = new AbortController()
+    controller.abort()
+    vi.stubGlobal('DOMException', controller.signal.reason.constructor)
+  }
+
+  it.each([[50, 2], [200, 1]])('keeps a page that exists when a load is cancelled after %d rows per page were chosen (GH-5211)', async (size, page) => {
+    browserAbort()
+    const hold = gate()
+    let asked = 0
+    const rows = Array.from({ length: 120 }, (_, index) => ({ ...row, value: index }))
+    registerEndpoint('/api/values', async () => {
+      asked++
+      if (asked > 1)
+        await hold.opened
+      return { values: rows }
+    })
+    const { wrapper, viewer, stationSelection } = await mountDataViewer()
+    const exposed = viewer.vm as unknown as { fetchData: () => Promise<boolean>, cancelFetch: () => Promise<void> }
+    await exposed.fetchData()
+    const pager = () => viewer.findComponent(UPagination)
+    pager().vm.$emit('update:page', 2)
+    await wrapper.vm.$nextTick()
+    stationSelection.value = byStation('04411')
+    await wrapper.vm.$nextTick()
+    void exposed.fetchData()
+    await wrapper.vm.$nextTick()
+    viewer.findComponent(USelect).vm.$emit('update:modelValue', size)
+    await wrapper.vm.$nextTick()
+    await exposed.cancelFetch()
+    await wrapper.vm.$nextTick()
+    hold.open()
+    expect(pager().props('page')).toBe(page)
+  })
+
   it('puts back the rows of before when a load is cancelled, and offers the selection again (GH-5211)', async () => {
+    browserAbort()
     const hold = gate()
     let asked = 0
     registerEndpoint('/api/values', async () => {
@@ -645,6 +682,7 @@ describe('dataViewer downloads', () => {
   })
 
   it('leaves the empty table as it was when the first load is cancelled (GH-5211)', async () => {
+    browserAbort()
     const hold = gate()
     registerEndpoint('/api/values', async () => {
       await hold.opened

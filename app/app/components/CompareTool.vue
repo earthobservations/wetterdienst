@@ -237,7 +237,7 @@ const failure = ref('')
 /** The answers kept for the visit, by the stations and the years: a swap, a switch of the view or a return to a pair shown before asks nothing */
 const answers = new Map<string, CompareRecords>()
 let generation = 0
-/** The request of the load that is on screen, which Cancel and the next load give up */
+/** The request of the load that is on screen, which Cancel and the next load that asks give up */
 let loading: AbortController | null = null
 
 const requestKey = computed(() => asked.value && askedPeriod.value ? `${[...asked.value].sort().join(',')}|${askedPeriod.value.from}/${askedPeriod.value.to}` : null)
@@ -308,6 +308,16 @@ async function cancelLoad() {
   // the button that gave the load up goes with it: the focus goes to the way back
   await nextTick()
   resultStatus.value?.querySelector('button')?.focus()
+}
+
+/** Where the focus goes when the button that had it goes: the heading of the result */
+const resultHeading = ref<HTMLElement | null>(null)
+function focusHeading() {
+  resultHeading.value?.focus()
+}
+function retryCancelled() {
+  focusHeading()
+  void load()
 }
 
 // ---- the result ---------------------------------------------------------------------------------------------------------------
@@ -563,7 +573,7 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
           <template #header>
             <div class="flex items-center gap-2">
               <UIcon name="i-ph-scales" class="text-primary-600 dark:text-primary-500 shrink-0" />
-              <h2 :id="resultId" class="text-lg font-bold">
+              <h2 :id="resultId" ref="resultHeading" tabindex="-1" class="text-lg font-bold">
                 {{ t('compare.resultTitle') }}
               </h2>
             </div>
@@ -571,7 +581,7 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
 
           <!-- outside the chain below, so that its live region is still there to say a load was cancelled -->
           <div :class="period && isLoading ? 'flex min-h-48 items-center justify-center' : 'contents'" :data-testid="period && isLoading ? 'compare-loading' : undefined">
-            <LoadingProgress :active="!!period && isLoading" :label="t('compare.loading')" :run="requestKey" @cancel="cancelLoad" />
+            <LoadingProgress :active="!!period && isLoading" :label="t('compare.loading')" :run="requestKey" @cancel="cancelLoad" @focus-lost="focusHeading" />
           </div>
 
           <div v-if="!period" class="text-sm text-muted" data-testid="compare-no-period">
@@ -582,7 +592,7 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
 
           <div v-else-if="status === 'cancelled'" ref="resultStatus" class="flex flex-col items-center gap-2 py-8 text-center text-muted" data-testid="compare-cancelled">
             <span>{{ t('loadingProgress.cancelled') }}</span>
-            <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
+            <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="retryCancelled" />
           </div>
 
           <div v-else-if="status === 'failed'" role="alert" class="flex flex-col items-center gap-2 py-8 text-center text-red-600 dark:text-red-400" data-testid="compare-failed">

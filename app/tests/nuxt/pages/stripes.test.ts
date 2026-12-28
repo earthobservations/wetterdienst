@@ -219,8 +219,11 @@ describe('stripes Page load given up (GH-5211)', () => {
     const show = () => wrapper.findAll('button').find(b => b.text() === 'Show')!
     await show().trigger('click')
     const cancel = await vi.waitFor(() => wrapper.get('[data-testid="loading-cancel"]'), { timeout: 8000 })
+    const abort = vi.spyOn(AbortController.prototype, 'abort')
     await cancel.trigger('click')
     await wrapper.vm.$nextTick()
+    expect(abort).toHaveBeenCalled()
+    abort.mockRestore()
     release()
     await new Promise(resolve => setTimeout(resolve, 100))
 
@@ -229,6 +232,46 @@ describe('stripes Page load given up (GH-5211)', () => {
     expect(vm.selectedStation.station_id).toBe('1048')
     expect(show().attributes('disabled')).toBeUndefined()
     expect(document.activeElement).toBe(show().element)
+  }, 20_000)
+})
+
+describe('stripes Page load given up for another station (GH-5211)', () => {
+  it('puts the stripes of before back', async () => {
+    const first = { station_id: '1048', name: 'Berlin-Tempelhof', region: 'Berlin', start_timestamp: '1950-01-01', end_timestamp: '2020-01-01' }
+    const second = { ...first, station_id: '3987', name: 'Potsdam' }
+    registerEndpoint('/api/stations', () => ({ stations: [first, second] }))
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let asked = 0
+    registerEndpoint('/api/values', asValues(async () => {
+      if (++asked > 1)
+        await held
+      return { series: { station: first }, ...answerOf(TWO_YEARS) }
+    }))
+
+    const wrapper = await mountSuspended(StripesPage, { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    const vm = wrapper.vm as any
+    await new Promise(resolve => setTimeout(resolve, 50))
+    vm.selectedStation = first
+    await wrapper.vm.$nextTick()
+    const show = () => wrapper.findAll('button').find(b => b.text() === 'Show')!
+    await show().trigger('click')
+    await vi.waitFor(() => expect(vm.hasPlot).toBe(true))
+    vm.selectedStation = second
+    await wrapper.vm.$nextTick()
+    await show().trigger('click')
+    expect(vm.hasPlot).toBe(false)
+    const cancel = await vi.waitFor(() => wrapper.get('[data-testid="loading-cancel"]'), { timeout: 8000 })
+    await cancel.trigger('click')
+    release()
+    await new Promise(resolve => setTimeout(resolve, 100))
+
+    expect(vm.hasPlot).toBe(true)
+    expect(vm.lastFetchedData.series.station.station_id).toBe('1048')
+    expect(vm.selectedStation.station_id).toBe('3987')
   }, 20_000)
 })
 

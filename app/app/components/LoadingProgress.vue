@@ -10,10 +10,16 @@ const props = defineProps<{
   run?: unknown
 }>()
 
-const emit = defineEmits<{ cancel: [] }>()
+const emit = defineEmits<{
+  cancel: []
+  /** The load ended by itself while Cancel had the focus, which goes with it: the parent places it */
+  focusLost: []
+}>()
 
 /** A quick answer shows the label alone: the time and the button would only flash */
 const SLOW_AFTER_SECONDS = 3
+/** How long the live region keeps that a load was cancelled: said by then, and not to be found there later */
+const CANCELLED_SAID_MS = 5000
 /** The live region says the time once it is slow, and then only this often */
 const ANNOUNCE_EVERY_SECONDS = 30
 
@@ -57,21 +63,40 @@ onMounted(() => {
   }, { immediate: true })
 })
 onScopeDispose(stop)
-// said once the load is over, unless it was given up, which is said instead
+const box = ref<HTMLElement | null>(null)
+let cancelled = false
+let forget: ReturnType<typeof setTimeout> | undefined
+onScopeDispose(() => clearTimeout(forget))
+
+// before the page is patched, so the button and its focus are still there
 watch(() => props.active, (active) => {
-  if (!active && announcement.value !== t('loadingProgress.cancelled'))
-    announcement.value = ''
+  if (active) {
+    cancelled = false
+    return
+  }
+  // a load given up is said instead of its time
+  if (cancelled)
+    return
+  announcement.value = ''
+  if (box.value?.contains(document.activeElement))
+    void nextTick(() => emit('focusLost'))
 })
 
 function cancel() {
+  cancelled = true
   announcement.value = t('loadingProgress.cancelled')
+  clearTimeout(forget)
+  forget = setTimeout(() => {
+    if (announcement.value === t('loadingProgress.cancelled'))
+      announcement.value = ''
+  }, CANCELLED_SAID_MS)
   emit('cancel')
 }
 </script>
 
 <template>
   <div class="contents">
-    <div v-if="active" class="flex items-start gap-2 text-sm text-muted" data-testid="loading-progress">
+    <div v-if="active" ref="box" class="flex items-start gap-2 text-sm text-muted" data-testid="loading-progress">
       <span
         role="progressbar" :aria-labelledby="labelId" :aria-valuetext="slow ? elapsed : undefined"
         class="mt-0.5 flex shrink-0"

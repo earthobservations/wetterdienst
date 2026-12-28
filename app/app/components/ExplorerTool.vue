@@ -871,7 +871,12 @@ const showRow = ref<HTMLElement | null>(null)
 async function cancelLoading() {
   await dataViewerRef.value?.cancelFetch()
   await nextTick()
-  showRow.value?.querySelector<HTMLElement>('[data-tour="show"]')?.focus()
+  const show = showRow.value?.querySelector<HTMLButtonElement>('[data-tour="show"]')
+  // Show is off where the rows put back are those of what is selected now: then the rows have the focus
+  if (show && !show.disabled)
+    show.focus()
+  else
+    dataViewerRef.value?.focusResult()
 }
 
 // Get list of selected parameters for validation
@@ -1333,7 +1338,7 @@ function removeParameterDistance(id: string, paramName: string) {
             <USeparator v-if="showDateRangeSelector" />
 
             <!-- the progress is in one box with its buttons, whose gap it takes only while something is shown -->
-            <div class="flex flex-col gap-4">
+            <div v-if="showDateRangeSelector || dataViewerRef?.valuesPending" class="flex flex-col gap-4">
               <div v-if="showDateRangeSelector" ref="showRow" class="flex flex-col sm:flex-row gap-2">
                 <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch && !missingDates" class="w-full" data-tour="show" @click="onShow" />
                 <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" @click="clear" />
@@ -1341,7 +1346,7 @@ function removeParameterDistance(id: string, paramName: string) {
 
               <LoadingProgress
                 :active="!!dataViewerRef?.valuesPending" :label="dataViewerRef?.loadingLabel ?? ''" :run="dataViewerRef?.loadingRequest"
-                @cancel="cancelLoading"
+                @cancel="cancelLoading" @focus-lost="dataViewerRef?.focusResult()"
               />
             </div>
           </div>

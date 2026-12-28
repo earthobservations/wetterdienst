@@ -635,8 +635,11 @@ describe('a load given up (GH-5211)', () => {
     await vi.waitFor(() => expect(asked).toHaveLength(1))
     // the button comes after a few seconds
     const cancel = await vi.waitFor(() => wrapper.get('[data-testid="loading-cancel"]'), { timeout: 8000 })
+    const abort = vi.spyOn(AbortController.prototype, 'abort')
     await cancel.trigger('click')
     await flushPromises()
+    expect(abort).toHaveBeenCalled()
+    abort.mockRestore()
     expect(byId(wrapper, 'compare-cancelled').text()).toContain('Loading cancelled.')
     expect(byId(wrapper, 'compare-loading').exists()).toBe(false)
     expect(byId(wrapper, 'loading-live').text()).toBe('Loading cancelled.')

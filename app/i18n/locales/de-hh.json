@@ -2423,7 +2423,7 @@
     "cancel": "Afbreken",
     "elapsed": "Dat laadt noch. So lang duert dat al: {time}.",
     "cancelled": "Laden afbroken.",
-    "stations": "Weerten vun {count} Station warrt laadt … | Weerten vun {count} Statschoonen warrt laadt …",
+    "stations": "Weerten vun {count} Station warrt laadt … | Weerten vun {count} Stationen warrt laadt …",
     "interpolation": "Interpolatschoon warrt laadt …",
     "summary": "Tosamenfaat warrt laadt …"
   }

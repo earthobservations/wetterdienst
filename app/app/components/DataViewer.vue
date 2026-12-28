@@ -778,6 +778,7 @@ interface Settled {
   error: typeof valuesError.value
   status: typeof valuesStatus.value
   page: number
+  pageSize: number
 }
 let settled: Settled | null = null
 let running: { controller: AbortController, request: ValuesRequest, answered: Promise<unknown> } | null = null
@@ -801,7 +802,14 @@ async function cancelFetch() {
   valuesData.value = before.data
   valuesError.value = before.error
   valuesStatus.value = before.status
-  currentPage.value = before.page
+  // the page is one of the size it was chosen in, and the query panel, which stays in use during a load, may have left fewer rows
+  if (pageSize.value === before.pageSize)
+    currentPage.value = Math.min(before.page, Math.max(1, Math.ceil(displayData.value.length / pageSize.value)))
+}
+
+/** Hands the focus to the table area */
+function focusResult() {
+  contentBox.value?.focus()
 }
 
 // What is loading, for the progress display
@@ -825,7 +833,7 @@ async function fetchData(): Promise<boolean> {
   const request = { ...selectedRequest.value, query: { ...selectedRequest.value.query } }
   // what Cancel goes back to: the state before a load, so not taken anew where one is still under way
   if (!valuesPending.value)
-    settled = { sent: sentRequest.value, fetched: fetchedRequest.value, data: valuesData.value, error: valuesError.value, status: valuesStatus.value, page: currentPage.value }
+    settled = { sent: sentRequest.value, fetched: fetchedRequest.value, data: valuesData.value, error: valuesError.value, status: valuesStatus.value, page: currentPage.value, pageSize: pageSize.value }
   const controller = new AbortController()
   sentRequest.value = request
   // the table is hidden until the answer, which starts at the first page again, whatever page is moved
@@ -842,6 +850,8 @@ async function fetchData(): Promise<boolean> {
   if (sentRequest.value !== request)
     return false
   fetchedRequest.value = valuesStatus.value === 'success' ? request : null
+  // nothing left to go back to, whose rows would else be held until the next Fetch
+  settled = running = null
   return true
 }
 
@@ -892,6 +902,7 @@ function clearData() {
   // aborts a fetch still under way, and empties the table and its error
   fetchedRequest.value = null
   sentRequest.value = null
+  settled = running = null
   clearValues()
 }
 
@@ -1138,6 +1149,7 @@ defineExpose({
   holdsSelection,
   valuesPending,
   cancelFetch,
+  focusResult,
   loadingLabel,
   /** The request under way, which the progress display times anew where one takes another's place */
   loadingRequest: sentRequest,

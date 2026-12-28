@@ -263,7 +263,9 @@ const cameraFile = computed(() => `climate_stripes_${kind.value}_${lastFetchedDa
 // The values' fetches, numbered as they start, so that only the newest, not stopped by a Reset, shows
 // what it fetched. Failed: why the newest could not fetch the values, told in the chart area
 let fetchesStarted = 0
-let fetching: AbortController | null = null
+const fetching = shallowRef<AbortController | null>(null)
+// what a load took off the screen, which Cancel puts back
+let settled: (() => void) | null = null
 const fetchError = ref<string | null>(null)
 // the fetch failed because the station has no record long enough, which is no failure of the request but the answer (told in words of the page's own)
 const fetchRefused = ref(false)
@@ -312,11 +314,14 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
   // and stripes that could not be drawn, with their Retry of the earlier values. This station's
   // drawn stripes stay while they are fetched anew, as for other years; a drawing of them under way,
   // as of a display option changed, still draws, and tells its own failure
+  // not taken anew where a load is still under way, which has taken it off already
+  const before = isLoading.value ? settled : keepStripes()
   if (plotFailed.value || lastFetchedData.value?.series.station.station_id !== asked.station)
     clearStripes()
+  settled = before
   const started = ++fetchesStarted
   isLoading.value = true
-  const controller = fetching = new AbortController()
+  const controller = fetching.value = new AbortController()
   fetchError.value = null
   fetchRefused.value = false
   fetchMirrorNote.value = ''
@@ -368,15 +373,36 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
   }
 }
 
-/** Gives up the values under way (GH-5211): the request stops, its answer is not shown, and the form is as it was. Stripes of the same station stay. */
+/** What is on the screen, as a way to put it back */
+function keepStripes(): () => void {
+  const kept = { hasPlot: hasPlot.value, data: lastFetchedData.value, units: lastUnitTargets.value, shown, error: fetchError.value, refused: fetchRefused.value, mirror: fetchMirrorNote.value }
+  return () => {
+    hasPlot.value = kept.hasPlot
+    lastFetchedData.value = kept.data
+    lastUnitTargets.value = kept.units
+    shown = kept.shown
+    shownState.value = kept.shown
+    fetchError.value = kept.error
+    fetchRefused.value = kept.refused
+    fetchMirrorNote.value = kept.mirror
+  }
+}
+
+/** Gives up the values under way (GH-5211): the request stops, its answer is not shown, and the form and what was on the screen are as they were */
 const showRow = ref<HTMLElement | null>(null)
 async function cancelStripes() {
   fetchesStarted++
-  fetching?.abort()
+  fetching.value?.abort()
+  settled?.()
+  settled = null
   isLoading.value = false
   refetchShownAfter = false
   // the button that gave the load up goes with it: the focus goes to Show, which started it and can again
   await nextTick()
+  focusShow()
+}
+
+function focusShow() {
   showRow.value?.querySelector('button')?.focus()
 }
 
@@ -436,6 +462,7 @@ function csvComments(data: StripesValuesResponse): string[] {
 }
 
 function clearStripes() {
+  settled = null
   hasPlot.value = false
   lastFetchedData.value = null
   shown = null
@@ -694,7 +721,7 @@ defineExpose({
                 <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" :disabled="!hasPlot && !isLoading && !fetchError" @click="clearStripes" />
               </div>
 
-              <LoadingProgress :active="isLoading" :label="t('loadingProgress.stations', { count: 1 }, 1)" @cancel="cancelStripes" />
+              <LoadingProgress :active="isLoading" :label="t('loadingProgress.stations', { count: 1 }, 1)" :run="fetching" @cancel="cancelStripes" @focus-lost="focusShow" />
             </div>
           </div>
         </UCard>
