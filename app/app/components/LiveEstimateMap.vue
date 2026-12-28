@@ -18,6 +18,10 @@ const props = defineProps<{
   reach: boolean
   /** The id of the station compared, which the point stands on */
   compared?: string
+  /** A click on a station's mark compares it: without this the mark takes no click of its own */
+  comparable?: boolean
+  /** The id of the station whose comparison is asked for and shown, which a click does not ask again */
+  current?: string
   /** The map's own words, which the page that draws it gives: its name, the point's, and what a station's share is called */
   words: { map: string, point: string, weight: string }
 }>()
@@ -95,7 +99,7 @@ function draw() {
     const size = compared || (props.request.mode === 'summary' && row.used) ? 28 : 18
     const hollow = !row.used && !compared
     // a station of an interpolation is clicked to compare it
-    const clickable = props.request.mode === 'interpolation' && !compared
+    const clickable = props.comparable && row.station.id !== props.current
     const marker = L.marker([row.station.latitude, row.station.longitude], {
       icon: L.divIcon({ html: stationMarkSvg(slot, isDark.value, size, hollow), className: clickable ? 'live-estimate-mark live-estimate-mark-compare' : 'live-estimate-mark', iconSize: [size, size] }),
       keyboard: false,
@@ -103,8 +107,8 @@ function draw() {
       title: describe(slot),
       zIndexOffset: row.used ? 100 : 0,
     }).addTo(layer!)
-    // in an interpolation a click on any mark is the mark's, so that the station compared does not set a point beside it
-    if (props.request.mode === 'interpolation') {
+    // where stations are compared a click on any mark is the mark's, so that the station compared does not set a point beside it
+    if (props.comparable) {
       marker.on('click', () => {
         if (clickable)
           emit('compare', row.station.id)
@@ -160,7 +164,7 @@ watch(() => `${props.request.latitude} ${props.request.longitude} ${props.statio
   fit()
   draw()
 })
-watch([() => props.view, isDark], draw)
+watch([() => props.view, () => props.comparable, () => props.current, isDark], draw)
 
 defineExpose({
   centre(): [number, number] | null {

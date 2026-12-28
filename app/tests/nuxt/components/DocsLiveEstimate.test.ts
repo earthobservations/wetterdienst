@@ -665,4 +665,23 @@ describe('the comparison of a station (GH-5196)', () => {
     expect(get('live-estimate-value').text()).toBe('3.7 °C')
     expect(get('live-estimate-status').text()).not.toContain('Asking')
   })
+
+  it('returns to the station still drawn after another one failed, without asking', async () => {
+    const { wrapper, get } = await mount()
+    await click(wrapper, 'Kahl/Main')
+    await asked(1)
+    calls[0]!.answer(answerOf())
+    await settled(() => expect(get('live-estimate-value').text()).toBe('3.0 °C'))
+    await click(wrapper, 'North')
+    await asked(2)
+    calls[1]!.fail()
+    await settled(() => expect(get('live-estimate-error').exists()).toBe(true))
+
+    await click(wrapper, 'Kahl/Main')
+
+    expect(calls).toHaveLength(2)
+    expect(get('live-estimate-error').exists()).toBe(false)
+    expect((get('live-estimate-settings').findAll('input')[0]!.element as HTMLInputElement).value).toBe('50.0643')
+    expect(nameButton(wrapper, 'Kahl/Main').exists()).toBe(false)
+  })
 })

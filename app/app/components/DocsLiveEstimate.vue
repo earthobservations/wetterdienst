@@ -116,6 +116,12 @@ onMounted(() => interactive.value = true)
 /** True where a station of what is shown can be compared: an interpolation, and the method chosen is still it */
 const comparable = computed(() => interactive.value && mode.value === 'interpolation' && shown.value.request.mode === 'interpolation')
 
+/** The station compared whose comparison is what was last asked for: a click on it has nothing to ask */
+const current = computed(() => {
+  const id = shown.value.comparison?.station.id
+  return id !== undefined && target.value?.id === id ? id : undefined
+})
+
 const view = computed(() => dayView(shown.value.data, shown.value.request, date.value))
 const dates = computed(() => shown.value.data.estimates.map(row => row.date))
 const dayIndex = computed(() => Math.max(0, dates.value.indexOf(date.value)))
@@ -397,13 +403,20 @@ function compareStation(stationId: string, onMap = false) {
     return
   if (!comparison)
     before = { shown: shown.value, date: date.value }
+  // back to the station whose comparison is still drawn, after another's request failed or while it is on its way: nothing to ask
+  const drawn = comparison?.station.id === station.id
   target.value = station
   Object.assign(form, formOf({ ...request, latitude: station.latitude, longitude: station.longitude, elevation: station.elevation }))
   parameter.value = request.parameter
   filled = form.elevation ? { height: form.elevation, at: pointText(), by: 'place' } : null
   // the name clicked goes with the answer: the focus moves to the line that says what is shown, without a jump away from a map clicked
   status.value?.focus({ preventScroll: onMap })
-  submit()
+  if (!drawn)
+    return submit()
+  controller?.abort()
+  busy.value = false
+  failure.value = ''
+  invalid.value = ''
 }
 
 /** Back to the point and the answer the reader had before the first station, which asks nothing */
@@ -604,7 +617,7 @@ const localePath = useAppLocalePath()
 
     <div class="live-estimate-figures" :class="{ 'opacity-60': busy }">
       <div ref="figures" class="live-estimate-mapbox">
-        <LiveEstimateMap v-if="near" ref="map" :request="shown.request" :stations="shown.data.stations" :view="view" :reach="!hasValues" :compared="shown.comparison?.station.id" :words="MAP_WORDS" @pick="pick" @compare="compareStation($event, true)" />
+        <LiveEstimateMap v-if="near" ref="map" :request="shown.request" :stations="shown.data.stations" :view="view" :reach="!hasValues" :compared="shown.comparison?.station.id" :comparable="comparable" :current="current" :words="MAP_WORDS" @pick="pick" @compare="compareStation($event, true)" />
       </div>
       <ul v-if="hasStations" class="live-estimate-legend" :aria-label="WORDS.legend" data-testid="live-estimate-legend">
         <!-- a comparison's chart has two lines, the measured and the estimated -->
@@ -667,7 +680,7 @@ const localePath = useAppLocalePath()
             <th scope="row">
               <!-- eslint-disable-next-line vue/no-v-html -- a fixed shape and colour of the app -->
               <span class="live-estimate-swatch" v-html="marks(row.slot)" /><button
-                v-if="comparable && row.station.id !== shown.comparison?.station.id"
+                v-if="comparable && row.station.id !== current"
                 type="button"
                 class="live-estimate-station"
                 :aria-label="`${row.station.name}: compare with an estimate made without it`"

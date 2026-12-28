@@ -1,12 +1,16 @@
-"""Record what the live example's comparison of a station is held to (GH-5196), into `app/tests/fixtures/live-compare.json`.
+# Copyright (c) 2018-2026, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+# ruff: noqa: INP001, T201
+"""Record what the live example's comparison of a station is held to (GH-5196).
 
-For each case: the answer of `GET /api/values` the app asks for, and what the backend's interpolation gives at the station
-with the station, and every one that would answer for it, taken out of the station list. It reads DWD's open data:
+For each case, into `app/tests/fixtures/live-compare.json`: the answer of `GET /api/values` the app asks for, and what
+the backend's interpolation gives at the station with the station, and every one that would answer for it, taken out of
+the station list. It reads DWD's open data:
 
     uv run python app/scripts/record-live-compare.py
 
-`app/tests/unit/live-compare.test.ts` holds the browser to it, and `tests/core/test_interpolate_leave_one_out.py` holds it
-to the backend's rules, offline.
+`app/tests/unit/live-compare.test.ts` holds the browser to the fixture, and
+`tests/core/test_interpolate_leave_one_out.py` holds the fixture to the backend's rules, offline.
 """
 
 import json
@@ -41,7 +45,7 @@ CASES = [
 ]
 
 
-def record(
+def record(  # noqa: PLR0917
     client: TestClient,
     name: str,
     parameter: str,
@@ -136,7 +140,11 @@ def main() -> None:
     FIXTURE.write_text(f"{text}\n", encoding="utf-8")
     for case in cases:
         values = [row["value"] for row in case["expected"]]
-        print(case["name"], f"{len(case['answer']['stations'])} stations,", f"{sum(v is not None for v in values)}/{len(values)} days")
+        print(
+            case["name"],
+            f"{len(case['answer']['stations'])} stations,",
+            f"{sum(v is not None for v in values)}/{len(values)} days",
+        )
 
 
 if __name__ == "__main__":
