@@ -27,6 +27,9 @@ Types of changes:
 - CLI: `fields` answers an empty or missing directory at DWD with one line and exit 1, not a
   traceback. `describe_fields` refuses a language other than `en` or `de` before anything is
   fetched (GH-4920)
+- **Breaking**: `describe_fields` raises `RequestError`, not `KeyError`, for an unknown resolution or
+  dataset: catch that. `fields` answers it as a usage error. A period the dataset lacks is named in
+  one short line, and a listed description that is gone is a `MetaFileNotFoundError` (GH-5234)
 
 ## [0.211.0] - 2026-12-28
 

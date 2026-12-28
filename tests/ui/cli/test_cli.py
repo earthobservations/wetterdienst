@@ -288,6 +288,21 @@ def test_cli_fields_tells_an_empty_directory_as_the_upstream_gap_it_is(
     assert errors[0].exc_info is None
 
 
+@pytest.mark.parametrize(
+    "args",
+    [["--resolution=daily", "--dataset=nope"], ["--resolution=nope", "--dataset=climate_summary"]],
+    ids=["dataset", "resolution"],
+)
+def test_cli_fields_tells_an_unknown_dataset_as_a_usage_error(args: list[str]) -> None:
+    """An unknown dataset or resolution is one usage line and exit 2, not a `KeyError` traceback (GH-5234)."""
+    result = CliRunner().invoke(cli, ["fields", "--provider=dwd", "--network=observation", "--period=recent", *args])
+
+    assert result.exit_code == 2, result.output
+    assert isinstance(result.exception, SystemExit)
+    assert "Error: 'nope'. " in result.output
+    assert "Available " in result.output
+
+
 @pytest.fixture
 def package_logger() -> Iterator[logging.Logger]:
     """Give the logger `wetterdienst`, whose level a command sets, back as it was after the test."""
