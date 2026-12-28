@@ -1231,6 +1231,10 @@ class DwdObservationRequest(TimeseriesRequest):
         """
         from wetterdienst.provider.dwd.observation.fields import read_description  # noqa: PLC0415
 
+        # refuse the arguments before anything is fetched: a directory DWD cannot list would answer for them
+        if language not in ("en", "de"):
+            msg = "Only language 'en' or 'de' supported"
+            raise RequestError(msg)
         # Prefer checking DatasetModel first to avoid accidental Iterable matches
         if isinstance(dataset, DatasetModel):
             parameter_template = ParameterSearch(
@@ -1260,13 +1264,7 @@ class DwdObservationRequest(TimeseriesRequest):
         if not isinstance(file_index, pl.DataFrame):
             msg = "Expected DataFrame from collect()"
             raise TypeError(msg)
-        if language == "en":
-            file_prefix = "DESCRIPTION_"
-        elif language == "de":
-            file_prefix = "BESCHREIBUNG_"
-        else:
-            msg = "Only language 'en' or 'de' supported"
-            raise RequestError(msg)
+        file_prefix = "DESCRIPTION_" if language == "en" else "BESCHREIBUNG_"
         file_index = file_index.filter(pl.col("filename").str.contains(file_prefix))
         if file_index.is_empty():
             # DWD publishes no description PDF at all for e.g. the 10 minute climate_urban datasets,

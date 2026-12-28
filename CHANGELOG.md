@@ -33,6 +33,9 @@ Types of changes:
 
 ### Fixed
 
+- CLI: `fields` answers an empty or missing directory at DWD with one line and exit 1, not a
+  traceback. `describe_fields` refuses a language other than `en` or `de` before anything is
+  fetched (GH-4920)
 - `summarize` with an `elevation` now tells (`elevation-unknown`, or the refusal where nothing is
   answered) of a parameter no station in reach has a height for also where it had read enough
   before reaching those stations, or they had no reading of it, instead of leaving it out without a

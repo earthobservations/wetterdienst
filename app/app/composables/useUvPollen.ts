@@ -75,6 +75,17 @@ export function useUvPollen(point: MaybeRefOrGetter<ForecastPoint | null>) {
     return givenUp(signal => $fetch<T>('/api/stations', { query, signal, ...API_FETCH }) as Promise<T>, left)
   }
 
+  // a read of stations is given up after a while (GH-5199), as well as where its station is left
+  function readStations<T>(query: Record<string, string | number>, left?: AbortSignal): Promise<T> {
+    return withinDeadline((deadline) => {
+      // `AbortSignal.any` is too young for some browsers still in use
+      const either = new AbortController()
+      for (const signal of [left, deadline])
+        signal?.addEventListener('abort', () => either.abort(), { once: true })
+      return $fetch<T>('/api/stations', { query, signal: either.signal, ...API_FETCH })
+    }) as Promise<T>
+  }
+
   async function fetchUv(here: { latitude: number, longitude: number }, ticket: number, signal: AbortSignal) {
     try {
       const res = await readStations<StationsResponse>(uvPlaceQuery(here), signal)
