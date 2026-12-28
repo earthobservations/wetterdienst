@@ -83,6 +83,13 @@ The two are different documents with different jobs, and a release needs both:
 Do **not** pass `--notes-file CHANGELOG.md`. That publishes the whole file — 3300+ lines — rather
 than the section for the version being released.
 
+### A breaking change and the migration page
+
+Every breaking change gets its **Breaking** entry in the changelog, with what to do instead. It gets a row or a line in
+`docs/usage/migrating.md` **only when many people meet it**: a default, a common option, parameter or column, an
+environment variable that is now ignored, or data that changes without an error. The page stays short; the changelog is
+the full list. `tests/test_docs_migrating_page.py` holds its length and its links.
+
 ### Backend Release
 ```bash
 # 1. Update version in pyproject.toml
@@ -283,7 +290,7 @@ The files the release commit of the last 0.x release touched, plus the 1.0 ones.
 
   | Says | Becomes |
   | --- | --- |
-  | "Wetterdienst is 0.x until the 1.0.0 tag, and until then any release may break any surface below ... This page is the promise that 1.0.0 makes." | "Wetterdienst is 1.x: a break of a frozen surface takes a major release. Releases before 1.0.0 broke surfaces freely; [Migrating](migrating.md) lists what." This page is the promise 1.0.0 made. |
+  | "Wetterdienst is 0.x until the 1.0.0 tag, and until then any release may break any surface below ... This page is the promise that 1.0.0 makes." | "Wetterdienst is 1.x: a break of a frozen surface takes a major release. Releases before 1.0.0 broke surfaces freely; the [changelog](../changelog.md) lists what." This page is the promise 1.0.0 made. |
   | "every release; from 1.0.0 as semantic versioning says" | "every release, as semantic versioning says" |
   | column "Frozen from 1.0" | "Frozen" |
   | "and from 1.0 it is the rule" (a correction of data is marked Breaking) | "and it is the rule" |
@@ -298,11 +305,10 @@ The files the release commit of the last 0.x release touched, plus the 1.0 ones.
   | "From 1.0 it is made in a **minor** release, ..." (raising the floor of Python: the decision is written) | unchanged: it is not dated by the tag |
 
   The same wording is in `docs/usage/restapi/versioning.md` (the sentence "From 1.0.0 an endpoint or parameter of `/api/v1` is
-  removed only ..."), and `docs/usage/migrating.md` ("frozen from 1.0" in the intro and in the import-path sentence,
-  "after 1.0" in the renames section); `grep -rn "1\.0" docs/usage` finds them.
-- [ ] `docs/usage/migrating.md`: the title and intro move from "0.139.0 to <the last 0.x>" to "0.139.0 to 1.0.0" (the
-  intro, the renames section and the failures table name the last 0.x), "`app-vX.Y.Z` goes with <the last 0.x>" (the
-  pair sentence in the intro) names the app of step 6, and the "Two things still work" paragraph is gone with step 1. `docs/usage/index.md` ("Migrating from 0.139.0") keeps its text.
+  removed only ..."). `grep -rn "1\.0" docs/usage` finds them.
+- [ ] `docs/usage/migrating.md`: the intro ("or a later 0.x release") says up to 1.0.0; "What still works until 1.0"
+  becomes what 1.0.0 removed; "Full guide" stays (the old names' list ends at 0.211.0, the changelog goes on), and
+  "Web app and backend" names the app of step 6. `docs/usage/index.md` ("Migrating from 0.139.0") keeps its text.
 - [ ] `uv run poe format`, `lint`, `typecheck`, `"test:offline"`, `docs`; `uv run poe "contracts:baseline"` a second time
   changes nothing.
 - [ ] The Offline jobs of the PR are green; land it (squash).
@@ -375,7 +381,7 @@ report the new version: the packages being on PyPI and GHCR does not say the hos
 
 - [ ] `app/package.json` `version` the next 0.x app version after 0.59.0 (`X.Y.Z` below); `CHANGELOG_APP.md` gets its
   `## [X.Y.Z] - YYYY-MM-DD` section cut from `[Unreleased]`; `.github/RELEASE_STRATEGY.md` "currently" line for the
-  app; `docs/usage/migrating.md` (the pair sentence in the intro) names `app-vX.Y.Z` with 1.0.0. Land it.
+  app; `docs/usage/migrating.md` ("Web app and backend") names `app-vX.Y.Z` with 1.0.0. Land it.
 - [ ] `git tag app-vX.Y.Z && git push origin app-vX.Y.Z` (starts `docker-publish-app.yml`), then
   `gh release create app-vX.Y.Z --title "App vX.Y.Z" --notes-file <scratch file>` (starts `app-release.yml`, which
   attaches `app-vX.Y.Z.tar.gz`). The notes say it is paired with backend 1.0.0.

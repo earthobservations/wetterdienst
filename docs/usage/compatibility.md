@@ -2,7 +2,7 @@
 
 What you can rely on when you upgrade wetterdienst, surface by surface: what is stable, what may change in a minor
 release, what only adds, what counts as breaking, and how a break is announced. If you are moving from an older
-release, [Migrating from 0.139.0](migrating.md) lists what to change.
+release, [Migrating from 0.139.0](migrating.md) has the changes most people meet.
 
 Wetterdienst is 0.x until the 1.0.0 tag, and until then any release may break any surface below; each break is an
 entry marked **Breaking** in the [changelog](../changelog.md) that says what to use instead. This page is the promise
@@ -404,7 +404,8 @@ whoever reports it. Frozen: a name that was released keeps meaning what it meant
   `RENAMED_RESOLUTIONS`, `RENAMED_ARGUMENTS` and `RENAMED_RESULT_MEMBERS`, and the request parameters of the REST
   API, the command line and the MCP tools. `tests/metadata/test_renamed.py` holds each entry to pointing from a name
   that is gone to one that exists, and `tests/metadata/test_gone_since_0_139_0.py` holds each parameter of 0.139.0 that
-  is gone to the answer the [migration note](migrating.md) gives.
+  is gone to a refusal that names its replacement, to a listed removal, or to a name the source itself uses,
+  which still selects its row.
 - **From 1.0 a rename keeps the old name as an alias.** The old name still works, with a warning that names the new
   one, the release that renamed it and the major release that may remove it, for at least two minor releases, and is
   removed only in a major release. The hints above stay for the names that are already gone: they are not aliases and
@@ -552,7 +553,8 @@ in a major release. The mechanism states the rule and does not enforce it.
 
 1. The entry in `CHANGELOG.md` under `[Unreleased]` and then the release, marked **Breaking**, says what changed, what it
    means for a caller, what to use instead, and ends with the issue as `(GH-####)`. The
-   [migration note](migrating.md) is collected from them.
+   [migration page](migrating.md) gets a row or a line only
+   where many people meet the break.
 2. A break of the OpenAPI document is named in `ACCEPTED_BREAKS` with its reason until the next release.
 3. The release notes of the GitHub release say which breaking changes need action.
 4. A rename is refused by the old name with an error that names the new one, where the old name cannot be kept
