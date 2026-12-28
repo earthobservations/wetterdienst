@@ -700,3 +700,35 @@ describe('the interpolation\'s station list from a server that hangs (GH-5137)',
     await vi.waitFor(() => expect((wrapper.vm as any).stationItems).toHaveLength(1))
   })
 })
+
+describe('a point chosen on the map (GH-5204)', () => {
+  it('fills the coordinates, drops station and height, and says that there is none', async () => {
+    const { wrapper, model, vm } = await selection('station')
+    vm.selectedStation = feldberg
+    await settle()
+    expect(model.value.elevation).toBe(1000)
+
+    wrapper.findComponent({ name: 'PointMap' }).vm.$emit('pick', 50.1234, 8.5)
+    await settle()
+    expect(model.value).toMatchObject({ source: 'manual', latitude: 50.1234, longitude: 8.5, elevation: undefined, station: undefined })
+    expect(wrapper.find('[data-testid="point-map-height"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="point-map-status"]').text()).toContain('50.1234, 8.5000')
+
+    // a height typed is the reader's own, and coordinates typed over are no longer the map's
+    vm.elevationInput = '200'
+    await settle()
+    expect(wrapper.find('[data-testid="point-map-height"]').exists()).toBe(false)
+    vm.latitudeInput = '51'
+    await settle()
+    expect(wrapper.find('[data-testid="point-map-status"]').text()).toBe('')
+  })
+
+  it('opens the map only when asked to', async () => {
+    const { wrapper } = await selection('manual')
+    const toggle = wrapper.find('[data-testid="point-map-toggle"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('[data-testid="point-map-centre"]').exists()).toBe(false)
+    await toggle.trigger('click')
+    expect(wrapper.find('[data-testid="point-map-centre"]').exists()).toBe(true)
+  })
+})

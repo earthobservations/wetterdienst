@@ -2,6 +2,7 @@
 import type { PlaceMatch } from '#shared/utils/places'
 import type { ParameterSelectionState } from '~/types/parameter-selection-state.type'
 import type { InterpolationSelection, InterpolationSource } from '~/types/station-selection-state.type'
+import PointMap from '~/components/PointMap.vue'
 import { listedHeight, useInterpolationPoint } from '~/composables/useInterpolationPoint'
 import { stationListTimeout } from '~/utils/within-deadline'
 
@@ -21,7 +22,7 @@ const sourceOptions = computed(() => [
 
 // the point, and the boxes that describe it -- see `useInterpolationPoint` for why the coordinates
 // and the elevation are kept apart
-const { latitudeInput, longitudeInput, elevationInput, fromStation, fromPlace, pointFromStation } = useInterpolationPoint(modelValue)
+const { latitudeInput, longitudeInput, elevationInput, fromStation, fromPlace, fromMap, pointFromStation } = useInterpolationPoint(modelValue)
 
 // For station selection
 const selectedStation = ref<Station | undefined>(modelValue.value.station)
@@ -108,6 +109,29 @@ function onPlace(match: PlaceMatch) {
   initialStationId.value = undefined
   fromPlace({ name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) })
 }
+// A click on the map (GH-5204) sets the point as a place does, with no height, which is said beside the point as long as it stands where the click was
+const clicked = ref<{ latitude: number, longitude: number }>()
+function onMapPick(latitude: number, longitude: number) {
+  initialStationId.value = undefined
+  clicked.value = { latitude, longitude }
+  fromMap(latitude, longitude)
+}
+const clickedPoint = computed(() => !!clicked.value && modelValue.value.source === 'manual' && !modelValue.value.place
+  && modelValue.value.latitude === clicked.value.latitude && modelValue.value.longitude === clicked.value.longitude)
+
+// where the map looks while there is no point: the area of the stations of the dataset
+const extent = computed((): [[number, number], [number, number]] | undefined => {
+  let [south, west, north, east] = [90, 180, -90, -180]
+  for (const { latitude, longitude } of allStations.value) {
+    if (typeof latitude === 'number' && typeof longitude === 'number') {
+      south = Math.min(south, latitude)
+      west = Math.min(west, longitude)
+      north = Math.max(north, latitude)
+      east = Math.max(east, longitude)
+    }
+  }
+  return south <= north ? [[south, west], [north, east]] : undefined
+})
 function forgetPlace() {
   modelValue.value = { ...modelValue.value, place: undefined }
 }
@@ -292,6 +316,15 @@ const displayCoords = computed(() => {
         </div>
       </UFormField>
     </div>
+
+    <!-- the point on a map (GH-5204), whichever way it was given, and another way to give it -->
+    <PointMap :latitude="modelValue.latitude" :longitude="modelValue.longitude" :extent="extent" @pick="onMapPick" />
+    <p class="sr-only" role="status" aria-live="polite" data-testid="point-map-status">
+      {{ clickedPoint ? t('estimateMap.pointSet', { coords: displayCoords }) : '' }}
+    </p>
+    <p v-if="clickedPoint && modelValue.elevation === undefined" class="text-sm text-muted" data-testid="point-map-height">
+      {{ t('estimateMap.noHeight') }}
+    </p>
 
     <!-- part of the point whichever way the point was given: a station fills it with its own
          elevation, and leaving it filled in silently is what drops the neighbours that have none -->

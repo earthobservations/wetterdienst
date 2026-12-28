@@ -340,6 +340,10 @@ const COGNATE = 'the ordinary word in that language is spelled the same'
 interface Same { en?: string[], de?: string[], why: string }
 
 const UI_SAME: Record<string, Same> = {
+  'estimateMap.parameter': { en: ['da', 'de', 'de-hh', 'lb', 'nl'], why: COGNATE },
+  'estimateMap.station': { en: ['da', 'de', 'de-hh', 'fr', 'nl'], why: COGNATE },
+  'estimateMap.distance': { en: ['fr'], why: COGNATE },
+  'estimateMap.weight': { de: ['nl'], why: COGNATE },
   'getData.citeAsText': { en: ['cs', 'de', 'de-hh', 'lb'], why: 'the plain word Text, the same in these languages' },
   'getData.citeBibtex': { en: ['cs', 'da', 'de', 'de-hh', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: NAME },
   'getData.citeDataset': { en: ['it', 'nl'], why: COGNATE },
