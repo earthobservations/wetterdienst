@@ -46,23 +46,29 @@ export function useUvPollen(point: MaybeRefOrGetter<ForecastPoint | null>) {
   let controller: AbortController | null = null
   onScopeDispose(() => controller?.abort())
 
-  async function readValues(query: Record<string, string>, signal: AbortSignal, wanted: () => boolean): Promise<Value[] | null> {
-    const res = await fetchRetrying(`/api/values?${new URLSearchParams(query)}`, { signal, wanted })
-    if (!res.ok)
-      return null
-    const json = await readJsonAnswer<ValuesResponse>('/api/values', res)
-    return json.values ?? []
-  }
-
-  // a read of stations is given up after a while (GH-5199), as well as where its station is left
-  function readStations<T>(query: Record<string, string | number>, left?: AbortSignal): Promise<T> {
+  // a read is given up after a while (GH-5199, GH-5230), as well as where its station is left
+  function givenUp<T>(read: (signal: AbortSignal) => Promise<T>, left?: AbortSignal): Promise<T> {
     return withinDeadline((deadline) => {
       // `AbortSignal.any` is too young for some browsers still in use
       const either = new AbortController()
       for (const signal of [left, deadline])
         signal?.addEventListener('abort', () => either.abort(), { once: true })
-      return $fetch<T>('/api/stations', { query, signal: either.signal, ...API_FETCH })
-    }) as Promise<T>
+      return read(either.signal)
+    })
+  }
+
+  function readValues(query: Record<string, string>, left: AbortSignal, wanted: () => boolean): Promise<Value[] | null> {
+    return givenUp(async (signal) => {
+      const res = await fetchRetrying(`/api/values?${new URLSearchParams(query)}`, { signal, wanted })
+      if (!res.ok)
+        return null
+      const json = await readJsonAnswer<ValuesResponse>('/api/values', res)
+      return json.values ?? []
+    }, left)
+  }
+
+  function readStations<T>(query: Record<string, string | number>, left?: AbortSignal): Promise<T> {
+    return givenUp(signal => $fetch<T>('/api/stations', { query, signal, ...API_FETCH }) as Promise<T>, left)
   }
 
   async function fetchUv(here: { latitude: number, longitude: number }, ticket: number, signal: AbortSignal) {
