@@ -9,15 +9,27 @@ const box = () => table.value?.$el as HTMLElement | undefined
 /** The name of the box where it scrolls, or null where the table fits it */
 const name = ref<string | null>(null)
 
-/** The last heading of the page before the box, which says what the table is of */
-function headingBefore(element: HTMLElement): string {
-  for (let node: Element | null = element; node && !node.classList.contains('docs-prose'); node = node.parentElement) {
-    for (let before = node.previousElementSibling; before; before = before.previousElementSibling) {
-      if (/^H[1-6]$/.test(before.tagName))
-        return before.textContent?.trim() ?? ''
-    }
+/**
+ * What the table is of: the last heading of the text before the box. A page of datasets has the same headings under each of them (`parameters`), so a
+ * heading that the text has twice is told by the one it is under as well ("kl, parameters"), up to the first that the text has once.
+ */
+function headingsBefore(element: HTMLElement): string {
+  const headings = [...element.closest('.docs-prose')?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? []]
+  const before = headings.filter(heading => heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)
+  const text = (heading: Element) => heading.textContent?.trim() ?? ''
+  const named: string[] = []
+  // the tag's digit is the heading's level: a smaller one is further up
+  let level = 7
+  for (const heading of before.reverse()) {
+    const own = Number(heading.tagName[1])
+    if (own >= level)
+      continue
+    level = own
+    named.unshift(text(heading))
+    if (headings.filter(other => text(other) === text(heading)).length === 1)
+      break
   }
-  return ''
+  return named.filter(Boolean).join(', ')
 }
 
 function measure() {
@@ -29,7 +41,7 @@ function measure() {
     name.value = null
     return
   }
-  const about = headingBefore(element) || [...element.querySelectorAll('thead th')].map(cell => cell.textContent?.trim()).filter(Boolean).join(', ')
+  const about = headingsBefore(element) || [...element.querySelectorAll('thead th')].map(cell => cell.textContent?.trim()).filter(Boolean).join(', ')
   name.value = about ? `Table: ${about}` : 'Table'
 }
 

@@ -36,6 +36,26 @@ describe('a table of the documentation', () => {
     wrapper.unmount()
   })
 
+  it('is told apart by the heading above where the same one stands over the tables of two datasets', async () => {
+    Object.defineProperty(HTMLDivElement.prototype, 'scrollWidth', { configurable: true, get: () => 500 })
+    Object.defineProperty(HTMLDivElement.prototype, 'clientWidth', { configurable: true, get: () => 300 })
+    const table = () => h(DocsTable, null, { default: () => h('tbody', h('tr', [h('td', 'x')])) })
+    const wrapper = await mountSuspended({
+      render: () => h('div', { class: 'docs-prose' }, [
+        h('h2', 'daily'),
+        h('h3', 'kl'),
+        h('h4', 'parameters'),
+        table(),
+        h('h3', 'solar'),
+        h('h4', 'parameters'),
+        table(),
+      ]),
+    }, { attachTo: document.body })
+    await flushPromises()
+    expect(wrapper.findAll('[role="group"]').map(box => box.attributes('aria-label'))).toEqual(['Table: kl, parameters', 'Table: solar, parameters'])
+    wrapper.unmount()
+  })
+
   it('is named by its column heads where no heading is before it', async () => {
     const wrapper = await mountTable({ scrollWidth: 500, heading: false })
     expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('Table: Status, Meaning')

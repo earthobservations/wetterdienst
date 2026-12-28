@@ -130,7 +130,7 @@ const PAGES: Target[] = [
   { page: 'support', path: '/support' },
   { page: 'impressum', path: '/impressum' },
   { page: 'datenschutz', path: '/datenschutz' },
-  // pages of the documentation with tables that are wider than their column, which must take the focus to be scrolled (GH-5037)
+  // pages of the documentation, which has tables that may be wider than their column (GH-5037); a phone's width, where they are, is in STATES
   { page: 'docs-python-api', path: '/docs/usage/python-api' },
   { page: 'docs-observation', path: '/docs/data/provider/dwd/observation' },
   { page: 'docs-embedding', path: '/docs/web-app/embedding' },
@@ -202,6 +202,16 @@ const STRIPES_NEAR_BERLIN: Handlers = {
 }
 
 const STATES: State[] = [
+  {
+    // a table of the documentation on a narrow phone: its box scrolls sideways, so it is a focusable, named group (2.1.1, GH-5037, GH-5058)
+    page: 'docs-observation',
+    state: 'phone-wide-table',
+    path: '/docs/data/provider/dwd/observation',
+    viewport: { width: 320, height: 844 },
+    reach: async (page) => {
+      await expect(page.locator('.docs-prose [role="group"][aria-label^="Table: "]').first()).toBeVisible()
+    },
+  },
   {
     page: 'explorer',
     state: 'selection-restored',
