@@ -2,9 +2,9 @@
 
 ## Overview
 
-The DWD operates a network of road weather stations along German motorways ("Straßenwetter")
-that report conditions relevant to traffic and road safety. Wetterdienst exposes their
-observations at 15-minute resolution.
+Road weather stations ("Straßenwetter") report conditions relevant to traffic and road safety. They stand along
+German motorways and other roads, and belong to the road authorities of the Länder. The DWD publishes their reports,
+and Wetterdienst exposes them at 15-minute resolution.
 
 The data is published as
 [weather reports](https://opendata.dwd.de/weather/weather_reports/road_weather_stations/) in

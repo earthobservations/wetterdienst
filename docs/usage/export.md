@@ -122,8 +122,23 @@ see [Scheduling](scheduling.md):
 ```bash
 wetterdienst values --provider=dwd --network=observation \
     --parameters=daily/kl/temperature_air_mean_2m --periods=recent --stations=01048 \
+    --target="duckdb:////var/lib/wetterdienst/obs.duckdb?table=weather" --if-exists=replace
+```
+
+`--periods=recent` returns the whole recent period on every run, for DWD about the last 18 months. So `replace` it.
+With `append` the table would get the same rows again each night. Writing only what is new is not built yet
+([GH-4798](https://github.com/earthobservations/wetterdienst/issues/4798)).
+
+To keep a growing table, append a window of dates that does not overlap the last run. Here, one day that is two days old
+(GNU `date`):
+
+```bash
+wetterdienst values --provider=dwd --network=observation \
+    --parameters=daily/kl/temperature_air_mean_2m --timestamp="$(date -u -d '2 days ago' +%F)" --stations=01048 \
     --target="duckdb:////var/lib/wetterdienst/obs.duckdb?table=weather" --if-exists=append
 ```
+
+A day that is published later than that is missed, and a later correction of a day is not picked up.
 
 A `duckdb://` target is a path. The slash after `duckdb://` ends the host, so `duckdb:///obs.duckdb` is the relative
 file `obs.duckdb` and `duckdb:////var/lib/obs.duckdb` an absolute one; without that slash everything after

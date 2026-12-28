@@ -22,6 +22,16 @@ Types of changes:
   with rows or without. The answer then begins before the first station, and a failure or a timeout
   on it is an `error` line instead of a status (GH-5219)
 
+### Fixed
+
+- REST API: the `title` of a 422 problem is `Unprocessable Content` on every Python; 3.11 and 3.12
+  answered `Unprocessable Entity`. The same holds for 413, 414 and 416. Branch on `type` and
+  `status`, not on `title` (GH-4861)
+- Docs: the daily pages say which hours a day covers (GH-4865). Corrected: nightly `--if-exists`
+  examples that appended `--periods=recent` again each run, Hub'Eau's `discharge`, the health check
+  port of the Docker image, and what road stations and SMHI's 1 minute values are (GH-4861). The
+  provider checklist names what the tests of a provider's terms ask (GH-4933)
+
 ## [0.211.0] - 2026-12-28
 
 ### Deprecated
