@@ -99,6 +99,25 @@ Pass `on_unknown="warn"` to have the unknown names logged and the others read. A
 catch, are on [Exceptions and offline use](python-api/exceptions.md). Problems that do not stop a request are
 [warnings](warnings.md).
 
+## Progress
+
+A request that reads many stations can take a while. Switch a progress bar on to see how far it is:
+
+```python
+from wetterdienst import Settings
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+
+request = DwdObservationRequest(
+    parameters=["daily/kl/temperature_air_mean_2m"], settings=Settings(progress=True)
+)
+```
+
+The environment variable `WD_PROGRESS=true` does the same. The bar is written to stderr, in a notebook below the
+cell, and is gone when the request is done. With `ipywidgets` installed, a notebook shows it as a widget.
+
+Log messages are written above the bar where a `logging.StreamHandler` writes them to the console and was set up
+before the request. Other handlers, such as Rich's, may break the bar's line.
+
 ## Read on
 
 | Page | What it covers |

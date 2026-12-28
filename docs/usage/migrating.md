@@ -137,6 +137,7 @@ See [errors](python-api/exceptions.md).
 - `wetterdienst about providers` is `wetterdienst providers`. The same for `auth`, `coverage`, `fields` and `glossary`.
 - `coverage` needs `--provider` and `--network`.
 - The `stripes` commands are gone. The web app draws the climate stripes.
+- `wetterdienst -v` no longer prints the version: use `-V` or `--version`. `-v` now gives more output.
 
 ## REST API
 
