@@ -2418,5 +2418,13 @@
         "text": "“{button}” markeert je plek op de kaart. Er wordt niet om je locatie gevraagd voordat je erop drukt. Ze wordt afgerond op ongeveer 1 km en nergens heen gestuurd."
       }
     }
+  },
+  "loadingProgress": {
+    "cancel": "Annuleren",
+    "elapsed": "Nog aan het laden. Tijd tot nu toe: {time}.",
+    "cancelled": "Laden geannuleerd.",
+    "stations": "Waarden van {count} station laden … | Waarden van {count} stations laden …",
+    "interpolation": "Interpolatie laden …",
+    "summary": "Samenvatting laden …"
   }
 }

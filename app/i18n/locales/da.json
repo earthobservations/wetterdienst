@@ -2418,5 +2418,13 @@
         "text": "“{button}” markerer dit sted på kortet. Der spørges ikke om din placering, før du trykker. Den afrundes til omkring 1 km og sendes ingen steder."
       }
     }
+  },
+  "loadingProgress": {
+    "cancel": "Annuller",
+    "elapsed": "Indlæser stadig. Tid indtil nu: {time}.",
+    "cancelled": "Indlæsning annulleret.",
+    "stations": "Indlæser værdier for {count} station … | Indlæser værdier for {count} stationer …",
+    "interpolation": "Indlæser interpolationen …",
+    "summary": "Indlæser opsummeringen …"
   }
 }

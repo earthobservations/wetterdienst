@@ -771,6 +771,49 @@ const downloadMenuItems = computed(() => {
 })
 
 // Manual fetch function
+interface Settled {
+  sent: ValuesRequest | null
+  fetched: ValuesRequest | null
+  data: typeof valuesData.value
+  error: typeof valuesError.value
+  status: typeof valuesStatus.value
+  page: number
+}
+let settled: Settled | null = null
+let running: { controller: AbortController, request: ValuesRequest, answered: Promise<unknown> } | null = null
+
+/**
+ * Gives up the load under way and puts the table back as it was before it (GH-5211): the rows, the error or the hint, which the selection is then compared with,
+ * so that Show is offered again. `clear` would empty the table.
+ */
+async function cancelFetch() {
+  const cancelled = running
+  const before = settled
+  if (!cancelled || !before || !valuesPending.value)
+    return
+  cancelled.controller.abort()
+  await cancelled.answered
+  // a newer Fetch or a Clear since has its own
+  if (sentRequest.value !== cancelled.request)
+    return
+  sentRequest.value = before.sent
+  fetchedRequest.value = before.fetched
+  valuesData.value = before.data
+  valuesError.value = before.error
+  valuesStatus.value = before.status
+  currentPage.value = before.page
+}
+
+// What is loading, for the progress display
+const loadingLabel = computed(() => {
+  const request = sentRequest.value
+  if (request?.mode === 'interpolation')
+    return t('loadingProgress.interpolation')
+  if (request?.mode === 'summary')
+    return t('loadingProgress.summary')
+  return request ? t('loadingProgress.stations', { count: request.stations.length }, request.stations.length) : t('dataViewer.loadingValues')
+})
+
 /** Fetches the selection; `true` once the request it sent is answered (rows, none, or a failure), `false` where a newer one or Clear took its place */
 async function fetchData(): Promise<boolean> {
   if (!canFetchData.value) {
@@ -780,11 +823,20 @@ async function fetchData(): Promise<boolean> {
   // a request of its own, so a Fetch of the same selection again is told apart by the checks below, with
   // a query of its own, so nothing done to the one sent reaches the selection it is compared with
   const request = { ...selectedRequest.value, query: { ...selectedRequest.value.query } }
+  // what Cancel goes back to: the state before a load, so not taken anew where one is still under way
+  if (!valuesPending.value)
+    settled = { sent: sentRequest.value, fetched: fetchedRequest.value, data: valuesData.value, error: valuesError.value, status: valuesStatus.value, page: currentPage.value }
+  const controller = new AbortController()
   sentRequest.value = request
   // the table is hidden until the answer, which starts at the first page again, whatever page is moved
   // to meanwhile
   currentPage.value = 1
-  await refreshValues()
+  const answered = refreshValues({ signal: controller.signal })
+  running = { controller, request, answered }
+  await answered
+  // given up: `cancelFetch` puts back what was there
+  if (controller.signal.aborted)
+    return false
   // a newer Fetch or a Clear since has its own; this one answers for the table only if it is still the
   // last one sent
   if (sentRequest.value !== request)
@@ -1085,6 +1137,10 @@ defineExpose({
   canFetchData,
   holdsSelection,
   valuesPending,
+  cancelFetch,
+  loadingLabel,
+  /** The request under way, which the progress display times anew where one takes another's place */
+  loadingRequest: sentRequest,
   fetchErrorMessage,
   hasRows: computed(() => allValues.value.length > 0),
   chartFailed: computed(() => !!chartRef.value?.renderFailed),

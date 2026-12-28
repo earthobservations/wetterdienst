@@ -2418,5 +2418,13 @@
         "text": "„{button}“ markiert deinen Platz auf der Karte. Nach deinem Standort wird erst gefragt, wenn du darauf drückst. Er wird auf etwa 1 km gerundet und nirgendwohin gesendet."
       }
     }
+  },
+  "loadingProgress": {
+    "cancel": "Abbrechen",
+    "elapsed": "Lädt noch. Bisherige Dauer: {time}.",
+    "cancelled": "Laden abgebrochen.",
+    "stations": "Werte von {count} Station werden geladen … | Werte von {count} Stationen werden geladen …",
+    "interpolation": "Interpolation wird geladen …",
+    "summary": "Zusammenfassung wird geladen …"
   }
 }

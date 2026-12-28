@@ -2418,5 +2418,13 @@
         "text": "«{button}» marca tu lugar en el mapa. Nada pide tu ubicación antes de que lo pulses. Se redondea a aproximadamente 1 km y no se envía a ningún sitio."
       }
     }
+  },
+  "loadingProgress": {
+    "cancel": "Cancelar",
+    "elapsed": "Todavía cargando. Tiempo transcurrido: {time}.",
+    "cancelled": "Carga cancelada.",
+    "stations": "Cargando valores de {count} estación … | Cargando valores de {count} estaciones …",
+    "interpolation": "Cargando la interpolación …",
+    "summary": "Cargando el resumen …"
   }
 }

@@ -608,6 +608,60 @@ describe('dataViewer downloads', () => {
     expect(asked[0]!.stations).toBe('04411')
   })
 
+  it('puts back the rows of before when a load is cancelled, and offers the selection again (GH-5211)', async () => {
+    const hold = gate()
+    let asked = 0
+    registerEndpoint('/api/values', async () => {
+      asked++
+      if (asked === 1)
+        return { values: [row] }
+      await hold.opened
+      return { values: [{ ...row, station_id: '04411', value: 7.25 }] }
+    })
+    const { wrapper, viewer, stationSelection } = await mountDataViewer()
+    const exposed = viewer.vm as unknown as { fetchData: () => Promise<boolean>, cancelFetch: () => Promise<void>, holdsSelection: boolean, valuesPending: boolean, loadingLabel: string }
+    await exposed.fetchData()
+    stationSelection.value = byStation('04411')
+    await wrapper.vm.$nextTick()
+    const reasons = abortsSeen()
+    const fetching = exposed.fetchData()
+    await wrapper.vm.$nextTick()
+    expect(exposed.valuesPending).toBe(true)
+    expect(exposed.loadingLabel).toBe('Loading values of 1 station …')
+
+    await exposed.cancelFetch()
+    await wrapper.vm.$nextTick()
+    expect(reasons.length).toBeGreaterThan(0)
+    expect(await fetching).toBe(false)
+    expect(exposed.valuesPending).toBe(false)
+    expect(exposed.holdsSelection).toBe(false)
+    expect(wrapper.text()).toContain('01048')
+    expect(wrapper.find('[data-testid="selection-changed"]').text()).not.toBe('')
+    // the late answer changes nothing
+    hold.open()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('7.25')
+    expect(document.body.textContent).not.toContain('Fetch Error')
+  })
+
+  it('leaves the empty table as it was when the first load is cancelled (GH-5211)', async () => {
+    const hold = gate()
+    registerEndpoint('/api/values', async () => {
+      await hold.opened
+      return { values: [row] }
+    })
+    const { wrapper, viewer } = await mountDataViewer()
+    const exposed = viewer.vm as unknown as { fetchData: () => Promise<boolean>, cancelFetch: () => Promise<void>, holdsSelection: boolean, valuesPending: boolean, hasRows: boolean }
+    const empty = wrapper.text()
+    void exposed.fetchData()
+    await wrapper.vm.$nextTick()
+    await exposed.cancelFetch()
+    hold.open()
+    await flushPromises()
+    expect([exposed.valuesPending, exposed.holdsSelection, exposed.hasRows]).toEqual([false, false, false])
+    expect(wrapper.text()).toBe(empty)
+  })
+
   it('keeps a cleared table empty when a fetch under way answers', async () => {
     // the answer is to a request the table no longer follows once it is cleared
     let answered = false
