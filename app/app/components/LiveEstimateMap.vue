@@ -233,8 +233,11 @@ watch(() => `${props.request.latitude} ${props.request.longitude} ${props.statio
     fit()
   draw()
 })
-watch(() => JSON.stringify(props.extent), () => {
-  // a list that arrives while the reader looks for their place leaves the map where they moved it
+watch(() => JSON.stringify(props.extent), (_, before) => {
+  // the first list to arrive, while the reader looks for their place, leaves the map where they moved it; one that replaces another is of
+  // another source, whose area the map is framed to
+  if (before)
+    touched = false
   if (!point() && !touched)
     fit()
 })
