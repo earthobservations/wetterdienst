@@ -26,7 +26,7 @@ Types of changes:
 
 ### Fixed
 
-- a table of the documentation that is wider than its column can be reached with the Tab key and
+- `[Docs]` a table of the documentation that is wider than its column can be reached with the Tab key and
   scrolled with the arrow keys, in every browser, and a screen reader says its name. A table that
   fits is no stop (GH-5037, GH-5058)
 

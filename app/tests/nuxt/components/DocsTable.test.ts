@@ -44,6 +44,8 @@ describe('a table of the documentation', () => {
       render: () => h('div', { class: 'docs-prose' }, [
         h('h2', 'daily'),
         h('h3', 'kl'),
+        // a heading beside the table's own, which is not one it is under
+        h('h4', 'metadata'),
         h('h4', 'parameters'),
         table(),
         h('h3', 'solar'),
