@@ -74,8 +74,8 @@ print(f"\n{settings.restapi_max_rows // (24 * 5 * 20)} days of 24 * 5 * 20 rows 
 ```
 
 - One body is met by a year of 1-minute readings (525,600 rows) or about five years of 5-minute readings.
-- The hourly records of DWD reach back to the 1890s: Potsdam's is more than a million rows a parameter. With
-  `periods=recent` it is about 17,500.
+- The hourly records of DWD that reach back to the 1890s meet it too: Potsdam's is more than a million rows a
+  parameter. With `periods=recent` it is about 17,500.
 - A whole dataset multiplies: `daily/kl` is more than a dozen parameters, and Potsdam's whole daily record comes to
   more than 680,000 rows.
 - A century of daily readings of one parameter of one station is 36,500 rows and fits.
@@ -500,8 +500,8 @@ An answer that is not refused but long is cut to 40,000 characters, `metadata` a
 The Explorer calls the REST API, so it is held to the backend's limits (see
 [Large selections](../web-app/explorer.md#large-selections)). It works with them in three ways:
 
-- **A long record of a selection of stations** starts with the newest window that fits the date range, with a note under the fields.
-  **Clear date range** asks for everything.
+- **A long record of a selection of stations** starts with the date range set to the newest window that fits in one
+  answer, with a note under the fields. **Clear date range** asks for everything.
 - **A refused request** is a state of the table, not an error. It says what to narrow, and **Show only the newest
   data** fills in the newest window that fits.
 - **Download everything as CSV** is the refused request as `format=csv`, the [stream](#stream-it) behind a button.

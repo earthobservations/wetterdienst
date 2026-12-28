@@ -40,7 +40,8 @@ This is no failure: an empty frame in Python, exit 0 with that line on stderr, a
 - **`station-without-rows`**: a named station returned nothing. Ask `stations` without `timestamp` for its record.
 - **`other-window-left-out`**: the source has no value of the parameter's window on these dates. Do not retry: it
   is not a failure.
-- **`window-not-closed`**: the day, month or year is not over. Ask again after it closes.
+- **`window-not-closed`**: the value's window is not complete yet (the day, month or year is not over, or, for the
+  Met Office's 1 January, the next release brings the rest). Ask again after the time or release the warning names.
 - **`file-skipped`**: a file of the provider could not be used. Try later, or report it, as the message says.
 - **`source-data-left-out`** (`interpolate`, `summarize`): the estimate was made from less than the source holds.
   Read the cause it names: only a skipped file or a window still open is worth asking again.
@@ -98,8 +99,8 @@ Also check:
   were null. `drop_nulls=false` shows them; the wide shape keeps them already.
 - It also names a station whose list begins after the window (where no station of the list was read, `no-station-read`
   names them all).
-- That warning is told for a list of ids only, not for a point, box, name or `rank`, and not where every station
-  is empty. A station whose dates were left out for another series or half window is named by
+- That warning is told for a list of ids only, not for a point, box, name or `rank`, and not for the stations that were read
+  where none of them has rows (`parameter-without-rows` names them). A station whose dates were left out for another series or half window is named by
   `other-window-left-out`, not here.
 
 </details>
