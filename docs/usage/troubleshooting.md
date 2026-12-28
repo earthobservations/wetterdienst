@@ -25,7 +25,8 @@ This is no failure: an empty frame in Python, exit 0 with that line on stderr, a
 `stations` over REST. The `warnings` of the `metadata` block usually say why
 ([partial answers](restapi/partial-answers.md), [warning codes](warnings.md)).
 
-- **No warning**: nothing matched (`stations` gives no warning for that), or see *Also check* below.
+- **No warning**: `stations` gives none for a name, box or distance that matches nothing. Else see *Also check*
+  below.
 - **`no-station-read`**: every station of the selection begins after the window, or none matched. Check with
   `stations`.
 - **`no-station-within-distance`**: no station near the point of `interpolate` or `summarize`. Widen the radius, as
@@ -39,7 +40,9 @@ This is no failure: an empty frame in Python, exit 0 with that line on stderr, a
 - **`other-window-left-out`**: the source has no value of the parameter's window on these dates. Do not retry: it
   is not a failure.
 - **`window-not-closed`**: the day, month or year is not over. Ask again after it closes.
-- **`file-skipped`, `source-data-left-out`**: a file of the provider could not be used. Try later, or report it.
+- **`file-skipped`**: a file of the provider could not be used. Try later, or report it, as the message says.
+- **`source-data-left-out`** (`interpolate`, `summarize`): the estimate was made from less than the source holds.
+  Read the cause it names: only a skipped file or a window still open is worth asking again.
 - **`station-skipped`**: too little data for `min_coverage`. Lower `min_coverage`.
 
 Also check:
@@ -204,14 +207,6 @@ It is one warning whatever the number of stations or causes, and an estimate tel
 
 </details>
 
-### `No station found ... went without the directory` (502)
-
-The lookup of the stations skipped a directory of the provider's server (empty, missing, or with no description), so a
-station only it lists is not found. The station may well exist: try again later.
-
-A 404 for the same station means every
-directory was listed and none has it, or the skipped one lists files and this is not one of them.
-
 ## Missing extra or key
 
 ### `... requires <package>, which is not installed` (501 `dependency-missing`)
@@ -266,6 +261,14 @@ network, the proxy (`Settings(fsspec_client_kwargs={"trust_env": True})`, see
 `DownloadError`, 502 `upstream-failed`, or 504 `upstream-timeout`. The provider answered with an error status, cut the
 answer short, or sent a file in a layout the parser does not know. Try again later. If the provider changed its files,
 that is a [bug to report](#reporting-a-problem). The request itself was valid.
+
+### `No station found ... went without the directory` (502)
+
+The lookup of the stations skipped a directory of the provider's server (empty, missing, or with no description), so a
+station only it lists is not found. The station may well exist: try again later.
+
+A 404 for the same station means every
+directory was listed and none has it, or the skipped one lists files and this is not one of them.
 
 ### `upstream-quota-exhausted` (503) or `ProviderRateLimitError`
 

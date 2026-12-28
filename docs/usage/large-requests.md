@@ -511,7 +511,7 @@ The Explorer calls the REST API, so it is held to the backend's limits (see
 
 - The newest window is used when the record is more than 90 % of one answer. The dates you type or share are never
   replaced, while the selection stays within one dataset.
-- Where a range is required (1, 5 and 10 minute data), it starts
+- For the values of stations, a required range (1, 5 and 10 minute data) starts
   with the newest window of at most 100,000 values, where one day of it fits.
 - A refusal over rows (or, for a series of stations, over stations) says, in the page's language, what the request
   comes to and what to narrow: a shorter date range, fewer parameters or, for a series of stations, fewer stations. An
