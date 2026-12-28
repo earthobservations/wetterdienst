@@ -271,6 +271,20 @@ def skip_if_upstream_problem(response: Any) -> None:  # noqa: ANN401
 FROST_RESOLVER_ON_MACOS = pytest.mark.resolver_fails("frost.met.no", platform="darwin")
 
 
+#: set on a test whose call ran into its time limit
+_TIMED_OUT = pytest.StashKey[bool]()
+
+
+def _time_limit_of(item: pytest.Item) -> float:
+    """Read how long the call of a remote test may take: what its `time_limit` marker names, else the default."""
+
+    def named(seconds: float) -> float:
+        return seconds
+
+    marker = item.get_closest_marker("time_limit")
+    return named(*marker.args, **marker.kwargs) if marker else _REMOTE_TIME_LIMIT
+
+
 def _unresolved_hosts_of(item: pytest.Item) -> tuple[str, ...]:
     """Read the hosts a test's `resolver_fails` marker names, on the platform the marker is meant for.
 
@@ -341,6 +355,10 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
     attempts are used up: this suite reruns a timeout or a 5xx twice, and a test that passes on the
     second try should still pass rather than skip.
 
+    The call is also held to the time limit of a remote test (`_REMOTE_TIME_LIMIT`, or what the test names with
+    `@pytest.mark.time_limit`), each attempt to its own, except on Windows (see `_fail_over_time_limit`). A test that
+    runs into it fails: it does not skip, and it is not run again.
+
     Not applied to the setup phase: a fixture that downloads and meets an outage still errors.
     Nor does it reach a test that goes through the CLI or the REST API, which turn a failed request
     into an exit code or a response before the exception can get here.
@@ -348,7 +366,11 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
     if item.get_closest_marker("remote") is None:
         return (yield)
     try:
-        return (yield)
+        with _fail_over_time_limit(_time_limit_of(item)):
+            return (yield)
+    except RemoteTimeLimitError:
+        item.stash[_TIMED_OUT] = True
+        raise
     except Exception as error:
         if _rerun_will_retry(item, error):
             raise
@@ -695,6 +717,15 @@ _HANG_TIMEOUT = 300
 #: how long after that a process that did not take the interruption is ended, in seconds
 _HANG_BACKSTOP = 60
 
+#: how long the call of a `remote` test may take before it is failed, in seconds (GH-5205). A provider that serves
+#: slowly keeps a test going without ever failing it: the client's timeout bounds each silence and not the whole
+#: (GH-2258). Over 54 green jobs the slowest test without a limit of its own took 291 s and nearly all of the
+#: others under 150 s. The tests that are slow by what they ask for name theirs with `@pytest.mark.time_limit`
+_REMOTE_TIME_LIMIT = 600
+#: how often the interruption is repeated after the limit, in seconds: leaving a thread pool waits for its downloads,
+#: which the first one does not end
+_REMOTE_TIME_LIMIT_AGAIN = 10
+
 #: the stderr of the process as it was before pytest captured it, which is where the stacks of a hang can be read;
 #: None before `pytest_configure`
 _REAL_STDERR: TextIO | None = None
@@ -789,6 +820,45 @@ def _fail_if_hung(seconds: float) -> Generator[None]:
             faulthandler.cancel_dump_traceback_later()
 
 
+class RemoteTimeLimitError(BaseException):
+    """Say that a `remote` test ran into its time limit.
+
+    No `Exception`, so that neither a provider that answers around a failed file (`except Exception`) nor the skip of an
+    upstream outage takes it, and `--rerun-except` keeps it from being run again.
+    """
+
+
+@contextmanager
+def _fail_over_time_limit(seconds: float) -> Generator[None]:
+    """Fail what runs inside once it has run for `seconds`, with the stacks of all threads.
+
+    The alarm interrupts a wait, and again every `_REMOTE_TIME_LIMIT_AGAIN` seconds. It does not end the process where
+    the interruption is not taken (native code that does not return), unlike `_fail_if_hung`: pytest-rerunfailures runs
+    a test whose worker died again, which would cost the limit twice more. That is left to the job's limit.
+
+    No limit where `SIGALRM` is missing (Windows). The download of several files waits there on a thread pool, which
+    nothing interrupts, so only the end of the process would stop it.
+    """
+    if not hasattr(signal, "setitimer"):
+        yield
+        return
+
+    def alarm(_signum: int, _frame: object) -> None:
+        message = (
+            f"the test ran into the time limit of a remote test, {seconds:g} seconds: the provider it asks may be "
+            f"serving slowly.\n{_stacks_of_all_threads()}"
+        )
+        raise RemoteTimeLimitError(message)
+
+    previous = signal.signal(signal.SIGALRM, alarm)
+    signal.setitimer(signal.ITIMER_REAL, seconds, _REMOTE_TIME_LIMIT_AGAIN)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
 @pytest.fixture
 def _fixed_retrieval_time(monkeypatch: pytest.MonkeyPatch) -> None:
     """Give every `metadata` block the same `retrieved_at`, so that two writings of one result can be compared."""
@@ -813,13 +883,35 @@ def _no_response_left_over() -> None:
 def _offline_test_ends(request: pytest.FixtureRequest) -> Generator[None]:
     """Fail an offline test that has not ended after `_HANG_TIMEOUT` seconds, see `_fail_if_hung`.
 
-    Not the tests marked `remote`, `slow` or `explorer`, which wait on a network or a browser for as long as they take.
+    Not the tests marked `remote`, `slow` or `explorer`, which wait on a network or a browser. A `remote` test has a
+    limit of its own, in `pytest_runtest_call`.
     """
     if any(request.node.get_closest_marker(name) for name in ("remote", "slow", "explorer")):
         yield
         return
     with _fail_if_hung(_HANG_TIMEOUT):
         yield
+
+
+@pytest.fixture(autouse=True)
+def _downloads_end_with_the_limit(request: pytest.FixtureRequest) -> Generator[None]:
+    """Hold each download of a remote test to the test's time limit, in place of the library's hour (GH-5205).
+
+    A test that ran into its limit leaves the threads of a download of several files behind, and a pytest process
+    that runs without workers, as the one of the `cflake` tests does, waits for them before it exits. So after such a
+    test the cap stays: a second attempt of one of those downloads reads it when it begins. Set by hand, for the reason
+    `_no_fetch_ahead_unless_asked_for` gives.
+    """
+    if request.node.get_closest_marker("remote") is None:
+        yield
+        return
+    from wetterdienst.util import network  # noqa: PLC0415
+
+    original = network.MAX_DOWNLOAD_SECONDS
+    network.MAX_DOWNLOAD_SECONDS = _time_limit_of(request.node)
+    yield
+    if not request.node.stash.get(_TIMED_OUT, default=False):
+        network.MAX_DOWNLOAD_SECONDS = original
 
 
 @pytest.fixture(autouse=True)

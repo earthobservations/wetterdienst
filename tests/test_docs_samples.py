@@ -1654,6 +1654,8 @@ def test_python_samples_run(path: Path, tmp_path: Path, monkeypatch: pytest.Monk
 
 @pytest.mark.remote
 @pytest.mark.slow
+# all pages in one test, each cell with a limit of its own: the step that runs it has the limit of the whole
+@pytest.mark.time_limit(3600)
 # never rerun: the suite reruns a failure that names a timeout or a 5xx, which the errors of the cells that the failure
 # quotes do, and a second run would start the document again, in the time the first one left
 @pytest.mark.flaky(reruns=0)

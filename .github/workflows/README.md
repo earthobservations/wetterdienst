@@ -250,10 +250,10 @@ a few minutes and have 15 to 30, the link check 45. The remote matrix has 90 min
 and 120 for its macOS legs; it had 180. A normal Ubuntu leg takes about 25 to 40 minutes and a Windows leg up to about
 50. In a run that DWD serves slowly its downloads crawl in every worker at once: on 2026-12-24 and 25 at least eight
 pull request legs were cancelled at the former 60 minutes with 39 to 96 % of the tests done (GH-5112). At the speed
-seen most of them would have ended within 90, the slowest would not. A macOS leg is slower (HDF5 and the extras are
-built from source on Python 3.15 there). A hang in a remote test has no limit of its own and is stopped by the job's: such a
-leg no longer holds its runner for three hours (`macos-26-intel` once for 216 minutes, with the queue
-behind it). The offline coverage job has 45. The time spent queued for a runner does not count. When a job legitimately outgrows
+seen most of them would have ended within 90, the slowest would not. A macOS leg is slower. Except on Windows, the
+call of a remote test is held to 10 minutes, or what the test names (`tests/conftest.py`, GH-5205). What that does
+not stop (a hang on Windows or in native code) is stopped by the job's limit: such a leg no longer holds its runner for
+three hours (`macos-26-intel` once for 216 minutes, with the queue behind it). The offline coverage job has 45. The time spent queued for a runner does not count. When a job legitimately outgrows
 its limit, raise it in the workflow and here.
 
 ## Credentials

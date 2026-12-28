@@ -1,14 +1,17 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""Tests for the watchdog that fails an offline test which does not end (GH-3723)."""
+"""Tests for the watchdogs: of an offline test which does not end (GH-3723), of a slow remote one (GH-5205)."""
 
 from __future__ import annotations
 
+import os
 import signal
 import subprocess
 import sys
 import textwrap
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -104,3 +107,124 @@ def test_without_a_timer_the_process_is_ended_with_the_stacks() -> None:
 
     assert result.returncode != 0
     assert "Timeout (0:00:01)!" in result.stderr
+
+
+def _wait_in_short_steps() -> None:
+    """Wait as `fsspec.asyn.sync` does: on an event, a second at a time."""
+    never = threading.Event()
+    for _ in range(600):
+        never.wait(0.1)
+
+
+@needs_itimer
+def test_a_slow_remote_test_is_failed_and_told_of_the_time_limit() -> None:
+    """The error names the limit and is no `Exception`, and the alarm and its handler are gone after it."""
+    previous = signal.getsignal(signal.SIGALRM)
+
+    with (
+        pytest.raises(conftest.RemoteTimeLimitError, match=r"time limit of a remote test, 0\.3 seconds"),
+        conftest._fail_over_time_limit(0.3),  # noqa: SLF001
+    ):
+        _wait_in_short_steps()
+
+    assert not issubclass(conftest.RemoteTimeLimitError, Exception)
+    assert signal.getsignal(signal.SIGALRM) is previous
+
+
+def test_without_the_alarm_a_remote_test_has_no_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows: nothing is armed, not the end of the process either, which would have the test run again."""
+    monkeypatch.delattr(signal, "setitimer", raising=False)
+    armed = []
+    monkeypatch.setattr(conftest, "_end_the_process_after", armed.append)
+
+    with conftest._fail_over_time_limit(0.01):  # noqa: SLF001
+        time.sleep(0.05)
+
+    assert not armed
+
+
+@needs_itimer
+def test_a_thread_pool_that_is_waited_for_does_not_hold_the_time_limit_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The first interruption leaves the pool, which waits for its threads: the next one ends the wait."""
+    monkeypatch.setattr(conftest, "_REMOTE_TIME_LIMIT_AGAIN", 0.3)
+    release = threading.Event()
+    started = time.monotonic()
+
+    try:
+        with (
+            pytest.raises(conftest.RemoteTimeLimitError),
+            conftest._fail_over_time_limit(0.3),  # noqa: SLF001
+            ThreadPoolExecutor(1) as pool,
+        ):
+            list(pool.map(release.wait, [30]))
+    finally:
+        release.set()
+
+    assert time.monotonic() - started < 20
+
+
+_SLOW_REMOTE = """
+import time
+from pathlib import Path
+
+import pytest
+
+from tests import conftest
+
+conftest._REMOTE_TIME_LIMIT = 0.5
+
+
+def _take(name, seconds):
+    with Path(__file__).with_name(f"{name}.count").open("a") as count:
+        count.write("x")
+    for _ in range(int(seconds * 10)):
+        time.sleep(0.1)
+
+
+@pytest.mark.remote
+def test_slow():
+    try:
+        _take("slow", 30)
+    except Exception:
+        pytest.fail("an `except Exception` took the time limit")
+
+
+def test_after_the_timed_out_one():
+    from wetterdienst.util import network
+
+    assert network.MAX_DOWNLOAD_SECONDS == 0.5
+
+
+@pytest.mark.remote
+@pytest.mark.time_limit(20)
+def test_with_a_limit_of_its_own():
+    _take("own", 1)
+
+
+@pytest.mark.remote
+@pytest.mark.time_limit(seconds=30)
+def test_after():
+    from wetterdienst.util import network
+
+    assert network.MAX_DOWNLOAD_SECONDS == 30
+"""
+
+
+@needs_itimer
+def test_a_slow_remote_test_fails_once_and_the_run_goes_on(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is not skipped as an outage and not run again, a marker raises the limit, and the next test reports."""
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(filter(None, [str(_ROOT), os.environ.get("PYTHONPATH", "")])))
+    pytester.makeconftest("pytest_plugins = ['tests.conftest']\n")
+    pytester.makepyfile(test_inner=_SLOW_REMOTE)
+    pytester.makeini(
+        "[pytest]\nmarkers =\n    remote: x\n    time_limit(seconds): x\n"
+        "reruns = 2\naddopts = --only-rerun HungTestError --rerun-except ^RemoteTimeLimitError:\n"
+    )
+
+    result = pytester.runpytest_subprocess("-p", "no:randomly", "-p", "no:cacheprovider", "-rf")
+
+    result.assert_outcomes(failed=1, passed=3)
+    result.stdout.fnmatch_lines(["*RemoteTimeLimitError: the test ran into the time limit of a remote test, 0.5*"])
+    assert (pytester.path / "slow.count").read_text() == "x"
