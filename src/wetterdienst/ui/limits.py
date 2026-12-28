@@ -17,7 +17,7 @@ one off. They hold for the REST API and the MCP tools, which are its routes; the
   upper bound: for each station, the readings its resolution can hold between the start of its record and the end
   of it, within the window of the request, times the parameters asked for. The end a station list states lags the
   data of a station that is still reporting, so one that is recent enough is counted to now (`_counted_end`,
-  GH-5149), and one that is a date to the end of that day. The periods the request reads narrow it
+  GH-5149), and one at midnight UTC to the end of that day. The periods the request reads narrow it
   as well: `periods=recent` of a provider that reads per period holds what that release reaches back
   (`_assumed_start`, with the span the request gives for the dataset), not the whole record of the station
   (GH-3249), and `periods=now` alone the days that release holds, as measured on the real files (`_now_span_of`,
@@ -413,10 +413,10 @@ def _utc(value: dt.datetime) -> dt.datetime:
 def _counted_end(now: dt.datetime) -> pl.Expr:
     """Give the instant up to which the rows of a station are counted, from the end its station list states (GH-5149).
 
-    By the columns `end_timestamp` and `resolution`, as `end_timestamp`. An end at midnight is a date, whose whole day
-    holds readings. An end no more than the lag of the resolution (`_LIST_END_LAG`) before now may be of a station that
-    is still reporting, so it is counted to now, or to the end of its day where that is later. A station the list states
-    no end for keeps none.
+    By the columns `end_timestamp` and `resolution`, as `end_timestamp`. An end at midnight UTC is a date, whose whole
+    day holds readings. An end no more than the lag of the resolution (`_LIST_END_LAG`) before now may be of a station
+    that is still reporting, so it is counted to now, or to the end of its day where that is later. A station the list
+    states no end for keeps none.
     """
     import polars as pl  # noqa: PLC0415
 

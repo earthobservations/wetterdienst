@@ -28,8 +28,8 @@ Types of changes:
   which a selection by a point has always answered; a generated client now knows it (GH-5180)
 - The row limit of the REST API no longer counts a station only up to the end date of its station
   list, which lags the data: a date at most a week old (62 days monthly, 732 annual) counts to now,
-  and every date to the end of its day. Estimates are higher, so a request near the limit that was
-  let through before can be a 400 `limit-exceeded` (GH-5149)
+  and an end at midnight UTC to the end of its day. Estimates are higher, so a request near the
+  limit that was let through before can be a 400 `limit-exceeded` (GH-5149)
 
 ## [0.211.0] - 2026-12-28
 

@@ -111,7 +111,7 @@ export function countReadings(resolution: Resolution, start: number, end: number
 
 /**
  * The instant up to which the rows of a station are counted, from the end its list states, as the
- * server counts it (`_counted_end`): a date (an end at midnight) to the end of its day, and one no
+ * server counts it (`_counted_end`): a date (an end at midnight UTC) to the end of its day, and one no
  * more than the lag of the resolution before now to now, or to the end of its day where that is later.
  */
 function countedEnd(end: number, resolution: Resolution, now: number): number {
