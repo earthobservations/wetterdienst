@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { oneStartAtATime } from '../setup/start-lock'
 
 const helper = pathToFileURL(fileURLToPath(new URL('../setup/start-lock.ts', import.meta.url))).href
@@ -14,6 +14,7 @@ describe('oneStartAtATime (GH-5142)', () => {
   const folder = mkdtempSync(join(tmpdir(), 'start-lock-'))
   const lock = join(folder, '.data', 'start.lock')
   afterEach(() => rmSync(join(folder, 'log'), { force: true }))
+  afterAll(() => rmSync(folder, { recursive: true, force: true }))
 
   it('lets the start of one process wait for that of another', async () => {
     const log = join(folder, 'log')
