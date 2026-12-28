@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { captionOf, cellHash, convertMyst, resolvePath, sectionOf, shiftHeadings } from '../../modules/docs/convert'
+import { captionOf, cellHash, convertMyst, README_ICON, resolvePath, sectionOf, shiftHeadings } from '../../modules/docs/convert'
 import { closesFence, fenceOf, headingOf } from '../../modules/docs/lines'
 
 // The conversion of MyST into what the app renders and the `.md` serves (GH-3419), and the ids the link check holds links to. The
@@ -253,16 +255,18 @@ describe('convertMyst', () => {
     ])
   })
 
-  it('serves the images of docs/assets itself, and the README\'s copies of them for GitHub too', () => {
-    const result = convertMyst('![a](../assets/summary.png)\n\n<img src="https://raw.githubusercontent.com/earthobservations/wetterdienst/main/docs/assets/interpolation.png" alt="x"/>\n\n![e](https://example.org/e.png)\n', base)
-    expect(result.body).toBe('![a](/_doc-assets/summary.png)\n\n<img src="/_doc-assets/interpolation.png" alt="x"/>\n\n[e](https://example.org/e.png)\n')
+  it('draws the README\'s icon from the app\'s own file, which GitHub and PyPI read in the repository', () => {
+    expect(convertMyst(`<img src="${README_ICON}" alt=""/>\n`, base).body).toBe('<img src="/icon.svg" alt=""/>\n')
+    const repository = fileURLToPath(new URL('../../../', import.meta.url))
+    expect(readFileSync(`${repository}README.md`, 'utf-8')).toContain(README_ICON)
+    expect(readFileSync(`${repository}assets/icon.svg`, 'utf-8')).toBe(readFileSync(`${repository}app/public/icon.svg`, 'utf-8'))
   })
 
   it('loads no image of another host: a badge is its alt text, a lone image a link', () => {
     const result = convertMyst('[![DOI](https://zenodo.org/badge/1.svg)](https://zenodo.org/badge/latestdoi/1) and ![chart](https://example.org/c.png)\n', base)
     expect(result.body).toBe('[DOI](https://zenodo.org/badge/latestdoi/1) and [chart](https://example.org/c.png)\n')
-    const html = '<a href="https://jb.gg/x"><img src="https://resources.jetbrains.com/j.svg" alt="JetBrains logo" width="224"/></a> <img src="https://wetterdienst.eobs.org/stripes.svg" alt="own"/> <img src="/_doc-assets/a.png" alt="local"/>\n'
-    expect(convertMyst(html, base).body).toBe('<a href="https://jb.gg/x">JetBrains logo</a> <img src="https://wetterdienst.eobs.org/stripes.svg" alt="own"/> <img src="/_doc-assets/a.png" alt="local"/>\n')
+    const html = '<a href="https://jb.gg/x"><img src="https://resources.jetbrains.com/j.svg" alt="JetBrains logo" width="224"/></a> <img src="https://wetterdienst.eobs.org/stripes.svg" alt="own"/> <img src="/a.png" alt="local"/>\n'
+    expect(convertMyst(html, base).body).toBe('<a href="https://jb.gg/x">JetBrains logo</a> <img src="https://wetterdienst.eobs.org/stripes.svg" alt="own"/> <img src="/a.png" alt="local"/>\n')
   })
 
   it('includes a file from the marker the app starts at, else from `:start-after:`, and from a line', () => {
