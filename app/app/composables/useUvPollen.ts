@@ -6,6 +6,7 @@ import { API_FETCH, readJsonAnswer } from '~/utils/api-answer'
 import { fetchRetrying } from '~/utils/fetch-retry'
 import { pollenRegions } from '~/utils/pollen-regions'
 import { inGermany, nearestUvPlace, pollenPartsOfState, pollenRegionsQuery, pollenValuesQuery, stateOfStation, stateQuery, uvPlaceQuery, uvValuesQuery } from '~/utils/uv-pollen'
+import { withinDeadline } from '~/utils/within-deadline'
 
 /** The UV index of the place nearest to the forecast station: the place and how far it is, and the rows of the file */
 export interface UvAnswer {
@@ -53,9 +54,20 @@ export function useUvPollen(point: MaybeRefOrGetter<ForecastPoint | null>) {
     return json.values ?? []
   }
 
+  // a read of stations is given up after a while (GH-5199), as well as where its station is left
+  function readStations<T>(query: Record<string, string | number>, left?: AbortSignal): Promise<T> {
+    return withinDeadline((deadline) => {
+      // `AbortSignal.any` is too young for some browsers still in use
+      const either = new AbortController()
+      for (const signal of [left, deadline])
+        signal?.addEventListener('abort', () => either.abort(), { once: true })
+      return $fetch<T>('/api/stations', { query, signal: either.signal, ...API_FETCH })
+    }) as Promise<T>
+  }
+
   async function fetchUv(here: { latitude: number, longitude: number }, ticket: number, signal: AbortSignal) {
     try {
-      const res = await $fetch<StationsResponse>('/api/stations', { query: uvPlaceQuery(here), signal, ...API_FETCH })
+      const res = await readStations<StationsResponse>(uvPlaceQuery(here), signal)
       const place = nearestUvPlace(here, res.stations ?? [])
       if (!place || ticket !== uvTicket)
         return
@@ -70,11 +82,11 @@ export function useUvPollen(point: MaybeRefOrGetter<ForecastPoint | null>) {
 
   async function fetchPollen(here: { latitude: number, longitude: number }, ticket: number, signal: AbortSignal) {
     try {
-      const nearest = await $fetch<StationsResponse>('/api/stations', { query: stateQuery(here), signal, ...API_FETCH })
+      const nearest = await readStations<StationsResponse>(stateQuery(here), signal)
       const state = stateOfStation(here, nearest.stations ?? [])
       if (!state || ticket !== pollenTicket)
         return
-      const regions = await pollenRegions(() => $fetch<{ stations: Station[] }>('/api/stations', { query: pollenRegionsQuery(), ...API_FETCH }))
+      const regions = await pollenRegions(() => readStations<{ stations: Station[] }>(pollenRegionsQuery()))
       const parts = pollenPartsOfState(state, regions)
       if (!parts.length || ticket !== pollenTicket)
         return

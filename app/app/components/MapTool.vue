@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { LocationQueryRaw } from 'vue-router'
 import type { ProviderNetworkCoverageAnswer, ProviderNetworkCoverageResponse, Station } from '#shared/types/api'
 import type { GhcnStationColumns } from '#shared/types/ghcn-stations'
 import type { CloserStation, MapLayer, MapState, MeasuredSource, PickedStation, PlacedStation, PlaceOrigin, Point, ReportingRule } from '~/utils/map-tool'
@@ -517,8 +518,18 @@ const { position: rememberedPosition } = useMyLocation()
  */
 let readerChoices = 0
 let choicesAtPress = 0
-function onLocate() {
+let left = false
+onBeforeUnmount(() => {
+  left = true
+})
+// the position is taken from the press, not from the button's `position`: the panel of a station that arrives meanwhile (the address's, its list still
+// loading) takes the button out of the page, and with it what it would emit (GH-5202)
+function onLocate(asked: Promise<Point | null>) {
   choicesAtPress = readerChoices
+  void asked.then((point) => {
+    if (point && !left)
+      onPosition(point)
+  })
 }
 // "Forget my position" takes the position off the map and out of the panel: the mark, the place it made (the station
 // stays picked, as the reader's station, with no place apart from it) and a lookup that was waiting for the list
@@ -546,7 +557,6 @@ function pickPosition(point: Point) {
 
 function onPosition(point: Point) {
   myPosition.value = point
-  // a station picked from the list or the map needs no count: the panel of the station takes the button, and with it the answer, out of the page
   if (readerChoices !== choicesAtPress)
     return
   locateCount.value++
@@ -709,6 +719,12 @@ function onGroup(count: number, reportingCount: number | null) {
 }
 onBeforeUnmount(() => clearTimeout(groupAnnouncement))
 
+/** A row of the list: the reader's choice, as a click on the map is */
+function pickListed(station: PlacedStation) {
+  readerChoices++
+  choose(station, { focus: true })
+}
+
 function back() {
   const id = selectedId.value
   selectedId.value = null
@@ -811,6 +827,18 @@ watch(listStatus, (status) => {
   }
 })
 takeAddressPoint(initialQuery)
+/** The position of the address that waits for the list is no longer wanted: nor is the place it made, which a change of the layer would pick a station for */
+function dropAddressPoint() {
+  pendingAddressPoint = null
+  typedPoint.value = null
+  takenPoint = null
+  if (!selectedId.value) {
+    anchor.value = null
+    origin.value = { kind: 'unknown' }
+    // with no place there is nothing for a new list to pick again
+    reselect = false
+  }
+}
 
 // A change of layer or dataset, and the list that comes after it. The id of a station is the id in the list of
 // one view (DWD's forecast points and its measuring stations number their stations alike, and 59 of the ids are
@@ -972,6 +1000,7 @@ function chosenText(station: PlacedStation, list: PlacedStation[], point: Point)
 }
 /** The nearer station that has stopped, picked in place of the one that reports: its record can matter for the history and the stripes */
 function pickCloser(closer: CloserStation) {
+  readerChoices++
   choose(closer.station, { point: anchor.value ?? undefined, from: origin.value, focus: true })
 }
 /** Where the place is from, as the panel tells it */
@@ -1043,6 +1072,16 @@ function copyImageAddress() {
 // the reader's own position is not written into the address, which is copied and shared: the station is
 /** The place the address says: the one picked beside a station, or the position of the address's own that no station is within reach of (GH-3790); a click that finds no station is not written, as before */
 const addressPlace = computed(() => place.value ?? (!selectedId.value && noStationNear.value && anchor.value && typedPoint.value && distanceKm(anchor.value, typedPoint.value) < 0.001 ? anchor.value : null))
+/** An address without the text of the search: what the map itself is read from */
+const mapQuery = ({ q: _, ...rest }: Record<string, unknown>) => JSON.stringify(rest)
+/** The address the page wrote last and has not seen yet: what tells its own write from a navigation to the same keys (GH-5202) */
+let written: string | null = null
+function replaceAddress(query: LocationQueryRaw) {
+  // a write of what the address says already is no navigation and is not waited for
+  const said = JSON.stringify(query)
+  written = said === JSON.stringify(router.currentRoute.value.query) ? null : said
+  void router.replace({ query }).catch(() => {})
+}
 const state = computed<MapState>(() => ({ layer: layer.value, source: source.value, stationId: selectedId.value, place: origin.value.kind === 'position' ? null : addressPlace.value }))
 const queryOf = (map: MapState) => JSON.stringify(stateToQuery(map))
 
@@ -1055,7 +1094,7 @@ function writeAddress() {
   // replaced by this one (the router lets the newer navigation cancel the older), and does not land after it. A
   // rejected or duplicate navigation is no error of the page
   addressText = searchText()
-  void router.replace({ query: { ...rest, ...stateToQuery(state.value), ...(addressText ? { q: addressText } : {}), ...(warningsOn.value ? { warnings: '1' } : {}) } }).catch(() => {})
+  replaceAddress({ ...rest, ...stateToQuery(state.value), ...(addressText ? { q: addressText } : {}), ...(warningsOn.value ? { warnings: '1' } : {}) })
 }
 watch(state, writeAddress)
 // the text of the panel's search is in the address too (`?q=`, GH-4843), written once the typing pauses, and never a history entry of its own
@@ -1065,7 +1104,7 @@ function writeSearch() {
     return
   const { q: _, ...rest } = router.currentRoute.value.query
   addressText = searchText()
-  void router.replace({ query: { ...rest, ...(addressText ? { q: addressText } : {}) } }).catch(() => {})
+  replaceAddress({ ...rest, ...(addressText ? { q: addressText } : {}) })
 }
 // a pause that ends while the reader is changing the language or leaving does not cancel that move: the write waits for it, and is not made on another page
 const whenStill = useWhenStill()
@@ -1076,7 +1115,7 @@ watch(warningsOn, (on) => {
   if (props.example)
     return
   const { warnings: _, ...rest } = route.query
-  void router.replace({ query: { ...rest, ...(on ? { warnings: '1' } : {}) } }).catch(() => {})
+  replaceAddress({ ...rest, ...(on ? { warnings: '1' } : {}) })
 })
 // the tour's copy takes nothing from the address, which is the reader's
 watch(() => route.query.warnings, (value) => {
@@ -1087,13 +1126,22 @@ watch(() => route.query.warnings, (value) => {
 // An address that names another map than the one shown, from outside the page (the header's search while the map is
 // open, a link): the page takes it. What the page wrote itself names what it shows already. Its station is a station
 // of the layer it names.
-/** An address without the text of the search: what the map itself is read from */
-const mapQuery = ({ q: _, ...rest }: Record<string, unknown>) => JSON.stringify(rest)
+/** The path and the hash the address had when it was last read here */
+let readAt = { path: route.path, hash: route.hash }
 watch(() => route.query, (query, before) => {
+  const from = readAt
+  readAt = { path: route.path, hash: route.hash }
   if (props.example)
     return
   // an address that differs in the text of the search alone says nothing new of the map: read again, it could say more than the map shows yet (a position
   // whose stations are on their way), and be written back without it
+  const own = JSON.stringify(query) === written
+  written = null
+  // a navigation to an address with no position (Back to a bare `/map`, also from a bare one, where the page had rewritten the one in between) drops the
+  // position that waits for the list, which the page's own writes keep (GH-5202). Not so another path (the page in another language) or another hash (a
+  // jump within the page, the skip link's `#content`, and Back from it): the address is the same one
+  if (!own && pendingAddressPoint && !pointFromQuery(query) && route.path === from.path && route.hash === from.hash)
+    dropAddressPoint()
   if (mapQuery(query) !== mapQuery(before)) {
     takeAddress(query, before)
     takeAddressPoint(query)
@@ -1435,7 +1483,7 @@ defineExpose({
             <p v-if="listStatus === 'success'" class="text-sm text-muted sm:hidden" data-testid="map-count-panel">
               {{ countLabel }}
             </p>
-            <UseMyLocation @press="onLocate" @position="onPosition" />
+            <UseMyLocation @press="onLocate" />
             <UInput
               id="map-search"
               v-model="search"
@@ -1469,7 +1517,7 @@ defineExpose({
               </p>
               <ul v-else class="map-list" data-testid="map-list">
                 <li v-for="entry in entries" :key="entry.station.station_id">
-                  <button type="button" class="map-list-item" :data-station-id="entry.station.station_id" @click="choose(entry.station, { focus: true })">
+                  <button type="button" class="map-list-item" :data-station-id="entry.station.station_id" @click="pickListed(entry.station)">
                     <span class="min-w-0">
                       <span class="block font-semibold text-highlighted break-words">{{ stationName(entry.station) }}</span>
                       <span class="block text-xs text-muted">{{ entry.station.station_id }}<template v-if="entry.station.region"> · {{ entry.station.region }}</template></span>

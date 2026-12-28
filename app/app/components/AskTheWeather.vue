@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { LocationQuery } from 'vue-router'
 import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
 import type { PlaceInLink } from '~/utils/place-link'
@@ -154,6 +155,11 @@ function claim(): number {
 // what an answer writes into the address waits for a move of the reader's to end
 const whenStill = useWhenStill()
 
+const locating = ref(false)
+let locateRequest = 0
+// the places the reader chose, counted: a position the browser gives only after one does not take its place (GH-5166)
+let readerChoices = 0
+
 // A link that names a place (`?place=02564`) asks about that station: it is looked up once, by its id, and is the
 // place of the visit (it writes nothing)
 const placeFailed = ref(false)
@@ -241,6 +247,9 @@ function answerLinkByEntry(entry: SavedPlace) {
   return lookedUp
 }
 watch(() => route.query.place, (id) => {
+  // a station that the address comes to name (Back, Forward, a link) is the reader's later choice, the one shown as well (GH-5202)
+  if (typeof id === 'string' && /^\w+$/.test(id))
+    choseByHand()
   if (typeof id !== 'string' || !/^\w+$/.test(id) || id === place.value.id) {
     // the link no longer names the station that could not be looked up (it names none, or the place that is shown): its notice goes, and the answers of the place come back
     if (outage.value?.kind === 'link')
@@ -284,6 +293,10 @@ async function resolveTown(town: PlaceInLink, ticket: number, label?: string): P
 }
 /** The ticket of the latest lookup of a link's town */
 let townTicket = 0
+/** The keys of a town as one text, which the watcher below reads the address by */
+const townKeys = (query: LocationQuery | Record<string, string>) => [query.lat, query.lon, query.placeName, query.placeRegion].join('\n')
+/** The town this page is writing into the address: any other that the address comes to name is the reader's choice */
+let townWritten: string | null = null
 /** The link no longer asks for the town that could not be looked up, or is being looked up (the reader went back): its notice goes, its answer is dropped, and the answers of the place shown come back */
 function leaveLinkTown() {
   if (outage.value?.kind === 'town')
@@ -316,12 +329,17 @@ async function lookUpLinkTown(named: PlaceInLink) {
       townPending.value = linkLooking.value = false
   }
 }
-watch(() => [route.query.lat, route.query.lon, route.query.placeName, route.query.placeRegion].join('\n'), () => {
+watch(() => townKeys(route.query), (keys) => {
+  const own = keys === townWritten
+  townWritten = null
   const named = placeOfQuery(route.query)
   if (!named) {
     leaveLinkTown()
     return
   }
+  // as for a station above: Back, Forward or a link to a town is the reader's later choice (GH-5202), the page's own write of the town chosen is none
+  if (!own)
+    choseByHand()
   const current = place.value
   // the town that is the place already is not looked up again (a renamed entry's own name is the link's)
   if (current.town && (current.origin ?? current.name) === named.name && Math.abs(current.latitude - named.latitude) < 0.00006 && Math.abs(current.longitude - named.longitude) < 0.00006) {
@@ -343,12 +361,8 @@ watch(remember, (on) => {
   if (on && place.value.fromPosition)
     setPlace(place.value)
 })
-const locating = ref(false)
 const locatedText = ref('')
 const locateProblem = ref('')
-let locateRequest = 0
-// the places the reader chose, counted: a position the browser gives only after one does not take its place (GH-5166)
-let readerChoices = 0
 let choicesAtPress = 0
 // "Forget my position" (GH-4014) takes back what the position made of the place (`useMyLocation`), and a lookup of the
 // nearest station still on its way is dropped with it: its late answer would put the place back for the visit and the
@@ -478,8 +492,12 @@ async function chooseTown(town: PlaceInLink, label?: string, again: () => Promis
   if (found) {
     void whenStill(() => {
       // the reader may have chosen another place, or left, while it waited
-      if (ticket === latestPlace)
-        void router.replace({ query: queryWith(router.currentRoute.value.query, { place: null, ...queryOfPlace(town) }) }).catch(() => {})
+      if (ticket !== latestPlace)
+        return
+      const written = queryOfPlace(town)
+      // a write of what the address says already is no navigation and is not waited for
+      townWritten = townKeys(written) === townKeys(router.currentRoute.value.query) ? null : townKeys(written)
+      void router.replace({ query: queryWith(router.currentRoute.value.query, { place: null, ...NO_TOWN, ...written }) }).catch(() => {})
     })
   }
   return found
