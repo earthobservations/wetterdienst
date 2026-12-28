@@ -16,6 +16,13 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Docs]` in the live example of interpolation, a click on a station, on the map or by its name
+  in the table, compares its readings with an estimate made without it, with the mean absolute
+  difference in words and the weights of the other stations. It asks the API once, for the readings
+  of every station within 40 km (GH-5196)
+
 ### Fixed
 
 - A lookup of a station on the start page that no answer comes to is given up after a while and

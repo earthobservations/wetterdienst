@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import type { EstimateAnswer, LiveData, LiveMode, LiveParameter, LivePlace, LiveRequest, ValuesAnswer } from '~/utils/live-estimate'
+import type { Comparison } from '~/utils/live-compare'
+import type { EstimateAnswer, LiveData, LiveMode, LiveParameter, LivePlace, LiveRequest, LiveStation, ValuesAnswer } from '~/utils/live-estimate'
 import { useIntersectionObserver } from '@vueuse/core'
 import LiveEstimateNotLoaded from '~/components/LiveEstimateNotLoaded.vue'
 import recorded from '~/data/live-estimate-example.json'
 import { API_FETCH } from '~/utils/api-answer'
+import { compare, compareRequest, differenceText, meanDifference } from '~/utils/live-compare'
 import {
   dayText,
   dayView,
@@ -34,7 +36,8 @@ import { withinDeadline } from '~/utils/within-deadline'
 // (`app/data/live-estimate-example.json`, `scripts/record-live-estimate.mjs`) and asks the API only when the reader changes something: two requests
 // for each change, the estimate and the stations' readings (a third where a summary took a station beyond the nearest five). The server draws it
 // with its table, so it is read without JavaScript; the map and the chart, with Leaflet and ECharts, are fetched when they come into view, into
-// boxes of their own height.
+// boxes of their own height. A station of an interpolation, clicked on the map or in the table, is compared with an estimate made without it
+// (GH-5196): one request for the readings of every station within reach of it, and the rest in the browser (`live-compare.ts`).
 
 const props = defineProps<{ mode: string }>()
 
@@ -57,14 +60,34 @@ const WORDS = {
   centre: 'Use the centre of the map',
   explorer: 'Open in Explorer',
   retry: 'Retry',
+  compare: 'Click a station, here or on the map, to compare it with an estimate made without it.',
+  incomplete: 'Not all readings around the station could be loaded, so there is no estimate.',
   legend: 'Legend of the chart',
 }
+const MAP_WORDS = { map: 'Map of the point and the stations. Arrow keys move it, plus and minus zoom.', point: 'The point asked for', weight: 'weight' }
 /** The height a point is given where station pressure needs one and the reader has named none */
 const PRESSURE_HEIGHT = '120'
 const METHOD = '/docs/usage/interpolation/method#which-stations-are-used'
 const COUNTS = ['Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
 
-interface Shown { request: LiveRequest, data: LiveData, recorded?: boolean }
+type Filled = { height: string, at: string, by: 'pressure' | 'place' } | null
+/** A height the page filled in: for pressure, which goes when pressure does, or for a place. Either is of the point it was filled in at */
+let filled: Filled = null
+
+interface Shown {
+  request: LiveRequest
+  data: LiveData
+  recorded?: boolean
+  /** Set where the answer compares a station: the comparison, and what it was made of */
+  comparison?: Comparison
+  answer?: ValuesAnswer
+  /**
+   * The height's box when this was asked for, which the request does not tell: precipitation takes no height, but the box keeps one, hidden,
+   * for the next quantity. None for a recorded answer, whose request says it
+   */
+  box?: HeightBox
+}
+interface HeightBox { elevation: string, filled: Filled }
 
 const examples = recorded as unknown as Record<LiveMode, { request: LiveRequest, estimate: EstimateAnswer, values: ValuesAnswer }>
 function exampleOf(mode: LiveMode): Shown {
@@ -83,8 +106,25 @@ const invalid = ref('')
 const busy = ref(false)
 const failure = ref('')
 /** The request that failed, which Retry asks again */
-let failed: LiveRequest | null = null
+let failed: (() => void) | null = null
 let controller: AbortController | undefined
+
+/** The station being compared, from the click on it: an answer for it may still be on its way */
+const target = shallowRef<LiveStation | null>(null)
+/** The last answer of a point shown before a comparison, and its day, which the way back restores */
+let before: { shown: Shown, date: string } | null = null
+/** True once the page runs: a station's name is a button only where a click on it does something */
+const interactive = ref(false)
+onMounted(() => interactive.value = true)
+
+/** True where a station of what is shown can be compared: an interpolation, and the method chosen is still it */
+const comparable = computed(() => interactive.value && mode.value === 'interpolation' && shown.value.request.mode === 'interpolation')
+
+/** The station compared whose comparison is drawn, is the one chosen and has no failed request: a click on it has nothing to do */
+const current = computed(() => {
+  const id = shown.value.comparison?.station.id
+  return id !== undefined && target.value?.id === id && !failure.value ? id : undefined
+})
 
 const view = computed(() => dayView(shown.value.data, shown.value.request, date.value))
 const dates = computed(() => shown.value.data.estimates.map(row => row.date))
@@ -122,7 +162,15 @@ function give(error: unknown): string {
   return 'The API did not answer.'
 }
 
-async function ask(request: LiveRequest) {
+const heightBox = (): HeightBox => ({ elevation: String(form.elevation), filled })
+/** The boxes as they were for an answer */
+function boxesOf({ request, box }: Shown) {
+  filled = box?.filled ?? null
+  Object.assign(form, formOf(request), box && { elevation: box.elevation })
+}
+
+/** Ask for `request`, or with a station for the comparison of it, which `request` is the interpolation at */
+async function ask(request: LiveRequest, station: LiveStation | null = null, box = heightBox()) {
   controller?.abort()
   const own = new AbortController()
   controller = own
@@ -137,9 +185,22 @@ async function ask(request: LiveRequest) {
     }) as Promise<T>
   }
   try {
+    let next: Shown
     let estimate: EstimateAnswer
     let values: ValuesAnswer | null = null
-    if (request.mode === 'summary') {
+    if (station) {
+      values = await get<ValuesAnswer>(compareRequest(request))
+      if (own.signal.aborted)
+        return
+      const comparison = compare(request, station, values)
+      if (!comparison) {
+        failed = () => ask(request, station, box)
+        failure.value = WORDS.incomplete
+        return
+      }
+      next = { request, data: comparison.data, comparison, answer: values }
+    }
+    else if (request.mode === 'summary') {
       // the nearest stations are not the answer's to say, so they are asked for beside it
       ;[estimate, values] = await Promise.all([get<EstimateAnswer>(estimateRequest(request)), get<ValuesAnswer>(valuesRequest(request, []))])
       // where the nearest all had gaps, the summary took one farther off, whose readings are asked for by its id
@@ -161,7 +222,8 @@ async function ask(request: LiveRequest) {
     }
     if (own.signal.aborted)
       return
-    show({ request, data: liveData(estimate, values) })
+    next ??= { request, data: liveData(estimate!, values) }
+    show({ ...next, box })
     failed = null
     failure.value = ''
   }
@@ -169,7 +231,7 @@ async function ask(request: LiveRequest) {
     // one that was overtaken says nothing: its successor does
     if (own.signal.aborted)
       return
-    failed = request
+    failed = () => ask(request, station, box)
     failure.value = give(error)
   }
   finally {
@@ -185,6 +247,9 @@ function submit() {
   pristine.value = false
   leaveHeight()
   const read = readForm(form, mode.value, parameter.value)
+  // another point than the station's ends the comparison of it
+  if (target.value && !('error' in read) && (read.request.latitude !== target.value.latitude || read.request.longitude !== target.value.longitude))
+    target.value = null
   if ('error' in read) {
     invalid.value = read.error
     // the message stands with the boxes, which may be folded: a click on the map or the switch of the method gets here too
@@ -199,7 +264,20 @@ function submit() {
   invalid.value = ''
   // another request than the one that failed
   failure.value = ''
-  void ask(read.request)
+  const { comparison, answer, request } = shown.value
+  // another height alone is worked out from the readings at hand
+  if (comparison && answer && comparison.station.id === target.value?.id && request.elevation !== read.request.elevation
+    && JSON.stringify(compareRequest(request)) === JSON.stringify(compareRequest(read.request))) {
+    const next = compare(read.request, comparison.station, answer)
+    if (next) {
+      controller?.abort()
+      busy.value = false
+      // the answer at hand is the one asked for: a failure of another is moot
+      show({ request: read.request, data: next.data, comparison: next, answer, box: heightBox() })
+      return
+    }
+  }
+  void ask(read.request, target.value)
 }
 
 /** Whether the boxes still say what is shown: nothing typed that switching would throw away */
@@ -212,6 +290,9 @@ function chooseMode(value: LiveMode) {
   // the control also tells a press of the choice already made
   if (value === mode.value)
     return
+  // the comparison is of an interpolation: the other method starts from the point the reader had
+  if (target.value)
+    goBack()
   mode.value = value
   invalid.value = ''
   if (pristine.value && untouched()) {
@@ -224,9 +305,15 @@ function chooseMode(value: LiveMode) {
 
 /** The place the point is at, which is marked as pressed until the point is moved */
 const place = computed(() => LIVE_PLACES.find(p => Number(form.latitude) === p.latitude && Number(form.longitude) === p.longitude))
+/** Where the way back leads, by the name of its button */
+const backName = computed(() => {
+  if (!target.value && !shown.value.comparison)
+    return ''
+  const request = before?.shown.request
+  const from = request && LIVE_PLACES.find(p => p.latitude === request.latitude && p.longitude === request.longitude)
+  return `Back to ${from?.name ?? 'your point'}`
+})
 
-/** A height the page filled in: for pressure, which goes when pressure does, or for a place. Either is of the point it was filled in at */
-let filled: { height: string, at: string, by: 'pressure' | 'place' } | null = null
 const pointText = () => `${form.latitude} ${form.longitude}`
 /** Take back the height of the place left behind, which is not the new point's */
 function leaveHeight() {
@@ -251,6 +338,7 @@ function chooseParameter(value: LiveParameter) {
 }
 
 function choosePlace(chosen: LivePlace) {
+  target.value = null
   const recordedPlace = chosen.id === 'frankfurt'
   const days = recordedPlace ? examples[mode.value].request : PLACE_DAYS
   Object.assign(form, { latitude: String(chosen.latitude), longitude: String(chosen.longitude), start: days.start, end: days.end })
@@ -316,19 +404,112 @@ function takeSummary() {
   status.value?.focus()
 }
 
+/** Compare a station of what is shown with an estimate from the stations around it, at its height, over the days shown */
+function compareStation(stationId: string, onMap = false) {
+  const { data, request, comparison } = shown.value
+  const station = data.stations.find(s => s.id === stationId)
+  // one shown or on its way is not asked for again; one whose request failed is
+  if (!comparable.value || !station || station.id === current.value || (station.id === target.value?.id && busy.value))
+    return
+  if (!comparison)
+    before = { shown: shown.value, date: date.value }
+  // back to the station whose comparison is still drawn, after another's request failed or while it is on its way: nothing to ask
+  const drawn = comparison?.station.id === station.id
+  target.value = station
+  // the boxes say what will be shown: of the comparison drawn what it was asked with, which may be a height the reader typed
+  if (drawn) {
+    boxesOf(shown.value)
+  }
+  else {
+    Object.assign(form, formOf({ ...request, latitude: station.latitude, longitude: station.longitude, elevation: station.elevation }))
+    filled = form.elevation ? { height: form.elevation, at: pointText(), by: 'place' } : null
+  }
+  parameter.value = request.parameter
+  // the name clicked goes with the answer: the focus moves to the line that says what is shown, without a jump away from a map clicked
+  status.value?.focus({ preventScroll: onMap })
+  if (!drawn)
+    return submit()
+  controller?.abort()
+  busy.value = false
+  failure.value = ''
+  invalid.value = ''
+}
+
+/** Back to the point and the answer the reader had before the first station, which asks nothing */
+function goBack() {
+  if (!before || !(target.value || shown.value.comparison))
+    return
+  const { request, recorded: isRecorded } = before.shown
+  controller?.abort()
+  busy.value = false
+  failure.value = ''
+  invalid.value = ''
+  target.value = null
+  mode.value = request.mode
+  parameter.value = request.parameter
+  boxesOf(before.shown)
+  pristine.value = Boolean(isRecorded)
+  shown.value = before.shown
+  date.value = before.date
+  status.value?.focus()
+}
+
 const { isDark } = useChartTheme()
 const marks = (slot: number) => stationMarkSvg(slot, isDark.value, 14)
 const id = useId()
 
+/** The mean absolute difference of a comparison, in words */
+const difference = computed(() => {
+  const { comparison, data } = shown.value
+  const found = comparison && meanDifference(comparison)
+  if (!found)
+    return null
+  const days = data.estimates.length
+  // why days are missing is said only where they are
+  const over = found.days === days
+    ? `over ${days} ${days === 1 ? 'day' : 'days'}`
+    : `over the ${found.days === 1 ? 'one' : found.days} of ${days} days that ${found.days === 1 ? 'has' : 'have'} ${comparison.suspect.length ? 'a usable' : 'a'} reading and an estimate`
+  return { amount: differenceText(found, data.unit), over }
+})
+/** What a comparison cannot show, and why */
+const gaps = computed(() => {
+  const { comparison, data } = shown.value
+  if (!comparison)
+    return ''
+  const { name, id } = comparison.station
+  const measured = data.readings[id] ?? {}
+  if (!data.estimates.some(row => (measured[row.date] ?? null) !== null))
+    return `${name} has no reading of this quantity on these days, so there is nothing to compare with.`
+  const { suspect } = comparison
+  const doubted = suspect.length
+    ? ` A quality check doubts ${name}'s reading on ${suspect.length === 1 ? 'one day' : `${suspect.length} days`}, which the difference leaves out.`
+    : ''
+  const without = data.estimates.filter(row => row.value === null).length
+  if (without === data.estimates.length)
+    return `No estimate: the other stations within reach that have a usable reading do not surround ${name}.`
+  return `${without ? `No estimate on ${without} of ${data.estimates.length} days: the other stations with a usable reading then do not surround ${name}.` : ''}${doubted}`.trim()
+})
+
 const summaryText = computed(() => {
-  const { request } = shown.value
+  const { request, comparison } = shown.value
+  if (comparison)
+    return `${PARAMETER_LABELS[request.parameter]} at ${comparison.station.name}, measured and estimated without it, ${dayText(request.start)} to ${dayText(request.end)}.`
   const height = request.elevation === null ? '' : `, ${request.elevation} m`
   return `${request.mode === 'interpolation' ? 'Interpolation' : 'Summary'} of ${PARAMETER_LABELS[request.parameter].toLowerCase()} at ${request.latitude}° N, ${request.longitude}° E${height}, ${dayText(request.start)} to ${dayText(request.end)}.`
 })
 
 const notes = computed(() => {
-  const { request } = shown.value
+  const { request, comparison } = shown.value
   const list: string[] = []
+  if (comparison) {
+    const also = comparison.alsoLeftOut.map(station => station.name)
+    list.push(`${comparison.station.name} is left out: ${hasValues.value ? 'the estimate is made from the other stations' : 'only the other stations are used'}.${also.length ? ` Left out as well, as ${also.length === 1 ? 'it' : 'they'} would answer for it: ${also.join(', ')}.` : ''}`)
+    if (request.parameter !== 'precipitation_amount' && hasValues.value) {
+      list.push(request.elevation === null
+        ? 'No height is given: the readings of the other stations are blended as measured.'
+        : `The readings of the other stations are as measured; the estimate is brought to ${request.elevation} m.`)
+    }
+  }
   if (request.mode === 'interpolation' && view.value.taken.length === 1)
     list.push('A station within 1 km of the point answers alone.')
   else if (request.mode === 'interpolation' && view.value.taken.length === 2)
@@ -337,14 +518,15 @@ const notes = computed(() => {
     list.push(`${COUNTS[view.value.taken.length - 3] ?? view.value.taken.length} stations surround the point directly. The more of the point's surroundings would otherwise be nearest to a station, the more that station counts.`)
   else if (request.mode === 'summary')
     list.push('The value of each day is that of the nearest station the summary read that has a usable value on it. The stations nearest to the point are shown.')
-  if (request.elevation !== null && hasValues.value)
+  if (request.elevation !== null && hasValues.value && !comparison)
     list.push(`The stations' readings are as measured; the ${request.mode === 'summary' ? 'summary' : 'estimate'} is brought to ${request.elevation} m.`)
   if (request.parameter === 'precipitation_amount' && request.mode === 'interpolation')
     list.push('Where the stations that recorded something have less than half of the weight, the estimate is 0.')
   return list
 })
 
-const totalName = computed(() => shown.value.request.mode === 'summary' ? 'Summary' : 'Estimate')
+const estimateName = computed(() => shown.value.comparison ? 'Estimate without it' : 'Estimate')
+const totalName = computed(() => shown.value.request.mode === 'summary' ? 'Summary' : estimateName.value)
 const explorer = computed(() => liveExplorerAddress(shown.value.request))
 const localePath = useAppLocalePath()
 </script>
@@ -362,18 +544,18 @@ const localePath = useAppLocalePath()
           :key="item.id"
           :label="item.name"
           size="sm"
-          :color="place?.id === item.id ? 'primary' : 'neutral'"
-          :variant="place?.id === item.id ? 'solid' : 'outline'"
-          :aria-pressed="place?.id === item.id"
+          :color="!target && place?.id === item.id ? 'primary' : 'neutral'"
+          :variant="!target && place?.id === item.id ? 'solid' : 'outline'"
+          :aria-pressed="!target && place?.id === item.id"
           @click="choosePlace(item)"
         />
         <UButton
           :label="WORDS.own"
           icon="i-ph-map-pin"
           size="sm"
-          :color="place ? 'neutral' : 'primary'"
-          :variant="place ? 'outline' : 'solid'"
-          :aria-pressed="!place"
+          :color="target || place ? 'neutral' : 'primary'"
+          :variant="target || place ? 'outline' : 'solid'"
+          :aria-pressed="!target && !place"
           @click="ownPoint"
         />
       </div>
@@ -424,15 +606,29 @@ const localePath = useAppLocalePath()
 
     <div v-if="failure" ref="notice" class="live-estimate-failure" role="alert" data-testid="live-estimate-error">
       <p>{{ failure }} The last answer stays below.</p>
-      <UButton :label="WORDS.retry" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="failed && ask(failed)" />
+      <UButton :label="WORDS.retry" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="failed?.()" />
     </div>
+
+    <UButton
+      v-if="backName"
+      :label="backName"
+      icon="i-ph-arrow-left"
+      size="sm"
+      color="neutral"
+      variant="outline"
+      class="self-start"
+      data-testid="live-estimate-back"
+      @click="goBack"
+    />
 
     <p ref="status" class="live-estimate-status" :class="{ 'live-estimate-status-tight': !hasValues }" tabindex="-1" role="status" data-testid="live-estimate-status">
       <!-- the sentence keeps its lines while it is asked anew, so that nothing below moves -->
       <span :class="{ invisible: busy }">{{ shown.recorded ? 'Recorded example. ' : '' }}{{ summaryText }}</span>
       <span v-if="busy">Asking the API …</span>
+      <!-- the difference and the gaps stand below the chart: said here as well, so that a screen reader hears them with the answer -->
+      <span v-if="!busy && shown.comparison" class="sr-only">{{ difference ? `The estimate is ${difference.amount}, ${difference.over}.` : '' }} {{ gaps }}</span>
     </p>
-    <p v-if="!hasValues" class="live-estimate-nothing text-sm" data-testid="live-estimate-empty">
+    <p v-if="!hasValues && !shown.comparison" class="live-estimate-nothing text-sm" data-testid="live-estimate-empty">
       {{ whyNothing.text }}
       <template v-if="whyNothing.summary">
         <button type="button" class="live-estimate-inline" @click="takeSummary">
@@ -443,19 +639,28 @@ const localePath = useAppLocalePath()
 
     <div class="live-estimate-figures" :class="{ 'opacity-60': busy }">
       <div ref="figures" class="live-estimate-mapbox">
-        <LiveEstimateMap v-if="near" ref="map" :request="shown.request" :stations="shown.data.stations" :view="view" :reach="!hasValues" @pick="pick" />
+        <LiveEstimateMap v-if="near" ref="map" :request="shown.request" :stations="shown.data.stations" :view="view" :reach="!hasValues" :compared="shown.comparison?.station.id" :comparable="comparable" :current="current" :words="MAP_WORDS" @pick="pick" @compare="compareStation($event, true)" />
       </div>
       <ul v-if="hasStations" class="live-estimate-legend" :aria-label="WORDS.legend" data-testid="live-estimate-legend">
-        <li v-for="row in view.rows" :key="row.station.id">
+        <!-- a comparison's chart has two lines, the measured and the estimated -->
+        <li v-for="row in shown.comparison ? view.rows.slice(0, 1) : view.rows" :key="row.station.id">
           <!-- eslint-disable-next-line vue/no-v-html -- a fixed shape and colour of the app -->
-          <span class="live-estimate-swatch" v-html="marks(row.slot)" />{{ row.station.name }}
+          <span class="live-estimate-swatch" v-html="marks(row.slot)" />{{ shown.comparison ? `Measured at ${row.station.name}` : row.station.name }}
         </li>
         <li v-if="hasValues">
-          <span class="live-estimate-line" aria-hidden="true" />{{ shown.request.mode === 'summary' ? 'Summary, marked as the station taken' : 'Estimate' }}
+          <span class="live-estimate-line" aria-hidden="true" />{{ shown.request.mode === 'summary' ? 'Summary, marked as the station taken' : estimateName }}
         </li>
       </ul>
       <div v-if="hasStations" class="live-estimate-chartbox">
-        <LiveEstimateChart v-if="near && dates.length" :request="shown.request" :data="shown.data" :date="date" @select="date = $event" />
+        <LiveEstimateChart v-if="near && dates.length" :request="shown.request" :data="shown.data" :date="date" :compared="shown.comparison?.station.id" @select="date = $event" />
+      </div>
+      <div v-if="shown.comparison" class="live-estimate-difference" data-testid="live-estimate-difference">
+        <p v-if="difference">
+          The estimate is <strong>{{ difference.amount }}</strong>, {{ difference.over }}.
+        </p>
+        <p v-if="gaps">
+          {{ gaps }}
+        </p>
       </div>
     </div>
 
@@ -463,6 +668,10 @@ const localePath = useAppLocalePath()
       <span>Day shown: <strong data-testid="live-estimate-date">{{ dayText(date) }}</strong></span>
       <input :id="`${id}-day`" type="range" min="0" :max="dates.length - 1" :value="dayIndex" :aria-valuetext="dayText(date)" @input="slide">
     </label>
+
+    <p v-if="comparable && hasStations" class="live-estimate-hint" data-testid="live-estimate-compare-hint">
+      {{ WORDS.compare }}
+    </p>
 
     <div v-if="hasStations" class="live-estimate-tablebox">
       <table data-testid="live-estimate-table">
@@ -492,7 +701,17 @@ const localePath = useAppLocalePath()
           <tr v-for="row in view.rows" :key="row.station.id" :class="{ 'live-estimate-used': row.used }">
             <th scope="row">
               <!-- eslint-disable-next-line vue/no-v-html -- a fixed shape and colour of the app -->
-              <span class="live-estimate-swatch" v-html="marks(row.slot)" />{{ row.station.name }}
+              <span class="live-estimate-swatch" v-html="marks(row.slot)" /><button
+                v-if="comparable && row.station.id !== current"
+                type="button"
+                class="live-estimate-station"
+                :aria-label="`${row.station.name}: compare with an estimate made without it`"
+                @click="compareStation(row.station.id)"
+              >
+                {{ row.station.name }}
+              </button><template v-else>
+                {{ row.station.name }}
+              </template>
               <span class="live-estimate-under">{{ distanceText(row.station.distance) }}, {{ heightText(row.station.elevation) }}</span>
             </th>
             <td class="live-estimate-aside">
@@ -536,7 +755,8 @@ const localePath = useAppLocalePath()
         {{ ', ' }}<a v-if="safeHref(license.url)" :href="license.url" target="_blank" rel="noopener" class="underline underline-offset-2">{{ license.name }}</a><span v-else>{{ license.name }}</span>
       </template>. {{ shown.data.processingNote }}
     </p>
-    <p class="live-estimate-more">
+    <!-- the Explorer cannot leave a station out, so a comparison has no address there -->
+    <p v-if="!shown.comparison" class="live-estimate-more">
       <ULink :to="localePath(explorer)" class="underline underline-offset-2" data-testid="live-estimate-explorer">
         {{ WORDS.explorer }}
       </ULink>
@@ -684,6 +904,21 @@ const localePath = useAppLocalePath()
 }
 .live-estimate-under {
   display: none;
+}
+.live-estimate-station {
+  cursor: pointer;
+  min-height: 1.5rem;
+  text-align: left;
+  font-weight: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--ui-primary);
+  text-underline-offset: 3px;
+}
+.live-estimate-difference {
+  font-size: 0.875rem;
+}
+.live-estimate-difference p {
+  margin: 0;
 }
 .live-estimate-mapbox {
   height: 20rem;
