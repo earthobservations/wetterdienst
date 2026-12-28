@@ -22,7 +22,7 @@ from wetterdienst.model.quality_flags import (
     null_sentinels,
     with_speed_beside,
 )
-from wetterdienst.model.request import TimeseriesRequest
+from wetterdienst.model.request import TimeseriesRequest, local_date_end_key
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.eccc.observation.metadata import EcccObservationMetadata
 from wetterdienst.util.network import download_file
@@ -490,8 +490,6 @@ class EcccObservationRequest(TimeseriesRequest):
 
     metadata = EcccObservationMetadata
     _values = EcccObservationValues
-    # the hourly dates are converted from Local Standard Time (`_stamp_bounds`); daily and monthly ones are at midnight
-    _list_ends_are_local_dates = True
 
     # the ids ECCC publishes besides `STN_ID`: the WMO number as `wmo_id` (GH-4070), and the two national ones as
     # columns of their own, `climate_id` (`CLIMATE_IDENTIFIER`, seven characters, on every station: the id of the
@@ -649,6 +647,16 @@ class EcccObservationRequest(TimeseriesRequest):
             (parameter.dataset.resolution.name, parameter.dataset.name)
             for parameter in self.parameters
             if isinstance(parameter, ParameterModel)
+        )
+        # the hourly ends that are a date (at midnight) and not the hour of the last reading: the row estimate counts
+        # their whole day (GH-5231)
+        hourly_end = _COLLECTION_DATE_COLUMNS[Resolution.HOURLY][1].lower()
+        ends = df_raw.select("station_id", "timezone", "last_date", hourly_end).collect()
+        self._local_date_ends = frozenset(
+            local_date_end_key(station_id, cast("dt.datetime", _localize(end, timezone)))
+            for column in ("last_date", hourly_end)
+            for station_id, timezone, end in ends.select("station_id", "timezone", column).iter_rows()
+            if end is not None and end.time() == dt.time()
         )
         collection_columns = [column.lower() for column in _COLLECTION_DATE_COLUMN_NAMES]
         not_carried = [*collection_columns, _HAS_MONTHLY_SUMMARY.lower()]

@@ -25,11 +25,12 @@ import polars as pl
 from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.model.metadata import DatasetModel
-from wetterdienst.model.request import TimeseriesRequest
+from wetterdienst.model.request import TimeseriesRequest, local_date_end_key
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.nrcs.snotel.metadata import NrcsSnotelMetadata
 from wetterdienst.provider.nrcs.snotel.parser import (
     DEFAULT_OFFSET,
+    local_date_ends,
     parse_awdb_stations,
     parse_awdb_values,
     station_offsets,
@@ -260,10 +261,11 @@ class NrcsSnotelRequest(TimeseriesRequest):
 
     metadata = NrcsSnotelMetadata
     _values = NrcsSnotelValues
-    # `parse_awdb_stations` converts the dates from the station's standard time
-    _list_ends_are_local_dates = True
 
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)
         # the catalogue is provider-wide; the core tags it with every requested (resolution, dataset)
-        return parse_awdb_stations(_download_stations(settings)).lazy()
+        content = _download_stations(settings)
+        # the ends that are dates, whose whole day the row estimate counts (GH-5231)
+        self._local_date_ends = frozenset(local_date_end_key(*end) for end in local_date_ends(content))
+        return parse_awdb_stations(content).lazy()

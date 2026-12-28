@@ -411,20 +411,25 @@ def _utc(value: dt.datetime) -> dt.datetime:
     return value if value.tzinfo else value.replace(tzinfo=dt.UTC)
 
 
-def _counted_end(now: dt.datetime, *, local_dates: bool) -> pl.Expr:
+def _counted_end(now: dt.datetime, local_date_ends: frozenset[str] = frozenset()) -> pl.Expr:
     """Give the instant up to which the rows of a station are counted, from the end its station list states (GH-5149).
 
-    By the columns `end_timestamp` and `resolution`, as `end_timestamp`. An end at midnight UTC is a date, whose whole
-    day holds readings, and so is every end of a list of local dates (`local_dates`, the request's
-    `_list_ends_are_local_dates`): the midnight that begins the station's last day, in UTC (GH-5231). An end no more
-    than the lag of the resolution (`_LIST_END_LAG`) before now may be of a station that is still reporting, so it is
-    counted to now, or to the end of its day where that is later. A station the list states no end for keeps none.
+    By the columns `end_timestamp`, `resolution` and, for local dates, `station_id`, as `end_timestamp`. An end at
+    midnight UTC is a date, whose whole day holds readings, and so is an hourly one the list wrote as a local date
+    (`local_date_ends`, the request's `_local_date_ends`): it is the instant the station's last day begins (GH-5231).
+    An end no more than the lag of the resolution (`_LIST_END_LAG`) before now may be of a station that is still
+    reporting, so it is counted to now, or to the end of its day where that is later. A station the list states no end
+    for keeps none.
     """
     import polars as pl  # noqa: PLC0415
 
     end = pl.col("end_timestamp")
     day_end = end + pl.duration(days=1, microseconds=-1)
-    is_date = pl.lit(value=True) if local_dates else end == end.dt.truncate("1d")
+    is_date = end == end.dt.truncate("1d")
+    if local_date_ends:
+        # the days of a daily list are stamped at midnight UTC, past which its end holds no other day
+        key = pl.concat_str([pl.col("station_id"), end.dt.epoch("us")], separator="@")
+        is_date |= (pl.col("resolution") == Resolution.HOURLY.value) & key.is_in(sorted(local_date_ends))
     last = pl.when(is_date).then(day_end).otherwise(end)
     lag = pl.col("resolution").replace_strict(
         _LIST_END_LAG_BY_RESOLUTION, default=_LIST_END_LAG, return_dtype=pl.Duration("us")
@@ -499,13 +504,13 @@ def _ids_taking_a_place(stations: StationsResult, df: pl.DataFrame, *, by_list_e
         start, end = _start_of_releases(stations, now), now
     if start is None:
         return ids
-    local_dates = stations.request._list_ends_are_local_dates  # noqa: SLF001
     if by_list_end:
         ending_in_it = limit_to_window(df, start, end, end_buffer_days=0)
         still_reporting = limit_to_window(df, now, end)
         return pl.concat([ending_in_it, still_reporting]).get_column("station_id")
+    local_date_ends = stations.request._local_date_ends  # noqa: SLF001
     return limit_to_window(
-        df.with_columns(_counted_end(now, local_dates=local_dates)), start, end, end_buffer_days=0
+        df.with_columns(_counted_end(now, local_date_ends)), start, end, end_buffer_days=0
     ).get_column("station_id")
 
 
@@ -601,9 +606,7 @@ def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tup
     read: dict[str, int] = {}
     now = dt.datetime.now(dt.UTC)
     if has_bounds:
-        df = df.with_columns(
-            _counted_end(now, local_dates=request._list_ends_are_local_dates).alias("counted_end")  # noqa: SLF001
-        )
+        df = df.with_columns(_counted_end(now, request._local_date_ends).alias("counted_end"))  # noqa: SLF001
     # the walk asks no file of a station whose record begins after the window (`values._begins_after_window`)
     unread = _ids_beginning_after(df, window_end)
     for row in df.select(

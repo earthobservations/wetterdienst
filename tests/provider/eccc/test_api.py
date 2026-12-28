@@ -1717,6 +1717,27 @@ def test_eccc_rows_are_estimated_between_the_dates_of_the_station(
     assert estimate_rows(stations) == rows
 
 
+@pytest.mark.parametrize(
+    ("last_date", "rows"),
+    # White Rock is in Pacific Standard Time: a date ends where its day begins, 08:00 UTC, a time of day is that hour
+    [("2013-06-11 00:00:00", 23), ("2013-06-11 10:00:00", 0)],
+    ids=["date", "time-of-day"],
+)
+def test_eccc_the_last_day_of_a_list_date_is_counted_whole(
+    monkeypatch: pytest.MonkeyPatch, options_convert_units_false: Options, last_date: str, rows: int
+) -> None:
+    """The row estimate counts the whole day of a date of the list, not the hours past a time of day (GH-5231)."""
+    station = _WHITE_ROCK_STATION | {"LAST_DATE": last_date, "HLY_LAST_DATE": last_date}
+    _serve_eccc(monkeypatch, [], station)
+    # from the hour after the date begins, or after the hour the list ends at
+    start, end = "2013-06-11T09:00Z" if rows else "2013-06-11T19:00Z", "2013-06-12T07:00Z"
+    stations = EcccObservationRequest(
+        parameters=[("hourly", "data", "temperature_air_2m")], start=start, end=end, options=options_convert_units_false
+    ).filter_by_station_id(str(station["STN_ID"]))
+
+    assert estimate_rows(stations) == rows
+
+
 @pytest.mark.parametrize("resolution", ["hourly", "daily", "monthly"])
 def test_eccc_rows_without_a_window_are_estimated_from_the_station_s_first_date(
     monkeypatch: pytest.MonkeyPatch, options_convert_units_false: Options, resolution: str
