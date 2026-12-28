@@ -40,8 +40,8 @@ Types of changes:
 - **Breaking**: `interpolate` weighs the stations around the point with natural neighbour weights
   instead of a triangle of four, so values differ, and three surrounding stations are enough.
   `taken_station_ids` names those with a weight, two or more as a rule: split it by its length.
-  Where no value can be given the rows are null rather than absent, and a long KNMI query can be
-  refused by its quota. See the migration guide (GH-5191)
+  Where stations in reach give no value the rows are null rather than absent, and a long KNMI query
+  can be refused by its quota. See the migration guide (GH-5191)
 
 ### Removed
 
