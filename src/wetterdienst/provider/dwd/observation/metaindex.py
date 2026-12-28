@@ -51,6 +51,8 @@ _STATION_ROW = re.compile(r"\d{5}(?!\d)|\s*\d+\s+(\d{8}\s|.*\d\.\d+\s+-?\d+\.\d)
 _POSITION_AND_NAME = re.compile(r"\s-?\d+\.\d+\s+-?\d+\.\d+\s+\S")
 #: what the rows of all lists but those of climate_urban have: a region behind the name
 _NAME_AND_REGION = re.compile(r"\s-?\d+\.\d+\s+-?\d+\.\d+\s+\S+\s+\S")
+#: where the column of the region begins in a row of a list
+_REGION_START = 102
 #: where the last column of the lists, `Abgabe`, begins: they are of fixed width and the region ends before it
 _ABGABE_START = 143
 
@@ -304,7 +306,9 @@ def _read_meta_df(file: File, *, urban: bool = False) -> pl.LazyFrame:
     lines_split = [line[:-1] if line[-1] == "Frei" else line for line in lines_split]
     for row, line in zip(rows, lines_split, strict=True):
         # all but the end date, which may be blank; less would be read as a station with shifted fields
-        if len(line) < 7 or not _NAME_AND_REGION.search(row):
+        # a row of the full width also shows by its columns that the region is missing, behind a name of several words
+        no_region = len(row) >= _ABGABE_START and not row[_REGION_START:_ABGABE_START].strip()
+        if len(line) < 7 or no_region or not _NAME_AND_REGION.search(row):
             msg = f"Expected at least 7 fields, a name and a region in station row: {row!r}"
             raise MetaFileFormatError(msg)
     lines_csv = [_create_csv_line(line) for line in lines_split]

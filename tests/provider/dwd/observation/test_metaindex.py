@@ -224,6 +224,8 @@ def test_read_meta_df_operators_in_the_last_column(lines: list[str], *, urban: b
         [*_HEAD, _ROWS[0][0], "44 44 52.9336 8.2370 Titisee"],
         # a line break before the region, which would shift the fields
         [*_HEAD, "00044 19690101 20261227 44 52.9336 8.2370 Titisee", "Neustadt Hessen Frei"],
+        # the same behind a name of two words, which only the columns show
+        [*_HEAD, _ROWS[0][0].split("Aach")[0] + "Aach (Landeplatz)", "Baden-Württemberg"],
     ],
 )
 def test_read_meta_df_fails_on_a_row_it_cannot_read(lines: list[str]) -> None:
