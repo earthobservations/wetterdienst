@@ -49,6 +49,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const creditLine = useCreditLine()
 const serverLimits = useServerLimits()
+const serverLimitsKnown = useServerLimitsKnown()
 const { parameterLabel, resolutionLabel, datasetLabel } = useParameterLabel()
 const { settings: appSettings } = useSettings()
 
@@ -216,7 +217,8 @@ const progressRefused = useState('values-progress-refused', () => false)
 async function fetchValues(url: string, options: Record<string, any>): Promise<unknown> {
   const request = sentRequest.value
   const maximum = streamMaximum(serverLimits.value)
-  if (!progressRefused.value && request?.mode === 'station' && countsStations(request.context as Parameters<typeof countsStations>[0], maximum)) {
+  // not before the server has said its limits: it may hold one body to fewer rows than the defaults
+  if (serverLimitsKnown.value && !progressRefused.value && request?.mode === 'station' && countsStations(request.context as Parameters<typeof countsStations>[0], maximum)) {
     try {
       const answer = await fetchCounted(url, options, {
         maximum,

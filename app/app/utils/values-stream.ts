@@ -108,7 +108,7 @@ export interface CountedRequest {
 /**
  * The answer of `url` read as a stream with progress lines. `null` where the stream is given up for the JSON answer:
  * it has more rows than `maximum` (the estimate was too low), whose refusal by the server is the one to show, or it
- * ran out of time after rows had arrived, where the JSON answer can still be had in part (`timeout-partial`).
+ * ran out of time after a station had been read, where the JSON answer can still be had in part (`timeout-partial`).
  */
 export async function fetchCounted(
   url: string,
@@ -142,19 +142,22 @@ export async function fetchCounted(
 
   const values: Line[] = []
   let head: Line | undefined
+  let done = 0
   for await (const line of linesOf(body)) {
     if (!head) {
       head = line
     }
     else if ('progress' in line) {
-      onProgress({ done: line.progress.stations_done, total: line.progress.stations_total })
+      done = line.progress.stations_done
+      onProgress({ done, total: line.progress.stations_total })
     }
     else if ('error' in line) {
-      // the one more try a failed status gets, but not for a wait that the stream does not tell
+      // the one more try a failed status gets, as a JSON request gets it wherever it failed; not for a wait that the
+      // stream does not tell
       const status = line.error?.status
-      if (!retried && !values.length && status !== 429 && status !== 503 && RETRY_TRANSIENT.retryStatusCodes.includes(status))
+      if (!retried && status !== 429 && status !== 503 && RETRY_TRANSIENT.retryStatusCodes.includes(status))
         return fetchCounted(url, options, { maximum, onProgress }, true)
-      if (status === 504 && values.length)
+      if (status === 504 && (done || values.length))
         return null
       throw new StreamedError(line.error)
     }

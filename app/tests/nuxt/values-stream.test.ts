@@ -56,9 +56,23 @@ describe('values read as a stream', () => {
     expect(asked).toHaveLength(2)
   })
 
-  it('asks a 504 once, and a failure after rows once', async () => {
-    const asked = serve({ body: ndjson(head, progress(0), row('a'), progress(1), { error: { status: 502, detail: 'x' } }) })
-    await expect(read().answer).rejects.toMatchObject({ statusCode: 502 })
+  it('asks once more after a 502 that came after rows, as a JSON request would', async () => {
+    const asked = serve(
+      { body: ndjson(head, progress(0), row('a'), progress(1), { error: { status: 502, detail: 'x' } }) },
+      { body: ndjson(head, row('a'), row('c'), end) },
+    )
+    expect((await read().answer)!.values).toEqual([row('a'), row('c')])
+    expect(asked).toHaveLength(2)
+  })
+
+  it('gives up for the JSON answer where it runs out of time after a station without rows', async () => {
+    serve({ body: ndjson(head, progress(0), progress(1), { error: { status: 504, detail: 'x' } }) })
+    expect(await read().answer).toBeNull()
+  })
+
+  it('fails with a 504 before any station was read', async () => {
+    const asked = serve({ body: ndjson(head, progress(0), { error: { status: 504, detail: 'x' } }) })
+    await expect(read().answer).rejects.toMatchObject({ statusCode: 504 })
     expect(asked).toHaveLength(1)
   })
 

@@ -18,6 +18,11 @@ export function limitsOf(answer: unknown): RowLimits {
   }
 }
 
+/** Whether {@link useServerLimits} holds the server's answer, not yet or never the documented defaults */
+export function useServerLimitsKnown(): Ref<boolean> {
+  return useState<boolean>('server-limits-known', () => false)
+}
+
 /**
  * The limits the REST API holds a request to (`limits` of `GET /api/version`), as a ref that starts at
  * the documented defaults and takes the server's once it has answered. Asked once per app load, by
@@ -25,6 +30,7 @@ export function limitsOf(answer: unknown): RowLimits {
  * defaults, and a failure other than the 404 is asked again by the next caller.
  */
 export function useServerLimits(): Ref<RowLimits> {
+  const known = useServerLimitsKnown()
   const limits = useState<RowLimits>('server-limits', () => ({ ...DEFAULT_ROW_LIMITS }))
   const asked = useState<boolean>('server-limits-asked', () => false)
   if (!asked.value) {
@@ -32,6 +38,7 @@ export function useServerLimits(): Ref<RowLimits> {
     $fetch<unknown>('/api/version', { ...API_FETCH })
       .then((answer) => {
         limits.value = limitsOf(answer)
+        known.value = true
       })
       .catch((error: { statusCode?: number }) => {
         if (error?.statusCode !== 404)

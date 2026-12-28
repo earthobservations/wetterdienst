@@ -4,7 +4,7 @@ import type { StationSelectionState } from '~/types/station-selection-state.type
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { getQuery, setResponseHeader, setResponseStatus } from 'h3'
-import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { clearNuxtData } from '#app'
 import { UApp, UPagination, USelect } from '#components'
@@ -2928,6 +2928,14 @@ describe('dataViewer says what its numbers are (GH-4868, GH-4908)', () => {
 })
 
 describe('dataViewer counting the stations of a load', () => {
+  // as once `/api/version` has answered
+  beforeEach(() => {
+    useState('server-limits-known').value = true
+  })
+  afterEach(() => {
+    useState('server-limits-known').value = false
+  })
+
   const two = () => ref<StationSelectionState>({ ...byStation('01048'), selection: { stations: ['01048', '04411'].map(station_id => ({ station_id, name: station_id, start_timestamp: '2000-01-01T00:00:00Z', end_timestamp: '2030-01-01T00:00:00Z' }) as Station) }, dateRange: { startDate: '2020-01-01', endDate: '2020-01-10' } })
   const stream = [
     { metadata: { counts: { stations: 2, rows: 0 }, warnings: [] } },
@@ -2938,6 +2946,22 @@ describe('dataViewer counting the stations of a load', () => {
     { end: { counts: { stations: 1, rows: 1 }, warnings: [] } },
   ].map(line => `${JSON.stringify(line)}\n`).join('')
   interface Counting { stationProgress: { done: number, total: number } | null }
+
+  it('asks for JSON while the server has not said its limits', async () => {
+    useState('server-limits-known').value = false
+    const asked: unknown[] = []
+    registerEndpoint('/api/version', (event) => {
+      setResponseStatus(event, 500)
+      return {}
+    })
+    registerEndpoint('/api/values', (event) => {
+      asked.push(getQuery(event).format)
+      return { values: [row] }
+    })
+    const { viewer } = await mountDataViewer(two())
+    await fetchData(viewer)
+    expect(asked).toEqual([undefined])
+  })
 
   it('asks several stations as a stream and shows its rows and its count', async () => {
     const asked: unknown[] = []
