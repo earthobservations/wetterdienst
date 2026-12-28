@@ -397,7 +397,7 @@ def _write_file(
             msg = f"File '{filepath}' already exists, aborting write due to if_exists='fail'."
             raise TargetExistsError(msg)
         if if_exists == "skip":
-            log.info(f"File '{filepath}' exists, skipping write due to if_exists='skip'.")
+            log.warning(f"File '{filepath}' exists: nothing was written (if_exists='skip').")
             return
 
     extension, writer = _find_writer(target, filepath, writers)
@@ -567,7 +567,7 @@ def _write_duckdb(result: ExportMixin, target: str, connspec: ConnectionString, 
             if not _duckdb_table_exists(connection, tablename):
                 connection.execute(f"CREATE TABLE {table} AS {select};")
             else:
-                log.info(f"Table {tablename} exists, skipping write due to if_exists='skip'.")
+                log.warning(f"Table {tablename} exists: nothing was written (if_exists='skip').")
     log.info("Writing to DuckDB finished")
 
 
@@ -889,7 +889,7 @@ def _write_cratedb(result: ExportMixin, target: str, connspec: ConnectionString,
         insp = sqlalchemy.inspect(engine)
         if insp.has_table(tablename, schema=database):
             if if_exists == "skip":
-                log.info(f"Table {tablename} exists, skipping write due to if_exists='skip'.")
+                log.warning(f"Table {tablename} exists: nothing was written (if_exists='skip').")
                 return
             # asked ourselves rather than letting pandas raise its own `ValueError`, so that
             # a refusal is one class wherever it comes from
@@ -991,7 +991,7 @@ def _write_sqlalchemy(result: ExportMixin, target: str, connspec: ConnectionStri
     try:
         if if_exists in ("skip", "fail") and sqlalchemy.inspect(engine).has_table(tablename):
             if if_exists == "skip":
-                log.info(f"Table {tablename} exists, skipping write due to if_exists='skip'.")
+                log.warning(f"Table {tablename} exists: nothing was written (if_exists='skip').")
                 return
             # asked ourselves rather than letting pandas raise its own `ValueError`, so that
             # a refusal is one class wherever it comes from

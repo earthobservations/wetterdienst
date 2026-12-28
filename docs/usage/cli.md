@@ -151,7 +151,8 @@ The same lines are the `warnings` of the `metadata` block in JSON and GeoJSON, s
 
 - CSV, and most files written with `--target`, carry no `metadata` block, so a script reads these warnings on stderr.
 - Each warning that counts something, such as rejected values, is one line with its total.
-- `-q` also keeps `Nothing was written to --target.`, so a run that wrote nothing is not silent.
+- `-q` also keeps `Nothing was written to --target.`, so a run that wrote nothing is not silent. A target that
+  `--if-exists=skip` leaves as it is, is not said.
 - It drops the progress, the notes (such as the cache that is enabled), the package's other warnings and what the
   libraries underneath log below an error.
 - The general message that nothing was found is dropped too; the warnings above still appear.
@@ -166,7 +167,7 @@ The same lines are the `warnings` of the `metadata` block in JSON and GeoJSON, s
 ## Scheduled jobs
 
 Write the result with `--target` and add `--quiet`. Then stderr stays empty unless the run failed, data is missing
-or nothing was written. [Scheduling](scheduling.md) has systemd, launchd and cron snippets.
+or nothing was written (a target skipped by `--if-exists=skip` is not said). [Scheduling](scheduling.md) has systemd, launchd and cron snippets.
 
 ```bash
 wetterdienst values --provider=dwd --network=observation \

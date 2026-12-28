@@ -78,7 +78,7 @@ from wetterdienst.util.response_warnings import (
     records_warnings,
     warn_response,
 )
-from wetterdienst.util.url import redact_password
+from wetterdienst.util.url import ConnectionString, redact_password
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -2006,7 +2006,11 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 except TargetExistsError:
                     if if_exists != "skip":
                         raise
-                    log.info(f"{redacted} exists, skipping the export due to if_exists='skip'.")
+                    # named as the sinks name it: a whole target may carry a password in its query, which
+                    # `redact_password` leaves, and a warning is printed where no logging is set up
+                    spec = ConnectionString(target)
+                    there = f"File '{spec.path}'" if spec.protocol == "file" else f"Table {spec.table}"
+                    log.warning(f"{there} exists: nothing was written (if_exists='skip').")
                     return
                 except ExportRefusedError as error:
                     # the sink was handed `fail` for a `skip` and names it in its refusal: the caller's word is `skip`

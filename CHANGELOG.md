@@ -29,6 +29,8 @@ Types of changes:
 
 ### Changed
 
+- `if_exists="skip"` (`--if-exists=skip`) on a target that is there now says that nothing was written
+  in a warning rather than an info line, so a terminal shows it without `-v` (GH-5212)
 - The oldest `tqdm` accepted is 4.66.3, up from 4.64: older releases warn as they draw a bar, or do
   not cut it to a narrow terminal. (GH-5212)
 - **Breaking**: command line: `-v` is now the verbosity of a command, so `wetterdienst -v` no

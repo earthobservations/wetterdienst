@@ -89,7 +89,7 @@ The argument `if_exists` supports the following modes:
 - `fail`: Raise an error if the table/file already exists.
 - `replace`: Drop the table/file before inserting new values.
 - `append`: Insert new values to the existing table (not supported by files).
-- `skip`: Do nothing if the table/file already exists.
+- `skip`: Write nothing if the table/file already exists, and log a warning that says so (`--quiet` leaves it out).
 
 `replace` is the default on a result — `StationsResult`, `ValuesResult`, anything carrying a frame.
 `TimeseriesValues.to_target`, the batch form above, defaults to `fail` instead and then writes

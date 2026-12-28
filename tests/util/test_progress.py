@@ -690,13 +690,19 @@ def test_what_the_environment_tells_tqdm(variable: str) -> None:
 _COMMAND = textwrap.dedent(
     """
     import logging
+    import os
+
+    import polars as pl
 
     from wetterdienst import Settings
+    from wetterdienst.io.export import ExportMixin
     from wetterdienst.ui import cli as cli_module
     from wetterdienst.util.progress import progress_bar
 
     def glossary(**_kwargs):
         log = logging.getLogger("wetterdienst.test")
+        if "TARGET" in os.environ:
+            ExportMixin(df=pl.DataFrame()).to_target(os.environ["TARGET"], if_exists="skip")
         with progress_bar(Settings(), "values", total=2) as bar:
             for number in (1, 2):
                 log.debug("debug %s", number)
@@ -741,6 +747,22 @@ def _in_a_terminal(*options: str, columns: int = 0) -> str:
 
 def _levels(written: str) -> set[str]:
     return {level for level in ("debug", "info", "warning") if f"{level} 1" in written}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a pseudo-terminal")
+@pytest.mark.parametrize(("options", "said"), [([], 1), (["-v"], 1), (["-q"], 0)])
+def test_a_target_that_is_skipped_is_said(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, options: list[str], said: int
+) -> None:
+    """A skipped write must not end in silence, except with `-q`."""
+    file = tmp_path / "there.csv"
+    file.write_text("old")
+    monkeypatch.setenv("TARGET", f"file://{file}")
+
+    written = _in_a_terminal(*options)
+
+    assert written.count("nothing was written (if_exists='skip')") == said, written
+    assert file.read_text() == "old"
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="needs a pseudo-terminal")
