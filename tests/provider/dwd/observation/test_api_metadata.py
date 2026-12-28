@@ -5,10 +5,11 @@
 import polars as pl
 import pytest
 
-from wetterdienst.exceptions import MetaFileNotFoundError, RequestError
+from wetterdienst.exceptions import DownloadError, MetaFileNotFoundError, RequestError
 from wetterdienst.provider.dwd.observation import (
     DwdObservationRequest,
 )
+from wetterdienst.util.network import File
 
 
 def test_dwd_observation_metadata_discover_parameters() -> None:
@@ -272,3 +273,55 @@ def test_describe_fields_in_a_language_that_is_not_offered_is_a_request_error(mo
 
     with pytest.raises(RequestError, match="Only language 'en' or 'de'"):
         DwdObservationRequest.describe_fields(("daily", "climate_summary"), "recent", language="fr")  # ty: ignore[invalid-argument-type]
+
+
+@pytest.mark.parametrize(
+    ("dataset", "match"),
+    [
+        (("daily", "nope"), "nope.*Available datasets"),
+        (("nope", "climate_summary"), "nope.*Available resolutions"),
+        (("daily", ""), "expected 'resolution/dataset'"),
+    ],
+)
+def test_describe_fields_of_an_unknown_dataset_is_a_request_error(dataset: tuple[str, str], match: str) -> None:
+    """A resolution or dataset DWD observation lacks is the caller's mistake, not a `KeyError` (GH-5234)."""
+    with pytest.raises(RequestError, match=match) as raised:
+        DwdObservationRequest.describe_fields(dataset, "recent")
+
+    assert not str(raised.value).startswith(('"', "'("))
+
+
+def test_describe_fields_with_a_period_the_dataset_lacks_names_the_dataset_and_no_more() -> None:
+    """The message named the whole metadata of the dataset, thousands of characters (GH-5234)."""
+    with pytest.raises(RequestError) as raised:
+        DwdObservationRequest.describe_fields(("hourly", "cloud_type"), "now")
+
+    assert str(raised.value) == "Period now not available for dataset hourly/cloud_type"
+
+
+def test_describe_fields_of_a_listed_description_that_is_gone_is_the_upstream_gap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The listing is kept for a while, so it can name a file DWD has removed since (GH-5234)."""
+    _serve_listing(monkeypatch, ["DESCRIPTION_x.pdf"])
+    url = "https://example.invalid/DESCRIPTION_x.pdf"
+    monkeypatch.setattr(
+        "wetterdienst.util.pdf.download_file",
+        lambda **_kwargs: File(url=url, content=FileNotFoundError(url), status=404),
+    )
+
+    with pytest.raises(MetaFileNotFoundError, match="field description of dataset climate_summary is gone"):
+        DwdObservationRequest.describe_fields(("daily", "climate_summary"), "recent")
+
+
+def test_describe_fields_keeps_another_failed_download_as_it_is(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A timeout is no gap at DWD: it stays the `DownloadError` it was."""
+    _serve_listing(monkeypatch, ["DESCRIPTION_x.pdf"])
+    url = "https://example.invalid/DESCRIPTION_x.pdf"
+    monkeypatch.setattr(
+        "wetterdienst.util.pdf.download_file",
+        lambda **_kwargs: File(url=url, content=TimeoutError(), status=0),
+    )
+
+    with pytest.raises(DownloadError):
+        DwdObservationRequest.describe_fields(("daily", "climate_summary"), "recent")
