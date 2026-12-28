@@ -44,8 +44,13 @@ DATASETS_WITH_LISTS_BY_YEAR = (
     DwdObservationMetadata.minute_5.precipitation,
 )
 
-#: how the row of a station starts: its id of five digits, or a number followed by the date its record starts
-_STATION_ROW = re.compile(r"\d{5}\s|\s*\d+\s+\d{8}\s")
+#: how the row of a station starts: its id of five digits, or a number followed by the date its record starts or by
+#: the coordinates further on
+_STATION_ROW = re.compile(r"\d{5}(?!\d)|\s*\d+\s+(\d{8}\s|.*\d\.\d+\s+-?\d+\.\d)")
+#: what every row of a station has: latitude, longitude and a name
+_POSITION_AND_NAME = re.compile(r"\s-?\d+\.\d+\s+-?\d+\.\d+\s+\S")
+#: what the rows of all lists but those of climate_urban have: a region behind the name
+_NAME_AND_REGION = re.compile(r"\s-?\d+\.\d+\s+-?\d+\.\d+\s+\S+\s+\S")
 #: where the last column of the lists, `Abgabe`, begins: they are of fixed width and the region ends before it
 _ABGABE_START = 143
 
@@ -298,9 +303,9 @@ def _read_meta_df(file: File, *, urban: bool = False) -> pl.LazyFrame:
     # drop the last column where it is "Frei", which a row that is not padded to the width of the columns still has
     lines_split = [line[:-1] if line[-1] == "Frei" else line for line in lines_split]
     for row, line in zip(rows, lines_split, strict=True):
-        # all but the end date, which may be blank; fewer would be read as a station with empty fields
-        if len(line) < 7:
-            msg = f"Expected at least 7 fields in station row: {row!r}"
+        # all but the end date, which may be blank; less would be read as a station with shifted fields
+        if len(line) < 7 or not _NAME_AND_REGION.search(row):
+            msg = f"Expected at least 7 fields, a name and a region in station row: {row!r}"
             raise MetaFileFormatError(msg)
     lines_csv = [_create_csv_line(line) for line in lines_split]
     text = "\n".join(lines_csv)
@@ -313,7 +318,8 @@ def _station_rows(raw_lines: list[bytes]) -> list[str]:
 
     Blank lines and lines that continue a row are passed over: since 2026-12-28 the list of the recent daily values has
     the operators of a station in `Abgabe`, with a line break inside (GH-5217). Raises MetaFileFormatError where
-    there are lines and none of them is the row of a station.
+    a row has no coordinates with a name behind them, and where there are lines and none of them is the row of a
+    station.
     """
     # the first two lines are the header and its ruler; the bytes break at line ends only, unlike str.splitlines
     lines = [line.decode("latin-1") for line in raw_lines[2:]]
@@ -327,6 +333,10 @@ def _station_rows(raw_lines: list[bytes]) -> list[str]:
     if not rows and any(line.strip() and not line.startswith("SP") for line in lines):
         msg = "Expected rows of stations in the list of stations, found none"
         raise MetaFileFormatError(msg)
+    for row in rows:
+        if not _POSITION_AND_NAME.search(row):
+            msg = f"Expected latitude, longitude and a name in station row: {row!r}"
+            raise MetaFileFormatError(msg)
     return rows
 
 

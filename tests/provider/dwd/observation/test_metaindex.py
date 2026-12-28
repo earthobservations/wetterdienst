@@ -26,6 +26,7 @@ from wetterdienst.provider.dwd.observation.metaindex import (
     _create_csv_line,
     _read_meta_df,
     _read_meta_df_urban,
+    _station_rows,
     create_meta_index_for_climate_observations,
 )
 from wetterdienst.util import network
@@ -219,12 +220,23 @@ def test_read_meta_df_operators_in_the_last_column(lines: list[str], *, urban: b
         [*_HEAD, _ROWS[0][0], "12345 Wetterdienst", ""],
         # no row of a station
         [*_HEAD, "DWD, Wetterdienst"],
+        # an id without its zeros and no dates, which is a station all the same
+        [*_HEAD, _ROWS[0][0], "44 44 52.9336 8.2370 Titisee"],
+        # a line break before the region, which would shift the fields
+        [*_HEAD, "00044 19690101 20261227 44 52.9336 8.2370 Titisee", "Neustadt Hessen Frei"],
     ],
 )
 def test_read_meta_df_fails_on_a_row_it_cannot_read(lines: list[str]) -> None:
     """A station is not left out, nor read with empty fields, without a word (GH-5217)."""
     with pytest.raises(MetaFileFormatError):
         _read_meta_df(_file_of(lines))
+
+
+@pytest.mark.parametrize("cut", ["00044 19690101 20261227", "12345 Wetterdienst", "00044"])
+def test_station_rows_need_coordinates_and_a_name(cut: str) -> None:
+    """The check of the rows that climate_urban and derived share with the climate lists (GH-5217)."""
+    with pytest.raises(MetaFileFormatError):
+        _station_rows([*(f"{line}\n".encode() for line in _HEAD), f"{cut}\n".encode()])
 
 
 def test_read_meta_df_urban() -> None:
