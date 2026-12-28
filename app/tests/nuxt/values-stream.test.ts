@@ -1,7 +1,7 @@
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery, setResponseHeader, setResponseStatus } from 'h3'
 import { afterEach, describe, expect, it } from 'vitest'
-import { countsStations, fetchCounted, refusesProgress } from '~/utils/values-stream'
+import { countsStations, fetchCounted, refusesProgress, streamMaximum } from '~/utils/values-stream'
 
 const head = { metadata: { api_version: '1', counts: { stations: 3, rows: 0 }, warnings: [] }, settings: { shape: 'long' } }
 const row = (station_id: string) => ({ station_id, value: 1 })
@@ -72,6 +72,11 @@ describe('values read as a stream', () => {
     expect(await read(2).answer).toBeNull()
   })
 
+  it('gives up for the JSON answer, which can be partial, where it runs out of time after rows', async () => {
+    serve({ body: ndjson(head, row('a'), { error: { status: 504, detail: 'x' } }) })
+    expect(await read().answer).toBeNull()
+  })
+
   it('has the problem of an error status as data, as a JSON request has', async () => {
     const problem = { type: 'urn:wetterdienst:problem:limit-exceeded', detail: 'too many stations', status: 400 }
     serve({ body: problem, type: 'application/problem+json', status: 400 })
@@ -95,6 +100,13 @@ describe('which requests are counted', () => {
     expect(countsStations({ ...input, stationCount: 1, records }, 500_000)).toBe(false)
     expect(countsStations(input, 19)).toBe(false)
     expect(countsStations(input, 20)).toBe(true)
+  })
+
+  it('holds a stream to the lower of the two row limits, where the server sets one', () => {
+    expect(streamMaximum({ max_rows: 500_000, max_stream_rows: 100_000 })).toBe(100_000)
+    expect(streamMaximum({ max_rows: 500_000, max_stream_rows: 10_000_000 })).toBe(500_000)
+    expect(streamMaximum({ max_rows: 0, max_stream_rows: 100 })).toBe(100)
+    expect(streamMaximum({ max_rows: 0, max_stream_rows: 0 })).toBe(0)
   })
 
   it('asks for JSON where the rows cannot be estimated', () => {

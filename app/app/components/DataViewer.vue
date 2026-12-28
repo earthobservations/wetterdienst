@@ -31,7 +31,7 @@ import { timestampDate } from '~/utils/timestamp'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { valueDetails } from '~/utils/value-details'
 import { exportColumns, field, fieldText, valuesToCsv, valuesToJson } from '~/utils/values-export'
-import { countsStations, fetchCounted, refusesProgress } from '~/utils/values-stream'
+import { countsStations, fetchCounted, refusesProgress, streamMaximum } from '~/utils/values-stream'
 
 const props = defineProps<{
   parameterSelection: ParameterSelectionState['selection']
@@ -215,7 +215,7 @@ const progressRefused = useState('values-progress-refused', () => false)
 /** What the table's values are asked with: the stream that counts the stations where the request is one for it, else `$fetch` */
 async function fetchValues(url: string, options: Record<string, any>): Promise<unknown> {
   const request = sentRequest.value
-  const maximum = serverLimits.value.max_rows
+  const maximum = streamMaximum(serverLimits.value)
   if (!progressRefused.value && request?.mode === 'station' && countsStations(request.context as Parameters<typeof countsStations>[0], maximum)) {
     try {
       const answer = await fetchCounted(url, options, {
@@ -229,9 +229,12 @@ async function fetchValues(url: string, options: Record<string, any>): Promise<u
         return answer
     }
     catch (error) {
-      if (!refusesProgress(error))
-        throw error
-      progressRefused.value = true
+      // a stream refused for its rows: the server's count is above the page's, and JSON has the answer or the refusal
+      if (limitRefusal(error)?.limit !== 'stream_rows') {
+        if (!refusesProgress(error))
+          throw error
+        progressRefused.value = true
+      }
     }
     stationProgress.value = null
   }
@@ -271,7 +274,7 @@ const inTour = !!inject(TOUR_FETCH_SCOPE, undefined)
 // The refusal of a limit (400, `limit-exceeded`) is a state of the table area and not a failure: the
 // numbers of the refusal, what can be done and the ways on, in the page's language (GH-3457). Any other
 // failure is the error below, with the backend's text. A refusal the page has no wording for stays an
-// error: the stream limit, which the page never asks for, and the stations a point reaches, where the
+// error: the stream limit, which a stream the page asked for never ends in (it is asked again as JSON), and the stations a point reaches, where the
 // remedy is the radius and not the selection
 function noticeFor(error: unknown, request: ValuesRequest | null) {
   const refusal = limitRefusal(error)

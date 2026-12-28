@@ -2,7 +2,7 @@
  * The values of several stations read as the REST API's stream with progress lines (`with_progress`, GH-5219), and given
  * back as the answer `format=json` would be, so that nothing else of the app can tell which of the two was asked for.
  */
-import type { RowEstimateInput } from './row-window'
+import type { RowEstimateInput, RowLimits } from './row-window'
 import { describeWrongKind, UnexpectedAnswerError } from './api-answer'
 import { RETRY_TRANSIENT } from './fetch-retry'
 import { estimateRows } from './row-window'
@@ -29,9 +29,18 @@ class StreamedError extends Error {
 }
 
 /**
- * Whether a request is read as a stream that counts its stations: the values of two or more, and no more rows than the
- * server sends as one body. A stream is held to a far higher limit, so a request that may be over `maximum`, or whose
- * rows the page cannot estimate, is asked for as JSON, which the server refuses as ever.
+ * The rows a request may come to and still be read as a stream, 0 for no limit: those of one body, so that the page
+ * holds no more than it did, and those of a stream, where a server sets that limit lower (`max_stream_rows`).
+ */
+export function streamMaximum({ max_rows, max_stream_rows }: Pick<RowLimits, 'max_rows' | 'max_stream_rows'>): number {
+  const set = [max_rows, max_stream_rows].filter(Boolean)
+  return set.length ? Math.min(...set) : 0
+}
+
+/**
+ * Whether a request is read as a stream that counts its stations: the values of two or more, and no more rows than
+ * `maximum` ({@link streamMaximum}). A request that may be over it, or whose rows the page cannot estimate, is asked
+ * for as JSON, which the server answers or refuses as ever.
  */
 export function countsStations(input: RowEstimateInput & { stationCount: number }, maximum: number): boolean {
   if (input.stationCount < 2)
@@ -98,7 +107,8 @@ export interface CountedRequest {
 
 /**
  * The answer of `url` read as a stream with progress lines. `null` where the stream is given up for the JSON answer:
- * it has more rows than `maximum` (the estimate was too low), and the server's refusal of it is the one to show.
+ * it has more rows than `maximum` (the estimate was too low), whose refusal by the server is the one to show, or it
+ * ran out of time after rows had arrived, where the JSON answer can still be had in part (`timeout-partial`).
  */
 export async function fetchCounted(
   url: string,
@@ -144,6 +154,8 @@ export async function fetchCounted(
       const status = line.error?.status
       if (!retried && !values.length && status !== 429 && status !== 503 && RETRY_TRANSIENT.retryStatusCodes.includes(status))
         return fetchCounted(url, options, { maximum, onProgress }, true)
+      if (status === 504 && values.length)
+        return null
       throw new StreamedError(line.error)
     }
     else if ('end' in line) {

@@ -2953,6 +2953,24 @@ describe('dataViewer counting the stations of a load', () => {
     await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain('01048'))
   })
 
+  it('asks for JSON where the server refuses the stream for its rows', async () => {
+    const asked: unknown[] = []
+    registerEndpoint('/api/values', (event) => {
+      const { format } = getQuery(event)
+      asked.push(format)
+      if (format !== 'ndjson')
+        return { values: [row] }
+      setResponseStatus(event, 400)
+      return { type: 'urn:wetterdienst:problem:limit-exceeded', status: 400, limit: 'stream_rows', maximum: 1, requested: 30 }
+    })
+    const { wrapper, viewer } = await mountDataViewer(two())
+    await fetchData(viewer)
+    await fetchData(viewer)
+    // the parameter is not at fault, so the next load asks for the stream again
+    expect(asked).toEqual(['ndjson', undefined, 'ndjson', undefined])
+    await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain('01048'))
+  })
+
   it('asks a server without progress lines for JSON, and from then on', async () => {
     const asked: unknown[] = []
     registerEndpoint('/api/values', (event) => {
