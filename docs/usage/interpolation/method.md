@@ -77,7 +77,9 @@ is below a share:
 - **0.5** for `daily`, `monthly` and `annual` values, and for a total of 24 hours or several days in a finer dataset
   (a name ending in `_last_24h` or `_multiday`).
 
-A station that answers alone is taken as it is.
+A station that answers alone is taken as it is. Totals of different lengths in one dataset are each judged on their own,
+so where the wet stations carry between 30 % and 50 % of the weight, `_last_24h` is 0 while `_last_12h` or `_last_1h`
+beside it is not.
 
 ### Why two shares
 

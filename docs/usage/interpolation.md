@@ -125,7 +125,8 @@ interpolation answers **0** where the stations that recorded something carry too
 | daily, monthly, annual | 50 % of the weight |
 | a total of 24 hours or several days in any dataset (`_last_24h`, `_multiday`) | 50 % of the weight |
 
-A station within 1 km answers alone, as it is. A summary takes one station's reading, zeros included.
+A station within 1 km answers alone, as it is. A summary takes one station's reading, zeros included. Because the
+shares differ, a 24-hour total can be 0 where a shorter total at the same time is not.
 
 Rain over a short time is often local, so this matters most there. Measured with DWD stations all over Germany,
 December 2025 to November 2026, each left out and estimated from the others:
