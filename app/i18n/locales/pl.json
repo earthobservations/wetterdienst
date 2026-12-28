@@ -2419,6 +2419,15 @@
       }
     }
   },
+  "loadingProgress": {
+    "cancel": "Anuluj",
+    "elapsed": "Nadal trwa ładowanie. Dotychczasowy czas: {time}.",
+    "cancelled": "Ładowanie anulowane.",
+    "stations": "Ładowanie wartości z {count} stacji … | Ładowanie wartości z {count} stacji … | Ładowanie wartości z {count} stacji …",
+    "counted": "{done} z {count} stacji | {done} z {count} stacji | {done} z {count} stacji",
+    "interpolation": "Ładowanie interpolacji …",
+    "summary": "Ładowanie podsumowania …"
+  },
   "estimateMap": {
     "choose": "Wybierz na mapie",
     "hideChoose": "Ukryj mapę",

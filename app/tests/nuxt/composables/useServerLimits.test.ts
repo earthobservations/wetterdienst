@@ -1,7 +1,8 @@
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
+import { setResponseStatus } from 'h3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearNuxtState } from '#imports'
-import { limitsOf, useServerLimits } from '~/composables/useServerLimits'
+import { limitsOf, useServerLimits, useServerLimitsKnown } from '~/composables/useServerLimits'
 import { SERVER_LIMITS_STATE } from '../fixtures/state'
 
 const DEFAULTS = { max_rows: 500_000, max_stations: 100, max_stream_rows: 10_000_000 }
@@ -30,6 +31,17 @@ describe('useServerLimits', () => {
     registerEndpoint('/api/version', () => ({ version: '1', limits: { max_rows: 1000, max_stations: 5, max_stream_rows: 0 } }))
     const limits = useServerLimits()
     expect(limits.value).toEqual(DEFAULTS)
+    expect(useServerLimitsKnown().value).toBe(false)
     await vi.waitFor(() => expect(limits.value).toEqual({ max_rows: 1000, max_stations: 5, max_stream_rows: 0 }))
+  })
+
+  it('does not take the defaults for the server\'s where the server has not answered', async () => {
+    registerEndpoint('/api/version', (event) => {
+      setResponseStatus(event, 404)
+      return {}
+    })
+    useServerLimits()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(useServerLimitsKnown().value).toBe(false)
   })
 })

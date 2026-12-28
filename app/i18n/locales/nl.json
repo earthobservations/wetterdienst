@@ -2419,6 +2419,15 @@
       }
     }
   },
+  "loadingProgress": {
+    "cancel": "Annuleren",
+    "elapsed": "Nog aan het laden. Tijd tot nu toe: {time}.",
+    "cancelled": "Laden geannuleerd.",
+    "stations": "Waarden van {count} station laden … | Waarden van {count} stations laden …",
+    "counted": "{done} van {count} station | {done} van {count} stations",
+    "interpolation": "Interpolatie laden …",
+    "summary": "Samenvatting laden …"
+  },
   "estimateMap": {
     "choose": "Op de kaart kiezen",
     "hideChoose": "Kaart verbergen",

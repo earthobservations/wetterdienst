@@ -2419,6 +2419,15 @@
       }
     }
   },
+  "loadingProgress": {
+    "cancel": "Zrušit",
+    "elapsed": "Stále se načítá. Dosavadní doba: {time}.",
+    "cancelled": "Načítání zrušeno.",
+    "stations": "Načítání hodnot z {count} stanice … | Načítání hodnot ze {count} stanic … | Načítání hodnot z {count} stanic …",
+    "counted": "{done} z {count} stanice | {done} ze {count} stanic | {done} z {count} stanic",
+    "interpolation": "Načítání interpolace …",
+    "summary": "Načítání sumarizace …"
+  },
   "estimateMap": {
     "choose": "Vybrat na mapě",
     "hideChoose": "Skrýt mapu",

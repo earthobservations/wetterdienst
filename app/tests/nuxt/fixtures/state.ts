@@ -17,7 +17,7 @@ export const LOCATION_STATE = [
 ]
 
 /** The limits the REST API holds a request to (`useServerLimits`) */
-export const SERVER_LIMITS_STATE = ['server-limits', 'server-limits-asked']
+export const SERVER_LIMITS_STATE = ['server-limits', 'server-limits-asked', 'server-limits-known']
 
 /** What the Explorer reads from the backend once per app load: its limits and its settings (`useServerSettings`) */
 export const EXPLORER_STATE = [...SERVER_LIMITS_STATE, 'server-settings']

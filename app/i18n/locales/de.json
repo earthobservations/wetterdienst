@@ -2419,6 +2419,15 @@
       }
     }
   },
+  "loadingProgress": {
+    "cancel": "Abbrechen",
+    "elapsed": "Lädt noch. Bisherige Dauer: {time}.",
+    "cancelled": "Laden abgebrochen.",
+    "stations": "Werte von {count} Station werden geladen … | Werte von {count} Stationen werden geladen …",
+    "counted": "{done} von {count} Station | {done} von {count} Stationen",
+    "interpolation": "Interpolation wird geladen …",
+    "summary": "Zusammenfassung wird geladen …"
+  },
   "estimateMap": {
     "choose": "Auf der Karte wählen",
     "hideChoose": "Karte ausblenden",

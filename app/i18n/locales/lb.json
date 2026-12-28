@@ -2419,6 +2419,15 @@
       }
     }
   },
+  "loadingProgress": {
+    "cancel": "Ofbriechen",
+    "elapsed": "Nach am Lueden. Zäit bis elo: {time}.",
+    "cancelled": "Lueden ofgebrach.",
+    "stations": "Wäerter vun {count} Statioun gi gelueden … | Wäerter vun {count} Statioune gi gelueden …",
+    "counted": "{done} vun {count} Statioun | {done} vun {count} Statioune",
+    "interpolation": "Interpolatioun gëtt gelueden …",
+    "summary": "Resümee gëtt gelueden …"
+  },
   "estimateMap": {
     "choose": "Op der Kaart wielen",
     "hideChoose": "Kaart verstoppen",

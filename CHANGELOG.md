@@ -16,6 +16,12 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- REST API: `with_progress=true` has the `ndjson` answer of `values` say how many stations are done,
+  with rows or without. The answer then begins before the first station, and a failure or a timeout
+  on it is an `error` line instead of a status (GH-5219)
+
 ## [0.211.0] - 2026-12-28
 
 ### Deprecated

@@ -2419,6 +2419,15 @@
       }
     }
   },
+  "loadingProgress": {
+    "cancel": "Annuller",
+    "elapsed": "Indlæser stadig. Tid indtil nu: {time}.",
+    "cancelled": "Indlæsning annulleret.",
+    "stations": "Indlæser værdier for {count} station … | Indlæser værdier for {count} stationer …",
+    "counted": "{done} af {count} station | {done} af {count} stationer",
+    "interpolation": "Indlæser interpolationen …",
+    "summary": "Indlæser opsummeringen …"
+  },
   "estimateMap": {
     "choose": "Vælg på et kort",
     "hideChoose": "Skjul kortet",

@@ -297,6 +297,11 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
   place for them.
   Example: `with_metadata=true`
 
+- **`with_progress`** · true or false · default `false`
+
+  With `format=ndjson`, a line after each station that says how many are done: see
+  [progress](streaming.md#progress). Refused with another format, `sort` or `first`. Example: `with_progress=true`
+
 <!-- /parameters -->
 
 <details>
