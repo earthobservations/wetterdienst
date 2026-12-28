@@ -93,9 +93,10 @@ the full list. `tests/test_docs_migrating_page.py` holds its length and its link
 ### Backend Release
 ```bash
 # 1. Update version in pyproject.toml
-# 2. Add the release's CHANGELOG.md section: a "## [x.y.z] - YYYY-MM-DD" heading under the
-#    [Unreleased] one, then at the foot of the file add the [x.y.z] compare link and repoint
-#    [Unreleased] at the new version (tests/test_changelog.py enforces both)
+# 2. Write the release's CHANGELOG.md section from the entry files of changelog.d/backend/ (and anything
+#    written under [Unreleased] by hand): the command adds "## [x.y.z] - YYYY-MM-DD" and its compare link,
+#    repoints [Unreleased] and deletes the files. `preview backend` shows the section without writing
+uv run poe changelog release backend 0.118.0
 # 3. Update version and date-released in CITATION.cff (tests/test_citation.py enforces this)
 # 3b. Refresh the contract baselines: the OpenAPI document, the CLI options, the Python surface, the
 #    MCP tools and the parameters of every dataset as of this release, which later pull requests are
@@ -105,6 +106,7 @@ the full list. `tests/test_docs_migrating_page.py` holds its length and its link
 #    and tests/baselines/{cli,surface,mcp,parameters}.py) in the same commit
 uv run poe contracts:baseline
 # 4. Commit changes
+git add -A CHANGELOG.md changelog.d
 git commit -am "chore(backend): release 0.118.0"
 git push
 
@@ -123,15 +125,18 @@ gh release create v0.118.0 --title "v0.118.0" --notes-file /tmp/v0.118.0-notes.m
 ### App Release
 ```bash
 # 1. Update version in app/package.json (optional)
-# 2. Commit changes
+# 2. Write the release's CHANGELOG_APP.md section from changelog.d/app/, as for the backend
+uv run poe changelog release app 1.1.0
+# 3. Commit changes
+git add -A CHANGELOG_APP.md changelog.d
 git commit -am "chore(app): release 1.1.0"
 git push
 
-# 3. Create and push tag
+# 4. Create and push tag
 git tag app-v1.1.0
 git push origin app-v1.1.0
 
-# 4. Create GitHub release
+# 5. Create GitHub release
 gh release create app-v1.1.0 --title "App v1.1.0" --notes "Release notes..."
 ```
 
@@ -271,8 +276,9 @@ The files the release commit of the last 0.x release touched, plus the 1.0 ones.
 - [ ] `pyproject.toml`: `"Development Status :: 4 - Beta"` becomes `"Development Status :: 5 - Production/Stable"`.
 - [ ] `CITATION.cff`: `version: 1.0.0` and `date-released` (`tests/test_citation.py` holds both to
   `pyproject.toml` and `CHANGELOG.md`).
-- [ ] `CHANGELOG.md`: cut `## [1.0.0] - YYYY-MM-DD` out of `[Unreleased]`, add the `[1.0.0]` compare link
-  (from the tag of the last 0.x release, `v<last 0.x>...v1.0.0`) and point `[Unreleased]` at `v1.0.0...HEAD` (`tests/test_changelog.py`).
+- [ ] `CHANGELOG.md`: `uv run poe changelog release backend 1.0.0` writes `## [1.0.0] - YYYY-MM-DD` from
+  `changelog.d/backend/`, with its compare link (from the tag of the last 0.x release, `v<last 0.x>...v1.0.0`) and
+  `[Unreleased]` at `v1.0.0...HEAD` (`tests/test_changelog.py`).
   The section opens with an entry that says 1.0.0 is the first release that carries the promise of
   `docs/usage/compatibility.md`.
 - [ ] `README.md`: delete the `> [!WARNING]` block ("This library is a work in progress! Breaking changes should be
@@ -380,7 +386,7 @@ The backend's `deploy` job has to be green (it waits for the check, the attestat
 report the new version: the packages being on PyPI and GHCR does not say the hosted backend runs them.
 
 - [ ] `app/package.json` `version` the next 0.x app version after 0.59.0 (`X.Y.Z` below); `CHANGELOG_APP.md` gets its
-  `## [X.Y.Z] - YYYY-MM-DD` section cut from `[Unreleased]`; `.github/RELEASE_STRATEGY.md` "currently" line for the
+  `## [X.Y.Z] - YYYY-MM-DD` section (`uv run poe changelog release app X.Y.Z`); `.github/RELEASE_STRATEGY.md` "currently" line for the
   app; `docs/usage/migrating.md` ("Web app and backend") names `app-vX.Y.Z` with 1.0.0. Land it.
 - [ ] `git tag app-vX.Y.Z && git push origin app-vX.Y.Z` (starts `docker-publish-app.yml`), then
   `gh release create app-vX.Y.Z --title "App vX.Y.Z" --notes-file <scratch file>` (starts `app-release.yml`, which
@@ -394,7 +400,7 @@ report the new version: the packages being on PyPI and GHCR does not say the hos
 
 ### 7. After the tag
 
-- [ ] `[Unreleased]` of `CHANGELOG.md` is empty and its compare link reads `v1.0.0...HEAD`.
+- [ ] `[Unreleased]` of `CHANGELOG.md` and `changelog.d/backend/` are empty, and the compare link reads `v1.0.0...HEAD`.
 - [ ] The `ACCEPTED_BREAKS` stay empty, and the first change that needs one is a major (`/api/v2`) or an
   announced exception (a correction of data, an ended upstream source).
 - [ ] Announce: the release body is the text; link it from the places the project has (the issue trackers above).

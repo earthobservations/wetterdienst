@@ -14,15 +14,10 @@ Types of changes:
 - `Fixed` for any bug fixes.
 - `Security` in case of vulnerabilities.
 
+Changes that are not released yet are one file each in
+[`changelog.d/`](https://github.com/earthobservations/wetterdienst/tree/main/changelog.d).
+
 ## [Unreleased]
-
-### Added
-
-- A load in the Explorer, the climate stripes or the station comparison that takes more than a few
-  seconds says how long it has taken and can be cancelled (GH-5211)
-- A slow load of several stations in the Explorer shows how many of them are read, as "3 of 12
-  stations". This needs a backend of 0.212.0 or later; with an older one the time and Cancel stay
-  (GH-5219)
 
 ## [0.72.0] - 2026-12-28
 

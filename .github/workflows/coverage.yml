@@ -21,6 +21,7 @@ on:
       - 'uv.lock'
       - 'README.md'
       - 'CHANGELOG.md'
+      - 'scripts/changelog.py'
       - 'CITATION.cff'
       # tests/test_docs.py ties the extras the image installs to the ones docs/usage/docker.md lists
       - 'docker/Dockerfile'
@@ -45,6 +46,7 @@ on:
       - 'uv.lock'
       - 'README.md'
       - 'CHANGELOG.md'
+      - 'scripts/changelog.py'
       - 'CITATION.cff'
       # tests/test_docs.py ties the extras the image installs to the ones docs/usage/docker.md lists
       - 'docker/Dockerfile'
