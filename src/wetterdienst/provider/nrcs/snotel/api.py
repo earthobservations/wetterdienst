@@ -260,6 +260,8 @@ class NrcsSnotelRequest(TimeseriesRequest):
 
     metadata = NrcsSnotelMetadata
     _values = NrcsSnotelValues
+    # `parse_awdb_stations` converts the dates from the station's standard time
+    _list_ends_are_local_dates = True
 
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)

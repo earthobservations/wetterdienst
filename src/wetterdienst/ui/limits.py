@@ -17,8 +17,9 @@ one off. They hold for the REST API and the MCP tools, which are its routes; the
   upper bound: for each station, the readings its resolution can hold between the start of its record and the end
   of it, within the window of the request, times the parameters asked for. The end a station list states lags the
   data of a station that is still reporting, so one that is recent enough is counted to now (`_counted_end`,
-  GH-5149), and one at midnight UTC to the end of that day. The periods the request reads narrow it
-  as well: `periods=recent` of a provider that reads per period holds what that release reaches back
+  GH-5149), and one that is a date (at midnight UTC, or of a list of local dates, GH-5231) to the end of that day.
+  The periods the request reads narrow it as well: `periods=recent` of a provider that reads per period holds what
+  that release reaches back
   (`_assumed_start`, with the span the request gives for the dataset), not the whole record of the station
   (GH-3249), and `periods=now` alone the days that release holds, as measured on the real files (`_now_span_of`,
   GH-3271). A station whose record is not published is counted from that assumed start too, so that a request
@@ -410,19 +411,21 @@ def _utc(value: dt.datetime) -> dt.datetime:
     return value if value.tzinfo else value.replace(tzinfo=dt.UTC)
 
 
-def _counted_end(now: dt.datetime) -> pl.Expr:
+def _counted_end(now: dt.datetime, *, local_dates: bool) -> pl.Expr:
     """Give the instant up to which the rows of a station are counted, from the end its station list states (GH-5149).
 
     By the columns `end_timestamp` and `resolution`, as `end_timestamp`. An end at midnight UTC is a date, whose whole
-    day holds readings. An end no more than the lag of the resolution (`_LIST_END_LAG`) before now may be of a station
-    that is still reporting, so it is counted to now, or to the end of its day where that is later. A station the list
-    states no end for keeps none.
+    day holds readings, and so is every end of a list of local dates (`local_dates`, the request's
+    `_list_ends_are_local_dates`): the midnight that begins the station's last day, in UTC (GH-5231). An end no more
+    than the lag of the resolution (`_LIST_END_LAG`) before now may be of a station that is still reporting, so it is
+    counted to now, or to the end of its day where that is later. A station the list states no end for keeps none.
     """
     import polars as pl  # noqa: PLC0415
 
     end = pl.col("end_timestamp")
     day_end = end + pl.duration(days=1, microseconds=-1)
-    last = pl.when(end == end.dt.truncate("1d")).then(day_end).otherwise(end)
+    is_date = pl.lit(value=True) if local_dates else end == end.dt.truncate("1d")
+    last = pl.when(is_date).then(day_end).otherwise(end)
     lag = pl.col("resolution").replace_strict(
         _LIST_END_LAG_BY_RESOLUTION, default=_LIST_END_LAG, return_dtype=pl.Duration("us")
     )
@@ -496,11 +499,14 @@ def _ids_taking_a_place(stations: StationsResult, df: pl.DataFrame, *, by_list_e
         start, end = _start_of_releases(stations, now), now
     if start is None:
         return ids
+    local_dates = stations.request._list_ends_are_local_dates  # noqa: SLF001
     if by_list_end:
         ending_in_it = limit_to_window(df, start, end, end_buffer_days=0)
         still_reporting = limit_to_window(df, now, end)
         return pl.concat([ending_in_it, still_reporting]).get_column("station_id")
-    return limit_to_window(df.with_columns(_counted_end(now)), start, end, end_buffer_days=0).get_column("station_id")
+    return limit_to_window(
+        df.with_columns(_counted_end(now, local_dates=local_dates)), start, end, end_buffer_days=0
+    ).get_column("station_id")
 
 
 def _start_of_releases(stations: StationsResult, now: dt.datetime) -> dt.datetime | None:
@@ -595,7 +601,9 @@ def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tup
     read: dict[str, int] = {}
     now = dt.datetime.now(dt.UTC)
     if has_bounds:
-        df = df.with_columns(_counted_end(now).alias("counted_end"))
+        df = df.with_columns(
+            _counted_end(now, local_dates=request._list_ends_are_local_dates).alias("counted_end")  # noqa: SLF001
+        )
     # the walk asks no file of a station whose record begins after the window (`values._begins_after_window`)
     unread = _ids_beginning_after(df, window_end)
     for row in df.select(

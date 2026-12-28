@@ -598,6 +598,11 @@ class TimeseriesRequest:
     # `periods` field it replaces used to cost.
     _selects_by_period: ClassVar[bool] = False
 
+    #: whether the end a station list states is a date of the station's local clock, published as the UTC instant its
+    #: day begins (`2013-06-11T05:00Z` in Eastern Standard Time). The whole of that day holds readings, which the row
+    #: estimate of the REST API counts (GH-5231); a date at midnight UTC it takes for one anyway
+    _list_ends_are_local_dates: ClassVar[bool] = False
+
     def _recent_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:  # noqa: ARG002
         """Say how far back the `recent` release of a dataset reaches, as a margin over what it holds.
 

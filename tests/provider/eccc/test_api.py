@@ -1729,8 +1729,8 @@ def test_eccc_rows_without_a_window_are_estimated_from_the_station_s_first_date(
     stations = EcccObservationRequest(
         parameters=[(resolution, "data", parameter)], options=options_convert_units_false
     ).filter_by_station_id("5006")
-    # 1956-01-01 to 1961-12-01; the monthly end is not published, so monthly is counted to now
-    readings = {"hourly": 51_865, "daily": 2162}
+    # 1956-01-01 to 1961-12-01, its last local day whole (GH-5231); the monthly end is not published: counted to now
+    readings = {"hourly": 51_888, "daily": 2162}
     if resolution in readings:
         assert estimate_rows(stations) == readings[resolution]
     else:

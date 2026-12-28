@@ -490,6 +490,8 @@ class EcccObservationRequest(TimeseriesRequest):
 
     metadata = EcccObservationMetadata
     _values = EcccObservationValues
+    # the hourly dates are converted from Local Standard Time (`_stamp_bounds`); daily and monthly ones are at midnight
+    _list_ends_are_local_dates = True
 
     # the ids ECCC publishes besides `STN_ID`: the WMO number as `wmo_id` (GH-4070), and the two national ones as
     # columns of their own, `climate_id` (`CLIMATE_IDENTIFIER`, seven characters, on every station: the id of the

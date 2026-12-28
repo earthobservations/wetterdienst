@@ -27,6 +27,8 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.pollen import DwdPollenRequest
 from wetterdienst.provider.dwd.swsmos import DwdSwsmosRequest
 from wetterdienst.provider.dwd.uvi import DwdUviRequest
+from wetterdienst.provider.eccc.observation import EcccObservationRequest
+from wetterdienst.provider.nrcs.snotel import NrcsSnotelRequest
 from wetterdienst.settings import RESTAPI_MAX_ROWS_IN_FLIGHT
 from wetterdienst.ui import restapi
 from wetterdienst.ui.limits import (
@@ -777,7 +779,36 @@ def test_the_end_rows_are_counted_to(resolution: str, end: dt.datetime | None, c
         schema={"end_timestamp": pl.Datetime("us", "UTC"), "resolution": pl.String},
     )
 
-    assert df.select(_counted_end(dt.datetime(2026, 12, 28, 12, tzinfo=_UTC))).item() == counted
+    assert df.select(_counted_end(dt.datetime(2026, 12, 28, 12, tzinfo=_UTC), local_dates=False)).item() == counted
+
+
+@pytest.mark.parametrize(
+    ("request_class", "parameters", "end", "window"),
+    [
+        # the last local day of a station in Eastern Standard Time, and of one in Pacific Standard Time
+        (
+            EcccObservationRequest,
+            "hourly/data",
+            dt.datetime(2013, 6, 11, 5, tzinfo=_UTC),
+            (dt.datetime(2013, 6, 11, 6, tzinfo=_UTC), dt.datetime(2013, 6, 12, 4, tzinfo=_UTC)),
+        ),
+        (
+            NrcsSnotelRequest,
+            "hourly/snowpack",
+            dt.datetime(2013, 6, 11, 8, tzinfo=_UTC),
+            (dt.datetime(2013, 6, 11, 9, tzinfo=_UTC), dt.datetime(2013, 6, 12, 7, tzinfo=_UTC)),
+        ),
+    ],
+    ids=["eccc", "snotel"],
+)
+def test_the_last_local_day_of_a_closed_station_is_counted(
+    request_class: type[TimeseriesRequest], parameters: str, end: dt.datetime, window: tuple[dt.datetime, dt.datetime]
+) -> None:
+    """A list that writes local dates ends where the last day begins, and the day holds readings (GH-5231)."""
+    request = request_class(parameters=parameters, start=window[0], end=window[1])
+    stations = _stations_of(request, 1, start=dt.datetime(2000, 1, 1, tzinfo=_UTC), end=end)
+
+    assert estimate_rows(stations) == 23 * len(stations.parameters)
 
 
 def test_the_files_of_the_station_past_one_that_may_have_closed_are_counted() -> None:
