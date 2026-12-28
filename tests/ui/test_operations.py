@@ -344,8 +344,9 @@ def test_the_recent_release_is_counted_by_what_the_dataset_holds(parameters: str
     if span_days is None:
         assert recent == whole
     else:
-        # the record of a station that began where the release is assumed to begin
-        began = end - dt.timedelta(days=span_days)
+        # the record of a station that began where the release is assumed to begin: back from the end of the list's
+        # last day, to which its rows are counted (GH-5149)
+        began = end + dt.timedelta(days=1, microseconds=-1) - dt.timedelta(days=span_days)
         assert recent == estimate_rows(_long_running_stations(None, parameters, start=began))
         assert recent < whole
 
