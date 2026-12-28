@@ -13,7 +13,7 @@ parameter, column or parameter says `... was renamed to ...`. What cannot be ref
 [Values, units and timestamps](#values-units-and-timestamps) and [Failures](#failures). If you come from a release
 before 0.139.0, read the **Breaking** entries up to it first.
 
-The web app is released as a pair with the backend: `app-v0.72.0`, released after 0.211.0, is the app of 0.211.0 and
+The web app is released as a pair with the backend: `app-v0.72.0` is the app of 0.211.0 and
 needs it, as it sends and reads the renamed options (GH-5183). `app-v0.71.0` is the app of 0.210.0 and works with 0.211.0,
 0.209.0, 0.208.0, 0.207.0 and 0.206.0 too (its search for a station by another name of its place, such as "Munich",
 needs 0.209.0 or later). With 0.211.0, `app-v0.71.0` and the apps before it still send old option names, which the REST
@@ -30,7 +30,7 @@ before 0.206.0 answers (it works with 0.207.0 to 0.211.0 as well), and every app
 new names typed without umlauts or accents (`muenchen`, `lodz`); `app-v0.70.0` and later find them (GH-5105).
 With 0.210.0 the Explorer of `app-v0.65.0` to `app-v0.70.0` also brings station pressure to sea level when the chosen
 station is listed at 0 m because its height is unknown (`noaa/ghcn`), as it did with air temperature before: clear the
-elevation box there. `app-v0.71.0` leaves it empty (GH-5158). The older apps: `app-v0.62.0` is the app of 0.204.0 and
+elevation box there. `app-v0.71.0` and later leave it empty (GH-5158). The older apps: `app-v0.62.0` is the app of 0.204.0 and
 needs it for the
 Heavy-rainfall tool's choice of KOSTRA version (`version` of `/api/kostra`, 0.204.0), and no route newer than 0.195.0
 otherwise (its UV & pollen panel needs the `dwd/uvi` and `dwd/pollen` networks of 0.192.0); `app-v0.61.1` is the app of
