@@ -46,6 +46,8 @@ const { isDark } = useChartTheme()
 
 let map: L.Map | undefined
 let layer: L.LayerGroup | undefined
+/** The keys Leaflet moves and zooms by, and those that press its zoom buttons */
+const MOVING_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '+', '-', '=', 'Enter', ' '])
 /** The reader has moved or zoomed the map since it was last framed */
 let touched = false
 
@@ -172,7 +174,7 @@ function fit() {
   const at = point()
   const places: [number, number][] = [...at ? [at] : [], ...props.stations.map(placeOf)]
   if (!places.length) {
-    map.fitBounds(props.extent ?? HOME, { animate: false })
+    map.fitBounds(props.extent ?? HOME, { maxZoom: 8, animate: false })
     return
   }
   // with no station to frame, far enough out to show where the point lies. The margins clear what lies over the map, the zoom buttons on the left
@@ -198,8 +200,12 @@ useResizeObserver(root, () => {
 })
 
 onMounted(() => {
-  for (const event of ['pointerdown', 'keydown'] as const)
-    root.value!.addEventListener(event, () => touched = true)
+  root.value!.addEventListener('pointerdown', () => touched = true)
+  // the keys that move or zoom it, not Tab on the way past
+  root.value!.addEventListener('keydown', (event) => {
+    if (MOVING_KEYS.has(event.key))
+      touched = true
+  })
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   const moved = props.picker || !L.Browser.mobile
   map = L.map(root.value!, {
@@ -273,6 +279,9 @@ defineExpose({
 .live-estimate-map.leaflet-grab {
   cursor: crosshair;
 }
+.live-estimate-map.live-estimate-map-read-only.leaflet-container {
+  cursor: grab;
+}
 .leaflet-dragging .live-estimate-map.leaflet-grab {
   cursor: grabbing;
 }
@@ -281,9 +290,6 @@ defineExpose({
 }
 .live-estimate-map .live-estimate-mark-compare.leaflet-interactive {
   cursor: pointer;
-}
-.live-estimate-map.live-estimate-map-read-only.leaflet-container {
-  cursor: grab;
 }
 /* the tiles are calmed at night, as a page's picture is */
 .dark .live-estimate-map .leaflet-tile-pane {

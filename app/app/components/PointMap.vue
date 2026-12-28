@@ -13,6 +13,11 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ pick: [latitude: number, longitude: number] }>()
 
+/** A point typed out of range is none: the map would draw it somewhere else on the globe */
+const placed = computed(() => Math.abs(props.latitude ?? Infinity) <= 90 && Math.abs(props.longitude ?? Infinity) <= 180
+  ? { latitude: props.latitude, longitude: props.longitude }
+  : {})
+
 const LiveEstimateMap = defineAsyncComponent({ loader: () => import('~/components/LiveEstimateMap.vue'), errorComponent: MapNotLoaded })
 
 const { t } = useI18n()
@@ -52,7 +57,7 @@ function pickCentre() {
     <div v-if="open" :id="id" class="space-y-2">
       <div class="point-map relative h-72 sm:h-96 overflow-hidden rounded-lg border border-default">
         <LiveEstimateMap
-          ref="map" picker :request="{ mode: 'summary', latitude: props.latitude, longitude: props.longitude }" :stations="[]" :view="EMPTY" :reach="false"
+          ref="map" picker :request="{ mode: 'summary', ...placed }" :stations="[]" :view="EMPTY" :reach="false"
           :extent="extent" :words="words" @pick="(latitude: number, longitude: number) => emit('pick', latitude, longitude)"
         />
         <!-- where "Use the centre of the map" picks, shown while the keyboard is on the map or on that button -->

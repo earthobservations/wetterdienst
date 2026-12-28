@@ -139,7 +139,7 @@ async function load(wait = 0) {
     return
   failed.value = false
   // a time without a value shows the stations of the other times, which may have nothing to say either
-  const ids = takenOf(of).length ? takenOf(of) : takenAtAnyTime(rowsOfKey.value)
+  const ids = takenOf(of).length ? takenOf(of) : takenAtAnyTime(rowsOfKey.value, index.value)
   if (!ids.length) {
     shown.value = { row: of, stations: [], newerRun: false }
     return

@@ -183,7 +183,7 @@ describe('the map of an estimate in the Explorer', () => {
   it('gives no reason where no time of the answer took a station', async () => {
     const { get } = await mount({ rows: [rows[2]!] })
     await get('estimate-map-toggle').trigger('click')
-    await settled(() => expect(get('estimate-map-notes').text()).toContain('at any other time'))
+    await settled(() => expect(get('estimate-map-notes').text()).toContain('for this parameter at any other time'))
     expect(get('estimate-map-notes').text()).not.toContain('surround')
     expect(asked).toEqual([])
   })

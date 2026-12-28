@@ -66,14 +66,19 @@ export function seriesOf(rows: readonly EstimateRow[]): Map<string, EstimateRow[
   return series
 }
 
-/** The stations a parameter's rows took at any time, at most `OTHER_STATIONS`, in the order they are first taken */
-export function takenAtAnyTime(series: readonly EstimateRow[]): string[] {
+/**
+ * The stations a parameter's rows took at any time, at most `OTHER_STATIONS`: those of the times nearest the row at `from` first, which are the
+ * ones that were there when it has no value.
+ */
+export function takenAtAnyTime(series: readonly EstimateRow[], from = 0): string[] {
   const ids = new Set<string>()
-  for (const row of series) {
-    for (const id of takenOf(row)) {
-      ids.add(id)
-      if (ids.size === OTHER_STATIONS)
-        return [...ids]
+  for (let away = 0; away < series.length; away++) {
+    for (const row of away ? [series[from - away], series[from + away]] : [series[from]]) {
+      for (const id of row ? takenOf(row) : []) {
+        ids.add(id)
+        if (ids.size === OTHER_STATIONS)
+          return [...ids]
+      }
     }
   }
   return [...ids]

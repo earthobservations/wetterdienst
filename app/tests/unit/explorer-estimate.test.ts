@@ -21,6 +21,8 @@ describe('the stations of an estimate', () => {
   it('of other times are bounded', () => {
     const many = Array.from({ length: 20 }, (_, i) => row(1, [`s${i}`], `2022-01-${String(i + 1).padStart(2, '0')}T00:00:00+00:00`))
     expect(takenAtAnyTime(many)).toHaveLength(OTHER_STATIONS)
+    // those of the times nearest the one without a value come first
+    expect(takenAtAnyTime(many, many.length - 1)[0]).toBe(takenOf(many.at(-1)!)[0])
   })
 
   it('are in series of a parameter each, in time order', () => {
