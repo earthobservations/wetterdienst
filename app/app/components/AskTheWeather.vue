@@ -497,7 +497,7 @@ async function chooseTown(town: PlaceInLink, label?: string, again: () => Promis
       const written = queryOfPlace(town)
       // a write of what the address says already is no navigation and is not waited for
       townWritten = townKeys(written) === townKeys(router.currentRoute.value.query) ? null : townKeys(written)
-      void router.replace({ query: queryWith(router.currentRoute.value.query, { place: null, ...written }) }).catch(() => {})
+      void router.replace({ query: queryWith(router.currentRoute.value.query, { place: null, ...NO_TOWN, ...written }) }).catch(() => {})
     })
   }
   return found

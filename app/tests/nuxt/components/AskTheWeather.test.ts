@@ -1468,3 +1468,35 @@ describe('back to the place still shown while the browser is still asked for the
     expect(asked('stations').filter(request => request.query.get('rank') === '1')).toEqual([])
   })
 })
+
+describe('a town with no region chosen over a link\'s town that has one (GH-5202)', () => {
+  it('writes its own address, which is no later choice than a position asked for meanwhile', async () => {
+    let fix: (() => void) | undefined
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => {
+      fix = () => success({ coords: { latitude: 53.6012, longitude: 10.0499 } })
+    })
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      holdStations = null
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountAsk('/?lat=54.5&lon=9.5&placeName=Schleswig&placeRegion=Bayern')
+    await flushPromises()
+    let release!: () => void
+    holdStations = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    wrapper.findComponent(SavedPlaces).vm.$emit('choose', { kind: 'town', id: 't', name: 'Monaco', region: null, latitude: 53.6, longitude: 10 })
+    await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(fix).toBeDefined())
+    holdStations = null
+    release()
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.placeName).toBe('Monaco'))
+    expect(useRouter().currentRoute.value.query.placeRegion).toBeUndefined()
+    fix!()
+    await vi.waitFor(() => expect(asked('stations').filter(request => request.query.get('rank') === '1')).toHaveLength(1))
+  })
+})

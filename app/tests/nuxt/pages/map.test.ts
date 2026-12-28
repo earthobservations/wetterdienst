@@ -1669,6 +1669,28 @@ describe('what is chosen while the list of the stations is loading', () => {
     expect((await arrives(wrapper, open)).text()).toBe('BERLIN-TEMPELHOF')
   })
 
+  it('keeps the position through a change of the language, which is no other address', async () => {
+    const open = holdList()
+    const wrapper = await mountMap('/map')
+    await useRouter().push('/map?lat=52.52&lon=13.40')
+    await rewritten()
+    // the test's router has no prefixed routes: a route of another path stands in for the one the language picker replaces it with
+    onTestFinished(useRouter().addRoute({ path: '/map-de', component: { render: () => null } }))
+    await useRouter().replace({ path: '/map-de', query: useRouter().currentRoute.value.query })
+    expect(useRouter().currentRoute.value.path).toBe('/map-de')
+    expect((await arrives(wrapper, open)).text()).toBe('BERLIN-TEMPELHOF')
+  })
+
+  it('keeps it through Back from the jump to the page\'s content', async () => {
+    const open = holdList()
+    const wrapper = await mountMap('/map')
+    await useRouter().push('/map?lat=52.52&lon=13.40')
+    await rewritten()
+    await useRouter().push({ query: useRouter().currentRoute.value.query, hash: '#content' })
+    await goBack()
+    expect((await arrives(wrapper, open)).text()).toBe('BERLIN-TEMPELHOF')
+  })
+
   it('leaves nothing to pick again where the reader goes back after a change of the layer', async () => {
     const errors = vi.spyOn(console, 'warn')
     onTestFinished(() => errors.mockRestore())

@@ -1126,7 +1126,11 @@ watch(() => route.query.warnings, (value) => {
 // An address that names another map than the one shown, from outside the page (the header's search while the map is
 // open, a link): the page takes it. What the page wrote itself names what it shows already. Its station is a station
 // of the layer it names.
+/** The path and the hash the address had when it was last read here */
+let readAt = { path: route.path, hash: route.hash }
 watch(() => route.query, (query, before) => {
+  const from = readAt
+  readAt = { path: route.path, hash: route.hash }
   if (props.example)
     return
   // an address that differs in the text of the search alone says nothing new of the map: read again, it could say more than the map shows yet (a position
@@ -1134,8 +1138,9 @@ watch(() => route.query, (query, before) => {
   const own = JSON.stringify(query) === written
   written = null
   // a navigation to an address with no position (Back to a bare `/map`, also from a bare one, where the page had rewritten the one in between) drops the
-  // position that waits for the list, which the page's own writes keep (GH-5202). A jump within the page (the skip link's `#content`) is none
-  if (!own && pendingAddressPoint && !pointFromQuery(query) && !route.hash)
+  // position that waits for the list, which the page's own writes keep (GH-5202). Not so another path (the page in another language) or another hash (a
+  // jump within the page, the skip link's `#content`, and Back from it): the address is the same one
+  if (!own && pendingAddressPoint && !pointFromQuery(query) && route.path === from.path && route.hash === from.hash)
     dropAddressPoint()
   if (mapQuery(query) !== mapQuery(before)) {
     takeAddress(query, before)
