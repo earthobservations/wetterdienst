@@ -139,8 +139,8 @@ wetterdienst values --provider=dwd --network=observation \
 ```
 
 Run it exactly once a day: a day that is missed has to be fetched by hand, and a second run on the same day appends it
-twice. A day that is published later than that is missed too, and a later correction of a day is not picked up. The
-`$(...)` needs a shell, so in a systemd unit or a crontab put the command in a script.
+twice. A day that is published later than that is missed too, and a later correction of a day is not picked up. A
+systemd unit runs no shell for the `$(...)`, and a crontab reads `%` as a separator, so put the command in a script there.
 
 A `duckdb://` target is a path. The slash after `duckdb://` ends the host, so `duckdb:///obs.duckdb` is the relative
 file `obs.duckdb` and `duckdb:////var/lib/obs.duckdb` an absolute one; without that slash everything after

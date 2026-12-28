@@ -18,7 +18,8 @@ A value is dated with its day. The hours of that day depend on the parameter. Th
 - `solar`: the sum of the hourly values of the date. Comparing them shows a day from about 23 UTC of the day before
   to about 23 UTC; the minute differs by station and year.
 - `water_equivalent`: the morning reading of the date.
-- `weather_phenomena`, `weather_phenomena_more`: the calendar day, in UTC or German time, depending on the years.
+- `weather_phenomena`, `weather_phenomena_more`: the calendar day in UTC. Before April 2001 it was in German
+  time at some stations and in some years.
 - `temperature_soil`: a mean of the day's readings. DWD states no start or end of the day.
 
 For the other values, see the file `Metadaten_Parameter` in the station's ZIP file at DWD.
