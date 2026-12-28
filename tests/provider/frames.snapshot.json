@@ -2328,6 +2328,8 @@
   "tests/provider/nrcs/snotel/test_api.py::test_nrcs_precipitation_is_the_daily_increment_and_the_water_year_accumulation": [["NrcsSnotelRequest", "8b758427", 3, "039b821314437b1a"]],
   "tests/provider/nrcs/snotel/test_api.py::test_nrcs_soil_temperature_is_read_by_the_depth_of_the_sensor": [["NrcsSnotelRequest", "8b758427", 3, "9e2790c7bd6d3187"]],
   "tests/provider/nrcs/snotel/test_api.py::test_nrcs_stations_are_read_through_the_request": [["NrcsSnotelRequest", "8b758427", 6, "e13602e7ac24b351"]],
+  "tests/provider/nrcs/snotel/test_api.py::test_nrcs_the_last_day_of_a_list_date_is_counted_whole[date]": [["NrcsSnotelRequest", "8b758427", 1, "bb344f3e2c106bc0"]],
+  "tests/provider/nrcs/snotel/test_api.py::test_nrcs_the_last_day_of_a_list_date_is_counted_whole[time-of-day]": [["NrcsSnotelRequest", "8b758427", 1, "d99404a908868645"]],
   "tests/provider/nws/observation/test_api.py::test_nws_stations_keeps_puerto_rico_the_marianas_and_wake_and_not_peru_or_guatemala": [["NwsObservationRequest", "8b758427", 3, "24197b7224a2416b"]],
   "tests/provider/nws/observation/test_api.py::test_nws_stations_lists_the_marshall_islands_micronesia_and_palau_east_of_the_prime_meridian": [["NwsObservationRequest", "8b758427", 8, "fe4d3af2578e64aa"]],
   "tests/provider/nws/observation/test_api.py::test_nws_stations_of_a_table_without_an_american_station_are_the_empty_frame": [["NwsObservationRequest", "8b758427", 0, "e3b0c44298fc1c14"]],

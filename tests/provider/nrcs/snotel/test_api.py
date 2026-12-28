@@ -15,6 +15,7 @@ from wetterdienst import Options
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.provider.nrcs.snotel import NrcsSnotelRequest, api
 from wetterdienst.provider.nrcs.snotel.parser import parse_awdb_stations, parse_awdb_values
+from wetterdienst.ui.limits import estimate_rows
 from wetterdienst.util.network import File
 
 if TYPE_CHECKING:
@@ -124,6 +125,25 @@ def test_nrcs_stations_are_the_triplets_ids_with_their_state_metres_and_utc_boun
     ]
     # a station still in service is written as ending in 2100, which is no end
     assert df.get_column("end_timestamp").to_list() == [None, None, dt.datetime(2010, 9, 30, 8, tzinfo=UTC)]
+
+
+@pytest.mark.parametrize(
+    ("end_date", "rows"),
+    # at UTC-8 a date ends where its day begins, 08:00 UTC, and a time of day is that hour
+    [("2010-09-30 00:00", 23), ("2010-09-30 10:00", 10)],
+    ids=["date", "time-of-day"],
+)
+def test_nrcs_the_last_day_of_a_list_date_is_counted_whole(
+    monkeypatch: pytest.MonkeyPatch, end_date: str, rows: int
+) -> None:
+    """The row estimate counts the whole day of a date of the list, and no hour past a time of day (GH-5231)."""
+    station = {**STATIONS[2], "endDate": end_date}
+    monkeypatch.setattr(api, "_download_stations", lambda _settings: json.dumps([station]).encode())
+    request = NrcsSnotelRequest(
+        parameters=[("hourly", "snowpack", "snow_depth")], start="2010-09-30T09:00Z", end="2010-10-01T07:00Z"
+    ).filter_by_station_id("1")
+
+    assert estimate_rows(request) == rows
 
 
 def test_nrcs_stations_are_read_through_the_request(monkeypatch: pytest.MonkeyPatch) -> None:
