@@ -88,17 +88,24 @@ A few other providers moved single datasets too.
 
 An old `WD_TS_*` variable is **ignored**, with a warning in the log. The option goes back to its default.
 
-| Old variable | New variable |
-| --- | --- |
-| `WD_TS_GEO_STATION_DISTANCE` | `WD_TS_ESTIMATE_RADIUS` |
-| `WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS` | `WD_TS_ESTIMATE_RADIUS_SMOOTH` |
-| `WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS` | `WD_TS_ESTIMATE_RADIUS_PATCHY` |
-| `WD_TS_GEO_STATION_DISTANCE_RESOLUTION_FACTORS` | `WD_TS_ESTIMATE_RADIUS_FACTORS` |
-| `WD_TS_GEO_USE_NEARBY_STATION_DISTANCE` | `WD_TS_ESTIMATE_NEARBY_RADIUS` |
-| `WD_TS_SKIP_EMPTY=true`, with or without `WD_TS_SKIP_THRESHOLD` | `WD_TS_MIN_COVERAGE`: the threshold, or 0.95 |
-| `WD_TS_SKIP_CRITERIA` | `WD_TS_MIN_COVERAGE_BY` |
-| `WD_TS_LIMITS` | `WD_TS_VALUE_LIMITS` |
-| `WD_TS_STATION_WINDOW_END_BUFFER` | `WD_TS_STATION_END_TOLERANCE_DAYS` |
+- `WD_TS_GEO_STATION_DISTANCE` →
+  `WD_TS_ESTIMATE_RADIUS`
+- `WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS` →
+  `WD_TS_ESTIMATE_RADIUS_SMOOTH`
+- `WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS` →
+  `WD_TS_ESTIMATE_RADIUS_PATCHY`
+- `WD_TS_GEO_STATION_DISTANCE_RESOLUTION_FACTORS` →
+  `WD_TS_ESTIMATE_RADIUS_FACTORS`
+- `WD_TS_GEO_USE_NEARBY_STATION_DISTANCE` →
+  `WD_TS_ESTIMATE_NEARBY_RADIUS`
+- `WD_TS_SKIP_EMPTY=true`, with or without `WD_TS_SKIP_THRESHOLD` →
+  `WD_TS_MIN_COVERAGE`: the threshold, or 0.95
+- `WD_TS_SKIP_CRITERIA` →
+  `WD_TS_MIN_COVERAGE_BY`
+- `WD_TS_LIMITS` →
+  `WD_TS_VALUE_LIMITS`
+- `WD_TS_STATION_WINDOW_END_BUFFER` →
+  `WD_TS_STATION_END_TOLERANCE_DAYS`
 
 Also remove `WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS`, `WD_TS_GEO_NUM_ADDITIONAL_STATIONS` and `WD_RESTAPI_SQL`. KNMI
 needs a new key in `WD_AUTH__KNMI_EDR`.
@@ -146,16 +153,14 @@ Your paths keep working. What a client has to change:
 
 The answers changed too, and no error says so:
 
-| Where | Before | Now |
-| --- | --- | --- |
-| stations | `start_date`, `end_date` | `start_timestamp`, `end_timestamp` |
-| history | `start_date`, `end_date` | `valid_from`, `valid_to` |
-| values | `quality` (a number) | `quality_flags` (a text) |
-| `metadata.parameters` | `quantity`, `unit` (a symbol) | `unit_type`, `unit` (a name), `unit_symbol` |
-| `coverage` | `unit` of the source | `unit` of the values, `unit_source` |
-| `coverage`, `glossary` | a bare object or list | under `resolutions`, `parameters` |
-| GeoJSON | `data.features`, `properties.id` | `features`, `properties.station_id` |
-| `settings` | old option names | [new option names](settings.md#renamed-options) |
+- **Stations:** `start_date`, `end_date` → `start_timestamp`, `end_timestamp`.
+- **History:** `start_date`, `end_date` → `valid_from`, `valid_to`.
+- **Values:** `quality`, a number → `quality_flags`, a text.
+- **`metadata.parameters`:** `quantity` → `unit_type`. `unit` is now the name, `unit_symbol` the symbol.
+- **`coverage`:** `unit` is now the unit of the values, `unit_source` that of the source.
+- **`coverage` and `glossary`:** the content is under `resolutions` and `parameters`.
+- **GeoJSON:** `data.features` → `features`, `properties.id` → `properties.station_id`.
+- **`settings`:** [new option names](settings.md#renamed-options).
 
 ## MCP
 
@@ -198,15 +203,18 @@ Some are **not** refused:
 
 These renames are met most often:
 
-| Data | Before | Now |
-| --- | --- | --- |
-| `dwd/observation` daily | `wind_speed` | `wind_speed_mean` |
-| | `humidity_relative` | `humidity_relative_mean` |
-| | `pressure_air_site` | `pressure_air_site_mean` |
-| | `pressure_vapor` | `pressure_vapor_mean` |
-| | `cloud_cover_total` | `cloud_cover_total_mean` |
-| `dwd/observation` 10 minutes and hourly | `temperature_air_mean_2m` | `temperature_air_2m` |
-| `dwd/observation` 10 minutes, and hourly `wind` | `wind_speed`, `wind_direction` | `wind_speed_mean`, `wind_direction_mean` |
+`dwd/observation` daily:
+
+- `wind_speed` → `wind_speed_mean`
+- `humidity_relative` → `humidity_relative_mean`
+- `pressure_air_site` → `pressure_air_site_mean`
+- `pressure_vapor` → `pressure_vapor_mean`
+- `cloud_cover_total` → `cloud_cover_total_mean`
+
+`dwd/observation` 10 minutes and hourly:
+
+- `temperature_air_mean_2m` → `temperature_air_2m`
+- `wind_speed` → `wind_speed_mean`, and `wind_direction` → `wind_direction_mean` (hourly: in the `wind` dataset)
 
 For any other name, request the old one and read the error. The full guide
 [lists them all](https://github.com/earthobservations/wetterdienst/blob/v0.211.0/docs/usage/migrating.md#parameters-renamed).

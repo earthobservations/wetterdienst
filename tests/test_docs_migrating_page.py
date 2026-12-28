@@ -27,11 +27,12 @@ def test_the_page_links_the_full_guide() -> None:
 def test_every_renamed_variable_is_listed_with_its_new_name() -> None:
     """Test that an ignored `WD_TS_*` variable, which fails without an error, has its row."""
     section = PAGE.split("\n### Environment variables\n")[1].split("\n## ")[0]
-    rows = [line.split("|")[1:3] for line in section.splitlines() if line.startswith("| `")]
+    # "- `OLD` ... → `NEW`", wrapped after the arrow
+    rows = [item.split("→") for item in section.split("\n- ")[1:]]
     expected = dict(RENAMED_OPTIONS) | dict.fromkeys(COVERAGE_OPTIONS, "min_coverage")
     for old, new in expected.items():
         assert any(
             f"WD_TS_{old.upper()}`" in cells[0] or f"WD_TS_{old.upper()}=" in cells[0]
             for cells in rows
-            if f"`WD_TS_{new.upper()}`" in cells[1]
+            if f"`WD_TS_{new.upper()}`" in cells[1].split("\n\n")[0]
         ), old
