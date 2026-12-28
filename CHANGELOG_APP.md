@@ -2404,6 +2404,7 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 
 ## [0.24.0] - 2026-10-18
 
+
 ### Changed
 
 - **Breaking**: the app looks for the backend at `http://localhost:7890/api` by default, where
