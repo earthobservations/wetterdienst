@@ -317,7 +317,7 @@ already).
   `stations`) are members of the feature next to `properties`.
 - `metadata`, and `settings` with `with_metadata=true`, are foreign members next to `features` (RFC 7946, 6.1).
 - Releases up to 0.205.0 nested the collection in `data` and named the station `properties.id`, see
-  [Migrating](../migrating.md).
+  [Migrating](../migrating.md#rest-api).
 
 ## The same in headers
 

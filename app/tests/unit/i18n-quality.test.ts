@@ -139,6 +139,8 @@ describe('plural forms', () => {
       'dataViewer.warningsTitle',
       'glossary.count',
       'kostra.returnPeriodYears',
+      'loadingProgress.counted',
+      'loadingProgress.stations',
       'shell.resultsCount',
       'tour.forecast.run.age',
     ])

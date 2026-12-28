@@ -82,7 +82,7 @@ def test_eccc_is_the_row_of_the_end_use_licence() -> None:
     row = next(row for row in provider_licenses.license_rows() if row.provider == "eccc")
 
     assert row.license is not None
-    assert row.license.url == "https://eccc-msc.github.io/open-data/licence/readme_en/"
+    assert row.license.url == "https://eccc-msc.github.io/open-data/en/licence/"
     assert row.attribution == ECCC_ATTRIBUTION
 
 

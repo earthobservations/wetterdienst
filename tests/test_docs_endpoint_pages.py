@@ -50,12 +50,12 @@ from wetterdienst.ui.core import (
     RadarFramesRequest,
     RestInterpolationRequest,
     RestSummaryRequest,
+    RestValuesRequest,
     SettingsRequest,
     StationIdsRequest,
     StationsRequest,
     StatisticsRequest,
     StormCellsRequest,
-    ValuesRequest,
     timestamp_parts,
 )
 from wetterdienst.ui.problems import PROBLEMS, ProblemKind
@@ -68,7 +68,7 @@ _DOCS = ROOT / "docs" / "usage" / "restapi"
 
 #: the page of each endpoint that has one, with the model its requests are read by
 PAGES: dict[str, tuple[Path, type[BaseModel]]] = {
-    "/api/v1/values": (_DOCS / "values.md", ValuesRequest),
+    "/api/v1/values": (_DOCS / "values.md", RestValuesRequest),
     "/api/v1/stations": (_DOCS / "stations.md", StationsRequest),
     "/api/v1/history": (_DOCS / "history.md", HistoryRequest),
     "/api/v1/station-ids": (_DOCS / "station-ids.md", StationIdsRequest),
@@ -279,6 +279,10 @@ _POINT_OF_A_PLACE = {"latitude": "50.0", "longitude": "8.9"}
 _TOGETHER = (("latitude", "longitude"), ("left", "bottom", "right", "top"))
 
 
+#: what an example's parameter is refused without
+_NEEDED_BY = {"with_progress": {"format": "ndjson"}}
+
+
 def _request_beside(route: str, name: str) -> dict[str, str]:
     """Give what a route that selects no stations needs beside the parameter `name` of an example."""
     beside = dict(_BESIDE[route])
@@ -318,6 +322,7 @@ def _request_for(route: str, name: str, value: str) -> dict[str, str]:
         selection = dict(_STATIONS)
     if name in ("first", "by") and route != "/api/v1/statistics":
         selection |= {"sort": "value", "first": "1"}
+    selection |= _NEEDED_BY.get(name, {})
     return base | selection | {name: value}
 
 

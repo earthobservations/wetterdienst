@@ -1442,6 +1442,16 @@ class HistoryRequest(_RefusesRenamedParameters):
         return self
 
 
+_WithProgressField = Annotated[
+    bool,
+    Field(
+        description='With format=ndjson: also write a line `{"progress": {"stations_done": 3, "stations_total": 12}}` '
+        "before the first station is read and after each one, with rows or without. The answer then begins before the "
+        "first station, and a failure on it is the `error` line instead of a status. Not with `sort` or `first`.",
+    ),
+]
+
+
 class ValuesRequest(_RefusesRenamedParameters):
     """Values request with validated parameters."""
 
@@ -2076,6 +2086,35 @@ class RestInterpolationRequest(InterpolationRequest):
     estimate_radius_patchy: _RestEstimateRadiusPatchyField = None
     min_gain_of_value_pairs: _IgnoredGainField = None
     num_additional_stations: _IgnoredCountField = None
+
+
+class RestValuesRequest(ValuesRequest):
+    """The values request of the REST API: the one of the library, with `with_progress`, which only a stream has."""
+
+    with_progress: _WithProgressField = False
+
+    @model_validator(mode="after")
+    def check_progress(self) -> RestValuesRequest:
+        """Refuse progress lines for an answer that has no lines to put them between, or that is read whole first."""
+        if not self.with_progress:
+            return self
+        errors = []
+        if self.format != "ndjson":
+            errors.append(
+                _rule_error("progress", "with_progress needs format=ndjson", ("with_progress",), self.with_progress)
+            )
+        errors.extend(
+            _rule_error(
+                "progress",
+                f"with_progress cannot be combined with {name}, whose rows are chosen after every station is read",
+                ("with_progress",),
+                self.with_progress,
+            )
+            for name in ("sort", "first")
+            if getattr(self, name) is not None
+        )
+        _raise_rule_errors(self, errors)
+        return self
 
 
 class RestSummaryRequest(SummaryRequest):

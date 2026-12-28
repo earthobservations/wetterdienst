@@ -3554,6 +3554,18 @@
               "title": "Max Rows"
             },
             "description": "Return at most this many rows of the whole answer, the first of its order (after `filter`, `sort` and `first`), over all stations and parameters: for a short answer where many rows tie. What matched is still counted in `metadata.search`, and a `rows-capped` warning says how many of how many are returned."
+          },
+          {
+            "name": "with_progress",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With format=ndjson: also write a line `{\"progress\": {\"stations_done\": 3, \"stations_total\": 12}}` before the first station is read and after each one, with rows or without. The answer then begins before the first station, and a failure on it is the `error` line instead of a status. Not with `sort` or `first`.",
+              "default": false,
+              "title": "With Progress"
+            },
+            "description": "With format=ndjson: also write a line `{\"progress\": {\"stations_done\": 3, \"stations_total\": 12}}` before the first station is read and after each one, with rows or without. The answer then begins before the first station, and a failure on it is the `error` line instead of a status. Not with `sort` or `first`."
           }
         ],
         "responses": {
