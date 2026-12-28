@@ -233,7 +233,7 @@ Run an app and a backend that were released together.
 
 | Web app | Backend |
 | --- | --- |
-| releases after `app-v0.71.0` | 0.211.0 or later |
+| `app-v0.72.0` and later | 0.211.0 or later |
 | `app-v0.65.0` to `app-v0.71.0` | 0.206.0 to 0.211.0 |
 | `app-v0.64.0` and older | before 0.206.0 |
 
