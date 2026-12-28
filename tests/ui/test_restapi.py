@@ -8919,3 +8919,29 @@ def test_an_estimate_ignores_the_parameters_that_are_gone_and_says_so(
             "listed dates."
         )
     ]
+
+
+def test_the_schema_names_the_distance_the_stations_of_a_selection_by_point_are_answered_with(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`values` lists each station with its `distance` from the point, which `_Station` declares (GH-5180)."""
+    values = _values_result_of_shape("long")
+    ranked = replace(values.stations, df=values.stations.df.with_columns(pl.lit(5.0).alias("distance")))
+    monkeypatch.setattr(restapi, "get_values", lambda **_kwargs: replace(values, stations=ranked))
+    params = {
+        "provider": "dwd",
+        "network": "observation",
+        "parameters": "daily/climate_summary",
+        "latitude": 50,
+        "longitude": 8.9,
+        "rank": 5,
+        "with_stations": "true",
+    }
+
+    station = client.get("/api/v1/values", params=params).json()["stations"][0]
+
+    assert station["distance"] == 5.0
+    schema = restapi.app.openapi()["components"]["schemas"]["_Station"]
+    assert set(station) <= set(schema["properties"])
+    # there only for a selection by a point, so it is not required
+    assert "distance" not in schema["required"]
