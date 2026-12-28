@@ -130,6 +130,10 @@ const PAGES: Target[] = [
   { page: 'support', path: '/support' },
   { page: 'impressum', path: '/impressum' },
   { page: 'datenschutz', path: '/datenschutz' },
+  // pages of the documentation with tables that are wider than their column, which must take the focus to be scrolled (GH-5037)
+  { page: 'docs-python-api', path: '/docs/usage/python-api' },
+  { page: 'docs-observation', path: '/docs/data/provider/dwd/observation' },
+  { page: 'docs-embedding', path: '/docs/web-app/embedding' },
 ]
 
 /** The Forecast's station search, open (a button with a popup: its name is the placeholder until something is chosen) */
