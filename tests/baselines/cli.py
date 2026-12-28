@@ -37,10 +37,6 @@ from tests.baselines.common import DIRECTORY, read, write
 
 BASELINE = DIRECTORY / "cli.baseline.json"
 
-#: why the options of an estimate that said how many stations to read are accepted as gone
-_ESTIMATE_OPTIONS_GONE = "removed before 1.0: how many stations an estimate reads follows from the data (GH-5191)"
-_RENAMED = "renamed (GH-5183): an old option is refused and the error names the new one"
-
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a script
 #: `-v` is the verbosity of a command, as elsewhere; the version is `-V` (and `--version`)
 _V_IS_VERBOSE = "`-v` before a command is refused, naming `-V` for the version (GH-5212)"
@@ -50,39 +46,6 @@ ACCEPTED_BREAKS: dict[str, str] = {
     "wetterdienst: -v: is_flag changed from True to False": _V_IS_VERBOSE,
     "wetterdienst: -v: min became 0": _V_IS_VERBOSE,
     "wetterdienst: -v: type changed from boolean to integer range": _V_IS_VERBOSE,
-    "wetterdienst interpolate: --interpolation-station-distance was removed": _RENAMED,
-    "wetterdienst interpolate: --interpolation-station-distance-heterogeneous was removed": _RENAMED,
-    "wetterdienst interpolate: --interpolation-station-distance-homogeneous was removed": _RENAMED,
-    "wetterdienst interpolate: --use-nearby-station-distance was removed": _RENAMED,
-    "wetterdienst stations: --station-window-end-buffer was removed": _RENAMED,
-    "wetterdienst summarize: --summary-station-distance was removed": _RENAMED,
-    "wetterdienst summarize: --summary-station-distance-heterogeneous was removed": _RENAMED,
-    "wetterdienst summarize: --summary-station-distance-homogeneous was removed": _RENAMED,
-    "wetterdienst values: --limits was removed": _RENAMED,
-    "wetterdienst values: --skip-criteria was removed": _RENAMED,
-    "wetterdienst values: --skip-empty was removed": _RENAMED,
-    "wetterdienst values: --skip-threshold was removed": _RENAMED,
-    "wetterdienst values: --station-window-end-buffer was removed": _RENAMED,
-    ("wetterdienst interpolate: --min-gain-of-value-pairs: default changed from 0.1 to None"): _ESTIMATE_OPTIONS_GONE,
-    ("wetterdienst interpolate: --min-gain-of-value-pairs: flag_value changed from None to "): _ESTIMATE_OPTIONS_GONE,
-    (
-        "wetterdienst interpolate: --min-gain-of-value-pairs: type changed from float range to text"
-    ): _ESTIMATE_OPTIONS_GONE,
-    ("wetterdienst interpolate: --num-additional-stations: default changed from 3 to None"): _ESTIMATE_OPTIONS_GONE,
-    ("wetterdienst interpolate: --num-additional-stations: flag_value changed from None to "): _ESTIMATE_OPTIONS_GONE,
-    (
-        "wetterdienst interpolate: --num-additional-stations: type changed from integer range to text"
-    ): _ESTIMATE_OPTIONS_GONE,
-    ("wetterdienst summarize: --min-gain-of-value-pairs: default changed from 0.1 to None"): _ESTIMATE_OPTIONS_GONE,
-    ("wetterdienst summarize: --min-gain-of-value-pairs: flag_value changed from None to "): _ESTIMATE_OPTIONS_GONE,
-    (
-        "wetterdienst summarize: --min-gain-of-value-pairs: type changed from float range to text"
-    ): _ESTIMATE_OPTIONS_GONE,
-    ("wetterdienst summarize: --num-additional-stations: default changed from 3 to None"): _ESTIMATE_OPTIONS_GONE,
-    ("wetterdienst summarize: --num-additional-stations: flag_value changed from None to "): _ESTIMATE_OPTIONS_GONE,
-    (
-        "wetterdienst summarize: --num-additional-stations: type changed from integer range to text"
-    ): _ESTIMATE_OPTIONS_GONE,
 }
 
 #: the keys of an option that are compared as they are: a change is a finding

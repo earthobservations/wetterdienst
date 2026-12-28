@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="https://raw.githubusercontent.com/earthobservations/wetterdienst/main/docs/assets/icon.svg" alt="" width="56" height="56" align="absmiddle"/>
+  <img src="https://raw.githubusercontent.com/earthobservations/wetterdienst/main/assets/icon.svg" alt="" width="56" height="56" align="absmiddle"/>
   Wetterdienst
 </h1>
 

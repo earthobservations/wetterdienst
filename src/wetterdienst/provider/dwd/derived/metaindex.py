@@ -12,6 +12,7 @@ import polars as pl
 
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.provider.dwd.derived.metadata import SOIL_DATASETS, DwdDerivedMetadata
+from wetterdienst.provider.dwd.observation.metaindex import _station_rows
 from wetterdienst.util.network import File, download_file
 from wetterdienst.util.polars_util import read_fwf_from_df
 
@@ -151,11 +152,11 @@ def _read_meta_df(dataset: DatasetModel, file: File) -> pl.LazyFrame:
             pl.col("station_id").cast(str).str.pad_start(5, "0"),
         )
     else:
-        # The first two lines are the header and the ``----`` rule under it. Split the bytes, which
-        # break only at \r and \n, rather than the decoded text, which str.splitlines would also break
-        # at a latin-1 \x85 inside a name. The rows are padded with spaces to 1000 characters or more.
-        lines = [line.decode("latin-1").rstrip() for line in file.content.read().splitlines()[2:]]
-        df = pl.DataFrame({"line": [line for line in lines if line]}, schema={"line": pl.String})
+        # Split the bytes, which break only at \r and \n, rather than the decoded text, which
+        # str.splitlines would also break at a latin-1 \x85 inside a name. The rows are padded with
+        # spaces to 1000 characters or more.
+        lines = [line.rstrip() for line in _station_rows(file.content.read().splitlines())]
+        df = pl.DataFrame({"line": lines}, schema={"line": pl.String})
         df = read_fwf_from_df(df, COL_SPECS)
         df.columns = list(DWD_COLUMN_NAMES_MAPPING.values())
         df = df.cast({"station_id": pl.Int64}).lazy()

@@ -22,22 +22,26 @@ Types of changes:
   `Settings(progress=True)` or `WD_PROGRESS=true`. The REST API and the MCP server show none
   (GH-5212)
 
+### Changed
+
+- **Breaking**: command line: `-v` is now the verbosity of a command, so `wetterdienst -v` no
+  longer prints the version and is a usage error. Use `-V` or `--version` (GH-5212)
+- Command line: in a terminal a command shows one progress bar, warnings and errors instead of log
+  lines. `-v` (`--verbose`) writes the log lines, `-vv` is `--debug`, `-q` is `--quiet`. Where
+  stderr is a file or a pipe nothing changes (GH-5212)
+- The oldest `tqdm` accepted is 4.66.3, up from 4.64: older releases warn as they draw a bar, or do
+  not cut it to a narrow terminal (GH-5212)
+- `if_exists="skip"` (`--if-exists=skip`) on a target that is there now says that nothing was written
+  in a warning rather than an info line, so a terminal shows it without `-v` (GH-5212)
+
+## [0.211.0] - 2026-12-28
+
 ### Deprecated
 
 - REST API: the old names of the renamed options are still taken and translated, with a
   `deprecated-option` warning and a `Deprecation` header, until 1.0.0 (GH-5183)
 
 ### Changed
-
-- `if_exists="skip"` (`--if-exists=skip`) on a target that is there now says that nothing was written
-  in a warning rather than an info line, so a terminal shows it without `-v` (GH-5212)
-- The oldest `tqdm` accepted is 4.66.3, up from 4.64: older releases warn as they draw a bar, or do
-  not cut it to a narrow terminal. (GH-5212)
-- **Breaking**: command line: `-v` is now the verbosity of a command, so `wetterdienst -v` no
-  longer prints the version and is a usage error. Use `-V` or `--version` (GH-5212)
-- Command line: in a terminal a command shows one progress bar, warnings and errors instead of log
-  lines. `-v` (`--verbose`) writes the log lines, `-vv` is `--debug`, `-q` is `--quiet`. Where
-  stderr is a file or a pipe nothing changes (GH-5212)
 
 - **Breaking**: options are renamed, the same in Python, the command line, REST and MCP: the
   `*station_distance*` of an estimate are `estimate_radius*`, `geo_use_nearby_station_distance` is
@@ -54,8 +58,8 @@ Types of changes:
 - **Breaking**: `interpolate` weighs the stations around the point with natural neighbour weights
   instead of a triangle of four, so values differ, and three surrounding stations are enough.
   `taken_station_ids` names those with a weight, two or more as a rule: split it by its length.
-  Where no value can be given the rows are null rather than absent, and a long KNMI query can be
-  refused by its quota. See the migration guide (GH-5191)
+  Where stations in reach give no value the rows are null rather than absent, and a long KNMI query
+  can be refused by its quota. See the migration guide (GH-5191)
 - `interpolate` keeps a precipitation or new snow value finer than daily where the wet stations carry
   30 % of the weight, not 50 %: fewer zeros, and totals nearer the measured ones. Daily and coarser
   values and totals named `_last_24h` or `_multiday` are as before. Ask again for a series you
@@ -71,6 +75,9 @@ Types of changes:
 
 ### Fixed
 
+- DWD observation: since 2026-12-28 the station list of recent daily values, which DWD now writes
+  with line breaks in its last column, could not be read (`IndexError`, REST 500). Earlier releases
+  fail on it once their cached copy expires (GH-5217)
 - **Breaking**: `interpolate` with an elevation (also `interpolate_by_station_id`, which asks at the
   station's height) answered empty or null without a word where stations of unknown height were
   listed in reach and no station of known height was. With nothing else to answer, it is now refused
@@ -10045,7 +10052,8 @@ Types of changes:
 - Add Gh Action for release
 - Rename library
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.210.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.211.0...HEAD
+[0.211.0]: https://github.com/earthobservations/wetterdienst/compare/v0.210.0...v0.211.0
 [0.210.0]: https://github.com/earthobservations/wetterdienst/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/earthobservations/wetterdienst/compare/v0.208.0...v0.209.0
 [0.208.0]: https://github.com/earthobservations/wetterdienst/compare/v0.207.0...v0.208.0

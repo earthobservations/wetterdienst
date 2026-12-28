@@ -16,6 +16,9 @@ const PAGE = '/docs/usage/interpolation'
 const METHOD = '/docs/usage/interpolation/method'
 const recorded = JSON.parse(readFileSync(fileURLToPath(new URL('../../app/data/live-estimate-example.json', import.meta.url)), 'utf-8'))
 
+// real readings around Offenbach, which the recorded example names too (`scripts/record-live-compare.py`)
+const comparison = JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/live-compare.json', import.meta.url)), 'utf-8'))[0]
+
 /** The mock answers the recorded ones again, with every estimate 1 degree higher, so that an answer is told from the recorded one */
 function backend(page: Page, baseURL: string, asked: string[], override = {}) {
   const raised = (mode: 'interpolation' | 'summary') => ({
@@ -33,6 +36,8 @@ function backend(page: Page, baseURL: string, asked: string[], override = {}) {
     },
     values: (url) => {
       asked.push(url.pathname)
+      if (url.searchParams.has('with_metadata'))
+        return comparison.answer
       return recorded[url.searchParams.has('rank') ? 'summary' : 'interpolation'].values
     },
     ...override,
@@ -364,3 +369,69 @@ test('leaves the map as the reader zoomed it when only the days change', async (
   await expect(value(page)).toHaveText('11.0 °C')
   expect(await at()).toBe(zoomed)
 })
+
+test('compares a station by keyboard from the table, and goes back', async ({ page, baseURL }) => {
+  const asked: string[] = []
+  await backend(page, baseURL!, asked)
+  await open(page, PAGE)
+
+  await page.getByRole('button', { name: /^Offenbach-Wetterpark: compare/ }).focus()
+  await page.keyboard.press('Enter')
+  const status = page.getByTestId('live-estimate-status')
+  await expect(status).toBeFocused()
+  await expect(status).toContainText('at Offenbach-Wetterpark, measured and estimated without it')
+  await expect(page.getByTestId('live-estimate-difference')).toContainText('off on average')
+  expect(asked).toEqual(['/api/values'])
+  // two lines in the chart: the measured and the estimated
+  await expect(page.getByTestId('live-estimate-legend').locator('li')).toHaveText(['Measured at Offenbach-Wetterpark', 'Estimate without it'])
+
+  await page.getByTestId('live-estimate-back').focus()
+  await page.keyboard.press('Enter')
+  await expect(status).toContainText('Recorded example.')
+  await expect(value(page)).toHaveText('10.0 °C')
+  expect(asked).toEqual(['/api/values'])
+})
+
+test('compares a station by a click on its mark, which sets no point', async ({ page, baseURL }) => {
+  const asked: string[] = []
+  await backend(page, baseURL!, asked)
+  await open(page, PAGE)
+
+  await page.locator('.live-estimate .live-estimate-mark[title^="Offenbach-Wetterpark"]').click()
+  await expect(page.getByTestId('live-estimate-difference')).toContainText('off on average')
+  expect(asked).toEqual(['/api/values'])
+
+  // a second click on it, the largest mark now, sets no point beside it
+  await page.locator('.live-estimate .live-estimate-mark[title^="Offenbach-Wetterpark"]').click()
+  await expect(page.getByTestId('live-estimate-back')).toBeVisible()
+  await expect(page.getByTestId('live-estimate-status')).not.toContainText('Asking')
+  expect(asked).toEqual(['/api/values'])
+})
+
+for (const width of [320, 360]) {
+  test(`a comparison on a phone ${width} px wide is no wider than the screen`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 780 })
+    await backend(page, baseURL!, [])
+    await open(page, PAGE)
+    await page.getByRole('button', { name: /^Offenbach-Wetterpark: compare/ }).click()
+    await expect(page.getByTestId('live-estimate-difference')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    const box = page.locator('.live-estimate-tablebox')
+    expect(await box.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+  })
+}
+
+for (const mode of ['light', 'dark'] as const) {
+  test(`a comparison breaks no rule of WCAG 2.2 AA in the ${mode} theme`, async ({ page, baseURL }) => {
+    await page.addInitScript(scheme => localStorage.setItem('nuxt-color-mode', scheme), mode)
+    await backend(page, baseURL!, [])
+    await open(page, PAGE)
+    await page.getByRole('button', { name: /^Offenbach-Wetterpark: compare/ }).click()
+    await expect(page.getByTestId('live-estimate-difference')).toBeVisible()
+    // the buttons of the places give up their marking with a fade, which would be scanned halfway
+    await page.waitForTimeout(500)
+    await page.locator('.live-estimate-mapbox').evaluate(element => element.scrollIntoView({ block: 'center' }))
+    const found = await new AxeBuilder({ page }).include('[data-testid="live-estimate"]').withTags(WCAG_TAGS).exclude('.leaflet-control-attribution').analyze()
+    expect(found.violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.target).join()}`)).toEqual([])
+  })
+}

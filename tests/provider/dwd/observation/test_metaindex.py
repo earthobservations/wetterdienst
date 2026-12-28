@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 import polars as pl
 import pytest
+from polars.testing import assert_frame_equal
 
 from tests.nginx_stub import serving
 from wetterdienst import Settings
@@ -25,6 +26,7 @@ from wetterdienst.provider.dwd.observation.metaindex import (
     _create_csv_line,
     _read_meta_df,
     _read_meta_df_urban,
+    _station_rows,
     create_meta_index_for_climate_observations,
 )
 from wetterdienst.util import network
@@ -141,6 +143,102 @@ def test_read_meta_df_names_the_columns_of_a_headerless_table() -> None:
         "region",
     ]
     assert df.row(1) == ("00044", "20070401", "20260724", "44", "52.9336", "8.2370", "Großenkneten", "Niedersachsen")
+
+
+_HEAD = (
+    "Stations_id von_datum bis_datum Stationshoehe geoBreite geoLaenge Stationsname Bundesland Abgabe",
+    (
+        "----------- --------- --------- ------------- --------- --------- ----------------------------------------- "
+        "---------- ------"
+    ),
+)
+# rows of `KL_Tageswerte_Beschreibung_Stationen.txt` of `recent` (2026-12-28), up to the end of the region, and
+# what followed each on a line of its own
+_ROWS = (
+    (
+        (
+            "00001 19370101 19860630            478     47.8413    8.8493 Aach                                     "
+            "Baden-Württemberg"
+        ),
+        "DWD, Wetterdienst",
+    ),
+    (
+        (
+            "00044 19690101 20261227             44     52.9336    8.2370 Großenkneten                             "
+            "Niedersachsen"
+        ),
+        "DWD",
+    ),
+    (
+        (
+            "20327 19480101 19951231            870     47.9394    8.1933 Titisee-Neustadt-Neustadt                "
+            "Baden-Württemberg"
+        ),
+        "DWD, Meteorologischer Dienst der DDR, Wetterdienst",
+    ),
+)
+
+
+def _file_of(lines: list[str], width: int = 1000) -> File:
+    content = "".join(f"{line.ljust(width) if i > 1 else line}\r\n" for i, line in enumerate(lines))
+    return File(url="https://example.invalid/list.txt", content=BytesIO(content.encode("latin-1")), status=200)
+
+
+def _old_form() -> list[str]:
+    return [*_HEAD, *(f"{row.ljust(143)}Frei" for row, _ in _ROWS)]
+
+
+@pytest.mark.parametrize("urban", [False, True])
+@pytest.mark.parametrize(
+    "lines",
+    [
+        # the form of 2026-12-28: the operators on a line of their own, then a blank one
+        [*_HEAD, *(line for row, operators in _ROWS for line in (row, operators, ""))],
+        # the operators in their column, behind the region
+        [*_HEAD, *(f"{row.ljust(143)}{operators}" for row, operators in _ROWS)],
+        # a continuation that starts with a number is no station
+        [*_HEAD, *(line for row, _ in _ROWS for line in (row, "2 Wetterdienste", ""))],
+    ],
+)
+def test_read_meta_df_operators_in_the_last_column(lines: list[str], *, urban: bool) -> None:
+    """A list that names the operators where it said `Frei` reads as the old form does (GH-5217).
+
+    The names of the rows have no blank, which the reader of climate_urban would not keep together.
+    """
+    expected = _read_meta_df(_file_of(_old_form()), urban=urban).collect()
+    assert expected.get_column("station_id").to_list() == ["00001", "00044", "20327"]
+    assert expected.get_column("region").to_list() == ["Baden-Württemberg", "Niedersachsen", "Baden-Württemberg"]
+    assert_frame_equal(_read_meta_df(_file_of(lines), urban=urban).collect(), expected)
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        # a station's row that is cut off
+        [*_HEAD, _ROWS[0][0], "00044 19690101 20261227"],
+        # a continuation that starts like an id
+        [*_HEAD, _ROWS[0][0], "12345 Wetterdienst", ""],
+        # no row of a station
+        [*_HEAD, "DWD, Wetterdienst"],
+        # an id without its zeros and no dates, which is a station all the same
+        [*_HEAD, _ROWS[0][0], "44 44 52.9336 8.2370 Titisee"],
+        # a line break before the region, which would shift the fields
+        [*_HEAD, "00044 19690101 20261227 44 52.9336 8.2370 Titisee", "Neustadt Hessen Frei"],
+        # the same behind a name of two words, which only the columns show
+        [*_HEAD, _ROWS[0][0].split("Aach")[0] + "Aach (Landeplatz)", "Baden-Württemberg"],
+    ],
+)
+def test_read_meta_df_fails_on_a_row_it_cannot_read(lines: list[str]) -> None:
+    """A station is not left out, nor read with empty fields, without a word (GH-5217)."""
+    with pytest.raises(MetaFileFormatError):
+        _read_meta_df(_file_of(lines))
+
+
+@pytest.mark.parametrize("cut", ["00044 19690101 20261227", "12345 Wetterdienst", "00044"])
+def test_station_rows_need_coordinates_and_a_name(cut: str) -> None:
+    """The check of the rows that climate_urban and derived share with the climate lists (GH-5217)."""
+    with pytest.raises(MetaFileFormatError):
+        _station_rows([*(f"{line}\n".encode() for line in _HEAD), f"{cut}\n".encode()])
 
 
 def test_read_meta_df_urban() -> None:

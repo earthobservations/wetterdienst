@@ -59,22 +59,19 @@
   "Options": [
     "convert_units",
     "drop_nulls",
-    "geo_min_gain_of_value_pairs",
-    "geo_num_additional_stations",
-    "geo_station_distance",
-    "geo_station_distance_heterogeneous",
-    "geo_station_distance_homogeneous",
-    "geo_station_distance_resolution_factors",
-    "geo_use_nearby_station_distance",
+    "estimate_nearby_radius",
+    "estimate_radius",
+    "estimate_radius_factors",
+    "estimate_radius_patchy",
+    "estimate_radius_smooth",
     "humanize",
-    "limits",
+    "min_coverage",
+    "min_coverage_by",
     "plausibility",
     "shape",
-    "skip_criteria",
-    "skip_empty",
-    "skip_threshold",
-    "station_window_end_buffer",
-    "unit_targets"
+    "station_end_tolerance_days",
+    "unit_targets",
+    "value_limits"
   ],
   "Wetterdienst": {
     "discover": "()",
@@ -235,5 +232,5 @@
   "point_lookup_exports": {
     "dwd/kostra": "wetterdienst.provider.dwd.kostra.DwdKostraRequest"
   },
-  "x-release": "0.210.0"
+  "x-release": "0.211.0"
 }
