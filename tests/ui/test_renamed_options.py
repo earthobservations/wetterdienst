@@ -61,13 +61,28 @@ def test_python_refuses_an_old_name_and_names_the_new_one(old: str, new: str) ->
         ({"skip_empty": True, "skip_threshold": 0.8}, "write min_coverage=0.8"),
         ({"skip_empty": True}, "write min_coverage=0.95"),
         ({"skip_empty": False}, "leave it out"),
-        ({"skip_threshold": 0.5}, "had no effect"),
+        ({"skip_threshold": 0.5}, "only where WD_TS_SKIP_EMPTY turned it on.*write min_coverage=0.5"),
     ],
 )
 def test_python_says_what_to_write_for_the_old_skip_options(given: dict, hint: str) -> None:
     """The caller's own values make the hint."""
     with pytest.raises(ValueError, match=hint):
         Options(**given)
+
+
+def test_a_threshold_beside_a_skip_switched_off_still_says_what_calls_need(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A call that sent `skip_empty=true` used the variable's share, whatever the host's switch said."""
+    monkeypatch.setenv("WD_TS_SKIP_EMPTY", "false")
+    monkeypatch.setenv("WD_TS_SKIP_THRESHOLD", "0.8")
+
+    with caplog.at_level(logging.WARNING):
+        Options()
+
+    (record,) = [record for record in caplog.records if "WD_TS_SKIP_THRESHOLD" in record.getMessage()]
+    assert "give such a call min_coverage=0.8" in record.getMessage()
+    assert "so remove the variable" in record.getMessage()
 
 
 @pytest.mark.parametrize(
@@ -78,6 +93,7 @@ def test_python_says_what_to_write_for_the_old_skip_options(given: dict, hint: s
         ("WD_TS_LIMITS", '{"temperature_air_mean_2m": [-30, 45]}', "WD_TS_VALUE_LIMITS"),
         ("WD_TS_SKIP_CRITERIA", "max", "WD_TS_MIN_COVERAGE_BY"),
         ("WD_TS_SKIP_EMPTY", "true", "WD_TS_MIN_COVERAGE=0.95"),
+        ("WD_TS_SKIP_THRESHOLD", "0.8", "so give such a call min_coverage=0.8"),
     ],
 )
 def test_an_old_variable_is_ignored_and_told_once(
