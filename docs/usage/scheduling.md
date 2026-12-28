@@ -45,7 +45,7 @@ Three properties of the CLI matter for a scheduler:
   `replace`, which for a schedule means the target holds the newest run rather than a history: a
   `file://` target is rewritten in full, and a `duckdb://`, `sqlite://` or `crate://` table is
   dropped and recreated. Pass `--if-exists=append` to accumulate instead, but
-  not with `--periods=recent`, which returns the whole period every time and would be appended again on every run:
+  not into a database table with `--periods=recent`, which returns the whole period every time and would add it again on every run:
   [append a window of dates](export.md) instead. Not
   every sink takes every value — a file refuses `append`, and InfluxDB refuses `fail` and `skip`,
   since both would have to ask whether the measurement already exists — and a sink that refuses

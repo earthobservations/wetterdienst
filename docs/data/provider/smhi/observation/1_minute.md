@@ -11,7 +11,8 @@ observation feed.
 | name          | 1_minute |
 | original name | 1_minute |
 
-How often a value arrives depends on the station. Some report every minute, others every 5 minutes or once an hour.
+SMHI's listing says every minute. That holds for automatic stations; others report every 5 minutes or once an hour
+(seen on 2026-12-18).
 
 ## datasets
 

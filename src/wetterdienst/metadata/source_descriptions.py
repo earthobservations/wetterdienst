@@ -4713,7 +4713,9 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
     # 23 (monthly sum) 06:00:01 of the 1st to 06:00:00 of the 1st of the next month. The monthly temperature is the
     # mean of the daily means (356 of 356 months at Stockholm-Observatoriekullen, 684 of 686 at Göteborg A); the
     # listing does not say so. The monthly precipitation equals the sum of the daily values in 37 of 43 and 532 of 544
-    # months, and the others were not traced, so the description says only the window
+    # months, and the others were not traced, so the description says only the window. The listing says "varje minut"
+    # (every minute) of the 1 minute parameters; that is left out on purpose, as the cadence is the station's (seen on
+    # 2026-12-18, GH-4861: Abisko 1,547 values a day, Stockholm-Bromma 25, Umåker one every 5 minutes)
     "SmhiObservationMetadata": {
         ("1_minute", "data", "43"): "Relative humidity at 2 m. Instantaneous value.",
         ("1_minute", "data", "44"): "Air pressure reduced to sea level. Instantaneous value.",
