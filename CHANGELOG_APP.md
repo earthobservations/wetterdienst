@@ -24,7 +24,17 @@ Types of changes:
   stations". This needs a backend of 0.212.0 or later; with an older one the time and Cancel stay
   (GH-5219)
 
+### Changed
+
+- a day the Forecast reaches only part of says where it starts or ends ("from 05:00", "until 18:00",
+  "05:00–18:00", in your time zone) in place of "partial, 19 h", in the Compact cards and the map's
+  day rows (GH-4912)
+
 ### Fixed
+
+- the widget shows its loading line from the first moment, and says with a Retry when the forecast's
+  values do not arrive within 90 seconds. The UV and pollen panel gives up its values after the same
+  time (GH-5230)
 
 - the widget's station lookup is given up after 90 seconds and offers a Retry, and the station
   lookups of the Forecast's UV and pollen panel are given up after the same time, so that the next
