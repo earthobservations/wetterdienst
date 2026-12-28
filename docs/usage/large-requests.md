@@ -216,6 +216,9 @@ stream. Each part fits, a failed part is asked again alone, and downloads are ca
   many whole days as fit under `max_rows`. Written as dates (`2020-01-01/2020-01-31`), windows neither overlap nor gap.
 - **Batches of station ids**, when there are more stations than one call may read (100 by default).
 
+<details>
+<summary>The loop over windows</summary>
+
 The loop writes each window to a file, so running it again resumes where it stopped. It is for a local server:
 
 ```python
@@ -308,6 +311,8 @@ read_windows("slice", dt.date(2000, 1, 1), dt.date(2019, 12, 31), parameters, ["
 paths = sorted(Path().glob("slice-*.parquet"))
 df = pl.concat([pl.read_parquet(path) for path in paths], how="vertical_relaxed") if paths else pl.DataFrame()
 ```
+
+</details>
 
 - A server that answers 502, 503 or 504 (the web app: 429, see [Rate limit](../web-app/run-your-own.md#rate-limit)) says
   when to ask again in `Retry-After`. `get()` tries up to five times, then raises.

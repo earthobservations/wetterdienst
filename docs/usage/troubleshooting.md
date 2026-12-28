@@ -25,20 +25,20 @@ This is no failure: an empty frame in Python, exit 0 with that line on stderr, a
 `stations` over REST. The `warnings` of the `metadata` block usually say why
 ([partial answers](restapi/partial-answers.md), [warning codes](warnings.md)).
 
-| You see | Cause | Fix |
-| --- | --- | --- |
-| no warning | the window has no readings | check the station's `start_timestamp` and `end_timestamp` |
-| `no-station-read` | no station of the selection has a record in the window, or none matched | check with `stations` |
-| `no-station-within-distance` | no station near the point of `interpolate` or `summarize` | widen the radius, as the warning says |
-| `parameter-not-estimated` | the estimate does not cover the parameter | ask `summarize` or a station's `values` |
-| `point-not-surrounded` | stations do not surround the point | use `summarize`, or a wider distance |
-| `unknown-station` | the station has none of the parameters | ask `stations` with the same `parameters` first |
-| `parameter-without-rows` | the source has nothing of it there | another station or window, or leave it out |
-| `station-without-rows` | a named station returned nothing | see its record with `stations` |
-| `other-window-left-out` | the source has these dates for another series | do not retry: it is not a failure |
-| `window-not-closed` | the day, month or year is not over | ask again after it closes |
-| `file-skipped`, `source-data-left-out` | a file of the provider could not be used | try later, or report it |
-| `station-skipped` | too little data for `min_coverage` | lower `min_coverage` |
+- **No warning**: the window has no readings. Check the station's `start_timestamp` and `end_timestamp`.
+- **`no-station-read`**: no station of the selection has a record in the window, or none matched. Check with
+  `stations`.
+- **`no-station-within-distance`**: no station near the point of `interpolate` or `summarize`. Widen the radius, as
+  the warning says.
+- **`parameter-not-estimated`**: the estimate does not cover the parameter. Ask `summarize` or a station's `values`.
+- **`point-not-surrounded`**: stations do not surround the point. Use `summarize`, or a wider distance.
+- **`unknown-station`**: the station has none of the parameters. Ask `stations` with the same `parameters` first.
+- **`parameter-without-rows`**: the source has nothing of it there. Another station or window, or leave it out.
+- **`station-without-rows`**: a named station returned nothing. See its record with `stations`.
+- **`other-window-left-out`**: the source has these dates for another series. Do not retry: it is not a failure.
+- **`window-not-closed`**: the day, month or year is not over. Ask again after it closes.
+- **`file-skipped`, `source-data-left-out`**: a file of the provider could not be used. Try later, or report it.
+- **`station-skipped`**: too little data for `min_coverage`. Lower `min_coverage`.
 
 Also check:
 
@@ -162,17 +162,24 @@ It is one warning whatever the number of stations or causes, and an estimate tel
 
 ## A refused request
 
-| You see | Cause | Fix |
-| --- | --- | --- |
-| `InvalidParameterError`, exit 2, 400 `request-refused` | understood, but cannot be served as phrased | read the message: it names the entry and the close match |
-| 422 `invalid-parameters` | a query parameter is unknown or malformed | `errors` names each; check the [vocabulary](restapi/requests.md#one-vocabulary) |
-| `NotFoundError`, 404 | a provider, network, dataset, station or run that does not exist | look it up with `providers` and `coverage` |
-| `... has no station in the region '...'` | `region` is not one of the network's | use a region it names, or select by name, point or box |
-| 422 `sql was removed` | REST and MCP take no SQL | do as the message says; the library and command line keep it |
-| `... was renamed to ...` | an old option or name | follow the message; the [changelog](../changelog.md) lists the renames |
-| `This server draws no charts, so format=png is refused.` (403) | the server draws no charts | ask for data, or see below |
-| `... renders no side longer than 8192 px.` (400 `image-too-large`) | the chart is too long | lower `width`, `height` or `scale` |
-| `The request names a host this server does not answer to.` (400 `host-not-allowed`, `origin-not-allowed`) | the server answers only to names it lists | use a listed name, or add yours, see [Allowed hosts](restapi/running.md#allowed-hosts) |
+- **`InvalidParameterError`, exit 2, 400 `request-refused`**: understood, but cannot be served as phrased. Read the
+  message: it names the entry and the close match.
+- **422 `invalid-parameters`**: a query parameter is unknown or malformed. `errors` names each; check the
+  [vocabulary](restapi/requests.md#one-vocabulary).
+- **`NotFoundError`, 404**: a provider, network, dataset, station or run that does not exist. Look it up with
+  `providers` and `coverage`.
+- **`... has no station in the region '...'`**: `region` is not one of the network's. Use a region it names, or select
+  by name, point or box.
+- **422 `sql was removed`**: REST and MCP take no SQL. Do as the message says; the library and command line keep it.
+- **`... was renamed to ...`**: an old option or name. Follow the message; the [changelog](../changelog.md) lists the
+  renames.
+- **`This server draws no charts, so format=png is refused.` (403)**: the server draws no charts. Ask for data, or see
+  below.
+- **`... renders no side longer than 8192 px.` (400 `image-too-large`)**: the chart is too long. Lower `width`,
+  `height` or `scale`.
+- **`The request names a host this server does not answer to.` (400 `host-not-allowed`, `origin-not-allowed`)**: the
+  server answers only to names it lists. Use a listed name, or add yours, see [Allowed
+  hosts](restapi/running.md#allowed-hosts).
 
 <details>
 <summary>Regions, renames, charts, and the SQL setting</summary>
@@ -206,7 +213,7 @@ directory was listed and none has it, or the skipped one lists files and this is
 
 An extra is not installed. Install the one the message names, see [Installation](quickstart.md#installation).
 
-## Credentials
+### Credentials
 
 ```text
 MET Norway Frost API requires authentication. Register a free client ID at ... and set WD_AUTH__METNO_FROST=...
@@ -215,12 +222,14 @@ MET Norway Frost API requires authentication. Register a free client ID at ... a
 `CredentialMissingError` (501 `credential-missing`) names the setting to change. AEMET, KNMI, MET Norway Frost and the
 Met Office (CEDA) need a key or account, which you ask the provider for (the provider pages say where):
 
-| Provider and network | Variable | Python |
-| --- | --- | --- |
-| `aemet/observation` | `WD_AUTH__AEMET=<api_key>` | `Settings(auth={"aemet": "<api_key>"})` |
-| `knmi/observation` (EDR key) | `WD_AUTH__KNMI_EDR=<api_key>` | `Settings(auth={"knmi_edr": "<api_key>"})` |
-| `metno/frost` | `WD_AUTH__METNO_FROST=<client_id>` | `Settings(auth={"metno_frost": "<client_id>"})` |
-| `metoffice/observation` | `WD_AUTH__CEDA=<username>:<password>` | `Settings(auth={"ceda": "<username>:<password>"})` |
+- `aemet/observation`: `WD_AUTH__AEMET=<api_key>`
+  or `Settings(auth={"aemet": "<api_key>"})`
+- `knmi/observation` (EDR key): `WD_AUTH__KNMI_EDR=<api_key>`
+  or `Settings(auth={"knmi_edr": "<api_key>"})`
+- `metno/frost`: `WD_AUTH__METNO_FROST=<client_id>`
+  or `Settings(auth={"metno_frost": "<client_id>"})`
+- `metoffice/observation`: `WD_AUTH__CEDA=<username>:<password>`
+  or `Settings(auth={"ceda": "<username>:<password>"})`
 
 **`CredentialRejectedError`** (501 `credential-rejected`): the provider answered 401 or 403 to yours. It expired (the
 Met Office token lives three days), was mistyped, or was revoked.

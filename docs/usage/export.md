@@ -4,11 +4,16 @@ Write a result to a file or a database: `to_target(target)` in Python, `--target
 connection string.
 
 ```python
-from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.provider.dwd.observation import (
+    DwdObservationRequest,
+)
 
-request = DwdObservationRequest(parameters=["daily/climate_summary"], periods=["recent"])
-values = request.filter_by_station_id(station_id=["01048"]).values().all()
-values.to_target("file://dwd.parquet")
+request = DwdObservationRequest(
+    parameters=["daily/climate_summary"],
+    periods=["recent"],
+)
+stations = request.filter_by_station_id(station_id=["01048"])
+stations.values().all().to_target("file://dwd.parquet")
 ```
 
 From the command line, into a database:
@@ -210,6 +215,12 @@ when it was retrieved (`retrieved_at` is when the file is written).
 | `.nc`, `.zarr` | in the attributes of the group the frame is written into | adds the units and the quality legend |
 | `.csv`, `.xlsx`, `.json`, `.jsonl`, `.ndjson`, `.geojson`, `.feather` | bare, as before | `<file>.metadata.json` beside it |
 
+A CSV, spreadsheet or Feather file without a sidecar carries none of it. If you publish one, give the provider's credit
+line and say that the data was processed.
+
+<details>
+<summary>Write a sidecar, what is in the block, and how to read it back</summary>
+
 ```python
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
@@ -217,12 +228,6 @@ request = DwdObservationRequest(parameters=["daily/climate_summary"], periods=["
 values = request.filter_by_station_id(station_id=[1048]).values().all()
 values.to_target("file://dwd.csv", with_metadata=True)  # dwd.csv and dwd.csv.metadata.json, in the working directory
 ```
-
-A CSV, spreadsheet or Feather file without a sidecar carries none of it. If you publish one, give the provider's credit
-line and say that the data was processed.
-
-<details>
-<summary>What is in the block, and how to read it back</summary>
 
 A Parquet file, a NetCDF file and a Zarr group hold the whole block as JSON under `wetterdienst_metadata`. For tools that
 list keys (`parquet-tools`, `ncdump -h`) its parts are there too:
