@@ -9,6 +9,7 @@ import type { DataRequest } from '~/utils/data-request'
 import type { SvgPart } from '~/utils/explorer-image'
 import type { ExplorerSeries } from '~/utils/explorer-model'
 import type { DetailStation } from '~/utils/value-details'
+import type { StationProgress } from '~/utils/values-stream'
 import { h } from 'vue'
 import ExplorerChart from '~/components/ExplorerChart.vue'
 import LimitNotice from '~/components/LimitNotice.vue'
@@ -30,6 +31,7 @@ import { timestampDate } from '~/utils/timestamp'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { valueDetails } from '~/utils/value-details'
 import { exportColumns, field, fieldText, valuesToCsv, valuesToJson } from '~/utils/values-export'
+import { countsStations, fetchCounted, refusesProgress } from '~/utils/values-stream'
 
 const props = defineProps<{
   parameterSelection: ParameterSelectionState['selection']
@@ -205,6 +207,37 @@ function abortGeojson(reason: string = TABLE_CHANGED) {
 }
 onScopeDispose(() => abortGeojson('unmounted'))
 
+// how many of the stations of the load in hand have been read, where it is asked for as a stream that says so (GH-5219)
+const stationProgress = shallowRef<StationProgress | null>(null)
+// a backend older than the progress lines refuses the parameter, and is asked for JSON from then on
+const progressRefused = useState('values-progress-refused', () => false)
+
+/** What the table's values are asked with: the stream that counts the stations where the request is one for it, else `$fetch` */
+async function fetchValues(url: string, options: Record<string, any>): Promise<unknown> {
+  const request = sentRequest.value
+  const maximum = serverLimits.value.max_rows
+  if (!progressRefused.value && request?.mode === 'station' && countsStations(request.context as Parameters<typeof countsStations>[0], maximum)) {
+    try {
+      const answer = await fetchCounted(url, options, {
+        maximum,
+        onProgress: (progress) => {
+          if (!options.signal?.aborted)
+            stationProgress.value = progress
+        },
+      })
+      if (answer)
+        return answer
+    }
+    catch (error) {
+      if (!refusesProgress(error))
+        throw error
+      progressRefused.value = true
+    }
+    stationProgress.value = null
+  }
+  return $fetch(url, options as Parameters<typeof $fetch>[1])
+}
+
 // One key for the table's values, whatever the request: a newer Fetch cancels one still under way
 // (useFetch's default `dedupe: 'cancel'`) and Clear aborts it (`clear`), so an answer they overtook never
 // reaches the table. Keyed by the request instead, as useFetch is by default, each request left an
@@ -213,6 +246,7 @@ const { data: valuesData, pending: valuesPending, error: valuesError, status: va
   () => sentRequest.value?.endpoint ?? '/api/values',
   {
     key: `${useId()}-values`,
+    $fetch: fetchValues as unknown as typeof $fetch,
     method: 'GET',
     // `with_metadata` brings the answer's own facts of each parameter, which the value details read their unit and
     // what a value is relative to (`aggregation`) from: only the fetch asks for it, not a download of the request
@@ -839,6 +873,7 @@ async function fetchData(): Promise<boolean> {
   // the table is hidden until the answer, which starts at the first page again, whatever page is moved
   // to meanwhile
   currentPage.value = 1
+  stationProgress.value = null
   const answered = refreshValues({ signal: controller.signal })
   running = { controller, request, answered }
   await answered
@@ -1151,6 +1186,7 @@ defineExpose({
   cancelFetch,
   focusResult,
   loadingLabel,
+  stationProgress,
   /** The request under way, which the progress display times anew where one takes another's place */
   loadingRequest: sentRequest,
   fetchErrorMessage,

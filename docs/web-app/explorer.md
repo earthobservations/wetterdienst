@@ -13,7 +13,7 @@ A select with a single option (the network and dataset of `wsv`) has it chosen. 
 
 ## The result
 
-A load that takes more than a few seconds says how long it has taken and offers **Cancel**, which stops the request and leaves the selection and the result as they were.
+A load of several stations that takes more than a few seconds also shows how many of them are read, as "3 of 12 stations". A load that takes more than a few seconds says how long it has taken and offers **Cancel**, which stops the request and leaves the selection and the result as they were.
 
 A data viewer shows the table and a chart and downloads the result as CSV, JSON or GeoJSON. Pressing **Show** brings it into view once the answer is in. While the selection differs from the one the rows were asked with, it says "Selection changed, press Show to update"; the rows, and their downloads, stay as they were.
 

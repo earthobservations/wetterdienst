@@ -2424,6 +2424,7 @@
     "elapsed": "Chargement toujours en cours. Temps écoulé : {time}.",
     "cancelled": "Chargement annulé.",
     "stations": "Chargement des valeurs de {count} station … | Chargement des valeurs de {count} stations …",
+    "counted": "{done} sur {count} station | {done} sur {count} stations",
     "interpolation": "Chargement de l'interpolation …",
     "summary": "Chargement de la synthèse …"
   }

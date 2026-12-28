@@ -2424,6 +2424,7 @@
     "elapsed": "Todavía cargando. Tiempo transcurrido: {time}.",
     "cancelled": "Carga cancelada.",
     "stations": "Cargando valores de {count} estación … | Cargando valores de {count} estaciones …",
+    "counted": "{done} de {count} estación | {done} de {count} estaciones",
     "interpolation": "Cargando la interpolación …",
     "summary": "Cargando el resumen …"
   }

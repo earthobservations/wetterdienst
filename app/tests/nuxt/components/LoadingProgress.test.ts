@@ -99,3 +99,30 @@ describe('loading progress', () => {
     wrapper.unmount()
   })
 })
+
+describe('loading progress with a count of stations', () => {
+  it('shows the bar with the time, not before it, and says the count', async () => {
+    const wrapper = await mountProgress()
+    await wrapper.setProps({ count: { done: 3, total: 12 } })
+    await pass(2)
+    expect(wrapper.find('[data-testid="loading-counted"]').exists()).toBe(false)
+    await pass(1)
+    expect(wrapper.find('[data-testid="loading-counted"]').text()).toBe('3 of 12 stations')
+    const bars = wrapper.findAll('[role="progressbar"]')
+    expect(bars).toHaveLength(1)
+    expect(bars[0]!.attributes()).toMatchObject({ 'aria-valuemin': '0', 'aria-valuemax': '12', 'aria-valuenow': '3', 'aria-valuetext': '3 of 12 stations' })
+    expect(live(wrapper)).toBe('Loading values … 3 of 12 stations Still loading. Time so far: 3 seconds.')
+    await wrapper.setProps({ count: { done: 4, total: 12 } })
+    expect(bars[0]!.attributes('aria-valuenow')).toBe('4')
+    wrapper.unmount()
+  })
+
+  it('has no bar for one station, or where the load says nothing', async () => {
+    const wrapper = await mountProgress()
+    await wrapper.setProps({ count: { done: 0, total: 1 } })
+    await pass(5)
+    expect(wrapper.find('[data-testid="loading-counted"]').exists()).toBe(false)
+    expect(wrapper.find('[role="progressbar"]').attributes('aria-valuenow')).toBeUndefined()
+    wrapper.unmount()
+  })
+})

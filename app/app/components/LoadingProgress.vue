@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // What a long load shows (GH-5211): what is loading at once, and, only where it takes a while, how long it has
-// taken so far and a button that gives it up. No percentage: no request says how far it is.
+// taken so far and a button that gives it up. A bar only where the load says how many of its stations are read
+// (GH-5219); otherwise nothing says how far it is, and nothing is made up.
 // Mounted whether or not anything loads, so that its live region is there before there is anything to announce.
 const props = defineProps<{
   active: boolean
@@ -8,6 +9,8 @@ const props = defineProps<{
   label: string
   /** The load in hand, where one can take another's place while still active: the time starts again with it */
   run?: unknown
+  /** How many of its stations have been read, where the load says so */
+  count?: { done: number, total: number } | null
 }>()
 
 const emit = defineEmits<{
@@ -36,6 +39,9 @@ function duration(total: number): string {
   return total < 60 ? unit(total, 'second') : `${unit(Math.floor(total / 60), 'minute')} ${unit(total % 60, 'second')}`
 }
 const elapsed = computed(() => t('loadingProgress.elapsed', { time: duration(seconds.value) }))
+// the bar comes with the time, as neither is worth a flash
+const bar = computed(() => slow.value && props.count && props.count.total > 1 ? props.count : null)
+const counted = computed(() => bar.value ? t('loadingProgress.counted', { done: bar.value.done, count: bar.value.total }, bar.value.total) : '')
 
 let timer: ReturnType<typeof setInterval> | undefined
 function stop() {
@@ -58,7 +64,7 @@ onMounted(() => {
       if (seconds.value < due)
         return
       due = seconds.value - seconds.value % ANNOUNCE_EVERY_SECONDS + ANNOUNCE_EVERY_SECONDS
-      announcement.value = `${props.label} ${elapsed.value}`
+      announcement.value = [props.label, counted.value, elapsed.value].filter(Boolean).join(' ')
     }, 1000)
   }, { immediate: true })
 })
@@ -97,8 +103,8 @@ function cancel() {
   <div class="contents">
     <div v-if="active" ref="box" class="flex items-start gap-2 text-sm text-muted" data-testid="loading-progress">
       <span
-        role="progressbar" :aria-labelledby="labelId" :aria-valuetext="slow ? elapsed : undefined"
-        class="mt-0.5 flex shrink-0"
+        :role="bar ? undefined : 'progressbar'" :aria-labelledby="bar ? undefined : labelId"
+        :aria-valuetext="slow && !bar ? elapsed : undefined" class="mt-0.5 flex shrink-0"
       >
         <UIcon name="i-ph-circle-notch" class="size-4 motion-safe:animate-spin" aria-hidden="true" />
       </span>
@@ -106,6 +112,17 @@ function cancel() {
         <p :id="labelId">
           {{ label }}
         </p>
+        <div v-if="bar" class="space-y-1">
+          <div
+            role="progressbar" :aria-labelledby="labelId" aria-valuemin="0" :aria-valuemax="bar.total"
+            :aria-valuenow="bar.done" :aria-valuetext="counted" class="h-2 w-60 max-w-full overflow-hidden rounded-full bg-accented"
+          >
+            <div class="h-full rounded-full bg-primary motion-safe:transition-[width]" :style="{ width: `${100 * bar.done / bar.total}%` }" />
+          </div>
+          <p data-testid="loading-counted">
+            {{ counted }}
+          </p>
+        </div>
         <template v-if="slow">
           <p data-testid="loading-elapsed">
             {{ elapsed }}

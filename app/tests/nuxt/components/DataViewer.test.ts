@@ -3,7 +3,7 @@ import type { ParameterSelection } from '~/types/parameter-selection-state.type'
 import type { StationSelectionState } from '~/types/station-selection-state.type'
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { getQuery, setResponseStatus } from 'h3'
+import { getQuery, setResponseHeader, setResponseStatus } from 'h3'
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { clearNuxtData } from '#app'
@@ -2924,5 +2924,51 @@ describe('dataViewer says what its numbers are (GH-4868, GH-4908)', () => {
     await vi.waitFor(() => expect(said()).toBe('Selection changed, press Show to update'))
     await fetchData(viewer)
     await vi.waitFor(() => expect(said()).toBe(''))
+  })
+})
+
+describe('dataViewer counting the stations of a load', () => {
+  const two = () => ref<StationSelectionState>({ ...byStation('01048'), selection: { stations: ['01048', '04411'].map(station_id => ({ station_id, name: station_id, start_timestamp: '2000-01-01T00:00:00Z', end_timestamp: '2030-01-01T00:00:00Z' }) as Station) }, dateRange: { startDate: '2020-01-01', endDate: '2020-01-10' } })
+  const stream = [
+    { metadata: { counts: { stations: 2, rows: 0 }, warnings: [] } },
+    { progress: { stations_done: 0, stations_total: 2 } },
+    row,
+    { progress: { stations_done: 1, stations_total: 2 } },
+    { progress: { stations_done: 2, stations_total: 2 } },
+    { end: { counts: { stations: 1, rows: 1 }, warnings: [] } },
+  ].map(line => `${JSON.stringify(line)}\n`).join('')
+  type Counting = { valuesPending: boolean, stationProgress: { done: number, total: number } | null }
+
+  it('asks several stations as a stream and shows its rows and its count', async () => {
+    const asked: unknown[] = []
+    registerEndpoint('/api/values', (event) => {
+      asked.push(getQuery(event).format)
+      setResponseHeader(event, 'content-type', 'application/x-ndjson')
+      return stream
+    })
+    const { wrapper, viewer } = await mountDataViewer(two())
+    await fetchData(viewer)
+    expect(asked).toEqual(['ndjson'])
+    expect((viewer.vm as unknown as Counting).stationProgress).toEqual({ done: 2, total: 2 })
+    await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain('01048'))
+  })
+
+  it('asks a server without progress lines for JSON, and from then on', async () => {
+    const asked: unknown[] = []
+    registerEndpoint('/api/values', (event) => {
+      const { format } = getQuery(event)
+      asked.push(format)
+      if (format !== 'ndjson')
+        return { values: [row] }
+      setResponseStatus(event, 422)
+      return { status: 422, detail: 'x', errors: [{ loc: ['query', 'with_progress'], msg: 'Extra inputs are not permitted' }] }
+    })
+    const { wrapper, viewer } = await mountDataViewer(two())
+    await fetchData(viewer)
+    await fetchData(viewer)
+    expect(asked).toEqual(['ndjson', undefined, undefined])
+    expect((viewer.vm as unknown as Counting).stationProgress).toBeNull()
+    await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain('01048'))
+    useState('values-progress-refused').value = false
   })
 })

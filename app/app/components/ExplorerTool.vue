@@ -1345,7 +1345,7 @@ function removeParameterDistance(id: string, paramName: string) {
               </div>
 
               <LoadingProgress
-                :active="!!dataViewerRef?.valuesPending" :label="dataViewerRef?.loadingLabel ?? ''" :run="dataViewerRef?.loadingRequest"
+                :active="!!dataViewerRef?.valuesPending" :label="dataViewerRef?.loadingLabel ?? ''" :run="dataViewerRef?.loadingRequest" :count="dataViewerRef?.stationProgress"
                 @cancel="cancelLoading" @focus-lost="dataViewerRef?.focusResult()"
               />
             </div>
