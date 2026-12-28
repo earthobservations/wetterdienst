@@ -1875,13 +1875,15 @@ ONE_NEAR_ONE_FAR = {"60001": (52.1, 8.0, "Near"), "60002": (52.3, 8.0, "Far")}
 def test_a_parameter_no_station_in_reach_has_a_height_for_is_told_also_where_the_walk_stops_before_them(
     monkeypatch: pytest.MonkeyPatch, estimate: str, *, answered: bool
 ) -> None:
-    """Precipitation, at 20 km, ends the walk before the station that holds temperature, which the list shows has none.
+    """Temperature has no station with a height in reach, and the walk turns none away for it.
 
-    It is told from the list: warned about where something else is answered, refused where nothing is, and once.
+    Precipitation, at 20 km, ends the walk before the farther station, or neither station holds a reading. It is told
+    from the list: warned about where something else is answered, refused where nothing is, and once.
     """
     readings = {
         "60001": {"precipitation_amount": {DAY: 1.0} if answered else {}},
-        "60002": {"temperature_air_mean_2m": {DAY: 15.0}},
+        # with nothing answered the walk reads this one too: empty, or it would turn it away for its height itself
+        "60002": {"temperature_air_mean_2m": {DAY: 15.0} if answered else {}},
     }
     _serve(monkeypatch, ONE_NEAR_ONE_FAR, readings, elevations={"60001": None, "60002": None})
     begin_response()
