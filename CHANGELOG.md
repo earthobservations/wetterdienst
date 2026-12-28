@@ -31,6 +31,13 @@ Types of changes:
   with rows or without. The answer then begins before the first station, and a failure or a timeout
   on it is an `error` line instead of a status (GH-5219)
 
+### Fixed
+
+- `summarize` with an `elevation` now tells (`elevation-unknown`, or the refusal where nothing is
+  answered) of a parameter no station in reach has a height for also where it had read enough
+  before reaching those stations, or they had no reading of it, instead of leaving it out without a
+  word or answering empty (GH-5179)
+
 ## [0.211.0] - 2026-12-28
 
 ### Deprecated
