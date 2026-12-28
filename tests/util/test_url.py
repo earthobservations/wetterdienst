@@ -192,6 +192,14 @@ def test_connectionstring_gives_back_the_file_path_it_was_given(database: str) -
         pytest.param(
             "duckdb:///md:dwd?motherduck_token=abc", "duckdb:///md:dwd?motherduck_token=***", id="duckdb-token"
         ),
+        pytest.param(
+            "duckdb:///md:dwd%3Fmotherduck_token=abc", "duckdb:///md:dwd%3Fmotherduck_token=***", id="encoded-mark"
+        ),
+        pytest.param(
+            "postgresql://db/dwd?passcode=a&db_pass=b&scram_client_key=c&scram_server_key=d",
+            "postgresql://db/dwd?passcode=***&db_pass=***&scram_client_key=***&scram_server_key=***",
+            id="query-more-secret-names",
+        ),
         pytest.param("postgresql://[::1/db?password=x", "postgresql://[::1/db?password=***", id="malformed-query"),
         pytest.param(
             "postgresql://db/dwd?password=&passfile=/home/me/.pgpass&sslkey=k.pem",

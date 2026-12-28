@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, unquote, unquote_plus, urlparse
 
 from wetterdienst.exceptions import ExportRefusedError
 
-# targets that name a file rather than a server, and so carry no credentials; a Windows path
+# targets that name a file rather than a server, and so carry no credentials before a host; a Windows path
 # such as `file://C:/data@x.csv` would otherwise read as user `C` with a password. Matched
 # exactly: a dialect such as `sqlite+pysqlcipher` takes its passphrase from the password slot
 _PATH_SCHEMES = frozenset({"file", "duckdb", "sqlite"})
@@ -17,13 +17,15 @@ _PATH_SCHEMES = frozenset({"file", "duckdb", "sqlite"})
 # ODBC's `PWD`, `access_token`, `client_secret`, `api_key` and so on. `odbc_connect` is a whole ODBC connection
 # string, password included
 _SECRET_NAME = re.compile(
-    r"password|passwd|passphrase|pwd|secret|token|credential|(api|access|private)[_-]?key|^(pass|key|odbc_connect)$"
+    r"password|passwd|passphrase|passcode|pwd|secret|token|credential|(api|access|private)[_-]?key"
+    r"|scram_(client|server)_key|pass$|^(key|odbc_connect)$"
 )
 # a query argument. `&` is what separates them; `;` and `#` are read before a name too, for an address that writes
 # them. The value runs to the next `&` that a name and `=` follow: SQLAlchemy reads a `;` or a `#` as part of it, and
 # what follows an unencoded `&` of a password names no argument. It is read ahead, not consumed, so that an argument
-# after a `;` inside another's value is found too
-_ARGUMENT = re.compile(r"(?<=[?&;#])(?P<name>[^?&;#=]*)=(?=(?P<value>(?:[^&]|&(?![\w.%+-]+=))*))")
+# after a `;` inside another's value is found too. `%3F` is read as `?`: the path of a `duckdb://` target is
+# percent-decoded, and DuckDB reads what follows a `?` in it, such as `motherduck_token=`
+_ARGUMENT = re.compile(r"(?:(?<=[?&;#])|(?<=%3[Ff]))(?P<name>[^?&;#=]*)=(?=(?P<value>(?:[^&]|&(?![\w.%+-]+=))*))")
 
 
 def _userinfo_password(rest: str) -> tuple[int, int] | None:

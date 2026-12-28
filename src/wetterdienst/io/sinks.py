@@ -523,7 +523,9 @@ def _write_duckdb(result: ExportMixin, target: str, connspec: ConnectionString, 
         python -c 'import duckdb; c = duckdb.connect(database="dwd.duckdb"); print(c.execute("SELECT * FROM weather").df())'
 
     """  # noqa:E501
-    log.info(f"Writing to DuckDB. database={database}, table={tablename}")
+    # decoded from the path, the database can hold a query of its own, such as `md:dwd?motherduck_token=...`
+    logged = redact_password(f"duckdb://{database}").removeprefix("duckdb://")
+    log.info(f"Writing to DuckDB. database={logged}, table={tablename}")
     duckdb = import_optional("duckdb", "Writing to DuckDB", extra="duckdb")
 
     df = copy(result.df)
