@@ -404,7 +404,8 @@ whoever reports it. Frozen: a name that was released keeps meaning what it meant
   `RENAMED_RESOLUTIONS`, `RENAMED_ARGUMENTS` and `RENAMED_RESULT_MEMBERS`, and the request parameters of the REST
   API, the command line and the MCP tools. `tests/metadata/test_renamed.py` holds each entry to pointing from a name
   that is gone to one that exists, and `tests/metadata/test_gone_since_0_139_0.py` holds each parameter of 0.139.0 that
-  is gone to a refusal that names its replacement, or to a listed removal.
+  is gone to a refusal that names its replacement, to a listed removal, or to a name the source itself uses,
+  which still selects its row.
 - **From 1.0 a rename keeps the old name as an alias.** The old name still works, with a warning that names the new
   one, the release that renamed it and the major release that may remove it, for at least two minor releases, and is
   removed only in a major release. The hints above stay for the names that are already gone: they are not aliases and

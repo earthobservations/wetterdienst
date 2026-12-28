@@ -32,7 +32,7 @@ MCP or the Docker image. This page has the changes most people meet. For all of 
 
 ### Units
 
-The default units of several quantities changed:
+The default units of several quantities changed in 0.183.0. The factors are for values stored before that:
 
 | Quantity | Before | Now | Stored values |
 | --- | --- | --- | --- |
@@ -45,8 +45,14 @@ The default units of several quantities changed:
 `unit_targets` can bring most old units back, for example `{"fraction": "decimal"}`. Bounds in `value_limits` are in
 the new units.
 
-Two datasets were also wrong before. Stored `dwd/dmo` radiation was ten times too small: divide it by 10, not by 100.
-Stored `noaa/ghcn` hourly snow depth was ten times too large: divide it by 10.
+Some datasets were also wrong before, so the table's factor does not fit them. Among them, for values stored with a
+release before 0.150.0:
+
+- `dwd/dmo` radiation was ten times too small: divide it by 10, not by 100.
+- `noaa/ghcn` hourly snow depth was ten times too large: divide it by 10.
+
+And before 0.151.0, `sunshine_duration` of `dwd/observation` `10_minutes/urban_solar` was 60 times too small: divide
+it by 60, not by 3,600.
 
 ### Timestamps
 
@@ -154,8 +160,8 @@ The answers changed too, and no error says so:
 ## Docker and deployment
 
 - The image listens on port **7890**, not 3000.
-- It runs as user `wetterdienst` (uid 10001). Make an old cache volume [writable by that
-  user](docker.md#upgrading-from-an-image-that-ran-as-root).
+- It runs as user `wetterdienst` (uid 10001). Mount the cache volume at `/home/wetterdienst/.cache/wetterdienst`, and
+  make an old one [writable by that user](docker.md#upgrading-from-an-image-that-ran-as-root).
 - It has no `curl`. A health check that runs curl inside the container must run
   `python -P -m wetterdienst.ui.healthcheck`.
 - The cache is held to 5 GiB (`WD_CACHE_MAX_BYTES`).
