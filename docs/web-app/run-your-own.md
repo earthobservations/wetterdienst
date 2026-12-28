@@ -319,7 +319,7 @@ it, and a backend that is also reachable directly has no limit of its own.
 ## Compression
 
 The app's server compresses the files of its build, and not its pages or what it passes on from the backend, so have the proxy in front compress HTML, JSON
-and the API's answers (`text/html`, `application/json`, `application/problem+json`, `text/csv` and `text/plain`). Leave `application/x-ndjson` and
+and the API's answers (`text/html`, `application/json`, `application/problem+json`, `text/csv`, `text/plain` and `text/vnd.wetterdienst.compact`). Leave `application/x-ndjson` and
 `text/event-stream` out, or make sure your proxy passes them on piece by piece: a compressor that waits for more holds back the progress of a load.
 
 ## Other origins (CORS)

@@ -122,7 +122,8 @@ const LOCAL_DATE_LISTS: ReadonlySet<string> = new Set(['eccc/observation', 'nrcs
  * an upper bound.
  */
 function mayBeLocalMidnight(instant: number): boolean {
-  const time = instant % DAY
+  // the remainder of an instant before 1970 is negative
+  const time = ((instant % DAY) + DAY) % DAY
   return time % (30 * MINUTE) === 0 && time >= 210 * MINUTE && time <= 600 * MINUTE
 }
 
@@ -133,8 +134,10 @@ function mayBeLocalMidnight(instant: number): boolean {
  * of the resolution before now to now, or to the end of its day where that is later.
  */
 function countedEnd(end: number, resolution: Resolution, now: number, localDates: boolean): number {
-  const isDate = end % DAY === 0 || (localDates && resolution === 'hourly' && mayBeLocalMidnight(end))
-  const last = isDate ? end + DAY - 1 : end
+  let last = end % DAY === 0 ? end + DAY - 1 : end
+  // the day of a local date ends on the next one in UTC: not past today, or a window would end tomorrow (GH-3740)
+  if (localDates && resolution === 'hourly' && end % DAY !== 0 && mayBeLocalMidnight(end))
+    last = Math.max(end, Math.min(end + DAY - 1, dayOf(new Date(now)) + DAY - 1))
   return last + (LIST_END_LAGS[resolution] ?? LIST_END_LAG) >= now ? Math.max(last, now) : last
 }
 

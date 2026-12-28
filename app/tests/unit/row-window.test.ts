@@ -649,4 +649,12 @@ describe('the ends of a list of local dates (GH-5259)', () => {
     expect(rows('dwd', 'observation', '2013-06-11T05:00:00+00:00')).toBe(6)
     expect(rows('eccc', 'observation', '2013-06-11T05:00:00+00:00', 'daily')).toBe(1)
   })
+
+  it('counts the last day of a station that ended before 1970, and ends no window after today', () => {
+    const old = estimateRows({ resolution: 'hourly', records: listRecords([{ start_timestamp: '1965-06-11T05:00:00+00:00', end_timestamp: '1965-06-11T05:00:00+00:00' }], 'eccc', 'observation'), parameterCount: 1, now })
+    expect(old.rows).toBe(24)
+
+    const today = estimateRows({ resolution: 'hourly', records: listRecords([{ start_timestamp: '2026-10-25T05:00:00+00:00', end_timestamp: '2026-10-26T05:00:00+00:00' }], 'eccc', 'observation'), parameterCount: 1, now })
+    expect(today.span?.end).toBe(Date.parse('2026-10-26T00:00:00Z'))
+  })
 })
