@@ -16,6 +16,15 @@ Types of changes:
 
 ## [Unreleased]
 
+### Fixed
+
+- ECCC: the licence address in the metadata and the `Link` header of every answer was a page that
+  no longer exists. It is now `https://eccc-msc.github.io/open-data/en/licence/`, and the licence is
+  named by its new title, "... Data Services End-use Licence". Its terms and the credit line are
+  unchanged (GH-5225)
+- The hint given for the old `skip_threshold` without `skip_empty` said it had no effect. It had one
+  where `WD_TS_SKIP_EMPTY` was set, and the hint now says so. The warning for a leftover
+  `WD_TS_SKIP_THRESHOLD` names the calls that used it as their share (GH-5222)
 ### Added
 
 - REST API: `with_progress=true` has the `ndjson` answer of `values` say how many stations are done,

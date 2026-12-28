@@ -229,8 +229,8 @@ def test_eccc_headers_carry_the_end_use_licence_and_its_credit_line() -> None:
 
     headers = response_headers(metadata)
 
-    assert headers["X-Wetterdienst-License"] == "Environment and Climate Change Canada Data Server End-use Licence"
-    assert headers["Link"] == '<https://eccc-msc.github.io/open-data/licence/readme_en/>; rel="license"'
+    assert headers["X-Wetterdienst-License"] == "Environment and Climate Change Canada Data Services End-use Licence"
+    assert headers["Link"] == '<https://eccc-msc.github.io/open-data/en/licence/>; rel="license"'
     assert unquote(headers["X-Wetterdienst-Attribution"]) == ECCC_ATTRIBUTION
 
 
