@@ -11,7 +11,7 @@ The name is `<issue>.<category>.md`, with the category `added`, `changed`, `depr
 words: `5243.changed.release-command.md` (lower case, digits and `-`).
 
 The content is the entry as it will stand in the changelog: it starts with `- `, continuation lines are indented by two
-spaces, it is wrapped at 100 columns and ends with `(GH-####)`, which includes the number in the name. A file may hold
+spaces, it is wrapped at 100 columns and ends with `(GH-####)`. The file cites the issue of its name. A file may hold
 several such entries. What to record is under "Changelog" in `AGENTS.md`.
 
 ```markdown

@@ -279,7 +279,7 @@ The files the release commit of the last 0.x release touched, plus the 1.0 ones.
 - [ ] `CHANGELOG.md`: `uv run poe changelog release backend 1.0.0` writes `## [1.0.0] - YYYY-MM-DD` from
   `changelog.d/backend/`, with its compare link (from the tag of the last 0.x release, `v<last 0.x>...v1.0.0`) and
   `[Unreleased]` at `v1.0.0...HEAD` (`tests/test_changelog.py`).
-  The section opens with an entry that says 1.0.0 is the first release that carries the promise of
+  The section opens (moved there by hand, the command orders by category and issue) with an entry that says 1.0.0 is the first release that carries the promise of
   `docs/usage/compatibility.md`.
 - [ ] `README.md`: delete the `> [!WARNING]` block ("This library is a work in progress! Breaking changes should be
   expected until a 1.0 release, ..."). Keep its last sentence's links somewhere: the "Upgrade" bullet further down

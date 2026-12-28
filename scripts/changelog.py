@@ -7,7 +7,8 @@
     uv run poe changelog release backend 0.212.0      # write it into CHANGELOG.md and delete the entry files
 
 ``app`` in place of ``backend`` does the same for the web app (CHANGELOG_APP.md). `changelog.d/README.md` says how an
-entry file is named and written. Entries written directly under ``[Unreleased]`` are taken along.
+entry file is named and written. Entries written directly under ``[Unreleased]`` are taken along, except a copy of
+one that is in a file or in an earlier release, which a merge can leave behind.
 
 Only the standard library is used, so that the check in CI needs no installed project.
 """
@@ -56,6 +57,16 @@ class Fragment(NamedTuple):
     text: str
 
 
+def _entries(text: str) -> list[str]:
+    """Split the text under a heading into its `- ` entries."""
+    return [entry.rstrip() for entry in re.split(r"(?m)^(?=- )", text) if entry.strip()]
+
+
+def _normalised(entry: str) -> str:
+    """Give an entry without its wrapping, to tell a copy of it."""
+    return " ".join(entry.split())
+
+
 def _entry_problems(text: str, issue: int) -> list[str]:
     """Say what is wrong with the content of an entry file."""
     lines = text.split("\n")
@@ -71,14 +82,12 @@ def _entry_problems(text: str, issue: int) -> list[str]:
         for number, line in enumerate(lines, start=1)
         if len(line) > MAX_WIDTH and "://" not in line
     ]
-    cited = set()
-    for entry in re.split(r"(?m)^(?=- )", text)[1:]:
-        reference = REFERENCE.search(entry.rstrip())
-        if reference is None:
-            problems.append(f"the entry `{entry[:40].strip()}...` does not end with `(GH-####)`")
-        else:
-            cited.update(re.findall(r"\d+", reference.group(1)))
-    if not problems and str(issue) not in cited:
+    problems += [
+        f"the entry `{entry[:40].strip()}...` does not end with `(GH-####)`"
+        for entry in _entries(text)
+        if not REFERENCE.search(entry)
+    ]
+    if not problems and not re.search(rf"\bGH-{issue}\b", text):
         problems.append(f"does not cite GH-{issue}, the number in its name")
     return problems
 
@@ -97,7 +106,11 @@ def read_fragments(target: str, root: Path = ROOT) -> list[Fragment]:
             problems.append(f"{name}: the name is not `<issue>.<category>[.<words>].md`, see {FRAGMENTS}/README.md")
             continue
         issue = int(match["issue"])
-        text = path.read_text(encoding="utf8").strip("\n").rstrip()
+        try:
+            text = path.read_text(encoding="utf8").strip("\n").rstrip()
+        except UnicodeDecodeError:
+            problems.append(f"{name}: is not UTF-8")
+            continue
         found = _entry_problems(text, issue)
         problems.extend(f"{name}: {problem}" for problem in found)
         if not found:
@@ -136,7 +149,16 @@ def _split_unreleased(changelog: str, file: str) -> tuple[str, str, str]:
 def release_section(target: str, root: Path = ROOT) -> str:
     """Give the body of the next release: what stands under ``[Unreleased]`` and the entry files, by category."""
     file = TARGETS[target].file
-    _, unreleased, _ = _split_unreleased((root / file).read_text(encoding="utf8"), file)
+    _, unreleased, released = _split_unreleased((root / file).read_text(encoding="utf8"), file)
+    fragments = read_fragments(target, root)
+    # a pull request from before the entry files can bring back, in a merge, an entry that has since been moved
+    # into a file or released
+    released = released.split("\n[Unreleased]: ")[0]
+    taken = {
+        _normalised(entry)
+        for text in [fragment.text for fragment in fragments] + re.split(r"(?m)^##.*$", released)
+        for entry in _entries(text)
+    }
     entries: dict[str, list[str]] = {category: [] for category in CATEGORIES}
     # the text before the first heading, then each heading and its text
     head, *parts = re.split(r"(?m)^### (.*)$", unreleased)
@@ -147,9 +169,12 @@ def release_section(target: str, root: Path = ROOT) -> str:
         if heading.strip() not in entries:
             msg = f"{file}: `### {heading}` under `[Unreleased]` is not one of {', '.join(CATEGORIES)}"
             raise ChangelogError(msg)
-        if body.strip():
-            entries[heading.strip()].append(body.strip("\n").rstrip())
-    for fragment in read_fragments(target, root):
+        for entry in _entries(body.strip("\n")):
+            if _normalised(entry) in taken:
+                sys.stderr.write(f"{file}: left out a second copy of `{entry[:60]}...`\n")
+            else:
+                entries[heading.strip()].append(entry)
+    for fragment in fragments:
         entries[fragment.category].append(fragment.text)
     return "\n\n".join(f"### {category}\n\n" + "\n".join(texts) for category, texts in entries.items() if texts)
 

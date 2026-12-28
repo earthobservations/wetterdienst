@@ -156,6 +156,28 @@ def test_release(repository: Path) -> None:
         changelog.release("app", "1.4.0", dt.date(2026, 2, 4), root=repository)
 
 
+def test_release_leaves_out_copies(repository: Path) -> None:
+    """Test that an entry a merge brought back under `[Unreleased]` is not released a second time."""
+    path = repository / "CHANGELOG_APP.md"
+    copies = "- seven, wrapped\n  (GH-7, GH-8)\n- old (GH-1)\n- written by hand (GH-3)\n"
+    path.write_text(SAMPLE.replace("- written by hand (GH-3)\n", copies), encoding="utf8")
+
+    changelog.release("app", "1.3.0", dt.date(2026, 2, 3), root=repository)
+
+    released = path.read_text(encoding="utf8")
+    assert released.count("(GH-7, GH-8)") == 1
+    assert released.count("- old (GH-1)") == 1
+    assert released.count("- written by hand (GH-3)") == 1
+
+
+def test_check_refuses_what_is_not_utf8(tmp_path: Path) -> None:
+    """Test that a file in another encoding is named."""
+    _write(tmp_path, "changelog.d/app/1.fixed.md", "").write_bytes(b"\xff")
+
+    with pytest.raises(changelog.ChangelogError, match="1.fixed.md: is not UTF-8"):
+        changelog.check(root=tmp_path)
+
+
 @pytest.mark.parametrize("version", ["1.2.0", "1.1.9", "v1.3.0", "1.3"])
 def test_release_refuses_the_version(repository: Path, version: str) -> None:
     """Test that a version that is not a newer X.Y.Z changes nothing."""
