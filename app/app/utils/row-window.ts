@@ -110,12 +110,31 @@ export function countReadings(resolution: Resolution, start: number, end: number
 }
 
 /**
- * The instant up to which the rows of a station are counted, from the end its list states, as the
- * server counts it (`_counted_end`): a date (an end at midnight UTC) to the end of its day, and one no
- * more than the lag of the resolution before now to now, or to the end of its day where that is later.
+ * The networks whose station list writes the ends of hourly data as dates of the station's standard time, which arrive as the instant
+ * that day begins in UTC (`_local_date_ends` of the providers, GH-5231)
  */
-function countedEnd(end: number, resolution: Resolution, now: number): number {
-  const last = end % DAY === 0 ? end + DAY - 1 : end
+const LOCAL_DATE_LISTS: ReadonlySet<string> = new Set(['eccc/observation', 'nrcs/snotel'])
+
+/**
+ * Whether an instant can be the midnight a day of those lists begins at: they are of Canada and the United States, whose standard
+ * times put it between 03:30 UTC (Newfoundland) and 10:00 UTC, on a whole or half hour. The list does not name a station's zone,
+ * so a time of day in those hours is taken for a date too, which counts up to a day more than the server does: the estimate is
+ * an upper bound.
+ */
+function mayBeLocalMidnight(instant: number): boolean {
+  const time = instant % DAY
+  return time % (30 * MINUTE) === 0 && time >= 210 * MINUTE && time <= 600 * MINUTE
+}
+
+/**
+ * The instant up to which the rows of a station are counted, from the end its list states, as the
+ * server counts it (`_counted_end`): a date (an end at midnight UTC, or for hourly data of a list of
+ * local dates one that can be the local midnight) to the end of its day, and one no more than the lag
+ * of the resolution before now to now, or to the end of its day where that is later.
+ */
+function countedEnd(end: number, resolution: Resolution, now: number, localDates: boolean): number {
+  const isDate = end % DAY === 0 || (localDates && resolution === 'hourly' && mayBeLocalMidnight(end))
+  const last = isDate ? end + DAY - 1 : end
   return last + (LIST_END_LAGS[resolution] ?? LIST_END_LAG) >= now ? Math.max(last, now) : last
 }
 
@@ -123,6 +142,14 @@ function countedEnd(end: number, resolution: Resolution, now: number): number {
 export interface SelectionRecord {
   start_timestamp?: string | null
   end_timestamp?: string | null
+  /** the end is of a list that writes local dates (`listRecords`) */
+  local_date_ends?: boolean
+}
+
+/** The records of stations of a network's list, as the estimate reads them */
+export function listRecords(stations: readonly SelectionRecord[], provider: string | undefined, network: string | undefined): SelectionRecord[] {
+  const local = LOCAL_DATE_LISTS.has(`${provider}/${network}`)
+  return stations.map(({ start_timestamp, end_timestamp }) => ({ start_timestamp, end_timestamp, ...(local ? { local_date_ends: true } : {}) }))
 }
 
 /** The dates the user gave, as the date fields hold them. */
@@ -206,7 +233,7 @@ export function estimateRows(input: RowEstimateInput): RowEstimate {
   for (const record of input.records) {
     const recordStart = record.start_timestamp ? timestampDate(record.start_timestamp)?.getTime() : undefined
     const listEnd = record.end_timestamp ? timestampDate(record.end_timestamp)?.getTime() : undefined
-    const recordEnd = listEnd === undefined ? undefined : countedEnd(listEnd, input.resolution, now)
+    const recordEnd = listEnd === undefined ? undefined : countedEnd(listEnd, input.resolution, now, record.local_date_ends === true)
     let start = recordStart ?? bounds?.start
     if (start === undefined) {
       unknown++

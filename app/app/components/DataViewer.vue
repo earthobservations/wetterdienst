@@ -26,7 +26,7 @@ import { formatDate } from '~/utils/format'
 import { limitRefusal } from '~/utils/limit-refusal'
 import { processingNote } from '~/utils/processing-note'
 import { creditLines, termsOfProvider } from '~/utils/provider-credit'
-import { estimateRows, hasNoReadingsYet, untilToday, windowForRefusal } from '~/utils/row-window'
+import { estimateRows, hasNoReadingsYet, listRecords, untilToday, windowForRefusal } from '~/utils/row-window'
 import { timestampDate } from '~/utils/timestamp'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { valueDetails } from '~/utils/value-details'
@@ -163,7 +163,7 @@ const refusalContext = computed((): RefusalContext => {
   const point = stationSelection.value.mode !== 'station'
   return {
     resolution: parameterSelection.value.resolution,
-    records: point ? [{}] : stations.map(station => ({ start_timestamp: station.start_timestamp, end_timestamp: station.end_timestamp })),
+    records: point ? [{}] : listRecords(stations, parameterSelection.value.provider, parameterSelection.value.network),
     stationCount: point ? 0 : stations.length,
     parameterCount: parameterSelection.value.parameters.length,
     tidy: point || props.settings.shape !== 'wide',
