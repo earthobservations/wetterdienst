@@ -439,9 +439,9 @@ _LISTING_FILES: dict[str, int | None] = {
     "tests/ui/cli/help.snapshot.txt": 1,
     "tests/ui/openapi.snapshot.json": None,
 }
-#: the files a list of them is looked for in: not the changelog and the migration guide, which tell a release as it
+#: the files a list of them is looked for in: not the changelog, which tells a release as it
 #: was, and not the baselines, which are the last release's contract
-_HISTORIC = {"changelog.md", "migrating.md"}
+_HISTORIC = {"changelog.md"}
 _SCANNED = (
     *(path for path in sorted((ROOT / "docs").rglob("*.md")) if path.name not in _HISTORIC),
     *sorted((ROOT / "src" / "wetterdienst").rglob("*.py")),

@@ -582,8 +582,6 @@ def test_the_readme_request_is_read_with_all_its_parameters() -> None:
 
 # --- the parameters the samples request -----------------------------------------------------------------------------
 
-#: the pages that show a name on purpose to show what it does now: the old name is refused there
-_NAMES_SHOWN_ON_PURPOSE = {"docs/usage/migrating.md"}
 #: what a parameter of a sample is made of, so that a placeholder (`<parameter>`, `$PARAMETERS`) is left alone
 _PARAMETER_TEXT = re.compile(r"[a-z0-9_/,]+")
 
@@ -685,7 +683,7 @@ def _requested_parameters() -> list[_Requested]:
         if {"provider", "network", "parameters"} <= set(query):
             found.append((request_.where, request_.line, (query["provider"], query["network"]), query["parameters"]))
     found.extend(_python_parameters())
-    return [item for item in found if item[0].split(":")[0] not in _NAMES_SHOWN_ON_PURPOSE]
+    return found
 
 
 REQUESTED = _requested_parameters()

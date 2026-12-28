@@ -279,7 +279,7 @@ at least 0, the rain of 15 minutes to 350 mm, the air and the dew point to -90 a
 at the warm one, a road surface to -90 and 100 °C; the `raw:` number is DWD's own); the surface condition and the
 precipitation type are codes, held to none. A humidity below 1 % is outside the range as well (below). Up to 0.181.0 the network was held to bounds of
 its own, the temperatures among them to **-60 °C** at the cold end, which nulled the `-75.00` of the exact round values
-above, and only that one ([what changed](../../../../usage/migrating.md)); the range is the world's now (-90 °C, -100 °C for the dew point), and the
+above, and only that one ([what changed](https://github.com/earthobservations/wetterdienst/blob/v0.211.0/docs/usage/migrating.md#quality-flags)); the range is the world's now (-90 °C, -100 °C for the dew point), and the
 `-75.00` is mapped by the reader.
 
 Germany's record low air temperature is -45.9 °C, at a sinkhole that traps cold, and a road surface
