@@ -1347,6 +1347,78 @@
           "required": false,
           "default": null
         },
+        "--estimate-nearby-radius": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "float",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--estimate-nearby-radius"
+          ],
+          "required": false,
+          "default": 1
+        },
+        "--estimate-radius": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "text",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--estimate-radius"
+          ],
+          "required": false,
+          "default": null
+        },
+        "--estimate-radius-patchy": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "float",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--estimate-radius-patchy"
+          ],
+          "required": false,
+          "default": null
+        },
+        "--estimate-radius-smooth": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "float",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--estimate-radius-smooth"
+          ],
+          "required": false,
+          "default": null
+        },
         "--format": {
           "param_type_name": "option",
           "nargs": 1,
@@ -1452,60 +1524,6 @@
           "required": false,
           "default": "replace"
         },
-        "--interpolation-station-distance": {
-          "param_type_name": "option",
-          "nargs": 1,
-          "multiple": false,
-          "is_flag": false,
-          "count": false,
-          "envvar": null,
-          "flag_value": null,
-          "type": "text",
-          "choices": null,
-          "min": null,
-          "max": null,
-          "spellings": [
-            "--interpolation-station-distance"
-          ],
-          "required": false,
-          "default": null
-        },
-        "--interpolation-station-distance-heterogeneous": {
-          "param_type_name": "option",
-          "nargs": 1,
-          "multiple": false,
-          "is_flag": false,
-          "count": false,
-          "envvar": null,
-          "flag_value": null,
-          "type": "float",
-          "choices": null,
-          "min": null,
-          "max": null,
-          "spellings": [
-            "--interpolation-station-distance-heterogeneous"
-          ],
-          "required": false,
-          "default": null
-        },
-        "--interpolation-station-distance-homogeneous": {
-          "param_type_name": "option",
-          "nargs": 1,
-          "multiple": false,
-          "is_flag": false,
-          "count": false,
-          "envvar": null,
-          "flag_value": null,
-          "type": "float",
-          "choices": null,
-          "min": null,
-          "max": null,
-          "spellings": [
-            "--interpolation-station-distance-homogeneous"
-          ],
-          "required": false,
-          "default": null
-        },
         "--issue": {
           "param_type_name": "option",
           "nargs": 1,
@@ -1588,16 +1606,16 @@
           "is_flag": false,
           "count": false,
           "envvar": null,
-          "flag_value": null,
-          "type": "float range",
+          "flag_value": "",
+          "type": "text",
           "choices": null,
-          "min": 0,
+          "min": null,
           "max": null,
           "spellings": [
             "--min-gain-of-value-pairs"
           ],
           "required": false,
-          "default": 0.1
+          "default": null
         },
         "--network": {
           "param_type_name": "option",
@@ -1624,16 +1642,16 @@
           "is_flag": false,
           "count": false,
           "envvar": null,
-          "flag_value": null,
-          "type": "integer range",
+          "flag_value": "",
+          "type": "text",
           "choices": null,
-          "min": 0,
+          "min": null,
           "max": null,
           "spellings": [
             "--num-additional-stations"
           ],
           "required": false,
-          "default": 3
+          "default": null
         },
         "--parameters": {
           "param_type_name": "option",
@@ -1868,24 +1886,6 @@
           ],
           "required": false,
           "default": null
-        },
-        "--use-nearby-station-distance": {
-          "param_type_name": "option",
-          "nargs": 1,
-          "multiple": false,
-          "is_flag": false,
-          "count": false,
-          "envvar": null,
-          "flag_value": null,
-          "type": "float",
-          "choices": null,
-          "min": null,
-          "max": null,
-          "spellings": [
-            "--use-nearby-station-distance"
-          ],
-          "required": false,
-          "default": 1
         },
         "--width": {
           "param_type_name": "option",
@@ -3307,7 +3307,7 @@
           "required": false,
           "default": null
         },
-        "--station-window-end-buffer": {
+        "--station-end-tolerance-days": {
           "param_type_name": "option",
           "nargs": 1,
           "multiple": false,
@@ -3320,7 +3320,7 @@
           "min": 0,
           "max": 3660,
           "spellings": [
-            "--station-window-end-buffer"
+            "--station-end-tolerance-days"
           ],
           "required": false,
           "default": null
@@ -4456,6 +4456,60 @@
           "required": false,
           "default": null
         },
+        "--estimate-radius": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "text",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--estimate-radius"
+          ],
+          "required": false,
+          "default": null
+        },
+        "--estimate-radius-patchy": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "float",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--estimate-radius-patchy"
+          ],
+          "required": false,
+          "default": null
+        },
+        "--estimate-radius-smooth": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "float",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--estimate-radius-smooth"
+          ],
+          "required": false,
+          "default": null
+        },
         "--format": {
           "param_type_name": "option",
           "nargs": 1,
@@ -4643,16 +4697,16 @@
           "is_flag": false,
           "count": false,
           "envvar": null,
-          "flag_value": null,
-          "type": "float range",
+          "flag_value": "",
+          "type": "text",
           "choices": null,
-          "min": 0,
+          "min": null,
           "max": null,
           "spellings": [
             "--min-gain-of-value-pairs"
           ],
           "required": false,
-          "default": 0.1
+          "default": null
         },
         "--network": {
           "param_type_name": "option",
@@ -4679,16 +4733,16 @@
           "is_flag": false,
           "count": false,
           "envvar": null,
-          "flag_value": null,
-          "type": "integer range",
+          "flag_value": "",
+          "type": "text",
           "choices": null,
-          "min": 0,
+          "min": null,
           "max": null,
           "spellings": [
             "--num-additional-stations"
           ],
           "required": false,
-          "default": 3
+          "default": null
         },
         "--parameters": {
           "param_type_name": "option",
@@ -4866,60 +4920,6 @@
           "max": null,
           "spellings": [
             "--station"
-          ],
-          "required": false,
-          "default": null
-        },
-        "--summary-station-distance": {
-          "param_type_name": "option",
-          "nargs": 1,
-          "multiple": false,
-          "is_flag": false,
-          "count": false,
-          "envvar": null,
-          "flag_value": null,
-          "type": "text",
-          "choices": null,
-          "min": null,
-          "max": null,
-          "spellings": [
-            "--summary-station-distance"
-          ],
-          "required": false,
-          "default": null
-        },
-        "--summary-station-distance-heterogeneous": {
-          "param_type_name": "option",
-          "nargs": 1,
-          "multiple": false,
-          "is_flag": false,
-          "count": false,
-          "envvar": null,
-          "flag_value": null,
-          "type": "float",
-          "choices": null,
-          "min": null,
-          "max": null,
-          "spellings": [
-            "--summary-station-distance-heterogeneous"
-          ],
-          "required": false,
-          "default": null
-        },
-        "--summary-station-distance-homogeneous": {
-          "param_type_name": "option",
-          "nargs": 1,
-          "multiple": false,
-          "is_flag": false,
-          "count": false,
-          "envvar": null,
-          "flag_value": null,
-          "type": "float",
-          "choices": null,
-          "min": null,
-          "max": null,
-          "spellings": [
-            "--summary-station-distance-homogeneous"
           ],
           "required": false,
           "default": null
@@ -5469,24 +5469,6 @@
           "required": false,
           "default": null
         },
-        "--limits": {
-          "param_type_name": "option",
-          "nargs": 1,
-          "multiple": true,
-          "is_flag": false,
-          "count": false,
-          "envvar": null,
-          "flag_value": null,
-          "type": "text",
-          "choices": null,
-          "min": null,
-          "max": null,
-          "spellings": [
-            "--limits"
-          ],
-          "required": false,
-          "default": null
-        },
         "--longitude": {
           "param_type_name": "option",
           "nargs": 1,
@@ -5522,6 +5504,46 @@
           ],
           "required": false,
           "default": null
+        },
+        "--min-coverage": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "float range",
+          "choices": null,
+          "min": 0,
+          "max": 1,
+          "spellings": [
+            "--min-coverage"
+          ],
+          "required": false,
+          "default": null
+        },
+        "--min-coverage-by": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "max",
+            "mean",
+            "min"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--min-coverage-by"
+          ],
+          "required": false,
+          "default": "min"
         },
         "--name": {
           "param_type_name": "option",
@@ -5988,64 +6010,6 @@
           "required": false,
           "default": "long"
         },
-        "--skip-criteria": {
-          "param_type_name": "option",
-          "nargs": 1,
-          "multiple": false,
-          "is_flag": false,
-          "count": false,
-          "envvar": null,
-          "flag_value": null,
-          "type": "choice",
-          "choices": [
-            "max",
-            "mean",
-            "min"
-          ],
-          "min": null,
-          "max": null,
-          "spellings": [
-            "--skip-criteria"
-          ],
-          "required": false,
-          "default": "min"
-        },
-        "--skip-empty": {
-          "param_type_name": "option",
-          "nargs": 1,
-          "multiple": false,
-          "is_flag": false,
-          "count": false,
-          "envvar": null,
-          "flag_value": "true",
-          "type": "boolean",
-          "choices": null,
-          "min": null,
-          "max": null,
-          "spellings": [
-            "--skip-empty"
-          ],
-          "required": false,
-          "default": false
-        },
-        "--skip-threshold": {
-          "param_type_name": "option",
-          "nargs": 1,
-          "multiple": false,
-          "is_flag": false,
-          "count": false,
-          "envvar": null,
-          "flag_value": null,
-          "type": "float range",
-          "choices": null,
-          "min": 0,
-          "max": 1,
-          "spellings": [
-            "--skip-threshold"
-          ],
-          "required": false,
-          "default": 0.95
-        },
         "--sort": {
           "param_type_name": "option",
           "nargs": 1,
@@ -6136,7 +6100,7 @@
           "required": false,
           "default": null
         },
-        "--station-window-end-buffer": {
+        "--station-end-tolerance-days": {
           "param_type_name": "option",
           "nargs": 1,
           "multiple": false,
@@ -6149,7 +6113,7 @@
           "min": 0,
           "max": 3660,
           "spellings": [
-            "--station-window-end-buffer"
+            "--station-end-tolerance-days"
           ],
           "required": false,
           "default": null
@@ -6240,6 +6204,24 @@
           "max": null,
           "spellings": [
             "--unit-targets"
+          ],
+          "required": false,
+          "default": null
+        },
+        "--value-limits": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": true,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "text",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--value-limits"
           ],
           "required": false,
           "default": null
@@ -6337,5 +6319,5 @@
       }
     }
   },
-  "x-release": "0.210.0"
+  "x-release": "0.211.0"
 }

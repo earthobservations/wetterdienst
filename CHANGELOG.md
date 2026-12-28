@@ -16,6 +16,8 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.211.0] - 2026-12-28
+
 ### Deprecated
 
 - REST API: the old names of the renamed options are still taken and translated, with a
@@ -38,8 +40,8 @@ Types of changes:
 - **Breaking**: `interpolate` weighs the stations around the point with natural neighbour weights
   instead of a triangle of four, so values differ, and three surrounding stations are enough.
   `taken_station_ids` names those with a weight, two or more as a rule: split it by its length.
-  Where no value can be given the rows are null rather than absent, and a long KNMI query can be
-  refused by its quota. See the migration guide (GH-5191)
+  Where stations in reach give no value the rows are null rather than absent, and a long KNMI query
+  can be refused by its quota. See the migration guide (GH-5191)
 - `interpolate` keeps a precipitation or new snow value finer than daily where the wet stations carry
   30 % of the weight, not 50 %: fewer zeros, and totals nearer the measured ones. Daily and coarser
   values and totals named `_last_24h` or `_multiday` are as before. Ask again for a series you
@@ -10032,7 +10034,8 @@ Types of changes:
 - Add Gh Action for release
 - Rename library
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.210.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.211.0...HEAD
+[0.211.0]: https://github.com/earthobservations/wetterdienst/compare/v0.210.0...v0.211.0
 [0.210.0]: https://github.com/earthobservations/wetterdienst/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/earthobservations/wetterdienst/compare/v0.208.0...v0.209.0
 [0.208.0]: https://github.com/earthobservations/wetterdienst/compare/v0.207.0...v0.208.0

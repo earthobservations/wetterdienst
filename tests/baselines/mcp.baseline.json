@@ -302,7 +302,7 @@
           },
           "type": "object"
         },
-        "interpolation_station_distance": {
+        "estimate_radius": {
           "additionalProperties": {
             "type": "number",
             "maximum": 200.0,
@@ -310,21 +310,15 @@
           },
           "type": "object"
         },
-        "interpolation_station_distance_homogeneous": {
+        "estimate_radius_smooth": {
           "type": "number",
           "maximum": 200.0,
           "minimum": 0.0
         },
-        "interpolation_station_distance_heterogeneous": {
+        "estimate_radius_patchy": {
           "type": "number",
           "maximum": 200.0,
           "minimum": 0.0
-        },
-        "num_additional_stations": {
-          "type": "integer",
-          "maximum": 20.0,
-          "minimum": 0.0,
-          "default": 3
         },
         "format": {
           "type": "string",
@@ -949,7 +943,7 @@
           },
           "type": "object"
         },
-        "summary_station_distance": {
+        "estimate_radius": {
           "additionalProperties": {
             "type": "number",
             "maximum": 200.0,
@@ -957,21 +951,15 @@
           },
           "type": "object"
         },
-        "summary_station_distance_homogeneous": {
+        "estimate_radius_smooth": {
           "type": "number",
           "maximum": 200.0,
           "minimum": 0.0
         },
-        "summary_station_distance_heterogeneous": {
+        "estimate_radius_patchy": {
           "type": "number",
           "maximum": 200.0,
           "minimum": 0.0
-        },
-        "num_additional_stations": {
-          "type": "integer",
-          "maximum": 20.0,
-          "minimum": 0.0,
-          "default": 3
         },
         "format": {
           "type": "string",
@@ -1216,5 +1204,5 @@
       ]
     }
   },
-  "x-release": "0.210.0"
+  "x-release": "0.211.0"
 }
