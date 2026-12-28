@@ -67,6 +67,12 @@ Types of changes:
   three listed stations are left or one within 1 km was left out, else `point-not-surrounded` where
   those left do not surround the point (GH-5170)
 
+### Security
+
+- A password, token or other secret given in the query of an export target
+  (`postgresql://host/db?user=me&password=...`) was printed in the log. Its value now reads `***`.
+  Change such a secret where those logs were kept or shared (GH-5220)
+
 ## [0.210.0] - 2026-12-27
 
 ### Added
