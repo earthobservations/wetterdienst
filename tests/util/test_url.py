@@ -192,8 +192,19 @@ def test_connectionstring_gives_back_the_file_path_it_was_given(database: str) -
         pytest.param(
             "duckdb:///md:dwd?motherduck_token=abc", "duckdb:///md:dwd?motherduck_token=***", id="duckdb-token"
         ),
+        pytest.param("duckdb:///md:dwd%3Fmotherduck_token=abc", "duckdb:///md:dwd%3F***", id="encoded-mark"),
+        pytest.param("duckdb:///md%3Adwd%3fmotherduck_token%3Dabc", "duckdb:///md%3Adwd%3f***", id="encoded-equals"),
+        pytest.param("duckdb:///x%3Fa=1%26motherduck_token=abc", "duckdb:///x%3F***", id="encoded-ampersand"),
         pytest.param(
-            "duckdb:///md:dwd%3Fmotherduck_token=abc", "duckdb:///md:dwd%3Fmotherduck_token=***", id="encoded-mark"
+            "duckdb:///x?database=md:dwd%3Fmotherduck_token%3Dabc",
+            "duckdb:///x?database=md:dwd%3F***",
+            id="encoded-database",
+        ),
+        pytest.param("duckdb:///what%3F.duckdb", "duckdb:///what%3F.duckdb", id="encoded-mark-in-a-file-name"),
+        pytest.param(
+            "postgresql://db/dwd?account_key=a&encryption_key=b",
+            "postgresql://db/dwd?account_key=***&encryption_key=***",
+            id="query-key-names",
         ),
         pytest.param(
             "postgresql://db/dwd?passcode=a&db_pass=b&scram_client_key=c&scram_server_key=d",
