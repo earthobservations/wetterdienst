@@ -154,6 +154,11 @@ function claim(): number {
 // what an answer writes into the address waits for a move of the reader's to end
 const whenStill = useWhenStill()
 
+const locating = ref(false)
+let locateRequest = 0
+// the places the reader chose, counted: a position the browser gives only after one does not take its place (GH-5166)
+let readerChoices = 0
+
 // A link that names a place (`?place=02564`) asks about that station: it is looked up once, by its id, and is the
 // place of the visit (it writes nothing)
 const placeFailed = ref(false)
@@ -250,6 +255,8 @@ watch(() => route.query.place, (id) => {
       claim()
     return
   }
+  // another place in the address (Back, Forward, a link) is the reader's later choice (GH-5202)
+  choseByHand()
   return lookUpPlace(id)
 }, { immediate: true })
 
@@ -328,6 +335,7 @@ watch(() => [route.query.lat, route.query.lon, route.query.placeName, route.quer
     leaveLinkTown()
     return
   }
+  choseByHand()
   return lookUpLinkTown(named)
 }, { immediate: true })
 
@@ -343,12 +351,8 @@ watch(remember, (on) => {
   if (on && place.value.fromPosition)
     setPlace(place.value)
 })
-const locating = ref(false)
 const locatedText = ref('')
 const locateProblem = ref('')
-let locateRequest = 0
-// the places the reader chose, counted: a position the browser gives only after one does not take its place (GH-5166)
-let readerChoices = 0
 let choicesAtPress = 0
 // "Forget my position" (GH-4014) takes back what the position made of the place (`useMyLocation`), and a lookup of the
 // nearest station still on its way is dropped with it: its late answer would put the place back for the visit and the

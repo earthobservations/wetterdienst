@@ -1403,3 +1403,32 @@ describe('a Retry pressed while the browser is still asked for the position (GH-
     expect(asked('stations').filter(request => request.query.get('rank') === '1' && request.query.get('network') === 'observation')).toEqual([])
   })
 })
+
+describe('another place of the address while the browser is still asked for the position (GH-5202)', () => {
+  it.each([
+    ['a station', '/?place=01975'],
+    ['a town', '/?lat=54.5&lon=9.5&placeName=Schleswig'],
+  ])('is the later choice for %s: the position is not used', async (_name, address) => {
+    let fix: (() => void) | undefined
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => {
+      fix = () => success({ coords: { latitude: 53.6012, longitude: 10.0499 } })
+    })
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountAsk('/?place=04466')
+    await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(fix).toBeDefined())
+    await useRouter().push(address)
+    await flushPromises()
+    fix!()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    // a town is looked up by rank too, with more candidates than one
+    expect(asked('stations').filter(request => request.query.get('rank') === '1')).toEqual([])
+    expect(useRouter().currentRoute.value.fullPath).toContain(address.slice(2, 8))
+  })
+})

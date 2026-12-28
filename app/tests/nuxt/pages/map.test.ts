@@ -1583,6 +1583,41 @@ describe('what is chosen while the list of the stations is loading', () => {
   }
   const press = (wrapper: Awaited<ReturnType<typeof mountMap>>) => wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
 
+  it('picks the position that arrives after the list of an address that names a station, whose panel took the button (GH-5202)', async () => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap('/map?station=10865')
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    expect((await arrives(wrapper, open)).text()).toBe('MUENCHEN-STADT')
+    browser.fix()
+    await vi.waitFor(() => expect(headingOf(wrapper).text()).toBe('BERLIN-TEMPELHOF'))
+  })
+
+  it.each([
+    ['from the list', async (wrapper: Awaited<ReturnType<typeof mountMap>>) => wrapper.find('[data-station-id="10865"]').trigger('click')],
+    ['on the map', async () => stage.emit('pick', { latitude: 48.16, longitude: 11.54, tolerance: 0.5 })],
+  ])('does not pick the position that arrives after a station chosen %s (GH-5202)', async (_name, choose) => {
+    const browser = mockBrowser()
+    const wrapper = await mountMap('/map')
+    await listed(wrapper)
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    await choose(wrapper)
+    await vi.waitFor(() => expect(headingOf(wrapper).text()).toBe('MUENCHEN-STADT'))
+    browser.fix()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(headingOf(wrapper).text()).toBe('MUENCHEN-STADT')
+  })
+
+  it('drops the position of the address where the reader goes back to a bare map (GH-5202)', async () => {
+    const open = holdList()
+    const wrapper = await mountMap('/map?lat=52.52&lon=13.40')
+    await useRouter().push('/map')
+    expect((await arrives(wrapper, open)).exists()).toBe(false)
+    expect(useRouter().currentRoute.value.query).toEqual({})
+  })
+
   it('keeps the station the address names over the position of the address before', async () => {
     const open = holdList()
     const wrapper = await mountMap('/map?lat=52.52&lon=13.40')
