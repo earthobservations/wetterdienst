@@ -16,6 +16,14 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- A load in the Explorer, the climate stripes or the station comparison that takes more than a few
+  seconds says how long it has taken and can be cancelled (GH-5211)
+- A slow load of several stations in the Explorer shows how many of them are read, as "3 of 12
+  stations". This needs a backend of 0.212.0 or later; with an older one the time and Cancel stay
+  (GH-5219)
+
 ### Fixed
 
 - the widget's station lookup is given up after 90 seconds and offers a Retry, and the station
@@ -2395,7 +2403,6 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
   event handler attribute, is refused now (GH-3112)
 
 ## [0.24.0] - 2026-10-18
-
 
 ### Changed
 

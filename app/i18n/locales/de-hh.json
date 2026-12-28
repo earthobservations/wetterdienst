@@ -2418,5 +2418,14 @@
         "text": "„{button}“ markt dien Platz op de Koort. Na dien Standoort warrt eerst fraagt, wenn du dorop drückst. He warrt op üm un bi 1 km rundt un nargens henschickt."
       }
     }
+  },
+  "loadingProgress": {
+    "cancel": "Afbreken",
+    "elapsed": "Dat laadt noch. So lang duert dat al: {time}.",
+    "cancelled": "Laden afbroken.",
+    "stations": "Weerten vun {count} Station warrt laadt … | Weerten vun {count} Stationen warrt laadt …",
+    "counted": "{done} vun {count} Station | {done} vun {count} Stationen",
+    "interpolation": "Interpolatschoon warrt laadt …",
+    "summary": "Tosamenfaat warrt laadt …"
   }
 }

@@ -2418,5 +2418,14 @@
         "text": "„{button}“ markéiert deng Plaz op der Kaart. No denger Positioun gëtt eréischt gefrot, wann s du drop drécks. Si gëtt op ongeféier 1 km ofgerënnt an néierens higeschéckt."
       }
     }
+  },
+  "loadingProgress": {
+    "cancel": "Ofbriechen",
+    "elapsed": "Nach am Lueden. Zäit bis elo: {time}.",
+    "cancelled": "Lueden ofgebrach.",
+    "stations": "Wäerter vun {count} Statioun gi gelueden … | Wäerter vun {count} Statioune gi gelueden …",
+    "counted": "{done} vun {count} Statioun | {done} vun {count} Statioune",
+    "interpolation": "Interpolatioun gëtt gelueden …",
+    "summary": "Resümee gëtt gelueden …"
   }
 }
