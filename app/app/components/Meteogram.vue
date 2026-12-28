@@ -15,7 +15,6 @@ import { meteogramDays, partialDayNote } from '~/utils/meteogram-days'
 import { buildSeries, seriesSpan, snowSeries } from '~/utils/meteogram-series'
 import { meteogramSummary, meteogramTable } from '~/utils/meteogram-summary'
 import { meteogramUnits } from '~/utils/meteogram-units'
-import { readerZone } from '~/utils/radar'
 import { zoneOfPosition } from '~/utils/station-zone'
 
 const props = defineProps<{
@@ -138,7 +137,7 @@ const compactDays = computed(() => meteogramDays(seriesCache.value, {
   language: formatLanguage.value,
 }).map(day => ({
   ...day,
-  note: day.partial && partialDayNote(day.partial, { t, language: formatLanguage.value, zone: stationTimeZone.value, readerZone: readerZone() }),
+  note: day.partial && partialDayNote(day.partial, { t, language: formatLanguage.value, zone: stationTimeZone.value }),
 })))
 
 /**

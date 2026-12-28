@@ -7,7 +7,7 @@ import type { MeteogramUnits } from './meteogram-units'
 import type { WeatherKind } from './weather-kind'
 import type { Sky } from './weather-symbols'
 import { DateTime } from 'luxon'
-import { formatDayMonth, formatHour, formatNumber, weekdayShort, withData } from './format'
+import { formatDayMonth, formatHour, formatNumber, weekdayShort } from './format'
 import { classifyPrecip, METEOGRAM_SERIES, wetBulbApprox } from './meteogram'
 import { HOUR_MS } from './meteogram-geometry'
 import { planPrecipitation, precipitationOver } from './meteogram-precipitation'
@@ -256,26 +256,17 @@ export interface PartialDayContext {
   t: (key: string, params?: Record<string, unknown>) => string
   /** the language tag dates are written in */
   language: string
-  /** the station's time zone, which the day is a day of */
+  /** the station's time zone, which the day is a day of and the times are written in */
   zone: string
-  /** the reader's time zone, which the times are written in */
-  readerZone: string
 }
 
 /**
- * What a partial day's note says: "from 05:00", "until 18:00" or "05:00–18:00", in the reader's time zone (GH-4912). The days are the
- * station's and the chart's times are too, so where the reader's clock shows another time than the station's the zone is named
- * ("from 23:00 GMT-5"). `spoken` is what a screen reader is given in place of a range, whose dash it need not read; null where the
- * text says it in words already.
+ * What a partial day's note says: "from 05:00", "until 18:00" or "05:00–18:00", in the station's time zone, as the card's date, the
+ * chart and the table are (GH-4912). `spoken` is what a screen reader is given in place of a range, whose dash it need not read; null
+ * where the text says it in words already.
  */
-export function partialDayNote({ from, until }: PartialDay, { t, language, zone, readerZone }: PartialDayContext): { text: string, spoken: string | null } {
-  const time = (ms: number) => {
-    const hour = formatHour(ms, language, readerZone)
-    const read = DateTime.fromMillis(ms, { zone: readerZone })
-    if (read.offset === DateTime.fromMillis(ms, { zone }).offset)
-      return hour
-    return `${hour} ${read.setLocale(withData(language, Intl.DateTimeFormat.supportedLocalesOf)).offsetNameShort}`
-  }
+export function partialDayNote({ from, until }: PartialDay, { t, language, zone }: PartialDayContext): { text: string, spoken: string | null } {
+  const time = (ms: number) => formatHour(ms, language, zone)
   if (from !== null && until !== null) {
     const range = { from: time(from), until: time(until) }
     // a range of two times is written alike in every language; its words are for a screen reader

@@ -23,9 +23,6 @@ const values = Array.from({ length: 72 }, (_, hour) => ({
 
 const mounted: Array<{ unmount: () => void }> = []
 async function mountRows(props: Record<string, unknown> = {}, route = '/') {
-  // the reader's zone is the station's (UTC where there are no coordinates), whatever the machine's is, unless a test says otherwise
-  if (!process.env.TZ_OF_TEST)
-    vi.stubEnv('TZ', props.stationCoords === null ? 'UTC' : 'Europe/Berlin')
   const wrapper = await mountSuspended(Meteogram, {
     props: { values, stationName: 'Berlin', stationCoords: { latitude: 52.47, longitude: 13.4 }, widget: true, daysOnly: true, ...props },
     attachTo: document.body,
@@ -189,14 +186,25 @@ describe('the days the rows list', () => {
     expect(whole.find('[data-testid="partial-day"]').exists()).toBe(false)
   })
 
-  it('says both ends of a run shorter than a day, in words for a screen reader, and names the zone for a reader elsewhere (GH-4912)', async () => {
-    vi.stubEnv('TZ_OF_TEST', '1')
-    vi.stubEnv('TZ', 'UTC')
+  it('says both ends of a run shorter than a day, in words for a screen reader (GH-4912)', async () => {
     // 10:00 to 15:00 UTC, 12:00 to 17:00 at Berlin
     const wrapper = await mountRows({ values: values.slice(10, 16) })
     const note = wrapper.find('[data-testid="partial-day"]')
-    expect(note.find('[aria-hidden="true"]').text()).toBe('10:00 UTC–16:00 UTC')
-    expect(note.find('.sr-only').text()).toBe('from 10:00 UTC until 16:00 UTC')
+    expect(note.find('[aria-hidden="true"]').text()).toBe('12:00–18:00')
+    expect(note.find('.sr-only').text()).toBe('from 12:00 until 18:00')
+  })
+
+  // the card's date and the chart are the station's, and so is the note's time, wherever the reader is (GH-4912)
+  it.each([
+    ['in winter', '2026-11-17T04:00:00Z'],
+    ['on the day the clocks go forward', '2026-03-29T03:00:00Z'],
+    ['on the day the clocks go back', '2026-10-25T04:00:00Z'],
+  ])('tells a reader in New York "from 05:00" for a day of Berlin that starts there %s', async (_, start) => {
+    vi.stubEnv('TZ', 'America/New_York')
+    vi.setSystemTime(new Date(start))
+    const run = Array.from({ length: 24 }, (_, hour) => ({ ...values[0]!, timestamp: new Date(Date.parse(start) + hour * 3_600_000).toISOString() }))
+    const wrapper = await mountRows({ values: run })
+    expect(wrapper.find('[data-testid="partial-day"]').text()).toBe('from 05:00')
   })
 
   it('lists every day of a long run, with no cap (GH-4127)', async () => {

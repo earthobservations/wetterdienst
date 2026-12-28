@@ -418,9 +418,6 @@ describe('meteogram numbers and day labels in the active language', { timeout: 1
       timestamp: new Date(Date.UTC(2026, 9, 14, 18 + hour)).toISOString(),
       value: 10,
     }))
-    // the station has no coordinates and so the zone UTC, and the reader is in it
-    vi.stubEnv('TZ', 'UTC')
-    onTestFinished(() => void vi.unstubAllEnvs())
     vi.setSystemTime(new Date('2026-10-15T08:00:00Z'))
     clearDrawn()
     wrapper = await mountSuspended(Meteogram, { props: { values: [], stationName: 'Berlin' }, attachTo: document.body })

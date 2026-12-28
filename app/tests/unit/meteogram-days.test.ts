@@ -341,9 +341,9 @@ describe('the rate of the wettest hour of a day, which the strength of its symbo
 
 describe('the note of a partial day (GH-4912)', () => {
   const say = (key: string, params: Record<string, unknown> = {}) => `${key.split('.').at(-1)} ${Object.values(params).join(' ')}`
-  const note = (from: string | null, until: string | null, context: { language?: string, zone?: string, readerZone?: string } = {}) => partialDayNote(
+  const note = (from: string | null, until: string | null, language = 'en-GB') => partialDayNote(
     { from: from === null ? null : Date.parse(from), until: until === null ? null : Date.parse(until) },
-    { t: say, language: 'en-GB', zone: 'Europe/Berlin', readerZone: 'Europe/Berlin', ...context },
+    { t: say, language, zone: 'Europe/Berlin' },
   )
 
   it('says from when, until when, or both, the range in words for a screen reader', () => {
@@ -353,10 +353,10 @@ describe('the note of a partial day (GH-4912)', () => {
   })
 
   it('writes the time as the language does', () => {
-    expect(note('2026-11-17T04:00Z', null, { language: 'da-DK' }).text).toBe('dayFrom 05.00')
+    expect(note('2026-11-17T04:00Z', null, 'da-DK').text).toBe('dayFrom 05.00')
   })
 
-  it('is the reader\'s time on either side of a change of the clock', () => {
+  it('is the station\'s time on either side of a change of the clock', () => {
     // 2026-03-29, Berlin: 02:00 CET is followed by 03:00 CEST. 2026-10-25: 03:00 CEST is followed by 02:00 CET
     expect(note('2026-03-29T01:00Z', null).text).toBe('dayFrom 03:00')
     expect(note(null, '2026-03-29T16:00Z').text).toBe('dayUntil 18:00')
@@ -364,12 +364,7 @@ describe('the note of a partial day (GH-4912)', () => {
     expect(note(null, '2026-10-25T17:00Z').text).toBe('dayUntil 18:00')
   })
 
-  it('names the zone where the reader\'s clock is not the station\'s, and not for a zone that shows the same time', () => {
-    expect(note('2026-11-17T04:00Z', null, { readerZone: 'Europe/Paris' }).text).toBe('dayFrom 05:00')
-    expect(note('2026-11-17T04:00Z', null, { readerZone: 'UTC' }).text).toBe('dayFrom 04:00 UTC')
-  })
-
-  it('ends a cut day of 25 hours at the instant the run ends, in the reader\'s time', () => {
+  it('ends a cut day of 25 hours at the instant the run ends', () => {
     // 2026-10-25 at Berlin begins at 22:00 UTC the day before: the hours from there to 17:00 UTC, 20 of the day's 25, are no stub
     const from = (hours: number) => forecastValues({ hours }).map(value => ({ ...value, timestamp: new Date(Date.parse(value.timestamp) + (Date.UTC(2026, 9, 24, 22) - Date.UTC(2026, 9, 1))).toISOString() }))
     expect(days(from(19), { today: '2026-10-25' })[0]!.partial).toBeNull()

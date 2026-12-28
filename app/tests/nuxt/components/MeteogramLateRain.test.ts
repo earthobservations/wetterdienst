@@ -25,15 +25,12 @@ async function mountForecast(props: Record<string, unknown> = {}, values: unknow
 }
 
 beforeEach(() => {
-  // a reader in the station's zone, whatever the machine's is
-  vi.stubEnv('TZ', 'Europe/Berlin')
   // 05:30 at Berlin on the 17th: the run was issued at 03 UTC, and the rows start at today
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-17T04:30:00Z') })
 })
 afterEach(async () => {
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
   vi.useRealTimers()
-  vi.unstubAllEnvs()
   document.body.innerHTML = ''
   await useRouter().replace({ query: {} })
 })

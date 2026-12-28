@@ -27,7 +27,7 @@ Types of changes:
 ### Changed
 
 - a day the Forecast reaches only part of says where it starts or ends ("from 05:00", "until 18:00",
-  "05:00–18:00", in your time zone) in place of "partial, 19 h", in the Compact cards and the map's
+  "05:00–18:00", in the station's time) in place of "partial, 19 h", in the Compact cards and the map's
   day rows (GH-4912)
 
 ### Fixed
