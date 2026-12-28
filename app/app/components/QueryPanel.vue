@@ -4,10 +4,9 @@ import type { Value } from '#shared/types/api'
 // The files of DuckDB-wasm's build with exception handling (every browser since 2022 has it), which Vite
 // publishes under `/_nuxt/` with the app. The build without it is another 39 MB for browsers nobody has, and the
 // one with threads needs a page that is cross-origin isolated.
-import duckdbWorkerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url'
-import duckdbWasmUrl from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url'
 import { columnOf, ipcOf, listColumnOf } from '~/utils/arrow-columns'
 import { plainRows } from '~/utils/arrow-rows'
+import { readEngineFiles } from '~/utils/engine-files'
 import { extensionNote } from '~/utils/extension-note'
 import { HARDENING } from '~/utils/query-hardening'
 import { validateColumns, validateQuery } from '~/utils/query-validator'
@@ -114,7 +113,13 @@ function initDuckDB({ again = false } = {}): Promise<void> {
 async function startDuckDB() {
   let database: any = null
   try {
-    const duckdb = await import('@duckdb/duckdb-wasm')
+    // The addresses of the engine's files are imported here and not at the top of the component: a static import has the server's
+    // page name the 5 MB module and its worker to be fetched ahead, on every first visit of the Explorer (GH-4869)
+    const [duckdb, { default: workerUrl }, { default: wasmUrl }] = await Promise.all([
+      import('@duckdb/duckdb-wasm'),
+      import('@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url'),
+      import('@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url'),
+    ])
 
     // The browser has to run the build with exception handling, the only one the app serves (below)
     if (!(await duckdb.getPlatformFeatures()).wasmExceptions)
@@ -122,10 +127,11 @@ async function startDuckDB() {
 
     // The worker and the module are the app's own files (GH-3094), no longer a CDN's: the worker runs as a
     // script of this origin. Being the same origin, it starts from its URL, with no blob and no `importScripts`.
-    const worker = new Worker(duckdbWorkerUrl)
+    await readEngineFiles([workerUrl, wasmUrl])
+    const worker = new Worker(workerUrl)
     const logger = new duckdb.ConsoleLogger()
     database = new duckdb.AsyncDuckDB(logger, worker)
-    await database.instantiate(duckdbWasmUrl)
+    await database.instantiate(wasmUrl)
 
     // Shut before anything else is asked of it, the settings the Query page runs too (`query-hardening.ts`, GH-4560): no extension is
     // installed or loaded, nothing outside the database is read or written, and none of it can be set again. The panel writes no file,

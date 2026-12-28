@@ -20,10 +20,15 @@ interface Seen {
   policy: string[]
 }
 
-async function openPanel(page: Page, baseURL: string): Promise<Seen> {
+/** The files of the engine, as the address of a request or a link names them */
+const ENGINE = /duckdb-(?:eh|browser-eh)/
+
+async function openPanel(page: Page, baseURL: string, asked: string[] = []): Promise<Seen> {
   const seen: Seen = { foreign: [], policy: [] }
   const origin = new URL(baseURL).origin
   page.on('request', (request) => {
+    if (ENGINE.test(request.url()))
+      asked.push(request.url())
     if (!request.url().startsWith(origin) && !/^(?:data|blob):/.test(request.url()))
       seen.foreign.push(request.url())
   })
@@ -54,6 +59,31 @@ test.describe('the explorer\'s query panel', () => {
     await expect(page.getByText('Query executed successfully: 2 row(s) returned')).toBeVisible({ timeout: 60_000 })
     expect(seen.foreign).toEqual([])
     expect(seen.policy).toEqual([])
+  })
+
+  // The engine is some 5 MB (GH-4869). A production build alone names files ahead of their use, so it is CI's run of this that holds the HTML
+  test('fetches the engine for the first query, and no page names it ahead of that', async ({ page, baseURL, request }) => {
+    for (const path of ['/', PATH, '/query', '/history', '/map', '/meteogram', '/radar', '/stripes', '/compare', '/kostra', '/docs'])
+      expect(await (await request.get(path)).text(), path).not.toMatch(ENGINE)
+
+    const asked: string[] = []
+    await openPanel(page, baseURL!, asked)
+    await page.waitForLoadState('networkidle')
+    expect(asked).toEqual([])
+    await page.getByRole('button', { name: 'Run Query' }).click()
+    await expect(page.getByText(/Query executed successfully/)).toBeVisible({ timeout: 60_000 })
+    expect(asked.length).toBeGreaterThan(0)
+  })
+
+  // a start of the engine that cannot load its files answers nothing: the panel reads them first, and says what failed
+  test('says that the engine could not be loaded, and loads it at the next run', async ({ page, baseURL }) => {
+    await openPanel(page, baseURL!)
+    await page.route(/duckdb-eh[^/]*\.wasm/, route => route.abort())
+    await page.getByRole('button', { name: 'Run Query' }).click()
+    await expect(page.getByText(/Failed to initialize database/)).toBeVisible({ timeout: 60_000 })
+    await page.unroute(/duckdb-eh[^/]*\.wasm/)
+    await page.getByRole('button', { name: 'Run Query' }).click()
+    await expect(page.getByText(/Query executed successfully/)).toBeVisible({ timeout: 60_000 })
   })
 
   test('says that no extension is loaded for a function that lives in one, and fetches none', async ({ page, baseURL }) => {

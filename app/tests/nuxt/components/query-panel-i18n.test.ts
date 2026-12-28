@@ -10,6 +10,9 @@ import QueryPanel from '~/components/QueryPanel.vue'
 // reviewed (see i18n/TERMS.md).
 
 // the panel's DuckDB, answered by DuckDB-wasm's Node build rather than the browser's bundles
+// the files of the engine are read before it is started (`utils/engine-files.ts`), which the test's environment has no server for
+vi.mock('~/utils/engine-files', () => ({ readEngineFiles: vi.fn(async () => {}) }))
+
 vi.mock('@duckdb/duckdb-wasm', async () => {
   const { nodeDuckDB } = await import('../../duckdb-node')
   return {
