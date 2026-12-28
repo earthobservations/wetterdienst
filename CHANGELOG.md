@@ -16,6 +16,11 @@ Types of changes:
 
 ## [Unreleased]
 
+### Security
+
+- A password, token or other secret given in the query of an export target
+  (`postgresql://host/db?user=me&password=...`) was printed in the log. Its value now reads `***`.
+  Change such a secret where those logs were kept or shared (GH-5220)
 ### Fixed
 
 - ECCC: the licence address in the metadata and the `Link` header of every answer was a page that
