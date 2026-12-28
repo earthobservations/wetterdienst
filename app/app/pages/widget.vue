@@ -6,7 +6,7 @@ import { fetchRetrying } from '~/utils/fetch-retry'
 import { FORECAST_QUANTITIES, meteogramUnitsKey, meteogramValuesSettings, MOSMIX_METEOGRAM } from '~/utils/meteogram'
 import { backendFailure, describeRequestError, failureOfFetch } from '~/utils/request-error'
 import { unitsOfAnswer } from '~/utils/units'
-import { gaveUpWaiting, withinDeadline } from '~/utils/within-deadline'
+import { withinDeadline } from '~/utils/within-deadline'
 
 // the request of the forecast page, which the map's panel and the widget make as well
 const MOSMIX = MOSMIX_METEOGRAM
@@ -78,8 +78,7 @@ async function loadStation(id: string) {
   }
   catch (e: any) {
     // a failed lookup says nothing of whether the station exists: told by the backend's answer, or that the request failed where none came
-    // the message of a wait that was given up is in English and not one to show
-    failure.value = gaveUpWaiting(e) ? { kind: 'requestFailed' } : failureOfFetch(e)
+    failure.value = failureOfFetch(e)
   }
 }
 

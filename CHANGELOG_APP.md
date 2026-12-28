@@ -24,9 +24,9 @@ Types of changes:
 - a position the browser gives after the reader chose a point on the Heavy-rainfall page, and a
   "Use my location" or saved-place lookup answered after a station chosen under a place on the
   Forecast page, no longer replace that choice (GH-5200)
-- on the map, a position that arrives after the station of the address has loaded is picked, and Back
-  to a bare `/map` drops the linked position still waiting for the list. On the start page, a position
-  the browser gives after Back, Forward or a link to another place is not used (GH-5202)
+- on the map, a position that arrives after the station of the address has loaded is picked, and
+  Back to a bare `/map` drops the linked position still waiting for the list. On the start page, a
+  position the browser gives after Back, Forward or a link to another place is not used (GH-5202)
 
 ## [0.72.0] - 2026-12-28
 

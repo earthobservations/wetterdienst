@@ -124,6 +124,8 @@ function moveTo(at: Point, zoom = VIEW_ZOOM) {
 // the points the reader chose some other way, counted: a position the browser gives only after one does not take its place (GH-5200)
 let readerChoices = 0
 let choicesAtPress = 0
+/** The point this page is writing into the link and has not seen there yet: any other that the link comes to have is a choice from outside */
+let onItsWay: Point | null = null
 
 /** The point of the link that `setPoint` wrote last, as the link holds it: a point of the link that is another one was not chosen here */
 let chosenAt: Point | null = null
@@ -142,6 +144,8 @@ function setPoint(at: Point, from: Source) {
     stationChosen.value = null
     stationFound.value = null
   }
+  const same = linked.value?.latitude === chosenAt.latitude && linked.value.longitude === chosenAt.longitude
+  onItsWay = from === 'position' || same ? null : chosenAt
   // replaced, not pushed: each point is not a page of the history, and the link always holds the one in view
   if (from === 'position') {
     // the position is in this page's memory and out of the link: a point the link held before is taken out of it
@@ -166,10 +170,12 @@ function onForgotten() {
 
 // a link that comes to the page while it holds a position (the back button, a link opened in the page) is the point now, and the position is gone
 watch(linked, (now, before) => {
+  const written = onItsWay
+  onItsWay = null
   if (!now)
     return
   // a link that brings another point, which this page did not write, is a choice (GH-5200); one that keeps it (the version's) is none
-  if ([before, chosenAt].every(known => !known || now.latitude !== known.latitude || now.longitude !== known.longitude))
+  if ([before, written].every(known => !known || now.latitude !== known.latitude || now.longitude !== known.longitude))
     readerChoices++
   ownPoint.value = null
   if (source.value === 'position') {

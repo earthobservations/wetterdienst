@@ -874,6 +874,21 @@ describe('a point chosen while the browser is still asked for the position', () 
     expect(byId(wrapper, 'use-my-location-status').text()).toBe('')
   })
 
+  it('keeps a point chosen earlier that the reader goes back to', async () => {
+    const browser = mockBrowser()
+    const wrapper = await mountKostra()
+    await mapReady()
+    stage.emit!('pick', { latitude: 50.7313, longitude: 13.7516 })
+    await vi.waitFor(() => expect(queryOfRoute()).toMatchObject(ZINNWALD))
+    await useRouter().push('/kostra')
+    await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    await useRouter().push({ path: '/kostra', query: ZINNWALD })
+    browser.fix()
+    await settle()
+    expect(queryOfRoute()).toMatchObject(ZINNWALD)
+  })
+
   it('takes the position where the reader chose nothing since the press, after an earlier choice and a change of the version', async () => {
     const browser = mockBrowser()
     const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)

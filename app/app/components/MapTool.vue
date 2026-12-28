@@ -827,6 +827,16 @@ watch(listStatus, (status) => {
   }
 })
 takeAddressPoint(initialQuery)
+/** The position of the address that waits for the list is no longer wanted: nor is the place it made, which a change of the layer would pick a station for */
+function dropAddressPoint() {
+  pendingAddressPoint = null
+  typedPoint.value = null
+  takenPoint = null
+  if (!selectedId.value) {
+    anchor.value = null
+    origin.value = { kind: 'unknown' }
+  }
+}
 
 // A change of layer or dataset, and the list that comes after it. The id of a station is the id in the list of
 // one view (DWD's forecast points and its measuring stations number their stations alike, and 59 of the ids are
@@ -1065,7 +1075,8 @@ const mapQuery = ({ q: _, ...rest }: Record<string, unknown>) => JSON.stringify(
 /** The address the page wrote last and has not seen yet: what tells its own write from a navigation to the same keys (GH-5202) */
 let written: string | null = null
 function replaceAddress(query: LocationQueryRaw) {
-  written = mapQuery(query)
+  // a write of what the address says already is no navigation and is not waited for
+  written = mapQuery(query) === mapQuery(router.currentRoute.value.query) ? null : mapQuery(query)
   void router.replace({ query }).catch(() => {})
 }
 const state = computed<MapState>(() => ({ layer: layer.value, source: source.value, stationId: selectedId.value, place: origin.value.kind === 'position' ? null : addressPlace.value }))
@@ -1119,10 +1130,11 @@ watch(() => route.query, (query, before) => {
   // whose stations are on their way), and be written back without it
   const own = mapQuery(query) === written
   written = null
+  // a navigation to an address with no position (Back to a bare `/map`, also from a bare one, where the page had rewritten the one in between) drops the
+  // position that waits for the list, which the page's own writes keep (GH-5202). A change of the search's text alone is none
+  if (!own && pendingAddressPoint && !pointFromQuery(query) && (mapQuery(query) !== mapQuery(before) || query.q === before.q))
+    dropAddressPoint()
   if (mapQuery(query) !== mapQuery(before)) {
-    // a navigation to an address with no position (Back to a bare `/map`) drops the one that waits for the list, which the page's own writes keep (GH-5202)
-    if (!own && !pointFromQuery(query))
-      pendingAddressPoint = null
     takeAddress(query, before)
     takeAddressPoint(query)
   }
