@@ -404,7 +404,7 @@ whoever reports it. Frozen: a name that was released keeps meaning what it meant
   `RENAMED_RESOLUTIONS`, `RENAMED_ARGUMENTS` and `RENAMED_RESULT_MEMBERS`, and the request parameters of the REST
   API, the command line and the MCP tools. `tests/metadata/test_renamed.py` holds each entry to pointing from a name
   that is gone to one that exists, and `tests/metadata/test_gone_since_0_139_0.py` holds each parameter of 0.139.0 that
-  is gone to the answer the [migration note](migrating.md) gives.
+  is gone to a refusal that names its replacement, or to a listed removal.
 - **From 1.0 a rename keeps the old name as an alias.** The old name still works, with a warning that names the new
   one, the release that renamed it and the major release that may remove it, for at least two minor releases, and is
   removed only in a major release. The hints above stay for the names that are already gone: they are not aliases and
@@ -552,7 +552,8 @@ in a major release. The mechanism states the rule and does not enforce it.
 
 1. The entry in `CHANGELOG.md` under `[Unreleased]` and then the release, marked **Breaking**, says what changed, what it
    means for a caller, what to use instead, and ends with the issue as `(GH-####)`. The
-   [migration note](migrating.md) is collected from them.
+   [migration page](migrating.md) gets a row or a line only
+   where many people meet the break.
 2. A break of the OpenAPI document is named in `ACCEPTED_BREAKS` with its reason until the next release.
 3. The release notes of the GitHub release say which breaking changes need action.
 4. A rename is refused by the old name with an error that names the new one, where the old name cannot be kept

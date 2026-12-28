@@ -124,8 +124,8 @@ All are optional. Without any, the answer lists every parameter. Quality flags a
 - `aggregation` is that of the name. The one each provider declares, and `timestamp_position`, are in
   [`coverage`](coverage.md).
 - A name renamed before 1.0 is found by its old name only where the new name contains it (`humidity` finds
-  `humidity_relative`), and no warning says so: look it up in
-  [Parameters renamed](../migrating.md#parameters-renamed). One renamed later is found by both for a while, with a
+  `humidity_relative`), and no warning says so: request the old name, and the
+  error names the new one ([Parameters renamed](../migrating.md#parameters-renamed)). One renamed later is found by both for a while, with a
   `deprecated-parameter` warning in `metadata`; none is at the moment.
 
 <details>
