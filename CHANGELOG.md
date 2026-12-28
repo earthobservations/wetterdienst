@@ -22,6 +22,12 @@ Types of changes:
   with rows or without. The answer then begins before the first station, and a failure or a timeout
   on it is an `error` line instead of a status (GH-5219)
 
+### Fixed
+
+- CLI: `fields` answers an empty or missing directory at DWD with one line and exit 1, not a
+  traceback. `describe_fields` refuses a language other than `en` or `de` before anything is
+  fetched (GH-4920)
+
 ## [0.211.0] - 2026-12-28
 
 ### Deprecated

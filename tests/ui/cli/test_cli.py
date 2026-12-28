@@ -268,6 +268,26 @@ def test_cli_fields_tells_a_dataset_without_a_description_as_the_upstream_gap_it
     assert "No en field description found for dataset climate_urban" in caplog.text + result.output
 
 
+def test_cli_fields_tells_an_empty_directory_as_the_upstream_gap_it_is(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An empty or missing directory at DWD: one line in the log and exit 1, no traceback (GH-4920)."""
+    monkeypatch.setattr(
+        "wetterdienst.provider.dwd.observation.fileindex.list_remote_files_fsspec",
+        lambda *_args, **_kwargs: [],
+    )
+
+    runner = CliRunner()
+    args = ["fields", "--provider=dwd", "--network=observation"]
+    result = runner.invoke(cli, [*args, "--resolution=daily", "--dataset=climate_summary", "--period=recent"])
+
+    assert result.exit_code == 1, result.output
+    assert isinstance(result.exception, SystemExit)
+    errors = [record for record in caplog.records if record.levelno >= logging.ERROR]
+    assert [record.getMessage().endswith("does not have a list of files") for record in errors] == [True]
+    assert errors[0].exc_info is None
+
+
 @pytest.fixture
 def package_logger() -> Iterator[logging.Logger]:
     """Give the logger `wetterdienst`, whose level a command sets, back as it was after the test."""
