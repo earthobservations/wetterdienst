@@ -415,6 +415,7 @@ describe('the Save control (GH-4793)', () => {
     stage.emit!('pick', { latitude: 53.55, longitude: 9.99, tolerance: 1, tap: 1, disc: 1 })
     await vi.waitFor(() => expect(queryOfRoute()).toMatchObject({ lat: '53.55', lon: '9.99' }))
     expect(control(wrapper).exists()).toBe(false)
+    wrapper.findComponent(UseMyLocation).vm.$emit('press')
     wrapper.findComponent(UseMyLocation).vm.$emit('position', { latitude: 50.73, longitude: 13.75 })
     await vi.waitFor(() => expect(byId(wrapper, 'kostra-point').text()).toContain('Your position'))
     expect(control(wrapper).exists()).toBe(false)
@@ -832,5 +833,56 @@ describe('the version of KOSTRA-DWD (GH-4593)', () => {
     await shown(wrapper)
     expect(asked).toEqual([{ latitude: '50.7313', longitude: '13.7516' }])
     expect(versionRadio(wrapper, '2020').attributes('aria-checked')).toBe('true')
+  })
+})
+
+// A position that the browser gives only after the reader chose a point some other way does not take its place (GH-5200)
+describe('a point chosen while the browser is still asked for the position', () => {
+  function mockBrowser() {
+    let fix: (() => void) | undefined
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: (success: (position: unknown) => void) => { fix = () => success({ coords: { latitude: 53.6012, longitude: 10.0499 } }) } },
+    })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    return { asked: () => !!fix, fix: () => fix!() }
+  }
+  const settle = () => new Promise(resolve => setTimeout(resolve, 100))
+  async function pressed(query = '') {
+    const browser = mockBrowser()
+    const wrapper = await mountKostra(query)
+    await mapReady()
+    await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    return { browser, wrapper }
+  }
+  const found = { name: 'Zinnwald', region: 'Sachsen', latitude: 50.7313, longitude: 13.7516 }
+
+  it.each([
+    ['a place', (wrapper: Wrapper) => wrapper.findComponent(PlaceField).vm.$emit('pick', found)],
+    ['a station', (wrapper: Wrapper) => wrapper.findComponent(PlaceField).vm.$emit('pickStation', { ...found, station_id: '05779' })],
+    ['a click on the map', () => stage.emit!('pick', { latitude: 50.7313, longitude: 13.7516 })],
+    ['a link from outside', () => useRouter().push({ path: '/kostra', query: ZINNWALD })],
+  ])('keeps %s where the position arrives after it', async (_name, choose) => {
+    const { browser, wrapper } = await pressed()
+    await choose(wrapper)
+    await vi.waitFor(() => expect(queryOfRoute()).toMatchObject(ZINNWALD))
+    browser.fix()
+    await settle()
+    expect(queryOfRoute()).toMatchObject(ZINNWALD)
+    expect(byId(wrapper, 'kostra-point').text()).toContain('50.73')
+    expect(byId(wrapper, 'use-my-location-status').text()).toBe('')
+  })
+
+  it('takes the position where the reader chose nothing since the press, after an earlier choice and a change of the version', async () => {
+    const browser = mockBrowser()
+    const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
+    await mapReady()
+    stage.emit!('pick', { latitude: 50.7313, longitude: 13.7516 })
+    await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    await useRouter().push({ path: '/kostra', query: { ...ZINNWALD, version: '2010R' } })
+    browser.fix()
+    await vi.waitFor(() => expect(byId(wrapper, 'kostra-point').text()).toContain('53.60'))
   })
 })
