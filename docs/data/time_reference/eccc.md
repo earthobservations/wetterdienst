@@ -1,6 +1,6 @@
 # ECCC timestamps
 
-ECCC's hourly values come in the station's standard time and are converted to UTC. A daily or monthly value is stamped with its date at 00:00 UTC.
+ECCC records hourly values in the station's standard time and gives the UTC time beside it, which wetterdienst uses. A daily or monthly value is stamped with its date at 00:00 UTC.
 
 - At most principal stations, a daily maximum or minimum temperature covers the climatological day from 06:01 UTC of the date to 06:00 UTC of the next day; a station reporting once a day uses the calendar day.
 - Hourly precipitation covers minutes 00 to 60 of an hour; how that hour relates to the stamp is not stated.

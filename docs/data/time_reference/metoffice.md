@@ -1,6 +1,6 @@
 # Met Office timestamps
 
-The Met Office stamps in UTC (GMT). Most hourly values end at the stamp; many days end at 09 UTC.
+The Met Office stamps in UTC (GMT). Hourly readings (temperature, humidity, pressure, soil temperature) are taken at the stamp; hourly rain, radiation, sunshine and the `wind` dataset end at it; many days end at 09 UTC.
 
 - Daily rain (usually) and temperature cover the 24 hours ending 09 UTC on the date.
 - Daily sunshine covers the calendar day.

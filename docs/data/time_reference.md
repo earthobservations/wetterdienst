@@ -34,7 +34,7 @@ an aggregate, is its `aggregation`.
   year.)
 - **A bound without a time zone is UTC.**
 - **Hours:** most hourly sums end at the stamp, but DMI's mostly start there.
-- **Old data:** some DWD stamps were not in UTC; some are still returned unshifted, and flagged. See [DWD's known deviations](time_reference/dwd.md#known-deviations).
+- **Old data:** some DWD stamps were not in UTC; some are still returned unshifted, and not all of those are flagged. See [DWD's known deviations](time_reference/dwd.md#known-deviations).
 - **Not stated stays not stated:** wetterdienst does not guess a position. The details say where the data suggest one.
 
 ## Providers at a glance
@@ -42,7 +42,7 @@ an aggregate, is its `aggregation`.
 Providers state their stamps in UTC, except these, whose stamps wetterdienst converts or takes as they are:
 
 - **Local time:** DMI (daily and coarser, Danish time), ECCC (standard time, sub-daily), NRCS (UTC-8, Alaska UTC-9),
-  WSV (with an offset in each value), Météo-France overseas, HungaroMet's rain gauges, NOAA's daily values,
+  WSV (with an offset in each value), Météo-France's overseas observations, HungaroMet's rain gauges, NOAA's daily values,
   DWD alerts and some older DWD data.
 - **Not stated:** the Environment Agency, IPMA and some DWD, AEMET and IMGW data.
 

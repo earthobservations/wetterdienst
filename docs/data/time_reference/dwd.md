@@ -6,7 +6,7 @@ DWD's stamps are served in UTC. Where a stamp sits and which hours a day covers 
 - Before 2000 the 1, 5 and 10 minute files are in MEZ (UTC+1) and are shifted to UTC. Some older hourly periods in MEZ are shifted too, and flagged `zone:mez`.
 - Hourly sunshine stamps marked WOZ (local solar time) are returned unshifted and flagged `zone:woz`.
 - The clock of some older subdaily temperature terms is not shown. See the known deviations below.
-- A daily value's hours depend on the parameter and the period; the station's `Metadaten_Parameter` file states them.
+- A daily value's hours depend on the parameter and the period; the station's `Metadaten_Parameter` file states them for most.
 
 [How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
@@ -837,7 +837,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 | n/a | mixed (measurement time; accumulations over INT minutes: window position relative to the stamp not stated in the quoted text; RADVOR: stamp = forecast base time, valid time = stamp + VV minutes) |
 
 <details>
-<summary>Evidence: radar </summary>
+<summary>Evidence: radar</summary>
 
 - **radar/n/a**: Library: File-name stamps (YYMMDDhhmm / YYYYMMDDhhmm\[ss\] / YYYYMM) parsed and labelled UTC (provider/dwd/radar/index.py; api.py), the run of a composite written YYYYMMDD\_HHMM and that of KONRAD3D YYYYMMDDThhmm\[ss\], its lead time not added. start/end: naive = UTC, aware converted to UTC (api.py), snapped to the product cadence, RADOLAN\_CDC to hh:50 (api.py), file index cut is\_between(start, end, closed='both') (api.py). The lead time of a forecast file (RV, WN, RS) is not added: every lead-time file of one run carries the base time.
 
@@ -854,7 +854,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 | n/a | instant (sent/effective = issue time, onset = start, expires = end of the event) |
 
 <details>
-<summary>Evidence: alerts </summary>
+<summary>Evidence: alerts</summary>
 
 - **alerts/n/a**: Library: CAP stamps parsed with datetime.fromisoformat and converted with astimezone(UTC) (provider/dwd/alerts/parser.py), so the offset decides; columns Datetime(us, UTC) (alerts/api.py). Snapshot names Z\_CAP\_C\_EDZW\_\<yyyyMMddHHmmss\> read as UTC (api.py) and the newest one \<= the requested timestamp chosen (api.py); a naive request timestamp is taken as UTC (api.py).
 
@@ -871,7 +871,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 | n/a | start (of the radar scan cycle, by definition: the cells are those of the scan that began at the stamp; the forecast positions of `track` are stamped reference time + 5 to 60 minutes) |
 
 <details>
-<summary>Evidence: storm\_cells </summary>
+<summary>Evidence: storm_cells</summary>
 
 - **storm\_cells/n/a**: Library: the `reference_time` and `first_detection` of a cell and the `time` of every point of its `track` are ISO 8601 stamps with `Z`, read as UTC (provider/dwd/storm\_cells/parser.py); the file for a `timestamp` is the newest whose name `KONRAD3D_YYYYMMDDThhmmss.xml`, read as UTC, is at or before it (api.py); a naive request timestamp is taken as UTC; columns Datetime(us, UTC).
 

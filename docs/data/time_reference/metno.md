@@ -1,6 +1,6 @@
 # MET Norway timestamps
 
-MET Norway stamps in UTC. For daily precipitation and the mean, maximum and minimum temperature, wetterdienst returns one of several series; the other values keep every series Frost returns.
+MET Norway stamps in UTC. For daily and monthly precipitation and mean temperature, and for the daily maximum and minimum temperature, wetterdienst returns one of several series; the other values keep every series Frost returns.
 
 - Daily precipitation is dated with the day it ends: 06 UTC the day before to 06 UTC.
 - Daily maximum and minimum temperature cover the 24 hours ending 18 UTC; the mean temperature the calendar day.

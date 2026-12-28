@@ -1,6 +1,6 @@
 # Météo-France timestamps
 
-Météo-France's metropolitan stamps are UTC. Overseas departments stamp in a fixed local time, which wetterdienst converts to UTC for sub-daily values.
+Météo-France's metropolitan stamps are UTC. SYNOP reports are UTC everywhere. In the `observation` network the overseas departments stamp in a fixed local time, which wetterdienst converts to UTC for sub-daily values.
 
 - A daily or monthly value keeps its own date.
 - Daily precipitation runs from 06 to 06 the next day. Observed: maximum temperature 06 to 06 the next day, minimum temperature 18 the day before to 18.
