@@ -23,7 +23,8 @@ and ``now`` (from the start of yesterday to the latest 10 minutes, written every
 10-minute and hourly products).
 
 The stamps of the 10-minute and hourly values are UTC and the end of the interval the value covers (verified against
-the 10-minute rows that make an hourly value, see ``docs/data/time_reference.md``). A daily value is stamped with a
+the 10-minute rows that make an hourly value,
+see ``docs/data/time_reference/hungaromet.md``). A daily value is stamped with a
 date and covers a window that differs by element (a fixed UTC+1 day for most, 18 UTC to 18 UTC for the minimum and
 maximum temperature, 05:40 UTC to 05:40 UTC of the next day for the precipitation of the automatic stations); the
 daily value of a rain station covers 06:45 to 06:45 of the next day, local time.

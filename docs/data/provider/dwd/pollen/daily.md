@@ -12,7 +12,7 @@
 
 A value is a forecast for the day of its date. DWD states no time zone or hours; the German calendar day is assumed.
 
-More in [Time zones and reference times](../../../time_reference.md#dwd).
+More in [Time zones and reference times](../../../time_reference/dwd.md).
 
 ## datasets
 

@@ -1304,6 +1304,7 @@ def _capped(lines: list[str], limit: int, what: str) -> list[str]:
 
 
 TIME_REFERENCE = ROOT / "docs" / "data" / "time_reference.md"
+TIME_REFERENCE_PAGES = TIME_REFERENCE.with_suffix("")
 
 # The answers a `reference time` cell may begin with. `unverified` is for a position the provider's
 # documentation does not state: the cell holds no guess, and a comparison with a second source goes in
@@ -1332,27 +1333,49 @@ def _unescape(cell: str) -> str:
     return re.sub(r"\\(.)", r"\1", cell.strip())
 
 
-def _time_reference_tables() -> tuple[list[tuple[str, list[str]]], dict[str, list[str]]]:
-    """Read the rows of the time reference tables and the notes written below each of them.
+def _time_reference_page(path: Path) -> tuple[list[list[str]], list[str]]:
+    """Give the rows of the tables of one provider's page, the network before the cells, and its notes."""
+    network = ""
+    table: list[list[str]] = []
+    bullets: list[str] = []
+    in_note = False
+    for line in _prose_lines(path):
+        if line.startswith("- **"):
+            bullets.append(_unescape(line[2:]))
+            in_note = True
+        elif in_note and line.startswith("  "):
+            bullets[-1] += " " + _unescape(line)
+        elif line.strip():
+            in_note = False
+            if line.startswith("## "):
+                network = line[3:].strip()
+            elif line.startswith("|"):
+                cells = [_unescape(cell) for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+                if cells[0] != "resolution" and not all(set(cell) <= {"-", ":"} for cell in cells):
+                    table.append([network, *cells])
+    return table, bullets
 
-    Returns the rows as (provider, cells) in page order, and per provider the bullet points of its
-    notes. A provider is a ``##`` heading; its table is the one below it.
+
+def _time_reference_tables() -> tuple[list[tuple[str, list[str]]], dict[str, list[str]]]:
+    """Read the rows of the time reference tables and the notes written below them, from the page of each provider.
+
+    Returns the rows as (provider, cells) in page order, and per provider the notes, one for each row. A provider is a
+    page of `time_reference/`, a `##` heading of it is the network of the tables below, and a note is a bullet that
+    begins with `- **`, with the indented paragraphs that follow it. A row that names several resolutions, separated by
+    commas, stands for one row of each, with the same note. The cells are (network, resolution, datasets, source time
+    zone, reference time, verified).
     """
     rows: list[tuple[str, list[str]]] = []
     notes: dict[str, list[str]] = {}
-    provider = None
-    for line in _prose_lines(TIME_REFERENCE):
-        if line.startswith("## "):
-            provider = line[3:].strip()
-            notes[provider] = []
-        elif provider is None:
-            continue
-        elif line.startswith("|"):
-            cells = [_unescape(cell) for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
-            if cells[0] != "network" and not all(set(cell) <= {"-", ":"} for cell in cells):
-                rows.append((provider, cells))
-        elif line.startswith("- "):
-            notes[provider].append(_unescape(line[2:]))
+    for path in sorted(TIME_REFERENCE_PAGES.glob("*.md")):
+        provider = path.stem
+        table, bullets = _time_reference_page(path)
+        assert len(table) == len(bullets), f"{provider}: {len(table)} rows but {len(bullets)} notes"
+        notes[provider] = []
+        for cells, note in zip(table, bullets, strict=True):
+            for resolution in cells[1].split(", "):
+                rows.append((provider, [cells[0], resolution, *cells[2:]]))
+                notes[provider].append(note)
     return rows, notes
 
 
@@ -1369,7 +1392,7 @@ def test_every_daily_page_says_which_day_a_value_covers() -> None:
             flags=re.DOTALL | re.MULTILINE,
         )
         assert section, f"{path}: no section 'Which day a value covers'"
-        assert f"](../../../time_reference.md#{provider})" in section.group(1), f"{path}: no link to the time reference"
+        assert f"](../../../time_reference/{provider}.md)" in section.group(1), f"{path}: no link to the time reference"
         # a parameter or dataset the section names is one of the page's own, not one of another resolution
         named = set(re.findall(r"`([a-z][a-z0-9_]+)`", section.group(1)))
         page = path.read_text(encoding="utf8")
@@ -1435,8 +1458,12 @@ def _time_reference_row_problems(provider: str, cells: list[str], note: str) -> 
     network, resolution, datasets, zone, reference, verified = cells
     tag = f"{provider}/{network}/{resolution}"
     problems = []
-    named = f"{network}/{resolution}" + ("" if datasets == "all" else f" ({datasets})")
-    if not note.startswith(f"**{named}**"):
+    named = re.match(r"\*\*([\w]+)/([^(*]+?)(?: \((.*?)\))?\*\*", note)
+    if (
+        not named
+        or (named.group(1), named.group(3)) != (network, None if datasets == "all" else datasets)
+        or resolution not in named.group(2).split(", ")
+    ):
         problems.append(f"{tag}: the note {note[:40]!r} does not belong to the row")
     if not zone:
         problems.append(f"{tag}: no source time zone")
@@ -1472,9 +1499,7 @@ def test_time_reference_rows_are_complete() -> None:
     errors = []
     for provider in dict.fromkeys(provider for provider, _ in rows):
         provider_rows = [cells for p, cells in rows if p == provider]
-        if len(provider_rows) != len(notes[provider]):
-            errors.append(f"{provider}: {len(provider_rows)} rows but {len(notes[provider])} notes")
-        for cells, note in zip(provider_rows, notes[provider], strict=False):
+        for cells, note in zip(provider_rows, notes[provider], strict=True):
             errors.extend(_time_reference_row_problems(provider, cells, note))
     assert not errors, "\n".join(_capped(errors, 40, "the report"))
 
@@ -1731,16 +1756,15 @@ def test_the_positions_are_the_answers_the_page_allows() -> None:
 
 
 def test_time_reference_links_match_the_issues_it_lists() -> None:
-    """Test that the issues the page lists are the ones its rows link, and the other way round.
+    """Test that the issues the pages list are the ones its rows link, and the other way round.
 
     A row that deviates from its source says so by linking the issue that tracks it, so a reader takes
     a row without a link as correct. An issue listed but linked from no row would be a deviation the
     table does not show, and a link to an issue the list does not name would be one nobody explains.
     """
     pattern = r"\[(#\d+)\]\(https://github\.com/earthobservations/wetterdienst/issues/(\d+)\)"
-    text = TIME_REFERENCE.read_text(encoding="utf8")
-    intro, _, _tables = text.partition("\n## ")
-    listed = {number for number, _ in re.findall(rf"^- {pattern}", intro, flags=re.MULTILINE)}
+    text = "".join(path.read_text(encoding="utf8") for path in sorted(TIME_REFERENCE_PAGES.glob("*.md")))
+    listed = {number for number, _ in re.findall(rf"^- {pattern}", text, flags=re.MULTILINE)}
     _, notes = _time_reference_tables()
     linked = {number for bullets in notes.values() for note in bullets for number, _ in re.findall(pattern, note)}
     assert listed, "the page lists no issue"

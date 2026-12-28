@@ -24,7 +24,7 @@ A value is dated with its day. The hours depend on the dataset and the parameter
 - `precipitation_amount`: 06 UTC of the date to 06 UTC of the next day.
 - IMGW does not state the hours of the maximum and minimum temperature, nor the hour of the snow depth of `precipitation`.
 
-More in [Time zones and reference times](../../../time_reference.md#imgw).
+More in [Time zones and reference times](../../../time_reference/imgw.md).
 
 ## datasets
 

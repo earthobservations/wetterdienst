@@ -25,7 +25,7 @@ def timestamp_problem(df: pl.DataFrame) -> str | None:
 
 
 #: The datasets that are declared `timestamp_position: start` on no ground but the library's own: the provider's
-#: documentation does not state where its stamp sits (`unverified` on `docs/data/time_reference.md`), but the reader
+#: documentation does not state where its stamp sits (`unverified` on `docs/data/time_reference/`), but the reader
 #: builds the stamp itself, as the first day of the period it names (GH-3134). A month the source names as
 #: `YYYY-MM`, a year as `YYYY`, a phenology phase by its reference year: the reader has to put a stamp on them, and
 #: the first day is the one it puts. Keyed by (provider, network, resolution) and giving the datasets of the

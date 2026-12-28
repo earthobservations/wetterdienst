@@ -15,7 +15,7 @@
 - `precipitation_amount_max_30min`: from 23:31 of the day before to 24:00 of the date, local time.
 - `snow_depth_manual`, `snow_cover`: read by hand once a day, and dated to a day from 06 to 06 UTC.
 
-More in [Time zones and reference times](../../../time_reference.md#dmi).
+More in [Time zones and reference times](../../../time_reference/dmi.md).
 
 ## datasets
 

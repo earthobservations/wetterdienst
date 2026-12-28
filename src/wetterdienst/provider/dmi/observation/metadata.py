@@ -470,7 +470,7 @@ _MONTHLY_PARAMETERS = [
 _ANNUAL_PARAMETERS = list(_MONTHLY_PARAMETERS)
 
 
-# The place of the stamp in the period of a value (GH-3134), by canonical name, where `docs/data/time_reference.md`
+# The place of the stamp in the period of a value (GH-3134), by canonical name, where `docs/data/time_reference/dmi.md`
 # gives one: the hourly stamp is DMI's `from`, the start of the hour, but for the 12 and 24 hour values and the
 # minute-0 wind direction (stamped by `to`, the end of their window) and the cloud cover (the reading at minute 0). A
 # parameter that the page leaves open (`mean_pressure`, and the Greenland values of the hour or of minute 0) has none.
