@@ -1,6 +1,6 @@
 # Environment Agency timestamps
 
-The Environment Agency does not state the time zone of its stamps.
+The Environment Agency does not state the time zone of its stamps; the data match UTC.
 
 - 15 minute values are readings. A daily value is observed to cover 09:00 of its date to 09:00 of the next day.
 - A daily value is stamped 00:00 UTC of its day.

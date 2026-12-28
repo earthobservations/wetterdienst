@@ -1,6 +1,6 @@
 # AEMET timestamps
 
-AEMET's hourly stamps are UTC and mark the end of the period. For daily, monthly and annual values AEMET states no time zone and, except for precipitation, no hours.
+AEMET's hourly stamps are UTC and mark the end of the period. For daily, monthly and annual values AEMET states, for the values served, no time zone and, except for precipitation, no hours.
 
 - Hourly `tamax`, `tamin`, `prec`, `vmax` and `dmax` cover the 60 minutes before the stamp; the wind `vv` and `dv` are the mean of the last 10 minutes.
 - Daily precipitation runs from 07 to 07. AEMET states neither the zone nor whether the date is the first or the second day.
@@ -30,18 +30,18 @@ AEMET's hourly stamps are UTC and mark the end of the period. For daily, monthly
 </details>
 
 <details>
-<summary>Evidence: daily, data</summary>
+<summary>Evidence: daily, precipitation</summary>
 
 - **observation/daily (data)**: Library: Applies to prec (precipitation\_amount). src/wetterdienst/provider/aemet/observation/api.py parses 'fecha' ('%Y-%m-%d') to 00:00 and replace\_time\_zone('UTC'): the stamp is 00:00 UTC of 'fecha', 7 h before a 07-07 window that starts on 'fecha' (or 17 h after one that ends on it).
 
   Source time zone: unverified (prec day '07 a 07' with no zone named). Verified: no.
 
-  Source: prec: "Precipitación diaria de 07 a 07" \[daily precipitation from 07 to 07\]; fecha: "fecha del dia (AAAA-MM-DD)" \[date of the day\]. The zone of '07' and whether 'fecha' is the day the window starts or ends on are not stated (the mensualesanuales metadata states its wind run as "Recorrido medio diario (de 07 a 07 UTC)", which is a different field). https://opendata.aemet.es/opendata/sh/b3aa9d28 (AEMET metadatos for climatologicos/diarios; this link is the 'metadatos' of the diarios example call in https://opendata.aemet.es/centrodedescargas/docs/FAQs170621.pdf p.26; Spanish); also searched the OpenAPI spec https://opendata.aemet.es/AEMET\_OpenData\_specification.json and the FAQ PDF for UTC/07: nothing more.
+  Source: prec: "Precipitación diaria de 07 a 07" \[daily precipitation from 07 to 07\]; fecha: "fecha del dia (AAAA-MM-DD)" \[date of the day\]. The zone of '07' and whether 'fecha' is the day the window starts or ends on are not stated (the mensualesanuales metadata states its wind run as "Recorrido medio diario (de 07 a 07 UTC)", which is a different field). https://opendata.aemet.es/opendata/sh/b3aa9d28 (AEMET metadatos for climatologicos/diarios; this link is the 'metadatos' of the diarios example call in https://opendata.aemet.es/centrodedescargas/docs/FAQs170621.pdf p.26; Spanish); also searched the OpenAPI spec https://opendata.aemet.es/AEMET_OpenData_specification.json and the FAQ PDF for UTC/07: nothing more.
 
 </details>
 
 <details>
-<summary>Evidence: daily, data</summary>
+<summary>Evidence: daily, other values</summary>
 
 - **observation/daily (data)**: Library: Applies to all parameters except prec (tmed, tmax, tmin, dir, velmedia, racha, presmax, presmin, hrmedia, hrmax, hrmin). src/wetterdienst/provider/aemet/observation/api.py turns 'fecha' into 00:00 UTC of that date (start of a UTC day).
 

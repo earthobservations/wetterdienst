@@ -11,7 +11,7 @@ KNMI stamps in UTC. A 10-minute or hourly value is stamped at the end of its per
 
 | data | reference time |
 | --- | --- |
-| 10\_minutes: data | mixed (end (of the preceding 10 minutes, and ta, td, rh, p0, pp and tg are the 'past minute mean' at that end): ta, td, rh, p0, pp, tg, tb, fx, qg, ss, n, vv, rg, dr; differ by station: dd, ff partly 'middle' at listed stations; the library stamps the end (the file name)) |
+| 10\_minutes: data | mixed (end (of the preceding 10 minutes, and ta, td, rh, p0, pp and tg are the 'past minute mean' there): ta, td, rh, p0, pp, tg, tb, fx, qg, ss, n, vv, rg, dr; differ by station: dd, ff partly 'middle' at listed stations) |
 | hourly: data | end (of the preceding hour; T/TD/U/P 'past 1 minute' values at that end; FH/FX/RH/DR/SQ/Q hourly aggregates); the library stamps the end (file name + 1 h) |
 | daily: data | start (UTC day 00-24 labelled with its date; KNMI's NetCDF time is the end) |
 | monthly: data | start (calendar month labelled with its first day; KNMI's NetCDF time is the end) |
@@ -25,6 +25,8 @@ KNMI stamps in UTC. A 10-minute or hourly value is stamped at the end of its per
   Read from real files with a key, 2026-10-18; the stamp is computed from the name, the time coordinate is not read. The dataset page's example table (a file named 2350 with the timestamp 00:00) does not hold for these files. Bounds converted to UTC (src/wetterdienst/model/request.py).
 
   Source time zone: UTC. Verified: yes.
+
+  In full, reference time: mixed (end (of the preceding 10 minutes, and ta, td, rh, p0, pp and tg are the 'past minute mean' at that end): ta, td, rh, p0, pp, tg, tb, fx, qg, ss, n, vv, rg, dr; differ by station: dd, ff partly 'middle' at listed stations; the library stamps the end (the file name))
 
   Source: "Timestamps in the file and filename are stored in UTC. ... The timestamp in the files indicates the end of the measuring interval preceding that timestamp. The filenames use an abbreviated timestamp indicating the total interval." Example table: '10-minute \| 2025-01-02T23:50:00Z 2025-01-03T00:00:00Z \| KMDS\_\_OPER\_P\_\_\_10M\_OBS\_L2\_202501022350.nc \| 2025-01-03T00:00:00Z' (https://dataplatform.knmi.nl/dataset/docs/10-minute-in-situ-meteorological-observations-1-0; same table on the hourly/daily docs pages); ta: 'Past minute mean air temperature at 1.50 meters'.
 

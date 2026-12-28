@@ -3,8 +3,8 @@
 DMI's hourly stamps are UTC and mostly mark the start of the hour. Its daily, monthly and annual values are local Danish days, months and years, dated at 00:00 UTC.
 
 - 12 and 24 hour values, the wind direction at minute 0 and the cloud cover are stamped at the end of their window or at the reading.
-- In Greenland and the Faroe Islands a few hourly elements may lie up to one hour from their stamp.
-- Greenland's daily values run from 06:00 UTC of the date to 06:00 UTC of the next day.
+- In Greenland a few hourly elements may lie up to one hour from their stamp.
+- Daily values of Greenland and the Faroe Islands run from 06:00 UTC of the date to 06:00 UTC of the next day.
 
 [How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
@@ -12,7 +12,7 @@ DMI's hourly stamps are UTC and mostly mark the start of the hour. Its daily, mo
 
 | data | reference time |
 | --- | --- |
-| hourly: data | mixed (start (from = start of the hour): max\_temp\_w\_date, min\_temp, acc\_precip, mean\_wind\_speed, max\_wind\_speed\_10min, bright\_sunshine, mean\_radiation, temp\_soil\_10, temp\_grass, leaf\_moisture, vapour\_pressure\_deficit\_mean; end (to = the end of the window of the 12 and 24 hour values, and the minute the 10-minute mean at minute 0 is up to): max\_temp\_12h, min\_temperature\_12h, acc\_precip\_past12h, acc\_precip\_past24h, mean\_wind\_dir\_min0; instant (to = the minute of the reading at minute 0): mean\_cloud\_cover; differ by station (mean\_pressure is the reading at minute 0 stamped by to in Greenland and the Faroe Islands, a mean of the hour stamped by from in Denmark, and in Greenland the value of the hour (stamped by from) or a reading at minute 0 (the minute of to), by station and hour, so up to one hour from its stamp): mean\_pressure, mean\_temp, mean\_relative\_hum, mean\_wind\_dir, max\_wind\_speed\_3sec) |
+| hourly: data | mixed (start: max\_temp\_w\_date, min\_temp, acc\_precip, mean\_wind\_speed, max\_wind\_speed\_10min, bright\_sunshine, mean\_radiation, temp\_soil\_10, temp\_grass, leaf\_moisture, vapour\_pressure\_deficit\_mean; end (12 and 24 hour values, and the 10-minute wind direction): max\_temp\_12h, min\_temperature\_12h, acc\_precip\_past12h, acc\_precip\_past24h, mean\_wind\_dir\_min0; instant: mean\_cloud\_cover; differ by station (up to one hour from the stamp, in Greenland): mean\_pressure, mean\_temp, mean\_relative\_hum, mean\_wind\_dir, max\_wind\_speed\_3sec) |
 | daily: data | start (local civil day, labelled with its date at 00:00 UTC: mean\_temp, max\_temp\_w\_date, min\_temp, mean\_relative\_hum, mean\_pressure, acc\_precip, mean\_wind\_speed, max\_wind\_speed\_10min, max\_wind\_speed\_3sec, mean\_wind\_dir, max\_pressure, min\_pressure, max\_relative\_hum, min\_relative\_hum, bright\_sunshine, mean\_cloud\_cover, mean\_radiation, mean\_vapour\_pressure, temp\_soil\_10, temp\_grass, temp\_soil\_30, leaf\_moisture, vapour\_pressure\_deficit\_mean, no\_clear\_days, no\_cloudy\_days, acc\_heating\_degree\_days\_17) |
 | daily: data | end (precipitation\_amount\_max = max\_precip\_30m: window 23:31 local D-1 to 24:00 local D, ends on day D and is labelled D) |
 | daily: data | start (Greenland station values: 06:00 UTC D to 06:00 UTC D+1, labelled D) |
@@ -26,6 +26,8 @@ DMI's hourly stamps are UTC and mostly mark the start of the hour. Its daily, mo
 
   Source time zone: UTC. Verified: yes.
 
+  In full, reference time: mixed (start (from = start of the hour): max\_temp\_w\_date, min\_temp, acc\_precip, mean\_wind\_speed, max\_wind\_speed\_10min, bright\_sunshine, mean\_radiation, temp\_soil\_10, temp\_grass, leaf\_moisture, vapour\_pressure\_deficit\_mean; end (to = the end of the window of the 12 and 24 hour values, and the minute the 10-minute mean at minute 0 is up to): max\_temp\_12h, min\_temperature\_12h, acc\_precip\_past12h, acc\_precip\_past24h, mean\_wind\_dir\_min0; instant (to = the minute of the reading at minute 0): mean\_cloud\_cover; differ by station (mean\_pressure is the reading at minute 0 stamped by to in Greenland and the Faroe Islands, a mean of the hour stamped by from in Denmark, and in Greenland the value of the hour (stamped by from) or a reading at minute 0 (the minute of to), by station and hour, so up to one hour from its stamp): mean\_pressure, mean\_temp, mean\_relative\_hum, mean\_wind\_dir, max\_wind\_speed\_3sec)
+
   Source: "Hourly station values are always in UTC. This avoids any confusion that might arise if summer- and winter time was used." (https://www.dmi.dk/friedata/dokumentation/climate-data); "properties.from ... formatted string with the start time of the time spanned by the station value"; "properties.to ... formatted string with the end time of the time spanned by the station value" (https://www.dmi.dk/friedata/dokumentation/apis/climate-data-api-1).
 
   Observed: from 2025-03-30T01:00:00+00:00, to 2025-03-30T02:00:00+00:00 (station 06180).
@@ -33,7 +35,7 @@ DMI's hourly stamps are UTC and mostly mark the start of the hour. Its daily, mo
 </details>
 
 <details>
-<summary>Evidence: daily, data</summary>
+<summary>Evidence: daily, Danish stations</summary>
 
 - **observation/daily (data)**: Library: api.py takes the civil date from the first 10 characters of 'to' (the end of the day) minus one day and stamps 00:00 UTC of that date; query widened by +-1 day (api.py) and trimmed by the framework on the nominal stamp.
 
@@ -46,7 +48,7 @@ DMI's hourly stamps are UTC and mostly mark the start of the hour. Its daily, mo
 </details>
 
 <details>
-<summary>Evidence: daily, data</summary>
+<summary>Evidence: daily, 30 minute precipitation maximum</summary>
 
 - **observation/daily (data)**: Library: api.py takes the date from 'to' (the end of the day, minus one day), not from 'from' = 'D-1T23:31:00+01:00', so day D's value is stamped D 00:00 UTC.
 
@@ -59,7 +61,7 @@ DMI's hourly stamps are UTC and mostly mark the start of the hour. Its daily, mo
 </details>
 
 <details>
-<summary>Evidence: daily, data</summary>
+<summary>Evidence: daily, Greenland</summary>
 
 - **observation/daily (data)**: Library: api.py takes the date of 'to' (D+1) minus one day and stamps D 00:00 UTC, 6 h before the window starts.
 

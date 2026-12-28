@@ -26,7 +26,7 @@ IPMA's documentation states neither the time zone nor the position of its hourly
 
 ## The clock change of 2026-10-25
 
-The local hour from 02:00 came twice that night. What this provider's feeds showed:
+The clocks of Portugal went back that night. What this provider's feed showed:
 
 <details>
 <summary>What was read and what it showed</summary>

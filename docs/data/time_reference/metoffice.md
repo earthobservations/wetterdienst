@@ -2,7 +2,7 @@
 
 The Met Office stamps in UTC (GMT). Most hourly values end at the stamp; many days end at 09 UTC.
 
-- Daily rain and temperature cover the 24 hours ending 09 UTC on the date.
+- Daily rain (usually) and temperature cover the 24 hours ending 09 UTC on the date.
 - Daily sunshine covers the calendar day.
 
 [How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
@@ -12,10 +12,10 @@ The Met Office stamps in UTC (GMT). Most hourly values end at the stamp; many da
 | data | reference time |
 | --- | --- |
 | daily: rain | end (the 24 h, usually 09-09Z, ending on the stated day) |
-| daily: temperature | end (the 24 h ending 09Z on the stamped day, 09-09Z, one window at every station: a 24 h row as given, or the extreme of the 21-09Z and 09-21Z rows of a 12 h station; the grass minimum of a 12 h station is its 21-09Z row) |
+| daily: temperature | end (the 24 h ending 09Z on the stamped day, one window at every station) |
 | daily: weather | mixed (start (the day 0000-2359Z): drv\_24hr\_sun\_dur; end (the 24 h to 0900Z of the stamped day, 'Depth of fresh snow 1 cm 0900-0900' in the user guide): frsh\_snw\_amt; instant (spot values, usually at 0900Z): snow\_depth) |
 | hourly: rain | end (of the hour, or hours, ending at ob\_end\_time) |
-| hourly: weather | mixed (instant (ob\_time, 'Date and time of observation'): air\_temperature, dewpoint, rltv\_hum, msl\_pressure, stn\_pres, visibility, snow\_depth, cld\_ttl\_amt\_id, prst\_wx\_id; end (sunshine of the hour ending at the specified time): wmo\_hr\_sun\_dur; not stated: wind\_direction, wind\_speed (the ten minute winds of SYNOPs and METARs) and q10mnt\_mxgst\_spd (10 minute maximum gust), the 10 minutes' place relative to ob\_time) |
+| hourly: weather | mixed (instant (ob\_time): air\_temperature, dewpoint, rltv\_hum, msl\_pressure, stn\_pres, visibility, snow\_depth, cld\_ttl\_amt\_id, prst\_wx\_id; end (the hour ending then): wmo\_hr\_sun\_dur; not stated: wind\_direction, wind\_speed, q10mnt\_mxgst\_spd) |
 | hourly: wind | end (mean over ob\_hour\_count hours ending at ob\_end\_time; hourly and 24 h 09-09Z means in one table) |
 | hourly: radiation | end (hour ending at ob\_end\_time; 24 h values usually 0000-2359Z in the same table) |
 | hourly: soil\_temperature | instant (ob\_time; daily readings usually at 0900Z, hourly ones usually at 10 cm) |
@@ -27,7 +27,7 @@ The Met Office stamps in UTC (GMT). Most hourly values end at the stamp; many da
 
   Source time zone: UTC (GMT). Verified: yes.
 
-  Source: "This entity contains rainfall amounts measured over one or more 24 hour periods, ending on the stated day." and "Daily rainfall over a 24 hour period - usually 09-09Z." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/RD\_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/ukmo\_guide.html, section 2.4)
+  Source: "This entity contains rainfall amounts measured over one or more 24 hour periods, ending on the stated day." and "Daily rainfall over a 24 hour period - usually 09-09Z." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/RD_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/ukmo_guide.html, section 2.4)
 
 </details>
 
@@ -40,7 +40,9 @@ The Met Office stamps in UTC (GMT). Most hourly values end at the stamp; many da
 
   Source time zone: UTC (GMT). Verified: yes.
 
-  Source: "ob\_end\_time and ob\_hour\_count define the observation period." and "For air temperatures, the observation period will usually be one of the following: 09-09Z, 09-21Z, 21-09Z." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/TD\_Table.html); "values of rainfall, maximum temperature, run of wind and sunshine are "thrown back" to the previous day \[...\] This practice does not affect the way the data are stored in MIDAS as the database indicates the observation period by the two parameters: observation end time and hour count." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/ukmo\_guide.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/ukmo\_guide.html, section 2.4)
+  In full, reference time: end (the 24 h ending 09Z on the stamped day, 09-09Z, one window at every station: a 24 h row as given, or the extreme of the 21-09Z and 09-21Z rows of a 12 h station; the grass minimum of a 12 h station is its 21-09Z row)
+
+  Source: "ob\_end\_time and ob\_hour\_count define the observation period." and "For air temperatures, the observation period will usually be one of the following: 09-09Z, 09-21Z, 21-09Z." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/TD_Table.html); "values of rainfall, maximum temperature, run of wind and sunshine are "thrown back" to the previous day \[...\] This practice does not affect the way the data are stored in MIDAS as the database indicates the observation period by the two parameters: observation end time and hour count." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/ukmo_guide.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/ukmo_guide.html, section 2.4)
 
 </details>
 
@@ -51,7 +53,7 @@ The Met Office stamps in UTC (GMT). Most hourly values end at the stamp; many da
 
   Source time zone: UTC (GMT). Verified: yes.
 
-  Source: "Sunshine duration, snow day, hail day, thunder day and gale day are usually for the period 0000-2359Z, i.e. ob\_end\_time = '2359' and ob\_hour\_count = 24 . Concrete state, lying snow, snow depth, fresh snow depth and fresh mountain snowfall are "spot" values, usually at 0900Z, i.e. ob\_end\_time = 0900 and ob\_hour\_count = 0 ." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/WD\_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/ukmo\_guide.html, section 2.4)
+  Source: "Sunshine duration, snow day, hail day, thunder day and gale day are usually for the period 0000-2359Z, i.e. ob\_end\_time = '2359' and ob\_hour\_count = 24 . Concrete state, lying snow, snow depth, fresh snow depth and fresh mountain snowfall are "spot" values, usually at 0900Z, i.e. ob\_end\_time = 0900 and ob\_hour\_count = 0 ." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/WD%5FTable.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/ukmo_guide.html, section 2.4)
 
 </details>
 
@@ -62,7 +64,7 @@ The Met Office stamps in UTC (GMT). Most hourly values end at the stamp; many da
 
   Source time zone: UTC (GMT). Verified: yes.
 
-  Source: "This entity contains rainfall amount (and duration from tilting syphon gauges) during the hour (or hours) ending at the specified time." and "Hourly rainfall ( ob\_hour\_count = 1) 09-21Z or 21-09Z rainfall from NCM and F7113 ( ob\_hour\_count = 12)" (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/RH\_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/ukmo\_guide.html, section 2.4)
+  Source: "This entity contains rainfall amount (and duration from tilting syphon gauges) during the hour (or hours) ending at the specified time." and "Hourly rainfall ( ob\_hour\_count = 1) 09-21Z or 21-09Z rainfall from NCM and F7113 ( ob\_hour\_count = 12)" (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/RH_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/ukmo_guide.html, section 2.4)
 
 </details>
 
@@ -73,7 +75,9 @@ The Met Office stamps in UTC (GMT). Most hourly values end at the stamp; many da
 
   Source time zone: UTC (GMT). Verified: yes.
 
-  Source: "ob\_time Date and time of observation"; "It also contains sunshine duration measured during the hour ending at the specified time. Hourly sunshine is reported using Metform 3445, and the value is reported as "hour beginning". The MIDAS ingestion software makes the necessary transformation so that the observations are stored at "hour ending", consistent with other hourly data." (wmo\_hr\_sun\_dur: end); "q10mnt\_mxgst\_spd 10 minute maximum gust speed", with nothing on which 10 minutes; the wind of wind\_direction and wind\_speed is, by the WM page, the "Ten minute winds recorded in SYNOPs and METARs" "stored in the UK Hourly Weather table", with nothing on their place relative to ob\_time (these three are not stated) (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/WH\_Table.html, https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/WM\_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/ukmo\_guide.html, section 2.4)
+  In full, reference time: mixed (instant (ob\_time, 'Date and time of observation'): air\_temperature, dewpoint, rltv\_hum, msl\_pressure, stn\_pres, visibility, snow\_depth, cld\_ttl\_amt\_id, prst\_wx\_id; end (sunshine of the hour ending at the specified time): wmo\_hr\_sun\_dur; not stated: wind\_direction, wind\_speed (the ten minute winds of SYNOPs and METARs) and q10mnt\_mxgst\_spd (10 minute maximum gust), the 10 minutes' place relative to ob\_time)
+
+  Source: "ob\_time Date and time of observation"; "It also contains sunshine duration measured during the hour ending at the specified time. Hourly sunshine is reported using Metform 3445, and the value is reported as "hour beginning". The MIDAS ingestion software makes the necessary transformation so that the observations are stored at "hour ending", consistent with other hourly data." (wmo\_hr\_sun\_dur: end); "q10mnt\_mxgst\_spd 10 minute maximum gust speed", with nothing on which 10 minutes; the wind of wind\_direction and wind\_speed is, by the WM page, the "Ten minute winds recorded in SYNOPs and METARs" "stored in the UK Hourly Weather table", with nothing on their place relative to ob\_time (these three are not stated) (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/WH_Table.html, https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/WM_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/ukmo_guide.html, section 2.4)
 
 </details>
 
@@ -84,7 +88,7 @@ The Met Office stamps in UTC (GMT). Most hourly values end at the stamp; many da
 
   Source time zone: UTC (GMT). Verified: yes.
 
-  Source: "ob\_end\_time Data and time at end of observation" and "Mean value of wind speed for a 24 hour period, usually 09-09Z, obtained from run-of-wind." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/WM\_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/ukmo\_guide.html, section 2.4)
+  Source: "ob\_end\_time Data and time at end of observation" and "Mean value of wind speed for a 24 hour period, usually 09-09Z, obtained from run-of-wind." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/WM_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/ukmo_guide.html, section 2.4)
 
 </details>
 
@@ -95,7 +99,7 @@ The Met Office stamps in UTC (GMT). Most hourly values end at the stamp; many da
 
   Source time zone: UTC (GMT). Verified: yes.
 
-  Source: "In all cases, ob\_end\_time and ob\_hour\_count define the observation period. Values are either for an hour or for 24 hours." and "Daily - 24 hour values are usually for 0000-2359Z on the stated day." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/RO\_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/ukmo\_guide.html, section 2.4)
+  Source: "In all cases, ob\_end\_time and ob\_hour\_count define the observation period. Values are either for an hour or for 24 hours." and "Daily - 24 hour values are usually for 0000-2359Z on the stated day." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/RO_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/ukmo_guide.html, section 2.4)
 
 </details>
 
@@ -106,6 +110,6 @@ The Met Office stamps in UTC (GMT). Most hourly values end at the stamp; many da
 
   Source time zone: UTC (GMT). Verified: yes.
 
-  Source: "Daily soil temperatures are usually measured at 0900Z." and "Hourly soil temperatures are usually at 10 cm." and "ob\_time Date and time of observation" (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/ST\_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc\_datadocs/ukmo-midas/ukmo\_guide.html, section 2.4)
+  Source: "Daily soil temperatures are usually measured at 0900Z." and "Hourly soil temperatures are usually at 10 cm." and "ob\_time Date and time of observation" (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/ST_Table.html); "The standard of time for all UK observations is GMT. \[...\] The meteorological convention for midnight is 0000 hours on the new day." (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/ukmo_guide.html, section 2.4)
 
 </details>

@@ -25,7 +25,7 @@ Hub'Eau's river readings are stamped in UTC, at the instant they were taken.
 
 ## The clock change of 2026-10-25
 
-The local hour from 02:00 came twice that night. What this provider's feeds showed:
+The clocks went back that night, and the local hour from 02:00 came twice. What this provider's feeds showed:
 
 <details>
 <summary>What was read and what it showed</summary>

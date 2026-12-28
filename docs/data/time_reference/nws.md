@@ -26,11 +26,11 @@ The National Weather Service stamps with a UTC offset in each value.
 
 ## The clock change of 2026-10-25
 
-The local hour from 02:00 came twice that night. What this provider's feeds showed:
+The clocks of the United States went back on 2026-11-01, not on this date. What this provider's feed showed:
 
 <details>
 <summary>What was read and what it showed</summary>
 
-**nws/observation**: read on 2026-11-07, the last day the endpoint still held the change (about a week). The clocks of the United States went back on 2026-11-01 (02:00 EDT to 01:00 EST, 06:00 UTC for the Eastern zone). Four stations, one for each zone change, over 03:00 to 10:00 UTC: KJFK and KBOS (Eastern, 06:00 UTC), KORD (Central, 07:00 UTC) and KDEN (Mountain, 08:00 UTC). Every `timestamp` of the raw API carries `+00:00` (36 to 43 reports for each station), and the routine METAR runs on through the change with no gap and no repeat (KJFK at :51, KBOS at :54, KORD at :51, KDEN at :53). The library returns 8 rows for each station, 03:00 to 10:00 UTC, every step 1 h, no duplicate, `Datetime(us, UTC)`. No defect. The spring change (2027-03-14 for NWS) is not read; see the next paragraph.
+**nws/observation**: read on 2026-11-07, the last day the endpoint still held the change (about a week). The clocks of the United States went back on 2026-11-01 (02:00 EDT to 01:00 EST, 06:00 UTC for the Eastern zone). Four stations, one for each zone change, over 03:00 to 10:00 UTC: KJFK and KBOS (Eastern, 06:00 UTC), KORD (Central, 07:00 UTC) and KDEN (Mountain, 08:00 UTC). Every `timestamp` of the raw API carries `+00:00` (36 to 43 reports for each station), and the routine METAR runs on through the change with no gap and no repeat (KJFK at :51, KBOS at :54, KORD at :51, KDEN at :53). The library returns 8 rows for each station, 03:00 to 10:00 UTC, every step 1 h, no duplicate, `Datetime(us, UTC)`. No defect. The spring change (2027-03-14 for NWS) is not read; see [the spring change](../time_reference.md#the-change-of-clocks).
 
 </details>

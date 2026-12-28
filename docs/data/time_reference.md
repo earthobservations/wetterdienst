@@ -34,7 +34,7 @@ an aggregate, is its `aggregation`.
   year.)
 - **A bound without a time zone is UTC.**
 - **Hours:** most hourly sums end at the stamp, but DMI's mostly start there.
-- **Old data:** some DWD stamps were not in UTC. See [DWD's known deviations](time_reference/dwd.md#known-deviations).
+- **Old data:** some DWD stamps were not in UTC; some are still returned unshifted, and flagged. See [DWD's known deviations](time_reference/dwd.md#known-deviations).
 - **Not stated stays not stated:** wetterdienst does not guess a position. The details say where the data suggest one.
 
 ## Providers at a glance
@@ -42,8 +42,9 @@ an aggregate, is its `aggregation`.
 Providers state their stamps in UTC, except these, whose stamps wetterdienst converts or takes as they are:
 
 - **Local time:** DMI (daily and coarser, Danish time), ECCC (standard time, sub-daily), NRCS (UTC-8, Alaska UTC-9),
-  NWS and WSV (with an offset in each value), Météo-France overseas, DWD alerts and some older DWD data.
-- **Not stated:** the Environment Agency, IPMA and some DWD and AEMET data.
+  NWS and WSV (with an offset in each value), Météo-France overseas, HungaroMet's rain gauges, NOAA's daily values,
+  DWD alerts and some older DWD data.
+- **Not stated:** the Environment Agency, IPMA and some DWD, AEMET and IMGW data.
 
 "Daily" is what a value dated D covers. Follow the link for every resolution and parameter.
 
@@ -51,11 +52,11 @@ Providers state their stamps in UTC, except these, whose stamps wetterdienst con
 | --- | --- | --- |
 | [AEMET](time_reference/aemet.md) | end | precipitation 07 to 07, zone not stated |
 | [CHMI](time_reference/chmi.md) | end (observed) | precipitation from 06 UTC of D (observed) |
-| [DMI](time_reference/dmi.md) | mostly start | local day; Greenland 06 to 06 UTC |
+| [DMI](time_reference/dmi.md) | mostly start | local day; Greenland and Faroe Islands 06 to 06 UTC |
 | [DWD](time_reference/dwd.md) | end, instant or not stated | differs by parameter and year |
 | [Environment Agency](time_reference/ea.md) | instant | 09:00 of D to 09:00 of D+1 (observed) |
 | [Eaufrance](time_reference/eaufrance.md) | instant | none served |
-| [ECCC](time_reference/eccc.md) | instant; precipitation not stated | 06:01 UTC of D to 06:00 of D+1, or the calendar day |
+| [ECCC](time_reference/eccc.md) | instant; precipitation not stated | max/min: mostly 06:01 UTC of D to 06:00 of D+1; else the calendar day |
 | [FMI](time_reference/fmi.md) | instant; aggregates not stated | rain 06 to 06 UTC (observed) |
 | [GeoSphere](time_reference/geosphere.md) | end (precipitation) | precipitation 06:01 UTC to 06:00 next day |
 | [HungaroMet](time_reference/hungaromet.md) | end or instant | Central European day; precipitation about 06 to 06 UTC |
@@ -107,7 +108,7 @@ What the readers do with a request's window in the code is in
 
 ## The change of clocks
 
-In the night of 2026-10-25 the clocks went back at 01:00 UTC, so the local hour 02:00 to 02:59 came twice, first at
+In the night of 2026-10-25 the clocks of Germany, France and the other countries on CEST went back at 01:00 UTC, so the local hour 02:00 to 02:59 came twice, first at
 +02:00, then at +01:00. Feeds that stamp in UTC or with an offset show ordinary hours. The short-window feeds were read on 2026-10-26
 ([#3137](https://github.com/earthobservations/wetterdienst/issues/3137)), with the library and, where it matters, the
 raw file.

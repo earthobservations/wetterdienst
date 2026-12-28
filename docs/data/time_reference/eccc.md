@@ -2,7 +2,7 @@
 
 ECCC's hourly values come in the station's standard time and are converted to UTC. A daily or monthly value is stamped with its date at 00:00 UTC.
 
-- A daily value at a principal station covers the climatological day from 06:01 UTC of the date to 06:00 UTC of the next day; a station reporting once a day uses the calendar day.
+- At most principal stations, a daily maximum or minimum temperature covers the climatological day from 06:01 UTC of the date to 06:00 UTC of the next day; a station reporting once a day uses the calendar day.
 - Hourly precipitation covers minutes 00 to 60 of an hour; how that hour relates to the stamp is not stated.
 
 [How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
@@ -22,7 +22,7 @@ ECCC's hourly values come in the station's standard time and are converted to UT
 
   Source time zone: local standard time (fixed offset, no DST). Verified: partly.
 
-  Source: "The Local Standard Time(LST) is used for observation purposes and is that of the standard time zone in which the station is located, whether or not "daylight saving time" is adopted for other purposes. In Canada, Local Standard Time is commonly used for archiving surface weather observations." and "Hourly: indicates data values for observations taken on an hourly basis." and "The total hourly precipitation (element 262) is the total precipitation amount for minutes 00 through 60, inclusive, computed as the sum of the four 15-minute precipitation amounts." (https://climate.weather.gc.ca/glossary\_e.html); bulk CSV header "Date/Time (LST)" (https://climate.weather.gc.ca/climate\_data/bulk\_data\_e.html?format=csv&stationID=51459&Year=2025&Month=7&Day=1&timeframe=1); the API returns LOCAL\_DATE '2025-07-01 12:00:00' with UTC\_DATE '2025-07-01T17:00:00' for TORONTO INTL A in July (https://api.weather.gc.ca/collections/climate-hourly/items?STN\_ID=51459&datetime=2025-07-01T10:00:00/2025-07-01T12:00:00&f=json).
+  Source: "The Local Standard Time(LST) is used for observation purposes and is that of the standard time zone in which the station is located, whether or not "daylight saving time" is adopted for other purposes. In Canada, Local Standard Time is commonly used for archiving surface weather observations." and "Hourly: indicates data values for observations taken on an hourly basis." and "The total hourly precipitation (element 262) is the total precipitation amount for minutes 00 through 60, inclusive, computed as the sum of the four 15-minute precipitation amounts." (https://climate.weather.gc.ca/glossary_e.html); bulk CSV header "Date/Time (LST)" (https://climate.weather.gc.ca/climate_data/bulk_data_e.html?format=csv&stationID=51459&Year=2025&Month=7&Day=1&timeframe=1); the API returns LOCAL\_DATE '2025-07-01 12:00:00' with UTC\_DATE '2025-07-01T17:00:00' for TORONTO INTL A in July (https://api.weather.gc.ca/collections/climate-hourly/items?STN_ID=51459&datetime=2025-07-01T10:00:00/2025-07-01T12:00:00&f=json).
 
 </details>
 
@@ -33,7 +33,7 @@ ECCC's hourly values come in the station's standard time and are converted to UT
 
   Source time zone: UTC-bounded climatological day (06:01 UTC to 06:00 UTC) at principal stations; calendar day at once-daily stations. Verified: partly.
 
-  Source: "The climatological day tends to start and end at the same hour of two consecutive days. For example, the climatological day begins at the 0601 UTC observations on Day 1 and ends at the 0600 UTC observation on Day 2." and "For sites reporting only once per day, the calendar day rather than climatological day applies." and "At most principal stations the maximum and minimum temperatures are for a day beginning at 0601 Greenwich (or Universal) Mean Time, which is within a few hours of midnight local standard time in Canada." (https://climate.weather.gc.ca/glossary\_e.html)
+  Source: "The climatological day tends to start and end at the same hour of two consecutive days. For example, the climatological day begins at the 0601 UTC observations on Day 1 and ends at the 0600 UTC observation on Day 2." and "For sites reporting only once per day, the calendar day rather than climatological day applies." and "At most principal stations the maximum and minimum temperatures are for a day beginning at 0601 Greenwich (or Universal) Mean Time, which is within a few hours of midnight local standard time in Canada." (https://climate.weather.gc.ca/glossary_e.html)
 
 </details>
 
@@ -44,6 +44,6 @@ ECCC's hourly values come in the station's standard time and are converted to UT
 
   Source time zone: unverified (months of daily values; the daily day definition applies). Verified: partly.
 
-  Source: "Monthly: are averages for each month, derived from daily data values." (https://climate.weather.gc.ca/glossary\_e.html). No statement of a zone for the month boundaries found in the glossary.
+  Source: "Monthly: are averages for each month, derived from daily data values." (https://climate.weather.gc.ca/glossary_e.html). No statement of a zone for the month boundaries found in the glossary.
 
 </details>

@@ -25,7 +25,7 @@ CHMI stamps in UTC. It does not state where a stamp sits in its period; the posi
 
   Source time zone: UTC. Verified: partly.
 
-  Source: Czech, section "Adresář now" (the historical\_csv section has no time statement): "V čase 00:02 byl 18. 6. 2024 vytvořen poslední soubor za předchozí den (17. 6. 2024) a data pro 18. 6. 2024 jsou postupně každou hodinu přepisována, v příkladu s časem 05:02 obsahují data od 00:00 do 04:50. Časy jsou v UTC." \[At 00:02 on 18.6.2024 the last file for the previous day was created and the data for 18.6.2024 are overwritten hourly; in the example at 05:02 they hold data from 00:00 to 04:50. Times are in UTC.\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka\_data\_popis.pdf. The CSV stamps carry a 'Z' (e.g. 2024-10-01T00:00Z).
+  Source: Czech, section "Adresář now" (the historical\_csv section has no time statement): "V čase 00:02 byl 18. 6. 2024 vytvořen poslední soubor za předchozí den (17. 6. 2024) a data pro 18. 6. 2024 jsou postupně každou hodinu přepisována, v příkladu s časem 05:02 obsahují data od 00:00 do 04:50. Časy jsou v UTC." \[At 00:02 on 18.6.2024 the last file for the previous day was created and the data for 18.6.2024 are overwritten hourly; in the example at 05:02 they hold data from 00:00 to 04:50. Times are in UTC.\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka_data_popis.pdf. The CSV stamps carry a 'Z' (e.g. 2024-10-01T00:00Z).
 
   Searched the PDF (all 8 pages), metadata/meta1-4.csv: nothing on whether a stamp is the start or end of its interval nor on the day definition.
 
@@ -40,7 +40,7 @@ CHMI stamps in UTC. It does not state where a stamp sits in its period; the posi
 
   Source time zone: UTC. Verified: partly.
 
-  Source: Czech, section "Adresář now" (the historical\_csv section has no time statement): "V čase 00:02 byl 18. 6. 2024 vytvořen poslední soubor za předchozí den (17. 6. 2024) a data pro 18. 6. 2024 jsou postupně každou hodinu přepisována, v příkladu s časem 05:02 obsahují data od 00:00 do 04:50. Časy jsou v UTC." \[At 00:02 on 18.6.2024 the last file for the previous day was created and the data for 18.6.2024 are overwritten hourly; in the example at 05:02 they hold data from 00:00 to 04:50. Times are in UTC.\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka\_data\_popis.pdf. The CSV stamps carry a 'Z' (e.g. 2024-10-01T00:00Z).
+  Source: Czech, section "Adresář now" (the historical\_csv section has no time statement): "V čase 00:02 byl 18. 6. 2024 vytvořen poslední soubor za předchozí den (17. 6. 2024) a data pro 18. 6. 2024 jsou postupně každou hodinu přepisována, v příkladu s časem 05:02 obsahují data od 00:00 do 04:50. Časy jsou v UTC." \[At 00:02 on 18.6.2024 the last file for the previous day was created and the data for 18.6.2024 are overwritten hourly; in the example at 05:02 they hold data from 00:00 to 04:50. Times are in UTC.\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka_data_popis.pdf. The CSV stamps carry a 'Z' (e.g. 2024-10-01T00:00Z).
 
   Searched the PDF (all 8 pages), metadata/meta1-4.csv: nothing on whether a stamp is the start or end of its interval nor on the day definition.
 
@@ -55,7 +55,7 @@ CHMI stamps in UTC. It does not state where a stamp sits in its period; the posi
 
   Source time zone: UTC. Verified: partly.
 
-  Source: Czech, section "Adresář now" (the historical\_csv section has no time statement): "V čase 00:02 byl 18. 6. 2024 vytvořen poslední soubor za předchozí den (17. 6. 2024) a data pro 18. 6. 2024 jsou postupně každou hodinu přepisována, v příkladu s časem 05:02 obsahují data od 00:00 do 04:50. Časy jsou v UTC." \[At 00:02 on 18.6.2024 the last file for the previous day was created and the data for 18.6.2024 are overwritten hourly; in the example at 05:02 they hold data from 00:00 to 04:50. Times are in UTC.\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka\_data\_popis.pdf. The CSV stamps carry a 'Z' (e.g. 2024-10-01T00:00Z).
+  Source: Czech, section "Adresář now" (the historical\_csv section has no time statement): "V čase 00:02 byl 18. 6. 2024 vytvořen poslední soubor za předchozí den (17. 6. 2024) a data pro 18. 6. 2024 jsou postupně každou hodinu přepisována, v příkladu s časem 05:02 obsahují data od 00:00 do 04:50. Časy jsou v UTC." \[At 00:02 on 18.6.2024 the last file for the previous day was created and the data for 18.6.2024 are overwritten hourly; in the example at 05:02 they hold data from 00:00 to 04:50. Times are in UTC.\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka_data_popis.pdf. The CSV stamps carry a 'Z' (e.g. 2024-10-01T00:00Z).
 
   Searched the PDF (all 8 pages), metadata/meta1-4.csv: nothing on whether a stamp is the start or end of its interval nor on the day definition. meta2.csv SCHEDULE column only lists the terms, e.g. 'T,Teplota,°C,2.08,"AVG,06:00,13:00,20:00"'.
 
@@ -70,7 +70,7 @@ CHMI stamps in UTC. It does not state where a stamp sits in its period; the posi
 
   Source time zone: UTC. Verified: partly.
 
-  Source: Czech: "Měsíční klimatologické charakteristiky (průměr, úhrn, maximum, minimum, počet charakteristických dní) odvozeny z denních klimatologických charakteristik jsou dostupná v adresáři /monthly/" \[monthly characteristics (mean, total, max, min, count of characteristic days) derived from the daily characteristics are in /monthly/\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka\_data\_popis.pdf. The file has YEAR,MONTH columns, no time stamp; a month is the set of its daily values, whose day definition is unverified (see daily).
+  Source: Czech: "Měsíční klimatologické charakteristiky (průměr, úhrn, maximum, minimum, počet charakteristických dní) odvozeny z denních klimatologických charakteristik jsou dostupná v adresáři /monthly/" \[monthly characteristics (mean, total, max, min, count of characteristic days) derived from the daily characteristics are in /monthly/\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka_data_popis.pdf. The file has YEAR,MONTH columns, no time stamp; a month is the set of its daily values, whose day definition is unverified (see daily).
 
 </details>
 
@@ -81,6 +81,6 @@ CHMI stamps in UTC. It does not state where a stamp sits in its period; the posi
 
   Source time zone: UTC. Verified: partly.
 
-  Source: Czech: "Roční klimatologické charakteristiky (průměr, úhrn, maximum, minimum, počet charakteristických dní) jsou dostupná v adresáři /yearly/ v adresářích po charakteristikách" \[annual characteristics ... are in /yearly/\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka\_data\_popis.pdf. File has a YEAR column only; no time zone/period definition stated.
+  Source: Czech: "Roční klimatologické charakteristiky (průměr, úhrn, maximum, minimum, počet charakteristických dní) jsou dostupná v adresáři /yearly/ v adresářích po charakteristikách" \[annual characteristics ... are in /yearly/\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka_data_popis.pdf. File has a YEAR column only; no time zone/period definition stated.
 
 </details>

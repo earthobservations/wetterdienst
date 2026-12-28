@@ -21,7 +21,7 @@ FMI stamps in UTC. Values at the stamp are instantaneous; for means, maxima and 
 
   Source time zone: UTC. Verified: partly.
 
-  Source: "What time zone is used in the open data? UTC time is used in the open data and in the Download observations service as well." (https://en.ilmatieteenlaitos.fi/open-data-questions); ObservableProperty metadata: t2m 'avg' 'PT1M', r\_1h 'acc' 'PT1H', ws\_10min 'avg' 'PT10M', wg\_10min 'max' 'PT10M' (https://opendata.fmi.fi/meta?observableProperty=observation&param=t2m,r\_1h,ws\_10min,wg\_10min&language=eng).
+  Source: "What time zone is used in the open data? UTC time is used in the open data and in the Download observations service as well." (https://en.ilmatieteenlaitos.fi/open-data-questions); ObservableProperty metadata: t2m 'avg' 'PT1M', r\_1h 'acc' 'PT1H', ws\_10min 'avg' 'PT10M', wg\_10min 'max' 'PT10M' (https://opendata.fmi.fi/meta?observableProperty=observation&param=t2m,r_1h,ws_10min,wg_10min&language=eng).
 
   Searched both FAQ pages, the stored-query descriptions and the WFS manual: no statement whether aggregates are stamped at start or end.
 

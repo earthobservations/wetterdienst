@@ -42,7 +42,7 @@ SMHI stamps in UTC. Which hours a daily value covers depends on the parameter.
 </details>
 
 <details>
-<summary>Evidence: daily, data</summary>
+<summary>Evidence: daily, mean temperature</summary>
 
 - **observation/daily (data)**: Library: parser.py builds the stamp from 'Datum'+'Tid (UTC)' (sub-daily) or 'Representativt dygn' / 'Representativ månad'+'-01' (daily/monthly) and tags it UTC with replace\_time\_zone; no shift. Stamped at 00:00 UTC of 'Representativt dygn'.
 
@@ -53,7 +53,7 @@ SMHI stamps in UTC. Which hours a daily value covers depends on the parameter.
 </details>
 
 <details>
-<summary>Evidence: daily, data</summary>
+<summary>Evidence: daily, precipitation</summary>
 
 - **observation/daily (data)**: Library: parser.py builds the stamp from 'Datum'+'Tid (UTC)' (sub-daily) or 'Representativt dygn' / 'Representativ månad'+'-01' (daily/monthly) and tags it UTC with replace\_time\_zone; no shift. Stamped at 00:00 UTC of 'Representativt dygn' (6 h before the period starts).
 
@@ -64,7 +64,7 @@ SMHI stamps in UTC. Which hours a daily value covers depends on the parameter.
 </details>
 
 <details>
-<summary>Evidence: daily, data</summary>
+<summary>Evidence: daily, maximum and minimum</summary>
 
 - **observation/daily (data)**: Library: parser.py builds the stamp from 'Datum'+'Tid (UTC)' (sub-daily) or 'Representativt dygn' / 'Representativ månad'+'-01' (daily/monthly) and tags it UTC with replace\_time\_zone; no shift. Stamped at 00:00 UTC of 'Representativt dygn' = the day the 24 h window ends.
 
@@ -75,7 +75,7 @@ SMHI stamps in UTC. Which hours a daily value covers depends on the parameter.
 </details>
 
 <details>
-<summary>Evidence: daily, data</summary>
+<summary>Evidence: daily, snow depth</summary>
 
 - **observation/daily (data)**: Library: parser.py builds the stamp from 'Datum'+'Tid (UTC)' (sub-daily) or 'Representativt dygn' / 'Representativ månad'+'-01' (daily/monthly) and tags it UTC with replace\_time\_zone; no shift. This file has 'Datum'+'Tid (UTC)' and the parser gives the instant of the reading, 06:00 UTC; api.py truncates a daily stamp to the day, so snow\_depth is stamped 00:00 UTC of the date of its reading like the other daily parameters, and a one-day request (start=end=date) returns it (GH-2683, it was dropped while the stamp was 06:00 UTC). The reading of 06:00 UTC on a date belongs to that date.
 

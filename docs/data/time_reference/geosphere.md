@@ -11,8 +11,8 @@ GeoSphere Austria stamps in UTC. A daily value is dated with its day at 00:00 UT
 
 | data | reference time |
 | --- | --- |
-| 10\_minutes | mixed (end: rr, measured: the daily sum of the 1-minute values 06:01 to 06:00 UTC is the sum of the 10 minute stamps in (06:00, 06:00 of the next day], 2,731 of 2,733 days at five stations and 1,000 of 1,002 days with rain, against 2,519 and 792 of 1,006 for [06:00, 06:00); the other parameters not stated) |
-| hourly | mixed (end: rr, measured: the sum of the six 10 minute stamps that end at the stamp, 65,862 of 65,862 hours at five stations and 5,080 of 5,080 with rain; tl, rf, p, cglo, so\_h, ff not stated) |
+| 10\_minutes | mixed (end: rr, measured against the 1-minute values; the other parameters not stated) |
+| hourly | mixed (end: rr, measured against the 10 minute values; tl, rf, p, cglo, so\_h, ff not stated) |
 | daily | mixed (stamp D 00:00 UTC names day D; start: rr D 06:01-\>D+1 06:00 UTC, cglo\_j, so\_h, ffx D-1 23-\>D 23 UTC (0-24 MOZ, the source's day D); end: tlmax, tlmin D-1 18:10-\>D 18:00 UTC; instant: sh at 06 UTC; p/rf/vv/bewm terms 06,13,18 UTC) |
 | monthly | unverified (observed: start) |
 
@@ -22,6 +22,8 @@ GeoSphere Austria stamps in UTC. A daily value is dated with its day at 00:00 UT
 - **observation/10\_minutes**: Library: API 'timestamps' ('2024-10-01T00:00+00:00') parsed with '%Y-%m-%dT%H:%M+%Z' and labelled UTC unchanged (geosphere/observation/api.py).
 
   Source time zone: UTC. Verified: partly.
+
+  In full, reference time: mixed (end: rr, measured: the daily sum of the 1-minute values 06:01 to 06:00 UTC is the sum of the 10 minute stamps in (06:00, 06:00 of the next day], 2,731 of 2,733 days at five stations and 1,000 of 1,002 days with rain, against 2,519 and 792 of 1,006 for [06:00, 06:00); the other parameters not stated)
 
   Source: "Zeitzone: UTC" (dataset page, German) \[time zone: UTC\] https://data.hub.geosphere.at/en/dataset/klima-v2-10min?lang=de ; parameter descriptions (https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-10min/metadata) say e.g. "Lufttemperatur in 2m Höhe, 10-Minuten-Messwert", "Sonnenscheindauer in Sekunden, 10-Minutensumme", no stamp position. The 1d metadata describes the daily max as "Maximum der Zehnminutenwerte (tlmax) von 18:10 UTC Vortag - 18:00 UTC aktueller Tag" and rr as "06:01 UTC bis 06:00 UTC des Folgetags", which reads as 10-min values labelled by their end.
 
@@ -39,6 +41,8 @@ GeoSphere Austria stamps in UTC. A daily value is dated with its day at 00:00 UT
 - **observation/hourly**: Library: API 'timestamps' ('2024-10-01T00:00+00:00') parsed with '%Y-%m-%dT%H:%M+%Z' and labelled UTC unchanged (geosphere/observation/api.py).
 
   Source time zone: UTC. Verified: partly.
+
+  In full, reference time: mixed (end: rr, measured: the sum of the six 10 minute stamps that end at the stamp, 65,862 of 65,862 hours at five stations and 5,080 of 5,080 with rain; tl, rf, p, cglo, so\_h, ff not stated)
 
   Source: "Zeitzone: UTC" (dataset page, German) \[time zone: UTC\] https://data.hub.geosphere.at/dataset/klima-v2-1h ; descriptions e.g. "Niederschlag, Stundensumme", "Lufttemperatur in 2m Höhe, Stunden-Messwert" (klima-v2-1h/metadata) - no stamp position.
 

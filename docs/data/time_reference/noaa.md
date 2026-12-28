@@ -21,7 +21,7 @@ NOAA's hourly GHCN values are UTC readings, one per hour. A daily value is dated
 
   Source time zone: UTC. Verified: yes.
 
-  Source: "Each observation is also indexed to a single date-time in ISO 8601 format, plus the Year, Month, Day, Hour and Minute in Coordinated Universal Time (UTC)." and "precipitation = total liquid precipitation (rain or melted snow). Totals are nominally for the hour, but may include intermediate reports within the hour." and "When multiple observations are transmitted within the hour, the precipitation totals represent a running total for that hour. To extract the total precipitation for a particular hour, the last report should be used." (https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh\_DOCUMENTATION.pdf, sections III, IV, IX)
+  Source: "Each observation is also indexed to a single date-time in ISO 8601 format, plus the Year, Month, Day, Hour and Minute in Coordinated Universal Time (UTC)." and "precipitation = total liquid precipitation (rain or melted snow). Totals are nominally for the hour, but may include intermediate reports within the hour." and "When multiple observations are transmitted within the hour, the precipitation totals represent a running total for that hour. To extract the total precipitation for a particular hour, the last report should be used." (https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh_DOCUMENTATION.pdf, sections III, IV, IX)
 
 </details>
 
@@ -32,7 +32,7 @@ NOAA's hourly GHCN values are UTC readings, one per hour. A daily value is dated
 
   Source time zone: local (station's own observing day; docs give no zone except that TAVG from source 'S' runs to 2400 UTC). Verified: partly.
 
-  Source: "TAVG = Average daily temperature (tenths of degrees C) \[Note that TAVG from source 'S' corresponds to an average of hourly readings for the period ending at 2400 UTC rather than local midnight or other Local Standard Time according to a specific Met Service's protocol\]" (https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt, section III); "OBS-TIME = 4-character time of observation in hour-minute format (i.e. 0700 =7:00 am)" (https://www.ncei.noaa.gov/pub/data/ghcn/daily/by\_year/readme-by\_year.txt).
+  Source: "TAVG = Average daily temperature (tenths of degrees C) \[Note that TAVG from source 'S' corresponds to an average of hourly readings for the period ending at 2400 UTC rather than local midnight or other Local Standard Time according to a specific Met Service's protocol\]" (https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt, section III); "OBS-TIME = 4-character time of observation in hour-minute format (i.e. 0700 =7:00 am)" (https://www.ncei.noaa.gov/pub/data/ghcn/daily/by_year/readme-by_year.txt).
 
   Searched the readme for UTC/GMT/local/midnight/observation time: no general statement of the day's zone or of which 24 h a date covers.
 

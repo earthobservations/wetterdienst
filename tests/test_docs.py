@@ -1484,6 +1484,12 @@ def _time_reference_row_problems(provider: str, cells: list[str], note: str) -> 
         problems.append(
             f"{tag}: verified is {verified!r} but {unverified} of the zone and the reference time are unverified"
         )
+    # a cell too long for the table is given whole in the note, and says the same
+    problems.extend(
+        f"{tag}: the cell says {reference.split(' ')[0]!r}, its full text {word!r}"
+        for word in re.findall(r"In full, reference time: (\w+)", note)
+        if word != reference.split(" ")[0]
+    )
     if "Library:" not in note or "Source:" not in note:
         problems.append(f"{tag}: the note lacks what the library does or its source")
     elif "http" not in note.split("Source:", 1)[1] and verified != "no":
@@ -1772,6 +1778,14 @@ def test_time_reference_links_match_the_issues_it_lists() -> None:
     _, notes = _time_reference_tables()
     linked = {number for bullets in notes.values() for note in bullets for number, _ in re.findall(pattern, note)}
     assert listed, "the page lists no issue"
+    # a list of deviations is short in the open and whole below, so each issue stands in both
+    for path in sorted(TIME_REFERENCE_PAGES.glob("*.md")):
+        section = path.read_text(encoding="utf8").partition("\n## Known deviations\n")[2].partition("\n## ")[0]
+        short, _, whole = section.partition("<details>")
+        short_list, whole_list = (
+            set(re.findall(rf"^- {pattern}", part, flags=re.MULTILINE)) for part in (short, whole)
+        )
+        assert short_list == whole_list, f"{path}: the short and the whole list differ: {short_list ^ whole_list}"
     wrong = [f"{number} links to issue {url}" for number, url in re.findall(pattern, text) if number[1:] != url]
     assert not wrong, "\n".join(wrong)
     assert listed == linked, (
