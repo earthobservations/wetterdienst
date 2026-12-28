@@ -5,7 +5,7 @@ import { docsPaths } from '../../modules/docs/paths'
 import { ASSET_IMAGES, docsRedirect } from '../../shared/utils/docs-redirects'
 
 // The addresses of Read the Docs (GH-3419): `/docs/<path>.html` is the page without it, what Sphinx published that the app has no counterpart of is the
-// documentation's home, and the images are the app's own. The table is `shared/utils/docs-redirects.ts`; `docs-cutover.test.ts` holds it to every page
+// documentation's home, and the images lead to the app's own files or to the page that replaced them. The table is `shared/utils/docs-redirects.ts`; `docs-cutover.test.ts` holds it to every page
 // of `docs/`.
 
 describe('the old addresses of the documentation', () => {
@@ -106,7 +106,7 @@ describe('the old addresses of the documentation', () => {
     expect(docsRedirect(path)).toBeNull()
   })
 
-  it('leads nowhere but into the documentation or its images, whatever the path holds', () => {
+  it('leads nowhere but into the documentation, whatever the path holds', () => {
     for (const path of ['/docs//evil.example/x.html', '/docs/..%2f..%2fx.html', '/docs/%0d%0aSet-Cookie:%20a=b.html', '/docs/\\evil.example.html', '/docs/_static//evil.example']) {
       const to = docsRedirect(path)
       expect(to, path).toMatch(/^\/docs(?:\/|$)/)

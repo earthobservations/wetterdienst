@@ -156,7 +156,7 @@ jobs:
         working-directory: app
         env:
           WD_DOCS_STRICT: '1'
-        run: pnpm exec vitest run --project unit tests/unit/docs-tree.test.ts tests/unit/docs-convert.test.ts tests/unit/docs-outputs.test.ts tests/unit/docs-cutover.test.ts tests/unit/docs-moved.test.ts tests/unit/tool-intros.test.ts
+        run: pnpm exec vitest run --project unit tests/unit/docs-tree.test.ts tests/unit/docs-convert.test.ts tests/unit/docs-outputs.test.ts tests/unit/docs-cutover.test.ts tests/unit/docs-moved.test.ts tests/unit/docs-redirects.test.ts tests/unit/tool-intros.test.ts
 
   linkcheck:
     name: Check the external links
