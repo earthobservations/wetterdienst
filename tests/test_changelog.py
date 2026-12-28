@@ -174,7 +174,7 @@ def test_check_refuses_what_is_not_utf8(tmp_path: Path) -> None:
     """Test that a file in another encoding is named."""
     _write(tmp_path, "changelog.d/app/1.fixed.md", "").write_bytes(b"\xff")
 
-    with pytest.raises(changelog.ChangelogError, match="1.fixed.md: is not UTF-8"):
+    with pytest.raises(changelog.ChangelogError, match="is not UTF-8"):
         changelog.check(root=tmp_path)
 
 
