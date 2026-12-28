@@ -155,7 +155,9 @@ With `skip`, an existing table stays as it is, whatever the number of stations: 
 ## Errors
 
 Every refusal raises `ExportRefusedError` (from `wetterdienst.exceptions`): a mode the sink does not do, a target that
-holds data under `fail`, or a format or protocol nothing writes. Its message says it all. A package a target
+holds data under `fail`, or a format or protocol nothing writes. Its message says it all.
+
+A package a target
 needs that is not installed raises `MissingDependencyError`, an `ImportError` naming the extra. Anything else out of
 `to_target` is a defect or an environment problem, and keeps its class and traceback.
 
