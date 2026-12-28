@@ -787,8 +787,12 @@ def test_the_files_of_the_station_past_one_that_may_have_closed_are_counted() ->
     request = DwdObservationRequest(
         parameters="daily/climate_summary/temperature_air_mean_2m", start=window[0], end=window[1]
     )
-    stations = replace(_ranked([recent, _OPEN], 1, (2000, 2000)), request=request)
-    second_alone = replace(_ranked([_OPEN], 1, (2000, 2000)), request=request)
+    reporting = (_OPEN[0], _TODAY)
+    longer = (dt.datetime(1890, 1, 1, tzinfo=_UTC), _TODAY)
+    stations = replace(_ranked([recent, reporting, longer], 1, (2000, 2000)), request=request)
+    second_alone = replace(_ranked([reporting], 1, (2000, 2000)), request=request)
 
-    assert estimate_largest_station_rows_read(stations) == estimate_largest_station_rows_read(second_alone)
+    # the walk the list ends give reads on to the second station and stops there
+    assert _station_ids_read(stations, stations.df, by_list_end=True).len() == 2
+    assert estimate_largest_station_rows_read(stations) == estimate_largest_station_rows_read(second_alone) > 0
     assert estimate_rows(stations) == 2

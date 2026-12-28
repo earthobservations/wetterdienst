@@ -19,8 +19,8 @@ Types of changes:
 ### Fixed
 
 - The rows the Explorer and the Query tool estimate no longer end at a station list's end date,
-  which lags the data: the date range they suggest for a station that still reports ends today, and
-  a request near the server's limit can be refused before it is made (GH-5149)
+  which lags the data: the date range the Explorer suggests for a station that still reports ends
+  today, and the Query tool can refuse a request near the server's limit before it is made (GH-5149)
 
 ### Added
 
