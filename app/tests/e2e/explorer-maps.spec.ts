@@ -27,11 +27,14 @@ const PRESSURE = {
   values: [{ ...rows[0]!, parameter: 'pressure_air_site_mean', value: 915.0485 }],
 }
 
+/** The hosts the app's tiles come from (`{s}.tile.openstreetmap.org`, utils/map-tiles.ts) */
+const TILE_HOSTS = new Set(['a', 'b', 'c'].map(server => `${server}.tile.openstreetmap.org`))
+
 async function backend(page: Page, baseURL: string, corrected = false) {
   const asked: URL[] = []
   const tiles: string[] = []
   page.on('request', (request) => {
-    if (request.url().includes('tile.openstreetmap.org'))
+    if (TILE_HOSTS.has(new URL(request.url()).hostname))
       tiles.push(request.url())
   })
   await mockBackend(page, baseURL, {
@@ -58,6 +61,8 @@ test('the point is set by a click on the map, and by the keyboard', async ({ pag
   expect(tiles).toEqual([])
 
   await toggle.click()
+  // the filter of the requests does see the tiles, so that the empty lists above and below mean something
+  await expect.poll(() => tiles.length).toBeGreaterThan(0)
   const map = page.getByTestId('point-map').locator('.leaflet-container')
   await expect(map).toBeVisible()
   await map.click({ position: { x: 200, y: 100 } })

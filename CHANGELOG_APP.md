@@ -23,11 +23,6 @@ Types of changes:
 - A slow load of several stations in the Explorer shows how many of them are read, as "3 of 12
   stations". This needs a backend of 0.212.0 or later; with an older one the time and Cancel stay
   (GH-5219)
-- `[Explorer]` in Interpolation and Summary, **Choose on a map** sets the point by a click (with no
-  height), and **Show the stations used on a map** shows, for a time of the answer, the stations
-  used with distance, height, reading (also brought to the elevation asked about) and weight. The
-  second asks the API once or twice for each time looked at, for that time's stations only; both
-  maps load tiles from OpenStreetMap once opened, which the privacy policy now says (GH-5204)
 
 ### Fixed
 
