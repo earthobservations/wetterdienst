@@ -500,6 +500,11 @@ def _duckdb_table_exists(connection: DuckDBPyConnection, name: str) -> bool:
     return any(_ascii_lower(row[0]) == wanted for row in rows)
 
 
+def _redact_path(path: str) -> str:
+    """Hide the secrets of a query in a decoded database path, such as `md:dwd?motherduck_token=...`."""
+    return redact_password(f"duckdb://{path}").removeprefix("duckdb://")
+
+
 def _write_duckdb(result: ExportMixin, target: str, connspec: ConnectionString, if_exists: IfExists) -> None:  # noqa: ARG001
     """Write the frame to a DuckDB database."""
     database = connspec.database
@@ -523,7 +528,7 @@ def _write_duckdb(result: ExportMixin, target: str, connspec: ConnectionString, 
         python -c 'import duckdb; c = duckdb.connect(database="dwd.duckdb"); print(c.execute("SELECT * FROM weather").df())'
 
     """  # noqa:E501
-    log.info(f"Writing to DuckDB. database={database}, table={tablename}")
+    log.info(f"Writing to DuckDB. database={_redact_path(database)}, table={tablename}")
     duckdb = import_optional("duckdb", "Writing to DuckDB", extra="duckdb")
 
     df = copy(result.df)
@@ -1088,7 +1093,9 @@ def refuse_missing_directory(connspec: ConnectionString) -> None:
     except OSError:
         return
     if not found:
-        msg = f"The directory '{directory}' of the target does not exist: create it first, or name another."
+        # only DuckDB reads a query in a path; a directory of another target is named as it is
+        shown = _redact_path(str(directory)) if protocol == "duckdb" else str(directory)
+        msg = f"The directory '{shown}' of the target does not exist: create it first, or name another."
         raise ExportRefusedError(msg)
 
 
