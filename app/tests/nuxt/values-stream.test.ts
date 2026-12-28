@@ -66,7 +66,7 @@ describe('values read as a stream', () => {
   })
 
   it('keeps what was read where it runs out of time, and does not ask again', async () => {
-    const asked = serve({ body: ndjson(head, progress(0), row('a'), progress(1), { error: { status: 504, detail: 'x' } }) })
+    const asked = serve({ body: ndjson(head, progress(0), row('a'), progress(1), { error: { status: 504, type: 'urn:wetterdienst:problem:request-timeout' } }) })
     const answer = (await read().answer)!
     expect(answer.values).toEqual([row('a')])
     expect(answer.metadata.warnings).toEqual([expect.objectContaining({ code: 'timeout-partial' })])
@@ -74,8 +74,11 @@ describe('values read as a stream', () => {
     expect(asked).toHaveLength(1)
   })
 
-  it('fails with a 504 before any station was read', async () => {
-    const asked = serve({ body: ndjson(head, progress(0), { error: { status: 504, detail: 'x' } }) })
+  it.each([
+    ['its time ran out before any station was read', 'request-timeout', []],
+    ['the data provider did not answer', 'upstream-timeout', [progress(1), row('a')]],
+  ])('fails with the 504 where %s', async (_, kind, read_) => {
+    const asked = serve({ body: ndjson(head, progress(0), ...read_, { error: { status: 504, type: `urn:wetterdienst:problem:${kind}` } }) })
     await expect(read().answer).rejects.toMatchObject({ statusCode: 504 })
     expect(asked).toHaveLength(1)
   })

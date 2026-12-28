@@ -166,7 +166,8 @@ export async function fetchCounted(
       const status = line.error?.status
       if (!retried && status !== 429 && status !== 503 && RETRY_TRANSIENT.retryStatusCodes.includes(status))
         return fetchCounted(url, options, { maximum, onProgress }, true)
-      if (status === 504 && (done || values.length))
+      // the server's own time limit only: a provider that did not answer is a failure, as it is in JSON
+      if (line.error?.type === 'urn:wetterdienst:problem:request-timeout' && (done || values.length))
         return partialAnswer(head, values)
       throw new StreamedError(line.error)
     }
