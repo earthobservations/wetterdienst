@@ -709,4 +709,51 @@ describe('the comparison of a station (GH-5196)', () => {
     expect(get('live-estimate-error').exists()).toBe(false)
     expect((get('live-estimate-settings').findAll('input')[4]!.element as HTMLInputElement).value).toBe('2022-01-31')
   })
+
+  // precipitation takes no height, and its box is hidden but keeps one for the next quantity
+  it('keeps the station\'s height through a return to its comparison of precipitation', async () => {
+    const { wrapper, change } = await mount()
+    await change('Quantity', 'precipitation_amount')
+    await asked(1)
+    await answer(1)
+    await settled(() => expect(nameButton(wrapper, 'Alpha').exists()).toBe(true))
+    await click(wrapper, 'Alpha')
+    await asked(3)
+    calls[2]!.answer({
+      ...answerOf(),
+      stations: [at('1', 'Alpha', 50.1, 8.9, 0), at('2', 'Beta', 49.95, 9.0, 17)],
+      values: ['1', '2'].map(station_id => ({ station_id, timestamp: '2022-01-01T00:00:00+00:00', value: 3 })),
+    })
+    await settled(() => expect(wrapper.text()).toContain('at Alpha, measured'))
+    // Beta's request is on its way when the reader goes back to Alpha
+    await click(wrapper, 'Beta')
+    await asked(4)
+    await click(wrapper, 'Alpha')
+    expect(calls).toHaveLength(4)
+    await change('Quantity', 'temperature_air_mean_2m')
+    await asked(5)
+    await change('Quantity', 'pressure_air_site_mean')
+    await asked(6)
+    expect((wrapper.findAll('[data-testid="live-estimate-settings"] input')[2]!.element as HTMLInputElement).value).toBe('100')
+  })
+
+  it('gives back the height of a place that was showing precipitation', async () => {
+    const { wrapper, get, change } = await mount()
+    await press(wrapper, 'Harz, 800 m')
+    await asked(1)
+    await answer(1)
+    await change('Quantity', 'precipitation_amount')
+    await asked(3)
+    await answer(2)
+    await settled(() => expect(get('live-estimate-value').text()).toBe('2.0 °C'))
+    await click(wrapper, 'Alpha')
+    await asked(5)
+    await get('live-estimate-back').trigger('click')
+    await flushPromises()
+
+    await change('Quantity', 'temperature_air_mean_2m')
+    await asked(6)
+
+    expect(calls[5]!.query).toMatchObject({ latitude: '51.8', elevation: '800' })
+  })
 })

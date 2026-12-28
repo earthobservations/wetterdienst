@@ -81,9 +81,13 @@ interface Shown {
   /** Set where the answer compares a station: the comparison, and what it was made of */
   comparison?: Comparison
   answer?: ValuesAnswer
-  /** The height the page had filled in when this was asked for */
-  filled?: Filled
+  /**
+   * The height's box when this was asked for, which the request does not tell: precipitation takes no height, but the box keeps one, hidden,
+   * for the next quantity. None for a recorded answer, whose request says it
+   */
+  box?: HeightBox
 }
+interface HeightBox { elevation: string, filled: Filled }
 
 const examples = recorded as unknown as Record<LiveMode, { request: LiveRequest, estimate: EstimateAnswer, values: ValuesAnswer }>
 function exampleOf(mode: LiveMode): Shown {
@@ -158,13 +162,19 @@ function give(error: unknown): string {
   return 'The API did not answer.'
 }
 
+const heightBox = (): HeightBox => ({ elevation: String(form.elevation), filled })
+/** The boxes as they were for an answer */
+function boxesOf({ request, box }: Shown) {
+  filled = box?.filled ?? null
+  Object.assign(form, formOf(request), box && { elevation: box.elevation })
+}
+
 /** Ask for `request`, or with a station for the comparison of it, which `request` is the interpolation at */
-async function ask(request: LiveRequest, station: LiveStation | null = null) {
+async function ask(request: LiveRequest, station: LiveStation | null = null, box = heightBox()) {
   controller?.abort()
   const own = new AbortController()
   controller = own
   busy.value = true
-  const filledThen = filled
   function get<T>({ path, query }: { path: string, query: Record<string, string> }): Promise<T> {
     return withinDeadline((deadline) => {
       // given up by the reader's next change, or by the wait (`AbortSignal.any` is too young for some browsers still in use)
@@ -184,7 +194,7 @@ async function ask(request: LiveRequest, station: LiveStation | null = null) {
         return
       const comparison = compare(request, station, values)
       if (!comparison) {
-        failed = () => ask(request, station)
+        failed = () => ask(request, station, box)
         failure.value = WORDS.incomplete
         return
       }
@@ -213,7 +223,7 @@ async function ask(request: LiveRequest, station: LiveStation | null = null) {
     if (own.signal.aborted)
       return
     next ??= { request, data: liveData(estimate!, values) }
-    show({ ...next, filled: filledThen })
+    show({ ...next, box })
     failed = null
     failure.value = ''
   }
@@ -221,7 +231,7 @@ async function ask(request: LiveRequest, station: LiveStation | null = null) {
     // one that was overtaken says nothing: its successor does
     if (own.signal.aborted)
       return
-    failed = () => ask(request, station)
+    failed = () => ask(request, station, box)
     failure.value = give(error)
   }
   finally {
@@ -263,7 +273,7 @@ function submit() {
       controller?.abort()
       busy.value = false
       // the answer at hand is the one asked for: a failure of another is moot
-      show({ request: read.request, data: next.data, comparison: next, answer })
+      show({ request: read.request, data: next.data, comparison: next, answer, box: heightBox() })
       return
     }
   }
@@ -406,10 +416,15 @@ function compareStation(stationId: string, onMap = false) {
   // back to the station whose comparison is still drawn, after another's request failed or while it is on its way: nothing to ask
   const drawn = comparison?.station.id === station.id
   target.value = station
-  // the boxes say what will be shown: of the comparison drawn, its own height, which may be one the reader typed
-  Object.assign(form, formOf(drawn ? request : { ...request, latitude: station.latitude, longitude: station.longitude, elevation: station.elevation }))
+  // the boxes say what will be shown: of the comparison drawn what it was asked with, which may be a height the reader typed
+  if (drawn) {
+    boxesOf(shown.value)
+  }
+  else {
+    Object.assign(form, formOf({ ...request, latitude: station.latitude, longitude: station.longitude, elevation: station.elevation }))
+    filled = form.elevation ? { height: form.elevation, at: pointText(), by: 'place' } : null
+  }
   parameter.value = request.parameter
-  filled = form.elevation ? { height: form.elevation, at: pointText(), by: 'place' } : null
   // the name clicked goes with the answer: the focus moves to the line that says what is shown, without a jump away from a map clicked
   status.value?.focus({ preventScroll: onMap })
   if (!drawn)
@@ -432,9 +447,8 @@ function goBack() {
   target.value = null
   mode.value = request.mode
   parameter.value = request.parameter
-  Object.assign(form, formOf(request))
+  boxesOf(before.shown)
   pristine.value = Boolean(isRecorded)
-  filled = before.shown.filled ?? null
   shown.value = before.shown
   date.value = before.date
   status.value?.focus()
