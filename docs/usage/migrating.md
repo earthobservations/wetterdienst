@@ -13,14 +13,17 @@ parameter, column or parameter says `... was renamed to ...`. What cannot be ref
 [Values, units and timestamps](#values-units-and-timestamps) and [Failures](#failures). If you come from a release
 before 0.139.0, read the **Breaking** entries up to it first.
 
-The web app is released as a pair with the backend: `app-v0.71.0` is the app of 0.210.0 and works with 0.209.0, 0.208.0,
-0.207.0 and 0.206.0 too (its search for a station by another name of its place, such as "Munich", needs 0.209.0 or
-later); `app-v0.70.0` is the app of 0.209.0 and works with 0.210.0, 0.208.0, 0.207.0 and 0.206.0 too; `app-v0.69.0`,
-`app-v0.68.0` and `app-v0.67.0` are the apps of 0.208.0 and work with 0.210.0, 0.209.0, 0.207.0 and 0.206.0 too;
-`app-v0.66.0` is the app of 0.207.0 and works with 0.210.0, 0.209.0, 0.208.0 and 0.206.0.
+The web app is released as a pair with the backend: `app-v0.72.0`, released after 0.211.0, is the app of 0.211.0 and
+needs it, as it sends and reads the renamed options (GH-5183). `app-v0.71.0` is the app of 0.210.0 and works with 0.211.0,
+0.209.0, 0.208.0, 0.207.0 and 0.206.0 too (its search for a station by another name of its place, such as "Munich",
+needs 0.209.0 or later). With 0.211.0, `app-v0.71.0` and the apps before it still send old option names, which the REST
+API takes with a warning, and do not read the server's defaults for the renamed options. `app-v0.70.0` is the app of
+0.209.0 and works with 0.211.0, 0.210.0, 0.208.0, 0.207.0 and 0.206.0 too; `app-v0.69.0`, `app-v0.68.0` and
+`app-v0.67.0` are the apps of 0.208.0 and work with 0.211.0, 0.210.0, 0.209.0, 0.207.0 and 0.206.0 too; `app-v0.66.0` is
+the app of 0.207.0 and works with 0.211.0, 0.210.0, 0.209.0, 0.208.0 and 0.206.0.
 `app-v0.65.0` is the app of 0.206.0 and needs it: it reads the
 envelope of `coverage` and `glossary` (GH-4890) and the `unit_symbol` of `metadata.parameters` (GH-4893), which no backend
-before 0.206.0 answers (it works with 0.207.0 to 0.210.0 as well), and every app up to `app-v0.64.0` needs a backend before 0.206.0 for the same reason (the app of
+before 0.206.0 answers (it works with 0.207.0 to 0.211.0 as well), and every app up to `app-v0.64.0` needs a backend before 0.206.0 for the same reason (the app of
 0.205.0 is `app-v0.64.0`). From 0.209.0 on the station searches of `app-v0.65.0` to `app-v0.69.0` no longer find all of the
 new names typed without umlauts or accents (`muenchen`, `lodz`); `app-v0.70.0` and later find them (GH-5105).
 With 0.210.0 the Explorer of `app-v0.65.0` to `app-v0.70.0` also brings station pressure to sea level when the chosen
@@ -549,6 +552,7 @@ to change. The rows that name the `/api/stripes` routes are about the releases b
 | `/api/stripes/values` and `stripes/image` answered a station with two or more years with data; `stripes stations` listed every station of the annual files | **Breaking**: a station with fewer than 10 years with data is refused (HTTP 400, `NotEnoughDataError`; the MCP tool and the command line say so), and `stripes stations` (REST, command line, MCP) lists only the stations whose record spans 10 or more calendar years (first to last, inclusive). Ask for such a station's values with `/api/values` instead | 0.191.0, GH-4157 |
 | `/api/coverage`, `wetterdienst coverage` and the MCP tool `coverage` (`format=json`) answered an object keyed by resolution, `{"daily": {...}, "hourly": {...}}`, with no `metadata` block; `/api/glossary`, `wetterdienst glossary` and the MCP tool `glossary` (`format=json`) answered a bare list of entries, the tool as `{"result": [...]}` | **Breaking**: the envelope of the other data answers: `{"metadata": {...}, "resolutions": {...}}` and `{"metadata": {...}, "parameters": [...]}`. Read the resolutions from `answer["resolutions"]` and the entries from `answer["parameters"]`; `metadata` says what was asked, how much there is and the `warnings` (`answer-truncated` of a tool's cut, `deprecated-parameter` of a renamed name, which the list had in a header only). A key beside the resolutions is no resolution. `TimeseriesRequest.discover()` and `get_glossary()` return what they returned, the object and the list, so Python does not change. The compact text is unchanged. The web app is released with this change: use the backend release it names | 0.206.0, GH-4890 |
 | `format=geojson` of `stations`, `values`, `interpolate` and `summarize` (REST, MCP, `wetterdienst ... --format=geojson`) answered `{"metadata": {...}, "data": {"type": "FeatureCollection", "features": [...]}}`, `to_geojson()` and `to_ogc_feature_collection()` `{"data": {...}}` (`{"metadata": ..., "data": ...}` with `with_metadata`); the id of a station was `properties.id` | **Breaking**: one `FeatureCollection`, as `alerts` and `storm_cells` answer: `{"type": "FeatureCollection", "metadata": {...}, "features": [...]}` (`settings` beside `metadata` with `with_metadata=true`); the Python methods return that collection (`{"type": ..., "features": ...}`, with `metadata` between them where `with_metadata=True`). Read `answer["features"]` where you read `answer["data"]["features"]`, and `properties["station_id"]` where you read `properties["id"]` (`station_id` of an `interpolate` or `summarize` feature is the point's id, as in its JSON). A `.geojson` file target is unchanged, it was the collection. `wetterdienst stations --format=geojson > x.geojson` now opens in QGIS, geopandas and Leaflet | 0.206.0, GH-4891 |
+| `/api/settings`, and the `settings` of an answer with metadata (`with_metadata`), named the renamed options by their old names | **Breaking**: by the new names ([Renamed options](settings.md#renamed-options)): read those keys | 0.211.0, GH-5183 |
 
 ## MCP
 
