@@ -1,6 +1,6 @@
 import type { MeteogramDay } from '../../app/utils/meteogram-days'
 import { describe, expect, it } from 'vitest'
-import { meteogramDays } from '../../app/utils/meteogram-days'
+import { meteogramDays, partialDayNote } from '../../app/utils/meteogram-days'
 import { buildSeries } from '../../app/utils/meteogram-series'
 import { meteogramUnits } from '../../app/utils/meteogram-units'
 import { yrSymbolFor } from '../../app/utils/weather-symbols'
@@ -10,6 +10,7 @@ import { PRECIPITATION, run10382Values } from '../helpers/mosmix-run'
 // The rows of the compact overview and of the map's panel: one for each day of the forecast, with its rain (GH-4175)
 
 const HOUR = 3_600_000
+const at = (iso: string) => Date.parse(iso)
 const t = (key: string) => key
 const units = meteogramUnits(FORECAST_UNITS, t)
 
@@ -54,18 +55,25 @@ describe('the rain of the days of a run whose hourly amount is 0.0 late in it (1
   })
 
   it('marks the first day, which starts at the first hour after the issue, and the last, which the run ends in, as partial, as they have fewer than 20 hours', () => {
-    // the first hour of the run is the one that ends at 04:00 UTC, 05:00 at Berlin; the day began at 00:00: 19 of its hours are the run's
-    expect(run[0]).toMatchObject({ partialHours: 19, isToday: true })
-    // the last stamp is 10:00 UTC on the 27th, 11:00 at Berlin: hours 00:00 to 11:00
-    expect(run.at(-1)!.partialHours).toBe(12)
-    expect(run.slice(1, -1).map(row => row.partialHours)).toEqual(Array.from({ length: 9 }).fill(null))
+    // the first hour of the run is the one that ends at 04:00 UTC, 05:00 at Berlin; the day began at 00:00: it is cut at its start
+    expect(run[0]).toMatchObject({ partial: { from: at('2026-11-17T04:00Z'), until: null }, isToday: true })
+    // the last stamp is 10:00 UTC on the 27th, 11:00 at Berlin: cut at its end, an hour after it
+    expect(run.at(-1)!.partial).toEqual({ from: null, until: at('2026-11-27T11:00Z') })
+    expect(run.slice(1, -1).map(row => row.partial)).toEqual(Array.from({ length: 9 }).fill(null))
   })
 
   it('does not mark a day it has 20 hours of: a run issued an hour earlier has a first day of 20 hours, and none is partial there', () => {
     const earlier = days(run10382Values({ shiftHours: -1 }), { today: '2026-11-17' })
-    expect(earlier[0]!.partialHours).toBeNull()
+    expect(earlier[0]!.partial).toBeNull()
     // the last day has 11 hours
-    expect(earlier.at(-1)!.partialHours).toBe(11)
+    expect(earlier.at(-1)!.partial).toEqual({ from: null, until: at('2026-11-27T10:00Z') })
+  })
+
+  it('cuts a day at both ends where the run is shorter than the day', () => {
+    const short = days(forecastValues({ hours: 5 }), { zone: 'UTC', today: '2026-10-01' })
+    expect(short.map(row => row.partial)).toEqual([{ from: null, until: at('2026-10-01T06:00Z') }])
+    const shifted = forecastValues({ hours: 11 }).filter(value => new Date(value.timestamp).getUTCHours() >= 5)
+    expect(days(shifted, { zone: 'UTC', today: '2026-10-01' })[0]!.partial).toEqual({ from: at('2026-10-01T05:00Z'), until: at('2026-10-01T12:00Z') })
   })
 
   it('draws the icon of a day of rain where its rain is the 6, 12 or 24 hour totals\' and 0.5 mm or more, and the codes of the tail say it is dry', () => {
@@ -118,8 +126,8 @@ describe('the rain over a local day made of 6 hour blocks', () => {
     expect(rows['2026-10-25']!.precipLabel).toBe(`≈${hours(25)}`)
     expect(rows['2026-10-25']!.precipBlockHours).toBe(6)
     // a day that the blocks do not all cover (the 24th starts before the first block) is not the whole of its rain: it has its part of it,
-    // which the row says by the day's partial hours
-    expect(rows['2026-10-24']!.partialHours).not.toBeNull()
+    // which the row says by the day's partial note
+    expect(rows['2026-10-24']!.partial).not.toBeNull()
   })
 
   it('is the share of the day of 23 hours at the spring change of the clock', () => {
@@ -175,13 +183,13 @@ describe('the rain of a day when hours are missing', () => {
     expect(rows['2026-10-02']!.kind).not.toBe('rain')
   })
 
-  it('says how many hours of the first and the last day the run has, and none of the whole days between', () => {
+  it('says where the run starts and ends in the first and the last day, and nothing of the whole days between', () => {
     const rows = days(hourly, { today: '2026-10-01' })
     // the run starts at 00:00 UTC, which is 02:00 at Berlin: the day has 22 of its hours, which is 20 or more and no stub; it ends at
     // 00:00 UTC on the 5th, 02:00 there, 3 hours of a day of its own
-    expect(rows[0]!.partialHours).toBeNull()
-    expect(rows.at(-1)!.partialHours).toBe(3)
-    expect(rows.slice(1, -1).every(row => row.partialHours === null)).toBe(true)
+    expect(rows[0]!.partial).toBeNull()
+    expect(rows.at(-1)!.partial).toEqual({ from: null, until: Date.UTC(2026, 9, 5, 1) })
+    expect(rows.slice(1, -1).every(row => row.partial === null)).toBe(true)
   })
 })
 
@@ -328,5 +336,44 @@ describe('the rate of the wettest hour of a day, which the strength of its symbo
 
   it('has none where the forecast has no amount', () => {
     expect(dayOf([...hours('weather_significant', () => 61)]).precipitationPeakMm).toBeNull()
+  })
+})
+
+describe('the note of a partial day (GH-4912)', () => {
+  const say = (key: string, params: Record<string, unknown> = {}) => `${key.split('.').at(-1)} ${Object.values(params).join(' ')}`
+  const note = (from: string | null, until: string | null, context: { language?: string, zone?: string, readerZone?: string } = {}) => partialDayNote(
+    { from: from === null ? null : Date.parse(from), until: until === null ? null : Date.parse(until) },
+    { t: say, language: 'en-GB', zone: 'Europe/Berlin', readerZone: 'Europe/Berlin', ...context },
+  )
+
+  it('says from when, until when, or both, the range in words for a screen reader', () => {
+    expect(note('2026-11-17T04:00Z', null)).toEqual({ text: 'dayFrom 05:00', spoken: null })
+    expect(note(null, '2026-11-17T17:00Z')).toEqual({ text: 'dayUntil 18:00', spoken: null })
+    expect(note('2026-11-17T04:00Z', '2026-11-17T17:00Z')).toEqual({ text: '05:00–18:00', spoken: 'dayFromUntilSpoken 05:00 18:00' })
+  })
+
+  it('writes the time as the language does', () => {
+    expect(note('2026-11-17T04:00Z', null, { language: 'da-DK' }).text).toBe('dayFrom 05.00')
+  })
+
+  it('is the reader\'s time on either side of a change of the clock', () => {
+    // 2026-03-29, Berlin: 02:00 CET is followed by 03:00 CEST. 2026-10-25: 03:00 CEST is followed by 02:00 CET
+    expect(note('2026-03-29T01:00Z', null).text).toBe('dayFrom 03:00')
+    expect(note(null, '2026-03-29T16:00Z').text).toBe('dayUntil 18:00')
+    expect(note('2026-10-25T01:00Z', null).text).toBe('dayFrom 02:00')
+    expect(note(null, '2026-10-25T17:00Z').text).toBe('dayUntil 18:00')
+  })
+
+  it('names the zone where the reader\'s clock is not the station\'s, and not for a zone that shows the same time', () => {
+    expect(note('2026-11-17T04:00Z', null, { readerZone: 'Europe/Paris' }).text).toBe('dayFrom 05:00')
+    expect(note('2026-11-17T04:00Z', null, { readerZone: 'UTC' }).text).toBe('dayFrom 04:00 UTC')
+  })
+
+  it('ends a cut day of 25 hours at the instant the run ends, in the reader\'s time', () => {
+    // 2026-10-25 at Berlin begins at 22:00 UTC the day before: the hours from there to 17:00 UTC, 20 of the day's 25, are no stub
+    const from = (hours: number) => forecastValues({ hours }).map(value => ({ ...value, timestamp: new Date(Date.parse(value.timestamp) + (Date.UTC(2026, 9, 24, 22) - Date.UTC(2026, 9, 1))).toISOString() }))
+    expect(days(from(19), { today: '2026-10-25' })[0]!.partial).toBeNull()
+    const cut = days(from(18), { today: '2026-10-25' })[0]!.partial!
+    expect(cut).toEqual({ from: null, until: at('2026-10-25T17:00Z') })
   })
 })

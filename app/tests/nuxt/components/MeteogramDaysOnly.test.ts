@@ -23,6 +23,9 @@ const values = Array.from({ length: 72 }, (_, hour) => ({
 
 const mounted: Array<{ unmount: () => void }> = []
 async function mountRows(props: Record<string, unknown> = {}, route = '/') {
+  // the reader's zone is the station's (UTC where there are no coordinates), whatever the machine's is, unless a test says otherwise
+  if (!process.env.TZ_OF_TEST)
+    vi.stubEnv('TZ', props.stationCoords === null ? 'UTC' : 'Europe/Berlin')
   const wrapper = await mountSuspended(Meteogram, {
     props: { values, stationName: 'Berlin', stationCoords: { latitude: 52.47, longitude: 13.4 }, widget: true, daysOnly: true, ...props },
     attachTo: document.body,
@@ -40,6 +43,7 @@ beforeEach(() => {
 afterEach(async () => {
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
   vi.useRealTimers()
+  vi.unstubAllEnvs()
   await useRouter().replace({ query: {} })
 })
 
@@ -151,10 +155,10 @@ describe('the days the rows list', () => {
     const rows = rowsOf(await mountRows({ stationCoords: null }))
     expect(rows).toHaveLength(3)
     expect(rows[0]).toContain('TODAY')
-    expect(rows.some(row => /partial/.test(row))).toBe(false)
+    expect(rows.some(row => /from|until/.test(row))).toBe(false)
   })
 
-  it('marks the last day, which the run ends in, as partial with the hours it has, and not the first, of which it has 22 hours (GH-4175)', async () => {
+  it('marks the last day, which the run ends in, as partial with where it ends, and not the first, of which it has 22 hours (GH-4175)', async () => {
     // at Berlin the run starts at 02:00 on the 1st, the first 22 hours of the day being all it has of it (the first hour after the
     // run's issue is the run's first): a day of 20 hours or more is not marked. It ends at 01:00 on the 4th: the hours 00:00 and 01:00
     // of a day of their own
@@ -164,25 +168,35 @@ describe('the days the rows list', () => {
     expect(rows[0]!.find('[data-testid="partial-day"]').exists()).toBe(false)
     const last = rows[rows.length - 1]!
     expect(last.text()).toContain('04/10')
-    expect(last.find('[data-testid="partial-day"]').text()).toBe('partial, 2 h')
+    expect(last.find('[data-testid="partial-day"]').text()).toBe('until 02:00')
     expect(wrapper.findAll('[data-testid="partial-day"]')).toHaveLength(1)
   })
 
-  it('marks a first day the run has fewer than 20 hours of, with them', async () => {
+  it('marks a first day the run has fewer than 20 hours of, with where it starts', async () => {
     // from 10:00 UTC, 12:00 at Berlin: 12 hours of the day
     const late = values.filter(value => new Date(value.timestamp).getUTCHours() >= 10 || new Date(value.timestamp).getUTCDate() > 1)
     const wrapper = await mountRows({ values: late })
     const first = wrapper.findAll('[data-testid="day-rows"] li')[0]!
-    expect(first.find('[data-testid="partial-day"]').text()).toBe('partial, 12 h')
+    expect(first.find('[data-testid="partial-day"]').text()).toBe('from 12:00')
   })
 
-  it('marks a last day of six hours as partial for six hours, and a day of its own that ends at 23:00 as whole', async () => {
+  it('marks a last day of six hours as partial, and a day of its own that ends at 23:00 as whole', async () => {
     const six = values.slice(0, 48 + 6)
     const partial = await mountRows({ values: six, stationCoords: null })
-    expect(partial.find('[data-testid="partial-day"]').text()).toBe('partial, 6 h')
+    expect(partial.find('[data-testid="partial-day"]').text()).toBe('until 06:00')
     mounted.splice(0).forEach(wrapper => wrapper.unmount())
     const whole = await mountRows({ values: values.slice(0, 48), stationCoords: null })
     expect(whole.find('[data-testid="partial-day"]').exists()).toBe(false)
+  })
+
+  it('says both ends of a run shorter than a day, in words for a screen reader, and names the zone for a reader elsewhere (GH-4912)', async () => {
+    vi.stubEnv('TZ_OF_TEST', '1')
+    vi.stubEnv('TZ', 'UTC')
+    // 10:00 to 15:00 UTC, 12:00 to 17:00 at Berlin
+    const wrapper = await mountRows({ values: values.slice(10, 16) })
+    const note = wrapper.find('[data-testid="partial-day"]')
+    expect(note.find('[aria-hidden="true"]').text()).toBe('10:00 UTC–16:00 UTC')
+    expect(note.find('.sr-only').text()).toBe('from 10:00 UTC until 16:00 UTC')
   })
 
   it('lists every day of a long run, with no cap (GH-4127)', async () => {
@@ -204,16 +218,16 @@ describe('the days the rows list', () => {
   const run = (hours: number) => Array.from({ length: hours }, (_, hour) => Date.UTC(2026, 9, 1, hour))
     .map(time => ({ ...values[0]!, timestamp: new Date(time).toISOString() }))
 
-  it('counts the hours of the last day by the hourly steps of the run, in a run of more than 120 hours', async () => {
+  it('ends the last day an hour after the last step of the run, in a run of more than 120 hours', async () => {
     // hourly to the 6th 05:00: six hours of the last day (GH-4176: it was counted by a 3-hourly step that no run has)
     const wrapper = await mountRows({ values: run(5 * 24 + 6), stationCoords: null })
     expect(wrapper.findAll('[data-testid="day-rows"] li')).toHaveLength(6)
-    expect(wrapper.find('[data-testid="partial-day"]').text()).toBe('partial, 6 h')
+    expect(wrapper.find('[data-testid="partial-day"]').text()).toBe('until 06:00')
   })
 
   it('marks a last day that an hourly run of more than 120 hours ends at 18:00, which has fewer than 20 hours', async () => {
     const wrapper = await mountRows({ values: run(5 * 24 + 19), stationCoords: null })
-    expect(wrapper.find('[data-testid="partial-day"]').text()).toBe('partial, 19 h')
+    expect(wrapper.find('[data-testid="partial-day"]').text()).toBe('until 19:00')
     // and one of 22 hours, which is 20 or more, is not marked
     mounted.splice(0).forEach(w => w.unmount())
     const nearly = await mountRows({ values: run(5 * 24 + 22), stationCoords: null })
