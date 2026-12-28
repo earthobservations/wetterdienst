@@ -273,9 +273,12 @@ const notes = computed(() => {
     list.push(t('estimateMap.newerRun'))
   if (at.value === null) {
     // where no station shown has a reading, nothing says that they fail to surround the point, or that the summary has one
-    const why = stations.length && stations.every(station => station.reading === null)
-      ? 'estimateMap.noValueShown'
-      : props.mode === 'summary' ? 'estimateMap.noValueSummary' : 'estimateMap.noValueInterpolation'
+    const why = !stations.length
+      // no time of the answer took a station, so nothing here says why
+      ? 'estimateMap.noValueAnywhere'
+      : stations.every(station => station.reading === null)
+        ? 'estimateMap.noValueShown'
+        : props.mode === 'summary' ? 'estimateMap.noValueSummary' : 'estimateMap.noValueInterpolation'
     list.push(t(why))
     if (stations.length)
       list.push(t('estimateMap.otherStations'))

@@ -99,6 +99,8 @@ describe('the stations of an estimate', () => {
     expect(zeroedByRule('interpolation', row(0, ['a', 'b', 'c']), taken([0, 0, 0]))).toBe(false)
     expect(zeroedByRule('interpolation', row(0, ['a', 'b', 'c']), taken([-1, 0, 1]))).toBe(false)
     expect(zeroedByRule('summary', row(0, ['a']), taken([0, 0, 1]))).toBe(false)
+    // a temperature brought to 0 by its height: all the weight recorded something
+    expect(zeroedByRule('interpolation', row(0, ['a', 'b', 'c']), taken([0.8, 1, 1.3]))).toBe(false)
   })
 })
 

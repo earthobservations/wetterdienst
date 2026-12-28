@@ -175,11 +175,16 @@ export function stationsOf(mode: LiveMode, point: { latitude: number, longitude:
 }
 
 /**
- * Whether the estimate is 0 by the rule for rain and snow, as the row and the readings show it: an interpolation of 0 although a station it was
- * made of recorded something. (A quantity that may be negative comes out at 0 by its blend only by chance, and its readings are not all of one sign.)
+ * Whether the estimate is 0 by the rule for rain and snow, as the row, the readings and the weights show it: an interpolation of 0 although a
+ * station it was made of recorded something, and those that did hold less than half of the weight, as they do wherever the rule applies (its
+ * thresholds are 0.3 and 0.5). A temperature that comes out at 0 by its height correction has its weight where the readings are.
  */
 export function zeroedByRule(mode: LiveMode, row: EstimateRow, stations: readonly EstimateStation[]): boolean {
-  const readings = stations.filter(station => station.taken).map(station => station.reading)
-  return mode === 'interpolation' && row.value === 0 && readings.length > 1
-    && readings.every(reading => reading !== null && reading >= 0) && readings.some(reading => reading! > 0)
+  const taken = stations.filter(station => station.taken)
+  if (mode !== 'interpolation' || row.value !== 0 || taken.length < 2)
+    return false
+  if (!taken.every(station => station.reading !== null && station.reading >= 0 && station.weight !== null))
+    return false
+  const recorded = taken.filter(station => station.reading! > 0)
+  return recorded.length > 0 && recorded.reduce((sum, station) => sum + station.weight!, 0) < 0.5
 }
