@@ -20,6 +20,7 @@ from zipfile import BadZipFile
 
 import polars as pl
 from aiohttp import ClientConnectorError
+from fsspec.implementations.cached import WholeFileCacheFileSystem
 from tqdm import tqdm
 
 from wetterdienst.metadata.cache import CacheExpiry
@@ -42,7 +43,6 @@ if TYPE_CHECKING:
     from typing import BinaryIO
     from xml.etree.ElementTree import Element
 
-    from fsspec.implementations.cached import WholeFileCacheFileSystem
     from fsspec.implementations.zip import ZipFileSystem
 
     from wetterdienst.settings import Settings
@@ -215,7 +215,7 @@ class KMLReader:
 
     def _drop(self, url: str, error: Exception) -> bool:
         """Drop the copy of a run that could not be read, at most once in the cooldown (GH-4995)."""
-        return drop_unreadable_cached_file(
+        dropped = drop_unreadable_cached_file(
             error,
             url,
             self.settings.cache_dir,
@@ -224,6 +224,10 @@ class KMLReader:
             cache_disable=self.settings.cache_disable,
             use_certifi=self.settings.use_certifi,
         )
+        if dropped:
+            # what was parsed of it goes too: a later read would fail on it again and drop the repaired copy
+            self._parsed.pop(url, None)
+        return dropped
 
     @contextlib.contextmanager
     def naming_unreadable_run(self, url: str) -> Generator[None]:
@@ -325,7 +329,7 @@ class KMLReader:
             # stays broken would else be downloaded again, twice, by every request. Where nothing is
             # held there is nothing to drop and nothing a second request would answer differently --
             # and for MOSMIX-S that second request is another 36 MB
-            if not self._drop(url, error):
+            if not isinstance(self._filesystem_for(url), WholeFileCacheFileSystem) or not self._drop(url, error):
                 raise
             log.warning(f"MOSMIX run {url} is not a zip; asking again")
             return self._fetch(url)
@@ -405,6 +409,9 @@ class KMLReader:
             nsmap,
         )[0]
         self.timesteps = [i.text for i in list(timesteps)]
+        # the callers make times of them, outside this reader: a step that is none fails here, where the copy is named
+        for step in self.timesteps:
+            dt.datetime.fromisoformat(cast("str", step))
         # save namespace map for later iteration
         self.nsmap = nsmap
         # release the head subtree before iterating placemarks

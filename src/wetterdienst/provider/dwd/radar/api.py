@@ -672,7 +672,6 @@ class DwdRadarValues:  # noqa: PLW1641
                     timestamp = timestamp.replace(tzinfo=ZoneInfo("UTC"))
                 with naming_unreadable_download(file):
                     data = BytesIO(tfs.open(member).read())
-                _drop_if_no_radar_file(data, file)
                 yield RadarResult(
                     url=url,
                     data=data,
@@ -748,7 +747,6 @@ class DwdRadarValues:  # noqa: PLW1641
                 result = next(results, None)
             if result is None:
                 return
-            _drop_if_no_radar_file(result.data, file)
             if not result.timestamp:
                 # if result has no timestamp, take it from main url instead of files in archive
                 datetime_string = re.findall(r"\d{10}", url)[0]

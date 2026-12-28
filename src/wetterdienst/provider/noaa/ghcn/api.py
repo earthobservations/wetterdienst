@@ -572,7 +572,8 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
         try:
             df = _without_unreadable_timestamps(df, station_id, url)
         except DownloadError as error:
-            # a cut or garbled body as much as a changed format: asked for again, once in the cooldown (GH-4995)
+            # a cut or garbled body as much as a changed format: dropped once in the cooldown (GH-4995). For a changed
+            # format, which no drop cures, a file that keeps being asked for is downloaded twice in its five minutes
             drop_unreadable_download(error, file=file)
             raise
         parameters = [parameter.name_original for parameter in dataset]

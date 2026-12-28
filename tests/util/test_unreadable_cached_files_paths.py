@@ -383,3 +383,41 @@ def test_radar_a_hdf5_file_that_does_not_open_is_not_served_from_the_cache_again
     for _ in range(4):
         assert [result.data.getvalue() for result in values.query()] == [server.bodies[path]]
     assert server.hits[path] == 2
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        bz2.compress(b"ID;YYYYMMDDHHmm;TL\n202612010700\nA006;garbled;1.0\n"),
+        bz2.compress(b"Station;YYYYMMDDHHmm;TL\n202612010700\nA006;202612010800;1.0\n"),
+    ],
+    ids=["stamp", "column"],
+)
+def test_swsmos_a_run_with_a_bad_stamp_or_column_is_unreadable(broken: bytes) -> None:
+    """A run that only a later station would fail on is told when it is read."""
+    assert swsmos._read_run(broken, "https://example.invalid/run") is None  # noqa: SLF001
+
+
+def test_a_run_with_a_step_that_is_no_time_is_dropped(server: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """The callers make times of the steps, so the reader refuses one that is none."""
+    server.bodies[_RUN] = _zip("run.kml", _KML.replace(b"2026-12-01T04:00:00.000Z", b"garbled"))
+    with pytest.raises(ValueError, match="garbled"):
+        _read_run(_url(server, _RUN), tmp_path)
+    server.bodies[_RUN] = _zip("run.kml", _KML)
+
+    assert _read_run(_url(server, _RUN), tmp_path) == [280.0]
+    assert server.hits[_RUN] == 2
+
+
+def test_a_reader_that_is_used_again_does_not_keep_the_dropped_run(server: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """A value that fails after the run was parsed forgets the parsed run with the copy."""
+    server.bodies[_RUN] = _zip("run.kml", _KML.replace(b"280.0", b"n/a"))
+    reader = KMLReader(station_ids=["01001"], settings=Settings(cache_dir=tmp_path))
+    reader.read(_url(server, _RUN))
+    with pytest.raises(ValueError, match="n/a"):
+        reader.get_station_forecast("01001")
+    server.bodies[_RUN] = _zip("run.kml", _KML)
+    reader.read(_url(server, _RUN))
+
+    assert reader.get_station_forecast("01001").get_column("ttt").to_list() == [280.0]
+    assert server.hits[_RUN] == 2

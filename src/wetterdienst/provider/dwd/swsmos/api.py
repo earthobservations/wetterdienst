@@ -91,7 +91,12 @@ def _read_run_csv(content: bytes, url: str) -> pl.DataFrame:
     if len(lines) < 3:
         return pl.DataFrame()
     csv = ("\n".join([lines[0], *lines[2:]])).encode()
-    return pl.read_csv(csv, separator=";", infer_schema_length=0)
+    df = pl.read_csv(csv, separator=";", infer_schema_length=0)
+    # asked here and not where each station is collected, so that a run with a stamp that is none, or without the
+    # columns, is one that cannot be read: dropped from the cache and left for the run before it (GH-4995)
+    df.get_column("ID")
+    df.get_column("YYYYMMDDHHmm").str.to_datetime("%Y%m%d%H%M")
+    return df
 
 
 def _read_run(content: bytes, url: str, *, asked_again: bool = False) -> pl.DataFrame | None:
@@ -170,13 +175,13 @@ class DwdSwsmosValues(TimeseriesValues):
         an hour for a file that cannot have changed, every hour, to shorten a fault that needs DWD
         to be caught mid-write to happen at all. A long entry pays nothing in the healthy case and
         the re-ask carries the rare one. Repairing the bad entry itself, rather than aging it out,
-        is `download_file`'s to do (GH-1947).
+        is made where the run is read: a run that cannot be is dropped, once in five minutes (GH-4995).
 
         Which is also why the run before it is offered as a fallback. An uncached listing names a
         run the moment it appears, and a run still being written cannot be read; a body that cannot
-        be read is cached for twelve hours, so without somewhere else to go a single bad download
-        would empty every request for half a day. An hour-old forecast is what `LATEST` should mean
-        in that window, rather than nothing.
+        be read stays for up to five minutes after it was dropped once, so without somewhere else to
+        go a single bad download would empty every request for that long. An hour-old forecast is
+        what `LATEST` should mean in that window, rather than nothing.
         """
         issue = cast("DwdSwsmosRequest", self._sr.request).issue
         if issue is not DwdForecastDate.LATEST:

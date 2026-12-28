@@ -163,6 +163,8 @@ class DwdUviValues(TimeseriesValues):
             self._file = ()
             return self._file
         if file.is_empty:
+            # a file being rewritten: not kept for the rest of its five minutes (GH-4995)
+            drop_unreadable_download(ValueError("an empty file"), file=file)
             self._unavailable = SkipCause.MAINTENANCE
             log.warning(f"The UV index forecast {URL} is empty")
             self._file = ()

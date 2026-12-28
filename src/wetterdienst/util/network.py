@@ -4511,7 +4511,7 @@ def dropping_unreadable_downloads() -> Generator[None]:
 def _drop_copy(copy: _Copy, error: Exception) -> bool:
     """Drop a copy that a reader could not read, but not one that was dropped for a failure within the cooldown.
 
-    Tells whether it was dropped now, which a reader that asks the provider again at once goes by.
+    Tells whether the cooldown allowed the drop now, which a reader that asks the provider again at once goes by.
     """
     now = time.monotonic()
     key = copy.key()
@@ -4552,8 +4552,9 @@ def drop_unreadable_cached_file(
 
     For a reader that no `File` of `download_file` names the copy for: one that opens it through the filesystem, or
     that has handed on the bytes alone. Takes the arguments the download was made with, as `drop_cached_file` does.
-    A failure that is not the file's drops nothing. Tells whether the copy was dropped now, so that a reader that asks
-    the provider again at once does so no more often than the cooldown allows; False where nothing is cached.
+    A failure that is not the file's drops nothing. Tells whether the cooldown allowed the drop now (a volume that
+    cannot be written to keeps the copy all the same), so that a reader that asks the provider again at once does so no
+    more often than that; False where nothing is cached.
     """
     if not _is_failure_of_the_files(error):
         return False
