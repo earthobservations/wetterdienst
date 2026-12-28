@@ -97,6 +97,8 @@ export interface LiveData {
   /** What the backend says about an answer that is not all there */
   warnings: string[]
   warningCodes: string[]
+  /** The stations of a comparison that are left out of its estimate, the one compared first (`live-compare.ts`) */
+  leftOut?: string[]
 }
 
 /** The parts of an estimate's answer (`/api/interpolate`, `/api/summarize` with `with_metadata` and `with_stations`) that are read */
@@ -118,11 +120,14 @@ export interface StationRow {
   longitude: number
   elevation: number | null
   distance?: number | null
+  start_timestamp?: string | null
+  end_timestamp?: string | null
 }
 
 export interface ValuesAnswer {
+  metadata?: EstimateAnswer['metadata']
   stations?: StationRow[]
-  values: { station_id: string, timestamp: string, value: number | null }[]
+  values: { station_id: string, timestamp: string, value: number | null, quality_flags?: string | null }[]
 }
 
 /** The query both requests share */
@@ -352,20 +357,28 @@ export interface Share {
 }
 
 /**
- * The weight of each station an interpolation was made of, from their positions in UTM: the answer names only the stations with a weight, and
- * leaving out the others changes none of them. In the order of the stations given. Null where the positions give none.
+ * The natural neighbour weight of each station as seen from a point, from their positions in UTM, in the order of the stations given: 0 for a
+ * station that is no neighbour. Null where the stations do not surround the point.
+ */
+export function weightsAt(point: { latitude: number, longitude: number }, stations: readonly { latitude: number, longitude: number }[]): number[] | null {
+  const zone = utmZone(point.latitude, point.longitude)
+  const [px, py] = toUtm(point.latitude, point.longitude, zone)
+  return naturalNeighbourWeights(stations.map((station): XY => {
+    const [x, y] = toUtm(station.latitude, station.longitude, zone)
+    return [x - px, y - py]
+  }))
+}
+
+/**
+ * The weight of each station an interpolation was made of: the answer names only the stations with a weight, and leaving out the others changes
+ * none of them. In the order of the stations given. Null where the positions give none.
  */
 export function sharesOf(point: { latitude: number, longitude: number }, stations: readonly { id: string, latitude: number, longitude: number }[]): Share[] | null {
   if (!stations.length)
     return null
   if (stations.length === 1)
     return [{ id: stations[0]!.id, weight: 1 }]
-  const zone = utmZone(point.latitude, point.longitude)
-  const [px, py] = toUtm(point.latitude, point.longitude, zone)
-  const weights = naturalNeighbourWeights(stations.map((station): XY => {
-    const [x, y] = toUtm(station.latitude, station.longitude, zone)
-    return [x - px, y - py]
-  }))
+  const weights = weightsAt(point, stations)
   return weights && stations.map((station, index) => ({ id: station.id, weight: weights[index]! }))
 }
 
@@ -416,6 +429,8 @@ export interface TableRow {
   role: string
   /** The station has a part in the value of the day */
   used: boolean
+  /** The station is left out of a comparison: it is the one compared, or would answer for it */
+  leftOut: boolean
 }
 
 export interface DayView {
@@ -436,16 +451,19 @@ export function dayView(data: LiveData, request: LiveRequest, date: string): Day
   const rows = data.stations.map((station, slot): TableRow => {
     const used = taken.includes(station.id)
     let role = used ? 'taken' : 'not taken'
+    const leftOut = data.leftOut?.includes(station.id) ?? false
     if (request.mode === 'interpolation') {
       // the station's weight in the value of the day
       const share = shares?.find(s => s.id === station.id)
-      if (!taken.length)
+      if (leftOut)
+        role = 'left out'
+      else if (!taken.length)
         role = 'none'
       else if (!used)
         role = '0 %'
       else role = share ? weightText(share.weight) : 'unknown'
     }
-    return { station, slot, value: data.readings[station.id]?.[date] ?? null, role, used }
+    return { station, slot, value: data.readings[station.id]?.[date] ?? null, role, used, leftOut }
   })
   return { date, estimate: estimate?.value ?? null, rows, taken, shares }
 }

@@ -16,12 +16,17 @@ const props = defineProps<{
   view: DayView
   /** No day has a value: the area the stations with a reading span is drawn, so that the point is seen to lie outside */
   reach: boolean
+  /** The id of the station compared, which the point stands on */
+  compared?: string
+  /** A click on a station's mark compares it: without this the mark takes no click of its own */
+  comparable?: boolean
+  /** The id of the station whose comparison is asked for and shown, which a click does not ask again */
+  current?: string
+  /** The map's own words, which the page that draws it gives: its name, the point's, and what a station's share is called */
+  words: { map: string, point: string, weight: string }
 }>()
 
-const emit = defineEmits<{ pick: [latitude: number, longitude: number] }>()
-
-// the documentation is English, so the words are here, not in `t()`
-const MAP_LABEL = 'Map of the point and the stations. Arrow keys move it, plus and minus zoom.'
+const emit = defineEmits<{ pick: [latitude: number, longitude: number], compare: [stationId: string] }>()
 
 const root = useTemplateRef<HTMLElement>('root')
 const { isDark } = useChartTheme()
@@ -34,7 +39,8 @@ const round = (degrees: number) => Math.round(degrees * 1e4) / 1e4
 /** What a station's mark says to a screen reader and on hover */
 function describe(slot: number): string {
   const row = props.view.rows[slot]!
-  return `${row.station.name}: ${props.request.mode === 'interpolation' ? 'weight ' : ''}${row.role}`
+  const weight = props.request.mode === 'interpolation' && !row.leftOut ? `${props.words.weight} ` : ''
+  return `${row.station.name}: ${weight}${row.role}`
 }
 
 /** The neighbours the value of the day is blended from, as a ring around the point, and a line to each as thick as its weight */
@@ -49,7 +55,8 @@ function drawWeights(into: L.LayerGroup, byId: Map<string, LiveStation>) {
     // in turn around the point, so that the ring does not cross itself
     .sort((a, b) => Math.atan2(a.station.latitude - latitude, a.station.longitude - longitude) - Math.atan2(b.station.latitude - latitude, b.station.longitude - longitude))
   if (props.reach) {
-    const corners = hullOf(props.view.rows.filter(row => row.value !== null).map(row => row.station))
+    // a station left out of a comparison spans nothing
+    const corners = hullOf(props.view.rows.filter(row => row.value !== null && !row.leftOut).map(row => row.station))
     if (corners.length) {
       L.polygon(corners.map(station => [station.latitude, station.longitude] as [number, number]), {
         color,
@@ -88,15 +95,25 @@ function draw() {
   drawWeights(layer, byId)
   props.view.rows.forEach((row, slot) => {
     // a summary's taken station is the larger one; a station with no part in the value is hollow
-    const size = props.request.mode === 'summary' && row.used ? 28 : 18
-    const hollow = !row.used
-    L.marker([row.station.latitude, row.station.longitude], {
-      icon: L.divIcon({ html: stationMarkSvg(slot, isDark.value, size, hollow), className: 'live-estimate-mark', iconSize: [size, size] }),
+    const compared = row.station.id === props.compared
+    const size = compared || (props.request.mode === 'summary' && row.used) ? 28 : 18
+    const hollow = !row.used && !compared
+    // a station of an interpolation is clicked to compare it
+    const clickable = props.comparable && row.station.id !== props.current
+    const marker = L.marker([row.station.latitude, row.station.longitude], {
+      icon: L.divIcon({ html: stationMarkSvg(slot, isDark.value, size, hollow), className: clickable ? 'live-estimate-mark live-estimate-mark-compare' : 'live-estimate-mark', iconSize: [size, size] }),
       keyboard: false,
       // the browser's own tooltip, which is not the page's content on hover (WCAG 1.4.13); the name is set as text
       title: describe(slot),
       zIndexOffset: row.used ? 100 : 0,
     }).addTo(layer!)
+    // where stations are compared a click on any mark is the mark's, so that the station compared does not set a point beside it
+    if (props.comparable) {
+      marker.on('click', () => {
+        if (clickable)
+          emit('compare', row.station.id)
+      })
+    }
   })
   L.marker([props.request.latitude, props.request.longitude], {
     icon: L.divIcon({
@@ -105,7 +122,7 @@ function draw() {
       iconSize: [30, 30],
     }),
     keyboard: false,
-    title: 'The point asked for',
+    title: props.words.point,
     interactive: false,
     // below the stations, so that the cross hides none of their marks
     zIndexOffset: -1000,
@@ -119,8 +136,9 @@ function fit() {
   const bounds = L.latLngBounds([[props.request.latitude, props.request.longitude]])
   for (const station of props.stations)
     bounds.extend([station.latitude, station.longitude])
-  // with no station to frame, far enough out to show where the point lies
-  map.fitBounds(bounds, { padding: [30, 30], maxZoom: props.stations.length ? 11 : 8, animate: false })
+  // with no station to frame, far enough out to show where the point lies. The margins clear what lies over the map, the zoom buttons on the left
+  // and the attribution (17 px) at the bottom, and are no wider: 30 px above and below cost a whole zoom level near Frankfurt
+  map.fitBounds(bounds, { paddingTopLeft: [64, 16], paddingBottomRight: [20, 32], maxZoom: props.stations.length ? 11 : 8, animate: false })
 }
 
 onMounted(() => {
@@ -147,7 +165,7 @@ watch(() => `${props.request.latitude} ${props.request.longitude} ${props.statio
   fit()
   draw()
 })
-watch([() => props.view, isDark], draw)
+watch([() => props.view, () => props.comparable, () => props.current, isDark], draw)
 
 defineExpose({
   centre(): [number, number] | null {
@@ -162,7 +180,7 @@ defineExpose({
     ref="root"
     class="live-estimate-map"
     role="application"
-    :aria-label="MAP_LABEL"
+    :aria-label="words.map"
   />
 </template>
 
@@ -172,7 +190,8 @@ defineExpose({
   width: 100%;
   z-index: 0;
 }
-/* a click sets the point, also while the map can be dragged; a station's mark takes no click */
+/* a click sets the point, also while the map can be dragged; a click on a station's mark compares it in an interpolation, and sets the point in a
+   summary */
 .live-estimate-map.leaflet-container,
 .live-estimate-map.leaflet-grab {
   cursor: crosshair;
@@ -182,6 +201,9 @@ defineExpose({
 }
 .live-estimate-map .live-estimate-mark.leaflet-interactive {
   cursor: default;
+}
+.live-estimate-map .live-estimate-mark-compare.leaflet-interactive {
+  cursor: pointer;
 }
 /* the tiles are calmed at night, as a page's picture is */
 .dark .live-estimate-map .leaflet-tile-pane {
