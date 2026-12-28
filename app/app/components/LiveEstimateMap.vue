@@ -103,8 +103,13 @@ function draw() {
       title: describe(slot),
       zIndexOffset: row.used ? 100 : 0,
     }).addTo(layer!)
-    if (clickable)
-      marker.on('click', () => emit('compare', row.station.id))
+    // in an interpolation a click on any mark is the mark's, so that the station compared does not set a point beside it
+    if (props.request.mode === 'interpolation') {
+      marker.on('click', () => {
+        if (clickable)
+          emit('compare', row.station.id)
+      })
+    }
   })
   L.marker([props.request.latitude, props.request.longitude], {
     icon: L.divIcon({
@@ -180,7 +185,8 @@ defineExpose({
   width: 100%;
   z-index: 0;
 }
-/* a click sets the point, also while the map can be dragged; a click on a station's mark compares it in an interpolation */
+/* a click sets the point, also while the map can be dragged; a click on a station's mark compares it in an interpolation, and sets the point in a
+   summary */
 .live-estimate-map.leaflet-container,
 .live-estimate-map.leaflet-grab {
   cursor: crosshair;

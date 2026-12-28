@@ -91,6 +91,8 @@ export interface Comparison {
   station: LiveStation
   /** The other stations left out, as they would answer for it: within 1 km of it, or of its name under another id */
   alsoLeftOut: LiveStation[]
+  /** The days whose reading of the station compared a check flags suspect */
+  suspect: string[]
 }
 
 /**
@@ -149,6 +151,7 @@ export function compare(request: LiveRequest, station: LiveStation, answer: Valu
   return {
     station: compared,
     alsoLeftOut,
+    suspect: daysOf(request.start, request.end).filter(date => (readings[station.id]?.[date] ?? null) !== null && usable[station.id]?.[date] === null),
     data: {
       estimates,
       stations: [compared, ...alsoLeftOut, ...shown],
@@ -174,7 +177,7 @@ export interface Difference {
 export function meanDifference(comparison: Comparison): Difference | null {
   const measured = comparison.data.readings[comparison.station.id] ?? {}
   const differences = comparison.data.estimates.flatMap(({ date, value }) => {
-    const reading = measured[date] ?? null
+    const reading = comparison.suspect.includes(date) ? null : measured[date] ?? null
     return value === null || reading === null ? [] : [Math.abs(value - reading)]
   })
   return differences.length ? { mean: differences.reduce((a, b) => a + b, 0) / differences.length, days: differences.length } : null

@@ -10,6 +10,7 @@ recorded again and the browser follows.
 
 import datetime as dt
 import json
+import re
 from pathlib import Path
 
 import polars as pl
@@ -21,6 +22,7 @@ from wetterdienst.core.interpolate import Weights, _listed_at, calculate_interpo
 from wetterdienst.core.summary_walk import listed_dates
 from wetterdienst.core.util import BAROMETRIC, _ParameterData, can_answer_at_elevation, reduce_to_elevation
 from wetterdienst.metadata.parameter_table import PARAMETERS
+from wetterdienst.model.request import _END_LAG_DEFAULT
 
 FIXTURE = Path(__file__).parents[2] / "app" / "tests" / "fixtures" / "live-compare.json"
 CASES = json.loads(FIXTURE.read_text(encoding="utf-8"))
@@ -28,6 +30,23 @@ CASES = json.loads(FIXTURE.read_text(encoding="utf-8"))
 
 def _day(text: str) -> dt.datetime:
     return dt.datetime.fromisoformat(text[:10]).replace(tzinfo=dt.UTC)
+
+
+def test_the_browser_uses_the_backend_s_numbers() -> None:
+    """The constants of `live-compare.ts`, which the recorded cases do not all reach."""
+    source = (FIXTURE.parents[2] / "app" / "utils" / "live-compare.ts").read_text(encoding="utf-8")
+
+    def number(name: str) -> float:
+        return float(re.search(rf"const {name} = ([0-9.]+)", source).group(1))
+
+    options = Options()
+    assert number("NEARBY_KM") == options.estimate_nearby_radius
+    assert number("END_LAG_DAYS") == _END_LAG_DEFAULT.days
+    assert number("LAPSE_RATE") == PARAMETERS["temperature_air_mean_2m"].lapse_rate
+    reach = (FIXTURE.parents[2] / "app" / "utils" / "live-estimate.ts").read_text(encoding="utf-8")
+    radius = float(re.search(r"const ESTIMATE_REACH_KM = ([0-9.]+)", reach).group(1))
+    for parameter in ("temperature_air_mean_2m", "precipitation_amount", "pressure_air_site_mean"):
+        assert radius == options.estimate_radius_for(parameter, "daily"), parameter
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case["name"] for case in CASES])

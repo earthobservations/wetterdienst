@@ -589,4 +589,80 @@ describe('the comparison of a station (GH-5196)', () => {
     await settled(() => expect(get('live-estimate-value').text()).toBe('3.0 °C'))
     expect(get('live-estimate-error').exists()).toBe(false)
   })
+
+  const press = async (wrapper: Wrapper, name: string) => {
+    await wrapper.find('[data-testid="live-estimate-places"]').findAll('button').find(b => b.text() === name)!.trigger('click')
+    await flushPromises()
+  }
+
+  it('goes back to what is shown, not to a request still on its way', async () => {
+    const { wrapper, get } = await mount()
+    await press(wrapper, 'Harz, 800 m')
+    await asked(1)
+    await click(wrapper, 'Kahl/Main')
+    await asked(2)
+
+    await get('live-estimate-back').trigger('click')
+    await flushPromises()
+
+    expect(get('live-estimate-status').text()).toContain('Recorded example.')
+    expect(get('live-estimate-places').findAll('button[aria-pressed="true"]').map(b => b.text())).toEqual(['Frankfurt'])
+    expect((get('live-estimate-settings').findAll('input')[2]!.element as HTMLInputElement).value).toBe('')
+  })
+
+  it('keeps the way back to the point when a place then asked for fails, and another station is clicked', async () => {
+    const { wrapper, get } = await mount()
+    await click(wrapper, 'Kahl/Main')
+    await asked(1)
+    calls[0]!.answer(answerOf())
+    await settled(() => expect(get('live-estimate-value').text()).toBe('3.0 °C'))
+
+    await press(wrapper, 'Hamburg')
+    await asked(2)
+    calls[1]!.fail()
+    await settled(() => expect(get('live-estimate-error').exists()).toBe(true))
+    expect(get('live-estimate-back').text()).toBe('Back to Frankfurt')
+    await click(wrapper, 'North')
+    await asked(3)
+    await get('live-estimate-back').trigger('click')
+    await flushPromises()
+
+    expect(get('live-estimate-status').text()).toContain('Recorded example.')
+    expect(get('live-estimate-value').text()).toBe('10.0 °C')
+    expect(get('live-estimate-back').exists()).toBe(false)
+  })
+
+  it('asks for a station again where its request failed', async () => {
+    const { wrapper, get } = await mount()
+    await click(wrapper, 'Kahl/Main')
+    await asked(1)
+    await click(wrapper, 'Kahl/Main')
+    expect(calls).toHaveLength(1)
+    calls[0]!.fail()
+    await settled(() => expect(get('live-estimate-error').exists()).toBe(true))
+
+    await click(wrapper, 'Kahl/Main')
+    await asked(2)
+  })
+
+  it('gives up what is on its way when another height is worked out at once', async () => {
+    const { wrapper, get, change, submit } = await mount()
+    await click(wrapper, 'Kahl/Main')
+    await asked(1)
+    calls[0]!.answer(answerOf())
+    await settled(() => expect(get('live-estimate-value').text()).toBe('3.0 °C'))
+    await change('Last day', '2022-01-02')
+    await submit()
+    await asked(2)
+
+    await change('Last day', '2022-01-31')
+    await change('Height', '8')
+    await submit()
+    calls[1]!.answer(answerOf())
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await flushPromises()
+
+    expect(get('live-estimate-value').text()).toBe('3.7 °C')
+    expect(get('live-estimate-status').text()).not.toContain('Asking')
+  })
 })

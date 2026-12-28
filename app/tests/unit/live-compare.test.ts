@@ -86,6 +86,23 @@ describe('which stations count', () => {
     expect(estimateOf(answered(lagging)).value).not.toBeNull()
   })
 
+  it('counts a station from the first day of its list, and leaves out one just inside 1 km', () => {
+    const from = (start_timestamp: string) => AROUND.map(s => s.station_id === 'n' ? { ...s, start_timestamp } : s)
+    expect(estimateOf(answered(from('2022-01-01T00:00:00+00:00'))).value).not.toBeNull()
+    expect(estimateOf(answered(from('2022-01-02T00:00:00+00:00'))).value).toBeNull()
+    const near = compare(REQUEST, { ...AT, distance: 12 }, answered([...AROUND, row('near', 50.008, 9, 0.95)]))!
+    expect(near.alsoLeftOut.map(s => s.id)).toEqual(['near'])
+    expect(near.data.stations[0]!.distance).toBe(0)
+  })
+
+  it('does not count a day whose reading of the station compared is suspect', () => {
+    const answer = answered()
+    answer.values.find(v => v.station_id === 'a')!.quality_flags = 'suspect:stuck'
+    const comparison = compare(REQUEST, AT, answer)!
+    expect(comparison.suspect).toEqual([DAY])
+    expect(meanDifference(comparison)).toBeNull()
+  })
+
   it('leaves out a station of unknown height where a height is given', () => {
     const unknown = AROUND.map(s => s.station_id === 'n' ? { ...s, elevation: null } : s)
     expect(estimateOf(answered(unknown as never)).value).not.toBeNull()

@@ -400,6 +400,12 @@ test('compares a station by a click on its mark, which sets no point', async ({ 
   await page.locator('.live-estimate .live-estimate-mark[title^="Offenbach-Wetterpark"]').click()
   await expect(page.getByTestId('live-estimate-difference')).toContainText('off on average')
   expect(asked).toEqual(['/api/values'])
+
+  // a second click on it, the largest mark now, sets no point beside it
+  await page.locator('.live-estimate .live-estimate-mark[title^="Offenbach-Wetterpark"]').click()
+  await expect(page.getByTestId('live-estimate-back')).toBeVisible()
+  await expect(page.getByTestId('live-estimate-status')).not.toContainText('Asking')
+  expect(asked).toEqual(['/api/values'])
 })
 
 for (const width of [320, 360]) {
