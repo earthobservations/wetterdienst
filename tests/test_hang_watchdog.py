@@ -189,6 +189,12 @@ def test_slow():
         pytest.fail("an `except Exception` took the time limit")
 
 
+def test_after_the_timed_out_one():
+    from wetterdienst.util import network
+
+    assert network.MAX_DOWNLOAD_SECONDS == 0.5
+
+
 @pytest.mark.remote
 @pytest.mark.time_limit(20)
 def test_with_a_limit_of_its_own():
@@ -219,6 +225,6 @@ def test_a_slow_remote_test_fails_once_and_the_run_goes_on(
 
     result = pytester.runpytest_subprocess("-p", "no:randomly", "-p", "no:cacheprovider", "-rf")
 
-    result.assert_outcomes(failed=1, passed=2)
+    result.assert_outcomes(failed=1, passed=3)
     result.stdout.fnmatch_lines(["*RemoteTimeLimitError: the test ran into the time limit of a remote test, 0.5*"])
     assert (pytester.path / "slow.count").read_text() == "x"

@@ -271,6 +271,10 @@ def skip_if_upstream_problem(response: Any) -> None:  # noqa: ANN401
 FROST_RESOLVER_ON_MACOS = pytest.mark.resolver_fails("frost.met.no", platform="darwin")
 
 
+#: set on a test whose call ran into its time limit
+_TIMED_OUT = pytest.StashKey[bool]()
+
+
 def _time_limit_of(item: pytest.Item) -> float:
     """Read how long the call of a remote test may take: what its `time_limit` marker names, else the default."""
 
@@ -364,6 +368,9 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
     try:
         with _fail_over_time_limit(_time_limit_of(item)):
             return (yield)
+    except RemoteTimeLimitError:
+        item.stash[_TIMED_OUT] = True
+        raise
     except Exception as error:
         if _rerun_will_retry(item, error):
             raise
@@ -891,8 +898,9 @@ def _downloads_end_with_the_limit(request: pytest.FixtureRequest) -> Generator[N
     """Hold each download of a remote test to the test's time limit, in place of the library's hour (GH-5205).
 
     A test that ran into its limit leaves the threads of a download of several files behind, and a pytest process
-    that runs without workers, as the one of the `cflake` tests does, waits for them before it exits. Set by hand, for
-    the reason `_no_fetch_ahead_unless_asked_for` gives.
+    that runs without workers, as the one of the `cflake` tests does, waits for them before it exits. So after such a
+    test the cap stays: a second attempt of one of those downloads reads it when it begins. Set by hand, for the reason
+    `_no_fetch_ahead_unless_asked_for` gives.
     """
     if request.node.get_closest_marker("remote") is None:
         yield
@@ -902,7 +910,8 @@ def _downloads_end_with_the_limit(request: pytest.FixtureRequest) -> Generator[N
     original = network.MAX_DOWNLOAD_SECONDS
     network.MAX_DOWNLOAD_SECONDS = _time_limit_of(request.node)
     yield
-    network.MAX_DOWNLOAD_SECONDS = original
+    if not request.node.stash.get(_TIMED_OUT, default=False):
+        network.MAX_DOWNLOAD_SECONDS = original
 
 
 @pytest.fixture(autouse=True)
