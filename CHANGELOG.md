@@ -55,6 +55,9 @@ Types of changes:
 
 ### Fixed
 
+- DWD observation: since 2026-12-28 the station list of recent daily values, which DWD now writes
+  with line breaks in its last column, could not be read (`IndexError`, REST 500). Earlier releases
+  fail on it once their cached copy expires (GH-5217)
 - **Breaking**: `interpolate` with an elevation (also `interpolate_by_station_id`, which asks at the
   station's height) answered empty or null without a word where stations of unknown height were
   listed in reach and no station of known height was. With nothing else to answer, it is now refused
