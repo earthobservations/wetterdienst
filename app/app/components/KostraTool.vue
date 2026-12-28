@@ -121,6 +121,12 @@ function moveTo(at: Point, zoom = VIEW_ZOOM) {
   goTo.value = { latitude: at.latitude, longitude: at.longitude, count: ++moves, zoom }
 }
 
+// the points the reader chose some other way, counted: a position the browser gives only after one does not take its place (GH-5200)
+let readerChoices = 0
+let choicesAtPress = 0
+/** The point this page is writing into the link and has not seen there yet: any other that the link comes to have is a choice from outside */
+let onItsWay: Point | null = null
+
 /** The point of the link that `setPoint` wrote last, as the link holds it: a point of the link that is another one was not chosen here */
 let chosenAt: Point | null = null
 
@@ -138,6 +144,8 @@ function setPoint(at: Point, from: Source) {
     stationChosen.value = null
     stationFound.value = null
   }
+  const same = linked.value?.latitude === chosenAt.latitude && linked.value.longitude === chosenAt.longitude
+  onItsWay = from === 'position' || same ? null : chosenAt
   // replaced, not pushed: each point is not a page of the history, and the link always holds the one in view
   if (from === 'position') {
     // the position is in this page's memory and out of the link: a point the link held before is taken out of it
@@ -161,9 +169,14 @@ function onForgotten() {
 }
 
 // a link that comes to the page while it holds a position (the back button, a link opened in the page) is the point now, and the position is gone
-watch(linked, (now) => {
+watch(linked, (now, before) => {
+  const written = onItsWay
+  onItsWay = null
   if (!now)
     return
+  // a link that brings another point, which this page did not write, is a choice (GH-5200); one that keeps it (the version's) is none
+  if ([before, written].every(known => !known || now.latitude !== known.latitude || now.longitude !== known.longitude))
+    readerChoices++
   ownPoint.value = null
   if (source.value === 'position') {
     source.value = 'link'
@@ -182,6 +195,7 @@ watch(linked, (now) => {
 })
 
 function onPlace(place: PlaceMatch) {
+  readerChoices++
   const at = { latitude: place.latitude, longitude: place.longitude }
   setPoint(at, 'place')
   placeName.value = [place.name, place.region].filter(Boolean).join(', ')
@@ -189,18 +203,25 @@ function onPlace(place: PlaceMatch) {
   moveTo(at)
 }
 function onStation(station: NamedStation) {
+  readerChoices++
   const at = { latitude: station.latitude, longitude: station.longitude }
   setPoint(at, 'station')
   stationChosen.value = { name: [station.name ?? station.station_id, station.region].filter(Boolean).join(', '), id: station.station_id }
   stationFound.value = station
   moveTo(at)
 }
+function onLocate() {
+  choicesAtPress = readerChoices
+}
 function onPosition(at: Point) {
+  if (readerChoices !== choicesAtPress)
+    return
   setPoint(at, 'position')
   positionStatus.value = t('kostra.positionUsed')
   moveTo(at)
 }
 function onPick(at: Point) {
+  readerChoices++
   setPoint(at, 'map')
   // a cell is 5 km: at the zoom of a country it is a dot, so the map comes in to where it is seen; nearer in it stays where it is
   if (mapZoom.value < CLICK_ZOOM - 1)
@@ -318,7 +339,7 @@ defineExpose({
           {{ t('kostra.pointTitle') }}
         </h2>
         <PlaceField :label="t('kostra.placeLabel')" stations @pick="onPlace" @pick-station="onStation" />
-        <UseMyLocation use="kostra" :status="positionStatus" @position="onPosition" @forgotten="onForgotten" />
+        <UseMyLocation use="kostra" :status="positionStatus" @press="onLocate" @position="onPosition" @forgotten="onForgotten" />
         <p class="kostra-note" data-testid="kostra-map-hint">
           {{ t('kostra.mapHint') }}
         </p>

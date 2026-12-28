@@ -141,6 +141,87 @@ def test_connectionstring_gives_back_the_file_path_it_was_given(database: str) -
         ),
         # `urlparse` raises on this; the log line naming it must not
         pytest.param("postgresql://u:p@[::1/db", "postgresql://u:***@[::1/db", id="malformed-ipv6"),
+        # SQLAlchemy and libpq take the password as an argument of the query too
+        pytest.param(
+            "postgresql://db/dwd?user=me&password=secret&table=weather",
+            "postgresql://db/dwd?user=me&password=***&table=weather",
+            id="query-password",
+        ),
+        pytest.param(
+            "postgresql://scott:tiger@db/dwd?sslpassword=a&sslmode=require&SSLPassword=b",
+            "postgresql://scott:***@db/dwd?sslpassword=***&sslmode=require&SSLPassword=***",
+            id="query-and-userinfo-repeated",
+        ),
+        pytest.param(
+            "mssql+pyodbc://db/dwd?PWD=a&passwd=b&access_token=c&client_secret=d&api_key=e&apikey=f",
+            "mssql+pyodbc://db/dwd?PWD=***&passwd=***&access_token=***&client_secret=***&api_key=***&apikey=***",
+            id="query-secret-names",
+        ),
+        pytest.param(
+            "mssql+pyodbc:///?odbc_connect=DRIVER%3Dx%3BPWD%3Dsecret",
+            "mssql+pyodbc:///?odbc_connect=***",
+            id="odbc-connect",
+        ),
+        pytest.param("postgresql://db/dwd?pass%77ord=x", "postgresql://db/dwd?pass%77ord=***", id="encoded-name"),
+        pytest.param(
+            "postgresql://db/dwd?user=me;password=secret",
+            "postgresql://db/dwd?user=me;password=***",
+            id="semicolon-separator",
+        ),
+        # SQLAlchemy reads `;` and `#` as part of the value
+        pytest.param("postgresql://db/dwd?password=ab;cd#ef", "postgresql://db/dwd?password=***", id="hash-in-value"),
+        pytest.param(
+            "postgresql://db/dwd?password=ab&cd&table=weather",
+            "postgresql://db/dwd?password=***&table=weather",
+            id="ampersand-in-value",
+        ),
+        pytest.param("postgresql://db/dwd?password=ab&", "postgresql://db/dwd?password=***", id="trailing-ampersand"),
+        # a `host:port` and an `@` read as userinfo; the rest of the query password must not show behind it
+        pytest.param(
+            "postgresql://db:5432/dwd?password=se@cret", "postgresql://db:***", id="at-in-query-password-after-port"
+        ),
+        pytest.param("postgresql://db/dwd?password=se@cret", "postgresql://db/dwd?password=***", id="at-in-value"),
+        pytest.param(
+            "crate://db:4200/?table=weather&password=x", "crate://db:4200/?table=weather&password=***", id="crate"
+        ),
+        pytest.param(
+            "influxdb://localhost/?database=dwd&token=abc==",
+            "influxdb://localhost/?database=dwd&token=***",
+            id="influxdb",
+        ),
+        pytest.param(
+            "duckdb:///md:dwd?motherduck_token=abc", "duckdb:///md:dwd?motherduck_token=***", id="duckdb-token"
+        ),
+        pytest.param("duckdb:///md:dwd%3Fmotherduck_token=abc", "duckdb:///md:dwd%3F***", id="encoded-mark"),
+        pytest.param("duckdb:///md%3Adwd%3fmotherduck_token%3Dabc", "duckdb:///md%3Adwd%3f***", id="encoded-equals"),
+        pytest.param("duckdb:///x%3Fa=1%26motherduck_token=abc", "duckdb:///x%3F***", id="encoded-ampersand"),
+        pytest.param(
+            "duckdb:///x?database=md:dwd%3Fmotherduck_token%3Dabc",
+            "duckdb:///x?***",
+            id="encoded-database",
+        ),
+        pytest.param(
+            "duckdb:///x?database=md:dwd?saas_mode=true%26motherduck_token=abc", "duckdb:///x?***", id="encoded-inside"
+        ),
+        pytest.param("duckdb:///x?database=md:dwd?motherduck_token%3Dabc", "duckdb:///x?***", id="plain-mark"),
+        pytest.param("duckdb:///what%3F.duckdb", "duckdb:///what%3F.duckdb", id="encoded-mark-in-a-file-name"),
+        pytest.param(
+            "postgresql://db/dwd?account_key=a&encryption_key=b",
+            "postgresql://db/dwd?account_key=***&encryption_key=***",
+            id="query-key-names",
+        ),
+        pytest.param(
+            "postgresql://db/dwd?passcode=a&db_pass=b&scram_client_key=c&scram_server_key=d",
+            "postgresql://db/dwd?passcode=***&db_pass=***&scram_client_key=***&scram_server_key=***",
+            id="query-more-secret-names",
+        ),
+        pytest.param("postgresql://[::1/db?password=x", "postgresql://[::1/db?password=***", id="malformed-query"),
+        pytest.param(
+            "postgresql://db/dwd?password=&passfile=/home/me/.pgpass&sslkey=k.pem",
+            "postgresql://db/dwd?password=&passfile=/home/me/.pgpass&sslkey=k.pem",
+            id="no-secret",
+        ),
+        pytest.param("file://dwd.csv?password=x", "file://dwd.csv?password=x", id="file-has-no-query"),
     ],
 )
 def test_redact_password_hides_the_password_and_keeps_the_rest(url: str, redacted: str) -> None:
