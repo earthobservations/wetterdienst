@@ -6035,7 +6035,7 @@ requires-dist = [
     { name = "stamina", specifier = ">=25.1.0,<27" },
     { name = "starlette", marker = "extra == 'restapi'", specifier = ">=1.11.1,<2" },
     { name = "tabulate", specifier = ">=0.9,<1" },
-    { name = "tqdm", specifier = ">=4.64,<5" },
+    { name = "tqdm", specifier = ">=4.66.3,<5" },
     { name = "typing-extensions", specifier = ">=4.15.0,<5" },
     { name = "tzdata", specifier = ">=2024.2" },
     { name = "utm", marker = "extra == 'interpolation'", specifier = ">=0.8,<1" },

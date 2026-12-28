@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 import sqlite3
+from contextlib import nullcontext
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
@@ -24,6 +25,7 @@ from wetterdienst.model.values import TimeseriesValues
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from contextlib import AbstractContextManager
     from pathlib import Path
 
 
@@ -51,6 +53,12 @@ class _Walk:
         self.read: list[str] = []
         self._sr = type("Stations", (), {"station_id": stations})()
         self._stations = stations
+
+    def _progress_bar(self, _description: str) -> None:
+        return None
+
+    def _showing_progress(self, _bar: None) -> AbstractContextManager[None]:
+        return nullcontext()
 
     def query(self) -> Iterator[ExportMixin]:
         for station in self._stations:

@@ -8,7 +8,7 @@ import logging
 from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import Iterable
-from contextlib import contextmanager, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Generic, Literal, cast
@@ -66,6 +66,7 @@ from wetterdienst.util.datetime import is_plausible_update, newest
 from wetterdienst.util.logging import TqdmToLogger
 from wetterdienst.util.network import dropping_unreadable_downloads
 from wetterdienst.util.polars_util import without_negative_zero
+from wetterdienst.util.progress import progress_bar
 from wetterdienst.util.response_warnings import (
     CALM_WIND_DIRECTION,
     CALM_WIND_DIRECTION_MESSAGE,
@@ -87,6 +88,7 @@ if TYPE_CHECKING:
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.model.unit import Unit
+    from wetterdienst.util.progress import ProgressBar
 
 log = logging.getLogger(__name__)
 
@@ -412,6 +414,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     #: asked for each station before it is read: True leaves it unread. A summary sets it, which reads a station only
     #: while the ones before it have not given what it asks for (`core.summary_walk`)
     _passes_over: Callable[[str], bool] | None = field(default=None, init=False, repr=False, compare=False)
+    #: the live bar of the caller that walks as a part of its work (`_showing_progress`); None: a walk has its own
+    _progress: ProgressBar | None = field(default=None, init=False, repr=False, compare=False)
     #: whether the `missing-value-marker` warning counts the readings of the stations this reads (GH-3554); a caller
     #: whose answer is an estimate of them (interpolation, summary) and not their readings sets it False
     _count_missing_value_markers: bool = field(default=True, init=False, repr=False, compare=False)
@@ -669,6 +673,37 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             self._walk_held = False
             self._forget_walk_state()
 
+    def _progress_bar(self, description: str) -> AbstractContextManager[ProgressBar]:
+        """Give the live bar of a walk over the stations of the request (`util.progress`).
+
+        A walk for a `rank` ends once enough stations have values, so how many it reads is not known beforehand.
+        """
+        stations = len(self._sr.station_id.unique())
+        if self._sr._rank:  # noqa: SLF001
+            return progress_bar(self._sr.settings, description, at_most=stations)
+        return progress_bar(self._sr.settings, description, total=stations)
+
+    @contextmanager
+    def _showing_progress(self, bar: AbstractContextManager[ProgressBar]) -> Generator[None]:
+        """Have the walks of the block count on one bar, which is shown for the length of it."""
+        with bar as shown:
+            before, self._progress = self._progress, shown
+            try:
+                yield
+            finally:
+                self._progress = before
+
+    def _counted(self, groups: list[tuple[Any, pl.DataFrame]], bar: ProgressBar | None) -> Iterator[Any]:
+        """Give the stations of a walk, counting each one on the bar once the walk is done with it.
+
+        Towards a total every station counts; where there is none, the stations that were read.
+        """
+        for group in groups:
+            read = self._stations_read
+            yield group
+            if bar is not None:
+                bar.update(1 if bar.has_total else self._stations_read - read)
+
     def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
         """Query data for all stations and parameters and return a DataFrame for each station.
 
@@ -704,9 +739,19 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         told_left_out = warn_left_out(self._sr, ids, self._begins_after_window) if ids is not None else set()
         groups = list(self._sr.df.group_by(["station_id"], maintain_order=True))
         ahead = self._fetch_ahead(groups)
+        # the bar of the caller where the walk is a part of its work (`_showing_progress`), else one of its own
+        shared = self._progress
         try:
-            yield from self._query_stations(groups, ahead, selection, statistics)
-            self._warn_no_station_read(groups, told_left_out)
+            with nullcontext(shared) if shared is not None else self._progress_bar("stations") as bar:
+                with closing(self._query_stations(groups, ahead, selection, statistics, bar)) as results:
+                    if shared is not None:
+                        yield from results
+                    else:
+                        for result in results:
+                            # the caller has the result and may write about it: not onto the bar's line
+                            with bar.hidden():
+                                yield result
+                self._warn_no_station_read(groups, told_left_out)
         finally:
             # a consumer that stops (a closed generator, an error, a streamed answer whose client has gone) starts
             # nothing more: what is begun ends with its download, and a download never leaves a part of a file in
@@ -720,7 +765,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         ahead: FetchAhead | None,
         selection: RowSelection | None = None,
         statistics: StatisticsRun | None = None,
-    ) -> Iterator[ValuesResult]:
+        bar: ProgressBar | None = None,
+    ) -> Generator[ValuesResult]:
         """Walk the stations in order, each one collected, cut to the window and shaped, as `query` yields them.
 
         With `statistics` each station's rows are handed to it as they are read and let go: the result a station yields
@@ -761,7 +807,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         sort_columns = ["parameter", "timestamp"] if self._sr.options.tidy else ["timestamp"]
         if len(group_parameters_by_dataset(cast("Iterable[ParameterModel]", self._sr.parameters))) > 1:
             sort_columns = ["resolution", "dataset", *sort_columns]
-        for position, ((station_id,), df_station_meta) in enumerate(groups):
+        for position, ((station_id,), df_station_meta) in enumerate(self._counted(groups, bar)):
             if stations_collected == self._sr._rank:  # noqa: SLF001
                 break
             # the request this walk is for may have had its answer given up (a timeout, a client that left): the work
@@ -1769,18 +1815,19 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         held_rows = held_cells = 0
         try:
             walk = self.query(**rows) if selection is not None else self.query()
-            for result in tqdm(walk, total=len(self._sr.station_id), file=tqdm_out):
-                frame = result.df if keep is None else result.df.head(max(keep - held_rows, 0))
-                data.append(frame)
-                held_rows += frame.height
-                held_cells += _cells(frame)
-                if selection is not None:
-                    held_rows, held_cells, data = self._hold(selection, held_rows, held_cells, data)
-                if result.data_updated_at is not None:
-                    updated.append(result.data_updated_at)
-                if result.search is not None:
-                    parts.append(result.search.series)
-                    matched_rows += result.search.matched_rows or 0
+            with self._showing_progress(self._progress_bar("values")):
+                for result in tqdm(walk, total=len(self._sr.station_id), file=tqdm_out):
+                    frame = result.df if keep is None else result.df.head(max(keep - held_rows, 0))
+                    data.append(frame)
+                    held_rows += frame.height
+                    held_cells += _cells(frame)
+                    if selection is not None:
+                        held_rows, held_cells, data = self._hold(selection, held_rows, held_cells, data)
+                    if result.data_updated_at is not None:
+                        updated.append(result.data_updated_at)
+                    if result.search is not None:
+                        parts.append(result.search.series)
+                        matched_rows += result.search.matched_rows or 0
         finally:
             self._finishing_rows = False
 
@@ -1870,11 +1917,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         )
         run = StatisticsRun.for_stations(self._sr, plan, unit_of=self._unit_of, held_groups_limit=self._held_rows_limit)
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
-        updated: list[dt.datetime] = [
-            result.data_updated_at
-            for result in tqdm(self._walk(None, run), total=len(self._sr.station_id), file=tqdm_out)
-            if result.data_updated_at is not None
-        ]
+        with self._showing_progress(self._progress_bar("statistics")):
+            updated: list[dt.datetime] = [
+                result.data_updated_at
+                for result in tqdm(self._walk(None, run), total=len(self._sr.station_id), file=tqdm_out)
+                if result.data_updated_at is not None
+            ]
         return run.finish(self._sr, stations_read=self._stations_read, data_updated_at=newest(updated))
 
     #: the cells of the rows chosen that `all` lets pile up before it makes the first rows of the groups that span
@@ -1951,21 +1999,22 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         redacted = redact_password(target)
         # a target that is there is learnt by writing as `fail`, which every sink that can skip also does
         first = "fail" if if_exists == "skip" else if_exists
-        for i, result in tqdm(enumerate(self.query()), total=len(self._sr.station_id), file=tqdm_out):
-            try:
-                result.to_target(target, if_exists=first if i == 0 else "append")
-            except TargetExistsError:
-                if if_exists != "skip":
+        with self._showing_progress(self._progress_bar("export")):
+            for i, result in tqdm(enumerate(self.query()), total=len(self._sr.station_id), file=tqdm_out):
+                try:
+                    result.to_target(target, if_exists=first if i == 0 else "append")
+                except TargetExistsError:
+                    if if_exists != "skip":
+                        raise
+                    log.info(f"{redacted} exists, skipping the export due to if_exists='skip'.")
+                    return
+                except ExportRefusedError as error:
+                    # the sink was handed `fail` for a `skip` and names it in its refusal: the caller's word is `skip`
+                    if i == 0 and if_exists == "skip" and "if_exists='fail'" in str(error):
+                        message = str(error).replace("if_exists='fail'", "if_exists='skip'")
+                        raise ExportRefusedError(message) from error
                     raise
-                log.info(f"{redacted} exists, skipping the export due to if_exists='skip'.")
-                return
-            except ExportRefusedError as error:
-                # the sink was handed `fail` for a `skip` and names it in its refusal: the caller's word is `skip`
-                if i == 0 and if_exists == "skip" and "if_exists='fail'" in str(error):
-                    message = str(error).replace("if_exists='fail'", "if_exists='skip'")
-                    raise ExportRefusedError(message) from error
-                raise
-            log.info(f"Exported data for station {result.df.get_column('station_id').unique()[0]} to {redacted}.")
+                log.info(f"Exported data for station {result.df.get_column('station_id').unique()[0]} to {redacted}.")
 
     @staticmethod
     def _humanize(df: pl.DataFrame, humanized_parameters_mapping: pl.DataFrame) -> pl.DataFrame:
