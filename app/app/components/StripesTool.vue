@@ -402,8 +402,14 @@ async function cancelStripes() {
   focusShow()
 }
 
+/** Show, or the result's heading where another load has Show off */
+const resultHeading = ref<HTMLElement | null>(null)
 function focusShow() {
-  showRow.value?.querySelector('button')?.focus()
+  const show = showRow.value?.querySelector('button')
+  if (show && !show.disabled)
+    show.focus()
+  else
+    resultHeading.value?.focus()
 }
 
 /** Saves the stripes as a file: the size of the chart on the page, at a scale for a sharp raster image */
@@ -759,7 +765,7 @@ defineExpose({
           <template #header>
             <div class="flex flex-wrap items-center gap-2">
               <UIcon name="i-ph-chart-bar" class="text-primary-600 dark:text-primary-500 shrink-0" />
-              <h2 class="text-lg font-bold">
+              <h2 ref="resultHeading" tabindex="-1" class="text-lg font-bold">
                 {{ t('stripes.visualizationTitle') }}
               </h2>
               <!-- the station of the stripes shown, with the control that keeps it as a place (GH-4793) -->

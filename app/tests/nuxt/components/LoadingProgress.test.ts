@@ -88,12 +88,12 @@ describe('loading progress', () => {
     wrapper.unmount()
   })
 
-  it('tells its parent where the focus went with the button, when the load ended by itself', async () => {
+  it.each([['ended by itself', { active: false }], ['gave way to another', { run: 2 }]])('tells its parent that the focus went with the button, when the load %s', async (_, props) => {
     const wrapper = await mountProgress(true)
     document.body.appendChild(wrapper.element)
     await pass(4)
     ;(wrapper.find('button').element as HTMLButtonElement).focus()
-    await wrapper.setProps({ active: false })
+    await wrapper.setProps(props)
     await nextTick()
     expect(wrapper.emitted('focusLost')).toHaveLength(1)
     wrapper.unmount()

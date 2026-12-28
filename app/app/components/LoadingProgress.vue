@@ -12,7 +12,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   cancel: []
-  /** The load ended by itself while Cancel had the focus, which goes with it: the parent places it */
+  /** Cancel had the focus and went by itself, as the load ended or another took its place: the parent places the focus */
   focusLost: []
 }>()
 
@@ -68,17 +68,16 @@ let cancelled = false
 let forget: ReturnType<typeof setTimeout> | undefined
 onScopeDispose(() => clearTimeout(forget))
 
-// before the page is patched, so the button and its focus are still there
 watch(() => props.active, (active) => {
-  if (active) {
+  if (active)
     cancelled = false
-    return
-  }
   // a load given up is said instead of its time
-  if (cancelled)
-    return
-  announcement.value = ''
-  if (box.value?.contains(document.activeElement))
+  else if (!cancelled)
+    announcement.value = ''
+})
+// before the page is patched, so the button and its focus are still there
+watch(slow, (shown) => {
+  if (!shown && !cancelled && box.value?.contains(document.activeElement))
     void nextTick(() => emit('focusLost'))
 })
 
