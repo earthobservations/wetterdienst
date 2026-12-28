@@ -18,8 +18,8 @@ needs it, as it sends and reads the renamed options (GH-5183). `app-v0.71.0` is 
 0.209.0, 0.208.0, 0.207.0 and 0.206.0 too (its search for a station by another name of its place, such as "Munich",
 needs 0.209.0 or later). With 0.211.0, `app-v0.71.0` and the apps before it still send old option names, which the REST
 API takes with a warning, and do not read the server's defaults for the renamed options. An interpolation or summary in
-their Explorer may also warn that a parameter has a new name: it sends the two removed station counts, which the REST
-API ignores (GH-5191). `app-v0.70.0` is the app of
+the Explorer of `app-v0.71.0` also warns that a parameter has a new name: it sends the two removed station counts, which
+the REST API ignores (GH-5191). `app-v0.70.0` is the app of
 0.209.0 and works with 0.211.0, 0.210.0, 0.208.0, 0.207.0 and 0.206.0 too; `app-v0.69.0`, `app-v0.68.0` and
 `app-v0.67.0` are the apps of 0.208.0 and work with 0.211.0, 0.210.0, 0.209.0, 0.207.0 and 0.206.0 too; `app-v0.66.0` is
 the app of 0.207.0 and works with 0.211.0, 0.210.0, 0.209.0, 0.208.0 and 0.206.0.
