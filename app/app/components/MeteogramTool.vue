@@ -629,6 +629,8 @@ watch(() => query.value.station, (stationId) => {
     // a link from elsewhere (the header's search) names a station and no place: the place of before is not this station's
     if (!placeOfQuery(query.value) && place.value)
       void applyPlaceFromUrl()
+    // nor is a lookup of the station picker that is still out: the address is the later choice (GH-5229)
+    picker.value?.choseByHand()
     // this lookup overtakes a Retry that is under way: the notice of the Retry is not the page's any more
     stationRetryCurrent.value = false
     void restoreFromUrl()

@@ -26,6 +26,11 @@ Types of changes:
 
 ### Fixed
 
+- the climate stripes' Reset and a change of station, kind or source, and in the station comparison a
+  selection it already holds or cannot ask for, stop the request still under way (GH-5213)
+- a "Use my location" or saved-place lookup answered after the header search or Back named another
+  station on the Forecast page, and a position given after a station chosen under a place in the
+  comparison, no longer replace that choice (GH-5229)
 - the widget's station lookup is given up after 90 seconds and offers a Retry, and the station
   lookups of the Forecast's UV and pollen panel are given up after the same time, so that the next
   station asks for the pollen regions again (GH-5199)

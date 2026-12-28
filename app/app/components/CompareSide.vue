@@ -91,9 +91,12 @@ function onPicked(picked: Station[]) {
   emit('pickStation', picked[0] ?? null)
 }
 
+const picker = useTemplateRef<{ choseByHand: () => void }>('picker')
 const list = useTemplateRef<HTMLElement>('list')
 /** A station chosen under the place: its button is gone for the badge, so the focus goes to its row, which a screen reader reads as the one in use */
 function chooseNear(station: Station) {
+  // chosen outside the picker: a position it is still waiting for is not used (GH-5229)
+  picker.value?.choseByHand()
   emit('pickNear', station)
   void nextTick(() => list.value?.querySelector<HTMLElement>('[aria-current="true"]')?.focus())
 }
@@ -105,6 +108,7 @@ function chooseNear(station: Station) {
       <CompareKey :side="letter" :letter="false" :name="t('compare.sideHeading', { letter })" />
     </h3>
     <StationPicker
+      ref="picker"
       tool="compare"
       :label="t('compare.pickerLabel', { letter })"
       :stations="stations"
