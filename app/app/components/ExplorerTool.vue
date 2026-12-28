@@ -8,6 +8,7 @@ import type { FittingWindow } from '~/utils/row-window'
 import DataViewer from '~/components/DataViewer.vue'
 import DateRangeSelector from '~/components/DateRangeSelector.vue'
 import InterpolationSummarySelection from '~/components/InterpolationSummarySelection.vue'
+import LoadingProgress from '~/components/LoadingProgress.vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
@@ -865,6 +866,19 @@ function clear() {
   dataViewerRef.value?.clearData()
 }
 
+// the button that gave the load up goes with it: the focus goes to Show, which started it and can again
+const showRow = ref<HTMLElement | null>(null)
+async function cancelLoading() {
+  await dataViewerRef.value?.cancelFetch()
+  await nextTick()
+  const show = showRow.value?.querySelector<HTMLButtonElement>('[data-tour="show"]')
+  // Show is off where the rows put back are those of what is selected now: then the rows have the focus
+  if (show && !show.disabled)
+    show.focus()
+  else
+    dataViewerRef.value?.focusResult()
+}
+
 // Get list of selected parameters for validation
 const selectedParameters = computed(() => {
   return parameterSelectionState.value.selection.parameters
@@ -1323,14 +1337,17 @@ function removeParameterDistance(id: string, paramName: string) {
 
             <USeparator v-if="showDateRangeSelector" />
 
-            <div v-if="showDateRangeSelector" class="flex flex-col sm:flex-row gap-2">
-              <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch && !missingDates" class="w-full" data-tour="show" @click="onShow" />
-              <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" @click="clear" />
-            </div>
+            <!-- the progress is in one box with its buttons, whose gap it takes only while something is shown -->
+            <div v-if="showDateRangeSelector || dataViewerRef?.valuesPending" class="flex flex-col gap-4">
+              <div v-if="showDateRangeSelector" ref="showRow" class="flex flex-col sm:flex-row gap-2">
+                <UButton :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!canFetch && !missingDates" class="w-full" data-tour="show" @click="onShow" />
+                <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" @click="clear" />
+              </div>
 
-            <div v-if="dataViewerRef?.valuesPending" class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-              <UIcon name="i-ph-circle-notch" class="animate-spin shrink-0" />
-              {{ t('common.loading') }}
+              <LoadingProgress
+                :active="!!dataViewerRef?.valuesPending" :label="dataViewerRef?.loadingLabel ?? ''" :run="dataViewerRef?.loadingRequest" :count="dataViewerRef?.stationProgress"
+                @cancel="cancelLoading" @focus-lost="dataViewerRef?.focusResult()"
+              />
             </div>
           </div>
         </UCard>

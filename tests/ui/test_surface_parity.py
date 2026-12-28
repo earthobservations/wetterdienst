@@ -729,7 +729,7 @@ def test_an_empty_listing_leaves_a_target_as_it_is(tmp_path: pathlib.Path, caplo
 #: for underscores
 _SURFACES = {
     core.StationsRequest: (("stations",), "/api/stations", "stations"),
-    core.ValuesRequest: (("values",), "/api/values", "values"),
+    core.RestValuesRequest: (("values",), "/api/values", "values"),
     core.InterpolationRequest: (("interpolate",), "/api/interpolate", "interpolate"),
     core.SummaryRequest: (("summarize",), "/api/summarize", "summarize"),
     core.HistoryRequest: (("history",), "/api/history", "history"),
@@ -772,6 +772,7 @@ _CLI_ONLY_OF = {
 _REST_ONLY_OF = {
     core.CoverageRequest: {"pretty": "the command line always indents"},
     core.ProvidersRequest: {"pretty": "the command line always indents"},
+    core.RestValuesRequest: {"with_progress": "a command writes its NDJSON at once, with no answer to wait for"},
 }
 _NO_COMMAND = {
     core.SettingsRequest: "the settings of the server are reported by REST alone, and are no tool",

@@ -21,6 +21,9 @@ Types of changes:
 - A live progress bar on stderr for Python scripts and notebooks, off by default:
   `Settings(progress=True)` or `WD_PROGRESS=true`. The REST API and the MCP server show none
   (GH-5212)
+- REST API: `with_progress=true` has the `ndjson` answer of `values` say how many stations are done,
+  with rows or without. The answer then begins before the first station, and a failure or a timeout
+  on it is an `error` line instead of a status (GH-5219)
 
 ### Changed
 

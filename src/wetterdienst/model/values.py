@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from contextlib import closing, contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Generic, Literal, cast
+from typing import TYPE_CHECKING, Any, Generic, Literal, NamedTuple, cast
 
 import polars as pl
 from tqdm import tqdm
@@ -390,6 +390,17 @@ def _requested_wide_columns(parameters: Iterable[ParameterModel], *, humanize: b
     return list(dict.fromkeys(requested))
 
 
+class StationsWalked(NamedTuple):
+    """How far the walk over the stations of a request is, for a caller that asked (`_tells_stations_walked`).
+
+    `done` stations of `total` are dealt with, with values or without. For a `rank`, whose walk goes on until enough
+    stations have values, they are the stations that gave values, of those the rank can give.
+    """
+
+    done: int
+    total: int
+
+
 @dataclass
 class TimeseriesValues(ABC, Generic[_UnitT]):
     """Core for sources of timeseries where data is related to a station.
@@ -416,6 +427,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     _passes_over: Callable[[str], bool] | None = field(default=None, init=False, repr=False, compare=False)
     #: the live bar of the caller that walks as a part of its work (`_showing_progress`); None: a walk has its own
     _progress: ProgressBar | None = field(default=None, init=False, repr=False, compare=False)
+    #: whether the walk also yields a `StationsWalked` before the first station and after each one, with values or
+    #: without: a stream with progress lines sets it (GH-5219). No other caller gets anything but results
+    _tells_stations_walked: bool = field(default=False, init=False, repr=False, compare=False)
     #: whether the `missing-value-marker` warning counts the readings of the stations this reads (GH-3554); a caller
     #: whose answer is an estimate of them (interpolation, summary) and not their readings sets it False
     _count_missing_value_markers: bool = field(default=True, init=False, repr=False, compare=False)
@@ -808,6 +822,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         if len(group_parameters_by_dataset(cast("Iterable[ParameterModel]", self._sr.parameters))) > 1:
             sort_columns = ["resolution", "dataset", *sort_columns]
         for position, ((station_id,), df_station_meta) in enumerate(self._counted(groups, bar)):
+            if self._tells_stations_walked:
+                yield self._stations_walked(position, stations_collected, len(groups))
             if stations_collected == self._sr._rank:  # noqa: SLF001
                 break
             # the request this walk is for may have had its answer given up (a timeout, a client that left): the work
@@ -893,11 +909,21 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 search=search,
                 warnings=list(self._sr.warnings),
             )
+        else:
+            if self._tells_stations_walked:
+                yield self._stations_walked(len(groups), stations_collected, len(groups))
         # the answer of the request may have been given up while the last station was read: what is made of the stations
         # (the rows, the picture) is not made for nobody (GH-4429)
         check_cancelled()
         # only a walk read to its end says what it found: a failure raised before it, and one that is stopped is silent
         rows.warn(rank_filled=stations_collected == self._sr._rank)  # noqa: SLF001
+
+    def _stations_walked(self, position: int, collected: int, stations: int) -> ValuesResult:
+        """Give the `StationsWalked` of this point of the walk, in the place of a result among those it yields."""
+        rank = self._sr._rank  # noqa: SLF001
+        walked = StationsWalked(collected, min(rank, stations)) if rank else StationsWalked(position, stations)
+        # typed as a result: only the caller that set `_tells_stations_walked` sees one, and tells it apart
+        return cast("ValuesResult", walked)
 
     def _warn_timeout_partial(
         self,

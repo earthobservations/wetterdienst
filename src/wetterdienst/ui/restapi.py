@@ -82,6 +82,7 @@ from wetterdienst.model.row_selection import (
     Searched,
 )
 from wetterdienst.model.station_window import window_cut_stations
+from wetterdienst.model.values import StationsWalked
 from wetterdienst.options import Options
 from wetterdienst.settings import check_settings, removed_settings
 from wetterdienst.ui import forecast_start
@@ -124,6 +125,7 @@ from wetterdienst.ui.core import (
     RadarFramesRequest,
     RestInterpolationRequest,
     RestSummaryRequest,
+    RestValuesRequest,
     Selection,
     SettingsRequest,
     StationIdsRequest,
@@ -2492,6 +2494,11 @@ def _is_streamed(request: ValuesRequest, http_request: Request) -> bool:
     return request.format == "csv" and not is_tool_request(http_request.scope)
 
 
+def _with_progress(request: ValuesRequest) -> bool:
+    """Tell whether a values request asks for progress lines, which only the REST API's own request can."""
+    return isinstance(request, RestValuesRequest) and request.with_progress
+
+
 def _stream_headers(metadata: ResponseMetadata, *, has_block: bool) -> dict[str, str]:
     """Give the headers of a stream: those of the `metadata` block, but the rows, which are not known as it begins."""
     headers = response_headers(metadata, has_block=has_block)
@@ -2582,7 +2589,7 @@ def _stream_stations(
     return _stream_response(chunks, "text/csv", metadata, ndjson=False)
 
 
-def _stream_values(
+def _stream_values(  # noqa: C901
     api: type[TimeseriesRequest],
     request: ValuesRequest,
     settings: Settings,
@@ -2609,6 +2616,8 @@ def _stream_values(
         )
         _check_values_limits(stations, limits, streamed=True, chooses="filter" in rows)
         reader = stations.values()
+        # with progress lines the walk yields before it reads, so that the response begins before the first station
+        reader._tells_stations_walked = _with_progress(request)  # noqa: SLF001
         results = reader.query(**rows)
         first = next(results, None)
     except (AssertionError, HTTPException):
@@ -2627,9 +2636,12 @@ def _stream_values(
     # the rows the options chose and the rows sent, as frames count them: a wide row counts once, whatever its columns
     counted = {"sent": 0, "matched": 0}
 
-    def frames_of(read: Iterator[ValuesResult]) -> Iterator[pl.DataFrame]:
+    def frames_of(read: Iterator[ValuesResult]) -> Iterator[pl.DataFrame | StationsWalked]:
         # `max_rows` cuts the answer over all stations: what is sent stops at it, the walk goes on to count the rest
         for result in read:
+            if isinstance(result, StationsWalked):
+                yield result
+                continue
             frame, search = result.df, result.search
             if cap is not None:
                 frame = frame.head(max(cap - counted["sent"], 0))
@@ -2674,7 +2686,8 @@ def _stream_values(
         )
         return _stream_response(chunks, NDJSON_MEDIA_TYPE, metadata, ndjson=True)
     chunks = csv_stream(
-        frames,
+        # no progress lines here: `with_progress` is refused for any format but ndjson
+        cast("Iterator[pl.DataFrame]", frames),
         lambda df, header: ValuesResult(stations=stations, df=df).to_csv(include_header=header),
         reader._empty_values_df,  # noqa: SLF001
         failure,
@@ -2995,7 +3008,7 @@ def issues(
     tags=[TAG_VALUES],
 )
 def values(
-    request: Annotated[ValuesRequest, Query()],
+    request: Annotated[RestValuesRequest, Query()],
     http_request: Request,
 ) -> Response:
     """Get measured values for station(s) (step 2 of the station -> values workflow).

@@ -3,6 +3,7 @@ import type StripesChart from '~/components/StripesChart.vue'
 import type { DataRequest } from '~/utils/data-request'
 import type { StripesView } from '~/utils/stripes-model'
 import type { StripesDisplay } from '~/utils/stripes-option'
+import LoadingProgress from '~/components/LoadingProgress.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import TourStartButton from '~/components/TourStartButton.vue'
 import { describeFetchError } from '~/utils/api-error'
@@ -262,6 +263,9 @@ const cameraFile = computed(() => `climate_stripes_${kind.value}_${lastFetchedDa
 // The values' fetches, numbered as they start, so that only the newest, not stopped by a Reset, shows
 // what it fetched. Failed: why the newest could not fetch the values, told in the chart area
 let fetchesStarted = 0
+const fetching = shallowRef<AbortController | null>(null)
+// what a load took off the screen, which Cancel puts back
+let settled: (() => void) | null = null
 const fetchError = ref<string | null>(null)
 // the fetch failed because the station has no record long enough, which is no failure of the request but the answer (told in words of the page's own)
 const fetchRefused = ref(false)
@@ -310,10 +314,14 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
   // and stripes that could not be drawn, with their Retry of the earlier values. This station's
   // drawn stripes stay while they are fetched anew, as for other years; a drawing of them under way,
   // as of a display option changed, still draws, and tells its own failure
+  // not taken anew where a load is still under way, which has taken it off already
+  const before = isLoading.value ? settled : keepStripes()
   if (plotFailed.value || lastFetchedData.value?.series.station.station_id !== asked.station)
     clearStripes()
+  settled = before
   const started = ++fetchesStarted
   isLoading.value = true
+  const controller = fetching.value = new AbortController()
   fetchError.value = null
   fetchRefused.value = false
   fetchMirrorNote.value = ''
@@ -324,7 +332,7 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
   const askedStation = [selectedStation.value, ...stations.value].find(station => station?.station_id === asked.station) ?? { station_id: asked.station, name: asked.station }
 
   try {
-    const response = await fetchStripes(stripesFetch, {
+    const response = await fetchStripes((url, options) => stripesFetch(url, { ...options, signal: controller.signal }), {
       source: source.value,
       kind: kind.value,
       station: askedStation,
@@ -363,6 +371,45 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
         void fetchAndPlotStripes(shown)
     }
   }
+}
+
+/** What is on the screen, as a way to put it back */
+function keepStripes(): () => void {
+  const kept = { hasPlot: hasPlot.value, data: lastFetchedData.value, units: lastUnitTargets.value, shown, error: fetchError.value, refused: fetchRefused.value, mirror: fetchMirrorNote.value }
+  return () => {
+    hasPlot.value = kept.hasPlot
+    lastFetchedData.value = kept.data
+    lastUnitTargets.value = kept.units
+    shown = kept.shown
+    shownState.value = kept.shown
+    fetchError.value = kept.error
+    fetchRefused.value = kept.refused
+    fetchMirrorNote.value = kept.mirror
+  }
+}
+
+/** Gives up the values under way (GH-5211): the request stops, its answer is not shown, and the form and what was on the screen are as they were */
+const showRow = ref<HTMLElement | null>(null)
+async function cancelStripes() {
+  fetchesStarted++
+  fetching.value?.abort()
+  settled?.()
+  settled = null
+  isLoading.value = false
+  refetchShownAfter = false
+  // the button that gave the load up goes with it: the focus goes to Show, which started it and can again
+  await nextTick()
+  focusShow()
+}
+
+/** Show, or the result's heading where another load has Show off */
+const resultHeading = ref<HTMLElement | null>(null)
+function focusShow() {
+  const show = showRow.value?.querySelector('button')
+  if (show && !show.disabled)
+    show.focus()
+  else
+    resultHeading.value?.focus()
 }
 
 /** Saves the stripes as a file: the size of the chart on the page, at a scale for a sharp raster image */
@@ -421,6 +468,7 @@ function csvComments(data: StripesValuesResponse): string[] {
 }
 
 function clearStripes() {
+  settled = null
   hasPlot.value = false
   lastFetchedData.value = null
   shown = null
@@ -669,12 +717,17 @@ defineExpose({
 
             <USeparator />
 
-            <div class="flex flex-col sm:flex-row gap-2">
-              <UButton
-                :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!selectedStation || isLoading"
-                :loading="isLoading" class="w-full" @click="fetchAndPlotStripes()"
-              />
-              <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" :disabled="!hasPlot && !isLoading && !fetchError" @click="clearStripes" />
+            <!-- the progress is in one box with its buttons, whose gap it takes only while something is shown -->
+            <div class="flex flex-col gap-4">
+              <div ref="showRow" class="flex flex-col sm:flex-row gap-2">
+                <UButton
+                  :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!selectedStation || isLoading"
+                  :loading="isLoading" class="w-full" @click="fetchAndPlotStripes()"
+                />
+                <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" :disabled="!hasPlot && !isLoading && !fetchError" @click="clearStripes" />
+              </div>
+
+              <LoadingProgress :active="isLoading" :label="t('loadingProgress.stations', { count: 1 }, 1)" :run="fetching" @cancel="cancelStripes" @focus-lost="focusShow" />
             </div>
           </div>
         </UCard>
@@ -712,7 +765,7 @@ defineExpose({
           <template #header>
             <div class="flex flex-wrap items-center gap-2">
               <UIcon name="i-ph-chart-bar" class="text-primary-600 dark:text-primary-500 shrink-0" />
-              <h2 class="text-lg font-bold">
+              <h2 ref="resultHeading" tabindex="-1" class="text-lg font-bold">
                 {{ t('stripes.visualizationTitle') }}
               </h2>
               <!-- the station of the stripes shown, with the control that keeps it as a place (GH-4793) -->

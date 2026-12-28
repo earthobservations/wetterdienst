@@ -3,11 +3,11 @@ import type { ParameterSelection } from '~/types/parameter-selection-state.type'
 import type { StationSelectionState } from '~/types/station-selection-state.type'
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { getQuery, setResponseStatus } from 'h3'
-import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { getQuery, setResponseHeader, setResponseStatus } from 'h3'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { clearNuxtData } from '#app'
-import { UApp } from '#components'
+import { UApp, UPagination, USelect } from '#components'
 import { useToast } from '#imports'
 import DataViewer from '~/components/DataViewer.vue'
 import QueryPanel from '~/components/QueryPanel.vue'
@@ -606,6 +606,98 @@ describe('dataViewer downloads', () => {
     items[2]!.click()
     await vi.waitFor(() => expect(saved).toHaveLength(1))
     expect(asked[0]!.stations).toBe('04411')
+  })
+
+  // the test's document has an abort reason that is no instance of its own `DOMException`, by which Nuxt knows an abort; a browser's is
+  function browserAbort() {
+    const controller = new AbortController()
+    controller.abort()
+    vi.stubGlobal('DOMException', controller.signal.reason.constructor)
+  }
+
+  it.each([[50, 2], [200, 1]])('keeps a page that exists when a load is cancelled after %d rows per page were chosen (GH-5211)', async (size, page) => {
+    browserAbort()
+    const hold = gate()
+    let asked = 0
+    const rows = Array.from({ length: 120 }, (_, index) => ({ ...row, value: index }))
+    registerEndpoint('/api/values', async () => {
+      asked++
+      if (asked > 1)
+        await hold.opened
+      return { values: rows }
+    })
+    const { wrapper, viewer, stationSelection } = await mountDataViewer()
+    const exposed = viewer.vm as unknown as { fetchData: () => Promise<boolean>, cancelFetch: () => Promise<void> }
+    await exposed.fetchData()
+    const pager = () => viewer.findComponent(UPagination)
+    pager().vm.$emit('update:page', 2)
+    await wrapper.vm.$nextTick()
+    stationSelection.value = byStation('04411')
+    await wrapper.vm.$nextTick()
+    void exposed.fetchData()
+    await wrapper.vm.$nextTick()
+    viewer.findComponent(USelect).vm.$emit('update:modelValue', size)
+    await wrapper.vm.$nextTick()
+    await exposed.cancelFetch()
+    await wrapper.vm.$nextTick()
+    hold.open()
+    expect(pager().props('page')).toBe(page)
+  })
+
+  it('puts back the rows of before when a load is cancelled, and offers the selection again (GH-5211)', async () => {
+    browserAbort()
+    const hold = gate()
+    let asked = 0
+    registerEndpoint('/api/values', async () => {
+      asked++
+      if (asked === 1)
+        return { values: [row] }
+      await hold.opened
+      return { values: [{ ...row, station_id: '04411', value: 7.25 }] }
+    })
+    const { wrapper, viewer, stationSelection } = await mountDataViewer()
+    const exposed = viewer.vm as unknown as { fetchData: () => Promise<boolean>, cancelFetch: () => Promise<void>, holdsSelection: boolean, valuesPending: boolean, loadingLabel: string }
+    await exposed.fetchData()
+    stationSelection.value = byStation('04411')
+    await wrapper.vm.$nextTick()
+    const reasons = abortsSeen()
+    const fetching = exposed.fetchData()
+    await wrapper.vm.$nextTick()
+    expect(exposed.valuesPending).toBe(true)
+    expect(exposed.loadingLabel).toBe('Loading values of 1 station …')
+
+    await exposed.cancelFetch()
+    await wrapper.vm.$nextTick()
+    expect(reasons.length).toBeGreaterThan(0)
+    expect(await fetching).toBe(false)
+    expect(exposed.valuesPending).toBe(false)
+    expect(exposed.holdsSelection).toBe(false)
+    expect(wrapper.text()).toContain('01048')
+    expect(wrapper.find('[data-testid="selection-changed"]').text()).not.toBe('')
+    // the late answer changes nothing
+    hold.open()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('7.25')
+    expect(document.body.textContent).not.toContain('Fetch Error')
+  })
+
+  it('leaves the empty table as it was when the first load is cancelled (GH-5211)', async () => {
+    browserAbort()
+    const hold = gate()
+    registerEndpoint('/api/values', async () => {
+      await hold.opened
+      return { values: [row] }
+    })
+    const { wrapper, viewer } = await mountDataViewer()
+    const exposed = viewer.vm as unknown as { fetchData: () => Promise<boolean>, cancelFetch: () => Promise<void>, holdsSelection: boolean, valuesPending: boolean, hasRows: boolean }
+    const empty = wrapper.text()
+    void exposed.fetchData()
+    await wrapper.vm.$nextTick()
+    await exposed.cancelFetch()
+    hold.open()
+    await flushPromises()
+    expect([exposed.valuesPending, exposed.holdsSelection, exposed.hasRows]).toEqual([false, false, false])
+    expect(wrapper.text()).toBe(empty)
   })
 
   it('keeps a cleared table empty when a fetch under way answers', async () => {
@@ -2832,5 +2924,93 @@ describe('dataViewer says what its numbers are (GH-4868, GH-4908)', () => {
     await vi.waitFor(() => expect(said()).toBe('Selection changed, press Show to update'))
     await fetchData(viewer)
     await vi.waitFor(() => expect(said()).toBe(''))
+  })
+})
+
+describe('dataViewer counting the stations of a load', () => {
+  // as once `/api/version` has answered
+  beforeEach(() => {
+    useState('server-limits-known').value = true
+  })
+  afterEach(() => {
+    useState('server-limits-known').value = false
+  })
+
+  const two = () => ref<StationSelectionState>({ ...byStation('01048'), selection: { stations: ['01048', '04411'].map(station_id => ({ station_id, name: station_id, start_timestamp: '2000-01-01T00:00:00Z', end_timestamp: '2030-01-01T00:00:00Z' }) as Station) }, dateRange: { startDate: '2020-01-01', endDate: '2020-01-10' } })
+  const stream = [
+    { metadata: { counts: { stations: 2, rows: 0 }, warnings: [] } },
+    { progress: { stations_done: 0, stations_total: 2 } },
+    row,
+    { progress: { stations_done: 1, stations_total: 2 } },
+    { progress: { stations_done: 2, stations_total: 2 } },
+    { end: { counts: { stations: 1, rows: 1 }, warnings: [] } },
+  ].map(line => `${JSON.stringify(line)}\n`).join('')
+  interface Counting { stationProgress: { done: number, total: number } | null }
+
+  it('asks for JSON while the server has not said its limits', async () => {
+    useState('server-limits-known').value = false
+    const asked: unknown[] = []
+    registerEndpoint('/api/version', (event) => {
+      setResponseStatus(event, 500)
+      return {}
+    })
+    registerEndpoint('/api/values', (event) => {
+      asked.push(getQuery(event).format)
+      return { values: [row] }
+    })
+    const { viewer } = await mountDataViewer(two())
+    await fetchData(viewer)
+    expect(asked).toEqual([undefined])
+  })
+
+  it('asks several stations as a stream and shows its rows and its count', async () => {
+    const asked: unknown[] = []
+    registerEndpoint('/api/values', (event) => {
+      asked.push(getQuery(event).format)
+      setResponseHeader(event, 'content-type', 'application/x-ndjson')
+      return stream
+    })
+    const { wrapper, viewer } = await mountDataViewer(two())
+    await fetchData(viewer)
+    expect(asked).toEqual(['ndjson'])
+    expect((viewer.vm as unknown as Counting).stationProgress).toEqual({ done: 2, total: 2 })
+    await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain('01048'))
+  })
+
+  it('asks for JSON where the server refuses the stream for its rows', async () => {
+    const asked: unknown[] = []
+    registerEndpoint('/api/values', (event) => {
+      const { format } = getQuery(event)
+      asked.push(format)
+      if (format !== 'ndjson')
+        return { values: [row] }
+      setResponseStatus(event, 400)
+      return { type: 'urn:wetterdienst:problem:limit-exceeded', status: 400, limit: 'stream_rows', maximum: 1, requested: 30 }
+    })
+    const { wrapper, viewer } = await mountDataViewer(two())
+    await fetchData(viewer)
+    await fetchData(viewer)
+    // the parameter is not at fault, so the next load asks for the stream again
+    expect(asked).toEqual(['ndjson', undefined, 'ndjson', undefined])
+    await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain('01048'))
+  })
+
+  it('asks a server without progress lines for JSON, and from then on', async () => {
+    const asked: unknown[] = []
+    registerEndpoint('/api/values', (event) => {
+      const { format } = getQuery(event)
+      asked.push(format)
+      if (format !== 'ndjson')
+        return { values: [row] }
+      setResponseStatus(event, 422)
+      return { status: 422, detail: 'x', errors: [{ loc: ['query', 'with_progress'], msg: 'Extra inputs are not permitted' }] }
+    })
+    const { wrapper, viewer } = await mountDataViewer(two())
+    await fetchData(viewer)
+    await fetchData(viewer)
+    expect(asked).toEqual(['ndjson', undefined, undefined])
+    expect((viewer.vm as unknown as Counting).stationProgress).toBeNull()
+    await vi.waitFor(() => expect(wrapper.find('tbody').text()).toContain('01048'))
+    useState('values-progress-refused').value = false
   })
 })
