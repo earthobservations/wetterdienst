@@ -337,13 +337,14 @@ series you stored before does not join the new one. From 1.0 a correction of thi
 
 ### Interpolation
 
-`interpolate` uses another method from 0.211.0 (GH-5191). Ask again for a series you stored, or keep it apart from new
-values.
+`interpolate` uses another method from 0.211.0 (GH-5191), and another zero rule for short intervals (GH-5195). Ask
+again for a series you stored, or keep it apart from new values.
 
 | Before | Now |
 | --- | --- |
 | linear within a triangle of the first four stations, nearest first, that surround the point | [natural neighbour weights](interpolation/method.md#which-stations-are-used) of all the stations around it: values differ |
 | four stations surrounding the point were needed | three are enough, so fewer values are null |
+| precipitation and new snow were 0 where the wet stations carried less than half of the weight, at every resolution | finer than daily, [30 % of the weight](interpolation.md#precipitation-and-zeros) is enough: fewer zeros and higher totals. Daily and coarser values, and totals named `_last_24h` or `_multiday`, keep the half |
 | `taken_station_ids` held four ids, one of them with no weight | the ids of the stations with a weight, two or more (one where a nearby station answers alone): split the column by its length |
 | `distance_mean` was the mean distance of the four | of the stations with a weight |
 | a station was weighed wherever it had a value | within the dates its station list gives as well (not for ECCC, forecasts and lists without dates) |

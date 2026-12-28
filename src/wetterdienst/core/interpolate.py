@@ -53,6 +53,7 @@ from wetterdienst.core.util import (
 )
 from wetterdienst.exceptions import LocationOutOfRangeError
 from wetterdienst.metadata.parameter_table import PARAMETERS
+from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.metadata import ParameterModel
 from wetterdienst.model.parameter_rows import EstimateLeftOut
 from wetterdienst.model.plausibility import leave_out_suspect
@@ -84,11 +85,30 @@ UTM_LATITUDE_MAX = 84
 # Occurrence thresholding is applied to the quantities the canonical parameter table marks
 # `zero_inflated`: linear interpolation between a station that recorded rain and one that recorded
 # none produces a spurious small positive, a drizzle that fell nowhere. We suppress those by also
-# interpolating a binary occurrence field and zeroing out the result when less than half of the
-# weight lies with stations that recorded a positive value. Which quantities those are is a property
-# of the quantity, so it is declared once in `metadata.parameter_table` rather than listed here.
-#: the share of the weight that counts as half, short of it by no more than the rounding of the weights
-_HALF = 0.5 - 1e-9
+# interpolating a binary occurrence field and zeroing out the result when too little of the weight
+# lies with stations that recorded a positive value (`occurrence_share`). Which quantities those are
+# is a property of the quantity, so it is declared once in `metadata.parameter_table` rather than
+# listed here.
+#: the share of the weight that must be wet, finer than daily and from a day up (`occurrence_share`)
+_SHARE_BELOW_A_DAY = 0.3
+_SHARE_FROM_A_DAY = 0.5
+_DAILY_AND_COARSER = (Resolution.DAILY, Resolution.MONTHLY, Resolution.ANNUAL)
+#: endings of the names that are a total over a day or more in a dataset of any resolution
+_NAMES_OF_A_DAY_OR_MORE = ("_last_24h", "_multiday")
+
+
+def occurrence_share(resolution: Resolution, parameter: str) -> float:
+    """Give the share of the weight that must lie with wet stations for an interpolated value to be kept.
+
+    0.3 for values finer than daily, 0.5 for daily and coarser ones, a 24 h or multi-day total in a finer dataset
+    included (GH-5195). Zeroing drops what the wet stations hold, and rain over a short time is often local, so a
+    half loses much of it: leaving out one DWD station at a time over a year, totals came out 14 % low at 10
+    minutes, 8 % at 1 hour and 3 % at 6 hours with 0.5, and 4 %, 2.5 % and 1 % with 0.3. Daily totals were 0.9 %
+    low with 0.5. The lower share costs a little on single values: 2 to 7 % more mean absolute error, and more
+    light drizzle. Only precipitation amounts were measured, and not at 1, 5 or 15 minutes.
+    """
+    from_a_day = resolution in _DAILY_AND_COARSER or parameter.endswith(_NAMES_OF_A_DAY_OR_MORE)
+    return _SHARE_FROM_A_DAY if from_a_day else _SHARE_BELOW_A_DAY
 
 
 class Weights:
@@ -678,7 +698,9 @@ def calculate_interpolation(
     for (resolution, dataset, parameter), param_data in param_dict.items():
         readings = param_data.values.drop("timestamp")
         if readings.width:
-            results = apply_interpolation(readings, stations_dict, weights, parameter=parameter)
+            results = apply_interpolation(
+                readings, stations_dict, weights, parameter=parameter, resolution=Resolution(resolution)
+            )
         else:
             results = _no_values(param_data.values.height)
         results = results.select(
@@ -719,6 +741,7 @@ def apply_interpolation(
     weights: Weights,
     *,
     parameter: str,
+    resolution: Resolution,
 ) -> pl.DataFrame:
     """Interpolate the readings of one parameter, one row per timestamp.
 
@@ -731,6 +754,7 @@ def apply_interpolation(
         stations_dict: dict containing the station data including the location
         weights: the weights of a set of stations
         parameter: parameter name
+        resolution: resolution of the dataset, which with the name sets `occurrence_share`
 
     Returns:
         DataFrame with the columns `value`, `distance_mean` and `taken_station_ids`, a row for each row of `values`
@@ -771,10 +795,10 @@ def apply_interpolation(
             pl.when(pl.col(station_id) > 0).then(pl.col(name)).otherwise(0.0)
             for station_id, name in zip(station_ids, weight, strict=True)
         )
+        # the share itself counts, short of it by no more than the rounding of the weights
+        enough = occurrence >= occurrence_share(resolution, parameter) - 1e-9
         # a station that answers alone is taken as it is
-        blend = (
-            pl.when((pl.col("taken_station_ids").list.len() == 1) | (occurrence >= _HALF)).then(blend).otherwise(0.0)
-        )
+        blend = pl.when((pl.col("taken_station_ids").list.len() == 1) | enough).then(blend).otherwise(0.0)
     return values.join(patterns, on=has, how="left", maintain_order="left").select(
         pl.when(pl.col("taken_station_ids").list.len() > 0).then(blend).alias("value"),
         "distance_mean",
