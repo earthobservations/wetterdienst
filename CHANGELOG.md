@@ -25,6 +25,11 @@ Types of changes:
 - The hint given for the old `skip_threshold` without `skip_empty` said it had no effect. It had one
   where `WD_TS_SKIP_EMPTY` was set, and the hint now says so. The warning for a leftover
   `WD_TS_SKIP_THRESHOLD` names the calls that used it as their share (GH-5222)
+### Added
+
+- REST API: `with_progress=true` has the `ndjson` answer of `values` say how many stations are done,
+  with rows or without. The answer then begins before the first station, and a failure or a timeout
+  on it is an `error` line instead of a status (GH-5219)
 
 ## [0.211.0] - 2026-12-28
 

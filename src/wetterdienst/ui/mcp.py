@@ -439,6 +439,8 @@ _REST_ONLY_ARGUMENTS = frozenset(
         "scale",
         "min_coverage",
         "min_coverage_by",
+        # a tool answers one body, which has no lines between the stations (GH-5219)
+        "with_progress",
         *_UNUSED_OPTIONS,
         # `ui.core.IGNORED_ESTIMATE_PARAMETERS`, which the routes take and ignore (GH-5191)
         "min_gain_of_value_pairs",

@@ -2418,5 +2418,14 @@
         "text": "“{button}” marks your place on the map. Nothing asks for your position before you press it. It is rounded to about 1 km and sent nowhere."
       }
     }
+  },
+  "loadingProgress": {
+    "cancel": "Cancel",
+    "elapsed": "Still loading. Time so far: {time}.",
+    "cancelled": "Loading cancelled.",
+    "stations": "Loading values of {count} station … | Loading values of {count} stations …",
+    "counted": "{done} of {count} station | {done} of {count} stations",
+    "interpolation": "Loading the interpolation …",
+    "summary": "Loading the summary …"
   }
 }

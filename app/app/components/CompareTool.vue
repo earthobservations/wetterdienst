@@ -5,6 +5,7 @@ import type { CompareLink, CompareSideLink, CompareView } from '~/utils/compare-
 import type { SideFacts } from '~/utils/compare-report'
 import type { CompareFetch, CompareRecords } from '~/utils/compare-source'
 import type { PlaceInLink } from '~/utils/place-link'
+import LoadingProgress from '~/components/LoadingProgress.vue'
 import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
@@ -219,7 +220,7 @@ function swap() {
 
 // ---- the answer -------------------------------------------------------------------------------------------------------------
 
-type Status = 'idle' | 'loading' | 'failed' | 'done'
+type Status = 'idle' | 'loading' | 'failed' | 'cancelled' | 'done'
 
 /** The two stations asked for, once both sides have one in the list, in the order of the sides */
 const asked = computed(() => {
@@ -236,6 +237,8 @@ const failure = ref('')
 /** The answers kept for the visit, by the stations and the years: a swap, a switch of the view or a return to a pair shown before asks nothing */
 const answers = new Map<string, CompareRecords>()
 let generation = 0
+/** The request of the load that is on screen, which Cancel and the next load that asks give up */
+let loading: AbortController | null = null
 
 const requestKey = computed(() => asked.value && askedPeriod.value ? `${[...asked.value].sort().join(',')}|${askedPeriod.value.from}/${askedPeriod.value.to}` : null)
 /** The years the records in hand were read for: the roll-up is made over them, not over what the fields say now */
@@ -262,12 +265,16 @@ async function load(keep = false, compared = false) {
     status.value = 'done'
     return
   }
+  let signal: AbortSignal | undefined
   if (!keep) {
     status.value = 'loading'
     failure.value = ''
+    loading?.abort()
+    loading = new AbortController()
+    signal = loading.signal
   }
   try {
-    const read = await fetchCompareRecords(compareFetch, [...ids].sort(), years)
+    const read = await fetchCompareRecords((url, options) => compareFetch(url, { ...options, signal }), [...ids].sort(), years)
     if (mine !== generation || (keep && (read.notRead.length || (compared && hasOutage(read)))))
       return
     // an answer that left a station unread, or in which DWD did not deliver every file, is shown as far as it goes and not kept: a later look asks again
@@ -287,6 +294,31 @@ async function load(keep = false, compared = false) {
   }
 }
 watch(requestKey, () => void load(), { immediate: true })
+
+/** What is loading is shown: from the first moment, before `load` has set the status */
+const isLoading = computed(() => status.value === 'loading' || status.value === 'idle')
+
+/** Gives up the load under way (GH-5211): the stations and years stay as chosen, and Retry asks for them again */
+const resultStatus = ref<HTMLElement | null>(null)
+async function cancelLoad() {
+  generation++
+  loading?.abort()
+  records.value = null
+  status.value = 'cancelled'
+  // the button that gave the load up goes with it: the focus goes to the way back
+  await nextTick()
+  resultStatus.value?.querySelector('button')?.focus()
+}
+
+/** Where the focus goes when the button that had it goes: the heading of the result */
+const resultHeading = ref<HTMLElement | null>(null)
+function focusHeading() {
+  resultHeading.value?.focus()
+}
+function retryCancelled() {
+  focusHeading()
+  void load()
+}
 
 // ---- the result ---------------------------------------------------------------------------------------------------------------
 
@@ -541,19 +573,26 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
           <template #header>
             <div class="flex items-center gap-2">
               <UIcon name="i-ph-scales" class="text-primary-600 dark:text-primary-500 shrink-0" />
-              <h2 :id="resultId" class="text-lg font-bold">
+              <h2 :id="resultId" ref="resultHeading" tabindex="-1" class="text-lg font-bold">
                 {{ t('compare.resultTitle') }}
               </h2>
             </div>
           </template>
 
+          <!-- outside the chain below, so that its live region is still there to say a load was cancelled -->
+          <div :class="period && isLoading ? 'flex min-h-48 items-center justify-center' : 'contents'" :data-testid="period && isLoading ? 'compare-loading' : undefined">
+            <LoadingProgress :active="!!period && isLoading" :label="t('compare.loading')" :run="requestKey" @cancel="cancelLoad" @focus-lost="focusHeading" />
+          </div>
+
           <div v-if="!period" class="text-sm text-muted" data-testid="compare-no-period">
             {{ t('compare.yearsInvalid', { min: MIN_SHARED_YEARS, max: MAX_PERIOD_YEARS }) }}
           </div>
 
-          <div v-else-if="status === 'loading' || status === 'idle'" class="flex h-48 items-center justify-center gap-2 text-muted" data-testid="compare-loading">
-            <UIcon name="i-ph-circle-notch" class="animate-spin" aria-hidden="true" />
-            {{ t('compare.loading') }}
+          <template v-else-if="isLoading" />
+
+          <div v-else-if="status === 'cancelled'" ref="resultStatus" class="flex flex-col items-center gap-2 py-8 text-center text-muted" data-testid="compare-cancelled">
+            <span>{{ t('loadingProgress.cancelled') }}</span>
+            <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="retryCancelled" />
           </div>
 
           <div v-else-if="status === 'failed'" role="alert" class="flex flex-col items-center gap-2 py-8 text-center text-red-600 dark:text-red-400" data-testid="compare-failed">

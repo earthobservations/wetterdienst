@@ -9,6 +9,7 @@ import type { DataRequest } from '~/utils/data-request'
 import type { SvgPart } from '~/utils/explorer-image'
 import type { ExplorerSeries } from '~/utils/explorer-model'
 import type { DetailStation } from '~/utils/value-details'
+import type { StationProgress } from '~/utils/values-stream'
 import { h } from 'vue'
 import ExplorerChart from '~/components/ExplorerChart.vue'
 import LimitNotice from '~/components/LimitNotice.vue'
@@ -30,6 +31,7 @@ import { timestampDate } from '~/utils/timestamp'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { valueDetails } from '~/utils/value-details'
 import { exportColumns, field, fieldText, valuesToCsv, valuesToJson } from '~/utils/values-export'
+import { countsStations, fetchCounted, refusesProgress, streamMaximum } from '~/utils/values-stream'
 
 const props = defineProps<{
   parameterSelection: ParameterSelectionState['selection']
@@ -47,6 +49,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const creditLine = useCreditLine()
 const serverLimits = useServerLimits()
+const serverLimitsKnown = useServerLimitsKnown()
 const { parameterLabel, resolutionLabel, datasetLabel } = useParameterLabel()
 const { settings: appSettings } = useSettings()
 
@@ -205,6 +208,41 @@ function abortGeojson(reason: string = TABLE_CHANGED) {
 }
 onScopeDispose(() => abortGeojson('unmounted'))
 
+// how many of the stations of the load in hand have been read, where it is asked for as a stream that says so (GH-5219)
+const stationProgress = shallowRef<StationProgress | null>(null)
+// a backend older than the progress lines refuses the parameter, and is asked for JSON from then on
+const progressRefused = useState('values-progress-refused', () => false)
+
+/** What the table's values are asked with: the stream that counts the stations where the request is one for it, else `$fetch` */
+async function fetchValues(url: string, options: Record<string, any>): Promise<unknown> {
+  const request = sentRequest.value
+  const maximum = streamMaximum(serverLimits.value)
+  // not before the server has said its limits: it may hold one body to fewer rows than the defaults
+  if (serverLimitsKnown.value && !progressRefused.value && request?.mode === 'station' && countsStations(request.context as Parameters<typeof countsStations>[0], maximum)) {
+    try {
+      const answer = await fetchCounted(url, options, {
+        maximum,
+        onProgress: (progress) => {
+          if (!options.signal?.aborted)
+            stationProgress.value = progress
+        },
+      })
+      if (answer)
+        return answer
+    }
+    catch (error) {
+      // a stream refused for its rows: the server's count is above the page's, and JSON has the answer or the refusal
+      if (limitRefusal(error)?.limit !== 'stream_rows') {
+        if (!refusesProgress(error))
+          throw error
+        progressRefused.value = true
+      }
+    }
+    stationProgress.value = null
+  }
+  return $fetch(url, options as Parameters<typeof $fetch>[1])
+}
+
 // One key for the table's values, whatever the request: a newer Fetch cancels one still under way
 // (useFetch's default `dedupe: 'cancel'`) and Clear aborts it (`clear`), so an answer they overtook never
 // reaches the table. Keyed by the request instead, as useFetch is by default, each request left an
@@ -213,6 +251,7 @@ const { data: valuesData, pending: valuesPending, error: valuesError, status: va
   () => sentRequest.value?.endpoint ?? '/api/values',
   {
     key: `${useId()}-values`,
+    $fetch: fetchValues as unknown as typeof $fetch,
     method: 'GET',
     // `with_metadata` brings the answer's own facts of each parameter, which the value details read their unit and
     // what a value is relative to (`aggregation`) from: only the fetch asks for it, not a download of the request
@@ -237,7 +276,7 @@ const inTour = !!inject(TOUR_FETCH_SCOPE, undefined)
 // The refusal of a limit (400, `limit-exceeded`) is a state of the table area and not a failure: the
 // numbers of the refusal, what can be done and the ways on, in the page's language (GH-3457). Any other
 // failure is the error below, with the backend's text. A refusal the page has no wording for stays an
-// error: the stream limit, which the page never asks for, and the stations a point reaches, where the
+// error: the stream limit, which a stream the page asked for never ends in (it is asked again as JSON), and the stations a point reaches, where the
 // remedy is the radius and not the selection
 function noticeFor(error: unknown, request: ValuesRequest | null) {
   const refusal = limitRefusal(error)
@@ -771,6 +810,57 @@ const downloadMenuItems = computed(() => {
 })
 
 // Manual fetch function
+interface Settled {
+  sent: ValuesRequest | null
+  fetched: ValuesRequest | null
+  data: typeof valuesData.value
+  error: typeof valuesError.value
+  status: typeof valuesStatus.value
+  page: number
+  pageSize: number
+}
+let settled: Settled | null = null
+let running: { controller: AbortController, request: ValuesRequest, answered: Promise<unknown> } | null = null
+
+/**
+ * Gives up the load under way and puts the table back as it was before it (GH-5211): the rows, the error or the hint, which the selection is then compared with,
+ * so that Show is offered again. `clear` would empty the table.
+ */
+async function cancelFetch() {
+  const cancelled = running
+  const before = settled
+  if (!cancelled || !before || !valuesPending.value)
+    return
+  cancelled.controller.abort()
+  await cancelled.answered
+  // a newer Fetch or a Clear since has its own
+  if (sentRequest.value !== cancelled.request)
+    return
+  sentRequest.value = before.sent
+  fetchedRequest.value = before.fetched
+  valuesData.value = before.data
+  valuesError.value = before.error
+  valuesStatus.value = before.status
+  // the page is one of the size it was chosen in, and the query panel, which stays in use during a load, may have left fewer rows
+  if (pageSize.value === before.pageSize)
+    currentPage.value = Math.min(before.page, Math.max(1, Math.ceil(displayData.value.length / pageSize.value)))
+}
+
+/** Hands the focus to the table area */
+function focusResult() {
+  contentBox.value?.focus()
+}
+
+// What is loading, for the progress display
+const loadingLabel = computed(() => {
+  const request = sentRequest.value
+  if (request?.mode === 'interpolation')
+    return t('loadingProgress.interpolation')
+  if (request?.mode === 'summary')
+    return t('loadingProgress.summary')
+  return request ? t('loadingProgress.stations', { count: request.stations.length }, request.stations.length) : t('dataViewer.loadingValues')
+})
+
 /** Fetches the selection; `true` once the request it sent is answered (rows, none, or a failure), `false` where a newer one or Clear took its place */
 async function fetchData(): Promise<boolean> {
   if (!canFetchData.value) {
@@ -780,16 +870,28 @@ async function fetchData(): Promise<boolean> {
   // a request of its own, so a Fetch of the same selection again is told apart by the checks below, with
   // a query of its own, so nothing done to the one sent reaches the selection it is compared with
   const request = { ...selectedRequest.value, query: { ...selectedRequest.value.query } }
+  // what Cancel goes back to: the state before a load, so not taken anew where one is still under way
+  if (!valuesPending.value)
+    settled = { sent: sentRequest.value, fetched: fetchedRequest.value, data: valuesData.value, error: valuesError.value, status: valuesStatus.value, page: currentPage.value, pageSize: pageSize.value }
+  const controller = new AbortController()
   sentRequest.value = request
   // the table is hidden until the answer, which starts at the first page again, whatever page is moved
   // to meanwhile
   currentPage.value = 1
-  await refreshValues()
+  stationProgress.value = null
+  const answered = refreshValues({ signal: controller.signal })
+  running = { controller, request, answered }
+  await answered
+  // given up: `cancelFetch` puts back what was there
+  if (controller.signal.aborted)
+    return false
   // a newer Fetch or a Clear since has its own; this one answers for the table only if it is still the
   // last one sent
   if (sentRequest.value !== request)
     return false
   fetchedRequest.value = valuesStatus.value === 'success' ? request : null
+  // nothing left to go back to, whose rows would else be held until the next Fetch
+  settled = running = null
   return true
 }
 
@@ -840,6 +942,7 @@ function clearData() {
   // aborts a fetch still under way, and empties the table and its error
   fetchedRequest.value = null
   sentRequest.value = null
+  settled = running = null
   clearValues()
 }
 
@@ -1085,6 +1188,12 @@ defineExpose({
   canFetchData,
   holdsSelection,
   valuesPending,
+  cancelFetch,
+  focusResult,
+  loadingLabel,
+  stationProgress,
+  /** The request under way, which the progress display times anew where one takes another's place */
+  loadingRequest: sentRequest,
   fetchErrorMessage,
   hasRows: computed(() => allValues.value.length > 0),
   chartFailed: computed(() => !!chartRef.value?.renderFailed),
