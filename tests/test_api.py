@@ -1071,6 +1071,8 @@ def test_api_nws_observation(default_settings: Settings) -> None:
 
 
 @pytest.mark.remote
+# up to 9 minutes in a green run: many pages of a slow API
+@pytest.mark.time_limit(1200)
 def test_api_eaufrance_hubeau(default_settings: Settings) -> None:
     """Test eaufrance hubeau API."""
     request = HubeauRequest(

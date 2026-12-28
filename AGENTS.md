@@ -97,7 +97,8 @@ Copy an existing provider; the steps are in `docs/contribution/services.md`. The
   a test that reaches upstream needs the marker or a rewrite that does without the network. Check a new test with
   `uv run poe "test:offline"`, not `poe test`: the remote tests warm the cache and the connection an unmarked test
   would then be served from.
-- A test not marked `remote`, `slow` or `explorer` that runs 300 s is failed as hung (`_fail_if_hung`). A `ProviderRateLimitError` is never rerun.
+- A test not marked `remote`, `slow` or `explorer` that runs 300 s is failed as hung (`_fail_if_hung`); a `remote` test
+  has a limit of its own (`_REMOTE_TIME_LIMIT`, `@pytest.mark.time_limit`). A `ProviderRateLimitError` is never rerun.
 
 ## Snapshots and baselines
 

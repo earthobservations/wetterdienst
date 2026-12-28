@@ -884,6 +884,8 @@ def test_rest_carries_the_warning_in_the_metadata_of_a_stations_answer() -> None
 
 
 @pytest.mark.remote
+# up to 9 minutes in a green run: many pages of a slow API
+@pytest.mark.time_limit(1200)
 def test_hubeau_station_belongs_to_exactly_one_resolution(default_settings: Settings) -> None:
     """Test that the live network places every station under a single interval.
 
@@ -1504,6 +1506,8 @@ def test_hubeau_window_starts_late_enough_to_be_accepted(monkeypatch: pytest.Mon
 
 
 @pytest.mark.remote
+# up to 9 minutes in a green run: many pages of a slow API
+@pytest.mark.time_limit(1200)
 def test_hubeau_live_site_id_is_the_site_of_every_station() -> None:
     """Test that every live station has a `site_id`, and that its code is the site's plus two characters (GH-4070)."""
     stations = (
