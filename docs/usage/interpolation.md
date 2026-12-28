@@ -127,15 +127,16 @@ interpolation answers **0** where the stations that recorded something carry too
 
 A station within 1 km answers alone, as it is. A summary takes one station's reading, zeros included.
 
-Rain over a short time is often local, so this matters most there:
+Rain over a short time is often local, so this matters most there. Measured with DWD stations all over Germany,
+December 2025 to November 2026, each left out and estimated from the others:
 
 - **Totals:** hourly values added up over a year came out 2.5 % lower than measured, 10-minute values 4 % lower.
-- **Single values:** of the hours estimated as wet, 17 % were dry. Ask a station's `values` where one hour matters.
+- **Single values:** of the hours estimated as wet (0.1 mm or more), 17 % were dry. Ask a station's `values` where one hour matters.
 - **Heavy rain:** the wettest 1 % of the hours came out about 25 % too low.
 - Estimated hours added up can give a little less than the estimate from daily values.
 
-How good are daily values? DWD stations were left out one at a time and estimated from the others (daily rain, 2018 to 2020, 88
-stations around Berlin, in the Harz and around Garmisch):
+How good are daily values? DWD stations were left out one at a time and estimated from the others (daily rain,
+2018 to 2020, 88 stations around Berlin, in the Harz and around Garmisch):
 
 - The mean error was 0.68 mm a day: 0.37 around Berlin, 0.65 in the Harz, 1.04 around Garmisch. Taking the nearest
   station instead gave 0.85 mm.
