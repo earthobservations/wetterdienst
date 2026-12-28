@@ -77,8 +77,8 @@ export interface ConvertResult {
 }
 
 const REPOSITORY = 'https://github.com/earthobservations/wetterdienst/blob/main/'
-/** The images of `docs/assets`, as the README names them for GitHub: the pages serve their own copy, which loads from no other host */
-const RAW_ASSETS = 'https://raw.githubusercontent.com/earthobservations/wetterdienst/main/docs/assets/'
+/** The README's icon, as it names it for GitHub and PyPI: the app has the same file of its own (`public/icon.svg`), which loads from no other host */
+export const README_ICON = 'https://raw.githubusercontent.com/earthobservations/wetterdienst/main/assets/icon.svg'
 /** The images of the app's own site, which the hosted instance may load (the pages are on it): the examples of `web-app/embedding.md` */
 const OWN_IMAGES = 'https://wetterdienst.eobs.org/'
 
@@ -86,8 +86,6 @@ function isForeign(src: string): boolean {
   return !src.startsWith(OWN_IMAGES)
 }
 
-/** Where the app serves `docs/assets` (not under `/_docs`, whose base the server's static handler would match as a prefix) */
-export const ASSETS_ROUTE = '/_doc-assets/'
 /** A comment in a file that is included where the app's text starts, which is after the badges of the README (images of other hosts) */
 export const APP_START = '<!-- docs-app-start -->'
 
@@ -328,16 +326,6 @@ function included(text: string, block: Block): string {
   return text.replace(/^\n+/, '')
 }
 
-/** The image of `docs/assets` where a path names one (from this page, or as the README names it for GitHub), or null */
-function assetOf(file: string, src: string): string | null {
-  if (src.startsWith(RAW_ASSETS))
-    return `${ASSETS_ROUTE}${src.slice(RAW_ASSETS.length)}`
-  if (/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src))
-    return null
-  const resolved = resolvePath(file, src)
-  return resolved.startsWith('assets/') ? `${ASSETS_ROUTE}${resolved.slice('assets/'.length)}` : null
-}
-
 /** Inline conversions of one line outside code: roles, links, images. Code spans are left alone. */
 function inline(line: string, ctx: Context): string {
   const { opts, problems } = ctx
@@ -349,7 +337,7 @@ function inline(line: string, ctx: Context): string {
     spans.push(span)
     return `\u0000${spans.length - 1}\u0000`
   })
-  text = text.replaceAll(RAW_ASSETS, ASSETS_ROUTE)
+  text = text.replaceAll(README_ICON, '/icon.svg')
   // an image of another host is not loaded (the pages' policy allows none, and the reader's address would go to the host): an image
   // that is a link (a badge) is its alt text, and a lone one a link to it
   text = text.replace(/\[!\[([^\]]*)\]\(((?:https?:)?\/\/[^)\s]+)\)\]/g, (whole, alt: string, src: string) => isForeign(src) ? `[${alt}]` : whole)
@@ -362,7 +350,7 @@ function inline(line: string, ctx: Context): string {
   })
   text = text.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/g, (_whole, bang: string, label: string, href: string, title: string) => {
     if (bang)
-      return `![${label}](${assetOf(opts.file, href) ?? href}${title})`
+      return `![${label}](${href}${title})`
     return `[${label}](${link(href, opts, problems)}${title})`
   })
 

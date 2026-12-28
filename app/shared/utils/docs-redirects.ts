@@ -6,7 +6,10 @@
 //   a file of Sphinx   the index of the words (`genindex.html`), its search (`search.html`), the sources of the pages (`_sources/`), the
 //                      theme's files (`_static/`), the list of the objects another project's Sphinx reads (`objects.inv`): the app has none of
 //                      them, so they lead to the documentation's home, which is where a reader of the old address can find the page
-//   an image           `_images/<name>` and `_static/icon.svg` are the images of `docs/assets`, which the app serves at `/_doc-assets/<name>`
+//   an image           `_images/<name>` and `_static/icon.svg`: the two charts lead to the page whose live example replaced them, the icon to the
+//                      app's own
+//
+// The images the app itself served at `/_doc-assets/<name>` (`docs/assets`, until GH-5175) lead on the same way.
 //
 // What Sphinx published is what a build of `docs/` writes (the `html` builder of the `docs/conf.py` that was removed with Sphinx: `sphinx_book_theme`, `autodoc2` with `apidocs`
 // excluded, `html_logo`, MyST-NB): the `.html` of every page, `genindex.html`, `search.html`, `searchindex.js`, `objects.inv`, `_sources/<page>.md`,
@@ -21,8 +24,23 @@
 
 import { MOVED_PAGES } from './docs-moved'
 
-/** The images of `docs/assets` that Sphinx published (`_images/` and `_static/`), which the app serves at `/_doc-assets/` */
-export const DOC_IMAGES: readonly string[] = ['interpolation.png', 'summary.png', 'icon.svg']
+/** Where the images that Sphinx published (`_images/` and `_static/`) lead */
+export const SPHINX_IMAGES: Readonly<Record<string, string>> = {
+  'interpolation.png': '/docs/usage/interpolation',
+  'summary.png': '/docs/usage/interpolation/method',
+  'icon.svg': '/icon.svg',
+}
+
+/** Where the files the app served at `/_doc-assets/` lead: the logo's variants, which are files of the repository alone now, to the app's own */
+export const ASSET_IMAGES: Readonly<Record<string, string>> = {
+  ...SPHINX_IMAGES,
+  'icon-avatar.svg': '/icon.svg',
+  'icon-avatar-500.png': '/icon.svg',
+  'logo.png': '/icon.svg',
+  'social-preview.png': '/og-image.png',
+}
+
+const lookUp = (table: Readonly<Record<string, string>>, name: string) => Object.hasOwn(table, name) ? table[name]! : null
 
 const HOME = '/docs'
 
@@ -49,8 +67,8 @@ const RULES: readonly Rule[] = [
   { pattern: /^(?:genindex|search|py-modindex|404)\.html$/, to: () => HOME },
   { pattern: /^(?:objects\.inv|searchindex\.js|\.buildinfo)$/, to: () => HOME },
   { pattern: /^(?:_sources|apidocs)(?:\/.*)?$/, to: () => HOME },
-  // an image or a file of the theme: the image of `docs/assets` it is, else the home
-  { pattern: /^(?:_images|_static)\/([\w.-]+)$/, to: match => DOC_IMAGES.includes(match[1]!) ? `/_doc-assets/${match[1]}` : HOME },
+  // an image or a file of the theme: where the image leads, else the home
+  { pattern: /^(?:_images|_static)\/([\w.-]+)$/, to: match => lookUp(SPHINX_IMAGES, match[1]!) ?? HOME },
   { pattern: /^_static(?:\/.*)?$/, to: () => HOME },
   // pages
   { pattern: /^index\.html$/, to: () => HOME },
@@ -65,6 +83,8 @@ const RULES: readonly Rule[] = [
  */
 export function docsRedirect(path: string): string | null {
   const [pathname = ''] = path.split('?', 1)
+  if (pathname.startsWith('/_doc-assets/'))
+    return lookUp(ASSET_IMAGES, pathname.slice('/_doc-assets/'.length))
   if (!pathname.startsWith('/docs/'))
     return null
   const below = pathname.slice('/docs/'.length)

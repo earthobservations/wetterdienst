@@ -15,6 +15,8 @@ const props = defineProps<{
   request: LiveRequest
   data: LiveData
   date: string
+  /** The id of the station compared, whose readings alone are drawn against the estimate */
+  compared?: string
 }>()
 
 const emit = defineEmits<{ select: [date: string] }>()
@@ -37,7 +39,9 @@ function option() {
     const values = dates().map(date => readings[date] ?? null)
     return summary ? readingPoints(values) : values
   }
-  const stationSeries = data.stations.map((station, slot) => ({
+  // a comparison has two lines: what the station measured, and the estimate without it
+  const drawn = props.compared ? data.stations.filter(station => station.id === props.compared) : data.stations
+  const stationSeries = drawn.map((station, slot) => ({
     name: station.name,
     type: 'line' as const,
     data: pointsOf(data.readings[station.id] ?? {}),
@@ -115,8 +119,8 @@ function option() {
         const lines = [dayText(row.date), `${summary ? 'Summary' : 'Estimate'}: ${valueText(row.value, data.unit)}`]
         if (summary && row.taken[0])
           lines.push(`Taken from ${data.stations[slotOf(row.taken[0])]?.name}`)
-        for (const station of data.stations)
-          lines.push(`${station.name}: ${valueText(data.readings[station.id]?.[row.date], data.unit)}`)
+        for (const station of drawn)
+          lines.push(`${props.compared ? 'Measured' : station.name}: ${valueText(data.readings[station.id]?.[row.date], data.unit)}`)
         for (const line of lines) {
           const p = document.createElement('div')
           p.textContent = line
@@ -178,6 +182,6 @@ watch([() => props.data, () => props.date, theme], draw)
     ref="root"
     class="h-full w-full"
     role="img"
-    :aria-label="`Chart of ${PARAMETER_LABELS[request.parameter].toLowerCase()} by day: the ${request.mode === 'summary' ? 'summary' : 'estimate'} and the stations' readings. The table below holds the values of the day shown.`"
+    :aria-label="`Chart of ${PARAMETER_LABELS[request.parameter].toLowerCase()} by day: the ${request.mode === 'summary' ? 'summary' : 'estimate'} and ${compared ? 'what the station left out measured' : 'the stations\' readings'}. The table below holds the values of the day shown.`"
   />
 </template>

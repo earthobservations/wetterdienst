@@ -8,14 +8,13 @@
 //   llms/           `llms.txt` and `llms-full.txt`, which the server answers at `/llms.txt` and `/llms-full.txt` (`server/routes/`), with the address of the
 //                   instance in the place of the stand-in the build writes (`shared/utils/docs-llms.ts`), and `docs-pages.json`, the list of the
 //                   pages for the sitemap and the head of each (`shared/utils/docs-pages.ts`, GH-4667)
-//   assets/         the images of `docs/assets`, which the pages show (`/_doc-assets/<image>`)
 // All of it is a build output (git-ignored). `modules/docs/index.ts` runs this when Nuxt starts; `tests/unit/docs-tree.test.ts`
 // runs it over the real tree, which is the check of the links, the anchors, the `{term}` and `{ref}` of the pages.
 
 import type { DocsNavGroup, DocsNavNode } from '../../app/utils/docs-navigation'
 import type { SeoDocsPage } from '../../shared/utils/docs-pages'
 import type { IndexedPage } from './search'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { LLMS_SITE } from '../../shared/utils/docs-llms'
@@ -95,7 +94,7 @@ export interface BuildOptions {
 function walk(dir: string): string[] {
   const found: string[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith('_') || entry.name === 'assets')
+    if (entry.name.startsWith('_'))
       continue
     const path = join(dir, entry.name)
     if (entry.isDirectory())
@@ -157,10 +156,6 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
     problems.push(`${paths.source} is not there: the build has no documentation`)
     return { pages: [page], navigation, problems, stats }
   }
-
-  // the images the pages show, beside the files the server publishes (a folder outside the app is not served by the development server)
-  if (existsSync(join(paths.source, 'assets')))
-    cpSync(join(paths.source, 'assets'), join(paths.work, 'assets'), { recursive: true })
 
   const sources = new Map(walk(paths.source).map(path => [path.slice(paths.source.length + 1), readFileSync(path, 'utf8')]))
   const files = [...sources.keys()].sort()
