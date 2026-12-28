@@ -31,7 +31,8 @@ This is no failure: an empty frame in Python, exit 0 with that line on stderr, a
   `stations`.
 - **`no-station-within-distance`**: no station near the point of `interpolate` or `summarize`. Widen the radius, as
   the warning says.
-- **`parameter-not-estimated`**: the estimate does not cover the parameter. Ask `summarize` or a station's `values`.
+- **`parameter-not-estimated`**: the estimate does not cover the parameter. Ask a station's `values`, or `summarize`
+  where the warning says it answers.
 - **`point-not-surrounded`**: stations do not surround the point. Use `summarize`, or a wider distance.
 - **`unknown-station`**: the station has none of the parameters. Ask `stations` with the same `parameters` first.
 - **`parameter-without-rows`**: the source has nothing of it there. Check the station's `start_timestamp` and
@@ -264,11 +265,12 @@ that is a [bug to report](#reporting-a-problem). The request itself was valid.
 
 ### `No station found ... went without the directory` (502)
 
-The lookup of the stations skipped a directory of the provider's server (empty, missing, or with no description), so a
-station only it lists is not found. The station may well exist: try again later.
+`interpolate` or `summarize` at a station id, or a selection by `region`: the lookup of the stations skipped a directory
+of the provider's server (empty, missing, or with no description), so what only it lists is not found. The station may
+well exist: try again later.
 
-A 404 for the same station means every
-directory was listed and none has it, or the skipped one lists files and this is not one of them.
+A 404 for the same station of an estimate means every directory was listed and none has it, or the skipped one lists
+files and this is not one of them.
 
 ### `upstream-quota-exhausted` (503) or `ProviderRateLimitError`
 

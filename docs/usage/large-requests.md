@@ -500,7 +500,7 @@ An answer that is not refused but long is cut to 40,000 characters, `metadata` a
 The Explorer calls the REST API, so it is held to the backend's limits (see
 [Large selections](../web-app/explorer.md#large-selections)). It works with them in three ways:
 
-- **A long record** starts with the newest window that fits the date range, with a note under the fields.
+- **A long record of a selection of stations** starts with the newest window that fits the date range, with a note under the fields.
   **Clear date range** asks for everything.
 - **A refused request** is a state of the table, not an error. It says what to narrow, and **Show only the newest
   data** fills in the newest window that fits.
@@ -509,7 +509,7 @@ The Explorer calls the REST API, so it is held to the backend's limits (see
 <details>
 <summary>Details of each, and using the API behind the app</summary>
 
-- The newest window is used when the record is more than 90 % of one answer. The dates you type or share are never
+- For a selection of stations, the newest window is used when their whole record is more than 90 % of one answer. The dates you type or share are never
   replaced, while the selection stays within one dataset.
 - For the values of stations, a required range (1, 5 and 10 minute data) starts
   with the newest window of at most 100,000 values, where one day of it fits.

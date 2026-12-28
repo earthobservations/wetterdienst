@@ -306,7 +306,9 @@ none writes it. It comes from:
   [Compact format](compact.md#history))
 - `providers`, `coverage`, `statistics`, `station-ids`, `kostra`, `glossary`, `alerts`, `storm-cells` and `issues`
 
-- Their answers are `ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()`,
+The answers of the commands in the last item come from their own methods:
+
+- They are `ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()`,
   `StatisticsResult.to_compact()`, `StationIdSearchResult.to_compact()`, `DwdKostraResult.to_compact()`,
   `wetterdienst.io.compact.glossary_text()`, `DwdWeatherAlertResult.to_compact()`, `DwdStormCellsResult.to_compact()`
   and `wetterdienst.ui.core.get_issues_compact()`.
