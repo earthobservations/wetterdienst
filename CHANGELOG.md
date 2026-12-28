@@ -16,6 +16,11 @@ Types of changes:
 
 ## [Unreleased]
 
+### Security
+
+- A password, token or other secret given in the query of an export target
+  (`postgresql://host/db?user=me&password=...`) was printed in the log. Its value now reads `***`.
+  Change such a secret where those logs were kept or shared (GH-5220)
 ### Fixed
 
 - ECCC: the licence address in the metadata and the `Link` header of every answer was a page that
@@ -33,12 +38,9 @@ Types of changes:
 
 ### Fixed
 
-- The OpenAPI schema names `distance` (km) on the stations of `values`, `stations` and `history`,
-  which a selection by a point has always answered; a generated client now knows it (GH-5180)
-- The row limit of the REST API no longer counts a station only up to the end date of its station
-  list, which lags the data: a date at most a week old (62 days monthly, 732 annual) counts to now,
-  and an end at midnight UTC to the end of its day. Estimates are higher, so a request near the
-  limit that was let through before can be a 400 `limit-exceeded` (GH-5149)
+- CLI: `fields` answers an empty or missing directory at DWD with one line and exit 1, not a
+  traceback. `describe_fields` refuses a language other than `en` or `de` before anything is
+  fetched (GH-4920)
 - `summarize` with an `elevation` now tells (`elevation-unknown`, or the refusal where nothing is
   answered) of a parameter no station in reach has a height for also where it had read enough
   before reaching those stations, or they had no reading of it, instead of leaving it out without a

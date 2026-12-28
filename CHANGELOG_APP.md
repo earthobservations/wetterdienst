@@ -16,12 +16,6 @@ Types of changes:
 
 ## [Unreleased]
 
-### Fixed
-
-- The rows the Explorer and the Query tool estimate no longer end at a station list's end date,
-  which lags the data: the date range the Explorer suggests for a station that still reports ends
-  today, and the Query tool can refuse a request near the server's limit before it is made (GH-5149)
-
 ### Added
 
 - A load in the Explorer, the climate stripes or the station comparison that takes more than a few
@@ -29,6 +23,18 @@ Types of changes:
 - A slow load of several stations in the Explorer shows how many of them are read, as "3 of 12
   stations". This needs a backend of 0.212.0 or later; with an older one the time and Cancel stay
   (GH-5219)
+
+### Fixed
+
+- the widget's station lookup is given up after 90 seconds and offers a Retry, and the station
+  lookups of the Forecast's UV and pollen panel are given up after the same time, so that the next
+  station asks for the pollen regions again (GH-5199)
+- a position the browser gives after the reader chose a point on the Heavy-rainfall page, and a
+  "Use my location" or saved-place lookup answered after a station chosen under a place on the
+  Forecast page, no longer replace that choice (GH-5200)
+- on the map, a position that arrives after the station of the address has loaded is picked, and
+  Back to a bare `/map` drops the linked position still waiting for the list. On the start page, a
+  position the browser gives after Back, Forward or a link to another place is not used (GH-5202)
 
 ## [0.72.0] - 2026-12-28
 
