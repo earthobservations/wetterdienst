@@ -16,6 +16,12 @@ Types of changes:
 
 ## [Unreleased]
 
+### Fixed
+
+- `summarize` with an `elevation` now tells (`elevation-unknown`, or the refusal where nothing is
+  answered) of a parameter no station in reach has a height for also where it had read enough
+  before reaching those stations, instead of leaving it out without a word (GH-5179)
+
 ## [0.211.0] - 2026-12-28
 
 ### Deprecated

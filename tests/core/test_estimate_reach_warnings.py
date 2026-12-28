@@ -1862,3 +1862,39 @@ def test_four_stations_of_known_height_that_do_not_surround_the_point_are_told_a
     assert result.df["value"].to_list() == [None]
     (warning,) = recorded_warnings()
     assert warning["code"] == "point-not-surrounded"
+
+
+# --- no station in reach reports a height (GH-5179) --------------------------------------------------------------
+
+#: one station 11 km north of INSIDE, and one 33 km north of it, neither with a height
+ONE_NEAR_ONE_FAR = {"60001": (52.1, 8.0, "Near"), "60002": (52.3, 8.0, "Far")}
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+@pytest.mark.parametrize("answered", [True, False])
+def test_a_parameter_no_station_in_reach_has_a_height_for_is_told_also_where_the_walk_stops_before_them(
+    monkeypatch: pytest.MonkeyPatch, estimate: str, *, answered: bool
+) -> None:
+    """Precipitation, at 20 km, ends the walk before the station that holds temperature, which the list shows has none.
+
+    It is told from the list: warned about where something else is answered, refused where nothing is, and once.
+    """
+    readings = {
+        "60001": {"precipitation_amount": {DAY: 1.0} if answered else {}},
+        "60002": {"temperature_air_mean_2m": {DAY: 15.0}},
+    }
+    _serve(monkeypatch, ONE_NEAR_ONE_FAR, readings, elevations={"60001": None, "60002": None})
+    begin_response()
+    options = Options(estimate_radius={"precipitation_amount": 20.0}, estimate_nearby_radius=15.0)
+    request = _request(TEMPERATURE, PRECIPITATION, options=options)
+
+    if not answered:
+        with pytest.raises(NoStationsWithElevationError, match="temperature_air_mean_2m"):
+            getattr(request, estimate)(INSIDE, elevation=500)
+        return
+    result = getattr(request, estimate)(INSIDE, elevation=500)
+
+    assert _value_of(result, "precipitation_amount") == 1.0
+    [warning] = _told("elevation-unknown")
+    assert TEMPERATURE in warning["message"]
+    assert PRECIPITATION not in warning["message"]
