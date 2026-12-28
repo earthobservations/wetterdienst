@@ -6,6 +6,7 @@ import { fetchRetrying } from '~/utils/fetch-retry'
 import { FORECAST_QUANTITIES, meteogramUnitsKey, meteogramValuesSettings, MOSMIX_METEOGRAM } from '~/utils/meteogram'
 import { backendFailure, describeRequestError, failureOfFetch } from '~/utils/request-error'
 import { unitsOfAnswer } from '~/utils/units'
+import { withinDeadline } from '~/utils/within-deadline'
 
 // the request of the forecast page, which the map's panel and the widget make as well
 const MOSMIX = MOSMIX_METEOGRAM
@@ -59,7 +60,8 @@ const error = computed(() => failure.value ? describeRequestError(failure.value,
 
 async function loadStation(id: string) {
   try {
-    const res = await $fetch<{ stations: Station[] }>('/api/stations', {
+    // given up after a while (GH-5199): one that neither answers nor fails held the loading line until a reload
+    const res = await withinDeadline(signal => $fetch<{ stations: Station[] }>('/api/stations', {
       query: {
         provider: MOSMIX.provider,
         network: MOSMIX.network,
@@ -67,7 +69,8 @@ async function loadStation(id: string) {
         stations: id,
       },
       ...API_FETCH,
-    })
+      signal,
+    }))
     station.value = (res.stations ?? [])[0] ?? null
     // the backend answers a station id it does not know with no station, not with a failure
     if (!station.value)

@@ -40,8 +40,11 @@ const props = withDefaults(defineProps<{
 }>(), { keepOffered: true })
 
 const emit = defineEmits<{
-  /** The button is pressed: the position follows once the browser has given it, and the reader may have chosen something else by then */
-  press: []
+  /**
+   * The button is pressed: the position follows once the browser has given it, and the reader may have chosen something else by then. `asked` is that
+   * position (null where there is none), for a page whose button may have left it by then, when `position` is no longer emitted (GH-5202)
+   */
+  press: [asked: Promise<Point | null>]
   /** The position, rounded, after a press of the button */
   position: [point: Point]
   /** The position was forgotten from the "Stored" control: where the focus goes is the page's when there is no button here */
@@ -77,8 +80,9 @@ const working = computed(() => busy.value)
 const failureText = computed(() => failure.value ? t(`location.${failure.value}`) : '')
 
 async function press() {
-  emit('press')
-  const point = await locate()
+  const asked = locate()
+  emit('press', asked)
+  const point = await asked
   if (point)
     emit('position', point)
 }

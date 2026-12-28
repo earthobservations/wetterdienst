@@ -18,8 +18,8 @@ _EcccObservationMetadataSpec = {
     # SPDX identifier; docs/data/provider/eccc/index.md says what it allows and what points the other way (GH-2567)
     "license": LicenseModel(
         spdx_id=None,
-        name="Environment and Climate Change Canada Data Server End-use Licence",
-        url="https://eccc-msc.github.io/open-data/licence/readme_en/",
+        name="Environment and Climate Change Canada Data Services End-use Licence",
+        url="https://eccc-msc.github.io/open-data/en/licence/",
     ),
     # section 3 of the licence: the attribution statement the provider specifies, else "you must use" the second
     # sentence, and the collections specify none; the first is the licence's example of the separate duty to

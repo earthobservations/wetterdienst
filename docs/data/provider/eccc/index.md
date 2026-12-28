@@ -10,17 +10,18 @@
 ## License
 
 Wetterdienst reports the
-[Environment and Climate Change Canada Data Server End-use Licence](https://eccc-msc.github.io/open-data/licence/readme_en/)
+[Environment and Climate Change Canada Data Services End-use Licence](https://eccc-msc.github.io/open-data/en/licence/)
 (version 2.1.1, August 2026) as `license` for ECCC, with the credit line "Data Source: Environment and Climate Change
 Canada. Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada."
-as `attribution`.
+as `attribution`. The licence is titled "Data Services", and the statement it asks for says "Data Server": the credit
+line quotes the statement as the licence words it.
 
 **How we know.** The OpenAPI document of the API the library reads, MSC GeoMet (`https://api.weather.gc.ca/openapi?f=json`,
 read 2026-11-05), names that licence in its `info.license` and lists the collections `climate-stations`,
 `climate-hourly`, `climate-daily` and `climate-monthly`, which are the ones the library reads. The collections state no
 licence of their own.
 
-**What the licence allows.** In our words, from the text read on 2026-11-05: a worldwide, royalty-free, perpetual,
+**What the licence allows.** In our words, from the text read on 2026-12-28: a worldwide, royalty-free, perpetual,
 non-exclusive licence to use the information, commercial use included, to copy, modify, publish, translate, adapt and
 distribute it in any medium or format for any lawful purpose. Weather alerts must be reproduced without altering their
 content or intent. The conditions are in section 3:
@@ -48,8 +49,8 @@ it hands over (it is reshaped into one table, parameters are renamed and units c
 every answer says in its `processing_note`. Section 9 says that the use of the information is governed by the licence in
 force on the date you accessed it, so a newer version of the licence than the one read here applies to a later access.
 
-**What the usage policy asks of a caller.** The [MSC Open Data Services Usage Policy](https://eccc-msc.github.io/open-data/usage-policy/readme_en/)
-"complements the End-use licence" (read 2026-11-06). For MSC GeoMet, which serves the API the library reads, it asks you to:
+**What the usage policy asks of a caller.** The [MSC Open Data Services Usage Policy](https://eccc-msc.github.io/open-data/en/usage-policy/)
+"complements the End-use licence" (read 2026-12-28). For MSC GeoMet, which serves the API the library reads, it asks you to:
 
 - "Clearly display the data source attribution as required by the End-use licence", and "Request and retrieve only data
   you intend to use".

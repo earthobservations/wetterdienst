@@ -234,6 +234,10 @@ def request_stations(
                 if placements is not None:
                     placements[station["station_id"]] = place_station(station, elevation)
     left_out.warn()
+    # the walk may stop before the stations of a parameter the ranking shows no station in reach has a height for, and
+    # turns none of them away itself: noted from the ranking, so that it is told as well (GH-5179)
+    for key in unanswerable:
+        dropped_for_elevation.setdefault(key, DroppedForElevation(count=counts[key].total, nearest=counts[key].nearest))
     return stations_dict, param_dict, dropped_for_elevation
 
 
