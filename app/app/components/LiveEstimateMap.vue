@@ -136,9 +136,9 @@ function fit() {
   const bounds = L.latLngBounds([[props.request.latitude, props.request.longitude]])
   for (const station of props.stations)
     bounds.extend([station.latitude, station.longitude])
-  // with no station to frame, far enough out to show where the point lies. The margin is narrow, as 30 px cost a whole zoom level near Frankfurt,
-  // but wider on the left, where the zoom buttons would lie over a mark
-  map.fitBounds(bounds, { paddingTopLeft: [64, 20], paddingBottomRight: [20, 20], maxZoom: props.stations.length ? 11 : 8, animate: false })
+  // with no station to frame, far enough out to show where the point lies. The margins clear what lies over the map, the zoom buttons on the left
+  // and the attribution (17 px) at the bottom, and are no wider: 30 px above and below cost a whole zoom level near Frankfurt
+  map.fitBounds(bounds, { paddingTopLeft: [64, 16], paddingBottomRight: [20, 32], maxZoom: props.stations.length ? 11 : 8, animate: false })
 }
 
 onMounted(() => {
