@@ -16,9 +16,11 @@ import pytest
 from polars.testing import assert_frame_equal
 
 from wetterdienst import Options, Settings
-from wetterdienst.core.interpolate import Weights, apply_interpolation
+from wetterdienst.core.interpolate import Weights, apply_interpolation, calculate_interpolation, occurrence_share
+from wetterdienst.core.util import _ParameterData
 from wetterdienst.exceptions import NoStationsWithElevationError, StationNotFoundError
 from wetterdienst.metadata.parameter_table import PARAMETERS
+from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.schema import INTERPOLATED_SCHEMA
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest
@@ -39,6 +41,7 @@ def _interpolate_row(
     utm_x: float = 495_000.0,
     utm_y: float = 5_495_000.0,
     nearby_station_distance: float | None = None,
+    resolution: Resolution = Resolution.DAILY,
 ) -> tuple[float | None, list[str]]:
     """Interpolate the readings of one timestamp, and give the value and the stations taken."""
     df = apply_interpolation(
@@ -46,6 +49,7 @@ def _interpolate_row(
         stations_dict,
         Weights(stations_dict, (utm_x, utm_y), nearby_station_distance),
         parameter=parameter,
+        resolution=resolution,
     )
     return df.item(0, "value"), df.get_column("taken_station_ids").to_list()[0]
 
@@ -67,7 +71,7 @@ _STATIONS_DICT: dict = {
 
 
 def test_occurrence_threshold_zeroes_sparse_precipitation() -> None:
-    """Interpolated precipitation must be zeroed when occurrence index < 0.5.
+    """A daily value is zeroed when the occurrence index is below 0.5.
 
     Fewer than half of surrounding stations recorded a positive value triggers zeroing.
     """
@@ -108,6 +112,135 @@ def test_occurrence_threshold_applies_to_snow_depth_new() -> None:
     row = {"A": 0.0, "B": 0.0, "C": 0.0, "D": 3.0}
     value, _ = _interpolate_row(row, _STATIONS_DICT, parameter="snow_depth_new")
     assert value == 0.0, "Expected zero for snow_depth_new when fewer than half of stations have new snow"
+
+
+_FINER_THAN_DAILY = {
+    Resolution.MINUTE_1,
+    Resolution.MINUTE_5,
+    Resolution.MINUTE_6,
+    Resolution.MINUTE_10,
+    Resolution.MINUTE_15,
+    Resolution.HOURLY,
+    Resolution.HOUR_6,
+    Resolution.SUBDAILY,
+}
+_DAILY_OR_COARSER = {Resolution.DAILY, Resolution.MONTHLY, Resolution.ANNUAL}
+
+
+@pytest.mark.parametrize("resolution", list(Resolution))
+def test_occurrence_share_of_each_resolution(resolution: Resolution) -> None:
+    """Every resolution is on one side: a new member must be put on one here."""
+    assert resolution in _FINER_THAN_DAILY | _DAILY_OR_COARSER
+    assert occurrence_share(resolution, "precipitation_amount") == (0.3 if resolution in _FINER_THAN_DAILY else 0.5)
+
+
+@pytest.mark.parametrize(
+    ("parameter", "share"),
+    [
+        ("precipitation_amount_last_24h", 0.5),
+        ("precipitation_amount_significant_weather_last_24h", 0.5),
+        ("snow_depth_new_last_24h", 0.5),
+        ("precipitation_amount_multiday", 0.5),
+        ("precipitation_amount_last_21h", 0.3),
+        ("precipitation_amount_last_12h", 0.3),
+        ("precipitation_amount_day", 0.3),
+        ("precipitation_amount_night", 0.3),
+        ("snow_depth_new_last_6h", 0.3),
+    ],
+)
+def test_occurrence_share_of_an_accumulation_in_an_hourly_dataset(parameter: str, share: float) -> None:
+    """A total over a day or more is treated as a daily value wherever it is held."""
+    assert occurrence_share(Resolution.HOURLY, parameter) == share
+    assert PARAMETERS[parameter].zero_inflated
+
+
+def _on_a_line() -> tuple[dict, dict]:
+    """Give a wet and a dry station 1 km apart: `x` metres from the wet one, its share of the weight is 1 - x/1000."""
+    return {"wet": (0.0, 0.0, 1.0), "dry": (1000.0, 0.0, 1.0)}, {"wet": 10.0, "dry": 0.0}
+
+
+@pytest.mark.parametrize(
+    ("resolution", "wet_share", "expected"),
+    [
+        (resolution, wet_share, expected)
+        for resolution, share in [
+            (Resolution.MINUTE_10, 0.3),
+            (Resolution.HOURLY, 0.3),
+            (Resolution.HOUR_6, 0.3),
+            (Resolution.SUBDAILY, 0.3),
+            (Resolution.DAILY, 0.5),
+            (Resolution.MONTHLY, 0.5),
+            (Resolution.ANNUAL, 0.5),
+        ]
+        # below, at and above the share: at it, the value is kept
+        for wet_share, expected in [(share - 0.01, 0.0), (share, 10 * share), (share + 0.01, 10 * (share + 0.01))]
+    ],
+)
+def test_occurrence_threshold_on_both_sides_and_at_the_share(
+    resolution: Resolution, wet_share: float, expected: float
+) -> None:
+    """The estimate is the wet station's part from the share on, and 0 below it."""
+    stations, row = _on_a_line()
+    value, _ = _interpolate_row(
+        row,
+        stations,
+        parameter="precipitation_amount",
+        utm_x=1000.0 * (1 - wet_share),
+        utm_y=0.0,
+        resolution=resolution,
+    )
+    assert value == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("resolution", "stations_in_ring", "wet"), [(Resolution.HOURLY, 10, 3), (Resolution.DAILY, 4, 2)]
+)
+def test_occurrence_threshold_takes_a_share_that_rounding_leaves_short(
+    resolution: Resolution, stations_in_ring: int, wet: int
+) -> None:
+    """Weights of exactly the share can add up to a hair less, which still counts."""
+    angles = [2 * math.pi * i / stations_in_ring for i in range(stations_in_ring)]
+    stations = {f"s{i}": (1000 * math.cos(a), 1000 * math.sin(a), 1.0) for i, a in enumerate(angles)}
+    start = 1 if stations_in_ring == 10 else 0
+    wet_ids = {f"s{(start + i) % stations_in_ring}" for i in range(wet)}
+    weights = Weights(stations, (0.0, 0.0), None)(tuple(stations))
+    assert weights is not None
+    share = occurrence_share(resolution, "precipitation_amount")
+    assert sum(weight for station_id, weight in weights.items() if station_id in wet_ids) < share
+
+    value, _ = _interpolate_row(
+        {station_id: 10.0 if station_id in wet_ids else 0.0 for station_id in stations},
+        stations,
+        parameter="precipitation_amount",
+        utm_x=0.0,
+        utm_y=0.0,
+        resolution=resolution,
+    )
+
+    assert value == pytest.approx(10 * share)
+
+
+@pytest.mark.parametrize(
+    ("resolution", "parameter", "expected"),
+    [
+        ("hourly", "precipitation_amount", 4.0),
+        ("10_minutes", "precipitation_amount", 4.0),
+        ("daily", "precipitation_amount", 0.0),
+        ("hourly", "precipitation_amount_last_24h", 0.0),
+    ],
+)
+def test_calculate_interpolation_takes_the_share_of_the_dataset(
+    resolution: str, parameter: str, expected: float
+) -> None:
+    """The resolution and the name of the parameter decide, as `interpolate` hands them over."""
+    stations, row = _on_a_line()
+    data = _ParameterData(
+        pl.DataFrame({"timestamp": [dt.datetime(2026, 1, 1, tzinfo=dt.UTC)], **{k: [v] for k, v in row.items()}}),
+    )
+
+    df = calculate_interpolation(600.0, 0.0, stations, {(resolution, "data", parameter): data}, None)
+
+    assert df.get_column("value").to_list() == [expected]
 
 
 def test_occurrence_based_parameters_set_contains_all_precipitation_variants() -> None:
@@ -480,8 +613,11 @@ def test_apply_interpolation_with_collinear_stations_is_linear_between_the_neare
 
 
 @pytest.mark.parametrize("parameter", ["temperature_air_mean_2m", "precipitation_amount"])
+@pytest.mark.parametrize(("resolution", "share"), [(Resolution.HOURLY, 0.3), (Resolution.DAILY, 0.5)])
 @pytest.mark.parametrize("seed", range(30))
-def test_apply_interpolation_gives_what_the_weights_give_row_by_row(parameter: str, seed: int) -> None:
+def test_apply_interpolation_gives_what_the_weights_give_row_by_row(
+    parameter: str, resolution: Resolution, share: float, seed: int
+) -> None:
     """The rows share their weights by the stations that have a reading, and no value may change by that.
 
     Random stations, some of them at one place or with the point on one of them, and readings with gaps, so that
@@ -507,7 +643,9 @@ def test_apply_interpolation_gives_what_the_weights_give_row_by_row(parameter: s
         }
     )
 
-    df = apply_interpolation(frame, stations, Weights(stations, point, nearby), parameter=parameter)
+    df = apply_interpolation(
+        frame, stations, Weights(stations, point, nearby), parameter=parameter, resolution=resolution
+    )
 
     for row, (value, distance_mean, taken) in zip(frame.iter_rows(named=True), df.iter_rows(), strict=True):
         available = tuple(station_id for station_id, reading in row.items() if reading is not None)
@@ -518,7 +656,7 @@ def test_apply_interpolation_gives_what_the_weights_give_row_by_row(parameter: s
         expected = sum(weight * row[station_id] for station_id, weight in weights.items())
         if PARAMETERS[parameter].zero_inflated and len(weights) > 1:
             occurrence = sum(weight for station_id, weight in weights.items() if row[station_id] > 0)
-            expected = expected if occurrence >= 0.5 - 1e-9 else 0.0
+            expected = expected if occurrence >= share - 1e-9 else 0.0
         assert value == pytest.approx(expected, abs=1e-9)
         assert taken == list(weights)
         assert distance_mean == pytest.approx(sum(stations[s][2] for s in weights) / len(weights))
@@ -529,7 +667,11 @@ def test_apply_interpolation_of_no_rows_gives_no_rows() -> None:
     frame = pl.DataFrame(schema=dict.fromkeys(_STATIONS_DICT, pl.Float64))
 
     df = apply_interpolation(
-        frame, _STATIONS_DICT, Weights(_STATIONS_DICT, (0.0, 0.0), None), parameter="temperature_air_mean_2m"
+        frame,
+        _STATIONS_DICT,
+        Weights(_STATIONS_DICT, (0.0, 0.0), None),
+        parameter="temperature_air_mean_2m",
+        resolution=Resolution.DAILY,
     )
 
     assert df.is_empty()
@@ -647,7 +789,7 @@ def test_interpolation_increased_station_distance() -> None:
         options=options,
     )
     values = request.interpolate(latlon=(52.8, 12.9))
-    assert values.df.get_column("value").sum() == pytest.approx(21.0518)
+    assert values.df.get_column("value").sum() == pytest.approx(25.1602)
 
 
 @pytest.mark.remote
