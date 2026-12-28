@@ -667,11 +667,13 @@ describe('the comparison of a station (GH-5196)', () => {
   })
 
   it('returns to the station still drawn after another one failed, without asking', async () => {
-    const { wrapper, get } = await mount()
+    const { wrapper, get, change, submit } = await mount()
     await click(wrapper, 'Kahl/Main')
     await asked(1)
     calls[0]!.answer(answerOf())
     await settled(() => expect(get('live-estimate-value').text()).toBe('3.0 °C'))
+    await change('Height', '8')
+    await submit()
     await click(wrapper, 'North')
     await asked(2)
     calls[1]!.fail()
@@ -681,7 +683,30 @@ describe('the comparison of a station (GH-5196)', () => {
 
     expect(calls).toHaveLength(2)
     expect(get('live-estimate-error').exists()).toBe(false)
-    expect((get('live-estimate-settings').findAll('input')[0]!.element as HTMLInputElement).value).toBe('50.0643')
+    const box = (at: number) => (get('live-estimate-settings').findAll('input')[at]!.element as HTMLInputElement).value
+    expect(box(0)).toBe('50.0643')
+    // the height the answer drawn was made for, not the station's own
+    expect(box(2)).toBe('8')
+    expect(get('live-estimate-value').text()).toBe('3.7 °C')
     expect(nameButton(wrapper, 'Kahl/Main').exists()).toBe(false)
+  })
+
+  it('lets the station drawn be clicked where other days for it failed, which restores its days', async () => {
+    const { wrapper, get, change, submit } = await mount()
+    await click(wrapper, 'Kahl/Main')
+    await asked(1)
+    calls[0]!.answer(answerOf())
+    await settled(() => expect(get('live-estimate-value').text()).toBe('3.0 °C'))
+    await change('Last day', '2022-01-02')
+    await submit()
+    await asked(2)
+    calls[1]!.fail()
+    await settled(() => expect(get('live-estimate-error').exists()).toBe(true))
+
+    await click(wrapper, 'Kahl/Main')
+
+    expect(calls).toHaveLength(2)
+    expect(get('live-estimate-error').exists()).toBe(false)
+    expect((get('live-estimate-settings').findAll('input')[4]!.element as HTMLInputElement).value).toBe('2022-01-31')
   })
 })

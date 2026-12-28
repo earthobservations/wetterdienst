@@ -116,10 +116,10 @@ onMounted(() => interactive.value = true)
 /** True where a station of what is shown can be compared: an interpolation, and the method chosen is still it */
 const comparable = computed(() => interactive.value && mode.value === 'interpolation' && shown.value.request.mode === 'interpolation')
 
-/** The station compared whose comparison is what was last asked for: a click on it has nothing to ask */
+/** The station compared whose comparison is drawn, is the one chosen and has no failed request: a click on it has nothing to do */
 const current = computed(() => {
   const id = shown.value.comparison?.station.id
-  return id !== undefined && target.value?.id === id ? id : undefined
+  return id !== undefined && target.value?.id === id && !failure.value ? id : undefined
 })
 
 const view = computed(() => dayView(shown.value.data, shown.value.request, date.value))
@@ -399,14 +399,15 @@ function compareStation(stationId: string, onMap = false) {
   const { data, request, comparison } = shown.value
   const station = data.stations.find(s => s.id === stationId)
   // one shown or on its way is not asked for again; one whose request failed is
-  if (!comparable.value || !station || (station.id === target.value?.id && (busy.value || comparison?.station.id === station.id)))
+  if (!comparable.value || !station || station.id === current.value || (station.id === target.value?.id && busy.value))
     return
   if (!comparison)
     before = { shown: shown.value, date: date.value }
   // back to the station whose comparison is still drawn, after another's request failed or while it is on its way: nothing to ask
   const drawn = comparison?.station.id === station.id
   target.value = station
-  Object.assign(form, formOf({ ...request, latitude: station.latitude, longitude: station.longitude, elevation: station.elevation }))
+  // the boxes say what will be shown: of the comparison drawn, its own height, which may be one the reader typed
+  Object.assign(form, formOf(drawn ? request : { ...request, latitude: station.latitude, longitude: station.longitude, elevation: station.elevation }))
   parameter.value = request.parameter
   filled = form.elevation ? { height: form.elevation, at: pointText(), by: 'place' } : null
   // the name clicked goes with the answer: the focus moves to the line that says what is shown, without a jump away from a map clicked
