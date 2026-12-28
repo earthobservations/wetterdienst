@@ -316,6 +316,12 @@ the outermost one sets alone. A request without the header is counted under the 
 A limit in the proxy in front of the app and the backend is the real protection: the app limits what passes through
 it, and a backend that is also reachable directly has no limit of its own.
 
+## Compression
+
+The app's server compresses the files of its build, and not its pages or what it passes on from the backend, so have the proxy in front compress HTML, JSON
+and the API's answers (`text/html`, `application/json`, `application/problem+json`, `text/csv` and `text/plain`). Leave `application/x-ndjson` and
+`text/event-stream` out, or make sure your proxy passes them on piece by piece: a compressor that waits for more holds back the progress of a load.
+
 ## Other origins (CORS)
 
 The app answers **no** `Access-Control-Allow-Origin` unless told to: only its own pages can read it. The app used to
