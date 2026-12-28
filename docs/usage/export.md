@@ -42,8 +42,7 @@ wetterdienst values --provider=dwd --network=observation \
 | [InfluxDB](https://github.com/influxdata/influxdb) | `influxdb://localhost/?database=dwd&table=weather` |
 | [CrateDB](https://github.com/crate/crate) | `crate://localhost/?database=dwd&table=weather` |
 
-Other SQL databases go through SQLAlchemy. A package a target needs that is not installed raises
-`MissingDependencyError`, which names the [extra](quickstart.md#installation) to install.
+Other SQL databases go through SQLAlchemy.
 
 ## Files
 
@@ -157,9 +156,9 @@ With `skip`, an existing table stays as it is, whatever the number of stations: 
 Every refusal raises `ExportRefusedError` (from `wetterdienst.exceptions`): a mode the sink does not do, a target that
 holds data under `fail`, or a format or protocol nothing writes. Its message says it all.
 
-A package a target
-needs that is not installed raises `MissingDependencyError`, an `ImportError` naming the extra. Anything else out of
-`to_target` is a defect or an environment problem, and keeps its class and traceback.
+A package a target needs that is not installed raises `MissingDependencyError`, an `ImportError` naming the
+[extra](quickstart.md#installation) to install. Anything else out of `to_target` is a defect or an environment problem,
+and keeps its class and traceback.
 
 ## Run it every night
 

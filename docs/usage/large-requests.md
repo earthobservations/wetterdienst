@@ -301,6 +301,9 @@ def read_windows(name: str, first: dt.date, last: dt.date, parameters: list[str]
             stations=",".join(stations),
             timestamp=f"{start}/{stop}",
         )
+        for warning in answer["metadata"]["warnings"]:
+            if warning["code"] in ("timeout-partial", "file-skipped"):
+                raise RuntimeError(f"not saved, the answer is partial: {warning['message']}")
         if answer["values"]:
             frame = pl.DataFrame(answer["values"], infer_schema_length=None)
             frame.with_columns(pl.col("timestamp").str.to_datetime(time_zone="UTC")).write_parquet(path)
@@ -318,6 +321,11 @@ df = pl.concat([pl.read_parquet(path) for path in paths], how="vertical_relaxed"
   when to ask again in `Retry-After`. `get()` tries up to five times, then raises.
 - A 400 has to be rephrased, and its `detail` says how.
 - A window without readings is a 200 with no `values`, and writes no file.
+- A 200 can be partial: [out of time](restapi/limits.md#an-answer-in-part), or a
+  [file let go](restapi/partial-answers.md#files-that-were-let-go). The loop saves nothing of that window and stops with
+  the warning's message: run it again later.
+- If the message says retrying will not help, take `file-skipped` out of the check to accept the gap. If time keeps
+  running out, ask for fewer stations under a new `name`, after deleting the files written under the old one.
 
 </details>
 
