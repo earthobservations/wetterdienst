@@ -772,4 +772,23 @@ def test_a_station_that_closed_longer_ago_than_the_lag_is_counted_to_its_end() -
 )
 def test_the_end_rows_are_counted_to(resolution: str, end: dt.datetime | None, counted: dt.datetime | None) -> None:
     """By resolution: now within the lag of it, else the end, a date to the end of its day."""
-    assert _counted_end(end, resolution, dt.datetime(2026, 12, 28, 12, tzinfo=_UTC)) == counted
+    df = pl.DataFrame(
+        {"end_timestamp": [end], "resolution": [resolution]},
+        schema={"end_timestamp": pl.Datetime("us", "UTC"), "resolution": pl.String},
+    )
+
+    assert df.select(_counted_end(dt.datetime(2026, 12, 28, 12, tzinfo=_UTC))).item() == counted
+
+
+def test_the_files_of_the_station_past_one_that_may_have_closed_are_counted() -> None:
+    """A list that ended five days ago takes the place of a rank, but the station may be closed: the next is read."""
+    recent = (_TODAY - dt.timedelta(days=300), _TODAY - dt.timedelta(days=5))
+    window = (_TODAY - dt.timedelta(days=1), _TODAY)
+    request = DwdObservationRequest(
+        parameters="daily/climate_summary/temperature_air_mean_2m", start=window[0], end=window[1]
+    )
+    stations = replace(_ranked([recent, _OPEN], 1, (2000, 2000)), request=request)
+    second_alone = replace(_ranked([_OPEN], 1, (2000, 2000)), request=request)
+
+    assert estimate_largest_station_rows_read(stations) == estimate_largest_station_rows_read(second_alone)
+    assert estimate_rows(stations) == 2
