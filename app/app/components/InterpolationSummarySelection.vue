@@ -121,9 +121,15 @@ const clickedPoint = computed(() => !!clicked.value && modelValue.value.source =
 
 // where the map looks while there is no point: the box of the network's extent, or for a world-wide network the area of the stations listed
 const { data: providerList, status: providerStatus } = useProviders()
+// the list as it first came, or none where it could not be had: asking again later does not move a map the reader may have moved
+const networks = shallowRef<NonNullable<typeof providerList.value>['providers']>()
+watch(providerStatus, (status) => {
+  if (!networks.value && (status === 'success' || status === 'error'))
+    networks.value = providerList.value?.providers ?? []
+}, { immediate: true })
 const networkBox = computed((): [[number, number], [number, number]] | undefined => {
   const { provider, network } = props.parameterSelection
-  const found = providerList.value?.providers.find(entry => entry.provider === provider)?.networks.find(entry => entry.network === network)
+  const found = networks.value?.find(entry => entry.provider === provider)?.networks.find(entry => entry.network === network)
   if (!found?.extent?.bbox || found.extent.scope === 'global')
     return undefined
   const [west, south, east, north] = found.extent.bbox as [number, number, number, number]
@@ -131,7 +137,7 @@ const networkBox = computed((): [[number, number], [number, number]] | undefined
 })
 const extent = computed((): [[number, number], [number, number]] | undefined => {
   // none until the networks are known: an area of the stations first would be framed, and the reader's view of it given up for the box
-  if (providerStatus.value === 'pending' || providerStatus.value === 'idle')
+  if (!networks.value)
     return undefined
   if (networkBox.value)
     return networkBox.value

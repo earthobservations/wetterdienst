@@ -22,9 +22,11 @@ export function heightCorrection(name: string, unit: string): HeightCorrection |
 /** The pressure of the standard atmosphere at an elevation, as a share of that at sea level */
 const pressureShare = (elevation: number) => (1 - 2.25577e-5 * elevation) ** 5.25588
 
-/** A reading taken at `from` metres as it reads at `to` metres */
+/** A reading taken at `from` metres as it reads at `to` metres, to four decimals as the backend answers: a difference of nothing is 0, not 1.8e-15 */
 export function broughtTo(correction: HeightCorrection, reading: number, from: number, to: number): number {
-  return correction.kind === 'barometric'
+  const value = correction.kind === 'barometric'
     ? reading * (pressureShare(to) / pressureShare(from))
     : reading - correction.perMetre * (to - from)
+  // + 0: no "-0"
+  return Math.round(value * 1e4) / 1e4 + 0
 }

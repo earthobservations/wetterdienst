@@ -263,7 +263,7 @@ defineExpose({
   <div
     ref="root"
     class="live-estimate-map"
-    :class="{ 'live-estimate-map-read-only': readOnly }"
+    :class="{ 'live-estimate-map-read-only': readOnly, 'live-estimate-map-fractional': picker }"
     role="application"
     :aria-label="words.map"
   />
@@ -292,6 +292,10 @@ defineExpose({
 }
 .live-estimate-map .live-estimate-mark-compare.leaflet-interactive {
   cursor: pointer;
+}
+/* the picker is zoomed by a quarter, where the browser draws the tiles scaled and leaves hairlines between them: an edge of no colour hides them */
+.live-estimate-map.live-estimate-map-fractional img.leaflet-tile {
+  outline: 1px solid transparent;
 }
 /* the tiles are calmed at night, as a page's picture is */
 .dark .live-estimate-map .leaflet-tile-pane {
