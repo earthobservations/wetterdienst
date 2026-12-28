@@ -116,13 +116,10 @@ def _wait_in_short_steps() -> None:
         never.wait(0.1)
 
 
-@pytest.mark.parametrize("with_alarm", [pytest.param(True, marks=needs_itimer), False])
-def test_a_slow_remote_test_is_failed_and_told_of_the_time_limit(
-    monkeypatch: pytest.MonkeyPatch, *, with_alarm: bool
-) -> None:
-    """With the alarm and, as on Windows, without it: the error names the limit and is no `Exception`."""
-    if not with_alarm:
-        monkeypatch.delattr(signal, "setitimer", raising=False)
+@needs_itimer
+def test_a_slow_remote_test_is_failed_and_told_of_the_time_limit() -> None:
+    """The error names the limit and is no `Exception`, and the alarm and its handler are gone after it."""
+    previous = signal.getsignal(signal.SIGALRM)
 
     with (
         pytest.raises(conftest.RemoteTimeLimitError, match=r"time limit of a remote test, 0\.3 seconds"),
@@ -131,6 +128,19 @@ def test_a_slow_remote_test_is_failed_and_told_of_the_time_limit(
         _wait_in_short_steps()
 
     assert not issubclass(conftest.RemoteTimeLimitError, Exception)
+    assert signal.getsignal(signal.SIGALRM) is previous
+
+
+def test_without_the_alarm_a_remote_test_has_no_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows: nothing is armed, not the end of the process either, which would have the test run again."""
+    monkeypatch.delattr(signal, "setitimer", raising=False)
+    armed = []
+    monkeypatch.setattr(conftest, "_end_the_process_after", armed.append)
+
+    with conftest._fail_over_time_limit(0.01):  # noqa: SLF001
+        time.sleep(0.05)
+
+    assert not armed
 
 
 @needs_itimer
@@ -151,19 +161,6 @@ def test_a_thread_pool_that_is_waited_for_does_not_hold_the_time_limit_back(monk
         release.set()
 
     assert time.monotonic() - started < 20
-
-
-def test_an_interrupt_of_the_keyboard_is_left_alone_without_the_alarm(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A Ctrl+C before the limit is not read as the limit."""
-    monkeypatch.delattr(signal, "setitimer", raising=False)
-
-    previous = signal.signal(signal.SIGINT, signal.default_int_handler)
-    try:
-        with pytest.raises(KeyboardInterrupt), conftest._fail_over_time_limit(30):  # noqa: SLF001
-            signal.raise_signal(signal.SIGINT)
-        assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
-    finally:
-        signal.signal(signal.SIGINT, previous)
 
 
 _SLOW_REMOTE = """
@@ -204,6 +201,7 @@ def test_after():
 """
 
 
+@needs_itimer
 def test_a_slow_remote_test_fails_once_and_the_run_goes_on(
     pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
 ) -> None:

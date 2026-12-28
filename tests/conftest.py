@@ -2,7 +2,6 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Fixtures for tests."""
 
-import _thread
 import errno
 import faulthandler
 import importlib.util
@@ -20,7 +19,6 @@ from collections.abc import Collection, Generator
 from contextlib import contextmanager
 from http import HTTPStatus
 from pathlib import Path
-from types import FrameType
 from typing import Any, TextIO
 from urllib.parse import urlsplit
 
@@ -344,8 +342,8 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
     second try should still pass rather than skip.
 
     The call is also held to the time limit of a remote test (`_REMOTE_TIME_LIMIT`, or what the test names with
-    `@pytest.mark.time_limit`), each attempt to its own. A test that runs into it fails: it does not skip, and it is
-    not run again.
+    `@pytest.mark.time_limit`), each attempt to its own, except on Windows (see `_fail_over_time_limit`). A test that
+    runs into it fails: it does not skip, and it is not run again.
 
     Not applied to the setup phase: a fixture that downloads and meets an outage still errors.
     Nor does it reach a test that goes through the CLI or the REST API, which turn a failed request
@@ -818,57 +816,31 @@ class RemoteTimeLimitError(BaseException):
 def _fail_over_time_limit(seconds: float) -> Generator[None]:
     """Fail what runs inside once it has run for `seconds`, with the stacks of all threads.
 
-    Where `SIGALRM` exists the alarm interrupts a wait, and again every `_REMOTE_TIME_LIMIT_AGAIN` seconds. Elsewhere
-    (Windows) a timer thread has the main thread run the handler of `SIGINT`, which it does between two Python
-    instructions: the waits of `fsspec` are of one second. What takes neither is ended with the process,
-    `_HANG_BACKSTOP` seconds later.
-    """
+    The alarm interrupts a wait, and again every `_REMOTE_TIME_LIMIT_AGAIN` seconds. It does not end the process where
+    the interruption is not taken (native code that does not return), unlike `_fail_if_hung`: pytest-rerunfailures runs
+    a test whose worker died again, which would cost the limit twice more. That is left to the job's limit.
 
-    def message() -> str:
-        return (
+    No limit where `SIGALRM` is missing (Windows). The download of several files waits there on a thread pool, which
+    nothing interrupts, so only the end of the process would stop it.
+    """
+    if not hasattr(signal, "setitimer"):
+        yield
+        return
+
+    def alarm(_signum: int, _frame: object) -> None:
+        message = (
             f"the test ran into the time limit of a remote test, {seconds:g} seconds: the provider it asks may be "
             f"serving slowly.\n{_stacks_of_all_threads()}"
         )
+        raise RemoteTimeLimitError(message)
 
-    if hasattr(signal, "setitimer"):
-
-        def alarm(_signum: int, _frame: object) -> None:
-            raise RemoteTimeLimitError(message())
-
-        previous = signal.signal(signal.SIGALRM, alarm)
-        signal.setitimer(signal.ITIMER_REAL, seconds, _REMOTE_TIME_LIMIT_AGAIN)
-        _end_the_process_after(seconds + _HANG_BACKSTOP)
-        try:
-            yield
-        finally:
-            signal.setitimer(signal.ITIMER_REAL, 0)
-            faulthandler.cancel_dump_traceback_later()
-            signal.signal(signal.SIGALRM, previous)
-        return
-
-    said: list[str] = []
-
-    def interrupted(signum: int, frame: FrameType | None) -> None:
-        if said:
-            raise RemoteTimeLimitError(said[0])
-        if callable(previous):  # someone pressed Ctrl+C
-            previous(signum, frame)
-
-    def time_is_up() -> None:
-        said.append(message())
-        _thread.interrupt_main()
-
-    previous = signal.signal(signal.SIGINT, interrupted)
-    timer = threading.Timer(seconds, time_is_up)
-    timer.daemon = True
-    timer.start()
-    _end_the_process_after(seconds + _HANG_BACKSTOP)
+    previous = signal.signal(signal.SIGALRM, alarm)
+    signal.setitimer(signal.ITIMER_REAL, seconds, _REMOTE_TIME_LIMIT_AGAIN)
     try:
         yield
     finally:
-        timer.cancel()
-        faulthandler.cancel_dump_traceback_later()
-        signal.signal(signal.SIGINT, previous)
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
 
 
 @pytest.fixture
