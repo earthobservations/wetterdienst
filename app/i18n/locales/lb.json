@@ -2453,6 +2453,7 @@
     "noValue": "kee Wäert",
     "alone": "Dës eng Statioun zielt eleng fir de Punkt.",
     "noWeights": "D'Gewiichter vun dësem Zäitpunkt konnten net aus de Statiounspositioune gerechent ginn.",
+    "newerRun": "D'Wäerter hei sinn aus engem méi neie Prognosenduerchlaf wéi dës Schätzung. Lued d'Resultat nei, fir se ze vergläichen.",
     "zeroed": "D'Schätzung ass 0, obwuel eng Statioun eppes gemooss huet: D'Statioune mat Miesswäerter iwwer null hunn ze wéineg Gewiicht.",
     "atHeight": "D'Miesswäerter si wéi gemooss. Wou sech d'Gréisst mat der Héicht ännert, gëtt de Wäert op {height} m ëmgerechent.",
     "noValueInterpolation": "Kee Wäert zu dësem Zäitpunkt: D'Statiounen an der Rechwäit, déi dann e brauchbare Miesswäert hunn, ëmschléissen de Punkt net, et gëtt also näischt ze interpoléieren. D'Zesummefaassung hëlt amplaz déi nooste Statioun.",

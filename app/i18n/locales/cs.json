@@ -2453,6 +2453,7 @@
     "noValue": "žádná hodnota",
     "alone": "Pro bod platí jen tato jediná stanice.",
     "noWeights": "Váhy pro tento čas se z poloh stanic nepodařilo spočítat.",
+    "newerRun": "Hodnoty zde pocházejí z novějšího běhu předpovědi než tento odhad. Pro porovnání načti výsledek znovu.",
     "zeroed": "Odhad je 0, i když některá stanice něco naměřila: stanice, které něco naměřily, mají příliš malou váhu.",
     "atHeight": "Údaje jsou tak, jak byly naměřeny. Kde se veličina mění s výškou, je hodnota přepočtena na {height} m.",
     "noValueInterpolation": "V tomto čase žádná hodnota: stanice v dosahu s použitelným údajem bod neobklopují, není tedy mezi čím interpolovat. Souhrn místo toho bere nejbližší stanici.",

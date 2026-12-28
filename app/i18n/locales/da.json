@@ -2453,6 +2453,7 @@
     "noValue": "ingen værdi",
     "alone": "Denne ene station gælder alene for punktet.",
     "noWeights": "Vægtene for dette tidspunkt kunne ikke beregnes ud fra stationernes placering.",
+    "newerRun": "Værdierne her stammer fra en nyere prognosekørsel end dette estimat. Indlæs resultatet igen for at sammenligne dem.",
     "zeroed": "Estimatet er 0, selvom en station har målt noget: stationerne, hvor der blev målt noget, har for lille vægt.",
     "atHeight": "Målingerne er som målt. Hvor størrelsen ændrer sig med højden, omregnes værdien til {height} m.",
     "noValueInterpolation": "Ingen værdi på dette tidspunkt: stationerne inden for rækkevidde med en brugbar måling omslutter ikke punktet, så der er intet at interpolere mellem. Sammenfatningen tager i stedet den nærmeste station.",

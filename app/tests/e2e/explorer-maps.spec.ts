@@ -61,11 +61,15 @@ test('the point is set by a click on the map, and by the keyboard', async ({ pag
   await expect(page.locator('.live-estimate-point')).toHaveCount(1)
 
   // the arrow keys move the map, and the button picks what is in its middle
+  const centre = page.getByTestId('point-map-centre')
+  const clicked = new URL(page.url()).searchParams.get('lon')
+  await centre.press('Enter')
+  await expect.poll(() => new URL(page.url()).searchParams.get('lon')).not.toBe(clicked)
   const before = new URL(page.url()).searchParams.get('lon')
   await map.focus()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
-  await page.getByTestId('point-map-centre').press('Enter')
+  await centre.press('Enter')
   await expect.poll(() => new URL(page.url()).searchParams.get('lon')).not.toBe(before)
 })
 
@@ -93,6 +97,8 @@ test('the stations of a result are shown with their weights, asked for once the 
   // a new answer leaves the map open
   await page.locator('input[type="date"]').nth(1).fill('2022-01-02')
   await page.locator('[data-tour="show"]').click()
+  // asked anew for the new answer, which only an open map does
+  await expect.poll(() => asked.length).toBe(3)
   await expect(page.getByTestId('estimate-map-table')).toContainText('Alpha')
 })
 

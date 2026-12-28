@@ -2453,6 +2453,7 @@
     "noValue": "geen waarde",
     "alone": "Dit ene station geldt alleen voor het punt.",
     "noWeights": "De gewichten van dit tijdstip konden niet uit de stationsposities worden berekend.",
+    "newerRun": "De waarden hier komen uit een nieuwere verwachtingsrun dan deze schatting. Laad het resultaat opnieuw om ze te vergelijken.",
     "zeroed": "De schatting is 0, hoewel een station iets heeft gemeten: de stations waar iets is gemeten hebben te weinig gewicht.",
     "atHeight": "De metingen zijn zoals gemeten. Waar de grootheid met de hoogte verandert, wordt de waarde omgerekend naar {height} m.",
     "noValueInterpolation": "Geen waarde op dit tijdstip: de stations binnen bereik met dan een bruikbare meting omsluiten het punt niet, dus er valt niets te interpoleren. De samenvatting neemt in plaats daarvan het dichtstbijzijnde station.",

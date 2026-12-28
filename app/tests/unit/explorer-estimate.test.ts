@@ -43,6 +43,23 @@ describe('the stations of an estimate', () => {
     expect(unnamedRequest({}, row(1, ['a']), ['a'], { stations: [around[0]!], values: [] })).toBeNull()
   })
 
+  it('weighs a recorded answer of the backend so that the weighted readings give its value', () => {
+    // `/api/interpolate` of dwd/observation, daily mean temperature of 2022-01-01 at 50.0, 8.9, and the readings and stations of `/api/values`
+    const recorded = { ...row(10.0135, ['02480', '04411', '07341', '00917']), timestamp: '2022-01-01T00:00:00.000000+00:00' }
+    const readings = { '00917': 8.9, '02480': 10.2, '04411': 10.2, '07341': 9.9 }
+    const stations = stationsOf('interpolation', { latitude: 50, longitude: 8.9 }, recorded, recorded.taken_station_ids!, {
+      stations: [
+        { station_id: '00917', name: 'Darmstadt', latitude: 49.8809, longitude: 8.6779, elevation: 162 },
+        { station_id: '02480', name: 'Kahl/Main', latitude: 50.0643, longitude: 8.993, elevation: 108 },
+        { station_id: '04411', name: 'Schaafheim-Schlierbach', latitude: 49.9195, longitude: 8.9672, elevation: 155 },
+        { station_id: '07341', name: 'Offenbach-Wetterpark', latitude: 50.09, longitude: 8.7862, elevation: 119 },
+      ],
+      values: Object.entries(readings).map(([station_id, value]) => ({ station_id, timestamp: recorded.timestamp, value })),
+    })
+    expect(stations.reduce((sum, s) => sum + s.weight! * s.reading!, 0)).toBeCloseTo(10.0135, 3)
+    expect(stations.reduce((sum, s) => sum + s.weight!, 0)).toBeCloseTo(1, 10)
+  })
+
   it('carry distance, height, reading and the weight the backend gives them', () => {
     const stations = stationsOf('interpolation', point, row(2, ['a', 'b', 'c']), ['a', 'b', 'c'], answer([1, 2, 3]))
     const shares = sharesOf(point, around.map(s => ({ id: s.station_id, ...s })))!

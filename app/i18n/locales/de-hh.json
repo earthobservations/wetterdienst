@@ -2453,6 +2453,7 @@
     "noValue": "keen Weert",
     "alone": "Disse een Station gellt alleen för den Punkt.",
     "noWeights": "De Gewichten vun disse Tiet kunnen ut de Stationssteden nich utrekent warrn.",
+    "newerRun": "De Werten hier sünd ut en nieeren Vörhersaagloop as disse Schätzung. Laad dat Resultat nieg, dat du se verglieken kannst.",
     "zeroed": "De Schätzung is 0, ofschoonst en Station wat meten hett: De Stationen, de wat meten hebbt, hebbt to wenig Gewicht.",
     "atHeight": "De Meetweerten sünd so as meten. Wo sik de Grött mit de Hööchd ännert, warrt de Weert op {height} m ümrekent.",
     "noValueInterpolation": "Keen Weert to disse Tiet: De Stationen in de Neegd, de denn en bruukboren Meetweert hebbt, slööt den Punkt nich in, dor is also nix to interpoleren. De Tohoopfaten nimmt stattdessen de neegste Station.",

@@ -2453,6 +2453,7 @@
     "noValue": "kein Wert",
     "alone": "Diese eine Station gilt allein für den Punkt.",
     "noWeights": "Die Gewichte dieses Zeitpunkts ließen sich aus den Stationspositionen nicht berechnen.",
+    "newerRun": "Die Messwerte hier stammen aus einem neueren Vorhersagelauf als diese Schätzung. Lade das Ergebnis neu, um sie zu vergleichen.",
     "zeroed": "Die Schätzung ist 0, obwohl eine Station etwas gemessen hat: Die Stationen mit Messwerten über null haben zu wenig Gewicht.",
     "atHeight": "Die Messwerte sind wie gemessen. Wo sich die Größe mit der Höhe ändert, wird der Wert auf {height} m umgerechnet.",
     "noValueInterpolation": "Kein Wert zu diesem Zeitpunkt: Die Stationen in Reichweite, die dann einen brauchbaren Messwert haben, umschließen den Punkt nicht, es gibt also nichts zu interpolieren. Die Zusammenfassung nimmt stattdessen die nächste Station.",

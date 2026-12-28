@@ -23,12 +23,16 @@ const props = defineProps<{
   rows: Value[]
   /** The answer's facts of its parameters, which have the units */
   facts: readonly ParameterFact[]
+  /** When the data of the answer was last updated, which for a forecast is its run */
+  updated?: string | null
 }>()
 
 const LiveEstimateMap = defineAsyncComponent({ loader: () => import('~/components/LiveEstimateMap.vue'), errorComponent: MapNotLoaded })
 
 /** How long a time chosen has to stay chosen before it is asked for, in ms: a slider dragged asks for where it ends */
 const SETTLE_MS = 300
+/** The networks whose readings are of a run that the next one replaces */
+const FORECASTS = ['mosmix', 'dmo', 'swsmos']
 const METHOD = '/docs/usage/interpolation/method#which-stations-are-used'
 
 const { t } = useI18n()
@@ -40,7 +44,8 @@ const id = useId()
 
 const open = ref(false)
 
-const series = computed(() => seriesOf(props.rows as EstimateRow[]))
+// sorted once the map is open: a long series is no work for a reader who does not look
+const series = computed(() => open.value ? seriesOf(props.rows as EstimateRow[]) : new Map<string, EstimateRow[]>())
 const chosenKey = ref('')
 const key = computed(() => series.value.has(chosenKey.value) ? chosenKey.value : series.value.keys().next().value ?? '')
 const rowsOfKey = computed(() => series.value.get(key.value) ?? [])
@@ -61,12 +66,31 @@ function choose(at: number) {
   if (next)
     chosenTime.value = next.timestamp
 }
-/** The first time of the day typed, or the last one before it */
+/**
+ * The first time of the day typed, or the last one before it. A day outside the series is none: a year typed digit by digit passes through
+ * 0002, 0020 and 0202 on its way.
+ */
 function goToDay(day: string) {
-  if (!day)
+  const days = rowsOfKey.value.map(candidate => candidate.timestamp.slice(0, 10))
+  if (!day || day < days[0]! || day > days.at(-1)!)
     return
-  const at = rowsOfKey.value.findIndex(candidate => candidate.timestamp.slice(0, 10) >= day)
-  choose(at < 0 ? rowsOfKey.value.length - 1 : at)
+  const first = days.indexOf(day)
+  choose(first >= 0 ? first : days.findLastIndex(candidate => candidate < day))
+}
+
+// the date field follows the time shown, but not while it is typed in, which writing to it would break off
+const typedDay = ref('')
+let typing = false
+function followDay() {
+  typedDay.value = row.value?.timestamp.slice(0, 10) ?? ''
+}
+watch(() => row.value?.timestamp, () => {
+  if (!typing)
+    followDay()
+}, { immediate: true })
+function leaveDay() {
+  typing = false
+  followDay()
 }
 
 const point = computed(() => ({ latitude: Number(props.query.latitude), longitude: Number(props.query.longitude) }))
@@ -76,7 +100,7 @@ const height = computed(() => {
 })
 
 /** What a time shows, once its stations have come */
-interface Shown { row: EstimateRow, stations: EstimateStation[] }
+interface Shown { row: EstimateRow, stations: EstimateStation[], newerRun: boolean }
 const shown = shallowRef<Shown | null>(null)
 const busy = ref(false)
 const failed = ref(false)
@@ -90,6 +114,12 @@ function stop() {
   busy.value = false
 }
 
+/** Whether the readings are of a forecast run published after the one the estimate was made of. An observation's update changes no reading told. */
+function isNewerRun(answer: StationsAnswer): boolean {
+  const readings = answer.metadata?.data_updated_at
+  return FORECASTS.includes(String(props.query.network)) && !!readings && !!props.updated && Date.parse(readings) > Date.parse(props.updated)
+}
+
 async function load(wait = 0) {
   stop()
   const of = row.value
@@ -99,12 +129,12 @@ async function load(wait = 0) {
   // a time without a value shows the stations of the other times, which may have nothing to say either
   const ids = takenOf(of).length ? takenOf(of) : takenAtAnyTime(rowsOfKey.value)
   if (!ids.length) {
-    shown.value = { row: of, stations: [] }
+    shown.value = { row: of, stations: [], newerRun: false }
     return
   }
   const { path, query } = stationsRequest(props.query, of, ids)
   const requested = JSON.stringify(query)
-  const show = (answer: StationsAnswer) => shown.value = { row: of, stations: stationsOf(props.mode, point.value, of, ids, answer) }
+  const show = (answer: StationsAnswer) => shown.value = { row: of, stations: stationsOf(props.mode, point.value, of, ids, answer), newerRun: isNewerRun(answer) }
   const kept = answers.get(requested)
   if (kept) {
     show(kept)
@@ -139,8 +169,11 @@ async function load(wait = 0) {
     show(answer)
   }
   catch {
-    if (!own.signal.aborted)
+    if (!own.signal.aborted) {
       failed.value = true
+      // what another time showed is not this one's
+      shown.value = null
+    }
   }
   finally {
     if (controller === own)
@@ -167,14 +200,16 @@ onBeforeUnmount(stop)
 
 // -------------------------------------------------------------------------------------------- what is written
 
-const numberText = (value: number, digits = 2) => new Intl.NumberFormat(formatLanguage.value, { maximumFractionDigits: digits }).format(value)
+const numberText = (value: number, options: Intl.NumberFormatOptions) => new Intl.NumberFormat(formatLanguage.value, options).format(value)
+/** Two decimals, and below 1 three digits that say something: 0.004 in of rain is not 0 */
+const measureText = (value: number) => numberText(value, Math.abs(value) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 })
 const unit = computed(() => {
   const of = shown.value?.row
   return of ? unitLookup(props.facts)(of.dataset, of.parameter) ?? '' : ''
 })
-const valueText = (value: number | null) => value === null ? t('estimateMap.noValue') : `${numberText(value)} ${unit.value}`.trim()
+const valueText = (value: number | null) => value === null ? t('estimateMap.noValue') : `${measureText(value)} ${unit.value}`.trim()
 const distanceText = (km: number | null) => km === null ? t('estimateMap.unknown') : `${new Intl.NumberFormat(formatLanguage.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(km)} km`
-const heightText = (metres: number | null) => metres === null ? t('estimateMap.unknown') : `${numberText(metres, 0)} m`
+const heightText = (metres: number | null) => metres === null ? t('estimateMap.unknown') : `${numberText(metres, { maximumFractionDigits: 0 })} m`
 function weightText(weight: number) {
   const format = new Intl.NumberFormat(formatLanguage.value, { style: 'percent', maximumFractionDigits: 0 })
   // a station the answer names has a share, so a small one is not written as none
@@ -215,6 +250,8 @@ const notes = computed(() => {
     return []
   const list: string[] = []
   const { row: at, stations } = of
+  if (of.newerRun)
+    list.push(t('estimateMap.newerRun'))
   if (at.value === null) {
     list.push(t(props.mode === 'summary' ? 'estimateMap.noValueSummary' : 'estimateMap.noValueInterpolation'))
     if (stations.length)
@@ -229,7 +266,7 @@ const notes = computed(() => {
   if (zeroedByRule(props.mode, at, stations))
     list.push(t('estimateMap.zeroed'))
   if (height.value !== null)
-    list.push(t('estimateMap.atHeight', { height: numberText(height.value, 0) }))
+    list.push(t('estimateMap.atHeight', { height: numberText(height.value, { maximumFractionDigits: 0 }) }))
   return list
 })
 
@@ -277,10 +314,13 @@ const announced = computed(() => {
         <UFormField :label="t('estimateMap.goTo')">
           <UInput
             type="date"
-            :model-value="row.timestamp.slice(0, 10)"
+            :model-value="typedDay"
             :min="rowsOfKey[0]?.timestamp.slice(0, 10)"
             :max="rowsOfKey.at(-1)?.timestamp.slice(0, 10)"
             data-testid="estimate-map-day"
+            @update:model-value="typedDay = String($event)"
+            @focus="typing = true"
+            @blur="leaveDay"
             @change="goToDay(($event.target as HTMLInputElement).value)"
           />
         </UFormField>

@@ -10,7 +10,9 @@ import ExplorerEstimateMap from '../../../app/components/ExplorerEstimateMap.vue
 let asked: { path: string, query: Record<string, string> }[]
 let failing = false
 let named = true
+let updated: string | undefined
 const remove: (() => void)[] = []
+const mounted: { unmount: () => void }[] = []
 
 const STATIONS = [
   { station_id: 'a', name: 'Alpha', latitude: 50.1, longitude: 8.9, elevation: 100 },
@@ -23,6 +25,7 @@ beforeEach(() => {
   asked = []
   failing = false
   named = true
+  updated = undefined
   for (const path of ['/api/values', '/api/stations']) {
     remove.push(registerEndpoint(path, (event) => {
       const query = Object.fromEntries(new URL(event.node.req.url!, 'http://x').searchParams)
@@ -33,11 +36,15 @@ beforeEach(() => {
       }
       if (path === '/api/stations')
         return { stations: STATIONS }
-      return { stations: named ? STATIONS : [], values: named ? STATIONS.map((s, i) => ({ station_id: s.station_id, timestamp: query.timestamp, value: i + 1 })) : [] }
+      return { metadata: { data_updated_at: updated }, stations: named ? STATIONS : [], values: named ? STATIONS.map((s, i) => ({ station_id: s.station_id, timestamp: query.timestamp, value: i + 1 })) : [] }
     }))
   }
 })
-afterEach(() => remove.splice(0).forEach(off => off()))
+afterEach(() => {
+  // a map left mounted would ask for its time after the test that chose it, into the next one's count
+  mounted.splice(0).forEach(wrapper => wrapper.unmount())
+  remove.splice(0).forEach(off => off())
+})
 
 const rows = [1, 2, 3].map(n => ({ station_id: '', resolution: 'daily', dataset: 'climate_summary', parameter: 'temperature_air_mean_2m', timestamp: day(n), value: n === 3 ? null : 2, taken_station_ids: n === 3 ? [] : ['a', 'b', 'c'] }))
 const query = { provider: 'dwd', network: 'observation', latitude: 50, longitude: 8.9, humanize: true, convert_units: true }
@@ -45,6 +52,7 @@ const facts = [{ dataset: 'climate_summary', name: 'temperature_air_mean_2m', un
 
 async function mount(props: Record<string, unknown> = {}) {
   const wrapper = await mountSuspended(ExplorerEstimateMap, { props: { mode: 'interpolation', query, rows, facts, ...props } as never })
+  mounted.push(wrapper)
   const get = (testid: string) => wrapper.find(`[data-testid="${testid}"]`)
   return { wrapper, get }
 }
@@ -104,6 +112,42 @@ describe('the map of an estimate in the Explorer', () => {
     await wrapper.find('[role="alert"] button').trigger('click')
     await settled(() => expect(get('estimate-map-table').exists()).toBe(true))
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('leaves nothing of the time before where the next one fails', async () => {
+    const { wrapper, get } = await mount()
+    await get('estimate-map-toggle').trigger('click')
+    await settled(() => expect(get('estimate-map-table').exists()).toBe(true))
+    failing = true
+    await get('estimate-map-next').trigger('click')
+    await settled(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+    expect(get('estimate-map-table').exists()).toBe(false)
+    expect(wrapper.find('[role="status"]').text()).toBe('')
+  })
+
+  it('goes to the day typed or the last before it, and not to a year half typed', async () => {
+    const monthly = [3, 4, 5].map(month => ({ ...rows[0]!, timestamp: `2022-0${month}-01T00:00:00+00:00` }))
+    const { get } = await mount({ rows: monthly })
+    await get('estimate-map-toggle').trigger('click')
+    const field = get('estimate-map-day').element as HTMLInputElement
+    async function type(day: string) {
+      field.value = day
+      field.dispatchEvent(new Event('change'))
+      await flushPromises()
+    }
+    await type('2022-04-15')
+    expect(get('estimate-map-time').text()).toContain('2022-04-01')
+    await type('0002-05-01')
+    expect(get('estimate-map-time').text()).toContain('2022-04-01')
+    await type('2022-05-01')
+    expect(get('estimate-map-time').text()).toContain('2022-05-01')
+  })
+
+  it('says where the readings of a forecast are of a newer run than the estimate', async () => {
+    updated = '2022-01-01T12:00:00+00:00'
+    const { get } = await mount({ query: { ...query, network: 'mosmix' }, updated: '2022-01-01T06:00:00+00:00' })
+    await get('estimate-map-toggle').trigger('click')
+    await settled(() => expect(get('estimate-map-notes').text()).toContain('newer forecast run'))
   })
 
   it('forgets what it fetched when the answer changes', async () => {

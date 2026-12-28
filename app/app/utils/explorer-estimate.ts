@@ -32,6 +32,7 @@ export interface AnswerStation {
 /** The part of the answer of `/api/values` that is read */
 export interface StationsAnswer {
   stations?: AnswerStation[]
+  metadata?: { data_updated_at?: string | null }
   values: { station_id: string, resolution?: string, dataset?: string, parameter?: string, timestamp: string, value: number | null }[]
 }
 
@@ -99,8 +100,8 @@ export function stationsRequest(query: Record<string, unknown>, row: EstimateRow
 }
 
 /**
- * The request for the stations of `ids` that the readings' answer does not name, as it names only those with a row: a time none of them has a
- * reading at. `GET /api/stations` by their ids.
+ * The request for the stations of `ids` that the readings' answer does not name, as it names only those with a row: one without a reading at
+ * the time. `GET /api/stations` by their ids.
  */
 export function unnamedRequest(query: Record<string, unknown>, row: EstimateRow, ids: readonly string[], answer: StationsAnswer): { path: string, query: Record<string, unknown> } | null {
   const named = new Set((answer.stations ?? []).map(station => station.station_id))

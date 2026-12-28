@@ -2453,6 +2453,7 @@
     "noValue": "no value",
     "alone": "This one station answers for the point alone.",
     "noWeights": "The weights of this time could not be worked out from the station positions.",
+    "newerRun": "The readings here are from a newer forecast run than this estimate. Load the result again to compare them.",
     "zeroed": "The estimate is 0 although a station recorded something: the stations where something was recorded have too little of the weight.",
     "atHeight": "The readings are as measured. Where the quantity changes with height, the value is brought to {height} m.",
     "noValueInterpolation": "No value at this time: the stations within reach that have a usable reading then do not surround the point, so there is nothing to interpolate between. Summary takes the nearest station instead.",

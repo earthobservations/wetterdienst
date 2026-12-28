@@ -1216,7 +1216,7 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
       <ExplorerEstimateMap
         v-if="rowsDerived && allValues.length > 0 && rowsRequest"
         v-show="!valuesPending"
-        :mode="rowsMode === 'summary' ? 'summary' : 'interpolation'" :query="rowsRequest.query" :rows="allValues" :facts="valuesData?.metadata?.parameters ?? []"
+        :mode="rowsMode === 'summary' ? 'summary' : 'interpolation'" :query="rowsRequest.query" :rows="allValues" :facts="valuesData?.metadata?.parameters ?? []" :updated="valuesData?.metadata?.data_updated_at"
         class="mb-3"
       />
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DayView, LiveMode, LiveStation } from '~/utils/live-estimate'
+import { useResizeObserver } from '@vueuse/core'
 import * as L from 'leaflet'
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { hullOf } from '~/utils/live-estimate'
@@ -44,6 +45,8 @@ const { isDark } = useChartTheme()
 
 let map: L.Map | undefined
 let layer: L.LayerGroup | undefined
+/** The reader has moved or zoomed the map since it was last framed */
+let touched = false
 
 const round = (degrees: number) => Math.round(degrees * 1e4) / 1e4
 /** Germany, where the app's first provider is */
@@ -53,6 +56,12 @@ const HOME: [[number, number], [number, number]] = [[47.2, 5.8], [55.1, 15.1]]
 function point(): [number, number] | null {
   const { latitude, longitude } = props.request
   return latitude === undefined || longitude === undefined ? null : [latitude, longitude]
+}
+
+/** A station as the map places it: on the point's side of the date line, so that one just across it is beside the point */
+function placeOf(station: LiveStation): [number, number] {
+  const longitude = props.request.longitude ?? station.longitude
+  return [station.latitude, station.longitude + 360 * Math.round((longitude - station.longitude) / 360)]
 }
 
 /** What a station's mark says to a screen reader and on hover */
@@ -75,12 +84,12 @@ function drawWeights(into: L.LayerGroup, byId: Map<string, LiveStation>) {
       return station ? [{ station, weight: share.weight }] : []
     })
     // in turn around the point, so that the ring does not cross itself
-    .sort((a, b) => Math.atan2(a.station.latitude - latitude, a.station.longitude - longitude) - Math.atan2(b.station.latitude - latitude, b.station.longitude - longitude))
+    .sort((a, b) => Math.atan2(a.station.latitude - latitude, placeOf(a.station)[1] - longitude) - Math.atan2(b.station.latitude - latitude, placeOf(b.station)[1] - longitude))
   if (props.reach) {
     // a station left out of a comparison spans nothing
     const corners = hullOf(props.view.rows.filter(row => row.value !== null && !row.leftOut).map(row => row.station))
     if (corners.length) {
-      L.polygon(corners.map(station => [station.latitude, station.longitude] as [number, number]), {
+      L.polygon(corners.map(placeOf), {
         color,
         weight: 1.5,
         dashArray: '6 6',
@@ -91,7 +100,7 @@ function drawWeights(into: L.LayerGroup, byId: Map<string, LiveStation>) {
     }
   }
   if (neighbours.length >= 3) {
-    L.polygon(neighbours.map(({ station }) => [station.latitude, station.longitude] as [number, number]), {
+    L.polygon(neighbours.map(({ station }) => placeOf(station)), {
       color,
       weight: 1,
       fillOpacity: 0.15,
@@ -100,7 +109,7 @@ function drawWeights(into: L.LayerGroup, byId: Map<string, LiveStation>) {
     }).addTo(into)
   }
   for (const { station, weight } of neighbours) {
-    L.polyline([[latitude, longitude], [station.latitude, station.longitude]], {
+    L.polyline([[latitude, longitude], placeOf(station)], {
       color,
       weight: 1 + 10 * weight,
       interactive: false,
@@ -122,7 +131,7 @@ function draw() {
     const hollow = !row.used && !compared
     // a station of an interpolation is clicked to compare it
     const clickable = props.comparable && row.station.id !== props.current
-    const marker = L.marker([row.station.latitude, row.station.longitude], {
+    const marker = L.marker(placeOf(row.station), {
       icon: L.divIcon({ html: stationMarkSvg(slot, isDark.value, size, hollow), className: clickable ? 'live-estimate-mark live-estimate-mark-compare' : 'live-estimate-mark', iconSize: [size, size] }),
       keyboard: false,
       // the browser's own tooltip, which is not the page's content on hover (WCAG 1.4.13); the name is set as text
@@ -158,8 +167,9 @@ function draw() {
 function fit() {
   if (!map)
     return
+  touched = false
   const at = point()
-  const places: [number, number][] = [...at ? [at] : [], ...props.stations.map((station): [number, number] => [station.latitude, station.longitude])]
+  const places: [number, number][] = [...at ? [at] : [], ...props.stations.map(placeOf)]
   if (!places.length) {
     map.fitBounds(props.extent ?? HOME, { animate: false })
     return
@@ -178,7 +188,17 @@ function follow() {
 
 const nameZooms = () => nameZoomButtons(root.value, props.words.zoomIn ?? 'Zoom in', props.words.zoomOut ?? 'Zoom out')
 
+// a box that grows with the table beside it: Leaflet measures it only when the window changes, and would leave a strip without tiles
+useResizeObserver(root, () => {
+  map?.invalidateSize({ animate: false })
+  // the result's map is framed anew for its new size; the others keep what the reader looks at
+  if (props.readOnly && !touched)
+    fit()
+})
+
 onMounted(() => {
+  for (const event of ['pointerdown', 'keydown'] as const)
+    root.value!.addEventListener(event, () => touched = true)
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   const moved = props.picker || !L.Browser.mobile
   map = L.map(root.value!, {

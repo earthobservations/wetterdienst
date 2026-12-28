@@ -109,7 +109,7 @@ export const privacy: PrivacyPolicy = {
         'Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (Darstellung der Karte und der Profilbilder).',
       ],
       items: [
-        'Kartenkacheln von tile.openstreetmap.org (OpenStreetMap Foundation), sobald die Karte zur Auswahl von Stationen, die Karte des Radars oder die Karte der Starkregen-Seite angezeigt wird. Dasselbe gilt für die Karte des Live-Beispiels auf den Dokumentationsseiten zu Interpolation und Zusammenfassung und für die beiden Karten des Explorers zu Interpolation und Zusammenfassung (Wahl des Punktes und verwendete Stationen), die erst geladen werden, wenn du sie öffnest.',
+        'Kartenkacheln von tile.openstreetmap.org (OpenStreetMap Foundation), sobald die Karte zur Auswahl von Stationen, die Karte des Radars oder die Karte der Starkregen-Seite angezeigt wird. Dasselbe gilt für die Karte des Live-Beispiels auf den Dokumentationsseiten zu Interpolation und Zusammenfassung und für die beiden Karten des Explorers zu Interpolation und Zusammenfassung (Wahl des Punktes und verwendete Stationen), die erst geladen werden, wenn Sie sie öffnen.',
         'Die Profilbilder auf der Seite „Über uns“ von avatars.githubusercontent.com (GitHub).',
       ],
     },

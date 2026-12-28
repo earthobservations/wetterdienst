@@ -2453,6 +2453,7 @@
     "noValue": "nessun valore",
     "alone": "Questa sola stazione vale per il punto.",
     "noWeights": "Non è stato possibile calcolare i pesi di questo istante dalle posizioni delle stazioni.",
+    "newerRun": "I valori qui provengono da un'elaborazione della previsione più recente di questa stima. Ricarica il risultato per confrontarli.",
     "zeroed": "La stima è 0 anche se una stazione ha registrato qualcosa: le stazioni che hanno registrato qualcosa hanno troppo poco peso.",
     "atHeight": "Le letture sono come misurate. Dove la grandezza varia con la quota, il valore è riportato a {height} m.",
     "noValueInterpolation": "Nessun valore in questo istante: le stazioni nel raggio con una lettura utilizzabile non circondano il punto, quindi non c'è nulla da interpolare. Il riepilogo prende invece la stazione più vicina.",
