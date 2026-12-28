@@ -822,8 +822,8 @@ def test_eccc_reports_the_end_use_licence_of_the_data_server_it_reads() -> None:
 
     assert metadata.license is not None
     assert metadata.license.spdx_id is None
-    assert metadata.license.name == "Environment and Climate Change Canada Data Server End-use Licence"
-    assert metadata.license.url == "https://eccc-msc.github.io/open-data/licence/readme_en/"
+    assert metadata.license.name == "Environment and Climate Change Canada Data Services End-use Licence"
+    assert metadata.license.url == "https://eccc-msc.github.io/open-data/en/licence/"
     assert metadata.attribution == ECCC_ATTRIBUTION
     assert metadata.url == "https://api.weather.gc.ca/"
     assert "attachment1" not in metadata.license.url
