@@ -1093,7 +1093,8 @@ def refuse_missing_directory(connspec: ConnectionString) -> None:
     except OSError:
         return
     if not found:
-        shown = _redact_path(str(directory))
+        # only DuckDB reads a query in a path; a directory of another target is named as it is
+        shown = _redact_path(str(directory)) if protocol == "duckdb" else str(directory)
         msg = f"The directory '{shown}' of the target does not exist: create it first, or name another."
         raise ExportRefusedError(msg)
 

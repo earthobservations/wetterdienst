@@ -47,6 +47,24 @@ def _query_secrets(rest: str) -> list[tuple[int, int]]:
     ]
 
 
+def _encoded_secret(rest: str, hidden: list[tuple[int, int]]) -> tuple[int, int] | None:
+    """Find a secret of a `duckdb://` target that only shows once it is percent-decoded.
+
+    The path of such a target and its `database` are decoded before DuckDB sees them, and MotherDuck reads a query in
+    what results, `motherduck_token=` included, however its `?`, `=` and `&` were written. Where the decoded text
+    still holds a secret with `hidden` hidden, everything from the first `?` or `%3F` is given.
+    """
+    mark = re.search(r"\?|%3f", rest, re.IGNORECASE)
+    if mark is None:
+        return None
+    for start, end in sorted(hidden, reverse=True):
+        rest = f"{rest[:start]}***{rest[end:]}"
+    decoded = unquote(rest)
+    if all(decoded[start:end] == "***" for start, end in _query_secrets(decoded)):
+        return None
+    return mark.end(), len(mark.string)  # the string as given, not as hidden
+
+
 def redact_password(url: str) -> str:
     """Give back a connection string with its passwords replaced by ``***``, for a log line.
 
@@ -70,8 +88,9 @@ def redact_password(url: str) -> str:
     any case, percent-encoded or not) is hidden, up to the next ``&`` that starts another
     argument. An unencoded ``&`` with a ``name=`` after it cannot be told from one, so write it
     ``%26``. The query of a ``duckdb://`` or ``sqlite://`` target is read the same; a ``file://``
-    target has none, and is given back as it is. Nothing here raises, so a log line naming a
-    malformed target still prints.
+    target has none, and is given back as it is. Where a ``duckdb://`` target holds a secret
+    percent-encoded, everything after its first ``?`` is hidden (`_encoded_secret`). Nothing here
+    raises, so a log line naming a malformed target still prints.
     """
     scheme, separator, rest = url.partition("://")
     if not separator or scheme.lower() == "file":
@@ -79,11 +98,8 @@ def redact_password(url: str) -> str:
     spans = _query_secrets(rest)
     if scheme.lower() not in _PATH_SCHEMES and (userinfo := _userinfo_password(rest)):
         spans.append(userinfo)
-    # the path of a `duckdb://` target and its `database` are percent-decoded, and MotherDuck reads a query in what
-    # results, `motherduck_token=` included. Where one holds a secret, all that follows the encoded `?` is hidden
-    mark = re.search("%3f", rest, re.IGNORECASE)
-    if scheme.lower() == "duckdb" and mark and _query_secrets(unquote(rest[mark.start() :])):
-        spans.append((mark.end(), len(rest)))
+    if scheme.lower() == "duckdb" and (encoded := _encoded_secret(rest, spans)):
+        spans.append(encoded)
     if not spans:
         return url
     # the two readings can overlap, as with an `@` in a password of the query: what either hides stays hidden

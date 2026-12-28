@@ -197,9 +197,13 @@ def test_connectionstring_gives_back_the_file_path_it_was_given(database: str) -
         pytest.param("duckdb:///x%3Fa=1%26motherduck_token=abc", "duckdb:///x%3F***", id="encoded-ampersand"),
         pytest.param(
             "duckdb:///x?database=md:dwd%3Fmotherduck_token%3Dabc",
-            "duckdb:///x?database=md:dwd%3F***",
+            "duckdb:///x?***",
             id="encoded-database",
         ),
+        pytest.param(
+            "duckdb:///x?database=md:dwd?saas_mode=true%26motherduck_token=abc", "duckdb:///x?***", id="encoded-inside"
+        ),
+        pytest.param("duckdb:///x?database=md:dwd?motherduck_token%3Dabc", "duckdb:///x?***", id="plain-mark"),
         pytest.param("duckdb:///what%3F.duckdb", "duckdb:///what%3F.duckdb", id="encoded-mark-in-a-file-name"),
         pytest.param(
             "postgresql://db/dwd?account_key=a&encryption_key=b",
