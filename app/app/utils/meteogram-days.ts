@@ -265,7 +265,7 @@ export interface PartialDayContext {
 /**
  * What a partial day's note says: "from 05:00", "until 18:00" or "05:00–18:00", in the reader's time zone (GH-4912). The days are the
  * station's and the chart's times are too, so where the reader's clock shows another time than the station's the zone is named
- * ("from 23:00 EST"). `spoken` is what a screen reader is given in place of a range, whose dash it need not read; null where the
+ * ("from 23:00 GMT-5"). `spoken` is what a screen reader is given in place of a range, whose dash it need not read; null where the
  * text says it in words already.
  */
 export function partialDayNote({ from, until }: PartialDay, { t, language, zone, readerZone }: PartialDayContext): { text: string, spoken: string | null } {

@@ -51,8 +51,12 @@ export function useUvPollen(point: MaybeRefOrGetter<ForecastPoint | null>) {
     return withinDeadline((deadline) => {
       // `AbortSignal.any` is too young for some browsers still in use
       const either = new AbortController()
-      for (const signal of [left, deadline])
+      for (const signal of [left, deadline]) {
+        // one that has aborted already tells no listener: the pollen's values can follow the shared regions after the page was left
+        if (signal?.aborted)
+          either.abort()
         signal?.addEventListener('abort', () => either.abort(), { once: true })
+      }
       return read(either.signal)
     })
   }

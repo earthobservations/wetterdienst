@@ -85,4 +85,24 @@ describe('the values reads of the UV and pollen panel', () => {
     expect(signals[0]!.aborted).toBe(true)
     stop()
   })
+
+  it('does not send the pollen values where the page was left while the regions were loading', async () => {
+    let answer!: (value: unknown) => void
+    const regions = new Promise((resolve) => {
+      answer = resolve
+    })
+    asked.answer = network => network === 'observation' ? Promise.resolve({ stations: [observed] }) : network === 'pollen' ? regions : undefined
+    const signals: AbortSignal[] = []
+    vi.stubGlobal('fetch', vi.fn((_input, init) => {
+      signals.push(init.signal)
+      return new Promise(() => {})
+    }))
+    onTestFinished(() => void vi.unstubAllGlobals())
+    const { stop } = run()
+    await vi.advanceTimersByTimeAsync(0)
+    stop()
+    answer({ stations: [{ station_id: '81', name: 'Sachsen', region: 'Sachsen', state: 'Sachsen', latitude: 51, longitude: 13 }] })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(signals.every(signal => signal.aborted)).toBe(true)
+  })
 })
