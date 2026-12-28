@@ -587,7 +587,7 @@ DEP001 = ["mcp_types", "tabula"]
 DEP003 = ["mcp_types"]
 
 [tool.pytest.ini_options]
-addopts = "-rsfEX -p pytester --strict-markers --verbosity=3 --only-rerun FSTimeoutError --only-rerun ConnectionTimeoutError --only-rerun ClientResponseError --only-rerun HungTestError --rerun-except ^ProviderRateLimitError:"
+addopts = "-rsfEX -p pytester --strict-markers --verbosity=3 --only-rerun FSTimeoutError --only-rerun ConnectionTimeoutError --only-rerun ClientResponseError --only-rerun HungTestError --rerun-except ^ProviderRateLimitError: --rerun-except ^RemoteTimeLimitError:"
 #log_cli = true
 #log_cli_level = "DEBUG"
 log_date_format = "%Y-%m-%dT%H:%M:%S"
@@ -597,6 +597,7 @@ markers = [
     "remote: Tests accessing the internet.",
     "resolver_fails: Hosts a runner's resolver fails to resolve (host, ..., platform=): a remote test skips on them.",
     "slow: Slow tests.",
+    "time_limit(seconds): How long the call of a remote test may take, instead of the default of `tests/conftest.py`.",
     "sql: Tests that need DuckDB (the `sql` extra): skipped where it is not installed.",
     "explorer: All tests related to the explorer UI.",
     "cflake: Tests which are flaky under concurrency",
@@ -611,6 +612,7 @@ testpaths = ["tests"]
 # --only-rerun flags in addopts restrict retries to transient network errors and a hung test. A `ProviderRateLimitError` is never rerun (--rerun-except, anchored on the name, GH-4053):
 # its cause is the 429's `ClientResponseError`, which --only-rerun matches along the cause chain, and a rerun would ask a
 # provider that limits how fast it is asked again, after 5 s.
+# Nor is a remote test that ran into its time limit (`RemoteTimeLimitError`), which would cost the limit again (GH-5205).
 reruns = 2
 reruns_delay = 5
 
