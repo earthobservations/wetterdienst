@@ -481,7 +481,7 @@ describe('the comparison of a station (GH-5196)', () => {
 
     expect(calls).toHaveLength(1)
     expect(get('live-estimate-status').text()).toContain('at Kahl/Main, measured and estimated without it')
-    expect(get('live-estimate-status').text()).toContain('The estimate is 2.0 °C off on average, over the one day with both.')
+    expect(get('live-estimate-status').text()).toContain('The estimate is 2.0 °C off on average, over the one of 31 days that has a reading and an estimate.')
     expect(get('live-estimate-difference').text()).toContain('2.0 °C off on average')
     expect(get('live-estimate-difference').text()).toContain('No estimate on 30 of 31 days')
     expect(get('live-estimate-legend').text()).toContain('Measured at Kahl/Main')
@@ -492,6 +492,16 @@ describe('the comparison of a station (GH-5196)', () => {
     expect(nameButton(wrapper, 'Kahl/Main').exists()).toBe(false)
     expect(get('live-estimate-explorer').exists()).toBe(false)
     expect(get('live-estimate-places').findAll('button[aria-pressed="true"]')).toHaveLength(0)
+  })
+
+  it('says only the number of days where none is missing', async () => {
+    const { wrapper, get } = await mount()
+    await click(wrapper, 'Kahl/Main')
+    await asked(1)
+    const answer = answerOf()
+    const days = Array.from({ length: 31 }, (_, day) => `2022-01-${String(day + 1).padStart(2, '0')}T00:00:00+00:00`)
+    calls[0]!.answer({ ...answer, values: days.flatMap(timestamp => answer.values.map(row => ({ ...row, timestamp }))) })
+    await settled(() => expect(get('live-estimate-difference').text()).toContain('2.0 °C off on average, over 31 days.'))
   })
 
   it('goes back to the point the reader had, which asks nothing', async () => {

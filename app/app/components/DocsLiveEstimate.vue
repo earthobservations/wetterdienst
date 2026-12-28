@@ -462,7 +462,14 @@ const id = useId()
 const difference = computed(() => {
   const { comparison, data } = shown.value
   const found = comparison && meanDifference(comparison)
-  return found ? { amount: differenceText(found, data.unit), over: `over ${found.days === 1 ? 'the one day' : `the ${found.days} days`} with both` } : null
+  if (!found)
+    return null
+  const days = data.estimates.length
+  // why days are missing is said only where they are
+  const over = found.days === days
+    ? `over ${days} ${days === 1 ? 'day' : 'days'}`
+    : `over the ${found.days === 1 ? 'one' : found.days} of ${days} days that ${found.days === 1 ? 'has' : 'have'} ${comparison.suspect.length ? 'a usable' : 'a'} reading and an estimate`
+  return { amount: differenceText(found, data.unit), over }
 })
 /** What a comparison cannot show, and why */
 const gaps = computed(() => {
