@@ -2,6 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Fixtures for tests."""
 
+import _thread
 import errno
 import faulthandler
 import importlib.util
@@ -19,6 +20,7 @@ from collections.abc import Collection, Generator
 from contextlib import contextmanager
 from http import HTTPStatus
 from pathlib import Path
+from types import FrameType
 from typing import Any, TextIO
 from urllib.parse import urlsplit
 
@@ -341,14 +343,20 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
     attempts are used up: this suite reruns a timeout or a 5xx twice, and a test that passes on the
     second try should still pass rather than skip.
 
+    The call is also held to the time limit of a remote test (`_REMOTE_TIME_LIMIT`, or what the test names with
+    `@pytest.mark.time_limit`), each attempt to its own. A test that runs into it fails: it does not skip, and it is
+    not run again.
+
     Not applied to the setup phase: a fixture that downloads and meets an outage still errors.
     Nor does it reach a test that goes through the CLI or the REST API, which turn a failed request
     into an exit code or a response before the exception can get here.
     """
     if item.get_closest_marker("remote") is None:
         return (yield)
+    limit = item.get_closest_marker("time_limit")
     try:
-        return (yield)
+        with _fail_over_time_limit(limit.args[0] if limit else _REMOTE_TIME_LIMIT):
+            return (yield)
     except Exception as error:
         if _rerun_will_retry(item, error):
             raise
@@ -695,6 +703,15 @@ _HANG_TIMEOUT = 300
 #: how long after that a process that did not take the interruption is ended, in seconds
 _HANG_BACKSTOP = 60
 
+#: how long one run of a `remote` test may take before it is failed, in seconds (GH-5205). A provider that serves
+#: slowly keeps a test going without ever failing it: the client's timeout bounds each silence and not the whole
+#: (GH-2258). Over 54 green jobs the slowest test without a limit of its own took 291 s and nearly all of the
+#: others under 150 s. The tests that are slow by what they ask for name theirs with `@pytest.mark.time_limit`
+_REMOTE_TIME_LIMIT = 600
+#: how often the interruption is repeated after the limit, in seconds: leaving a thread pool waits for its downloads,
+#: which the first one does not end
+_REMOTE_TIME_LIMIT_AGAIN = 10
+
 #: the stderr of the process as it was before pytest captured it, which is where the stacks of a hang can be read;
 #: None before `pytest_configure`
 _REAL_STDERR: TextIO | None = None
@@ -789,6 +806,71 @@ def _fail_if_hung(seconds: float) -> Generator[None]:
             faulthandler.cancel_dump_traceback_later()
 
 
+class RemoteTimeLimitError(BaseException):
+    """Say that a `remote` test ran into its time limit.
+
+    No `Exception`, so that neither a provider that answers around a failed file (`except Exception`) nor the skip of an
+    upstream outage takes it, and `--rerun-except` keeps it from being run again.
+    """
+
+
+@contextmanager
+def _fail_over_time_limit(seconds: float) -> Generator[None]:
+    """Fail what runs inside once it has run for `seconds`, with the stacks of all threads.
+
+    Where `SIGALRM` exists the alarm interrupts a wait, and again every `_REMOTE_TIME_LIMIT_AGAIN` seconds. Elsewhere
+    (Windows) a timer thread has the main thread run the handler of `SIGINT`, which it does between two Python
+    instructions: the waits of `fsspec` are of one second. What takes neither is ended with the process,
+    `_HANG_BACKSTOP` seconds later.
+    """
+
+    def message() -> str:
+        return (
+            f"the test ran into the time limit of a remote test, {seconds:g} seconds: the provider it asks may be "
+            f"serving slowly.\n{_stacks_of_all_threads()}"
+        )
+
+    if hasattr(signal, "setitimer"):
+
+        def alarm(_signum: int, _frame: object) -> None:
+            raise RemoteTimeLimitError(message())
+
+        previous = signal.signal(signal.SIGALRM, alarm)
+        signal.setitimer(signal.ITIMER_REAL, seconds, _REMOTE_TIME_LIMIT_AGAIN)
+        _end_the_process_after(seconds + _HANG_BACKSTOP)
+        try:
+            yield
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            faulthandler.cancel_dump_traceback_later()
+            signal.signal(signal.SIGALRM, previous)
+        return
+
+    said: list[str] = []
+
+    def interrupted(signum: int, frame: FrameType | None) -> None:
+        if said:
+            raise RemoteTimeLimitError(said[0])
+        if callable(previous):  # someone pressed Ctrl+C
+            previous(signum, frame)
+
+    def time_is_up() -> None:
+        said.append(message())
+        _thread.interrupt_main()
+
+    previous = signal.signal(signal.SIGINT, interrupted)
+    timer = threading.Timer(seconds, time_is_up)
+    timer.daemon = True
+    timer.start()
+    _end_the_process_after(seconds + _HANG_BACKSTOP)
+    try:
+        yield
+    finally:
+        timer.cancel()
+        faulthandler.cancel_dump_traceback_later()
+        signal.signal(signal.SIGINT, previous)
+
+
 @pytest.fixture
 def _fixed_retrieval_time(monkeypatch: pytest.MonkeyPatch) -> None:
     """Give every `metadata` block the same `retrieved_at`, so that two writings of one result can be compared."""
@@ -813,7 +895,8 @@ def _no_response_left_over() -> None:
 def _offline_test_ends(request: pytest.FixtureRequest) -> Generator[None]:
     """Fail an offline test that has not ended after `_HANG_TIMEOUT` seconds, see `_fail_if_hung`.
 
-    Not the tests marked `remote`, `slow` or `explorer`, which wait on a network or a browser for as long as they take.
+    Not the tests marked `remote`, `slow` or `explorer`, which wait on a network or a browser. A `remote` test has a
+    limit of its own, in `pytest_runtest_call`.
     """
     if any(request.node.get_closest_marker(name) for name in ("remote", "slow", "explorer")):
         yield
