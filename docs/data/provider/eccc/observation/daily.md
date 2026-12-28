@@ -8,6 +8,13 @@
 | original name | dly                                                                                                                                                                                |
 | url           | [here](https://www.canada.ca/en/environment-climate-change/services/climate-change/canadian-centre-climate-services/display-download/technical-documentation-daily-data.html#toc0) |
 
+## Which day a value covers
+
+- At most principal stations, a day runs from 06:01 UTC of the date to 06:00 UTC of the next day.
+- At stations that report once a day, it is the calendar day.
+
+More in [Time zones and reference times](../../../time_reference.md#eccc).
+
 ## datasets
 
 ### data

@@ -1356,6 +1356,22 @@ def _time_reference_tables() -> tuple[list[tuple[str, list[str]]], dict[str, lis
     return rows, notes
 
 
+def test_every_daily_page_says_which_day_a_value_covers() -> None:
+    """A daily value covers other hours from network to network, so each daily page says which (GH-4865)."""
+    pages, _ = _resolution_pages()
+    daily = [(provider, path) for provider, _, resolution, path in pages if path.stem == "daily"]
+    assert daily
+
+    for provider, path in daily:
+        section = re.search(
+            r"^## Which day a value covers\n(.*?)(?=^## )",
+            path.read_text(encoding="utf8"),
+            flags=re.DOTALL | re.MULTILINE,
+        )
+        assert section, f"{path}: no section 'Which day a value covers'"
+        assert f"](../../../time_reference.md#{provider})" in section.group(1), f"{path}: no link to the time reference"
+
+
 def test_time_reference_has_a_row_for_every_resolution() -> None:
     """Test that the time reference table covers every provider, network, resolution and dataset.
 

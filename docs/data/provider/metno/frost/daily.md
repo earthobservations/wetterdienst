@@ -7,6 +7,15 @@
 | name          | daily |
 | original name | P1D   |
 
+## Which day a value covers
+
+- `precipitation_amount`: 06 UTC of the day before to 06 UTC of the date.
+- Maximum and minimum temperature: 18 UTC of the day before to 18 UTC of the date.
+- `temperature_air_mean_2m`: the UTC calendar day.
+- `snow_depth`: one reading for the date.
+
+More in [Time zones and reference times](../../../time_reference.md#metno).
+
 ## datasets
 
 ### data

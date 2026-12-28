@@ -8,6 +8,12 @@
 | original name | daily                                                                               |
 | url           | [here](https://www.ncei.noaa.gov/pub/data/ghcn/daily/)                              |
 
+## Which day a value covers
+
+A value is dated with the station's own observing day. NOAA states no time zone for it. Many stations read once a day, for example at 07:00, so the value can cover parts of two days.
+
+More in [Time zones and reference times](../../../time_reference.md#noaa).
+
 ## datasets
 
 ### data

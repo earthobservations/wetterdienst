@@ -7,6 +7,14 @@
 | name          | daily |
 | original name | day |
 
+## Which day a value covers
+
+- Danish stations: the local day of the date, midnight to midnight.
+- `precipitation_amount_max`: from 23:31 of the day before to 24:00 of the date, local time.
+- Greenland stations: 06 UTC of the date to 06 UTC of the next day.
+
+More in [Time zones and reference times](../../../time_reference.md#dmi).
+
 ## datasets
 
 ### data

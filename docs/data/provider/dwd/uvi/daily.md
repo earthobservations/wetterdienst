@@ -8,6 +8,12 @@
 | original name | daily                                                                      |
 | url           | [here](https://opendata.dwd.de/climate_environment/health/alerts/uvi.json) |
 
+## Which day a value covers
+
+A value is the highest UV index forecast for the German calendar day of its date.
+
+More in [Time zones and reference times](../../../time_reference.md#dwd).
+
 ## datasets
 
 ### data
