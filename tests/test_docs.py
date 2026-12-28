@@ -1306,19 +1306,30 @@ def _capped(lines: list[str], limit: int, what: str) -> list[str]:
 TIME_REFERENCE = ROOT / "docs" / "data" / "time_reference.md"
 TIME_REFERENCE_PAGES = TIME_REFERENCE.with_suffix("")
 
-# The answers a `reference time` cell may begin with. `unverified` is for a position the provider's
-# documentation does not state: the cell holds no guess, and a comparison with a second source goes in
-# brackets behind it as an observation.
+# A `reference time` cell is read by the reader's words it begins with: a position, `differs` (by parameter, period or
+# station; `mixed` below) or `not stated` (`unverified` below). The latter holds no guess, and what a comparison of the
+# data shows stands behind it, as `found by comparing the data: ...`.
 _REFERENCE_TIMES = frozenset(["start", "end", "middle", "instant", "mixed", "unverified"])
 # the ones of them that say where the stamp sits, which is what `timestamp_position` of the metadata can be (GH-3134)
 _POSITIONS = _REFERENCE_TIMES - {"mixed", "unverified"}
+
+
+def _answer(cell: str) -> str:
+    """Give the answer of `_REFERENCE_TIMES` a cell begins with, or "" if it begins with none."""
+    if cell.startswith("not stated"):
+        return "unverified"
+    if cell.startswith("differs"):
+        return "mixed"
+    position = re.match(r"(start|end|middle|instant)\b", cell)
+    return position.group(1) if position else ""
+
+
 # What a cell that begins with one answer says when it covers some of the parameters of its datasets only: the others
 # are not qualified, not stated, not compared, unverified, partly one thing, an exception, or the answer is given for
 # some parameters only or for a list of them. A dataset declares one position for all its parameters, so such a cell
 # is `mixed (...)`, never the answer alone.
 _QUALIFIED_ANSWER = re.compile(
-    r"not qualified|not stated|not compared|unverified|partly|except|\bonly\b"
-    r"|^\w+ \(\s*[\w/\[\]]+(?:, [\w/\[\]]+)+\s*[;)]",
+    r"not qualified|not stated|not compared|unverified|partly|except|\bonly\b",
 )
 
 # `dwd/radar` is left out of the other docs pages and of `_resolution_pages` on purpose, but its stamps
@@ -1334,8 +1345,8 @@ def _unescape(cell: str) -> str:
 
 
 def _time_reference_page(path: Path) -> tuple[list[list[str]], list[str]]:
-    """Give the rows of the tables of one provider's page, the network before the cells, and its notes."""
-    network = ""
+    """Give the rows of the tables of one provider's page, the network and heading before the cells, and its notes."""
+    network = resolution = ""
     table: list[list[str]] = []
     bullets: list[str] = []
     in_note = False
@@ -1348,37 +1359,64 @@ def _time_reference_page(path: Path) -> tuple[list[list[str]], list[str]]:
         elif line.strip():
             in_note = False
             if line.startswith("## "):
-                network = line[3:].strip()
+                network, resolution = line[3:].strip(), ""
+            elif line.startswith("### "):
+                resolution = line[4:].lower() if line[4:] in ("Hourly", "Subdaily", "Daily") else ""
             elif line.startswith("|"):
                 cells = [_unescape(cell) for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
                 if cells[0] != "data" and not all(set(cell) <= {"-", ":"} for cell in cells):
-                    table.append([network, *cells])
+                    table.append([network, resolution, *cells])
     return table, bullets
 
 
+def _rows_of_the_notes(provider: str, bullets: list[str]) -> Iterator[tuple[str | None, str]]:
+    """Give (label, note) for each table row the notes are about, in order.
+
+    A note that covers several rows of a table lists what sets them apart: `Rows: a; b.`
+    """
+    for note in bullets:
+        listed = re.search(r" Rows: (.*?)\.(?= |$)", note)
+        labels = listed.group(1).split("; ") if listed else [None]
+        assert len(labels) == len(set(labels)), f"{provider}: a note names a row twice: {labels}"
+        for label in labels:
+            yield label, note
+
+
 def _time_reference_tables() -> tuple[list[tuple[str, list[str]]], dict[str, list[str]]]:
-    """Read the rows of the time reference tables and the notes written below them, from the page of each provider.
+    """Read the rows of the time reference tables and the notes written for them, from the page of each provider.
 
     Returns the rows as (provider, cells) in page order, and per provider the notes, one for each row. A provider is a
     page of `time_reference/`, a `##` heading of it is the network of the tables below, and a note is a bullet that
-    begins with `- **`, with the indented paragraphs that follow it. A table has the columns `data` (the resolutions,
-    separated by commas, and behind a colon the datasets, where the row is not about all of them) and `reference time`;
-    the note of a row, in the order of the rows, says `Source time zone: ....` and `Verified: ....`. The cells are
-    (network, resolution, datasets, source time zone, reference time, verified), one row for each resolution.
+    begins with `- **`, with the indented paragraphs that follow it. A table has the columns `data` and `reference
+    time`. `data` is the resolutions, separated by commas, then behind a colon the datasets, where the row is not about
+    all of them, then in brackets what sets the row apart from the others of its data; under a heading `Hourly`,
+    `Subdaily` or `Daily` it leaves the resolution out. A note says `Source time zone: ....` and `Verified: ....`, and
+    may list the parameters of a row it covers: `Parameters, <the row's brackets>: a, b.`. The cells are (network,
+    resolution, datasets, source time zone, reference time, verified, what sets the row apart with its parameters),
+    one row for each resolution.
     """
     rows: list[tuple[str, list[str]]] = []
     notes: dict[str, list[str]] = {}
     for path in sorted(TIME_REFERENCE_PAGES.glob("*.md")):
         provider = path.stem
         table, bullets = _time_reference_page(path)
-        assert len(table) == len(bullets), f"{provider}: {len(table)} rows but {len(bullets)} notes"
+        covered = list(_rows_of_the_notes(provider, bullets))
+        assert len(table) == len(covered), f"{provider}: {len(table)} rows but notes for {len(covered)}"
         notes[provider] = []
-        for (network, data, reference), note in zip(table, bullets, strict=True):
-            resolutions, _, datasets = data.partition(": ")
+        for (network, heading, cell, reference), (label, note) in zip(table, covered, strict=True):
+            data, _, apart = cell.partition(" (")
+            apart = apart.removesuffix(")")
+            assert label in (None, apart), f"{provider}: the row {data!r} ({apart}) has the note of {label!r}"
+            if heading:
+                resolutions, datasets = heading, data
+            else:
+                resolutions, _, datasets = data.partition(": ")
+            listed = re.search(rf" Parameters, {re.escape(apart)}: (.*?)\.(?= |$)", note) if apart else None
+            names = f"{apart}: {listed.group(1)}" if listed else apart
             stated = re.search(r" Source time zone: (.*?)\. Verified: (\w+)\.", note)
             zone, verified = stated.groups() if stated else ("", "")
             for resolution in resolutions.split(", "):
-                rows.append((provider, [network, resolution, datasets or "all", zone, reference, verified]))
+                rows.append((provider, [network, resolution, datasets or "all", zone, reference, verified, names]))
                 notes[provider].append(note)
     return rows, notes
 
@@ -1417,8 +1455,8 @@ def test_time_reference_has_a_row_for_every_resolution() -> None:
     documented: dict[tuple[str, str, str], set[str]] = {}
     errors = []
     for provider, cells in rows:
-        if len(cells) != 6:
-            errors.append(f"{provider}: a row has {len(cells)} cells, not 6: {cells[:3]}")
+        if len(cells) != 7:
+            errors.append(f"{provider}: a row has {len(cells)} cells, not 7: {cells[:3]}")
             continue
         network, resolution, datasets = cells[:3]
         documented.setdefault((provider, network, resolution), set()).update(
@@ -1455,11 +1493,29 @@ def test_time_reference_has_a_row_for_every_resolution() -> None:
     assert not errors, "\n".join(_capped(errors, 40, "the report"))
 
 
-def _time_reference_row_problems(provider: str, cells: list[str], note: str) -> list[str]:
+def _time_reference_verified_problems(tag: str, zone: str, verified: str, answers: set[str]) -> list[str]:
+    """Return what `Verified` of a note contradicts in its zone and the answers of the rows it covers."""
+    # the reference time of a note is unverified only if it is in every row the note covers
+    unverified = zone.startswith("not stated") + (answers == {"unverified"})
+    problems = []
+    if verified not in ("yes", "partly", "no"):
+        problems.append(f"{tag}: verified is {verified!r}")
+    elif (
+        (verified == "yes" and unverified)
+        or (verified == "no" and unverified != 2)
+        or (verified == "partly" and unverified == 2)
+    ):
+        problems.append(
+            f"{tag}: verified is {verified!r} but {unverified} of the zone and the reference time are unverified"
+        )
+    return problems
+
+
+def _time_reference_row_problems(provider: str, cells: list[str], note: str, answers: set[str]) -> list[str]:
     """Return what is missing from one row of the time reference tables and from its note."""
-    if len(cells) != 6:
-        return [f"{provider}: a row has {len(cells)} cells, not 6: {cells[:3]}"]
-    network, resolution, datasets, zone, reference, verified = cells
+    if len(cells) != 7:
+        return [f"{provider}: a row has {len(cells)} cells, not 7: {cells[:3]}"]
+    network, resolution, datasets, zone, reference, verified, _ = cells
     tag = f"{provider}/{network}/{resolution}"
     problems = []
     named = re.match(r"\*\*([\w]+)/([^(*]+?)(?: \((.*?)\))?\*\*", note)
@@ -1471,24 +1527,14 @@ def _time_reference_row_problems(provider: str, cells: list[str], note: str) -> 
         problems.append(f"{tag}: the note {note[:40]!r} does not belong to the row")
     if not zone:
         problems.append(f"{tag}: no source time zone")
-    if reference.split(" ")[0] not in _REFERENCE_TIMES:
-        problems.append(f"{tag}: the reference time {reference!r} starts with none of {sorted(_REFERENCE_TIMES)}")
-    unverified = sum(cell.startswith("unverified") for cell in (zone, reference))
-    if verified not in ("yes", "partly", "no"):
-        problems.append(f"{tag}: verified is {verified!r}")
-    elif (
-        (verified == "yes" and unverified)
-        or (verified == "no" and unverified != 2)
-        or (verified == "partly" and unverified == 2)
-    ):
-        problems.append(
-            f"{tag}: verified is {verified!r} but {unverified} of the zone and the reference time are unverified"
-        )
-    # a cell too long for the table is given whole in the note, and says the same
+    if not _answer(reference):
+        problems.append(f"{tag}: the reference time {reference!r} begins with no answer")
+    problems.extend(_time_reference_verified_problems(tag, zone, verified, answers))
+    # the note's text of a long cell says what the cells say: their one answer, or `differs`
     problems.extend(
-        f"{tag}: the cell says {reference.split(' ')[0]!r}, its full text {word!r}"
-        for word in re.findall(r"In full, reference time: (\w+)", note)
-        if word != reference.split(" ")[0]
+        f"{tag}: the cells say {sorted(answers)}, the text in full {full!r}"
+        for full in re.findall(r" In full: (\w+(?: stated)?)", note)
+        if _answer(full) != "mixed" and answers != {_answer(full)}
     )
     if "Library:" not in note or "Source:" not in note:
         problems.append(f"{tag}: the note lacks what the library does or its source")
@@ -1498,19 +1544,20 @@ def _time_reference_row_problems(provider: str, cells: list[str], note: str) -> 
 
 
 def test_time_reference_rows_are_complete() -> None:
-    """Test that every row states its zone and reference time, or says `unverified`, and has its notes.
+    """Test that every row states its zone and reference time, or says `not stated`, and has its notes.
 
-    The notes below a table hold one bullet per row, in the order of the rows: what the library does,
-    and the provider's own sentence with its address. A note is tied to its row by the network,
-    resolution and datasets it names; rows that share all three (a resolution whose parameters are
-    stamped differently) are told apart by their text alone.
+    The notes below a table hold a bullet per row, or one for several rows of the same data, in the order of the rows:
+    what the library does, and the provider's own sentence with its address. A note is tied to its rows by the network,
+    resolution and datasets it names, and by the `Rows:` it lists.
     """
     rows, notes = _time_reference_tables()
     errors = []
     for provider in dict.fromkeys(provider for provider, _ in rows):
         provider_rows = [cells for p, cells in rows if p == provider]
-        for cells, note in zip(provider_rows, notes[provider], strict=True):
-            errors.extend(_time_reference_row_problems(provider, cells, note))
+        covered = list(zip(provider_rows, notes[provider], strict=True))
+        for cells, note in covered:
+            answers = {_answer(other[4]) for other, text in covered if text == note}
+            errors.extend(_time_reference_row_problems(provider, cells, note, answers))
     assert not errors, "\n".join(_capped(errors, 40, "the report"))
 
 
@@ -1540,52 +1587,32 @@ def _time_reference_cells(
 
 
 def _time_reference_tokens(rows: list[tuple[str, list[str]]]) -> dict[tuple[str, str, str, str], list[str]]:
-    """Give, per (provider, network, resolution, dataset), the first word of the reference time of its rows."""
-    return {key: [cells[4].split(" ")[0] for cells in named] for key, named in _time_reference_cells(rows).items()}
+    """Give, per (provider, network, resolution, dataset), the answer of each of its rows."""
+    return {key: [_answer(cells[4]) for cells in named] for key, named in _time_reference_cells(rows).items()}
 
 
-# The words of a segment of a cell that say it names the parameters it does not answer for (GH-3134).
-_NOT_ONE_ANSWER = re.compile(
-    r"not qualified|not stated|unstated|unverified|differs? by (?:period|station)|neither start nor end"
-)
 _CELL_WORDS = re.compile(r"[\s,;:()\[\]'\"`]+")
-_LEADING_POSITION = re.compile(r"^\s*(start|end|instant|middle)\b")
 
 
-def _cell_segments(cell: str) -> list[tuple[str | None, str, int]]:
-    """Give (position, text, shortest name) for each part of a `reference time` cell that can name parameters.
+def _cell_segments(cell: str, apart: str = "") -> list[tuple[str | None, str, int]]:
+    """Give (position, text, shortest name) for the answer of a row and the text that can name its parameters.
 
-    A cell that begins with an answer gives that answer for the whole of its text; a `mixed` cell is read by the
-    parts between its semicolons: one that begins with an answer gives it for the parameters it names, one that says
-    `not qualified`, `not stated`, `unstated`, `unverified`, `differ by period`, `differ by station` or `neither start
-    nor end` names parameters that have no answer (None), and the others say something else (a period, a window) and
-    name nothing; an `unverified` cell names parameters that have none.
+    A row whose `reference time` cell begins with a position gives it to the parameters it names; one that begins
+    with `not stated` or `differs` names parameters that have no answer (None). The parameters are named in the cell,
+    in the brackets of the `data` cell, or in the note's `Parameters` of the row (`apart`).
     The shortest name is the length a word must have to be taken as a name where only the absence of an answer is at
-    stake (a letter of prose is not a parameter), so that `n` is read where `instant (n, nh)` answers.
+    stake (a letter of prose is not a parameter), so that `n` is read where `instant` answers.
     """
-    first, _, body = cell.partition(" ")
-    body = body.strip()
-    if body.startswith("(") and body.endswith(")"):
-        body = body[1:-1]
-    if first in _POSITIONS:
-        return [(first, body, 1)]
-    if first == "unverified":
-        return [(None, body, 2)]
-    if first != "mixed":
-        return []
-    segments: list[tuple[str | None, str, int]] = []
-    for part in body.split(";"):
-        leading = _LEADING_POSITION.match(part)
-        if leading:
-            segments.append((leading.group(1), part, 1))
-        elif _NOT_ONE_ANSWER.search(part):
-            segments.append((None, part, 2))
-    return segments
+    answer = _answer(cell)
+    text = f"{cell}; {apart}"
+    if answer in _POSITIONS:
+        return [(answer, text, 1)]
+    return [(None, text, 2)]
 
 
 def _mixed_positions(cell: str) -> set[str]:
-    """Give the answers a `mixed` cell names parameters for."""
-    return {position for position, _, _ in _cell_segments(cell) if position} if cell.startswith("mixed") else set()
+    """Give the positions a `differs` cell mentions."""
+    return set(re.findall(r"\b(start|end|middle|instant)\b", cell)) if _answer(cell) == "mixed" else set()
 
 
 def _named_by(text: str, parameters: Iterable[object], shortest: int) -> tuple[set[str], set[str]]:
@@ -1623,7 +1650,7 @@ def _page_positions(cells: list[list[str]], dataset: object) -> dict[str, set[st
     exact: dict[str, set[str | None]] = {}
     wild: dict[str, set[str | None]] = {}
     for row in cells:
-        for position, text, shortest in _cell_segments(row[4]):
+        for position, text, shortest in _cell_segments(row[4], row[6]):
             names, patterns = _named_by(text, dataset.parameters, shortest)
             for name in names:
                 exact.setdefault(name, set()).add(position)
@@ -1642,13 +1669,12 @@ def test_the_positions_of_the_metadata_are_those_of_the_time_reference_page() ->
 
     - one answer in all of a dataset's rows (`start`, `end`, `instant`, `middle`): the dataset declares it, and no
       parameter of it declares another;
-    - `unverified` in all of them: the dataset declares nothing, unless the library builds the stamp itself
-      (`LIBRARY_BUILT_START`), where it declares `start`; no parameter declares anything;
-    - rows that disagree, mix `unverified` with an answer, or say `mixed` (which a cell that gives its answer for some
-      parameters only must, `test_a_cell_that_gives_one_answer_for_some_parameters_only_is_mixed`): the dataset
-      declares nothing, and a parameter declares only an answer a row of its dataset gives, which for a `mixed` cell
-      is an answer one of its parts begins with (`mixed (instant: TT_10, TM5_10; ...)`, `_cell_segments`);
-      `test_the_parameters_the_page_names_have_the_positions_it_gives` holds each parameter a row names to it.
+    - `not stated` (`unverified`) in all of them: the dataset declares nothing, unless the library builds the stamp
+      itself (`LIBRARY_BUILT_START`), where it declares `start`; no parameter declares anything;
+    - rows that disagree, mix `not stated` with an answer, or say `differs` (`mixed`): the dataset declares nothing, and
+      a parameter declares only an answer a row of its dataset gives, which for a `differs` cell is a position it
+      mentions (`_mixed_positions`); `test_the_parameters_the_page_names_have_the_positions_it_gives` holds each
+      parameter a row names to it.
     """
     from tests.provider.timestamps import LIBRARY_BUILT_START  # noqa: PLC0415
 
@@ -1698,15 +1724,14 @@ def test_the_positions_of_the_metadata_are_those_of_the_time_reference_page() ->
 def test_the_parameters_the_page_names_have_the_positions_it_gives() -> None:
     """Test that a dataset without a position of its own declares, per parameter, what its rows name (GH-3134).
 
-    The rows of a dataset that is mixed, or has several rows, name the parameters they answer for: `instant (ttt,
-    td, ...)`, `end (...: RR1c, TX, R1?? probabilities)`, `mixed (instant: TT_10, TM5_10; RF_10 not qualified)`
-    (`_cell_segments`, `_named_by`: a name is a parameter's name or original name in any case, `*` or `?` a
-    pattern, and a parameter named as it is outranks one a pattern names). The parameter then declares exactly that
-    answer, and None where the page names it as not stated, not qualified, differing by period or unverified. A
-    parameter no row names declares nothing, a value on it is an error (what the page does not state is not
-    guessed), and the test of `test_the_positions_of_the_metadata_are_those_of_the_time_reference_page` sees to it
-    that what is declared is one of the answers of the rows. A dataset with one answer for all its rows declares it
-    itself, and every other dataset is held here, of every provider.
+    The rows of a dataset that is mixed, or has several rows, name the parameters they answer for, in the cell, in the
+    brackets of the `data` cell or in the note's `Parameters` of the row (`_cell_segments`, `_named_by`: a name is a
+    parameter's name or original name in any case, `*` or `?` a pattern, and a parameter named as it is outranks one a
+    pattern names). The parameter then declares exactly that answer, and None where the row that names it says `not
+    stated` or `differs`. A parameter no row names declares nothing, a value on it is an error (what the page does not
+    state is not guessed), and the test of `test_the_positions_of_the_metadata_are_those_of_the_time_reference_page`
+    sees to it that what is declared is one of the answers of the rows. A dataset with one answer for all its rows
+    declares it itself, and every other dataset is held here, of every provider.
     """
     rows, _ = _time_reference_tables()
     cells_of = _time_reference_cells(rows)
@@ -1733,24 +1758,25 @@ def test_the_parameters_the_page_names_have_the_positions_it_gives() -> None:
 def test_a_cell_that_gives_one_answer_for_some_parameters_only_is_mixed() -> None:
     """Test that a cell standing for a whole dataset does not limit its answer to some parameters (GH-3134).
 
-    The metadata declares a dataset's position from the first word of the cell, for every parameter of the dataset, so
-    `instant (TT_10, TM5_10; RF/PP/TD not qualified)` would give the humidity and the pressure a position the page
-    does not state. Such a cell is `mixed (instant: ...)`, which the dataset declares as null, and the parameters it
-    covers declare their own. A cell that is one of several rows of a dataset says which parameters it is about by
-    design and is left to the check of `test_the_positions_of_the_metadata_are_those_of_the_time_reference_page`.
-    A position that is stated for the dataset but of a doubtful place inside the stamp (the reading's minute, which
-    window) is no limit on the parameters and stays an answer.
+    The metadata declares a dataset's position from the first word of the cell, for every parameter of the dataset,
+    so `instant (TT_10, TM5_10; RF/PP/TD not qualified)` would give the humidity and the pressure a position the
+    page does not state. Such a cell is two rows, `instant` for the ones and `not stated` for the others, so that
+    the dataset declares null and the parameters the page covers declare their own. A cell that is one of several
+    rows of a dataset says which parameters it is about by design and is left to the check of
+    `test_the_positions_of_the_metadata_are_those_of_the_time_reference_page`. A position that is stated for the
+    dataset but of a doubtful place inside the stamp (the reading's minute, which window) is no limit on the
+    parameters and stays an answer.
     """
     rows, _ = _time_reference_tables()
     errors = []
     for (provider, network, resolution, dataset), named in _time_reference_cells(rows).items():
-        if len({cells[4].split(" ")[0] for cells in named}) != 1:
+        if len({_answer(cells[4]) for cells in named}) != 1:
             continue
         errors.extend(
-            f"{provider}/{network}/{resolution}/{dataset}: {cells[4]!r} gives {cells[4].split(' ')[0]} for some "
-            "parameters only, so the cell begins with `mixed`"
+            f"{provider}/{network}/{resolution}/{dataset}: {cells[4]!r} gives {_answer(cells[4])} for some "
+            "parameters only, so the cell begins with `differs`"
             for cells in named
-            if cells[4].split(" ")[0] in _POSITIONS and _QUALIFIED_ANSWER.search(cells[4])
+            if _answer(cells[4]) in _POSITIONS and _QUALIFIED_ANSWER.search(cells[4])
         )
     assert not errors, "\n".join(_capped(sorted(set(errors)), 40, "the report"))
 

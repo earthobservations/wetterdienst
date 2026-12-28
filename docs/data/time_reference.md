@@ -6,7 +6,7 @@ and the result is an hour or a day off, without any error.
 
 ## What a timestamp means
 
-The position of a stamp is `timestamp_position`, served by `coverage` and by the `metadata` block of an answer:
+The position of a timestamp is `timestamp_position`, served by `coverage` and by the `metadata` block of an answer:
 
 | Position | The timestamp is |
 | --- | --- |
@@ -28,38 +28,39 @@ an aggregate, is its `aggregation`.
 
 - **A day is not 00 to 24 UTC.** Precipitation from 06 UTC to 06 UTC is common. Every daily data page says which hours
   its values cover.
-- **The window picks stamps.** A value is returned only if its stamp lies in the window, both ends included. So
+- **The window picks timestamps.** A value is returned only if its timestamp lies in the window, both ends included. So
   `timestamp=2023-06` holds no annual value and `2023` does; such an answer says which window to ask.
   (`knmi/observation` starts a request for one daily, monthly or annual resolution at the start of that day, month or
   year.)
 - **A bound without a time zone is UTC.**
-- **Hours:** most hourly sums end at the stamp, but DMI's mostly start there.
-- **Old data:** some DWD stamps were not in UTC; some are still returned unshifted, and not all of those are flagged. See [DWD's known deviations](time_reference/dwd.md#known-deviations).
+- **Hours:** most hourly sums end at the timestamp, but DMI's mostly start there.
+- **Old data:** some DWD timestamps were not in UTC; some are still returned unshifted, and not all of those are flagged. See [DWD's known deviations](time_reference/dwd.md#known-deviations).
 - **Not stated stays not stated:** wetterdienst does not guess a position. The details say where the data suggest one.
 
 ## Providers at a glance
 
-Providers state their stamps in UTC, except these, whose stamps wetterdienst converts or takes as they are:
+Providers state their timestamps in UTC, except these, whose timestamps wetterdienst converts or takes as they are:
 
 - **Local time:** DMI (daily and coarser, Danish time), ECCC (standard time, sub-daily), NRCS (UTC-8, Alaska UTC-9),
   WSV (with an offset in each value), Météo-France's overseas observations, HungaroMet's rain gauges, NOAA's daily values,
   DWD alerts and some older DWD data.
 - **Not stated:** the Environment Agency, IPMA and some DWD, AEMET and IMGW data.
 
-"Daily" is what a value dated D covers. Follow the link for every resolution and parameter.
+"Daily" is what a value dated D covers. ¹ marks what comparing the data shows, where the provider does not say.
+Follow the link for every resolution and parameter.
 
-| Provider | Sub-daily stamp | Daily value of D |
+| Provider | Sub-daily timestamp | Daily value of D |
 | --- | --- | --- |
 | [AEMET](time_reference/aemet.md) | end | precipitation 07 to 07, zone not stated |
-| [CHMI](time_reference/chmi.md) | end (observed) | precipitation from 06 UTC of D (observed) |
+| [CHMI](time_reference/chmi.md) | end¹ | precipitation from 06 UTC of D¹ |
 | [DMI](time_reference/dmi.md) | mostly start | local day; Greenland and Faroe Islands 06 to 06 UTC |
 | [DWD](time_reference/dwd.md) | end, instant or not stated | differs by parameter and year |
-| [Environment Agency](time_reference/ea.md) | instant | 09:00 of D to 09:00 of D+1 (observed) |
+| [Environment Agency](time_reference/ea.md) | instant | 09:00 of D to 09:00 of D+1¹ |
 | [Eaufrance](time_reference/eaufrance.md) | instant | none served |
 | [ECCC](time_reference/eccc.md) | instant; precipitation not stated | max/min: mostly 06:01 UTC of D to 06:00 of D+1; calendar day at once-a-day stations |
-| [FMI](time_reference/fmi.md) | instant; aggregates not stated | rain 06 to 06 UTC (observed) |
-| [GeoSphere](time_reference/geosphere.md) | end (precipitation) | precipitation 06:01 UTC to 06:00 next day |
-| [HungaroMet](time_reference/hungaromet.md) | end or instant | 23 to 23 UTC; precipitation about 06 to 06 UTC |
+| [FMI](time_reference/fmi.md) | instant; aggregates not stated | rain 06 to 06 UTC¹ |
+| [GeoSphere](time_reference/geosphere.md) | end (precipitation)¹ | precipitation 06:01 UTC to 06:00 next day |
+| [HungaroMet](time_reference/hungaromet.md) | end or instant¹ | 23 to 23 UTC¹; precipitation about 06 to 06 UTC |
 | [IMGW](time_reference/imgw.md) | none served | precipitation 06 to 06 UTC |
 | [IPMA](time_reference/ipma.md) | not stated | none served |
 | [KNMI](time_reference/knmi.md) | end | UTC day |
@@ -71,7 +72,7 @@ Providers state their stamps in UTC, except these, whose stamps wetterdienst con
 | [NOAA](time_reference/noaa.md) | instant; precipitation end | the station's observing day |
 | [NRCS](time_reference/nrcs.md) | instant; totals end | 00 to 24 standard time |
 | [NWS](time_reference/nws.md) | instant; precipitation end | none served |
-| [RMI](time_reference/rmi.md) | end (observed) | UTC day |
+| [RMI](time_reference/rmi.md) | end¹ | UTC day |
 | [SMHI](time_reference/smhi.md) | instant or not stated | differs by parameter |
 | [WSV](time_reference/wsv.md) | not stated | none served |
 
@@ -80,26 +81,26 @@ Providers state their stamps in UTC, except these, whose stamps wetterdienst con
 
 ### How to read the details
 
-Each provider page has tables of the data (resolutions, and the datasets where a row is not about all of them) with
-their reference time, and under each table the evidence, folded.
+Each provider page has tables of the data with their reference time, and under each table a fold, "Evidence".
 
-- **source time zone** (in the evidence): the zone in which the provider states its stamps.
-- **reference time**: where the stamp sits in the row's period (`timestamp_position`). `mixed` means that the datasets,
-  parameters or periods of the row differ; the brackets say how. A row that answers for some parameters only is `mixed`.
-- For a daily stamp, `start` and `end` say that the day's window begins or ends on that date. The day is the source's
-  own, in its local time or MOZ (mean local time), not the UTC date: a window of 0 to 24 MOZ, 23 UTC of the day before
-  to 23 UTC, is `start`, as a CET day is.
-- **`measured:`** is a verdict from comparing the data with a finer or an independent series (the 10 minute series of
-  the same station, NOAA ISD, the daily sum of 1-minute values), not a sentence of the provider. The evidence gives
-  stations, span, hours compared and matches. A position is declared in the metadata only where the match is clear in
-  every span. Such a row is `partly` verified at most.
-- **`unverified`** means the provider's documentation does not state it, or states what the data contradict (DWD urban
-  hourly soil, [GH-3939](https://github.com/earthobservations/wetterdienst/issues/3939)). The cell holds no guess; an
-  observation stands in brackets.
-- **verified** (in the evidence): `yes` if the quoted text defines both zone and reference time as shown, `partly` if it defines one of
-  them or one rests on the stamp's format or the field names alone, `no` if the documentation defines neither.
-- The evidence gives what the library does with the stamp and the provider's sentences the row rests on, with their
-  addresses. German, French, Polish and Spanish quotations are in the original.
+- **reference time**: where the timestamp sits in the period (`timestamp_position`): at its `start`, `end` or
+  `middle`, or at the `instant` of a reading. `differs by ...` means there is no single answer for the row.
+- For a daily timestamp, `start` and `end` say that the day's window begins or ends on that date. The day is the
+  source's own, in its local time or local mean time, not the UTC date: a window of 0 to 24 local mean time, 23 UTC of
+  the day before to 23 UTC, is `start`, as a CET day is.
+- **not stated**: the provider's documentation does not say, or says what the data contradict (DWD urban hourly soil,
+  [GH-3939](https://github.com/earthobservations/wetterdienst/issues/3939)). wetterdienst does not guess.
+- **found by comparing the data**: what a finer or an independent series shows (the 10 minute series of the same
+  station, NOAA ISD, the daily sum of 1-minute values). The provider does not say it. The evidence gives stations,
+  span, hours compared and matches. The metadata states a position only where the match is clear in every span.
+
+The evidence gives, per row or group of rows:
+
+- the **source time zone**, in which the provider states its timestamps;
+- **verified**: `yes` if the quoted text defines both zone and reference time as shown, `partly` if it defines one of
+  them or one rests on the format of the timestamp or the field names alone, `no` if it defines neither;
+- what the library does with the timestamp, and the provider's sentences with their addresses. German, French, Polish
+  and Spanish quotations are in the original.
 
 What the readers do with a request's window in the code is in
 [Timestamps in the providers' code](../contribution/time-stamps.md).
@@ -108,14 +109,20 @@ What the readers do with a request's window in the code is in
 
 ## The change of clocks
 
+wetterdienst returns UTC: the feeds checked over the change of 2026-10-25 kept the doubled local hour apart or were in
+UTC throughout; DWD POI and IPMA could not be checked.
+
+<details>
+<summary>What was read after 2026-10-25</summary>
+
 In the night of 2026-10-25 the clocks of Germany, France and the other countries on CEST went back at 01:00 UTC, so the local hour 02:00 to 02:59 came twice, first at
-+02:00, then at +01:00. Feeds that stamp in UTC or with an offset show ordinary hours. The short-window feeds were read on 2026-10-26
++02:00, then at +01:00. Feeds that timestamp in UTC or with an offset show ordinary hours. The short-window feeds were read on 2026-10-26
 ([#3137](https://github.com/earthobservations/wetterdienst/issues/3137)), with the library and, where it matters, the
 raw file.
 
 | Feed | Result |
 | --- | --- |
-| [WSV](time_reference/wsv.md#the-clock-change-of-2026-10-25) | no stamp repeated or missing |
+| [WSV](time_reference/wsv.md#the-clock-change-of-2026-10-25) | no timestamp repeated or missing |
 | [Hub'Eau](time_reference/eaufrance.md#the-clock-change-of-2026-10-25) | no defect |
 | [DWD MOSMIX, DMO, alerts](time_reference/dwd.md#the-clock-change-of-2026-10-25) | no defect |
 | [DWD POI](time_reference/dwd.md#the-clock-change-of-2026-10-25) | not caught: the file no longer held the change |
@@ -125,6 +132,8 @@ raw file.
 The spring change, with the missing local hour, can be read only on the day, from a copy of each short-window file
 taken before it rolls over: 2027-03-28 at 01:00 UTC for the European feeds and 2027-03-14 for NWS. Nothing is read of
 it yet, and the table cells that depend on it stay as they are.
+
+</details>
 
 <details>
 <summary>Where the old sections went</summary>

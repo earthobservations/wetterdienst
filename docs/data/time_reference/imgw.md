@@ -1,10 +1,10 @@
 # IMGW timestamps
 
-IMGW's stamps are UTC. Daily values are dated by day, monthly ones by the first of the month.
+IMGW's timestamps are UTC. Daily values are dated by day, monthly ones by the first of the month.
 
 - Synoptic stations: means cover the UTC day, precipitation runs from 06 UTC to 06 UTC, and the maximum and minimum temperature from 18 UTC the day before to 18 UTC.
 - For the climate stations the zone of the observation terms is not stated.
-- River stage and discharge: observed as a mean of the UTC day at automatic stations and a 06 UTC reading elsewhere.
+- River stage and discharge: comparing the data shows a mean of the UTC day at automatic stations and a 06 UTC reading elsewhere.
 
 [How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
@@ -12,11 +12,14 @@ IMGW's stamps are UTC. Daily values are dated by day, monthly ones by the first 
 
 | data | reference time |
 | --- | --- |
-| daily: hydrology | unverified (observed: mixed (stage/discharge at automatic stations: mean over the UTC day D; at observer stations and temperature\_water: instant 06 UTC D)) |
-| monthly: hydrology | start (calendar month; mean = mean of daily values, min/max = extremes of all observations in the month) |
+| daily: hydrology (stage and discharge at automatic stations) | not stated by IMGW; found by comparing the data: the mean over UTC day D |
+| daily: hydrology (observer stations, temperature\_water) | not stated by IMGW; found by comparing the data: the reading at 06 UTC of D |
+| monthly: hydrology | start of the calendar month; means of daily values, extremes of all observations |
 
 <details>
-<summary>Evidence: daily, hydrology</summary>
+<summary>Evidence</summary>
+
+#### daily: hydrology
 
 - **hydrology/daily (hydrology)**: Library: hydrology/api.py maps the hydrological year/month index to calendar year/month (Nov=01 -\> year-1, month 11) and builds pl.datetime(year, month, day) 00:00 replace\_time\_zone('UTC'); Mapping checked against the file's own calendar-month field COMSCK: 351,742/351,742 rows agree (codz\_2022\_01, codz\_2024).
 
@@ -26,18 +29,21 @@ IMGW's stamps are UTC. Daily values are dated by day, monthly ones by the first 
 
   Checked: codz\_2024 March 2024 stage equals the mean of IMGW 10-min telemetry (Arch/Telemetria/Hydro/2024/Hydro\_2024-03.zip) over the telemetry's calendar day in 94.6% of 20,360 station-days, 06-06 UTC 48.6%, Warsaw civil day 82.7%; telemetry clock is UTC: Meteo telemetry B00300S at Warszawa-Okecie matches the UTC s\_t temperatures at offset 0 (mean \|d\| 0.10 K vs 0.68-0.71 at +-1 h), and hydro telemetry has 02:00-02:50 on 2024-03-31 (no Warsaw civil time). Hydrological year: 'Rok hydrologiczny zaczyna się 1 listopada poprzedniego roku kalendarzowego, a kończy 31 października' (https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/dane_hydrologiczne/hydrologia_info_ogolne.txt).
 
-</details>
+  Rows: stage and discharge at automatic stations; observer stations, temperature\_water.
 
-<details>
-<summary>Evidence: monthly, hydrology</summary>
+  In full: not stated (found by comparing the data: differs (stage/discharge at automatic stations: mean over the UTC day D; at observer stations and temperature\_water: instant 06 UTC D)).
+
+#### monthly: hydrology
 
 - **hydrology/monthly (hydrology)**: Library: hydrology/api.py hydrological-\>calendar month shift pl.datetime(year, month, 1) replace\_time\_zone('UTC'); extremity 1/2/3 -\> min/mean/max (api.py).
 
-  Source time zone: unverified (daily values UTC-based, see daily row; month bounds not stated). Verified: partly.
+  Source time zone: not stated (daily values UTC-based, see daily row; month bounds not stated). Verified: partly.
 
   Source: MIES\_publiczne\_format.txt (https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/dane_hydrologiczne/miesieczne/MIES_publiczne_format.txt): 'MCWSKEX - Wskaźnik ekstremum (1 - minimum, 2 - średnia, 3 - maksimum)' ... 'MCMSCK - Miesiąc kalendarzowy' \[extremity indicator 1 min/2 mean/3 max; calendar month\]; Rocznik Hydrologiczny 2024 (https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/Roczniki/Rocznik%20hydrologiczny/Rocznik%20Hydrologiczny%202024.pdf): 'W wyborze stanów ekstremalnych uwzględnione są wszystkie obserwacje wykonane na stacji.' \[all observations at the station are used to select extremes\]. No time zone stated.
 
   Checked: CHAŁUPKI 149180020 Nov 2023 mean 141 = mean of daily stages 140.67; min 104 / max 179 lie outside the daily range 109..171 (sub-daily extremes).
+
+  In full: start (calendar month; mean = mean of daily values, min/max = extremes of all observations in the month).
 
 </details>
 
@@ -45,19 +51,25 @@ IMGW's stamps are UTC. Daily values are dated by day, monthly ones by the first 
 
 | data | reference time |
 | --- | --- |
-| daily: synop | start (UTC day D 00-24 UTC: daily means = mean of the 8 terms 00..21 UTC; stamp D 00:00 UTC: temperature\_air\_mean\_2m, humidity\_relative\_mean, wind\_speed\_mean, cloud\_cover\_total\_mean, pressure\_air\_site\_mean, pressure\_air\_sea\_level\_mean, pressure\_vapor\_mean) |
-| daily: synop | start (precipitation\_amount: 06:01 UTC D to 06:00 UTC D+1, dated D; precipitation\_amount\_day 06-18 UTC D, precipitation\_amount\_night 18 UTC D-06 UTC D+1, dated D) |
-| daily: synop | end (temperature\_air\_max\_2m, temperature\_air\_min\_2m, temperature\_air\_min\_0\_05m: 18:01 UTC D-1 to 18:00 UTC D, dated D) |
-| daily: synop | instant (snow\_depth: 06 UTC of D) |
-| daily: climate | mixed (start: precipitation\_amount 06 UTC D to 06 UTC D+1 dated D; temperature\_air\_mean\_2m = (T06+T18+Tmax+Tmin)/4 of D; temperature\_air\_max\_2m and temperature\_air\_min\_2m (Tmax/Tmin) window unverified) |
-| daily: precipitation | mixed (start: precipitation\_amount 06 UTC D to 06 UTC D+1, dated D; snow\_depth/snow\_depth\_new reading time unverified) |
-| monthly: synop | start (calendar month = aggregate of the daily rows dated in the month; precipitation thus 06 UTC on the 1st to 06 UTC on the 1st of the next month) |
-| monthly: climate, precipitation | unverified (observed: start (calendar month; month bounds of the underlying days as in the daily rows -- unverified for these datasets)) |
+| daily: synop (daily means) | start: UTC day D, the mean of the 8 terms from 00 to 21 UTC |
+| daily: synop (precipitation\_amount) | start: 06:01 UTC of D to 06:00 UTC of D+1, dated D |
+| daily: synop (precipitation\_amount\_day, precipitation\_amount\_night) | start: 06 to 18 UTC of D, and 18 UTC of D to 06 UTC of D+1 |
+| daily: synop (maximum and minimum temperatures) | end: 18:01 UTC of D-1 to 18:00 UTC of D, dated D |
+| daily: synop (snow\_depth) | instant, at 06 UTC of D |
+| daily: climate (precipitation\_amount) | start: 06 UTC of D to 06 UTC of D+1, dated D |
+| daily: climate (temperature\_air\_mean\_2m) | not stated by IMGW; found by comparing the data: the mean (T06+T18+Tmax+Tmin)/4 of D |
+| daily: climate (temperature\_air\_max\_2m, temperature\_air\_min\_2m) | not stated by IMGW: the window of Tmax and Tmin |
+| daily: precipitation (precipitation\_amount) | start: 06 UTC of D to 06 UTC of D+1, dated D |
+| daily: precipitation (snow\_depth, snow\_depth\_new) | not stated by IMGW: the time of the reading |
+| monthly: synop | start of the calendar month, from its daily rows; precipitation runs 06 UTC to 06 UTC |
+| monthly: climate, precipitation | not stated by IMGW; found by comparing the data: start of the calendar month |
 
 <details>
-<summary>Evidence: daily, synop, means</summary>
+<summary>Evidence</summary>
 
-- **meteorology/daily (synop)**: Library: src/wetterdienst/provider/imgw/meteorology/api.py builds the stamp with pl.datetime(year, month, day) (00:00, naive) replace\_time\_zone('UTC') -- no zone conversion, no shift.
+#### daily: synop, daily means
+
+- **meteorology/daily (synop)**: Library: src/wetterdienst/provider/imgw/meteorology/api.py builds the timestamp with pl.datetime(year, month, day) (00:00, naive) replace\_time\_zone('UTC') -- no zone conversion, no shift.
 
   Source time zone: UTC. Verified: yes.
 
@@ -65,12 +77,13 @@ IMGW's stamps are UTC. Daily values are dated by day, monthly ones by the first 
 
   Checked on the archive files: Warszawa-Okecie 2024 s\_d STD 366/366 and s\_d\_t TEMP 182/182 days equal the mean of the 00..21 UTC terms of the same date in s\_t. Applies to temperature\_air\_mean\_2m, humidity\_relative, wind\_speed, cloud\_cover\_total, pressure\_\*.
 
-</details>
+  Parameters, daily means: temperature\_air\_mean\_2m, humidity\_relative\_mean, wind\_speed\_mean, cloud\_cover\_total\_mean, pressure\_air\_site\_mean, pressure\_air\_sea\_level\_mean, pressure\_vapor\_mean.
 
-<details>
-<summary>Evidence: daily, synop, precipitation</summary>
+  In full: start (UTC day D 00-24 UTC: daily means = mean of the 8 terms 00..21 UTC; timestamp D 00:00 UTC: temperature\_air\_mean\_2m, humidity\_relative\_mean, wind\_speed\_mean, cloud\_cover\_total\_mean, pressure\_air\_site\_mean, pressure\_air\_sea\_level\_mean, pressure\_vapor\_mean).
 
-- **meteorology/daily (synop)**: Library: src/wetterdienst/provider/imgw/meteorology/api.py builds the stamp with pl.datetime(year, month, day) (00:00, naive) replace\_time\_zone('UTC') -- no zone conversion, no shift. The stamp D 00:00 UTC lies 6 h before the period begins (same calendar date; no day shift).
+#### daily: synop, precipitation\_amount; precipitation\_amount\_day, precipitation\_amount\_night
+
+- **meteorology/daily (synop)**: Library: src/wetterdienst/provider/imgw/meteorology/api.py builds the timestamp with pl.datetime(year, month, day) (00:00, naive) replace\_time\_zone('UTC') -- no zone conversion, no shift. The timestamp D 00:00 UTC lies 6 h before the period begins (same calendar date; no day shift).
 
   Source time zone: UTC. Verified: yes.
 
@@ -78,12 +91,13 @@ IMGW's stamps are UTC. Daily values are dated by day, monthly ones by the first 
 
   Checked: s\_d SMDB equals the sum of the 6-h amounts at 12,18 UTC D and 00,06 UTC D+1 on 145/145 wet days (end-day dating: 5/145); s\_d\_t WODZ = 12+18 UTC D 63/63, WONO = 00+06 UTC D+1 59/60.
 
-</details>
+  Rows: precipitation\_amount; precipitation\_amount\_day, precipitation\_amount\_night.
 
-<details>
-<summary>Evidence: daily, synop, maximum and minimum</summary>
+  In full: start (precipitation\_amount: 06:01 UTC D to 06:00 UTC D+1, dated D; precipitation\_amount\_day 06-18 UTC D, precipitation\_amount\_night 18 UTC D-06 UTC D+1, dated D).
 
-- **meteorology/daily (synop)**: Library: src/wetterdienst/provider/imgw/meteorology/api.py builds the stamp with pl.datetime(year, month, day) (00:00, naive) replace\_time\_zone('UTC') -- no zone conversion, no shift. The stamp D 00:00 UTC lies inside the period (which began 18:01 UTC D-1).
+#### daily: synop, maximum and minimum temperatures
+
+- **meteorology/daily (synop)**: Library: src/wetterdienst/provider/imgw/meteorology/api.py builds the timestamp with pl.datetime(year, month, day) (00:00, naive) replace\_time\_zone('UTC') -- no zone conversion, no shift. The timestamp D 00:00 UTC lies inside the period (which began 18:01 UTC D-1).
 
   Source time zone: UTC. Verified: yes.
 
@@ -91,12 +105,13 @@ IMGW's stamps are UTC. Daily values are dated by day, monthly ones by the first 
 
   Checked: s\_d TMAX/TMIN = max/min of the 12-h extremes reported at 06 and 18 UTC D on 366/366 days.
 
-</details>
+  Parameters, maximum and minimum temperatures: temperature\_air\_max\_2m, temperature\_air\_min\_2m, temperature\_air\_min\_0\_05m.
 
-<details>
-<summary>Evidence: daily, synop, snow depth</summary>
+  In full: end (temperature\_air\_max\_2m, temperature\_air\_min\_2m, temperature\_air\_min\_0\_05m: 18:01 UTC D-1 to 18:00 UTC D, dated D).
 
-- **meteorology/daily (synop)**: Library: src/wetterdienst/provider/imgw/meteorology/api.py builds the stamp with pl.datetime(year, month, day) (00:00, naive) replace\_time\_zone('UTC') -- no zone conversion, no shift. Stamp D 00:00 UTC is 6 h before the reading.
+#### daily: synop, snow\_depth
+
+- **meteorology/daily (synop)**: Library: src/wetterdienst/provider/imgw/meteorology/api.py builds the timestamp with pl.datetime(year, month, day) (00:00, naive) replace\_time\_zone('UTC') -- no zone conversion, no shift. Timestamp D 00:00 UTC is 6 h before the reading.
 
   Source time zone: UTC. Verified: yes.
 
@@ -104,25 +119,23 @@ IMGW's stamps are UTC. Daily values are dated by day, monthly ones by the first 
 
   Checked: s\_d PKSN equals the 06 UTC s\_t PKSN of the same date on 22/23 snow days.
 
-</details>
+#### daily: climate
 
-<details>
-<summary>Evidence: daily, climate</summary>
+- **meteorology/daily (climate)**: Library: src/wetterdienst/provider/imgw/meteorology/api.py builds the timestamp with pl.datetime(year, month, day) (00:00, naive) replace\_time\_zone('UTC') -- no zone conversion, no shift.
 
-- **meteorology/daily (climate)**: Library: src/wetterdienst/provider/imgw/meteorology/api.py builds the stamp with pl.datetime(year, month, day) (00:00, naive) replace\_time\_zone('UTC') -- no zone conversion, no shift.
-
-  Source time zone: unverified (terms GG 06/12/18 in k\_t; their zone is not stated in k\_t\_format.txt or Opis.txt). Verified: partly.
+  Source time zone: not stated (terms GG 06/12/18 in k\_t; their zone is not stated in k\_t\_format.txt or Opis.txt). Verified: partly.
 
   Source: IMGW Informator Meteorologiczny 2025-06A (pl), https://cmm.imgw.pl/wp-content/uploads/production/informator/202506A.pdf: '\*Pomiar opadu wykonywany jest o godz. 6:00 UTC (dla Polski lokalny czas zimowy +1 godz., lokalny czas letni +2 godz.) i obejmuje 24 godz. okres – od godz. 6:00 UTC dnia poprzedzającego pomiar do godz. 6:00 UTC w dniu wykonania pomiaru. Po wykonaniu pomiaru opadu jego wysokość zapisana zostaje pod datą dnia poprzedzającego' \[Translation: precipitation is measured at 06:00 UTC and covers 06:00 UTC of the previous day to 06:00 UTC of the measurement day; it is recorded under the previous day's date.\] NB the same bulletin elsewhere says a daily sum 'zapisywana jest pod datą końcową okresu sumowania' (recorded under the END date) -- contradictory. Format files k\_d\_format.txt / k\_d\_t\_format.txt / Opis.txt (https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/dane_meteorologiczne/) are silent on time zone and day bounds.
 
   Checked: k\_d\_t TEMP and k\_d STD = (T06+T18+TMAX+TMIN)/4 from k\_t on 1488/1488 station-days (March 2024); 2024 daily precipitation of LEGIONOWO (27 km) correlates with the Warszawa-Okecie synop at lag 0 r=0.90 vs 0.05/0.01 at lag -1/+1, 5 of 6 climate stations at 51-52N 20-21E peak at lag 0.
 
-</details>
+  Rows: precipitation\_amount; temperature\_air\_mean\_2m; temperature\_air\_max\_2m, temperature\_air\_min\_2m.
 
-<details>
-<summary>Evidence: daily, precipitation</summary>
+  In full: differs (start: precipitation\_amount 06 UTC D to 06 UTC D+1 dated D; temperature\_air\_mean\_2m = (T06+T18+Tmax+Tmin)/4 of D; temperature\_air\_max\_2m and temperature\_air\_min\_2m (Tmax/Tmin) window not stated).
 
-- **meteorology/daily (precipitation)**: Library: src/wetterdienst/provider/imgw/meteorology/api.py builds the stamp with pl.datetime(year, month, day) (00:00, naive) replace\_time\_zone('UTC') -- no zone conversion, no shift. Absent days are filled as 0 with `quality_flags` `11` on naive dates (meteorology/api.py) -- no zone involved.
+#### daily: precipitation
+
+- **meteorology/daily (precipitation)**: Library: src/wetterdienst/provider/imgw/meteorology/api.py builds the timestamp with pl.datetime(year, month, day) (00:00, naive) replace\_time\_zone('UTC') -- no zone conversion, no shift. Absent days are filled as 0 with `quality_flags` `11` on naive dates (meteorology/api.py) -- no zone involved.
 
   Source time zone: UTC (06 UTC reading, per IMGW bulletin). Verified: partly.
 
@@ -130,12 +143,13 @@ IMGW's stamps are UTC. Daily values are dated by day, monthly ones by the first 
 
   Checked: all 22 o\_d stations at 51-52N 20-21E with \>=300 days in 2024 have their peak correlation with the Warszawa-Okecie synop SMDB (verified 06-06 UTC, dated D) at lag 0.
 
-</details>
+  Rows: precipitation\_amount; snow\_depth, snow\_depth\_new.
 
-<details>
-<summary>Evidence: monthly, synop</summary>
+  In full: differs (start: precipitation\_amount 06 UTC D to 06 UTC D+1, dated D; snow\_depth/snow\_depth\_new reading time not stated).
 
-- **meteorology/monthly (synop)**: Library: meteorology/api.py stamps pl.datetime(year, month, 1) 00:00 replace\_time\_zone('UTC').
+#### monthly: synop
+
+- **meteorology/monthly (synop)**: Library: meteorology/api.py timestamps pl.datetime(year, month, 1) 00:00 replace\_time\_zone('UTC').
 
   Source time zone: UTC. Verified: partly.
 
@@ -143,15 +157,16 @@ IMGW's stamps are UTC. Daily values are dated by day, monthly ones by the first 
 
   Checked: Warszawa-Okecie 2024-01..06 s\_m\_d SUMM/TMAX/TMIN/STM equal sum/max/min/mean of the s\_d rows dated in the month, 6/6 months.
 
-</details>
+  In full: start (calendar month = aggregate of the daily rows dated in the month; precipitation thus 06 UTC on the 1st to 06 UTC on the 1st of the next month).
 
-<details>
-<summary>Evidence: monthly, climate, precipitation</summary>
+#### monthly: climate, precipitation
 
-- **meteorology/monthly (climate, precipitation)**: Library: meteorology/api.py stamps pl.datetime(year, month, 1) 00:00 replace\_time\_zone('UTC').
+- **meteorology/monthly (climate, precipitation)**: Library: meteorology/api.py timestamps pl.datetime(year, month, 1) 00:00 replace\_time\_zone('UTC').
 
-  Source time zone: unverified. Verified: no.
+  Source time zone: not stated. Verified: no.
 
   Source: k\_m\_d\_format.txt, k\_m\_t\_format.txt, o\_m\_format.txt (https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/dane_meteorologiczne/miesieczne/) define 'MC Miesiąc' and 'Miesięczna suma opadów' without time zone or period bounds; searched Opis.txt, UWAGA!.txt, lista\_zmian.txt: silent. Not checked against daily data for these datasets.
+
+  In full: not stated (found by comparing the data: start (calendar month; month bounds of the underlying days as in the daily rows -- not stated for these datasets)).
 
 </details>

@@ -196,7 +196,7 @@ INSTANT_BY_REFERENCE_TIME: tuple[InstantEvidence, ...] = (
         "daily",
         "NEIGETOT06",
         "page",
-        "instant: NEIGETOT06 at 06 h",
+        "instant, at 06 h: NEIGETOT06",
         datasets="others",
         section="meteofrance",
         network="observation",
@@ -251,7 +251,7 @@ INSTANT_BY_REFERENCE_TIME: tuple[InstantEvidence, ...] = (
         "hourly",
         "tt td tt_std td_std rf_std p_std p0 p",
         "page",
-        "The stamp's value is a reading",
+        "The timestamp's value is a reading",
         datasets="dew_point moisture pressure",
         section="dwd",
         network="observation",
@@ -330,8 +330,8 @@ def _page_says(entry: InstantEvidence, resolution: str, dataset: str) -> bool:
     """Say whether the page states `entry.quote` where the entry names: the reference time of the row, or a note.
 
     The page is the one of the provider (`entry.section`). A table row is the row of `network` and `resolution` that
-    names the dataset, and the quote must be in its `reference time` cell (the fifth), not in its source time zone. A
-    note is the one of that row.
+    names the dataset, and the quote must be in its `reference time` cell, followed by what sets the row apart and its
+    parameters (`instant: TT_10, TM5_10`), not in its source time zone. A note is the one of that row.
     """
     rows, notes = _time_reference_tables()
     of_provider = [cells for provider, cells in rows if provider == entry.section]
@@ -340,7 +340,7 @@ def _page_says(entry: InstantEvidence, resolution: str, dataset: str) -> bool:
         if (
             (cells[0], cells[1]) == (entry.network, resolution)
             and named
-            and entry.quote in (note if entry.note else cells[4])
+            and entry.quote in (note if entry.note else f"{cells[4]}: {cells[6]}")
         ):
             return True
     return False
@@ -453,7 +453,9 @@ def test_a_page_quote_is_tied_to_its_row() -> None:
     knmi = next(entry for entry in INSTANT_BY_REFERENCE_TIME if entry.provider == "KnmiObservationMetadata")
     assert _page_says(knmi, "hourly", "data")
     assert not _page_says(knmi, "daily", "data")
-    assert not _page_says(knmi, "hourly", "other_dataset")
+    derived = InstantEvidence(**{**knmi.__dict__, "section": "dwd", "network": "derived", "quote": "synoptic hour"})
+    assert _page_says(derived, "hourly", "radiation_global")
+    assert not _page_says(derived, "hourly", "other_dataset")
     assert not _page_says(InstantEvidence(**{**knmi.__dict__, "network": "poi"}), "hourly", "data")
     assert not _page_says(InstantEvidence(**{**knmi.__dict__, "section": "dwd"}), "hourly", "data")
     # a quote of a note is not found in a table row, and a quote of the time zone cell is no reference time
