@@ -2471,7 +2471,7 @@
     "atColumn": "Op {height}",
     "atHeightRate": "D'Miesswäerter goufen op {height} ëmgerechent: {rate} pro 100 m.",
     "atHeightPressure": "D'Drockwäerter goufen mat der barometrescher Héichtformel vun der Standardatmosphär op {height} ëmgerechent.",
-    "atHeightUnshown": "D'Miesswäerter goufe virum Gewiichten op {height} ëmgerechent; d'Tabell weist se wéi gemooss.",
+    "atHeightUnshown": "D'Wäerter goufe virum Gewiichten op {height} ëmgerechent; d'Tabell weist se esou, wéi se bei de Statioune sinn.",
     "noValueInterpolation": "Kee Wäert zu dësem Zäitpunkt: Déi berécksiichtegt Statiounen, déi dann e brauchbare Miesswäert hunn, ëmschléissen de Punkt net, et gëtt also näischt ze interpoléieren. De Resümee hëlt amplaz déi nooste Statioun.",
     "noValueSummary": "Kee Wäert zu dësem Zäitpunkt: Keng vun de gelieste Statiounen huet dann e brauchbare Miesswäert.",
     "otherStations": "D'Tabell weist d'Statiounen, déi zu aneren Zäitpunkte vun dëser Äntwert benotzt goufen.",

@@ -120,7 +120,7 @@ const clickedPoint = computed(() => !!clicked.value && modelValue.value.source =
   && modelValue.value.latitude === clicked.value.latitude && modelValue.value.longitude === clicked.value.longitude)
 
 // where the map looks while there is no point: the box of the network's extent, or for a world-wide network the area of the stations listed
-const { data: providerList } = useProviders()
+const { data: providerList, status: providerStatus } = useProviders()
 const networkBox = computed((): [[number, number], [number, number]] | undefined => {
   const { provider, network } = props.parameterSelection
   const found = providerList.value?.providers.find(entry => entry.provider === provider)?.networks.find(entry => entry.network === network)
@@ -130,6 +130,9 @@ const networkBox = computed((): [[number, number], [number, number]] | undefined
   return [[south, west], [north, east]]
 })
 const extent = computed((): [[number, number], [number, number]] | undefined => {
+  // none until the networks are known: an area of the stations first would be framed, and the reader's view of it given up for the box
+  if (providerStatus.value === 'pending' || providerStatus.value === 'idle')
+    return undefined
   if (networkBox.value)
     return networkBox.value
   let [south, west, north, east] = [90, 180, -90, -180]

@@ -2471,7 +2471,7 @@
     "atColumn": "I {height}",
     "atHeightRate": "Målingerne er omregnet til {height}: {rate} pr. 100 m.",
     "atHeightPressure": "Trykmålingerne er omregnet til {height} med standardatmosfærens barometriske højdeformel.",
-    "atHeightUnshown": "Målingerne er omregnet til {height}, før de blev vægtet; tabellen viser dem, som de blev målt.",
+    "atHeightUnshown": "Værdierne er omregnet til {height}, før de blev vægtet; tabellen viser dem, som de er på stationerne.",
     "noValueInterpolation": "Ingen værdi på dette tidspunkt: de medregnede stationer med en brugbar måling omslutter ikke punktet, så der er intet at interpolere mellem. Opsummeringen tager i stedet den nærmeste station.",
     "noValueSummary": "Ingen værdi på dette tidspunkt: ingen af de læste stationer har en brugbar måling.",
     "otherStations": "Tabellen viser de stationer, der er brugt på andre tidspunkter i dette svar.",

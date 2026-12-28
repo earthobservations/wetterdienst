@@ -2471,7 +2471,7 @@
     "atColumn": "A {height}",
     "atHeightRate": "Las lecturas se han llevado a {height}: {rate} por cada 100 m.",
     "atHeightPressure": "Las lecturas de presión se han llevado a {height} con la fórmula barométrica de la atmósfera estándar.",
-    "atHeightUnshown": "Las lecturas se han llevado a {height} antes de ponderarlas; la tabla las muestra tal como se midieron.",
+    "atHeightUnshown": "Las lecturas se han llevado a {height} antes de ponderarlas; la tabla las muestra tal como son en las estaciones.",
     "noValueInterpolation": "Sin valor en este momento: las estaciones consideradas con una lectura utilizable entonces no rodean el punto, así que no hay entre qué interpolar. El resumen toma en su lugar la estación más cercana.",
     "noValueSummary": "Sin valor en este momento: ninguna de las estaciones leídas tiene entonces una lectura utilizable.",
     "otherStations": "La tabla muestra las estaciones usadas en otros momentos de esta respuesta.",

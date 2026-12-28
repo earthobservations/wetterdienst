@@ -2471,7 +2471,7 @@
     "atColumn": "À {height}",
     "atHeightRate": "Les mesures ont été ramenées à {height} : {rate} par 100 m.",
     "atHeightPressure": "Les mesures de pression ont été ramenées à {height} par la formule barométrique de l'atmosphère standard.",
-    "atHeightUnshown": "Les mesures ont été ramenées à {height} avant d'être pondérées ; le tableau les montre telles que relevées.",
+    "atHeightUnshown": "Les valeurs ont été ramenées à {height} avant d'être pondérées ; le tableau les montre telles qu'elles sont aux stations.",
     "noValueInterpolation": "Aucune valeur à cet instant : les stations prises en compte disposant alors d'une mesure exploitable n'entourent pas le point, il n'y a donc rien à interpoler. La synthèse prend à la place la station la plus proche.",
     "noValueSummary": "Aucune valeur à cet instant : aucune des stations lues n'a alors de mesure exploitable.",
     "otherStations": "Le tableau montre les stations utilisées à d'autres instants de cette réponse.",

@@ -21,7 +21,13 @@ const rows = [1, 2, 3].map(n => ({ station_id: 'ebc1dbae', resolution: 'daily', 
 const QUERY = 'provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=temperature_air_mean_2m&interpolationSource=manual'
 const RESULT = `/explorer?${QUERY}&mode=interpolation&lat=50&lon=8.9&startDate=2022-01-01&endDate=2022-01-03`
 
-async function backend(page: Page, baseURL: string) {
+/** A pressure brought to a height, whose column and texts are the widest the table has */
+const PRESSURE = {
+  metadata: { parameters: [{ dataset: 'climate_summary', name: 'pressure_air_site_mean', unit_symbol: 'hPa' }], request: { elevation: 800, elevation_corrected: ['daily/climate_summary/pressure_air_site_mean'] } },
+  values: [{ ...rows[0]!, parameter: 'pressure_air_site_mean', value: 915.0485 }],
+}
+
+async function backend(page: Page, baseURL: string, corrected = false) {
   const asked: URL[] = []
   const tiles: string[] = []
   page.on('request', (request) => {
@@ -29,7 +35,7 @@ async function backend(page: Page, baseURL: string) {
       tiles.push(request.url())
   })
   await mockBackend(page, baseURL, {
-    interpolate: () => ({ metadata: { parameters: [{ dataset: 'climate_summary', name: 'temperature_air_mean_2m', unit_symbol: '°C' }] }, values: rows }),
+    interpolate: () => corrected ? PRESSURE : ({ metadata: { parameters: [{ dataset: 'climate_summary', name: 'temperature_air_mean_2m', unit_symbol: '°C' }] }, values: rows }),
     values: (url) => {
       asked.push(url)
       return { stations: STATIONS, values: STATIONS.map((station, i) => ({ station_id: station.station_id, timestamp: url.searchParams.get('timestamp'), value: i + 1 })) }
@@ -130,3 +136,22 @@ test('at 320 px nothing is wider than the page', async ({ page, baseURL }) => {
   const table = await page.getByTestId('estimate-map-table').boundingBox()
   expect(table!.x + table!.width).toBeLessThanOrEqual(320)
 })
+
+// the three widest headers of the locales
+for (const [width, locale] of [[320, 'de'], [320, 'pl'], [320, 'nl'], [390, 'de'], [1280, 'de']] as const) {
+  test(`at ${width} px the table with the values at the elevation stays in its card (${locale})`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await backend(page, baseURL!, true)
+    await page.goto(`/${locale}${RESULT}&elevation=800`)
+    await page.locator('[data-tour="show"]').click()
+    await page.getByTestId('estimate-map-toggle').click()
+    const table = page.getByTestId('estimate-map-table')
+    await expect(table).toContainText('Alpha')
+    await expect(table).toContainText('915,05 hPa')
+    const inside = await table.evaluate((el) => {
+      const box = el.parentElement!.getBoundingClientRect()
+      return el.getBoundingClientRect().right - box.right
+    })
+    expect(inside).toBeLessThanOrEqual(0.5)
+  })
+}

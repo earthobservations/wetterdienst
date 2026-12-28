@@ -265,6 +265,14 @@ function atHeight(station: EstimateStation): number | null {
   return by && station.reading !== null && station.elevation !== null ? broughtTo(by, station.reading, station.elevation, height.value!) : null
 }
 
+// with a column of its own for the values at the elevation, distance and height need a wider box, and that column one wider than a phone's: the
+// value is written under the station's name there
+const placeColumns = computed(() => correction.value ? 'hidden @2xl:table-cell' : 'hidden @md:table-cell')
+const placeLine = computed(() => correction.value ? '@2xl:hidden' : '@md:hidden')
+/** The header of the readings: beside those brought to the elevation they are the ones at the station, which of an observation are measured */
+const readingHeader = computed(() => correction.value && !FORECASTS.includes(String(props.query.network)) ? t('estimateMap.measured') : t('estimateMap.value'))
+const atText = (value: number | null) => `${t('estimateMap.atColumn', { height: heightText(height.value) })}${t('common.colon')} ${valueText(value)}`
+
 const rows = computed(() => (shown.value?.stations ?? []).map((station, slot) => ({ station, slot, name: station.name || station.id, role: roleText(station), brought: atHeight(station) })))
 
 /** The stations the map can place, as it takes them */
@@ -436,19 +444,19 @@ const announced = computed(() => {
                   <th scope="col" class="py-1 pe-2 font-medium">
                     {{ t('estimateMap.station') }}
                   </th>
-                  <th scope="col" class="hidden @md:table-cell py-1 pe-2 font-medium">
+                  <th scope="col" :class="placeColumns" class="py-1 pe-2 font-medium">
                     {{ t('estimateMap.distance') }}
                   </th>
-                  <th scope="col" class="hidden @md:table-cell py-1 pe-2 font-medium">
+                  <th scope="col" :class="placeColumns" class="py-1 pe-2 font-medium">
                     {{ t('estimateMap.height') }}
                   </th>
                   <th scope="col" class="py-1 pe-2 font-medium">
-                    {{ correction ? t('estimateMap.measured') : t('estimateMap.value') }}
+                    {{ readingHeader }}
                   </th>
-                  <th v-if="correction" scope="col" class="py-1 pe-2 font-medium">
+                  <th v-if="correction" scope="col" class="hidden @md:table-cell py-1 pe-2 font-medium">
                     {{ t('estimateMap.atColumn', { height: heightText(height) }) }}
                   </th>
-                  <th scope="col" class="py-1 font-medium">
+                  <th scope="col" class="py-1 font-medium break-words hyphens-auto">
                     {{ mode === 'summary' ? t('estimateMap.inSummary') : t('estimateMap.weight') }}
                   </th>
                 </tr>
@@ -458,18 +466,19 @@ const announced = computed(() => {
                   <th scope="row" class="py-1 pe-2 text-left font-normal break-words hyphens-auto">
                     <!-- eslint-disable-next-line vue/no-v-html -- a fixed shape and colour of the app -->
                     <span class="me-1 inline-block align-middle" v-html="marks(item.slot)" />{{ item.name }}
-                    <span class="block text-xs text-muted @md:hidden">{{ distanceText(item.station.distance) }}, {{ heightText(item.station.elevation) }}</span>
+                    <span class="block text-xs text-muted" :class="placeLine">{{ distanceText(item.station.distance) }}, {{ heightText(item.station.elevation) }}</span>
+                    <span v-if="correction" class="block text-xs tabular-nums @md:hidden">{{ atText(item.brought) }}</span>
                   </th>
-                  <td class="hidden @md:table-cell py-1 pe-2 whitespace-nowrap tabular-nums">
+                  <td :class="placeColumns" class="py-1 pe-2 whitespace-nowrap tabular-nums">
                     {{ distanceText(item.station.distance) }}
                   </td>
-                  <td class="hidden @md:table-cell py-1 pe-2 whitespace-nowrap tabular-nums">
+                  <td :class="placeColumns" class="py-1 pe-2 whitespace-nowrap tabular-nums">
                     {{ heightText(item.station.elevation) }}
                   </td>
                   <td class="py-1 pe-2 whitespace-nowrap tabular-nums">
                     {{ valueText(item.station.reading) }}
                   </td>
-                  <td v-if="correction" class="py-1 pe-2 whitespace-nowrap tabular-nums" data-testid="estimate-map-brought">
+                  <td v-if="correction" class="hidden @md:table-cell py-1 pe-2 whitespace-nowrap tabular-nums" data-testid="estimate-map-brought">
                     {{ valueText(item.brought) }}
                   </td>
                   <td class="py-1 tabular-nums">
@@ -479,12 +488,15 @@ const announced = computed(() => {
                 <tr class="font-semibold align-top">
                   <th scope="row" class="py-1 pe-2 text-left">
                     {{ mode === 'summary' ? t('explorer.modeSummary') : t('estimateMap.estimate') }}
+                    <span v-if="correction" class="block text-xs tabular-nums @md:hidden">{{ atText(shown.row.value) }}</span>
                   </th>
-                  <td class="hidden @md:table-cell" />
-                  <td class="hidden @md:table-cell" />
-                  <!-- the estimate is of the values at the elevation, not of those measured -->
-                  <td v-if="correction" />
-                  <td class="py-1 pe-2 whitespace-nowrap tabular-nums" data-testid="estimate-map-value">
+                  <td :class="placeColumns" />
+                  <td :class="placeColumns" />
+                  <!-- the estimate is of the values at the elevation, not of those at the stations -->
+                  <td class="py-1 pe-2 whitespace-nowrap tabular-nums" :data-testid="correction ? undefined : 'estimate-map-value'">
+                    {{ correction ? '' : valueText(shown.row.value) }}
+                  </td>
+                  <td v-if="correction" class="hidden @md:table-cell py-1 pe-2 whitespace-nowrap tabular-nums" data-testid="estimate-map-value">
                     {{ valueText(shown.row.value) }}
                   </td>
                   <td />
