@@ -9,7 +9,8 @@ MCP or the Docker image. This page has the changes most people meet. For all of 
 
 1. **Read [what changes without an error](#what-changes-without-an-error).** No message will tell you about it.
 2. **Set the new environment variables** next to the old ones, before you upgrade. See
-   [environment variables](#environment-variables).
+   [environment variables](#environment-variables). Coming from 0.139.0 with a `.env` file, add them to it only with
+   the upgrade: 0.139.0 refuses names it does not know.
 3. **Upgrade.** You need Python 3.11 or newer: `pip install --upgrade wetterdienst`. Or pull the new image.
 4. **Run your code, scripts and clients.** Most old names are refused, and the error names the new one. Fix them one
    at a time.
@@ -21,10 +22,10 @@ MCP or the Docker image. This page has the changes most people meet. For all of 
 ### Values
 
 - **Interpolation gives other values** from 0.211.0. It weighs the stations in a new way, and keeps more short-time
-  rain and snow. Ask again for stored series, or keep them apart.
+  rain and snow. With an elevation, station pressure is brought to it too. Ask again for stored series, or keep
+  them apart.
 - **Some providers give other values.** Among them: daily and monthly precipitation and temperature of `metno/frost`,
-  daily maximum and minimum temperature of `metoffice/observation`, and station pressure in an estimate with an
-  elevation.
+  and daily maximum and minimum temperature of `metoffice/observation`.
 - **More values are checked.** An impossible value is now null, with the source's number in `quality_flags`. Doubtful
   values stay and are marked `suspect:`. Interpolation and summaries leave them out. See
   [plausibility checks](../data/plausibility.md).
@@ -42,8 +43,10 @@ The default units of several quantities changed:
 | road water film (`dwd/road`) | cm | mm | multiply by 10 |
 
 `unit_targets` can bring most old units back, for example `{"fraction": "decimal"}`. Bounds in `value_limits` are in
-the new units. A few single datasets were also wrong before and are fixed: `dwd/dmo` radiation is ten times larger,
-and `noaa/ghcn` hourly snow depth ten times smaller.
+the new units.
+
+Two datasets were also wrong before. Stored `dwd/dmo` radiation was ten times too small: divide it by 10, not by 100.
+Stored `noaa/ghcn` hourly snow depth was ten times too large: divide it by 10.
 
 ### Timestamps
 
@@ -57,8 +60,12 @@ A few other providers moved single datasets too.
 
 ### Which rows are returned
 
-- **In Python, a date as `end` includes the whole day.** Before, that day was left out.
-- **A `name` gives the one best match** on the command line, REST and MCP, not five stations. Pass `rank` for more.
+- **In Python, a date as `end` includes the whole day.** Before, it ended at 00:00, so later readings of that day were
+  missing.
+- **`noaa/ghcn` and `nws` hourly give one reading per parameter and hour**, stamped with the full hour. A report of
+  14:53 is now 15:00.
+- **`values` with a `name` reads the one best match** on the command line, REST and MCP, not five stations. Pass
+  `rank` for more.
 - **Station names of MOSMIX, DMO and POI** are written properly (`München Stadt`). Compare the `station_id`.
 - **`values` and `statistics` for all stations or an area read only those with data in the window**, going by the
   station list's dates. Ask for a station by id to read it anyway.
@@ -160,7 +167,8 @@ Rename columns in your code, and write old database tables anew.
 | Before | Now |
 | --- | --- |
 | `start_date`, `end_date` of stations | `start_timestamp`, `end_timestamp` |
-| `quality` | `quality_flags` |
+| `quality` | `quality_flags`, a text |
+| `<parameter>_quality` (wide shape) | `<parameter>_quality_flags` |
 
 Stations also have three new columns, `wmo_id`, `wigos_id` and `icao_id`. Select columns by name, not by position.
 
@@ -177,7 +185,7 @@ Stored files keep the old names, so rename them there too. These are met most of
 | | `pressure_vapor` | `pressure_vapor_mean` |
 | | `cloud_cover_total` | `cloud_cover_total_mean` |
 | `dwd/observation` 10 minutes and hourly | `temperature_air_mean_2m` | `temperature_air_2m` |
-| | `wind_speed`, `wind_direction` | `wind_speed_mean`, `wind_direction_mean` |
+| `dwd/observation` 10 minutes, and hourly `wind` | `wind_speed`, `wind_direction` | `wind_speed_mean`, `wind_direction_mean` |
 
 For any other name, request the old one and read the error. The full guide
 [lists them all](https://github.com/earthobservations/wetterdienst/blob/v0.211.0/docs/usage/migrating.md#parameters-renamed).

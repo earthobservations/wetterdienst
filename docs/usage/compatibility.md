@@ -2,7 +2,7 @@
 
 What you can rely on when you upgrade wetterdienst, surface by surface: what is stable, what may change in a minor
 release, what only adds, what counts as breaking, and how a break is announced. If you are moving from an older
-release, [Migrating from 0.139.0](migrating.md) lists what to change.
+release, [Migrating from 0.139.0](migrating.md) has the changes most people meet.
 
 Wetterdienst is 0.x until the 1.0.0 tag, and until then any release may break any surface below; each break is an
 entry marked **Breaking** in the [changelog](../changelog.md) that says what to use instead. This page is the promise
