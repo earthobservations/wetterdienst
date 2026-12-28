@@ -40,6 +40,10 @@ Types of changes:
   `taken_station_ids` names those with a weight, two or more as a rule: split it by its length.
   Where no value can be given the rows are null rather than absent, and a long KNMI query can be
   refused by its quota. See the migration guide (GH-5191)
+- `interpolate` keeps a precipitation or new snow value finer than daily where the wet stations carry
+  30 % of the weight, not 50 %: fewer zeros, and totals nearer the measured ones. Daily and coarser
+  values and totals named `_last_24h` or `_multiday` are as before. Ask again for a series you
+  stored (GH-5195)
 
 ### Removed
 

@@ -116,19 +116,36 @@ How it is done and how good it is for pressure: [Height and pressure](interpolat
 
 ## Precipitation and zeros
 
-Rain and new snow are often zero. An interpolation answers **0** where the stations that recorded something carry less
-than half of the weight, so that a wet station beside a dry one does not give a drizzle that fell nowhere. A summary
-takes one station's reading, zeros included.
+Rain and new snow are often zero. A wet station beside a dry one would give a drizzle that fell nowhere. So an
+interpolation answers **0** where the stations that recorded something carry too little of the weight:
 
-How good is it? DWD stations were left out one at a time and estimated from the others (daily rain, 2018 to 2020, 88
-stations around Berlin, in the Harz and around Garmisch):
+| Values | The wet stations must carry at least |
+| --- | --- |
+| finer than daily (minutes, hourly, 6 hours, subdaily) | 30 % of the weight |
+| daily, monthly, annual | 50 % of the weight |
+| a total of 24 hours or several days in any dataset (`_last_24h`, `_multiday`) | 50 % of the weight |
+
+A station within 1 km answers alone, as it is. A summary takes one station's reading, zeros included. Because the
+shares differ, a 24-hour total can be 0 where a shorter total at the same time is not.
+
+Rain over a short time is often local, so this matters most there. Measured with DWD stations all over Germany,
+December 2025 to November 2026, each left out and estimated from the others:
+
+- **Totals:** hourly values added up over a year came out 2.5 % lower than measured, 10-minute values 4 % lower.
+- **Single values:** of the hours estimated as wet (0.1 mm or more), 17 % were dry. Ask a station's
+  `values` where one hour matters.
+- **Heavy rain:** the wettest 1 % of the hours came out about 25 % too low.
+- Estimated hours added up can give a little less than the estimate from daily values.
+
+How good are daily values? DWD stations were left out one at a time and estimated from the others (daily rain,
+2018 to 2020, 88 stations around Berlin, in the Harz and around Garmisch):
 
 - The mean error was 0.68 mm a day: 0.37 around Berlin, 0.65 in the Harz, 1.04 around Garmisch. Taking the nearest
   station instead gave 0.85 mm.
 - It rained on 45.1 % of the days, measured 45.0 %. Without the rule it was 55.3 %.
 
-The limits: amounts are not adjusted for hills and mountains, hourly rain was not tested, and a shower between the
-stations can be missed altogether. More in [How an estimate is made](interpolation/method.md#rain-and-new-snow).
+The limits: amounts are not adjusted for hills and mountains, and a shower between the stations can be missed
+altogether. More in [How an estimate is made](interpolation/method.md#rain-and-new-snow).
 
 ## Supported parameters
 
