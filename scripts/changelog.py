@@ -5,6 +5,7 @@
     uv run poe changelog check                        # the entry files are well formed
     uv run poe changelog preview backend              # the section the next release would get
     uv run poe changelog release backend 0.212.0      # write it into CHANGELOG.md and delete the entry files
+    uv run poe changelog pending backend              # fails if an entry is left, for the commit to be tagged
 
 ``app`` in place of ``backend`` does the same for the web app (CHANGELOG_APP.md). `changelog.d/README.md` says how an
 entry file is named and written. Entries written directly under ``[Unreleased]`` are taken along, except a copy of
@@ -208,6 +209,19 @@ def release(target: str, version: str, date: dt.date, root: Path = ROOT) -> None
         fragment.path.unlink()
 
 
+def pending(target: str, root: Path = ROOT) -> None:
+    """Refuse a commit that is to be tagged while it holds entries its release section does not have.
+
+    A change that lands while the release is prepared merges without a conflict, and its entry stays behind.
+    """
+    left = [f"{FRAGMENTS}/{target}/{fragment.path.name}" for fragment in read_fragments(target, root)]
+    if release_section(target, root) and not left:
+        left = [f"entries under `[Unreleased]` of {TARGETS[target].file}"]
+    if left:
+        msg = "\n".join(["not in the release section:", *left])
+        raise ChangelogError(msg)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run one of the commands of the module's docstring."""
     parser = argparse.ArgumentParser(description="One file per changelog entry, put together at a release.")
@@ -219,10 +233,14 @@ def main(argv: list[str] | None = None) -> int:
     cut.add_argument("target", choices=TARGETS)
     cut.add_argument("version", help="X.Y.Z, without the tag's prefix")
     cut.add_argument("--date", type=dt.date.fromisoformat, default=None, help="YYYY-MM-DD, today if not given")
+    left = commands.add_parser("pending", help="fail if an entry is left, before a release is tagged")
+    left.add_argument("target", choices=TARGETS)
     args = parser.parse_args(argv)
     try:
         if args.command == "check":
             check()
+        elif args.command == "pending":
+            pending(args.target)
         elif args.command == "preview":
             sys.stdout.write(release_section(args.target) + "\n")
         else:

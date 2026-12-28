@@ -90,6 +90,14 @@ Every breaking change gets its **Breaking** entry in the changelog, with what to
 environment variable that is now ignored, or data that changes without an error. The page stays short; the changelog is
 the full list. `tests/test_docs_migrating_page.py` holds its length and its links.
 
+### A change that lands while a release is prepared
+
+Its entry file merges into the release branch without a conflict, and the release section does not have it. So the
+commit to be tagged is checked first: `uv run poe changelog pending backend` (or `app`), on a checkout of that commit,
+has to pass. If it does not, merge `main` into the release branch, take `main`'s changelog and entry files back
+(`git checkout origin/main -- CHANGELOG.md changelog.d/backend`, or `CHANGELOG_APP.md changelog.d/app`) and run the
+`release` command again. After the release pull request has landed, the same is done in a second one, before the tag.
+
 ### Backend Release
 ```bash
 # 1. Update version in pyproject.toml
@@ -111,6 +119,7 @@ git commit -am "chore(backend): release 0.118.0"
 git push
 
 # 5. Create and push tag
+uv run poe changelog pending backend
 git tag v0.118.0
 git push origin v0.118.0
 
@@ -133,6 +142,7 @@ git commit -am "chore(app): release 1.1.0"
 git push
 
 # 4. Create and push tag
+uv run poe changelog pending app
 git tag app-v1.1.0
 git push origin app-v1.1.0
 
@@ -322,7 +332,8 @@ The files the release commit of the last 0.x release touched, plus the 1.0 ones.
 ### 3. Tag and publish the backend
 
 - [ ] Fresh `main`, the release commit is `HEAD`, the checkout is clean. Compare with `git log -1`.
-- [ ] `git tag v1.0.0 && git push origin v1.0.0`. The tag starts `.github/workflows/docker-publish.yml`
+- [ ] `uv run poe changelog pending backend` passes on the commit; then
+  `git tag v1.0.0 && git push origin v1.0.0`. The tag starts `.github/workflows/docker-publish.yml`
   (trigger: a `v*.*.*` tag push).
 - [ ] Write the narrative of the release to a scratch file (not the changelog, see "Release notes are not the
   changelog"): what 1.0.0 promises and links Compatibility, which breaking changes since 0.139.0 need action and the
@@ -388,7 +399,8 @@ report the new version: the packages being on PyPI and GHCR does not say the hos
 - [ ] `app/package.json` `version` the next 0.x app version after 0.59.0 (`X.Y.Z` below); `CHANGELOG_APP.md` gets its
   `## [X.Y.Z] - YYYY-MM-DD` section (`uv run poe changelog release app X.Y.Z`); `.github/RELEASE_STRATEGY.md` "currently" line for the
   app; `docs/usage/migrating.md` ("Web app and backend") names `app-vX.Y.Z` with 1.0.0. Land it.
-- [ ] `git tag app-vX.Y.Z && git push origin app-vX.Y.Z` (starts `docker-publish-app.yml`), then
+- [ ] `uv run poe changelog pending app` passes on the commit; then
+  `git tag app-vX.Y.Z && git push origin app-vX.Y.Z` (starts `docker-publish-app.yml`), then
   `gh release create app-vX.Y.Z --title "App vX.Y.Z" --notes-file <scratch file>` (starts `app-release.yml`, which
   attaches `app-vX.Y.Z.tar.gz`). The notes say it is paired with backend 1.0.0.
 - [ ] `ghcr.io/earthobservations/wetterdienst-app:X.Y.Z` and `:X.Y` exist, and `compose.yml --profile full` (or the
@@ -400,7 +412,7 @@ report the new version: the packages being on PyPI and GHCR does not say the hos
 
 ### 7. After the tag
 
-- [ ] `[Unreleased]` of `CHANGELOG.md` and `changelog.d/backend/` are empty, and the compare link reads `v1.0.0...HEAD`.
+- [ ] `[Unreleased]` of `CHANGELOG.md` is empty and its compare link reads `v1.0.0...HEAD`.
 - [ ] The `ACCEPTED_BREAKS` stay empty, and the first change that needs one is a major (`/api/v2`) or an
   announced exception (a correction of data, an ended upstream source).
 - [ ] Announce: the release body is the text; link it from the places the project has (the issue trackers above).

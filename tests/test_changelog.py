@@ -111,7 +111,10 @@ def test_the_entry_files_are_well_formed() -> None:
 
 def test_release(repository: Path) -> None:
     """Test that a release takes the files and what was written by hand, and leaves an empty `[Unreleased]`."""
+    with pytest.raises(changelog.ChangelogError, match=r"changelog\.d/app/12\.fixed\.md"):
+        changelog.pending("app", root=repository)
     changelog.release("app", "1.3.0", dt.date(2026, 2, 3), root=repository)
+    changelog.pending("app", root=repository)
 
     assert (
         (repository / "CHANGELOG_APP.md").read_text(encoding="utf8")
@@ -176,6 +179,14 @@ def test_check_refuses_what_is_not_utf8(tmp_path: Path) -> None:
 
     with pytest.raises(changelog.ChangelogError, match="is not UTF-8"):
         changelog.check(root=tmp_path)
+
+
+def test_pending_tells_of_an_entry_written_by_hand(tmp_path: Path) -> None:
+    """Test that an entry left under `[Unreleased]` stops a tag as a file does."""
+    _write(tmp_path, "CHANGELOG_APP.md", SAMPLE)
+
+    with pytest.raises(changelog.ChangelogError, match="entries under"):
+        changelog.pending("app", root=tmp_path)
 
 
 @pytest.mark.parametrize("version", ["1.2.0", "1.1.9", "v1.3.0", "1.3"])
