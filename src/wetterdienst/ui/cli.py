@@ -2266,6 +2266,7 @@ def fields(
     DWD observation only: no other provider publishes such a description. The answer is JSON.
     """
     from wetterdienst.provider.dwd.observation import DwdObservationRequest
+    from wetterdienst.provider.dwd.observation.fileindex import EmptyListingError
 
     _apply_log_level(debug=debug)
     api = get_api(provider, network)
@@ -2286,9 +2287,9 @@ def fields(
     except RequestError as e:
         # a period the dataset lacks (click refuses another language): the command line's to change (GH-4896)
         raise click.UsageError(str(e)) from e
-    except MetaFileNotFoundError as e:
-        # DWD publishes no description of this dataset: the gap is upstream's, so one line and exit 1 as for any
-        # provider that cannot answer, and no usage error (GH-4896)
+    except (MetaFileNotFoundError, EmptyListingError) as e:
+        # DWD publishes no description of this dataset, or its directory is empty or gone: the gap is upstream's, so
+        # one line and exit 1 as for any provider that cannot answer, and no usage error (GH-4896, GH-4920)
         log.error(str(e))  # noqa: TRY400
         sys.exit(1)
     except ImportError:

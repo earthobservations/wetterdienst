@@ -2,7 +2,11 @@ import type { VueWrapper } from '@vue/test-utils'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearNuxtState } from '#app'
 import MeteogramPage from '~/components/MeteogramTool.vue'
+import PlaceStations from '~/components/PlaceStations.vue'
+import SavedPlaces from '~/components/SavedPlaces.vue'
+import UseMyLocation from '~/components/UseMyLocation.vue'
 
 // The Forecast with a place found by its name (GH-3791), in a file of its own as the other pages' tests leave their pages mounted. A link with a place and a
 // station (and the run and the display of the chart) must keep all of them whichever of the two lookups it waits for: the page must not write the address
@@ -183,5 +187,87 @@ describe('the forecast page with a place', () => {
     await vi.waitFor(() => expect(useRoute().query.station).toBe('M0816'))
     await vi.waitFor(() => expect(useRoute().query.placeName).toBeUndefined())
     expect(vm().place).toBeNull()
+  })
+})
+
+// A station of the list under the place is chosen outside the station picker, which drops its own lookups for it all the same (GH-5200)
+describe('the forecast page, a station chosen under the place while the picker\'s lookup is out', () => {
+  let wrapper: VueWrapper | undefined
+  const endpoints: Array<() => void> = []
+  const asked: Array<Record<string, unknown>> = []
+  let hold: Promise<void> | null = null
+
+  beforeEach(() => {
+    asked.length = 0
+    hold = null
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ values: [] }), { status: 200 }))
+    endpoints.push(registerEndpoint('/api/stations', async (event) => {
+      const query = getQuery(event)
+      asked.push(query)
+      // the picker's own lookups: the nearest one station, or a saved station by its id
+      if (query.network === 'mosmix' && (query.rank === '1' || query.stations)) {
+        await hold
+        return { stations: [STATIONS[String(query.stations ?? 'M0814')]] }
+      }
+      return { stations: [STATIONS.M0814, STATIONS.M0818, STATIONS.M0816] }
+    }))
+    endpoints.push(registerEndpoint('/api/issues', () => ({ issues: [] })))
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = undefined
+    endpoints.splice(0).forEach(dispose => dispose())
+    delete (navigator as any).geolocation
+    delete (navigator as any).permissions
+    clearNuxtState(['wd-location-position', 'wd-location-busy'])
+  })
+
+  const vm = () => wrapper!.vm as any
+  const settle = () => new Promise(resolve => setTimeout(resolve, 100))
+  async function mount() {
+    wrapper = await mountSuspended(MeteogramPage, { route: `/meteogram?${LINK}` })
+    await vi.waitFor(() => expect(vm().selectedStation?.station_id).toBe('M0814'))
+  }
+  /** The lookups of a forecast station: the UV and pollen panel asks for its own stations by rank as well */
+  const lookups = () => asked.filter(query => query.network === 'mosmix' && (query.rank === '1' || query.stations))
+  const chooseNear = () => wrapper!.findComponent(PlaceStations).vm.$emit('pick', STATIONS.M0816)
+
+  it.each([
+    ['the position', () => {
+      const button = wrapper!.findComponent(UseMyLocation).vm
+      button.$emit('press')
+      button.$emit('position', { latitude: 47.77, longitude: 11.55 })
+    }],
+    ['a saved station', () => wrapper!.findComponent(SavedPlaces).vm.$emit('choose', { kind: 'station', id: 's', name: 'Tegernsee', region: null, latitude: 47.71, longitude: 11.76, station: { provider: 'dwd', network: 'mosmix', id: 'M0818' } })],
+  ])('keeps it where the answer of the lookup of %s arrives later', async (_name, start) => {
+    await mount()
+    let release!: () => void
+    hold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const before = lookups().length
+    start()
+    await vi.waitFor(() => expect(lookups().length).toBe(before + 1))
+    chooseNear()
+    release()
+    await settle()
+    expect(vm().selectedStation?.station_id).toBe('M0816')
+  })
+
+  it('keeps it where the browser gives the position later', async () => {
+    let fix: (() => void) | undefined
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (success: (position: unknown) => void) => {
+      fix = () => success({ coords: { latitude: 47.77, longitude: 11.55 } })
+    } } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    await mount()
+    await wrapper!.find('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(fix).toBeDefined())
+    chooseNear()
+    fix!()
+    await settle()
+    expect(lookups()).toEqual([])
+    expect(vm().selectedStation?.station_id).toBe('M0816')
   })
 })

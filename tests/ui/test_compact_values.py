@@ -27,6 +27,7 @@ from wetterdienst.io.formats import COMPACT_MEDIA_TYPE
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.ui.budget import ANSWER_BUDGET
 from wetterdienst.ui.cli import cli
+from wetterdienst.ui.response_metadata import MAX_LISTED_STATION_IDS
 from wetterdienst.ui.restapi import app
 
 if TYPE_CHECKING:
@@ -450,10 +451,16 @@ def test_a_timestamp_over_the_budget_by_itself_is_cut_after_whole_series(
 
     The rows of the answer are a station's parameters one after the other, so a cut at a count of rows would end inside
     a station for most counts: the table of that station would lack a column, which reads as a reading it has not.
+
+    The budget is below a tool's: what a render costs grows with the stations of the frame, and with 600 of them and the
+    tool's own the test ran past the request timeout of 60 s on a slow runner (GH-5210). The cut still keeps more
+    stations than the block lists the ids of, which the search for it treats apart (GH-4520).
     """
     from tests.ui.test_mcp_budget import _stub_values, _tool_client  # noqa: PLC0415
     from tests.ui.test_restapi import _values_result_of_shape  # noqa: PLC0415
 
+    budget = 25_000
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", budget)
     names = [
         "temperature_air_mean_2m",
         "temperature_air_max_2m",
@@ -473,7 +480,7 @@ def test_a_timestamp_over_the_budget_by_itself_is_cut_after_whole_series(
             "quality_flags": None,
         }
         for day in range(2)
-        for i in range(600)
+        for i in range(300)
         for name in names[:parameters]
     ]
     base = _values_result_of_shape("long")
@@ -490,13 +497,13 @@ def test_a_timestamp_over_the_budget_by_itself_is_cut_after_whole_series(
 
     assert response.status_code == 200, response.text
     text = response.text
-    assert _size(text) <= ANSWER_BUDGET
+    assert _size(text) <= budget
     parsed = parse(text)
     note = dict(parsed.warnings())["answer-truncated"]
     assert "alone holds" in note
     assert "csv" not in note
     tables = [t for t in parsed.tables if t.heading.startswith("values ")]
-    assert 0 < len(tables) < 600
+    assert MAX_LISTED_STATION_IDS < len(tables) < 300
     for table in tables:
         # a cell is empty for a gap of the source, never because the cut went through the series
         assert len(table.rows) == 1

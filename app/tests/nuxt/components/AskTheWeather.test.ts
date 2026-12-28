@@ -1403,3 +1403,100 @@ describe('a Retry pressed while the browser is still asked for the position (GH-
     expect(asked('stations').filter(request => request.query.get('rank') === '1' && request.query.get('network') === 'observation')).toEqual([])
   })
 })
+
+describe('another place of the address while the browser is still asked for the position (GH-5202)', () => {
+  it.each([
+    ['a station', '/?place=01975'],
+    ['a town', '/?lat=54.5&lon=9.5&placeName=Schleswig'],
+  ])('is the later choice for %s: the position is not used', async (_name, address) => {
+    let fix: (() => void) | undefined
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => {
+      fix = () => success({ coords: { latitude: 53.6012, longitude: 10.0499 } })
+    })
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountAsk('/?place=04466')
+    await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(fix).toBeDefined())
+    await useRouter().push(address)
+    await flushPromises()
+    fix!()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    // a town is looked up by rank too, with more candidates than one
+    expect(asked('stations').filter(request => request.query.get('rank') === '1')).toEqual([])
+    expect(useRouter().currentRoute.value.fullPath).toContain(address.slice(2, 8))
+  })
+})
+
+describe('back to the place still shown while the browser is still asked for the position (GH-5202)', () => {
+  it.each([
+    ['a station', `/?place=${DEFAULT_PLACE.id}`, '/?place=04466'],
+    ['a town', '/?lat=54.5&lon=9.5&placeName=Schleswig', '/?place=04466'],
+  ])('is the later choice for %s', async (name, shown, other) => {
+    let fix: (() => void) | undefined
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => {
+      fix = () => success({ coords: { latitude: 53.6012, longitude: 10.0499 } })
+    })
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      holdStations = null
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountAsk(shown)
+    if (name === 'a town')
+      await vi.waitFor(() => expect(wrapper.find('[data-testid="place-button"]').text()).toContain('Schleswig'))
+    // the other place is still looked up, so the one shown stays
+    holdStations = new Promise(() => {})
+    await useRouter().push(other)
+    await flushPromises()
+    await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(fix).toBeDefined())
+    await useRouter().push(shown)
+    await flushPromises()
+    requests.length = 0
+    holdStations = null
+    fix!()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(asked('stations').filter(request => request.query.get('rank') === '1')).toEqual([])
+  })
+})
+
+describe('a town with no region chosen over a link\'s town that has one (GH-5202)', () => {
+  it('writes its own address, which is no later choice than a position asked for meanwhile', async () => {
+    let fix: (() => void) | undefined
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => {
+      fix = () => success({ coords: { latitude: 53.6012, longitude: 10.0499 } })
+    })
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      holdStations = null
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountAsk('/?lat=54.5&lon=9.5&placeName=Schleswig&placeRegion=Bayern')
+    await flushPromises()
+    let release!: () => void
+    holdStations = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    wrapper.findComponent(SavedPlaces).vm.$emit('choose', { kind: 'town', id: 't', name: 'Monaco', region: null, latitude: 53.6, longitude: 10 })
+    await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(fix).toBeDefined())
+    holdStations = null
+    release()
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.placeName).toBe('Monaco'))
+    expect(useRouter().currentRoute.value.query.placeRegion).toBeUndefined()
+    fix!()
+    await vi.waitFor(() => expect(asked('stations').filter(request => request.query.get('rank') === '1')).toHaveLength(1))
+  })
+})

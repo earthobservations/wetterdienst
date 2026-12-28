@@ -176,7 +176,9 @@ def _old_variable_messages(found: Mapping[str, str | None]) -> list[str]:
             new = f"WD_TS_{RENAMED_OPTIONS[base].upper()}{separator}{entry.upper()}"
             messages.append(f"{name.upper()} was renamed to {new}")
     if coverage:
-        hint = coverage_hint(coverage, lambda option, value: f"WD_TS_{option.upper()}={value}", "remove the variable")
+        hint = coverage_hint(
+            coverage, lambda option, value: f"WD_TS_{option.upper()}={value}", "remove the variable", variables=True
+        )
         for option in coverage:
             hint = hint.replace(option, f"WD_TS_{option.upper()}")
         messages.append(hint)

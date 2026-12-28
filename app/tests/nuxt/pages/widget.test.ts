@@ -6,6 +6,7 @@ import { clearNuxtData } from '#app'
 import { useSettings } from '#imports'
 import Meteogram from '~/components/Meteogram.vue'
 import WidgetPage from '~/pages/widget.vue'
+import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 import { fill, messagesOf, OTHER_LANGUAGES } from '../fixtures/catalogs'
 import { providersAnswer } from '../fixtures/providers'
 
@@ -794,5 +795,32 @@ describe('widget Page Retry', () => {
     onTestFinished(() => wrapper.unmount())
     await vi.waitFor(() => expect(wrapper.find('[data-testid="widget-failure"]').text()).toBe('Station not found'))
     expect(retry(wrapper).exists()).toBe(false)
+  })
+})
+
+// The lookup of the station is given up after the catalogue's limit (GH-5199): one that neither answers nor fails held the loading line until a reload
+describe('widget Page, a station lookup that nothing answers', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('is told as a failed request with a Retry, which asks again', async () => {
+    let held: Promise<void> | null = new Promise(() => {})
+    let asked = 0
+    onTestFinished(registerEndpoint('/api/stations', async () => {
+      asked++
+      await held
+      return { stations: [] }
+    }))
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=00001' })
+    onTestFinished(() => wrapper.unmount())
+    await vi.waitFor(() => expect(asked).toBe(1))
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="widget-failure"] [role="alert"]').text()).toBe('Request failed'))
+    held = null
+    await wrapper.find('[data-testid="widget-retry"]').trigger('click')
+    await vi.waitFor(() => expect(asked).toBe(2))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Station not found'))
   })
 })

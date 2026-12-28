@@ -16,11 +16,30 @@ Types of changes:
 
 ## [Unreleased]
 
+### Fixed
+
+- ECCC: the licence address in the metadata and the `Link` header of every answer was a page that
+  no longer exists. It is now `https://eccc-msc.github.io/open-data/en/licence/`, and the licence is
+  named by its new title, "... Data Services End-use Licence". Its terms and the credit line are
+  unchanged (GH-5225)
+- The hint given for the old `skip_threshold` without `skip_empty` said it had no effect. It had one
+  where `WD_TS_SKIP_EMPTY` was set, and the hint now says so. The warning for a leftover
+  `WD_TS_SKIP_THRESHOLD` names the calls that used it as their share (GH-5222)
 ### Added
 
 - REST API: `with_progress=true` has the `ndjson` answer of `values` say how many stations are done,
   with rows or without. The answer then begins before the first station, and a failure or a timeout
   on it is an `error` line instead of a status (GH-5219)
+
+### Fixed
+
+- CLI: `fields` answers an empty or missing directory at DWD with one line and exit 1, not a
+  traceback. `describe_fields` refuses a language other than `en` or `de` before anything is
+  fetched (GH-4920)
+- `summarize` with an `elevation` now tells (`elevation-unknown`, or the refusal where nothing is
+  answered) of a parameter no station in reach has a height for also where it had read enough
+  before reaching those stations, or they had no reading of it, instead of leaving it out without a
+  word or answering empty (GH-5179)
 
 ## [0.211.0] - 2026-12-28
 
