@@ -42,7 +42,7 @@ an aggregate, is its `aggregation`.
 Providers state their stamps in UTC, except these, whose stamps wetterdienst converts or takes as they are:
 
 - **Local time:** DMI (daily and coarser, Danish time), ECCC (standard time, sub-daily), NRCS (UTC-8, Alaska UTC-9),
-  NWS and WSV (with an offset in each value), Météo-France overseas, HungaroMet's rain gauges, NOAA's daily values,
+  WSV (with an offset in each value), Météo-France overseas, HungaroMet's rain gauges, NOAA's daily values,
   DWD alerts and some older DWD data.
 - **Not stated:** the Environment Agency, IPMA and some DWD, AEMET and IMGW data.
 
@@ -56,10 +56,10 @@ Providers state their stamps in UTC, except these, whose stamps wetterdienst con
 | [DWD](time_reference/dwd.md) | end, instant or not stated | differs by parameter and year |
 | [Environment Agency](time_reference/ea.md) | instant | 09:00 of D to 09:00 of D+1 (observed) |
 | [Eaufrance](time_reference/eaufrance.md) | instant | none served |
-| [ECCC](time_reference/eccc.md) | instant; precipitation not stated | max/min: mostly 06:01 UTC of D to 06:00 of D+1; else the calendar day |
+| [ECCC](time_reference/eccc.md) | instant; precipitation not stated | max/min: mostly 06:01 UTC of D to 06:00 of D+1; calendar day at once-a-day stations |
 | [FMI](time_reference/fmi.md) | instant; aggregates not stated | rain 06 to 06 UTC (observed) |
 | [GeoSphere](time_reference/geosphere.md) | end (precipitation) | precipitation 06:01 UTC to 06:00 next day |
-| [HungaroMet](time_reference/hungaromet.md) | end or instant | Central European day; precipitation about 06 to 06 UTC |
+| [HungaroMet](time_reference/hungaromet.md) | end or instant | 23 to 23 UTC; precipitation about 06 to 06 UTC |
 | [IMGW](time_reference/imgw.md) | none served | precipitation 06 to 06 UTC |
 | [IPMA](time_reference/ipma.md) | not stated | none served |
 | [KNMI](time_reference/knmi.md) | end | UTC day |

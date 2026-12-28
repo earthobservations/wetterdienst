@@ -7,7 +7,7 @@ is checked in each provider test (`tests/provider/conftest.py`).
 
 ## aemet
 
-A file named without a path is in `src/wetterdienst/provider/aemet/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/aemet/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - After the download, src/wetterdienst/model/values.py keeps rows with start \<= timestamp \<= end (closed both), naive start/end tagged and aware ones converted to UTC at src/wetterdienst/model/request.py. (Rows: observation/hourly; observation/daily (data); observation/monthly.)
 - Request bounds are converted to UTC (src/wetterdienst/model/request.py) and sent as '%Y-%m-%dT%H:%M:%SUTC' in 179-day chunks (api.py). (Rows: observation/daily (data).)
@@ -18,14 +18,14 @@ A file named without a path is in `src/wetterdienst/provider/aemet/`; `request.p
 
 ## chmi
 
-A file named without a path is in `src/wetterdienst/provider/chmi/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/chmi/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Request bounds: naive -\> UTC (model/request.py). (Rows: every observation row.)
 - Output cut inclusively to \[start, end\] (model/values.py). (Rows: every observation row.)
 
 ## dmi
 
-A file named without a path is in `src/wetterdienst/provider/dmi/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/dmi/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Request bounds astimezone(UTC). (Rows: observation/hourly (data).)
 - Framework trims inclusively. (Rows: observation/hourly (data).)
@@ -33,7 +33,7 @@ A file named without a path is in `src/wetterdienst/provider/dmi/`; `request.py`
 
 ## dwd
 
-A file named without a path is in `src/wetterdienst/provider/dwd/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/dwd/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Request side: naive start/end are taken as UTC (src/wetterdienst/model/request.py), the window filter is inclusive at both ends (src/wetterdienst/model/values.py). (Rows: every observation row.)
 - The period choice converts the interval to Europe/Berlin only to pick historical/recent/now files (src/wetterdienst/provider/dwd/observation/api.py). (Rows: every observation row.)
@@ -47,7 +47,7 @@ A file named without a path is in `src/wetterdienst/provider/dwd/`; `request.py`
 
 ## eccc
 
-A file named without a path is in `src/wetterdienst/provider/eccc/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/eccc/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - The hourly stamp was once localised with the station's \*civil\* zone, which stamped every value 1 h early during DST (GH-2675). (Rows: observation/hourly.)
 - `LOCAL_DATE` was localised as the station's civil midnight, Toronto 05:00 UTC in winter and 04:00 UTC in summer, until GH-2683. (Rows: observation/daily.)
@@ -56,7 +56,7 @@ A file named without a path is in `src/wetterdienst/provider/eccc/`; `request.py
 
 ## fmi
 
-A file named without a path is in `src/wetterdienst/provider/fmi/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/fmi/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Request bounds astimezone(UTC) and sent as …Z (api.py) in 168 h windows sharing boundaries, de-duplicated on (parameter, timestamp) (api.py). (Rows: observation/hourly (data).)
 - Framework trims inclusively. (Rows: observation/hourly (data).)
@@ -64,7 +64,7 @@ A file named without a path is in `src/wetterdienst/provider/fmi/`; `request.py`
 
 ## imgw
 
-A file named without a path is in `src/wetterdienst/provider/imgw/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/imgw/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - File pruning widened by 2 months (api.py) and per-file ranges from the hydrological year (api.py). (Rows: hydrology/daily (hydrology).)
 - Request bounds as for the daily hydrology values (inclusive). (Rows: hydrology/monthly (hydrology).)
@@ -75,19 +75,19 @@ A file named without a path is in `src/wetterdienst/provider/imgw/`; `request.py
 
 ## ipma
 
-A file named without a path is in `src/wetterdienst/provider/ipma/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/ipma/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - After the download, src/wetterdienst/model/values.py keeps rows with start \<= timestamp \<= end (closed both), naive start/end tagged and aware ones converted to UTC at src/wetterdienst/model/request.py. (Rows: observation/hourly.)
 
 ## lhmt
 
-A file named without a path is in `src/wetterdienst/provider/lhmt/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/lhmt/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Framework trims inclusively. (Rows: observation/hourly (data).)
 
 ## noaa
 
-A file named without a path is in `src/wetterdienst/provider/noaa/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/noaa/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - The request window is applied afterwards, both ends inclusive (model/values.py). (Rows: ghcn/hourly.)
 - Until GH-2683 the station's base (standard, DST-free) UTC offset from tzfpy was subtracted, which stamped NYC 05:00 UTC and Tokyo 15:00 UTC the day before. (Rows: ghcn/daily.)
@@ -95,38 +95,38 @@ A file named without a path is in `src/wetterdienst/provider/noaa/`; `request.py
 
 ## rmi
 
-A file named without a path is in `src/wetterdienst/provider/rmi/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/rmi/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Output cut inclusively (model/values.py). (Rows: every observation row.)
 
 ## wsv
 
-A file named without a path is in `src/wetterdienst/provider/wsv/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/wsv/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - The request window is applied afterwards, both ends inclusive. (Rows: every pegel row.)
 
 ## ea
 
-A file named without a path is in `src/wetterdienst/provider/ea/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/ea/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Request bounds sent as zone-less \`mineq-dateTime\`/\`maxeq-dateTime\` with a 1-day margin each side (api.py), window applied afterwards, both ends inclusive. (Rows: hydrology/15_minutes.)
 - Until GH-2683 the stamps were kept as dated, 09:00 UTC for the mean. (Rows: hydrology/daily.)
 
 ## eaufrance
 
-A file named without a path is in `src/wetterdienst/provider/eaufrance/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/eaufrance/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - The request window is applied afterwards, both ends inclusive. (Rows: every hubeau row.)
 
 ## geosphere
 
-A file named without a path is in `src/wetterdienst/provider/geosphere/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/geosphere/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Request bounds converted to UTC, widened by 1 day each side and sent as UTC (api.py), then cut inclusively (model/values.py). (Rows: every observation row.)
 
 ## meteofrance
 
-A file named without a path is in `src/wetterdienst/provider/meteofrance/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/meteofrance/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Request bounds: naive start/end -\> UTC (model/request.py), filter is\_between closed='both' (model/values.py). (Rows: every observation row.)
 - Period buckets picked by calendar year of start/end (observation/api.py). (Rows: observation/daily (core); observation/daily (others); observation/monthly (data).)
@@ -134,7 +134,7 @@ A file named without a path is in `src/wetterdienst/provider/meteofrance/`; `req
 
 ## meteoswiss
 
-A file named without a path is in `src/wetterdienst/provider/meteoswiss/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/meteoswiss/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Decade-chunked historical files (named by the decade of their UTC time stamps) chosen by comparing the decade with the UTC year of start/end (api.py). (Rows: observation/10_minutes; observation/hourly.)
 - Until GH-2680 the year of a bound was read as written, so a request such as 2010-01-01T00:30:00+02:00 (2009-12-31 22:30 UTC) chose the 2010-2019 file and returned no rows. (Rows: observation/10_minutes; observation/hourly.)
@@ -143,7 +143,7 @@ A file named without a path is in `src/wetterdienst/provider/meteoswiss/`; `requ
 
 ## metno
 
-A file named without a path is in `src/wetterdienst/provider/metno/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/metno/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Request bounds are converted to UTC and written with strftime('%Y-%m-%dT%H:%M:%S') (api.py, \_frost\_time), which Frost reads as UTC. (Rows: every frost row.)
 - Until GH-2681 they were written as the wall clock of the zone they were held in, so a bound in another zone named an instant its offset away. (Rows: every frost row.)
@@ -152,7 +152,7 @@ A file named without a path is in `src/wetterdienst/provider/metno/`; `request.p
 
 ## smhi
 
-A file named without a path is in `src/wetterdienst/provider/smhi/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
+A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/smhi/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Both periods (corrected-archive, latest-months) are always fetched and de-duplicated on timestamp (api.py). (Rows: every observation row.)
 - Request bounds only via the framework's inclusive is\_between (model/values.py). (Rows: every observation row.)

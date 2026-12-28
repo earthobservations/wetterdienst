@@ -2,7 +2,7 @@
 
 CHMI stamps in UTC. It does not state where a stamp sits in its period; the positions below are observed from the data.
 
-- A 10-minute or hourly value is observed to end at the stamp.
+- 10-minute and hourly precipitation is observed to end at the stamp; the 10-minute temperature is the reading at the stamp.
 - Observed daily windows: precipitation from 06 UTC of the date, the maximum and minimum temperature the 24 hours to 20 UTC of the date.
 - Monthly and annual stamps are built by wetterdienst as the first day of the month or year.
 

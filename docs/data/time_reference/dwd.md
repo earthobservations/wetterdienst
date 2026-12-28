@@ -125,7 +125,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 | hourly: precipitation | mixed (end: R1, measured: the hour that ends 10 min before the stamp from 2001-04, 30 min before it earlier; RS\_IND differs by period; WRTR not stated) |
 | hourly: solar | mixed (end: FG\_LBERG, SD\_LBERG, ZENIT, measured: the hour ends at the stamp, the minute of MESS\_DATUM; FD\_LBERG, ATMO\_LBERG not stated; MESS\_DATUM\_WOZ not stated) |
 | hourly: wind | mixed (periods from SYNOP reports, 1967 to 1991: the 10 minute mean at the full hour; analog, MIRIAM and AMDA periods: hourly mean, position in the hour not stated; for F, measured: the hour that ends at the stamp in 1991 to 2001-03, 10 min before it from 2001-04; periods before 1991 not settled) |
-| hourly: dew\_point, moisture, pressure | end (measured: a reading before the stamp: by 10 min from 2001-04, by 30 min from 1994 to 2001-03, the SYNOP report of the stamp hour before 1991; aggregation `instant`) |
+| hourly: dew\_point, moisture, pressure | end (measured: a reading before the stamp: by 10 min from 2001-04, by 30 min from 1994 to 2001-03 (pressure: by 20 min from 1995), 1991 to 1993 vary, the SYNOP report of the stamp hour before 1991; aggregation `instant`) |
 | hourly: wind\_extreme | unverified (observed: the gust of the hour that ends 10 min before the stamp, from 2001-04) |
 | hourly: wind\_synoptic | end (measured: FF and DD are 10 minute values that end before the stamp, from 2001-04 by 10 min) |
 | hourly: cloud\_type, cloudiness, visibility, weather\_phenomena | unverified (observed: V_VV and V_N equal the SYNOP report of the stamp hour in 1976, 1985 and 1990; cloud_type and weather_phenomena not compared) |

@@ -1,6 +1,6 @@
 # HungaroMet timestamps
 
-HungaroMet stamps in UTC. 10-minute and hourly sums and means end at the stamp; the daily day is the Central European day.
+HungaroMet stamps in UTC. 10-minute and hourly sums and means end at the stamp; the daily day runs from 23 UTC the day before to 23 UTC, all year.
 
 - Daily precipitation runs from about 06 UTC to 06 UTC, maximum and minimum temperature from 18 UTC the day before to 18 UTC.
 - The rain-gauge network (`rain`) keeps local Hungarian time: its day starts at 06:45.
