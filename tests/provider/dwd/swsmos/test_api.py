@@ -19,11 +19,18 @@ from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.model.result import StationsFilter, StationsResult
 from wetterdienst.provider.dwd.swsmos import DwdSwsmosRequest, api
 from wetterdienst.provider.dwd.swsmos.api import _LATEST_FILE, DwdForecastDate, _read_run_csv, _run_url
+from wetterdienst.util import network
 from wetterdienst.util.network import File
 from wetterdienst.util.response_warnings import SkipCause, begin_response, collecting, recorded_warnings
 
 UTC = ZoneInfo("UTC")
 _RUN_URL = _run_url(dt.datetime(2026, 7, 31, 7, tzinfo=UTC))
+
+
+@pytest.fixture(autouse=True)
+def _nothing_dropped() -> None:
+    """Let each test meet a process that has dropped no copy, which would hold back the next drop of it."""
+    network._unreadable_dropped.clear()  # noqa: SLF001
 
 
 def test_read_run_csv_drops_run_timestamp_line() -> None:
@@ -477,18 +484,18 @@ def test_swsmos_run_that_arrives_empty_falls_back_like_one_that_cannot_be_read(
 
     assert df.get_column("value").to_list() == [17.9]  # the 07:00 run
     assert "holds no readings (0 compressed bytes)" in caplog.text
-    # the second line is the re-ask past the cache, and says so rather than reading as the
+    # the second line is the re-ask, and says so rather than reading as the
     # per-station repetition this provider exists to have stopped doing
     warnings = [record.message for record in caplog.records if "holds no readings" in record.message]
     assert len(warnings) == 2
-    assert "(asked again past the cache)" in warnings[1]
-    assert "(asked again past the cache)" not in warnings[0]
+    assert "(asked again)" in warnings[1]
+    assert "(asked again)" not in warnings[0]
 
 
 def test_swsmos_unreadable_run_is_asked_for_again_where_nothing_stands_behind_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A pinned run that cannot be read is asked for once more past the cache.
+    """A pinned run that cannot be read is dropped and asked for once more.
 
     A body that cannot be read is held under its URL for twelve hours like a good one, so a run DWD
     has since finished writing would be answered from the half of it that was cached. Where there
@@ -500,8 +507,8 @@ def test_swsmos_unreadable_run_is_asked_for_again_where_nothing_stands_behind_it
 
     def download(**kwargs: object) -> File:
         asked.append((cast("str", kwargs["url"]).rsplit("/", 1)[-1], kwargs["ttl"]))
-        # the cached body is half-written; asked past the cache the run is complete
-        body = good if kwargs["ttl"] is CacheExpiry.NO_CACHE else b"\x42\x5a\x68truncated"
+        # the cached body is half-written; asked again the run is complete
+        body = good if len(asked) > 1 else b"\x42\x5a\x68truncated"
         return File(url=cast("str", kwargs["url"]), content=BytesIO(body), status=200)
 
     monkeypatch.setattr(api, "download_file", download)
@@ -515,12 +522,12 @@ def test_swsmos_unreadable_run_is_asked_for_again_where_nothing_stands_behind_it
 
     assert asked == [
         ("swsmos_20260731080000_opendata.csv.bz2", CacheExpiry.TWELVE_HOURS),
-        ("swsmos_20260731080000_opendata.csv.bz2", CacheExpiry.NO_CACHE),
+        ("swsmos_20260731080000_opendata.csv.bz2", CacheExpiry.TWELVE_HOURS),
     ]
     assert df.get_column("value").to_list() == [20.0]
 
 
-def test_swsmos_unreadable_run_with_a_fallback_is_still_asked_for_past_the_cache(
+def test_swsmos_unreadable_run_with_a_fallback_is_still_asked_for_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A fallback does not settle whether the newest run is readable; only the server does.
@@ -528,7 +535,7 @@ def test_swsmos_unreadable_run_with_a_fallback_is_still_asked_for_past_the_cache
     A body that cannot be read is held under its URL for twelve hours, so what the cache hands back
     says nothing about what the server has now. Answering from the run before it without asking
     would mean an hour of yesterday's hour while the run the caller asked for sits complete on the
-    server -- so the newest is asked for past the cache first, and the fallback answers only while
+    server -- so the newest is dropped and asked for again first, and the fallback answers only while
     it really is unreadable.
     """
     newest = "swsmos_20260731080000_opendata.csv.bz2"
@@ -556,7 +563,7 @@ def test_swsmos_unreadable_run_with_a_fallback_is_still_asked_for_past_the_cache
 
     assert asked == [
         (newest, CacheExpiry.TWELVE_HOURS),
-        (newest, CacheExpiry.NO_CACHE),  # the server is asked before the fallback answers
+        (newest, CacheExpiry.TWELVE_HOURS),  # the server is asked before the fallback answers
         (older, CacheExpiry.TWELVE_HOURS),
     ]
     assert df.get_column("value").to_list() == [17.9]

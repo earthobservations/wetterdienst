@@ -569,7 +569,12 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
                 "DATE": "timestamp",
             },
         )
-        df = _without_unreadable_timestamps(df, station_id, url)
+        try:
+            df = _without_unreadable_timestamps(df, station_id, url)
+        except DownloadError as error:
+            # a cut or garbled body as much as a changed format: asked for again, once in the cooldown (GH-4995)
+            drop_unreadable_download(error, file=file)
+            raise
         parameters = [parameter.name_original for parameter in dataset]
         # `<element>_Quality_Code` is what the source's own quality control made of the value, a code that Table 3 of
         # the documentation lists per source, and `<element>_Source_Code` is that source (ghcnh-source-list.pdf), which

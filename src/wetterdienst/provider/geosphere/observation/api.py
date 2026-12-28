@@ -23,7 +23,7 @@ from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.geosphere.observation.metadata import GeosphereObservationMetadata
 from wetterdienst.util.datetime import round_minutes
-from wetterdienst.util.network import _without_url_secrets, download_file
+from wetterdienst.util.network import _without_url_secrets, download_file, drop_unreadable_download
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -199,7 +199,12 @@ class GeosphereObservationValues(TimeseriesValues[DatasetModel]):
         file.raise_if_exception()
         if isinstance(file.content, Exception):
             return pl.DataFrame()
-        df = _read_response(url, file.content, parameters)
+        try:
+            df = _read_response(url, file.content, parameters)
+        except DownloadError as error:
+            # the body arrived and is no answer to the request: not kept (GH-4995)
+            drop_unreadable_download(error, file=file)
+            raise
         # before the unit conversion, which would take the -1 for an amount of one unit
         none_coded = [
             Sentinel("-1", where=pl.col("parameter") == parameter, to=0.0)

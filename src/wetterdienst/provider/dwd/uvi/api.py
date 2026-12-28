@@ -41,7 +41,7 @@ from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.dwd.uvi.metadata import DwdUviMetadata
 from wetterdienst.provider.dwd.uvi.places import PLACES, PLACES_BY_NAME
-from wetterdienst.util.network import download_file
+from wetterdienst.util.network import download_file, drop_unreadable_download
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
@@ -167,7 +167,12 @@ class DwdUviValues(TimeseriesValues):
             log.warning(f"The UV index forecast {URL} is empty")
             self._file = ()
             return self._file
-        forecast = read_forecast(file.content.read())
+        try:
+            forecast = read_forecast(file.content.read())
+        except DownloadError as error:
+            # the body arrived and is no forecast: not kept for the rest of its five minutes (GH-4995)
+            drop_unreadable_download(error, file=file)
+            raise
         unknown = sorted(set(forecast.cities) - set(PLACES_BY_NAME))
         if unknown:
             log.warning(

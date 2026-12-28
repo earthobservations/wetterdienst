@@ -66,7 +66,13 @@ from wetterdienst.util.datetime import (
     round_minutes,
 )
 from wetterdienst.util.enumeration import parse_enumeration_from_template
-from wetterdienst.util.network import download_file
+from wetterdienst.util.network import (
+    File,
+    download_file,
+    drop_unreadable_cached_file,
+    drop_unreadable_download,
+    naming_unreadable_download,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -79,6 +85,16 @@ DATETIME_FORMATS = ["%y%m%d%H%M", "%Y%m%d%H%M"]
 # The most a radar file may unpack to, or an archive of them hold. The largest is a month of five-minute
 # RADOLAN grids at 0.7 GB, a tar of members that are stored as they are; 2 GiB is three times that.
 _MAX_UNPACKED_BYTES = 2 * 1024**3
+
+
+def _drop_if_no_radar_file(data: BytesIO, file: File) -> None:
+    """Drop the copy of a download whose content is empty or an HTML page, which no radar product is (GH-4995).
+
+    The content is the caller's to decode, so this is all that can be told of it here; it is handed out as it is.
+    """
+    head = data.getvalue()[:256].lstrip().lower()
+    if not head or head.startswith((b"<!doctype html", b"<html")):
+        drop_unreadable_download(ValueError("no radar file"), file=file)
 
 
 @dataclass
@@ -567,8 +583,18 @@ class DwdRadarValues:  # noqa: PLW1641
                             # no h5py: every file would say the same, so say it once and go on without
                             verify_hdf5_files = False
                             log.warning(f"{str(exc).rstrip('.')}. The HDF5 files are returned unverified.")
-                        except Exception:  # pragma: no cover
+                        except Exception as exc:  # pragma: no cover
                             log.exception("Unable to read HDF5 file.")
+                            # the file is handed out as it is, but not from the cache again (GH-4995)
+                            drop_unreadable_cached_file(
+                                exc,
+                                url,
+                                self.settings.cache_dir,
+                                CacheExpiry.FIVE_MINUTES,
+                                self.settings.fsspec_client_kwargs,
+                                cache_disable=self.settings.cache_disable,
+                                use_certifi=self.settings.use_certifi,
+                            )
                     yield result
 
     def _of_polarization(self, file_index: pl.DataFrame) -> pl.DataFrame:
@@ -611,7 +637,7 @@ class DwdRadarValues:  # noqa: PLW1641
         """
         return "latest" not in url.lower()
 
-    def _download_generic_data(self, url: str) -> Iterator[RadarResult]:  # noqa: C901
+    def _download_generic_data(self, url: str) -> Iterator[RadarResult]:  # noqa: C901, PLR0915
         """Download radar data."""
         ttl = CacheExpiry.FIVE_MINUTES
         if not self._should_cache_download(url):
@@ -629,58 +655,67 @@ class DwdRadarValues:  # noqa: PLW1641
             return
         written = file.last_modified
         # RV_REFLECTIVITY, WN_REFLECTIVITY: a tar of one ODIM HDF5 file for every lead time
+        # an unpacking that fails drops the copy (`naming_unreadable_download`, which spans no `yield`, GH-4995)
         if url.endswith(f".{Extension.TAR.value}"):
-            tfs = open_tar(file.content, url=url, limit=_MAX_UNPACKED_BYTES)
-            for file in tfs.glob("*"):
+            with naming_unreadable_download(file):
+                tfs = open_tar(file.content, url=url, limit=_MAX_UNPACKED_BYTES)
+                members = tfs.glob("*")
+            for member in members:
                 try:
-                    file_name = file.name
+                    file_name = member.name
                 except AttributeError:
-                    file_name = file
+                    file_name = member
                 date_string = get_date_string_from_filename(file_name, pattern=RADAR_DT_PATTERN)
                 timestamp = None
                 if date_string:
                     timestamp = _parse_datetime_from_formats(string=date_string, formats=DATETIME_FORMATS)
                     timestamp = timestamp.replace(tzinfo=ZoneInfo("UTC"))
+                with naming_unreadable_download(file):
+                    data = BytesIO(tfs.open(member).read())
+                _drop_if_no_radar_file(data, file)
                 yield RadarResult(
                     url=url,
-                    data=BytesIO(tfs.open(file).read()),
+                    data=data,
                     timestamp=timestamp,
                     filename=file_name,
                     data_updated_at=written,
                 )
 
         elif url.endswith(Extension.BZ2.value):
-            with bz2.BZ2File(file.content, mode="rb") as archive:
+            with naming_unreadable_download(file), bz2.BZ2File(file.content, mode="rb") as archive:
                 data = BytesIO(read_unpacked(archive, url=url, limit=_MAX_UNPACKED_BYTES))
-                date_string = get_date_string_from_filename(url, pattern=RADAR_DT_PATTERN)
-                timestamp = None
-                if date_string:
-                    timestamp = _parse_datetime_from_formats(string=date_string, formats=DATETIME_FORMATS)
-                    timestamp = timestamp.replace(tzinfo=ZoneInfo("UTC"))
-                yield RadarResult(
-                    url=url,
-                    data=data,
-                    timestamp=timestamp,
-                    data_updated_at=written,
-                )
+            _drop_if_no_radar_file(data, file)
+            date_string = get_date_string_from_filename(url, pattern=RADAR_DT_PATTERN)
+            timestamp = None
+            if date_string:
+                timestamp = _parse_datetime_from_formats(string=date_string, formats=DATETIME_FORMATS)
+                timestamp = timestamp.replace(tzinfo=ZoneInfo("UTC"))
+            yield RadarResult(
+                url=url,
+                data=data,
+                timestamp=timestamp,
+                data_updated_at=written,
+            )
 
         # a gzipped file: the RADVOR products of the earlier layout, which no product is served as now
         elif url.endswith(Extension.GZ.value):
-            with gzip.GzipFile(fileobj=file.content, mode="rb") as archive:
+            with naming_unreadable_download(file), gzip.GzipFile(fileobj=file.content, mode="rb") as archive:
                 data = BytesIO(read_unpacked(archive, url=url, limit=_MAX_UNPACKED_BYTES))
-                date_string = get_date_string_from_filename(url, pattern=RADAR_DT_PATTERN)
-                timestamp = None
-                if date_string:
-                    timestamp = _parse_datetime_from_formats(string=date_string, formats=DATETIME_FORMATS)
-                    timestamp = timestamp.replace(tzinfo=ZoneInfo("UTC"))
-                yield RadarResult(
-                    url=url,
-                    data=data,
-                    timestamp=timestamp,
-                    data_updated_at=written,
-                )
+            _drop_if_no_radar_file(data, file)
+            date_string = get_date_string_from_filename(url, pattern=RADAR_DT_PATTERN)
+            timestamp = None
+            if date_string:
+                timestamp = _parse_datetime_from_formats(string=date_string, formats=DATETIME_FORMATS)
+                timestamp = timestamp.replace(tzinfo=ZoneInfo("UTC"))
+            yield RadarResult(
+                url=url,
+                data=data,
+                timestamp=timestamp,
+                data_updated_at=written,
+            )
 
         else:
+            _drop_if_no_radar_file(file.content, file)
             date_string = get_date_string_from_filename(url, pattern=RADAR_DT_PATTERN)
             timestamp = None
             if date_string:
@@ -706,7 +741,14 @@ class DwdRadarValues:  # noqa: PLW1641
         file.raise_if_exception()
         if isinstance(file.content, Exception):
             return
-        for result in self._extract_radolan_data(file.content, url):
+        results = self._extract_radolan_data(file.content, url)
+        while True:
+            # an archive that does not unpack drops the copy, which would be held for twelve hours (GH-4995)
+            with naming_unreadable_download(file):
+                result = next(results, None)
+            if result is None:
+                return
+            _drop_if_no_radar_file(result.data, file)
             if not result.timestamp:
                 # if result has no timestamp, take it from main url instead of files in archive
                 datetime_string = re.findall(r"\d{10}", url)[0]
