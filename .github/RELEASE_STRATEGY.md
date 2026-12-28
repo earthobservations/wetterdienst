@@ -94,9 +94,16 @@ the full list. `tests/test_docs_migrating_page.py` holds its length and its link
 
 Its entry file merges into the release branch without a conflict, and the release section does not have it. So the
 commit to be tagged is checked first: `uv run poe changelog pending backend` (or `app`), on a checkout of that commit,
-has to pass. If it does not, merge `main` into the release branch, take `main`'s changelog and entry files back
-(`git checkout origin/main -- CHANGELOG.md changelog.d/backend`, or `CHANGELOG_APP.md changelog.d/app`) and run the
-`release` command again. After the release pull request has landed, the same is done in a second one, before the tag.
+has to pass. If it does not, take the changelog and the entry files back to where the release was not yet written, and
+write it again (`CHANGELOG_APP.md changelog.d/app` for the app). The late files stay, as the checkout removes none.
+
+- Before the release pull request has landed: merge `main` into its branch, then
+  `git checkout origin/main -- CHANGELOG.md changelog.d/backend`.
+- After it has landed, on a branch from `main`, for a second pull request before the tag:
+  `git checkout <landed release commit>^ -- CHANGELOG.md changelog.d/backend`.
+
+Then run the `release` command again, with `--date` of the first run (`CITATION.cff` has it), and redo what was edited
+in the section by hand.
 
 ### Backend Release
 ```bash
@@ -119,9 +126,7 @@ git commit -am "chore(backend): release 0.118.0"
 git push
 
 # 5. Create and push tag
-uv run poe changelog pending backend
-git tag v0.118.0
-git push origin v0.118.0
+uv run poe changelog pending backend && git tag v0.118.0 && git push origin v0.118.0
 
 # 6. Create GitHub release, with the narrative as its body
 #    Write it to a scratch file first -- it is prose, not a paste of the changelog section
@@ -142,9 +147,7 @@ git commit -am "chore(app): release 1.1.0"
 git push
 
 # 4. Create and push tag
-uv run poe changelog pending app
-git tag app-v1.1.0
-git push origin app-v1.1.0
+uv run poe changelog pending app && git tag app-v1.1.0 && git push origin app-v1.1.0
 
 # 5. Create GitHub release
 gh release create app-v1.1.0 --title "App v1.1.0" --notes "Release notes..."
