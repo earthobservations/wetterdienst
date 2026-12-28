@@ -22,8 +22,8 @@ MCP or the Docker image. This page has the changes most people meet. For all of 
 ### Values
 
 - **Interpolation gives other values** from 0.211.0. It weighs the stations in a new way, and keeps more short-time
-  rain and snow. With an elevation, station pressure is brought to it too. Ask again for stored series, or keep
-  them apart.
+  rain and snow. Ask again for stored series, or keep them apart.
+- **Station pressure is brought to the elevation** you give `interpolate` or `summarize`.
 - **Some providers give other values.** Among them: daily and monthly precipitation and temperature of `metno/frost`,
   and daily maximum and minimum temperature of `metoffice/observation`.
 - **More values are checked.** An impossible value is now null, with the source's number in `quality_flags`. Doubtful
