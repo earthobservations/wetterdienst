@@ -17,7 +17,7 @@ import wetterdienst
 from wetterdienst import Options
 from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.metadata.resolution import Resolution
-from wetterdienst.options import _STATION_DISTANCE_RESOLUTION_FACTORS
+from wetterdienst.options import _STATION_DISTANCE_RESOLUTION_FACTORS, options_from_mapping
 from wetterdienst.settings import Settings, _describe_settings_error, check_settings
 
 
@@ -68,14 +68,13 @@ CASES = [
         [{"foo": "bar"}, 5],
         '{"foo":"bar"}',
     ),
-    Case("skip_empty", default=False, env="true", parsed=True, bad=["maybe"], bad_env="maybe"),
-    Case("skip_threshold", 0.95, "0.5", 0.5, [0, -0.5, 1.01], "5"),
-    Case("skip_criteria", "min", "max", "max", ["median"], "median"),
+    Case("min_coverage", None, "0.5", 0.5, [-0.5, 1.01], "5"),
+    Case("min_coverage_by", "min", "max", "max", ["median"], "median"),
     Case("drop_nulls", default=True, env="false", parsed=False, bad=["maybe"], bad_env="maybe"),
-    Case("geo_station_distance_homogeneous", 40.0, "50", 50.0, [-1], "-1"),
-    Case("geo_station_distance_heterogeneous", 20.0, "30", 30.0, [-1], "-1"),
+    Case("estimate_radius_smooth", 40.0, "50", 50.0, [-1], "-1"),
+    Case("estimate_radius_patchy", 20.0, "30", 30.0, [-1], "-1"),
     Case(
-        "geo_station_distance",
+        "estimate_radius",
         {},
         '{"precipitation_amount":25}',
         {"precipitation_amount": 25.0},
@@ -83,17 +82,15 @@ CASES = [
         '{"nonsense":1}',
     ),
     Case(
-        "geo_station_distance_resolution_factors",
+        "estimate_radius_factors",
         {},
         '{"daily":3.0}',
         {"daily": 3.0},
         [{"fortnightly": 1.0}, {"daily": -1.0}, 5],
         '{"fortnightly":1.0}',
     ),
-    Case("geo_use_nearby_station_distance", 1.0, "0.5", 0.5, [-1], "-1"),
-    Case("geo_min_gain_of_value_pairs", 0.1, "0.2", 0.2, [-0.1], "-0.1"),
-    Case("geo_num_additional_stations", 3, "5", 5, [-1], "-1"),
-    Case("station_window_end_buffer", None, "7", 7, [-1, 3661, 1.5], "-1"),
+    Case("estimate_nearby_radius", 1.0, "0.5", 0.5, [-1], "-1"),
+    Case("station_end_tolerance_days", None, "7", 7, [-1, 3661, 1.5], "-1"),
     Case(
         "plausibility",
         DEFAULT_PLAUSIBILITY,
@@ -103,7 +100,7 @@ CASES = [
         '{"range":"off"}',
     ),
     Case(
-        "limits",
+        "value_limits",
         {},
         '{"temperature_air_mean_2m":[-30,45],"precipitation_amount":[null,200]}',
         {"temperature_air_mean_2m": (-30.0, 45.0), "precipitation_amount": (None, 200.0)},
@@ -121,10 +118,10 @@ CASE_IDS = [case.name for case in CASES]
 #: the options a mapping is merged into from the environment, so a given value does not replace it
 MAPPINGS = {
     "unit_targets",
-    "geo_station_distance",
-    "geo_station_distance_resolution_factors",
+    "estimate_radius",
+    "estimate_radius_factors",
     "plausibility",
-    "limits",
+    "value_limits",
 }
 
 
@@ -184,16 +181,16 @@ def test_options_argument_wins_over_the_environment(case: Case, monkeypatch: pyt
 
 def test_options_argument_is_merged_into_a_mapping_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """A mapping given and one in the environment are merged key by key, as the settings merge them."""
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE", '{"precipitation_amount":25}')
-    options = Options(geo_station_distance={"wind_speed": 43})
-    assert options.geo_station_distance["precipitation_amount"] == 25.0
-    assert options.geo_station_distance["wind_speed"] == 43.0
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS", '{"precipitation_amount":25}')
+    options = Options(estimate_radius={"wind_speed": 43})
+    assert options.estimate_radius["precipitation_amount"] == 25.0
+    assert options.estimate_radius["wind_speed"] == 43.0
 
 
 def test_options_read_a_nested_environment_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     """An entry of a mapping is set by ``__`` and its key."""
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE__PRECIPITATION_AMOUNT", "25")
-    assert Options().geo_station_distance["precipitation_amount"] == 25.0
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS__PRECIPITATION_AMOUNT", "25")
+    assert Options().estimate_radius["precipitation_amount"] == 25.0
 
 
 @pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
@@ -231,31 +228,30 @@ def test_options_are_frozen() -> None:
     with pytest.raises(ValidationError, match="frozen"):
         options.shape = "wide"
     with pytest.raises(ValidationError, match="frozen"):
-        options.geo_station_distance = {}
+        options.estimate_radius = {}
     assert options.shape == "long"
 
 
 def test_options_replace_makes_a_changed_copy() -> None:
     """`replace` leaves the original as it was and changes only what it is told."""
-    options = Options(skip_empty=True, geo_station_distance={"wind_speed": 43})
-    changed = options.replace(shape="wide", skip_threshold=0.5)
+    options = Options(min_coverage=0.95, estimate_radius={"wind_speed": 43})
+    changed = options.replace(shape="wide", min_coverage=0.5)
     assert changed is not options
-    assert (options.shape, options.skip_threshold) == ("long", 0.95)
-    assert (changed.shape, changed.skip_threshold) == ("wide", 0.5)
-    assert changed.skip_empty
-    assert changed.geo_station_distance["wind_speed"] == 43.0
+    assert (options.shape, options.min_coverage) == ("long", 0.95)
+    assert (changed.shape, changed.min_coverage) == ("wide", 0.5)
+    assert changed.estimate_radius["wind_speed"] == 43.0
     assert options.replace() is options
 
 
 def test_options_replace_validates_the_copy() -> None:
     """A change is checked as a new instance is checked."""
     options = Options()
-    with pytest.raises(ValidationError, match="skip_threshold"):
-        options.replace(skip_threshold=2)
+    with pytest.raises(ValidationError, match="min_coverage"):
+        options.replace(min_coverage=2)
     with pytest.raises(ValidationError, match="shape"):
         options.replace(shape="tall")
-    with pytest.raises(ValidationError, match="geo_station_distance"):
-        options.replace(geo_station_distance={"nonsense": 1})
+    with pytest.raises(ValidationError, match="estimate_radius"):
+        options.replace(estimate_radius={"nonsense": 1})
     with pytest.raises(ValidationError, match="shpae"):
         options.replace(shpae="wide")
     assert options.shape == "long"
@@ -268,16 +264,16 @@ def test_options_replace_reads_neither_the_environment_nor_dotenv(
     """A copy is made of the options alone: what the environment says now is not laid over them."""
     options = Options(shape="long", unit_targets={})
     monkeypatch.setenv("WD_TS_SHAPE", "wide")
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE", '{"precipitation_amount":25}')
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS", '{"precipitation_amount":25}')
     monkeypatch.setenv("WD_TS_UNIT_TARGETS", '{"temperature":"degree_fahrenheit"}')
     (tmp_path / ".env").write_text("WD_TS_HUMANIZE=false\n")
-    changed = options.replace(skip_empty=True)
+    changed = options.replace(min_coverage=0.95)
     assert changed.shape == "long"
     assert changed.humanize
     assert changed.unit_targets == {}
-    assert changed.model_dump()["geo_station_distance"] == {}
+    assert changed.model_dump()["estimate_radius"] == {}
     # a mapping can be taken away, which an environment merged into it would not allow
-    assert Options().replace(geo_station_distance={}).model_dump()["geo_station_distance"] == {}
+    assert Options().replace(estimate_radius={}).model_dump()["estimate_radius"] == {}
     # and a new instance still reads it
     assert Options().shape == "wide"
 
@@ -291,50 +287,50 @@ def test_options_replace_does_not_leave_the_environment_unread(monkeypatch: pyte
 
 def test_options_replace_keeps_the_per_parameter_radii_as_given() -> None:
     """A radius changed with `replace` reaches the parameters that took it from the table."""
-    options = Options(geo_station_distance={"wind_speed": 43})
-    changed = options.replace(geo_station_distance_heterogeneous=5.0)
-    assert changed.geo_station_distance["precipitation_amount"] == 5.0
-    assert changed.geo_station_distance["wind_speed"] == 43.0
-    assert changed.model_dump()["geo_station_distance"] == {"wind_speed": 43.0}
+    options = Options(estimate_radius={"wind_speed": 43})
+    changed = options.replace(estimate_radius_patchy=5.0)
+    assert changed.estimate_radius["precipitation_amount"] == 5.0
+    assert changed.estimate_radius["wind_speed"] == 43.0
+    assert changed.model_dump()["estimate_radius"] == {"wind_speed": 43.0}
 
 
-def test_options_geo_station_distance_round_trips() -> None:
+def test_options_estimate_radius_round_trips() -> None:
     """A dump builds the same options again, the overrides alone being dumped for the mapping."""
-    options = Options(geo_station_distance_heterogeneous=5.0, geo_station_distance={"wind_speed": 43})
+    options = Options(estimate_radius_patchy=5.0, estimate_radius={"wind_speed": 43})
     dump = options.model_dump()
-    assert dump["geo_station_distance"] == {"wind_speed": 43.0}
+    assert dump["estimate_radius"] == {"wind_speed": 43.0}
     again = Options(**dump)
     assert again == options
     assert again.model_dump() == dump
     # the radius set alongside still moves what the table says
-    assert again.geo_station_distance["precipitation_amount"] == 5.0
+    assert again.estimate_radius["precipitation_amount"] == 5.0
     assert Options.model_validate(dump) == options
     assert Options.model_validate_json(options.model_dump_json()) == options
 
 
-def test_options_geo_station_distance_is_the_expansion_of_the_radii() -> None:
+def test_options_estimate_radius_is_the_expansion_of_the_radii() -> None:
     """The mapping holds the two radii, the table and the overrides; the default answers for the rest."""
-    options = Options(geo_station_distance_homogeneous=50.0, geo_station_distance_heterogeneous=30.0)
-    assert options.geo_station_distance["precipitation_amount"] == 30.0
-    assert options.geo_station_distance["temperature_air_mean_2m"] == 50.0
-    assert Options().geo_station_distance["humidity_relative"] == 40.0
-    assert Options().geo_station_distance["snow_depth_new"] == 20.0
+    options = Options(estimate_radius_smooth=50.0, estimate_radius_patchy=30.0)
+    assert options.estimate_radius["precipitation_amount"] == 30.0
+    assert options.estimate_radius["temperature_air_mean_2m"] == 50.0
+    assert Options().estimate_radius["humidity_relative"] == 40.0
+    assert Options().estimate_radius["snow_depth_new"] == 20.0
 
 
-def test_options_geo_station_distance_for_follows_resolution() -> None:
+def test_options_estimate_radius_for_follows_resolution() -> None:
     """The radius of a heterogeneous parameter scales by resolution, one set by hand or a homogeneous one does not."""
-    options = Options(geo_station_distance={"wind_speed": 43})
-    assert options.geo_station_distance_for("precipitation_amount", "hourly") == 20.0
-    assert options.geo_station_distance_for("precipitation_amount", "daily") == 40.0
-    assert options.geo_station_distance_for("precipitation_amount", Resolution.MINUTE_10.value) == 15.0
-    assert options.geo_station_distance_for("temperature_air_mean_2m", "daily") == 40.0
-    assert options.geo_station_distance_for("wind_speed", "daily") == 43.0
-    assert options.geo_station_distance_for("unknown_parameter", "daily") == 40.0
-    assert options.geo_station_distance_for("precipitation_amount", "not_a_resolution") == 20.0
-    factors = Options(geo_station_distance_resolution_factors={"daily": 3.0})
-    assert factors.geo_station_distance_resolution_factor("daily") == 3.0
-    assert factors.geo_station_distance_resolution_factor("hourly") == 1.0
-    assert factors.geo_station_distance_for("precipitation_amount", "daily") == 60.0
+    options = Options(estimate_radius={"wind_speed": 43})
+    assert options.estimate_radius_for("precipitation_amount", "hourly") == 20.0
+    assert options.estimate_radius_for("precipitation_amount", "daily") == 40.0
+    assert options.estimate_radius_for("precipitation_amount", Resolution.MINUTE_10.value) == 15.0
+    assert options.estimate_radius_for("temperature_air_mean_2m", "daily") == 40.0
+    assert options.estimate_radius_for("wind_speed", "daily") == 43.0
+    assert options.estimate_radius_for("unknown_parameter", "daily") == 40.0
+    assert options.estimate_radius_for("precipitation_amount", "not_a_resolution") == 20.0
+    factors = Options(estimate_radius_factors={"daily": 3.0})
+    assert factors.estimate_radius_factor("daily") == 3.0
+    assert factors.estimate_radius_factor("hourly") == 1.0
+    assert factors.estimate_radius_for("precipitation_amount", "daily") == 60.0
 
 
 @pytest.mark.parametrize(("shape", "tidy"), [("long", True), ("wide", False)])
@@ -351,7 +347,7 @@ def test_options_log_the_ignored_drop_nulls_once(caplog: pytest.LogCaptureFixtur
     """A wide shape says so once as the options are built, and not again for a copy."""
     with caplog.at_level(logging.INFO, logger="wetterdienst.options"):
         options = Options(shape="wide")
-        options.replace(skip_empty=True)
+        options.replace(min_coverage=0.95)
         options.replace(shape="long").replace(shape="wide")
         Options(shape="long")
     messages = [record.getMessage() for record in caplog.records if record.name == "wetterdienst.options"]
@@ -364,11 +360,11 @@ def test_options_warn_about_a_radius_for_a_parameter_never_interpolated(caplog: 
     """A radius for a parameter that is never interpolated is allowed, and said to be ignored."""
     never = next(name for name, parameter in PARAMETERS.items() if not parameter.correlation)
     with caplog.at_level(logging.WARNING, logger="wetterdienst.options"):
-        Options(geo_station_distance={never: 10})
+        Options(estimate_radius={never: 10})
     messages = [record.getMessage() for record in caplog.records if record.name == "wetterdienst.options"]
     assert messages == [
         (
-            f"option 'geo_station_distance' sets a radius for ['{never}'], which are never interpolated or summarized, "
+            f"option 'estimate_radius' sets a radius for ['{never}'], which are never interpolated or summarized, "
             "and is thus ignored for them in this request."
         )
     ]
@@ -376,8 +372,8 @@ def test_options_warn_about_a_radius_for_a_parameter_never_interpolated(caplog: 
 
 def test_options_repr_shows_what_was_given_for_the_radii() -> None:
     """The repr is short: the overrides, not the table they are expanded into."""
-    text = repr(Options(geo_station_distance={"wind_speed": 43}))
-    assert "geo_station_distance={'wind_speed': 43.0}" in text
+    text = repr(Options(estimate_radius={"wind_speed": 43}))
+    assert "estimate_radius={'wind_speed': 43.0}" in text
     assert "precipitation_amount" not in text
     assert text.startswith("Options(humanize=True, shape='long'")
 
@@ -386,7 +382,7 @@ def test_options_equality_is_by_value() -> None:
     """Options built the same compare equal, and options built differently do not."""
     assert Options() == Options()
     assert Options(shape="wide") != Options()
-    assert Options(geo_station_distance={"wind_speed": 43}) != Options()
+    assert Options(estimate_radius={"wind_speed": 43}) != Options()
 
 
 # the check of the environment
@@ -407,32 +403,32 @@ def test_check_settings_tells_a_malformed_option_that_is_not_json_once(monkeypat
 def test_check_settings_tells_a_host_setting_and_an_option_together(monkeypatch: pytest.MonkeyPatch) -> None:
     """A problem of each is told, a line for each."""
     monkeypatch.setenv("WD_CACHE_DISABLE", "secret-ish")
-    monkeypatch.setenv("WD_TS_SKIP_THRESHOLD", "5")
+    monkeypatch.setenv("WD_TS_MIN_COVERAGE", "5")
     lines = check_settings()
-    assert [line.split(" is invalid")[0] for line in lines] == ["WD_CACHE_DISABLE", "WD_TS_SKIP_THRESHOLD"]
+    assert [line.split(" is invalid")[0] for line in lines] == ["WD_CACHE_DISABLE", "WD_TS_MIN_COVERAGE"]
 
 
 def test_check_settings_reads_dotenv_for_the_options(tmp_path: Path) -> None:
     """The check reads a ``.env`` for the options as the options do."""
     assert check_settings() == []
-    (tmp_path / ".env").write_text("WD_TS_SKIP_THRESHOLD=secret-ish\n")
+    (tmp_path / ".env").write_text("WD_TS_MIN_COVERAGE=secret-ish\n")
     (line,) = check_settings()
-    assert line.startswith("WD_TS_SKIP_THRESHOLD is invalid: ")
+    assert line.startswith("WD_TS_MIN_COVERAGE is invalid: ")
     assert "secret-ish" not in line
 
 
 def test_describe_settings_error_names_an_option_by_its_variable() -> None:
     """With the prefix of the options, a field is told as the variable that sets it."""
     with pytest.raises(ValidationError) as error:
-        Options(shape="secret-ish", skip_threshold=5)
+        Options(shape="secret-ish", min_coverage=5)
     assert _describe_settings_error(error.value, "WD_TS_") == [
         "WD_TS_SHAPE is invalid: Input should be 'wide' or 'long'",
-        "WD_TS_SKIP_THRESHOLD is invalid: Input should be less than or equal to 1",
+        "WD_TS_MIN_COVERAGE is invalid: Input should be less than or equal to 1",
     ]
     with pytest.raises(ValidationError) as error:
-        Options(geo_station_distance={"nonsense": 1})
+        Options(estimate_radius={"nonsense": 1})
     (line,) = _describe_settings_error(error.value, "WD_TS_")
-    assert line.startswith("WD_TS_GEO_STATION_DISTANCE is invalid: Invalid parameters in geo_station_distance: ")
+    assert line.startswith("WD_TS_ESTIMATE_RADIUS is invalid: Invalid parameters in estimate_radius: ")
 
 
 def test_check_settings_tells_an_option_that_is_not_told_by_the_settings(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -475,10 +471,10 @@ def test_options_do_not_warn_about_a_radius_for_a_parameter_that_is_summarized(
 ) -> None:
     """A category is not interpolated, but a summary takes the nearest value within the radius given for it."""
     with caplog.at_level(logging.WARNING, logger="wetterdienst.options"):
-        options = Options(geo_station_distance={"precipitation_form": 12})
+        options = Options(estimate_radius={"precipitation_form": 12})
 
     assert [record for record in caplog.records if record.name == "wetterdienst.options"] == []
-    assert options.geo_station_distance_for("precipitation_form", "daily") == 12
+    assert options.estimate_radius_for("precipitation_form", "daily") == 12
 
 
 def test_check_settings_gives_the_notices_of_an_option_once(
@@ -488,7 +484,7 @@ def test_check_settings_gives_the_notices_of_an_option_once(
     """The check logs the notices of the options once, as building them logs them."""
     never = next(name for name, parameter in PARAMETERS.items() if not parameter.correlation)
     monkeypatch.setenv("WD_TS_SHAPE", "wide")
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE", f'{{"{never}": 3}}')
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS", f'{{"{never}": 3}}')
     with caplog.at_level(logging.INFO):
         assert check_settings() == []
     assert sum("drop_nulls" in record.getMessage() for record in caplog.records) == 1
@@ -499,7 +495,7 @@ def test_options_replace_does_not_repeat_the_warning_for_a_radius(caplog: pytest
     """A copy does not warn again about a radius for a parameter that is never interpolated."""
     never = next(name for name, parameter in PARAMETERS.items() if not parameter.correlation)
     with caplog.at_level(logging.WARNING, logger="wetterdienst.options"):
-        options = Options(geo_station_distance={never: 10})
+        options = Options(estimate_radius={never: 10})
         options.replace(shape="wide").replace(shape="long")
     assert len([record for record in caplog.records if record.name == "wetterdienst.options"]) == 1
 
@@ -509,75 +505,73 @@ def test_options_ignore_an_empty_variable(monkeypatch: pytest.MonkeyPatch, tmp_p
     monkeypatch.setenv("WD_TS_SHAPE", "")
     assert Options().shape == "long"
     monkeypatch.delenv("WD_TS_SHAPE")
-    (tmp_path / ".env").write_text("WD_TS_SKIP_THRESHOLD=\n")
-    assert Options().skip_threshold == 0.95
+    (tmp_path / ".env").write_text("WD_TS_MIN_COVERAGE=\n")
+    assert Options().min_coverage is None
 
 
 def test_options_take_none_where_it_means_unset() -> None:
     """No unit targets and no nearby-station distance can be given as none."""
     assert Options(unit_targets=None).unit_targets == {}
-    assert Options(geo_use_nearby_station_distance=None).geo_use_nearby_station_distance is None
+    assert Options(estimate_nearby_radius=None).estimate_nearby_radius is None
 
 
 def test_options_are_hashable_by_value() -> None:
     """Frozen options can be a key: equal options hash alike, and the mappings they hold do not stand in the way."""
     assert hash(Options()) == hash(Options())
-    assert hash(Options(geo_station_distance={"wind_speed": 43})) == hash(
-        Options(geo_station_distance={"wind_speed": 43})
-    )
+    assert hash(Options(estimate_radius={"wind_speed": 43})) == hash(Options(estimate_radius={"wind_speed": 43}))
     assert len({Options(), Options(), Options(shape="wide")}) == 2
 
 
 # the options one by one, as the settings once held them
 
 
-def test_options_geo_station_distance_for_scales_with_resolution() -> None:
+def test_options_estimate_radius_for_scales_with_resolution() -> None:
     """Test that the radius of a heterogeneous parameter follows the accumulation period.
 
     Precipitation decorrelates over roughly 8 km in ten minutes but tens of kilometres over a day,
     which one fixed radius cannot express: it is too wide at `minute_10` and too tight at `daily`.
     """
     options = Options()
-    assert options.geo_station_distance_for("precipitation_amount", "10_minutes") == 15.0
-    assert options.geo_station_distance_for("precipitation_amount", "hourly") == 20.0
-    assert options.geo_station_distance_for("precipitation_amount", "6_hours") == 30.0
-    assert options.geo_station_distance_for("precipitation_amount", "daily") == 40.0
-    assert options.geo_station_distance_for("precipitation_amount", "annual") == 40.0
+    assert options.estimate_radius_for("precipitation_amount", "10_minutes") == 15.0
+    assert options.estimate_radius_for("precipitation_amount", "hourly") == 20.0
+    assert options.estimate_radius_for("precipitation_amount", "6_hours") == 30.0
+    assert options.estimate_radius_for("precipitation_amount", "daily") == 40.0
+    assert options.estimate_radius_for("precipitation_amount", "annual") == 40.0
     # a name from outside the resolution vocabulary is left as it is rather than guessed at
-    assert options.geo_station_distance_for("precipitation_amount", "every other tuesday") == 20.0
+    assert options.estimate_radius_for("precipitation_amount", "every other tuesday") == 20.0
 
 
-def test_options_geo_station_distance_radii() -> None:
+def test_options_estimate_radius_radii() -> None:
     """Test that the two radii options move every parameter of their kind.
 
     The radii used to be module constants, so the only way to widen the search was to name every
-    parameter individually in `geo_station_distance` -- 514 names to write out for a change that
+    parameter individually in `estimate_radius` -- 514 names to write out for a change that
     is one number.
     """
-    options = Options(geo_station_distance_homogeneous=50.0, geo_station_distance_heterogeneous=30.0)
+    options = Options(estimate_radius_smooth=50.0, estimate_radius_patchy=30.0)
     # heterogeneous, from the parameter table
-    assert options.geo_station_distance["precipitation_amount"] == 30.0
-    assert options.geo_station_distance["snow_depth_new"] == 30.0
+    assert options.estimate_radius["precipitation_amount"] == 30.0
+    assert options.estimate_radius["snow_depth_new"] == 30.0
     # homogeneous, from the defaultdict fallback
-    assert options.geo_station_distance["temperature_air_mean_2m"] == 50.0
-    assert options.geo_station_distance["humidity_relative"] == 50.0
+    assert options.estimate_radius["temperature_air_mean_2m"] == 50.0
+    assert options.estimate_radius["humidity_relative"] == 50.0
 
 
-def test_options_geo_station_distance_radii_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_options_estimate_radius_radii_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that the two radii are settable from the environment, next to the per-parameter dict."""
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS", "50")
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS", "30")
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE", '{"precipitation_amount":25}')
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS_SMOOTH", "50")
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS_PATCHY", "30")
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS", '{"precipitation_amount":25}')
     options = Options()
-    assert options.geo_station_distance_homogeneous == 50.0
-    assert options.geo_station_distance_heterogeneous == 30.0
+    assert options.estimate_radius_smooth == 50.0
+    assert options.estimate_radius_patchy == 30.0
     # the per-parameter override wins over the radius of its kind
-    assert options.geo_station_distance["precipitation_amount"] == 25.0
-    assert options.geo_station_distance["snow_depth_new"] == 30.0
-    assert options.geo_station_distance["temperature_air_mean_2m"] == 50.0
+    assert options.estimate_radius["precipitation_amount"] == 25.0
+    assert options.estimate_radius["snow_depth_new"] == 30.0
+    assert options.estimate_radius["temperature_air_mean_2m"] == 50.0
 
 
-def test_options_geo_station_distance_for_stops_widening_past_a_day() -> None:
+def test_options_estimate_radius_for_stops_widening_past_a_day() -> None:
     """Test that the table stops at twice the base radius rather than following correlation up.
 
     Past a day what binds is terrain and not correlation -- the interpolation reads UTM x/y and
@@ -585,26 +579,26 @@ def test_options_geo_station_distance_for_stops_widening_past_a_day() -> None:
     held to, which is why the two meet at `daily`.
     """
     options = Options()
-    assert options.geo_station_distance_for("precipitation_amount", "daily") == 40.0
-    assert options.geo_station_distance_for("precipitation_amount", "monthly") == 40.0
-    assert options.geo_station_distance_for("precipitation_amount", "annual") == 40.0
-    assert options.geo_station_distance_for("temperature_air_mean_2m", "daily") == 40.0
+    assert options.estimate_radius_for("precipitation_amount", "daily") == 40.0
+    assert options.estimate_radius_for("precipitation_amount", "monthly") == 40.0
+    assert options.estimate_radius_for("precipitation_amount", "annual") == 40.0
+    assert options.estimate_radius_for("temperature_air_mean_2m", "daily") == 40.0
 
 
-def test_options_geo_station_distance_for_scales_the_radius_that_was_set() -> None:
+def test_options_estimate_radius_for_scales_the_radius_that_was_set() -> None:
     """Test that the factors multiply whatever base radius the user set, at every resolution.
 
     A radius raised by hand is followed rather than clipped: the user has made the terrain
     judgement the factors encode, and a setting that silently does nothing is the failure this
     module validates against everywhere else.
     """
-    options = Options(geo_station_distance_heterogeneous=30.0)
-    assert options.geo_station_distance_for("precipitation_amount", "10_minutes") == 22.5
-    assert options.geo_station_distance_for("precipitation_amount", "hourly") == 30.0
-    assert options.geo_station_distance_for("precipitation_amount", "daily") == 60.0
+    options = Options(estimate_radius_patchy=30.0)
+    assert options.estimate_radius_for("precipitation_amount", "10_minutes") == 22.5
+    assert options.estimate_radius_for("precipitation_amount", "hourly") == 30.0
+    assert options.estimate_radius_for("precipitation_amount", "daily") == 60.0
     # every step of the setting moves the radius, with no range where it does nothing
     radii = [
-        Options(geo_station_distance_heterogeneous=base).geo_station_distance_for(
+        Options(estimate_radius_patchy=base).estimate_radius_for(
             "precipitation_amount",
             "daily",
         )
@@ -613,7 +607,7 @@ def test_options_geo_station_distance_for_scales_the_radius_that_was_set() -> No
     assert radii == [40.0, 50.0, 60.0, 70.0]
 
 
-def test_options_geo_station_distance_for_leaves_homogeneous_parameters_alone() -> None:
+def test_options_estimate_radius_for_leaves_homogeneous_parameters_alone() -> None:
     """Test that the homogeneous radius is the same at every resolution.
 
     What bounds it is terrain rather than correlation -- daily temperature stays correlated over
@@ -622,32 +616,32 @@ def test_options_geo_station_distance_for_leaves_homogeneous_parameters_alone() 
     """
     options = Options()
     for resolution in ("10_minutes", "hourly", "daily", "annual"):
-        assert options.geo_station_distance_for("temperature_air_mean_2m", resolution) == 40.0
+        assert options.estimate_radius_for("temperature_air_mean_2m", resolution) == 40.0
     # a name the table does not know falls back the same way the mapping does
-    assert options.geo_station_distance_for("not_a_parameter", "daily") == 40.0
+    assert options.estimate_radius_for("not_a_parameter", "daily") == 40.0
 
 
-def test_options_geo_station_distance_for_takes_an_override_as_written() -> None:
+def test_options_estimate_radius_for_takes_an_override_as_written() -> None:
     """Test that a radius set by hand is not scaled.
 
     A number written out for a parameter means that number; scaling it would answer a question the
     user did not ask, and there would be no way to ask for a fixed radius at all.
     """
-    options = Options(geo_station_distance={"precipitation_amount": 25.0})
-    assert options.geo_station_distance_for("precipitation_amount", "10_minutes") == 25.0
-    assert options.geo_station_distance_for("precipitation_amount", "daily") == 25.0
+    options = Options(estimate_radius={"precipitation_amount": 25.0})
+    assert options.estimate_radius_for("precipitation_amount", "10_minutes") == 25.0
+    assert options.estimate_radius_for("precipitation_amount", "daily") == 25.0
     # the parameters that were not named still scale
-    assert options.geo_station_distance_for("snow_depth_new", "daily") == 40.0
+    assert options.estimate_radius_for("snow_depth_new", "daily") == 40.0
 
 
-def test_options_geo_station_distance_resolution_factors() -> None:
+def test_options_estimate_radius_factors() -> None:
     """Test that the factors are settable, and that the ones left out keep their default."""
-    options = Options(geo_station_distance_resolution_factors={"daily": 3.0})
-    assert options.geo_station_distance_for("precipitation_amount", "daily") == 60.0
-    assert options.geo_station_distance_for("precipitation_amount", "10_minutes") == 15.0
+    options = Options(estimate_radius_factors={"daily": 3.0})
+    assert options.estimate_radius_for("precipitation_amount", "daily") == 60.0
+    assert options.estimate_radius_for("precipitation_amount", "10_minutes") == 15.0
     # flattening every factor turns the scaling off
     flat = Options(
-        geo_station_distance_resolution_factors=dict.fromkeys(
+        estimate_radius_factors=dict.fromkeys(
             (
                 "1_minute",
                 "5_minutes",
@@ -665,58 +659,56 @@ def test_options_geo_station_distance_resolution_factors() -> None:
         ),
     )
     for resolution in ("10_minutes", "hourly", "daily", "annual"):
-        assert flat.geo_station_distance_for("precipitation_amount", resolution) == 20.0
+        assert flat.estimate_radius_for("precipitation_amount", resolution) == 20.0
 
 
-def test_options_geo_station_distance_resolution_factors_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_options_estimate_radius_factors_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that the factors are settable from the environment, like the radii next to them."""
-    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE_RESOLUTION_FACTORS", '{"daily":3.0}')
+    monkeypatch.setenv("WD_TS_ESTIMATE_RADIUS_FACTORS", '{"daily":3.0}')
     options = Options()
-    assert options.geo_station_distance_resolution_factor("daily") == 3.0
-    assert options.geo_station_distance_for("precipitation_amount", "daily") == 60.0
+    assert options.estimate_radius_factor("daily") == 3.0
+    assert options.estimate_radius_for("precipitation_amount", "daily") == 60.0
 
 
-def test_options_geo_station_distance_resolution_factors_reject_unknown_resolution() -> None:
+def test_options_estimate_radius_factors_reject_unknown_resolution() -> None:
     """Test that a resolution that does not exist is rejected rather than silently ignored."""
     with pytest.raises(ValidationError, match=r"\['dayly'\] not in"):
-        Options(geo_station_distance_resolution_factors={"dayly": 2.0})
+        Options(estimate_radius_factors={"dayly": 2.0})
 
 
-def test_options_geo_station_distance_resolution_factors_reject_negative() -> None:
+def test_options_estimate_radius_factors_reject_negative() -> None:
     """Test that a negative factor is rejected, as a negative radius is."""
-    with pytest.raises(ValidationError, match="Negative factors in geo_station_distance_resolution_factors"):
-        Options(geo_station_distance_resolution_factors={"daily": -1.0})
+    with pytest.raises(ValidationError, match="Negative factors in estimate_radius_factors"):
+        Options(estimate_radius_factors={"daily": -1.0})
 
 
-def test_options_geo_station_distance_rejects_unknown_parameter() -> None:
+def test_options_estimate_radius_rejects_unknown_parameter() -> None:
     """Test that a parameter name that is not canonical is rejected rather than silently ignored."""
     with pytest.raises(ValidationError, match=r"\['precipitation_heigt'\] not in the canonical parameters"):
-        Options(geo_station_distance={"precipitation_heigt": 25.0})
+        Options(estimate_radius={"precipitation_heigt": 25.0})
 
 
-def test_options_geo_station_distance_names_a_renamed_parameter() -> None:
+def test_options_estimate_radius_names_a_renamed_parameter() -> None:
     """A key renamed for 1.0 is refused with the name it has now (GH-2036)."""
     with pytest.raises(ValidationError, match=r"'humidity' is now 'humidity_relative'"):
-        Options(geo_station_distance={"humidity": 25.0})
+        Options(estimate_radius={"humidity": 25.0})
 
 
-def test_options_geo_station_distance_rejects_default_key() -> None:
+def test_options_estimate_radius_rejects_default_key() -> None:
     """Test that the retired "default" key names its replacements instead of quietly taking effect.
 
     It used to rebuild the mapping around the given number, which threw away the shorter radius of
     every heterogeneous parameter along with the fallback -- `{"default": 30}` gave precipitation
     30 km too.
     """
-    with pytest.raises(ValidationError, match="the 'default' key of geo_station_distance is gone"):
-        Options(geo_station_distance={"default": 30.0})
+    with pytest.raises(ValidationError, match="the 'default' key of estimate_radius is gone"):
+        Options(estimate_radius={"default": 30.0})
 
 
-def test_options_geo_station_distance_rejects_negative() -> None:
-    """Test that a negative radius is rejected, as it is for `geo_use_nearby_station_distance`."""
-    with pytest.raises(
-        ValidationError, match=r"Negative distances in geo_station_distance: \['precipitation_amount'\]"
-    ):
-        Options(geo_station_distance={"precipitation_amount": -5.0})
+def test_options_estimate_radius_rejects_negative() -> None:
+    """Test that a negative radius is rejected, as it is for `estimate_nearby_radius`."""
+    with pytest.raises(ValidationError, match=r"Negative distances in estimate_radius: \['precipitation_amount'\]"):
+        Options(estimate_radius={"precipitation_amount": -5.0})
 
 
 def test_options_env_nested_delimiter(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -726,28 +718,21 @@ def test_options_env_nested_delimiter(monkeypatch: pytest.MonkeyPatch) -> None:
     assert options.unit_targets["temperature"] == "degree_fahrenheit"
 
 
-def test_options_skip_empty_stands_on_its_own() -> None:
-    """Test that skip_empty survives a request that sets nothing else.
-
-    It used to be switched off unless `ts_complete` was on, and neither the CLI nor the REST API
-    ever set that -- so `--skip_empty`, `--skip_threshold` and `--skip_criteria`, and the three
-    REST parameters of the same names, were discarded on every request that passed them.
-    """
-    # the options the CLI and the REST API build a values request from, skip options included
+def test_options_min_coverage_stands_on_its_own() -> None:
+    """Test that `min_coverage` survives a request that sets nothing else."""
+    # the options the CLI and the REST API build a values request from, the coverage included
     options = Options(
         humanize=True,
         shape="long",
         convert_units=True,
         unit_targets={},
-        skip_empty=True,
-        skip_criteria="mean",
-        skip_threshold=0.9,
+        min_coverage_by="mean",
+        min_coverage=0.9,
         drop_nulls=True,
     )
 
-    assert options.skip_empty
-    assert options.skip_criteria == "mean"
-    assert options.skip_threshold == 0.9
+    assert options.min_coverage_by == "mean"
+    assert options.min_coverage == 0.9
 
 
 @pytest.mark.parametrize(
@@ -850,15 +835,15 @@ def test_options_unit_targets_one_wrong_entry_reads_as_it_did(monkeypatch: pytes
     )
 
 
-def test_options_skip_threshold_takes_one(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_options_min_coverage_takes_one(monkeypatch: pytest.MonkeyPatch) -> None:
     """The upper bound is in the range: 1 asks for every reading (GH-2334)."""
-    monkeypatch.setenv("WD_TS_SKIP_THRESHOLD", "1")
-    assert Options().skip_threshold == 1
+    monkeypatch.setenv("WD_TS_MIN_COVERAGE", "1")
+    assert Options().min_coverage == 1
 
 
-@pytest.mark.parametrize("field", ["geo_station_distance", "geo_station_distance_resolution_factors"])
+@pytest.mark.parametrize("field", ["estimate_radius", "estimate_radius_factors"])
 @pytest.mark.parametrize("value", [5, "abc", [1.0]])
-def test_options_geo_station_distance_mappings_refuse_anything_but_a_mapping(field: str, value: object) -> None:
+def test_options_estimate_radius_mappings_refuse_anything_but_a_mapping(field: str, value: object) -> None:
     """A non-empty value that is not a mapping is refused by pydantic, named by its field (GH-2353).
 
     The key checks used to look for keys in it, and failed with a bare `TypeError` naming nothing.
@@ -867,9 +852,9 @@ def test_options_geo_station_distance_mappings_refuse_anything_but_a_mapping(fie
         Options(**{field: value})
 
 
-@pytest.mark.parametrize("field", ["geo_station_distance", "geo_station_distance_resolution_factors"])
+@pytest.mark.parametrize("field", ["estimate_radius", "estimate_radius_factors"])
 @pytest.mark.parametrize("value", ["5", '"abc"', "[1.0]"])
-def test_options_geo_station_distance_mappings_refuse_anything_but_a_mapping_from_env(
+def test_options_estimate_radius_mappings_refuse_anything_but_a_mapping_from_env(
     monkeypatch: pytest.MonkeyPatch,
     field: str,
     value: str,
@@ -880,23 +865,23 @@ def test_options_geo_station_distance_mappings_refuse_anything_but_a_mapping_fro
         Options()
 
 
-def test_options_geo_station_distance_survives_revalidation() -> None:
+def test_options_estimate_radius_survives_revalidation() -> None:
     """Test that validating the same options twice does not turn the table into overrides.
 
     `Options.model_validate(options)` re-runs every after-validator on the same instance.
     Capturing the overrides again there would take the already-expanded mapping for what the user
     wrote, and those 34 entries would then outrank a radius set afterwards.
     """
-    options = Options(geo_station_distance_heterogeneous=30.0)
+    options = Options(estimate_radius_patchy=30.0)
     revalidated = Options.model_validate(options)
-    assert revalidated.model_dump()["geo_station_distance"] == {}
-    assert revalidated.geo_station_distance["precipitation_amount"] == 30.0
+    assert revalidated.model_dump()["estimate_radius"] == {}
+    assert revalidated.estimate_radius["precipitation_amount"] == 30.0
     # a radius changed through a copy still reaches the mapping
-    wider = revalidated.replace(geo_station_distance_heterogeneous=50.0)
-    assert wider.geo_station_distance["precipitation_amount"] == 50.0
+    wider = revalidated.replace(estimate_radius_patchy=50.0)
+    assert wider.estimate_radius["precipitation_amount"] == 50.0
 
 
-def test_options_geo_station_distance_factors_name_every_resolution() -> None:
+def test_options_estimate_radius_factors_name_every_resolution() -> None:
     """Test that no resolution falls through to the unscaled default.
 
     The default exists for a name from outside the vocabulary, not for a resolution the table
@@ -913,3 +898,46 @@ def test_options_unit_targets_build_no_converter_when_empty(monkeypatch: pytest.
     with mock.patch("wetterdienst.options.UnitConverter") as converter:
         Options()
     converter.assert_not_called()
+
+
+@pytest.mark.parametrize("name", ["geo_min_gain_of_value_pairs", "geo_num_additional_stations"])
+def test_a_removed_estimate_option_is_refused_with_the_reason(name: str) -> None:
+    """Given as a field, the error names it and says why it is gone."""
+    reason = "gone: how many stations an estimate reads follows from which of them have values"
+    with pytest.raises(ValidationError, match=f"{name} is {reason}"):
+        Options(**{name: 1})
+    with pytest.raises(ValidationError, match=f"{name} is {reason}"):
+        options_from_mapping({name: 1})
+
+
+@pytest.mark.parametrize("source", ["environment", "dotenv"])
+def test_the_variables_of_the_removed_estimate_options_are_ignored_with_one_warning(
+    source: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A server that still sets them starts, and is told once which to unset (GH-5191)."""
+    from wetterdienst import options as options_module  # noqa: PLC0415
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(options_module, "_REPORTED_OLD_VARIABLES", set())
+    names = ["WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS", "WD_TS_GEO_NUM_ADDITIONAL_STATIONS"]
+    if source == "environment":
+        for name in names:
+            monkeypatch.setenv(name, "not even a number")
+    else:
+        (tmp_path / ".env").write_text("".join(f"{name}=1\n" for name in names))
+
+    with caplog.at_level(logging.WARNING, logger="wetterdienst.options"):
+        Options()
+        Options()
+
+    (record,) = caplog.records
+    assert record.getMessage().startswith(f"{names[0]} and {names[1]} are gone and ignored: how many stations")
+
+
+@pytest.mark.parametrize("name", ["ts_geo_min_gain_of_value_pairs", "ts_geo_num_additional_stations"])
+def test_a_removed_estimate_option_as_a_setting_is_refused_with_the_reason(name: str) -> None:
+    """The spelling of 0.139.0 says why it is gone, as `Options` does (GH-5191)."""
+    from wetterdienst import Settings  # noqa: PLC0415
+
+    with pytest.raises(ValueError, match=f"{name} is gone: how many stations an estimate reads follows from"):
+        Settings(**{name: 3})

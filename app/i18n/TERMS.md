@@ -588,7 +588,6 @@ the language, not a decision; `pl`, `cs`, `lb` and `de-hh` are as unreviewed as 
 | `de-hh` | `common.backendError`, `support.reportTitle`, `history.error`, `api.endpoints.history` | `Fehler`, `fehlende` where the catalog also has `Feller` | the Low German spelling | low |
 | `pl` | `support.reportText` | `Znalazłeś/-aś błąd?` (gendered) | `Czy znaleziono błąd?` | low |
 | `pl` | `widget.poweredBy` | `Obsługiwane przez` ("served by") | `Działa dzięki` | low |
-| `pl` | `explorer.minGain` | `Min. zysk par wartości` | `Min. przyrost par wartości` | low |
 | `cs` | `glossary.noResults`, `providers.noResults` | `Hledání neodpovídá žádný parametr.` | `Hledanému výrazu neodpovídá žádný parametr.` | low |
 | `fr` | `ask.rain.chance` | `Plus forte probabilité de pluie sur une heure : {chance}.` ("over one hour") | `pour une heure donnée` ("in any hour") | medium |
 | `fr` | `meteogram.chart.weather.blowingSnow`, glossary `weather_type_blowing_drifting_snow` | `Poudrerie` (UI, the Canadian term) next to `chasse-neige` (glossary) | one word; Météo-France writes `chasse-neige`, which alone also means a snowplough | low |

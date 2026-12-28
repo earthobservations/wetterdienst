@@ -1,5 +1,5 @@
 import type { DataSettings } from '../types/data-settings.type'
-import { MAX_ADDITIONAL_STATIONS, MAX_STATION_DISTANCE } from './server-settings'
+import { MAX_STATION_DISTANCE } from './server-settings'
 
 /**
  * The settings of the values, interpolation and summary requests in the Explorer's address (GH-4842), beside the `shape`, `skipEmpty` and `dropNulls` it
@@ -7,15 +7,13 @@ import { MAX_ADDITIONAL_STATIONS, MAX_STATION_DISTANCE } from './server-settings
  * bounds `GET /api/values`, `/interpolate` and `/summarize` take; a value outside them is ignored.
  */
 
-type NumberKey = 'skipThreshold' | 'useNearbyStationDistance' | 'stationDistanceHomogeneous' | 'stationDistanceHeterogeneous' | 'minGainOfValuePairs' | 'numAdditionalStations'
+type NumberKey = 'skipThreshold' | 'useNearbyStationDistance' | 'stationDistanceHomogeneous' | 'stationDistanceHeterogeneous'
 
 const NUMBERS: Record<NumberKey, (value: number) => boolean> = {
   skipThreshold: value => value > 0 && value <= 1,
   useNearbyStationDistance: value => value >= 0,
   stationDistanceHomogeneous: value => value >= 0 && value <= MAX_STATION_DISTANCE,
   stationDistanceHeterogeneous: value => value >= 0 && value <= MAX_STATION_DISTANCE,
-  minGainOfValuePairs: value => value > 0 && value <= 1,
-  numAdditionalStations: value => Number.isInteger(value) && value >= 0 && value <= MAX_ADDITIONAL_STATIONS,
 }
 const NUMBER_KEYS = Object.keys(NUMBERS) as NumberKey[]
 

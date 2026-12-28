@@ -40,7 +40,10 @@ from pydantic_settings import (
     SettingsError,
 )
 
+from wetterdienst.metadata.renamed_options import COVERAGE_OPTIONS, OLD_OPTIONS, RENAMED_OPTIONS
 from wetterdienst.options import (
+    REMOVED_ESTIMATE_OPTIONS,
+    REMOVED_ESTIMATE_OPTIONS_REASON,
     Options,
     _decode_nested_as_json_would,
 )
@@ -522,9 +525,8 @@ def _redact_client_kwargs(kwargs: dict[str, Any]) -> dict[str, Any]:
 
 def _removed_ts_settings(names: Iterable[object]) -> list[str]:
     """Return the names that are ``ts_*`` settings Settings had until options took them over (GH-2639, GH-3128)."""
-    return sorted(
-        name for name in names if isinstance(name, str) and name.startswith("ts_") and name[3:] in Options.model_fields
-    )
+    options = {*Options.model_fields, *OLD_OPTIONS}
+    return sorted(name for name in names if isinstance(name, str) and name.startswith("ts_") and name[3:] in options)
 
 
 class Settings(BaseSettings):
@@ -749,15 +751,24 @@ class Settings(BaseSettings):
         by name here, instead of as the settings that do not exist, so that the error says where to go.
         The environment's ``WD_TS_*`` variables are `Options`' to read and never reach this.
         """
-        removed = _removed_ts_settings(data) if isinstance(data, Mapping) else []
+        names = data if isinstance(data, Mapping) else {}
+        if gone := sorted(name for name in names if name in {f"ts_{option}" for option in REMOVED_ESTIMATE_OPTIONS}):
+            verb = "is" if len(gone) == 1 else "are"
+            msg = f"{' and '.join(gone)} {verb} gone: {REMOVED_ESTIMATE_OPTIONS_REASON}."
+            raise ValueError(msg)
+        removed = _removed_ts_settings(names)
         if removed:
             one = len(removed) == 1
-            instead = ", ".join(f"{name[3:]}=..." for name in removed)
+            names = dict.fromkeys(
+                "min_coverage" if name[3:] in COVERAGE_OPTIONS else RENAMED_OPTIONS.get(name[3:], name[3:])
+                for name in removed
+            )
+            instead = ", ".join(f"{name}=..." for name in names)
             msg = (
                 f"{', '.join(removed)} {'is no setting' if one else 'are no settings'}: "
                 f"{'it is an option' if one else 'they are options'} of the request, "
-                f"so pass options=Options({instead}) to the request (or options={{'{removed[0][3:]}': ...}}) "
-                "instead; the WD_TS_* variables are unchanged"
+                f"so pass options=Options({instead}) to the request (or options={{'{next(iter(names))}': ...}}) "
+                "instead; the WD_TS_* variables are named as the options are"
             )
             raise ValueError(msg)
         return data

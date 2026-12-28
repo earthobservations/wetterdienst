@@ -22,8 +22,6 @@ const SETTINGS: DataSettings = {
   stationDistanceHomogeneous: 40,
   stationDistanceHeterogeneous: 20,
   useStationDistancePerParameter: {},
-  minGainOfValuePairs: 0.10,
-  numAdditionalStations: 3,
 }
 const APP = { friendlyLabels: true, convertUnits: true, units: {} as Record<string, string | undefined> }
 const DAILY = { provider: 'dwd', network: 'observation', resolution: 'daily', dataset: 'climate_summary', parameters: ['temperature_air_mean_2m', 'precipitation_amount'] }
@@ -93,7 +91,7 @@ export const CASES: Case[] = [
         stationIds: [],
         point: POINT,
         dateRange: { startDate: '2020-01-01', endDate: '2020-01-31' },
-        settings: { ...SETTINGS, stationDistanceHomogeneous: 55, stationDistanceHeterogeneous: 25, useNearbyStationDistance: 2, minGainOfValuePairs: 0.2, numAdditionalStations: 5, useStationDistancePerParameter: { precipitation_amount: 12 } },
+        settings: { ...SETTINGS, stationDistanceHomogeneous: 55, stationDistanceHeterogeneous: 25, useNearbyStationDistance: 2, useStationDistancePerParameter: { precipitation_amount: 12 } },
         app: APP,
       }),
     },
@@ -108,7 +106,7 @@ export const CASES: Case[] = [
         stationIds: [],
         point: { latitude: 53.55, longitude: 9.99 },
         dateRange: { startDate: '2020-01-01', endDate: '2020-01-31' },
-        settings: { ...SETTINGS, stationDistanceHomogeneous: 55, stationDistanceHeterogeneous: 25, minGainOfValuePairs: 0.2, numAdditionalStations: 5, useStationDistancePerParameter: { precipitation_amount: 12 } },
+        settings: { ...SETTINGS, stationDistanceHomogeneous: 55, stationDistanceHeterogeneous: 25, useStationDistancePerParameter: { precipitation_amount: 12 } },
         app: APP,
       }),
     },

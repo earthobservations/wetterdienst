@@ -16,6 +16,29 @@ Types of changes:
 
 ## [Unreleased]
 
+### Fixed
+
+- A lookup of a station on the start page that no answer comes to is given up after a while and
+  told, with a Retry, instead of leaving the questions waiting until a reload (GH-5163)
+- In the station search, a station or place chosen by hand is no longer replaced or added to by a
+  "Use my location" or saved-place lookup that answers late, nor followed by its error. There and on
+  the start page, a position the browser gives only after such a choice is not used (GH-5166)
+- The map keeps a station opened while its list is still loading, instead of picking an earlier
+  linked position or "Use my location" over it, and a position the browser gives after a click on
+  the map or a newer link no longer picks a station over it (GH-5143)
+- The station search no longer tells a screen reader the previous text's place-search failure, or
+  "0 results" while the places of a first text are still searched (GH-5144)
+
+### Changed
+
+- `[Docs]` the search no longer lists the `Added`, `Changed`, `Fixed` and like headings of the
+  changelog as results: each version is one result, which the words under those headings find, and
+  it comes after the pages unless its number is searched for. An issue number (`GH-1234`) is found
+  wherever the changelog cites it, not only near the start of a list (GH-5192)
+- The settings for skipping stations and the station distances of interpolation and summary are sent
+  and read under their new names, so the app needs a backend of 0.211.0 or later. Saved links keep
+  working. The radius labels say "smooth" and "patchy" (GH-5183)
+
 ### Added
 
 - `[Docs]` the images the app served at `/_doc-assets/` are gone with `docs/assets`: their addresses, and
@@ -26,6 +49,19 @@ Types of changes:
   third where a summary takes a station beyond the nearest five).
   Its map loads tiles from OpenStreetMap once it is scrolled to, which the privacy policy now says.
   It replaces the two pictures of the method page (GH-5175)
+- `[Docs]` the live example of interpolation and summary has places to pick above its map
+  (Frankfurt, Hamburg, Munich, Berlin and a point in the Harz at 800 m) and a button for a point of
+  your own. Where there is no value it says why, and shows the stations within reach (GH-5191)
+
+### Changed
+
+- `[Explorer]` the explanation of the interpolation describes natural neighbour weights and three
+  surrounding stations, as backend 0.211.0 computes it (GH-5191)
+
+### Removed
+
+- `[Explorer]` the settings "Min gain of value pairs" and "Additional stations" of an estimate, which
+  the backend no longer takes. Old links that hold them open without them (GH-5191)
 
 ## [0.71.0] - 2026-12-27
 

@@ -113,6 +113,15 @@ let ghcnListFailures = 0
 const ghcnListAsked = { count: 0 }
 /** How long the list of the stations of GHCN daily is held before it is answered, in milliseconds */
 let ghcnListDelay = 0
+/** The gate the list of the forecast points waits at, where a test has closed it (`holdList`) */
+let listGate: Promise<void> | null = null
+function holdList() {
+  let open!: () => void
+  listGate = new Promise<void>((resolve) => {
+    open = resolve
+  })
+  return () => open()
+}
 /** The gate the details of a station of GHCN daily wait at before they are answered, where a test has closed it (`holdDetails`); the test opens it, and `afterEach` does where it did not */
 let ghcnDetailGate: Promise<void> | null = null
 let openDetails: (() => void) | null = null
@@ -156,8 +165,11 @@ async function stationsOf(event: H3Event) {
     }
     return { stations: GHCN_STATIONS.filter(entry => query.stations!.split(',').includes(entry.station_id)) }
   }
-  if (query.network === 'mosmix')
+  if (query.network === 'mosmix') {
+    if (listGate)
+      await listGate
     return { stations: FORECAST_STATIONS }
+  }
   // the stations that have stripes: the annual record, the historical and the recent period of it (GH-4258)
   if (query.parameters?.startsWith('annual/'))
     return { stations: stripesStations }
@@ -308,6 +320,7 @@ afterEach(async () => {
   ghcnListAsked.count = 0
   alertsAsked.count = 0
   ghcnListDelay = 0
+  listGate = null
   ghcnFiller = 0
   openDetails?.()
   openDetails = null
@@ -1542,6 +1555,172 @@ describe('an address that names a position and no station', () => {
     await vi.waitFor(() => expect(stage.props.stations.length).toBeGreaterThan(0))
     expect(stage.props.goTo ?? null).toBeNull()
     expect(wrapper.find('[data-testid="map-station-name"]').exists()).toBe(false)
+  })
+})
+
+// A station opened, or a position asked for, while the list of the stations is still loading: the later of the two is what is picked (GH-5143)
+describe('what is chosen while the list of the stations is loading', () => {
+  const headingOf = (wrapper: Awaited<ReturnType<typeof mountMap>>) => wrapper.find('[data-testid="map-station-name"]')
+  async function arrives(wrapper: Awaited<ReturnType<typeof mountMap>>, open: () => void) {
+    open()
+    await vi.waitFor(() => expect(stage.props.stations.length).toBeGreaterThan(0))
+    await new Promise(resolve => setTimeout(resolve, 100))
+    return headingOf(wrapper)
+  }
+  function mockBrowser() {
+    let fix: (() => void) | undefined
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: (success: (position: unknown) => void) => { fix = () => success({ coords: { latitude: 52.52, longitude: 13.4 } }) } },
+    })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      useMyLocation().forget()
+    })
+    return { asked: () => !!fix, fix: () => fix!() }
+  }
+  const press = (wrapper: Awaited<ReturnType<typeof mountMap>>) => wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+
+  it('keeps the station the address names over the position of the address before', async () => {
+    const open = holdList()
+    const wrapper = await mountMap('/map?lat=52.52&lon=13.40')
+    await useRouter().push('/map?station=10865')
+    expect((await arrives(wrapper, open)).text()).toBe('MUENCHEN-STADT')
+    expect(useRouter().currentRoute.value.query.station).toBe('10865')
+  })
+
+  it('keeps the position of the address through the map\'s own writes that drop it', async () => {
+    const open = holdList()
+    const wrapper = await mountMap('/map?lat=52.52&lon=13.40')
+    // a change of the warnings and of the layer and back, each of which the page writes into the address
+    await useRouter().push('/map?lat=52.52&lon=13.40&warnings=1')
+    await chooseLayer(wrapper, 'measured')
+    await chooseLayer(wrapper, 'forecast')
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.lat).toBeUndefined())
+    expect((await arrives(wrapper, open)).text()).toBe('BERLIN-TEMPELHOF')
+  })
+
+  it('keeps the station the address names over a position asked for before', async () => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap('/map')
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    browser.fix()
+    await nextTick()
+    await useRouter().push('/map?station=10865')
+    expect((await arrives(wrapper, open)).text()).toBe('MUENCHEN-STADT')
+  })
+
+  it('picks the position asked for after the address named one', async () => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap('/map?lat=48.1&lon=11.5')
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    browser.fix()
+    await nextTick()
+    expect((await arrives(wrapper, open)).text()).toBe('BERLIN-TEMPELHOF')
+  })
+
+  it.each([
+    ['station', '/map?station=10865', 'MUENCHEN-STADT'],
+    ['position', '/map?lat=48.1&lon=11.5', 'MUENCHEN-STADT'],
+  ])('picks nothing for a position the browser gives only after an address named a %s', async (_what, address, name) => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap('/map')
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    await useRouter().push(address)
+    browser.fix()
+    await nextTick()
+    expect((await arrives(wrapper, open)).text()).toBe(name)
+  })
+
+  it('keeps the position of an address opened after the press, also where the station before it had the map write its own address', async () => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap('/map?station=10865')
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    await useRouter().push('/map?lat=48.1&lon=11.5')
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.lat).toBeUndefined())
+    browser.fix()
+    await nextTick()
+    expect((await arrives(wrapper, open)).text()).toBe('MUENCHEN-STADT')
+  })
+
+  it('keeps the position of the address where the reader\'s own is forgotten before the list arrives', async () => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap('/map?lat=48.1&lon=11.5')
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    browser.fix()
+    await vi.waitFor(() => expect(stage.props.position).toBeTruthy())
+    useMyLocation().forget()
+    expect((await arrives(wrapper, open)).text()).toBe('MUENCHEN-STADT')
+  })
+
+  it('picks a position asked for after a link of more decimals than the map writes, which names no station', async () => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap('/map?lat=-33.912345&lon=151.234567')
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    open()
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.lat).toBe('-33.9123'))
+    browser.fix()
+    await vi.waitFor(() => expect(headingOf(wrapper).text()).toBe('BERLIN-TEMPELHOF'))
+  })
+
+  it.each([
+    ['a position that was asked for after the linked one, and the browser gives after the chip', '/map?lat=48.1&lon=11.5', true],
+    ['a position that waits for the list beside a linked station', '/map?station=10865&lat=48.3&lon=11.9', false],
+  ])('keeps %s through a press of the warnings chip', async (_what, address, chipFirst) => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap(address)
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    if (!chipFirst)
+      browser.fix()
+    await useRouter().push(`${address}&warnings=1`)
+    if (chipFirst)
+      browser.fix()
+    await nextTick()
+    expect((await arrives(wrapper, open)).text()).toBe('BERLIN-TEMPELHOF')
+  })
+
+  it('picks nothing for a position the browser gives after a click that found no station', async () => {
+    const browser = mockBrowser()
+    const wrapper = await mountMap('/map')
+    await listed(wrapper)
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    stage.emit('pick', { latitude: -33.9, longitude: 151.2, tolerance: 0.5 })
+    await vi.waitFor(() => expect(wrapper.text()).toContain('No station within'))
+    browser.fix()
+    await vi.waitFor(() => expect(stage.props.position).toEqual({ latitude: 52.52, longitude: 13.4 }))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(headingOf(wrapper).exists()).toBe(false)
+  })
+
+  // why no guard is needed once the list is in: the station's panel takes the button, and its answer, out of the page
+  it('is not overridden by a position the browser gives after a station was picked', async () => {
+    const browser = mockBrowser()
+    const wrapper = await mountMap('/map')
+    await listed(wrapper)
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    stage.emit('pick', { latitude: 48.16, longitude: 11.54, tolerance: 0.5 })
+    await vi.waitFor(() => expect(headingOf(wrapper).text()).toBe('MUENCHEN-STADT'))
+    browser.fix()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(headingOf(wrapper).text()).toBe('MUENCHEN-STADT')
   })
 })
 

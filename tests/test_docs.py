@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from wetterdienst.metadata.parameter_table import PARAMETERS
+from wetterdienst.metadata.renamed_options import OLD_OPTIONS
 
 if TYPE_CHECKING:
     from wetterdienst.model.metadata import ResolutionModel
@@ -1758,7 +1759,7 @@ def _environment_variables() -> set[str]:
 # written on purpose by a page that shows a variable `Settings` ignores
 _MISSPELT_ON_PURPOSE = {"WD_CACHE_DIABLE"}
 # a setting that was removed, which a page names to say so (`removed_settings` in `settings.py`)
-_REMOVED = {"WD_RESTAPI_SQL"}
+_REMOVED = {"WD_RESTAPI_SQL", "WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS", "WD_TS_GEO_NUM_ADDITIONAL_STATIONS"}
 # read by the build of the pages (`app/modules/docs`) and the run that records the outputs of their cells
 # (`tests/test_docs_samples.py`), not by the library (GH-3419)
 _DOCS_BUILD = {"WD_DOCS_DIR", "WD_DOCS_GENERATED", "WD_DOCS_OUTPUTS", "WD_DOCS_RECORD", "WD_DOCS_STRICT"}
@@ -1774,8 +1775,12 @@ def test_docs_name_only_environment_variables_that_exist() -> None:
     variables = _environment_variables()
     errors = []
     for path in _prose_files():
+        # the guide from an older release names the variables as that release read them
+        former = {f"WD_TS_{option}".upper() for option in OLD_OPTIONS} if path.name == "migrating.md" else set()
         for token in set(re.findall(r"(?<![A-Za-z0-9_])WD_[A-Z0-9_]+", path.read_text(encoding="utf8"))):
             name = token if token.startswith("WD_AUTH__") else token.split("__")[0]
+            if name in former:
+                continue
             if (
                 token.endswith("_")
                 or name in variables

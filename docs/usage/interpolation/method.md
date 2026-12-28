@@ -5,24 +5,35 @@ the point and dry stations change.
 
 ## Which stations are used
 
-The stations are read nearest first, out to [the search radius](../interpolation.md#the-search-radius). A station
-needs a reading at a timestamp to count at it.
+Stations count out to [the search radius](../interpolation.md#the-search-radius), and at a timestamp a station needs a
+reading there to count at it.
 
-**Interpolation** makes each value in three steps, at each timestamp on its own:
+**Interpolation** blends, at each timestamp, the stations that surround the point and have a value then, with
+[natural neighbour weights](https://en.wikipedia.org/wiki/Natural_neighbor_interpolation) (Sibson's). Think of the
+map as divided into the parts that are nearest to each station. Added to it as one more station, the point would get a
+part of its own, taken from the stations around it. Each station's weight is the share of that part it gave up:
 
-1. It picks the first group of four of the stations read, nearest first, that surrounds the point and in which all four
-   have a value. That need not be the four closest, which may all lie on one side.
-2. It finds the triangle of them that the point lies in.
-3. It blends the three corners of that triangle into the value, linearly (scipy's `LinearNDInterpolator`). The weights
-   follow where the point lies in the triangle, so a nearer corner usually counts more, but not always.
+- The stations that give a share are the *natural neighbours* of the point: three or more, often five or six. A
+  station behind them has no weight, however close it is.
+- Stations have to surround the point. Three are enough. On the line between two stations of the edge, those two are
+  blended.
+- The value changes continuously with the point: a station gains or loses weight gradually.
+- A station without a reading at a timestamp is left out at that timestamp, and its share goes to its neighbours.
+- Which stations have a weight depends on their positions and readings alone, not on the order they are read in or on
+  the window you ask for.
 
-The fourth station has no weight, but is named in `taken_station_ids` and counts in `distance_mean`.
+A station is only weighed for the times the station list dates it, with the `station_end_tolerance_days` allowance at its
+end, unless the list gives no dates, the data is a forecast, or the provider is ECCC, whose list dates do not tell. A station nearer than 1 km
+(`estimate_nearby_radius`) that has a value answers alone.
 
-A station nearer than 1 km (`geo_use_nearby_station_distance`) that has a value answers alone.
+Only the stations with a weight, and those that come in where one of them has a gap, are read. For KNMI and AEMET,
+whose requests are limited, each timestamp weighs at most
+the 12 nearest stations listed for it. So a point those 12 do not surround is not answered there.
 
-**Summary** takes, at each timestamp, the value of the nearest station that has one. It stops reading once every
+**Summary** reads the stations nearest first and takes, at each timestamp, the value of the nearest one that has one. It
+stops reading once every
 timestamp has a value. While one is missing it reads as many stations as below, and further only while the station
-list's dates, end dates with the `station_window_end_buffer` allowance, say that one may have it. It does not read on
+list's dates, end dates with the `station_end_tolerance_days` allowance, say that one may have it. It does not read on
 for the future, for unpublished recent values, or for `subdaily` times of day that no value read has.
 
 Forecasts, ECCC, networks whose station list gives no dates, KNMI and AEMET (limited requests) read no further than
@@ -48,14 +59,11 @@ Source: Deutscher Wetterdienst, [CC BY 4.0](https://creativecommons.org/licenses
 <!-- /live-estimate -->
 
 <details>
-<summary>How many stations are read</summary>
+<summary>How many stations a summary reads</summary>
 
-These counts hold for an interpolation, and for a summary while a value is missing. Once four stations have values, a
-further one is read as a matter of course if it adds at least 10 % more timestamps with four values
-(`geo_min_gain_of_value_pairs`). Three more that add less are read as well (`geo_num_additional_stations`). An
-interpolation reads more while no group surrounds the point. The search for surrounding groups looks at
-the nearest 30 stations of a parameter at most; if none of their groups surrounds the point, it takes the group of the
-triangle the point lies in.
+These counts hold for a summary while a value is missing. Once four stations have values, a further one is read as a
+matter of course if it adds at least 10 % more timestamps with four values. Three more that add less are read as well.
+No option moves these counts.
 
 </details>
 
@@ -65,21 +73,22 @@ Precipitation amounts, intensities and durations, and new snow, are zero when no
 interpolation also blends "something fell" (1) or "nothing fell" (0) with the same weights, and answers 0 where that
 is below 0.5.
 
-Measured by leaving out one DWD station at a time (`daily/precipitation_more`, 2018 to 2020, 90 stations around
-Berlin, in the Harz and around Garmisch, 98,061 station days). Mean error in mm a day:
+Measured by leaving out one DWD station at a time (`daily/precipitation_more`, 2018 to 2020, 88 stations around
+Berlin, in the Harz and around Garmisch, 95,099 station days). Mean error in mm a day:
 
 | Method | Mean error | Days with rain |
 | --- | --- | --- |
-| measured | | 45.2 % |
-| the library | 0.72 | 46.0 % |
-| without the zero rule | 0.73 | 49.8 % |
-| nearest station | 0.87 | 45.9 % |
+| measured | | 45.0 % |
+| the library | 0.68 | 45.1 % |
+| without the zero rule | 0.69 | 55.3 % |
+| nearest station | 0.85 | 45.6 % |
 
-By region, the library's error was 0.38 around Berlin, 0.66 in the Harz and 1.00 around Garmisch.
+By region, the library's error was 0.37 around Berlin, 0.65 in the Harz and 1.04 around Garmisch.
 
-The totals over the period were 0.7 % higher than measured. Precipitation depends on the terrain, and the library does
-not adjust for it: scaling the amounts by long-term averages brought the error to 0.68 mm, but that test used the
-left-out station's own average, which a point without a station does not have, so the real gain would be smaller
+The totals over the period were 0.5 % higher than measured. Precipitation depends on the terrain, and the library does
+not adjust for it: scaling the amounts by long-term averages lowered the error by some 0.04 mm (tried with the method
+before 0.211.0), but that test used the left-out station's own average, which a point without a station does not
+have, so the real gain would be smaller
 ([#5154](https://github.com/earthobservations/wetterdienst/issues/5154)). Hourly amounts were not tested.
 
 ## The radius and the resolution
@@ -95,28 +104,28 @@ counts of these (`weather_significant*`, `precipitation_form`, `visibility_index
 | `6_hours`, `subdaily` | 1.5 | 30 km |
 | `daily`, `monthly`, `annual` | 2.0 | 40 km |
 
-`geo_station_distance_heterogeneous` is the radius that is multiplied. The other one,
-`geo_station_distance_homogeneous` (40 km), is the same at every resolution. A distance given for one parameter in
-`geo_station_distance` is used as it is. The factors are `geo_station_distance_resolution_factors`, set in Python or
+`estimate_radius_patchy` is the radius that is multiplied. The other one,
+`estimate_radius_smooth` (40 km), is the same at every resolution. A distance given for one parameter in
+`estimate_radius` is used as it is. The factors are `estimate_radius_factors`, set in Python or
 the environment only:
 
 ```python
 from wetterdienst import Options
 
 options = Options(
-    geo_station_distance_resolution_factors={"10_minutes": 1.0}
+    estimate_radius_factors={"10_minutes": 1.0}
 )
-options.geo_station_distance_for(
+options.estimate_radius_for(
     "precipitation_amount",
     "10_minutes",
 )
 # 20.0
 ```
 
-Raising `geo_station_distance_heterogeneous` moves every resolution with it. In a sparse network, 15 km may not reach
-four stations.
+Raising `estimate_radius_patchy` moves every resolution with it. In a sparse network, 15 km may not reach
+three stations.
 
-A key of `geo_station_distance` must be a parameter name, and a distance must not be negative. A radius for a
+A key of `estimate_radius` must be a parameter name, and a distance must not be negative. A radius for a
 parameter that neither estimate covers is a warning. A name renamed in one dataset only (`wind_speed`, which is
 `wind_speed_mean_last_10min` in some hourly data) is still a key for the datasets that keep it, so use the new name for
 the renamed parameter.
@@ -138,7 +147,7 @@ vapour pressure. The answer says what was done in `metadata.request.elevation` a
 A station of unknown height is left out for these quantities. So is a `noaa/ghcn` station listed at 0.0, which GHCN
 writes for an unknown height. If that leaves a parameter with no station, and nothing else in the request can be
 answered, the request fails with `NoStationsWithElevationError`. An `elevation-unknown` warning names a parameter
-with no value and fewer stations left than it needs (one for a summary, four for an interpolation). With four or more
+with no value and fewer stations left than it needs (one for a summary, three for an interpolation). With three or more
 left that do not surround the point, the warning is `point-not-surrounded`, or `elevation-unknown` where a station
 within 1 km was left out. Before 0.211.0 some of these cases gave an empty or null interpolation without an error or a
 warning. For pressure, a height outside -500 to 9000 m is refused.
@@ -176,7 +185,7 @@ that one read, in winter 2022/23 and summer 2023. Mean error, and the error 95 %
 | over 2000 m | 5.6 (14) | 8.1 (16) | 235 |
 
 Beyond about 1000 m it is off by several hPa, as much as a change of the weather, so it then tells the level and not
-small differences from day to day. An interpolation from the surrounding stations was off by 1.6 hPa (winter) and
+small differences from day to day. An interpolation from the surrounding stations, as computed before 0.211.0, was off by 1.6 hPa (winter) and
 2.4 hPa (summer), and by 1.3 hPa where all stations are within a few hundred metres of one another, as around Berlin.
 The height is the ground's: a barometer mounted higher or lower is off by about 1 hPa per 10 m. To compare places,
 ask for pressure reduced to sea level.

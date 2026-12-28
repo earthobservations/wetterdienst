@@ -21,7 +21,7 @@ When it fires, for each parameter of the request:
 
 A row is a row of the answer, so a parameter whose readings were all null and left with `drop_nulls` has none. A station
 counts only for the datasets its index lists it for, and only if the window reaches its record (`start_timestamp`),
-and one skipped for having too few readings (`skip_empty`) had rows.
+and one skipped for having too few readings (`min_coverage`) had rows.
 
 It is not told where it would say what is not so:
 
@@ -48,7 +48,8 @@ does invite the retry: what is missing there may well be there later. The statio
 out are those, so it does not repeat `file-skipped`. Which stations it names:
 
 - every station whose file was let go (every collected station for a file all of them are read from), whether the
-  station came back empty or `skip_empty` dropped it below its threshold: it is missing for the failure, not for lack of
+  station came back empty or `min_coverage` dropped it below its threshold: it is missing for the failure, not for
+  lack of
   data, and a station may carry `station-skipped` besides, for a different cause;
 - except the stations a rank walk (`filter_by_rank`) passed over for the next ones, when it filled its `rank`: the
   answer holds as many stations as were asked for, and the ones replaced are not a gap in it. A rank walk that ends
@@ -110,7 +111,7 @@ from wetterdienst.util.response_warnings import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Sequence
+    from collections.abc import Iterator, Sequence
     from contextlib import AbstractContextManager
 
     import polars as pl
@@ -231,7 +232,7 @@ class ParameterRows:
         self._fallback_sources: tuple[str, str] | None = None
         #: the stations the walk collected, which a file that serves every station of the request was let go for
         self._collected: dict[str, None] = {}
-        #: the candidates a rank walk passed over for the next one (an empty frame, or below `skip_threshold`)
+        #: the candidates a rank walk passed over for the next one (an empty frame, or below `min_coverage`)
         self._passed_over: set[str] = set()
         #: whether the provider let go a file that every station of the request is read from
         self._skipped_all = False
@@ -396,7 +397,7 @@ class ParameterRows:
         by `no-station-read` where none was. Stations read are not named when no station has rows, which
         `parameter-without-rows` tells where it can (a station that has rows of one parameter and none of another has
         rows, and is not named). Left out are the
-        stations another warning already explains: the file of which was let go (`file-skipped`), and one `skip_empty`
+        stations another warning already explains: the file of which was let go (`file-skipped`), and one `min_coverage`
         dropped (`station-skipped`), or whose values were left out for another window (`other-window-left-out`); an id
         the network has no station for was never in the walk (`unknown-station`).
 
@@ -743,9 +744,10 @@ _OPEN_WINDOWS = {"daily": "today", "monthly": "this month", "annual": "this year
 class EstimateLeftOut:
     """What the walk of an estimate left out at the stations it read, told as one warning for the answer (GH-3848).
 
-    `interpolate` and `summarize` read the stations around a point as candidates, nearest first, until they have enough,
+    `interpolate` and `summarize` read stations around a point as candidates and stop where they have what they need,
     and neither `file-skipped` nor `other-window-left-out` is told of a station there (`ParameterRows.warn` is reached
-    by a walk read to its end, which an estimate stops). The walk hands each station it reads to this (the
+    by a walk that warns of its rows,
+    which the walk of an estimate does not). The walk hands each station it reads to this (the
     `ParameterRows` of `TimeseriesValues.query`, as `ParameterRows.collecting` is told by the provider) and the
     estimate calls `warn` once the walk is over, so that the answer says that source data was left out, by which cause
     and at how many stations, and never once for each station:
@@ -773,11 +775,7 @@ class EstimateLeftOut:
     the source holds?), and the warning is for that question; a values request keeps its codes. It carries the stations
     that were affected, the first ten.
 
-    An interpolation stops at the first station it reads that it does not need (`collection_is_done`), and that station
-    was read all the same: `forget` leaves it out, as the answer is not made of it. So is a station read after the
-    answer was complete that the walk passed over for want of rows (the usual shape of a lost file), which never reaches
-    the estimate: `mark` and `forget_since` leave out those of the stations read since the last one the estimate used.
-    A summary stops before a station rather than at one (`core.summary_walk`), so it forgets none.
+    Every station an estimate reads is one its answer may be made of, so each is counted.
     """
 
     def __init__(self) -> None:
@@ -846,44 +844,6 @@ class EstimateLeftOut:
         """Note that a hard plausibility check made `count` values of the station null, `by_check` for each check."""
         if count > 0:
             self._rejected[station_id] = (count, dict(by_check))
-
-    def mark(self) -> int:
-        """Give the number of stations read so far, for `forget_since`."""
-        return len(self._collected)
-
-    def forget_since(self, mark: int, is_done: Callable[[str], bool]) -> None:
-        """Leave out each station read since `mark` for which the estimate was done, as it was at that station.
-
-        The walk hands the estimate the stations that have rows. One that has none is read and passed over, and stands
-        between the last station the estimate used (`mark` was taken after it) and the one it stopped at, or the end of
-        the walk. Where `is_done` holds for such a station, as it does for the one the walk stopped at, the walk would
-        have stopped there had it had rows, and its loss is none to the answer. A station passed over before that
-        stays counted: the answer was not complete, and it may have been the one to complete it.
-        """
-        for station in list(self._collected)[mark:]:
-            if is_done(station):
-                self.forget(station)
-
-    def forget(self, station_id: str) -> None:
-        """Leave out a station the walk read and the estimate did not use, as it lost the answer nothing.
-
-        That is the station the estimate stopped at, and, through `forget_since`, a station passed over for want of rows
-        once the answer was complete.
-        """
-        self._collected.pop(station_id, None)
-        self._files.pop(station_id, None)
-        self._files_of_all.pop(station_id, None)
-        self._fell_back.pop(station_id, None)
-        self._rejected.pop(station_id, None)
-        for stations in self._dates.values():
-            stations.pop(station_id, None)
-        self._dates = {parameter: stations for parameter, stations in self._dates.items() if stations}
-        for stations in self._open.values():
-            stations.pop(station_id, None)
-        self._open = {window: stations for window, stations in self._open.items() if stations}
-        for stations in self._awaiting.values():
-            stations.pop(station_id, None)
-        self._awaiting = {event: stations for event, stations in self._awaiting.items() if stations}
 
     def warn(self) -> None:
         """Tell, in one warning, what was left out and at how many of the stations read; nothing if nothing was.

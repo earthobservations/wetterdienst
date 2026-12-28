@@ -25,10 +25,12 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 from wetterdienst.metadata.aliases import PARAMETER_ALIASES, use_alias
 from wetterdienst.metadata.parameter_table import PARAMETER_TABLE, PARAMETERS
 from wetterdienst.metadata.renamed import RENAMED_PARAMETERS, RENAMED_RESOLUTIONS
+from wetterdienst.metadata.renamed_options import COVERAGE_OPTIONS, OLD_OPTIONS, RENAMED_OPTIONS, coverage_hint
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.limits import LIMITS_DESCRIPTION, Limit, checked_limit_names, with_normal_names
 from wetterdienst.model.plausibility import CHECKS, Mode, Plausibility
 from wetterdienst.model.unit import UnitConverter
+from wetterdienst.util.response_warnings import RESPONSE_WARNING_RECORD
 
 if TYPE_CHECKING:
     from pydantic.fields import FieldInfo
@@ -37,16 +39,16 @@ log = logging.getLogger(__name__)
 
 _UNIT_CONVERTER_TARGETS = UnitConverter().targets.keys()
 
-#: the share of readings a station must cover not to be skipped: a threshold above 1 skips every
-#: station, one of 0 or below none, so neither is one. The REST request model takes it too, so the
-#: two cannot drift apart (GH-2334)
-SkipThreshold = Annotated[float, Field(gt=0, le=1)]
+#: the share of readings a station must cover not to be skipped, 0 to 1: a share above 1 would skip every
+#: station and one below 0 means nothing, so neither is one; 0 skips none. The REST request model takes it
+#: too, so the two cannot drift apart (GH-2334)
+MinCoverage = Annotated[float, Field(ge=0, le=1)]
 
 #: how many days after its published end a station is still kept for a request window, at most: ten years,
 #: which is more than the longest default (732 days, the annual index) several times over and leaves a typo
 #: of a year in the wrong unit refused instead of keeping every station that ever reported. The REST request
 #: model takes it too (GH-3220)
-StationWindowEndBuffer = Annotated[int, Field(ge=0, le=3660)]
+StationEndToleranceDays = Annotated[int, Field(ge=0, le=3660)]
 
 #: how far a station may be from the target point to still be used, in km
 _STATION_DISTANCE_HOMOGENEOUS = 40.0
@@ -66,8 +68,8 @@ _STATION_DISTANCE_HETEROGENEOUS = 20.0
 #: orographically driven than temperature, not less, so it does not get to reach farther.
 #:
 #: The fine end is not tightened all the way to the correlation length either: the interpolation
-#: needs four surrounding stations, and even the DWD network rarely has four rain gauges within
-#: 8 km of a point, so 15 km at `minute_10` is as tight as still answers at all.
+#: needs three stations around the point, which 8 km seldom hold even in the DWD network, so 15 km
+#: at `minute_10` is as tight as still answers.
 #:
 #: The factors are pure multipliers of whatever the heterogeneous radius says. A radius the user
 #: raises is followed rather than clipped: they have made the terrain judgement the table encodes,
@@ -150,7 +152,67 @@ def _decode_nested_as_json_would(source: PydanticBaseSettingsSource) -> Pydantic
     return source
 
 
-def _build_geo_station_distance(
+#: the options of release 0.139.0 that said how many stations an estimate reads, and why they are gone
+REMOVED_ESTIMATE_OPTIONS = ("geo_min_gain_of_value_pairs", "geo_num_additional_stations")
+REMOVED_ESTIMATE_OPTIONS_REASON = (
+    "how many stations an estimate reads follows from which of them have values and from their positions and listed "
+    "dates, so there is nothing left to set"
+)
+
+#: the old variables warned about, so that each is told once in a process, though options are built for every request
+_REPORTED_OLD_VARIABLES: set[str] = set()
+
+
+def _old_variable_messages(found: Mapping[str, str | None]) -> list[str]:
+    """Word what to do about each old `WD_TS_*` variable of `found`, which maps the lowercased name to its value."""
+    messages = []
+    coverage = {}
+    for name, value in found.items():
+        option = name.removeprefix("wd_ts_")
+        base, separator, entry = option.partition("__")
+        if base in COVERAGE_OPTIONS:
+            coverage[base] = value
+        else:
+            new = f"WD_TS_{RENAMED_OPTIONS[base].upper()}{separator}{entry.upper()}"
+            messages.append(f"{name.upper()} was renamed to {new}")
+    if coverage:
+        hint = coverage_hint(coverage, lambda option, value: f"WD_TS_{option.upper()}={value}", "remove the variable")
+        for option in coverage:
+            hint = hint.replace(option, f"WD_TS_{option.upper()}")
+        messages.append(hint)
+    return messages
+
+
+def _warn_about_old_variables(*sources: PydanticBaseSettingsSource) -> None:
+    """Warn about a `WD_TS_*` variable by a name from before 1.0, which is read no more (GH-5183, GH-5191).
+
+    Each is named with what to set instead: it is ignored, as a variable no option reads is, but never without a word.
+    `sources` are the environment and the `.env` file as they were read, which hold every variable, a field or not.
+    """
+    found: dict[str, str | None] = {}
+    gone: set[str] = set()
+    for source in sources:
+        for name, value in getattr(source, "env_vars", {}).items():
+            key = name.lower()
+            option = key.removeprefix("wd_ts_").partition("__")[0]
+            if not key.startswith("wd_ts_") or option not in (*OLD_OPTIONS, *REMOVED_ESTIMATE_OPTIONS):
+                continue
+            # the environment is read before `.env`, and wins, as it does for an option
+            if value and option in REMOVED_ESTIMATE_OPTIONS:
+                gone.add(key.upper())
+            elif value:
+                found.setdefault(key, value)
+    messages = [f"{message}. An old variable is ignored." for message in _old_variable_messages(found)]
+    if gone:
+        names, verb = " and ".join(sorted(gone)), "is" if len(gone) == 1 else "are"
+        messages.append(f"{names} {verb} gone and ignored: {REMOVED_ESTIMATE_OPTIONS_REASON}.")
+    for message in messages:
+        if message not in _REPORTED_OLD_VARIABLES:
+            _REPORTED_OLD_VARIABLES.add(message)
+            log.warning(message, extra={RESPONSE_WARNING_RECORD: "deprecated-option"})
+
+
+def _build_estimate_radius(
     homogeneous: float,
     heterogeneous: float,
     overrides: dict[str, float],
@@ -195,7 +257,7 @@ def _checked_unit_targets(values: dict[str, str]) -> dict[str, str]:
     return values
 
 
-def _checked_geo_station_distance_keys(values: object, prefix: str, logger: logging.Logger | None) -> object:
+def _checked_estimate_radius_keys(values: object, prefix: str, logger: logging.Logger | None) -> object:
     """Check the overridden parameter names, which used to be taken on trust.
 
     A name that is not a canonical parameter can never be looked up, so the override silently
@@ -214,15 +276,15 @@ def _checked_geo_station_distance_keys(values: object, prefix: str, logger: logg
         return values
     if "default" in values:
         msg = (
-            f"the 'default' key of {prefix}geo_station_distance is gone, as it replaced the fallback radius and "
+            f"the 'default' key of {prefix}estimate_radius is gone, as it replaced the fallback radius and "
             "the pre-populated per-parameter ones alike; set "
-            f"{prefix}geo_station_distance_homogeneous and {prefix}geo_station_distance_heterogeneous instead"
+            f"{prefix}estimate_radius_smooth and {prefix}estimate_radius_patchy instead"
         )
         raise ValueError(msg)
     values = _with_aliases_resolved(values, prefix, logger)
     unknown = sorted(set(values) - PARAMETERS.keys())
     if unknown:
-        msg = f"Invalid parameters in {prefix}geo_station_distance: {unknown} not in the canonical parameters"
+        msg = f"Invalid parameters in {prefix}estimate_radius: {unknown} not in the canonical parameters"
         renamed = [f"'{name}' is now '{RENAMED_PARAMETERS[name]}'" for name in unknown if name in RENAMED_PARAMETERS]
         if renamed:
             msg += f" ({', '.join(renamed)})"
@@ -230,7 +292,7 @@ def _checked_geo_station_distance_keys(values: object, prefix: str, logger: logg
     never_estimated = sorted(name for name in values if not PARAMETERS[name].correlation)
     if never_estimated and logger is not None:
         logger.warning(
-            f"option '{prefix}geo_station_distance' sets a radius for {never_estimated}, which are never "
+            f"option '{prefix}estimate_radius' sets a radius for {never_estimated}, which are never "
             "interpolated or summarized, and is thus ignored for them in this request.",
         )
     return values
@@ -254,7 +316,7 @@ def _with_aliases_resolved(
     for name, alias in aliased.items():
         if alias.new in values:
             msg = (
-                f"{prefix}geo_station_distance gives '{name}', which was renamed to '{alias.new}', and "
+                f"{prefix}estimate_radius gives '{name}', which was renamed to '{alias.new}', and "
                 f"'{alias.new}' as well: give the radius of the parameter once, under '{alias.new}'"
             )
             raise ValueError(msg)
@@ -264,11 +326,11 @@ def _with_aliases_resolved(
     return {aliased[name].new if name in aliased else name: radius for name, radius in values.items()}
 
 
-def _checked_geo_station_distance_values(values: dict[str, float], prefix: str) -> dict[str, float]:
+def _checked_estimate_radius_values(values: dict[str, float], prefix: str) -> dict[str, float]:
     """Reject negative radii, as the distance to a nearby station next to it already does."""
     negative = sorted(name for name, distance in values.items() if distance < 0)
     if negative:
-        msg = f"Negative distances in {prefix}geo_station_distance: {negative}"
+        msg = f"Negative distances in {prefix}estimate_radius: {negative}"
         raise ValueError(msg)
     return values
 
@@ -286,7 +348,7 @@ def _checked_resolution_factors_keys(values: object, prefix: str) -> object:
     resolutions = {resolution.value for resolution in Resolution}
     unknown = sorted(set(values) - resolutions)
     if unknown:
-        msg = f"Invalid resolutions in {prefix}geo_station_distance_resolution_factors: {unknown} not in {sorted(resolutions)}"  # noqa: E501
+        msg = f"Invalid resolutions in {prefix}estimate_radius_factors: {unknown} not in {sorted(resolutions)}"
         renamed = [f"'{name}' is now '{RENAMED_RESOLUTIONS[name]}'" for name in unknown if name in RENAMED_RESOLUTIONS]
         if renamed:
             msg += f" ({', '.join(renamed)})"
@@ -298,7 +360,7 @@ def _checked_resolution_factors_values(values: dict[str, float], prefix: str) ->
     """Reject negative factors, which would turn a radius into a distance behind the point."""
     negative = sorted(name for name, factor in values.items() if factor < 0)
     if negative:
-        msg = f"Negative factors in {prefix}geo_station_distance_resolution_factors: {negative}"
+        msg = f"Negative factors in {prefix}estimate_radius_factors: {negative}"
         raise ValueError(msg)
     return values
 
@@ -357,8 +419,9 @@ class Options(BaseSettings):
     ``WD_TS_PLAUSIBILITY__RANGE=soft``): a ``hard`` check nulls the value (``floor``: sets it to 0.0) and keeps
     the number as ``rejected:<check>,raw:<number>`` in ``quality_flags``, a ``soft`` one keeps the value and flags it
     ``suspect:<check>`` (GH-3676). A check that is not named keeps its mode, from the environment or its default.
-    ``limits`` sets bounds of your own per parameter (``Options(limits={"temperature_air_mean_2m": (-30, 45)})``,
-    ``WD_TS_LIMITS``), in the unit the request returns, which the check ``limits`` judges (GH-3687).
+    ``value_limits`` sets bounds of your own per parameter (``Options(value_limits={"temperature_air_mean_2m":
+    (-30, 45)})``, ``WD_TS_VALUE_LIMITS``), in the unit the request returns, which the check ``limits`` judges
+    (GH-3687).
 
     The defaults are read from ``WD_TS_*`` (``WD_TS_SHAPE`` for `shape`), from the environment and
     from a ``.env``, so that an operator sets them once for the host. An instance is frozen:
@@ -383,51 +446,44 @@ class Options(BaseSettings):
     shape: Literal["wide", "long"] = "long"
     convert_units: bool = True
     unit_targets: dict[str, str] = Field(default_factory=dict)
-    # skip a station whose requested parameters are covered too sparsely to be worth
-    # returning. The coverage is measured against how many readings the requested window can
-    # hold, so the option stands on its own and needs no particular shape of frame under it. A request
-    # without a window is measured against the span of the station's series with its empty readings in
-    # it, and a resolution with no fixed interval against the readings it has with them in, so
+    # skip a station whose requested parameters are covered too sparsely to be worth returning: the share of
+    # readings a station must have, None (the default) or 0 to skip none. 0 becomes None, and given beside a server's
+    # `WD_TS_MIN_COVERAGE` it turns that off. The coverage is measured against how many
+    # readings the requested window can hold, so the option stands on its own and needs no particular shape of frame
+    # under it. A request without a window is measured against the span of the station's series with its empty
+    # readings in it, and a resolution with no fixed interval against the readings it has with them in, so
     # `drop_nulls` does not change which stations are skipped (GH-3578)
-    skip_empty: bool = False
-    skip_threshold: SkipThreshold = 0.95
-    skip_criteria: Literal["min", "mean", "max"] = "min"
+    min_coverage: MinCoverage | None = None
+    # which parameter's share `min_coverage` is held against; without `min_coverage` it has no effect
+    min_coverage_by: Literal["min", "mean", "max"] = "min"
     drop_nulls: bool = True
     # how long after the end its catalogue publishes a station is still kept for a request window, in
     # days: the end a source publishes lags a station that is still reporting. None keeps the rule per
     # resolution (two days, 62 for monthly, 732 for annual: `wetterdienst.model.request.limit_to_window`),
     # 0 compares the end with the window exactly. The start the catalogue publishes is exact (its first
     # reading), so no buffer is taken on that side (GH-3220)
-    station_window_end_buffer: StationWindowEndBuffer | None = None
+    station_end_tolerance_days: StationEndToleranceDays | None = None
     # how far a station may be from the target point to still be interpolated or summarized from.
     # the two radii follow `CanonicalParameter.interpolation` (`.summary` where only a summary covers it): a
     # homogeneous quantity such as air temperature varies slowly across a region and may be drawn from farther away
     # than a heterogeneous one such as precipitation, which decorrelates within a few tens of kilometres
-    geo_station_distance_homogeneous: Annotated[float, Field(ge=0)] = _STATION_DISTANCE_HOMOGENEOUS
-    geo_station_distance_heterogeneous: Annotated[float, Field(ge=0)] = _STATION_DISTANCE_HETEROGENEOUS
+    estimate_radius_smooth: Annotated[float, Field(ge=0)] = _STATION_DISTANCE_HOMOGENEOUS
+    estimate_radius_patchy: Annotated[float, Field(ge=0)] = _STATION_DISTANCE_HETEROGENEOUS
     # per-parameter overrides of the two radii above, given as canonical parameter names. holds the
     # overrides alone while validating and the mapping -- radii, table and overrides -- from
-    # `expand_geo_station_distance` on. that mapping is the radius at hourly resolution;
-    # `geo_station_distance_for` gives the one a request actually uses
-    geo_station_distance: defaultdict[str, float] = Field(default_factory=dict)
+    # `expand_estimate_radius` on. that mapping is the radius at hourly resolution;
+    # `estimate_radius_for` gives the one a request actually uses
+    estimate_radius: defaultdict[str, float] = Field(default_factory=dict)
     # how the heterogeneous radius grows with the accumulation period, keyed by resolution. Only
     # the resolutions named here differ from `_STATION_DISTANCE_RESOLUTION_FACTORS`; the rest keep
     # their factor, so the option stays the list of departures rather than all eleven
-    geo_station_distance_resolution_factors: dict[str, float] = Field(default_factory=dict)
-    #: what was passed for `geo_station_distance`, kept for serialization and re-expansion.
+    estimate_radius_factors: dict[str, float] = Field(default_factory=dict)
+    #: what was passed for `estimate_radius`, kept for serialization and re-expansion.
     #: `None` until the field has been expanded once -- an empty dict is a valid set of overrides
-    _geo_station_distance_overrides: dict[str, float] | None = PrivateAttr(default=None)
+    _estimate_radius_overrides: dict[str, float] | None = PrivateAttr(default=None)
     # this option is used to define how far away a station can be so that no interpolation is done
     # but instead the station is used directly
-    geo_use_nearby_station_distance: Annotated[float, Field(ge=0)] | None = 1.0
-    # this rather complicated option is used in the process of figuring out how many additional stations will be used
-    # the gain defines how many additional timestamps can be interpolated by adding the specific station and thus
-    # getting more timestamps with the required minimum of four values
-    # so basically this option considers the extra effort against the gain of additional interpolated timestamps
-    geo_min_gain_of_value_pairs: Annotated[float, Field(ge=0)] = 0.10
-    # this option defines how many additional stations are used in the interpolation process independent of the gain
-    # of value pairs, so if the gain is not reached anymore, there at least `num` more stations added to the list
-    geo_num_additional_stations: Annotated[int, Field(ge=0)] = 3
+    estimate_nearby_radius: Annotated[float, Field(ge=0)] | None = 1.0
     # the mode of every plausibility check, `hard` (null the value, `floor`: set it to 0.0, keep the number as
     # `rejected:<check>,raw:`) or `soft` (keep the value, flag it `suspect:<check>`): the checks are the fields of
     # `Plausibility`, set from `WD_TS_PLAUSIBILITY__<CHECK>`. A check not named keeps its default (GH-3676)
@@ -447,7 +503,7 @@ class Options(BaseSettings):
     )
     # the bounds the caller sets per parameter, judged by the check `limits` (mode: `plausibility.limits`), beside the
     # physical ranges of the check `range`. In the unit of the values the request returns (GH-3687)
-    limits: dict[str, Limit] = Field(default_factory=dict, description=LIMITS_DESCRIPTION)
+    value_limits: dict[str, Limit] = Field(default_factory=dict, description=LIMITS_DESCRIPTION)
 
     @classmethod
     def settings_customise_sources(
@@ -465,6 +521,7 @@ class Options(BaseSettings):
         """
         if _REPLACING.get():
             return (init_settings,)
+        _warn_about_old_variables(env_settings, dotenv_settings)
         return (
             init_settings,
             _decode_nested_as_json_would(env_settings),
@@ -472,13 +529,51 @@ class Options(BaseSettings):
             file_secret_settings,
         )
 
-    @field_validator("limits", mode="before")
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_removed_estimate_options(cls, data: object) -> object:
+        """Refuse the options that said how many stations an estimate reads, with the reason they are gone (GH-5191).
+
+        Their `WD_TS_*` variables are no fields and never reach this: they are warned about
+        (`_warn_about_old_variables`), so that they stop no server from starting.
+        """
+        given = [name for name in REMOVED_ESTIMATE_OPTIONS if isinstance(data, Mapping) and name in data]
+        if given:
+            verb = "is" if len(given) == 1 else "are"
+            msg = f"{' and '.join(given)} {verb} gone: {REMOVED_ESTIMATE_OPTIONS_REASON}."
+            raise ValueError(msg)
+        return data
+
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_old_names(cls, data: object) -> object:
+        """Refuse an option by the name it had before 1.0, naming the new one (GH-5183).
+
+        The variables of the old names are no fields and never reach this: they are warned about
+        (`_warn_about_old_variables`).
+        """
+        if isinstance(data, Mapping) and (old := [name for name in OLD_OPTIONS if name in data]):
+            messages = [f"{name} was renamed to {RENAMED_OPTIONS[name]}" for name in old if name in RENAMED_OPTIONS]
+            if any(name in COVERAGE_OPTIONS for name in old):
+                given = {name: data[name] for name in old if name in COVERAGE_OPTIONS}
+                off = "leave it out (min_coverage=0 turns off what WD_TS_MIN_COVERAGE sets)"
+                messages.append(coverage_hint(given, lambda name, value: f"{name}={value!r}", off))
+            raise ValueError("; ".join(messages))
+        return data
+
+    @field_validator("min_coverage", mode="after")
+    @classmethod
+    def read_zero_as_none(cls, value: float | None) -> float | None:
+        """Read a share of 0 as None: every station has that much, so none is skipped."""
+        return value or None
+
+    @field_validator("value_limits", mode="before")
     @classmethod
     def validate_limits_names(cls, values: object) -> object:
         """Check the names the limits are set for: a canonical parameter, or `resolution/dataset/parameter`."""
         return checked_limit_names(values)
 
-    @field_validator("limits", mode="after")
+    @field_validator("value_limits", mode="after")
     @classmethod
     def validate_limits_spelling(cls, values: dict[str, Limit]) -> dict[str, Limit]:
         """Spell the names one way, so that a request's bound replaces the host's for the same parameter."""
@@ -496,32 +591,32 @@ class Options(BaseSettings):
         """Validate the unit targets, the units as well as the quantities."""
         return _checked_unit_targets(values)
 
-    @field_validator("geo_station_distance", mode="before")
+    @field_validator("estimate_radius", mode="before")
     @classmethod
-    def validate_geo_station_distance_keys(cls, values: object) -> object:
+    def validate_estimate_radius_keys(cls, values: object) -> object:
         """Check the overridden parameter names."""
-        return _checked_geo_station_distance_keys(values, "", None if _QUIET.get() else log)
+        return _checked_estimate_radius_keys(values, "", None if _QUIET.get() else log)
 
-    @field_validator("geo_station_distance", mode="after")
+    @field_validator("estimate_radius", mode="after")
     @classmethod
-    def validate_geo_station_distance_values(cls, values: dict[str, float]) -> dict[str, float]:
+    def validate_estimate_radius_values(cls, values: dict[str, float]) -> dict[str, float]:
         """Reject negative radii."""
-        return _checked_geo_station_distance_values(values, "")
+        return _checked_estimate_radius_values(values, "")
 
-    @field_validator("geo_station_distance_resolution_factors", mode="before")
+    @field_validator("estimate_radius_factors", mode="before")
     @classmethod
-    def validate_geo_station_distance_resolution_factors_keys(cls, values: object) -> object:
+    def validate_estimate_radius_factors_keys(cls, values: object) -> object:
         """Check the resolutions."""
         return _checked_resolution_factors_keys(values, "")
 
-    @field_validator("geo_station_distance_resolution_factors", mode="after")
+    @field_validator("estimate_radius_factors", mode="after")
     @classmethod
-    def validate_geo_station_distance_resolution_factors_values(cls, values: dict[str, float]) -> dict[str, float]:
+    def validate_estimate_radius_factors_values(cls, values: dict[str, float]) -> dict[str, float]:
         """Reject negative factors."""
         return _checked_resolution_factors_values(values, "")
 
     @model_validator(mode="after")
-    def expand_geo_station_distance(self) -> Self:
+    def expand_estimate_radius(self) -> Self:
         """Layer the per-parameter overrides onto the two radii and the parameter table.
 
         Built here rather than in the field's default so that the two radii, which are fields of
@@ -534,43 +629,43 @@ class Options(BaseSettings):
 
         The mapping is written past validation, as the instance is frozen.
         """
-        if self._geo_station_distance_overrides is None:
-            self._geo_station_distance_overrides = dict(self.geo_station_distance)
-        self.__dict__["geo_station_distance"] = _build_geo_station_distance(
-            self.geo_station_distance_homogeneous,
-            self.geo_station_distance_heterogeneous,
-            self._geo_station_distance_overrides,
+        if self._estimate_radius_overrides is None:
+            self._estimate_radius_overrides = dict(self.estimate_radius)
+        self.__dict__["estimate_radius"] = _build_estimate_radius(
+            self.estimate_radius_smooth,
+            self.estimate_radius_patchy,
+            self._estimate_radius_overrides,
         )
         return self
 
-    @field_serializer("geo_station_distance")
-    def serialize_geo_station_distance(self, _value: dict[str, float]) -> dict[str, float]:
+    @field_serializer("estimate_radius")
+    def serialize_estimate_radius(self, _value: dict[str, float]) -> dict[str, float]:
         """Dump the overrides that were given, not the mapping they were expanded into.
 
         Dumping the expanded mapping would make the options unable to round-trip: every
         heterogeneous parameter would come back as an explicit override and win over a
-        `geo_station_distance_heterogeneous` set alongside it, which is the very "set a number,
+        `estimate_radius_patchy` set alongside it, which is the very "set a number,
         nothing happens" failure the validation here is about.
         """
-        return self._geo_station_distance_overrides or {}
+        return self._estimate_radius_overrides or {}
 
-    def geo_station_distance_resolution_factor(self, resolution: str) -> float:
+    def estimate_radius_factor(self, resolution: str) -> float:
         """Return the factor the heterogeneous radius is stretched by at this resolution."""
-        return _resolution_factor(self.geo_station_distance_resolution_factors, resolution)
+        return _resolution_factor(self.estimate_radius_factors, resolution)
 
-    def geo_station_distance_for(self, parameter_name: str, resolution: str) -> float:
+    def estimate_radius_for(self, parameter_name: str, resolution: str) -> float:
         """Return how far a station may be to still be used for this parameter at this resolution.
 
-        `geo_station_distance` answers the same question without the resolution, which is the
+        `estimate_radius` answers the same question without the resolution, which is the
         radius before it is scaled -- the radius at hourly resolution. A radius the user set for the
         parameter by hand is returned as it was given: a number written out means that number, at
         every resolution.
         """
         return _station_distance_for(
-            self._geo_station_distance_overrides or {},
-            self.geo_station_distance_homogeneous,
-            self.geo_station_distance_heterogeneous,
-            self.geo_station_distance_resolution_factors,
+            self._estimate_radius_overrides or {},
+            self.estimate_radius_smooth,
+            self.estimate_radius_patchy,
+            self.estimate_radius_factors,
             parameter_name=parameter_name,
             resolution=resolution,
         )
@@ -620,9 +715,9 @@ class Options(BaseSettings):
         return hash(self.model_dump_json())
 
     def __repr_args__(self) -> Iterator[tuple[str | None, Any]]:
-        """Show the overrides that were given for `geo_station_distance`, not the table they expand into."""
+        """Show the overrides that were given for `estimate_radius`, not the table they expand into."""
         for name, value in super().__repr_args__():
-            yield name, (self._geo_station_distance_overrides or {}) if name == "geo_station_distance" else value
+            yield name, (self._estimate_radius_overrides or {}) if name == "estimate_radius" else value
 
 
 def _with_plausibility_merged(changes: Mapping[str, Any], current: Plausibility) -> dict[str, Any]:
@@ -665,8 +760,8 @@ def options_from_mapping(given: Mapping[str, Any], base: Options | None = None) 
     options = _options_from_fields({**base.model_dump(), **_with_plausibility_merged(given, base.plausibility)})
     if options.shape != base.shape:
         _note_drop_nulls_ignored(options.shape, "", log)
-    if "geo_station_distance" in given:
-        _checked_geo_station_distance_keys(given["geo_station_distance"], "", log)
+    if "estimate_radius" in given:
+        _checked_estimate_radius_keys(given["estimate_radius"], "", log)
     return options
 
 

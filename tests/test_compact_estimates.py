@@ -374,8 +374,8 @@ def test_the_header_is_that_of_values_and_the_settings_come_with_the_metadata() 
     block = block_of()
     block["request"]["end"] = "2026-11-12T23:59:59.999999+00:00"
     settings = {
-        "interpolation_station_distance_homogeneous": 40.0,
-        "num_additional_stations": 3,
+        "estimate_radius_smooth": 40.0,
+        "estimate_nearby_radius": 1.0,
         "unit_targets": {"speed": "knots"},
     }
 
@@ -395,7 +395,7 @@ def test_the_header_is_that_of_values_and_the_settings_come_with_the_metadata() 
     assert parsed.get("window") == "2026-11-10T00:00Z/2026-11-12T23:59:59Z"
     assert parsed.get("license") == "CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/"
     assert parsed.get("retrieved") == "2026-11-25T22:48Z (source updated 2026-11-25T08:45Z)"
-    assert parsed.get("settings") == "interpolation_station_distance_homogeneous=40 num_additional_stations=3"
+    assert parsed.get("settings") == "estimate_radius_smooth=40 estimate_nearby_radius=1"
     assert parsed.get("unit_targets") == "speed=knots"
     # the lines of the estimate come before the warnings, which close the header
     keys = [key for key, _ in parsed.header]

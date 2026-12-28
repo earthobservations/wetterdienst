@@ -181,12 +181,12 @@ def test_a_request_without_a_window_cuts_nothing() -> None:
 
 
 def test_a_buffer_of_zero_does_not_count_zero_stations_for_a_window_on_today() -> None:
-    """`station_window_end_buffer=0` made every station that ends before today "closed": the count was 0 (#4423).
+    """`station_end_tolerance_days=0` made every station that ends before today "closed": the count was 0 (#4423).
 
     The lag is the rule's own, never the request's: the stations that end yesterday, as DWD's daily list does, count.
     """
     request = _dwd(
-        start=TODAY.strftime("%Y-%m-%d"), end=TODAY.strftime("%Y-%m-%d"), options={"station_window_end_buffer": 0}
+        start=TODAY.strftime("%Y-%m-%d"), end=TODAY.strftime("%Y-%m-%d"), options={"station_end_tolerance_days": 0}
     )
     old = dt.datetime(1950, 1, 1, tzinfo=UTC)
     df = _frame(
@@ -207,7 +207,7 @@ def test_all_stations_of_one_minute_data_do_not_pass_with_zero_stations_counted(
         start="2026-11-27",
         end="2026-11-27",
         settings=Settings(cache_disable=True),
-        options={"station_window_end_buffer": 0},
+        options={"station_end_tolerance_days": 0},
     )
     old = dt.datetime(1990, 1, 1, tzinfo=UTC)
     rows = [(f"{i:05d}", old, TODAY - DAY) for i in range(1356)]
@@ -341,7 +341,7 @@ def test_a_rank_is_counted_and_walked_as_it_was(monkeypatch: pytest.MonkeyPatch)
 
 def test_a_name_is_walked_by_the_start_of_the_list_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     """`filter_by_name` cut the stations by the request's buffer already; the walk leaves its stations as they are."""
-    request = _dwd(start="2022-02-18", end="2022-02-18", options={"station_window_end_buffer": 3000})
+    request = _dwd(start="2022-02-18", end="2022-02-18", options={"station_end_tolerance_days": 3000})
     old = dt.datetime(1950, 1, 1, tzinfo=UTC)
     df = _frame(
         [("00001", old, dt.datetime(2015, 1, 1, tzinfo=UTC)), ("00002", dt.datetime(2030, 1, 1, tzinfo=UTC), None)],

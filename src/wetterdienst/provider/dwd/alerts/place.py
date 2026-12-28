@@ -5,7 +5,7 @@
 A DWD warning holds its areas twice: the polygons of the event area (the `geometry` of the row, `[longitude, latitude]`
 pairs as GeoJSON has them) and the entities it is issued for, each a named area with a `WARNCELLID` (the `area_names`
 and `warncell_ids`). A warning is for a point if a polygon contains it, and for a name or id if an area carries it.
-Nothing here needs more than the standard library: shapely is an extra, and a point in a polygon is a few lines.
+Nothing here needs more than the standard library: a point in a polygon is a few lines.
 
 A point on the edge of a polygon is inside, so a point on the border between two warned areas is in both. A hole
 (`EXCLUDE_POLYGON`, the land inside a warning for the sea) is outside, and its edge inside.

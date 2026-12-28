@@ -9,9 +9,11 @@ whose file NCEI could not give, and the answer says so, once for the request.
 
 from __future__ import annotations
 
+import datetime as dt
 import gzip
 import http.server
 import logging
+import math
 import socket
 import threading
 import time
@@ -21,6 +23,7 @@ from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 from urllib.parse import urlparse
 
+import polars as pl
 import pytest
 from aiohttp import ClientResponseError, ClientTimeout
 
@@ -40,7 +43,6 @@ from wetterdienst.util.response_warnings import (
 if TYPE_CHECKING:
     from pathlib import Path
 
-    import polars as pl
 
 NCEI = "https://www.ncei.noaa.gov/pub/data/ghcn/daily/by_station/{id}.csv.gz"
 AWS = "https://noaa-ghcn-pds.s3.amazonaws.com/csv.gz/by_station/{id}.csv.gz"
@@ -426,19 +428,15 @@ def test_the_warning_of_many_stations_is_one_and_lists_the_first_ten() -> None:
 
 
 def test_an_estimate_tells_the_fallback_once_and_only_for_the_stations_it_used() -> None:
-    """`interpolate` and `summarize` count the stations read from the mirror in one `source-fallback`, not each.
-
-    The station the estimate stopped at and did not use (`forget`) is not counted.
-    """
+    """`interpolate` and `summarize` count the stations read from the mirror in one `source-fallback`, not each."""
     from wetterdienst.model.parameter_rows import EstimateLeftOut  # noqa: PLC0415
     from wetterdienst.util.response_warnings import SkipCause  # noqa: PLC0415
 
     left_out = EstimateLeftOut()
     begin_response()
-    for station in ("A", "B", "C"):
+    for station in ("A", "B"):
         left_out.collected(station)
         left_out.fell_back(station, SkipCause.FAILED, "NCEI", "the mirror")
-    left_out.forget("C")
     left_out.warn()
     (warning,) = recorded_warnings()
     assert warning["code"] == SOURCE_FALLBACK
@@ -641,3 +639,56 @@ def test_an_unreadable_body_of_the_mirror_is_not_kept_in_the_cache_either(
     assert df.get_column("value").to_list() == pytest.approx([25.9, 24.0])
     assert mirror.hits == 2
     assert [warning["code"] for warning in recorded_warnings()] == [SOURCE_FALLBACK]
+
+
+def test_an_interpolation_asks_a_failing_ncei_once_for_all_its_rounds(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stations that come in for gaps are asked of the mirror at once, as those of the first round (GH-5191)."""
+    pytest.importorskip("utm")
+    point = (52.0, 5.0)
+    # two rings around the point: the outer one comes in for the day the inner one has a gap on
+    positions = {
+        f"NLE000{ring}{index}": (
+            point[0] + radius * math.cos(2 * math.pi * index / 5 + turn),
+            point[1] + radius * math.sin(2 * math.pi * index / 5 + turn) / math.cos(math.radians(point[0])),
+        )
+        for ring, radius, turn in ((0, 0.1, 1.0), (1, 0.2, 1.3))
+        for index in range(5)
+    }
+    ids = list(positions)
+    days = [f"202609{day:02d}" for day in range(1, 11)]
+    bodies = {
+        station_id: ghcnd_by_station(
+            [
+                (station_id, day, "TMAX", "240", "", "", "E")
+                for day in days
+                if not (station_id == "NLE00001" and day == "20260903")
+            ]
+        )
+        for station_id in ids
+    }
+    calls = _serve(monkeypatch, ncei=_no_connection, aws=bodies)
+    stations = pl.DataFrame(
+        {
+            "resolution": ["daily"] * len(ids),
+            "dataset": ["data"] * len(ids),
+            "station_id": ids,
+            "start_timestamp": [dt.datetime(1951, 1, 1, tzinfo=dt.UTC)] * len(ids),
+            "end_timestamp": [dt.datetime(2026, 10, 1, tzinfo=dt.UTC)] * len(ids),
+            "latitude": [positions[i][0] for i in ids],
+            "longitude": [positions[i][1] for i in ids],
+            "elevation": [1.0] * len(ids),
+            "name": ids,
+        }
+    )
+    monkeypatch.setattr(NoaaGhcnRequest, "_all", lambda _: stations.lazy())
+
+    NoaaGhcnRequest(
+        parameters=["daily/data/temperature_air_max_2m"],
+        start="2026-09-01",
+        end="2026-09-10",
+        settings=Settings(cache_disable=True),
+    ).interpolate(point)
+
+    asked = _asked(calls)
+    assert len(asked) > 6
+    assert sum("ncei" in url for url in asked) == 1

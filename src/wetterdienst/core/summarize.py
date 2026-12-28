@@ -164,7 +164,7 @@ def request_stations(
         request.summarizable_parameters,
         zero_is_unknown=zero_is_unknown,
     )
-    warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude), kind="summary")
+    warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude))
     unanswerable = unanswerable_at_elevation(counts, elevation)
     if unanswerable and unanswerable == set(counts):
         # every parameter asked for falls with height and not one station in reach reports one:
@@ -262,7 +262,7 @@ def apply_station_values_per_parameter(
         # blended here, but the question the radius answers is the same one: how far away a
         # measurement still says something about the target point, which depends on how long the
         # quantity was accumulated for
-        station_distance = options.geo_station_distance_for(parameter.name, dataset.resolution.name)
+        station_distance = options.estimate_radius_for(parameter.name, dataset.resolution.name)
         if station["distance"] > station_distance:
             log.info(f"Station for parameter {parameter.name} is too far away")
             continue
@@ -312,11 +312,11 @@ def apply_station_values_per_parameter(
         if reduced is None:  # pragma: no cover - the check above turns such a station away already
             continue
         result_series_param = reduced.rename(station["station_id"])
-        contributed |= _take_station_values(param_data, result_series_param, options)
+        contributed |= _take_station_values(param_data, result_series_param)
     return contributed
 
 
-def _take_station_values(param_data: _ParameterData, series: pl.Series, options: Options) -> bool:
+def _take_station_values(param_data: _ParameterData, series: pl.Series) -> bool:
     """Take a station's readings as a column of the parameter, and say whether they were.
 
     `finished` is the rule that stood alone before GH-5169 and still says how far the walk reads while a value is
@@ -325,13 +325,7 @@ def _take_station_values(param_data: _ParameterData, series: pl.Series, options:
     columns = param_data.values.drop("timestamp")
     missing = columns.select(pl.all_horizontal(pl.all().is_null())).to_series() if columns.width else None
     fills = bool((series.is_not_null() if missing is None else missing & series.is_not_null()).any())
-    if not param_data.finished and extract_station_values(
-        param_data,
-        series,
-        min_gain_of_value_pairs=options.geo_min_gain_of_value_pairs,
-        num_additional_stations=options.geo_num_additional_stations,
-        valid_station_groups_exists=True,
-    ):
+    if not param_data.finished and extract_station_values(param_data, series):
         return True
     if fills:
         param_data.values = param_data.values.with_columns(series)

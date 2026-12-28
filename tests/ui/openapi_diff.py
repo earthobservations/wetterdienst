@@ -59,8 +59,101 @@ from typing import Any
 #: and `timestamp_position` (`coverage`, `glossary`, the `metadata` block).
 CLOSED_RESPONSE_ENUMS = frozenset({"aggregation", "timestamp_position"})
 
+#: why the options of an estimate that said how many stations to read are accepted as gone
+_ESTIMATE_OPTIONS_GONE = "removed before 1.0: how many stations an estimate reads follows from the data (GH-5191)"
+_RENAMED = "renamed (GH-5183): a request with an old name is still answered until 1.0.0"
+_ANSWER = "renamed (GH-5183): the answer of `settings` and `with_metadata` names the options anew"
+
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
-ACCEPTED_BREAKS: dict[str, str] = {}
+ACCEPTED_BREAKS: dict[str, str] = {
+    "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsDict is no longer one of the alternatives": _ANSWER,  # noqa: E501
+    "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsDict was added to the alternatives of the answer": _ANSWER,  # noqa: E501
+    "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsOgcFeatureCollection is no longer one of the alternatives": _ANSWER,  # noqa: E501
+    "GET /api/v1/interpolate 200 application/json: _InterpolatedValuesWithSettingsOgcFeatureCollection was added to the alternatives of the answer": _ANSWER,  # noqa: E501
+    "GET /api/v1/interpolate: parameter interpolation_station_distance (query) was removed": _RENAMED,
+    "GET /api/v1/interpolate: parameter interpolation_station_distance_heterogeneous (query) was removed": _RENAMED,
+    "GET /api/v1/interpolate: parameter interpolation_station_distance_homogeneous (query) was removed": _RENAMED,
+    "GET /api/v1/interpolate: parameter use_nearby_station_distance (query) was removed": _RENAMED,
+    "GET /api/v1/settings 200 application/json.interpolate: member interpolation_station_distance was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.interpolate: member interpolation_station_distance_heterogeneous was removed": _ANSWER,  # noqa: E501
+    "GET /api/v1/settings 200 application/json.interpolate: member interpolation_station_distance_homogeneous was removed": _ANSWER,  # noqa: E501
+    "GET /api/v1/settings 200 application/json.interpolate: member skip_criteria was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.interpolate: member skip_empty was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.interpolate: member skip_threshold was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.interpolate: member station_distance_resolution_factors was removed": _ANSWER,  # noqa: E501
+    "GET /api/v1/settings 200 application/json.interpolate: member use_nearby_station_distance was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.summarize: member skip_criteria was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.summarize: member skip_empty was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.summarize: member skip_threshold was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.summarize: member station_distance_resolution_factors was removed": _ANSWER,  # noqa: E501
+    "GET /api/v1/settings 200 application/json.summarize: member summary_station_distance was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.summarize: member summary_station_distance_heterogeneous was removed": _ANSWER,  # noqa: E501
+    "GET /api/v1/settings 200 application/json.summarize: member summary_station_distance_homogeneous was removed": _ANSWER,  # noqa: E501
+    "GET /api/v1/settings 200 application/json.values: member limits was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.values: member skip_criteria was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.values: member skip_empty was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.values: member skip_threshold was removed": _ANSWER,
+    "GET /api/v1/settings 200 application/json.values: member station_window_end_buffer was removed": _ANSWER,
+    "GET /api/v1/settings: parameter interpolation_station_distance (query) was removed": _RENAMED,
+    "GET /api/v1/settings: parameter interpolation_station_distance_heterogeneous (query) was removed": _RENAMED,
+    "GET /api/v1/settings: parameter interpolation_station_distance_homogeneous (query) was removed": _RENAMED,
+    "GET /api/v1/settings: parameter limits (query) was removed": _RENAMED,
+    "GET /api/v1/settings: parameter skip_criteria (query) was removed": _RENAMED,
+    "GET /api/v1/settings: parameter skip_empty (query) was removed": _RENAMED,
+    "GET /api/v1/settings: parameter skip_threshold (query) was removed": _RENAMED,
+    "GET /api/v1/settings: parameter station_window_end_buffer (query) was removed": _RENAMED,
+    "GET /api/v1/settings: parameter summary_station_distance (query) was removed": _RENAMED,
+    "GET /api/v1/settings: parameter summary_station_distance_heterogeneous (query) was removed": _RENAMED,
+    "GET /api/v1/settings: parameter summary_station_distance_homogeneous (query) was removed": _RENAMED,
+    "GET /api/v1/settings: parameter use_nearby_station_distance (query) was removed": _RENAMED,
+    "GET /api/v1/stations: parameter station_window_end_buffer (query) was removed": _RENAMED,
+    "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsDict is no longer one of the alternatives": _ANSWER,  # noqa: E501
+    "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsDict was added to the alternatives of the answer": _ANSWER,  # noqa: E501
+    "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsOgcFeatureCollection is no longer one of the alternatives": _ANSWER,  # noqa: E501
+    "GET /api/v1/summarize 200 application/json: _SummarizedValuesWithSettingsOgcFeatureCollection was added to the alternatives of the answer": _ANSWER,  # noqa: E501
+    "GET /api/v1/summarize: parameter summary_station_distance (query) was removed": _RENAMED,
+    "GET /api/v1/summarize: parameter summary_station_distance_heterogeneous (query) was removed": _RENAMED,
+    "GET /api/v1/summarize: parameter summary_station_distance_homogeneous (query) was removed": _RENAMED,
+    "GET /api/v1/values 200 application/json: _ValuesWithSettingsDict is no longer one of the alternatives": _ANSWER,
+    "GET /api/v1/values 200 application/json: _ValuesWithSettingsDict was added to the alternatives of the answer": _ANSWER,  # noqa: E501
+    "GET /api/v1/values 200 application/json: _ValuesWithSettingsOgcFeatureCollection is no longer one of the alternatives": _ANSWER,  # noqa: E501
+    "GET /api/v1/values 200 application/json: _ValuesWithSettingsOgcFeatureCollection was added to the alternatives of the answer": _ANSWER,  # noqa: E501
+    "GET /api/v1/values: parameter limits (query) was removed": _RENAMED,
+    "GET /api/v1/values: parameter skip_criteria (query) was removed": _RENAMED,
+    "GET /api/v1/values: parameter skip_empty (query) was removed": _RENAMED,
+    "GET /api/v1/values: parameter skip_threshold (query) was removed": _RENAMED,
+    "GET /api/v1/values: parameter station_window_end_buffer (query) was removed": _RENAMED,
+    (
+        "GET /api/v1/interpolate: parameter min_gain_of_value_pairs (query): default changed from 0.1 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/interpolate: parameter num_additional_stations (query): default changed from 3 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/summarize: parameter min_gain_of_value_pairs (query): default changed from 0.1 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/summarize: parameter num_additional_stations (query): default changed from 3 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings 200 application/json.interpolate: member min_gain_of_value_pairs was removed"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings 200 application/json.interpolate: member num_additional_stations was removed"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings 200 application/json.summarize: member min_gain_of_value_pairs was removed"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings 200 application/json.summarize: member num_additional_stations was removed"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings: parameter min_gain_of_value_pairs (query): default changed from 0.1 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings: parameter num_additional_stations (query): default changed from 3 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+}
 
 _METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 

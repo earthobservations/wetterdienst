@@ -147,28 +147,33 @@ class KnmiObservationValues(TimeseriesValues):
         # (`_edr_read`): both belong to one walk (`query`)
         self._edr: edr.EdrReader | None = None
         self._edr_reads: dict[tuple[str, str], dict[str, edr.Reading]] = {}
+        #: the requests `_check_quota` has counted for this walk
+        self._requests_counted = 0
 
     def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
         """Answer each station of the request; what the EDR API gave is kept for the walk and no longer.
 
         A query that cannot be read within the quota of the key for an hour is refused before the walk (`_check_quota`).
         """
-        self._edr = None
-        self._edr_reads.clear()
+        self._begin_or_end_walk()
         self._check_quota()
         try:
             yield from super().query(**rows)
         finally:
             # a result keeps the values object, and so what is held here, for as long as its caller keeps it
-            self._edr = None
-            self._edr_reads.clear()
+            self._begin_or_end_walk()
+
+    def _forget_walk_state(self) -> None:
+        self._edr = None
+        self._edr_reads.clear()
+        self._requests_counted = 0
 
     def _check_quota(self) -> None:
         """Refuse a query that takes more requests than the quota of the key for an hour, before anything is asked.
 
         The requests are counted as the walk makes them (`edr.estimate_requests`, batch by batch), less those whose
-        answer the cache holds. A walk that stops where the data says (interpolation, summary) reads the one station in
-        hand, and a few of them, and is left alone.
+        answer the cache holds. A walk that stops where the data says (summary) reads the one station
+        in hand, and a few of them, and is left alone.
 
         Raises:
             RequestError: the query takes more than `edr.MAX_REQUESTS` requests that are not cached.
@@ -178,7 +183,8 @@ class KnmiObservationValues(TimeseriesValues):
         start_date, end_date = self._sr.start, self._sr.end
         if not self._fetch_ahead_allowed or not start_date or not end_date or "wigos_id" not in self._sr.df.columns:
             return
-        total = 0
+        # the rounds of an interpolation are one query to the quota
+        total = self._requests_counted
         for resolution_name, dataset_name in self._sr.df.select("resolution", "dataset").unique().rows():
             dataset = self._sr.request.metadata[resolution_name][dataset_name]
             resolution = dataset.resolution.value
@@ -199,9 +205,11 @@ class KnmiObservationValues(TimeseriesValues):
             msg = (
                 f"This query takes {total:,} requests of KNMI's EDR API, which allows {edr.MAX_REQUESTS:,} an hour "
                 "for a key. Ask for a narrower range or fewer stations (the stations of one query that are read "
-                "together share a request, a shorter range fits more of them in one)."
+                "together share a request, a shorter range fits more of them in one). An interpolation takes a shorter "
+                "range or a smaller station distance."
             )
             raise RequestError(msg)
+        self._requests_counted = total
 
     def _count_requests(
         self,
@@ -218,8 +226,8 @@ class KnmiObservationValues(TimeseriesValues):
         planned = edr.estimate_requests(
             len(rows), first, last, resolution=resolution, now=_now(), parameters=len(names), batch=batch
         )
-        if planned <= edr.MAX_REQUESTS:
-            # what the cache holds can only make it fewer
+        if planned <= edr.MAX_REQUESTS and not self._walk_held:
+            # what the cache holds can only make it fewer. The counts of rounds are added up, so there it must be exact
             return planned
         uncached = 0
         kwargs = edr.client_kwargs(settings)
@@ -328,7 +336,7 @@ class KnmiObservationValues(TimeseriesValues):
         Empty if the station in hand has no WIGOS identifier to ask by. As many as fit the memory that is held before
         the first is handed over (`edr.MEMORY_POINTS`: a long range is a station at a time, a day is all of them), and
         no more than `edr.STATIONS_AT_MOST`; only the station in hand where the walk stops where the data says
-        (interpolation, summary), and no more than the rank asked for.
+        (summary), and no more than the rank asked for.
         """
         if "wigos_id" not in self._sr.df.columns:
             return []

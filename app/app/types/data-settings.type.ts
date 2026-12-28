@@ -21,8 +21,6 @@ export interface DataSettings {
   stationDistanceHeterogeneous: number
   /** Per-parameter overrides of the two radii above, keyed by canonical parameter name. */
   useStationDistancePerParameter: Record<string, number>
-  minGainOfValuePairs: number
-  numAdditionalStations: number
 }
 
 /**

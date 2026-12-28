@@ -155,10 +155,9 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "station-skipped",
         "stations",
-        "A station is left out because `skip_empty` is on and the share of actual values in its rows is below "
-        "`skip_threshold`.",
-        "Lower `skip_threshold`, or turn `skip_empty` off, to have the station's rows.",
-        "Requests that read values, with `skip_empty`; `drop_nulls` does not matter.",
+        "A station is left out because the share of actual values in its rows is below `min_coverage`.",
+        "Lower `min_coverage`, or leave it out, to have the station's rows.",
+        "Requests that read values, with `min_coverage`; `drop_nulls` does not matter.",
     ),
     WarningCode(
         "positions-unavailable",
@@ -244,14 +243,25 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "deprecated-parameter",
         "parameters",
-        "The request used the old name of a parameter that was renamed, which is accepted as an alias. The message "
-        "gives the new name, the release that renamed it, and the earliest release that may remove the alias: an "
-        "alias lasts at least two minor releases and is removed only in a major release. No alias is declared "
-        "today: a name renamed before 1.0 is refused with an error that names the new one, so this warning begins "
-        "with the first rename after 1.0.",
-        "Use the new name. A REST answer carries the `Deprecation` header as well, and Python a `DeprecationWarning`.",
+        "The request used the old name of a parameter that was renamed, which is accepted as an alias, or gave a "
+        "parameter that is gone and ignored until 1.0 (`min_gain_of_value_pairs`, `num_additional_stations`). For a "
+        "rename the message gives the new name, the release that renamed it, and the earliest release that may remove "
+        "the alias: an alias lasts at least two minor releases and is removed only in a major release. No alias is "
+        "declared today: a name renamed before 1.0 is refused with an error that names the new one, so as for a rename "
+        "this warning begins with the first one after 1.0.",
+        "Use the new name, or leave the ignored parameter out. A REST answer to an old name carries the `Deprecation` "
+        "header as well, and Python a `DeprecationWarning`.",
         "Every request that names a parameter.",
         see=(("Parameter names", "usage/compatibility.md#parameter-names-units-and-timestamps"),),
+    ),
+    WarningCode(
+        "deprecated-option",
+        "parameters",
+        "The request named a query parameter as it was called before 1.0.0, such as `skip_empty` or `limits`. It was "
+        "read as the parameter the message gives. The answer carries the `Deprecation` header as well.",
+        "Write the new name. The old names are read until 1.0.0.",
+        "REST requests to `stations`, `values`, `interpolate`, `summarize` and `settings`.",
+        see=(("Renamed options", "usage/settings.md#renamed-options"),),
     ),
     # -- files and the source
     WarningCode(
@@ -518,11 +528,10 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "which the list does not say), and the value of the option that reaches it. Where no station of the list has "
         "a record in the window it says so and suggests no distance. One warning for the parameters of a dataset "
         "that share a distance.",
-        "Raise the option the message names to the value it gives: `interpolation_station_distance_homogeneous`, "
-        "`_heterogeneous` or the per-parameter `interpolation_station_distance` for `interpolate`, `summary_` for "
-        "`summarize` (`geo_station_distance*` in the library). Where the message gives no value, no distance "
-        "reaches a station: move the window as it says, or for a resolution factor of 0 change "
-        "`geo_station_distance_resolution_factors` (the library's option; over REST and in a tool it is the host's "
+        "Raise the option the message names to the value it gives: `estimate_radius_smooth`, "
+        "`estimate_radius_patchy` or the per-parameter `estimate_radius`. Where the message gives no value, no "
+        "distance reaches a station: move the window as it says, or for a resolution factor of 0 change "
+        "`estimate_radius_factors` (the library's option; over REST and in a tool it is the host's "
         "setting). Where the list holds no station with a position for the dataset, no distance helps either.",
         "`interpolate` and `summarize`. Not told where stations are in reach and hold nothing for the window, nor "
         "where `positions-unavailable` says the stations have no position.",
@@ -531,11 +540,12 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "point-not-surrounded",
         "estimates",
-        "The stations of a parameter gave values and no four of them surround the point, so its rows are null. The "
-        "message says how many stations gave a value within the distance, how near the nearest is and which option "
-        "widens the distance.",
-        "Widen the distance as the message says, or use `summarize`, which needs no station around the point.",
-        "`interpolate`. Not told where four stations surround the point: the nulls are gaps of the readings then.",
+        "The stations within the distance, or those of them that gave a value, do not surround the point, so every "
+        "row of a parameter is null. The message says how many stations are listed within the distance, how near the "
+        "nearest is and, where a wider distance may help, which option widens it.",
+        "Widen the distance where the message says so, or use `summarize`, which needs no station around the point.",
+        "`interpolate`. Not told where the stations with a value at some time, taken together, surround the point: "
+        "the nulls are gaps of the readings then.",
         see=(("Interpolation", "usage/interpolation.md#when-the-answer-is-empty-or-null"),),
     ),
     WarningCode(
@@ -562,7 +572,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "cannot answer the parameters the message names at that elevation. Where something else was answered, the "
         "rest of the result stands.",
         "Ask without `elevation`, which leaves no station out for it. For an estimate at a station, ask by its "
-        "coordinates instead. Where an interpolation has fewer than four stations in reach, that alone answers only "
+        "coordinates instead. Where an interpolation has fewer than three stations in reach, that alone answers only "
         "from a station within 1 km: widen the station distance, or use `summarize`.",
         "`interpolate` and `summarize` with an `elevation`, or at a station (`station`), which asks at the station's "
         "own elevation.",

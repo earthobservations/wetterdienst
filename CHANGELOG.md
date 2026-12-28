@@ -16,28 +16,49 @@ Types of changes:
 
 ## [Unreleased]
 
+### Deprecated
+
+- REST API: the old names of the renamed options are still taken and translated, with a
+  `deprecated-option` warning and a `Deprecation` header, until 1.0.0 (GH-5183)
+
 ### Changed
 
+- **Breaking**: options are renamed, the same in Python, the command line, REST and MCP: the
+  `*station_distance*` of an estimate are `estimate_radius*`, `geo_use_nearby_station_distance` is
+  `estimate_nearby_radius`, `skip_empty` with `skip_threshold` is `min_coverage`, `skip_criteria` is
+  `min_coverage_by`, `limits` is `value_limits` and `station_window_end_buffer` is
+  `station_end_tolerance_days`. Python, the command line and MCP refuse an old name with the new
+  one. `min_coverage=0` (new) skips nothing, whatever `WD_TS_MIN_COVERAGE` sets. Rename `WD_TS_*`
+  variables too: an old one is ignored with a warning. `/api/settings` and `with_metadata` answer
+  with the new names (GH-5183)
 - `summarize` can now give a value where it gave null although a station in reach had a reading: it
   reads on while the station list's dates say a station may have it, except where the list gives no
   dates (forecasts, IMGW and others), and for ECCC, KNMI and AEMET. It reads no station once every
-  timestamp has a value, so fewer for complete data. `geo_num_additional_stations` and
-  `geo_min_gain_of_value_pairs` only matter to it while a value is missing (GH-5169)
+  timestamp has a value, so fewer for complete data (GH-5169)
+- **Breaking**: `interpolate` weighs the stations around the point with natural neighbour weights
+  instead of a triangle of four, so values differ, and three surrounding stations are enough.
+  `taken_station_ids` names those with a weight, two or more as a rule: split it by its length.
+  Where no value can be given the rows are null rather than absent, and a long KNMI query can be
+  refused by its quota. See the migration guide (GH-5191)
+
+### Removed
+
+- **Breaking**: the options `geo_min_gain_of_value_pairs` and `geo_num_additional_stations` are
+  removed: take them out of `Options` calls and command lines, which refuse them. Their `WD_TS_*`
+  variables are ignored with a warning, as are the REST and MCP parameters until 1.0 (GH-5191)
+- **Breaking**: the `interpolation` extra no longer installs scipy and shapely; depend on them
+  yourself if your code imports them (GH-5191)
 
 ### Fixed
 
-- The documentation, the descriptions of `/interpolate` and of the MCP tool `interpolate`, and the
-  docstring said unclearly how many stations `interpolate` blends: it picks four that surround the
-  point and blends the three whose triangle the point lies in. A nearer one of them does not always
-  count more, as the method page had it (GH-5175)
 - **Breaking**: `interpolate` with an elevation (also `interpolate_by_station_id`, which asks at the
-  station's height) answered empty or null without a word where one to three stations of unknown
-  height were in reach and no station of known height gave the parameter. With nothing else to answer, it is now
-  refused with `NoStationsWithElevationError` (400), as `summarize` and four such stations are.
-  Ask by coordinates without an elevation; with fewer than four stations and none within 1 km, also
-  widen the distance or use `summarize`. A null interpolation that lost stations for their height now warns:
-  `elevation-unknown` where fewer than four are left or one within 1 km was left out, else
-  `point-not-surrounded` where four or more do not surround the point (GH-5170)
+  station's height) answered empty or null without a word where stations of unknown height were
+  listed in reach and no station of known height was. With nothing else to answer, it is now refused
+  with `NoStationsWithElevationError` (400). Ask by coordinates without an elevation; with fewer
+  than three stations and none within 1 km, also widen the distance or use `summarize`. A null
+  interpolation that lost stations for their height now warns: `elevation-unknown` where fewer than
+  three listed stations are left or one within 1 km was left out, else `point-not-surrounded` where
+  those left do not surround the point (GH-5170)
 
 ## [0.210.0] - 2026-12-27
 

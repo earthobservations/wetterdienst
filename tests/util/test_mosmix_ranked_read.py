@@ -236,7 +236,7 @@ def test_ranked_walk_with_skip_empty_judges_what_it_reads_past_the_stations_firs
     lookups: list[str],
 ) -> None:
     """The steps of the file are noted again at the second parse, and the walk skips and picks as before."""
-    options = Options(skip_empty=True, skip_threshold=0.5, drop_nulls=True)
+    options = Options(min_coverage=0.5, drop_nulls=True)
     expected = _stations("small", rank=1, options=options, parameter=("ttt",)).values().all().df
     assert expected["station_id"].unique().to_list() == [STATIONS[5]]
     for noted in (fetched, parsed, lookups):

@@ -197,7 +197,6 @@ describe('the picture of a station', () => {
       periods: 'historical',
       stations: '02290',
       shape: 'long',
-      skip_empty: 'false',
     })
     expect(JSON.parse(values.query.get('unit_targets')!)).toMatchObject({ temperature: 'degree_celsius' })
   })

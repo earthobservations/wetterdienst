@@ -23,7 +23,7 @@ An answer can be partial and still be no failure. `metadata.warnings` says what 
 | [`station-without-rows`](../warnings.md#station-without-rows) | a named station has no rows, others do |
 | [`stations-outside-window`](../warnings.md#stations-outside-window) | the window leaves stations out |
 | [`no-station-read`](../warnings.md#no-station-read) | the walk read no station |
-| [`station-skipped`](../warnings.md#station-skipped) | `skip_empty` dropped a station |
+| [`station-skipped`](../warnings.md#station-skipped) | `min_coverage` dropped a station |
 | [`positions-unavailable`](../warnings.md#positions-unavailable) | a search by place where stations have no position |
 | [`position-unplaced`](../warnings.md#position-unplaced) | a station with an impossible position |
 | [`step-without-resolution`](../warnings.md#step-without-resolution) | a station reports at a step no resolution has |
@@ -31,6 +31,7 @@ An answer can be partial and still be no failure. `metadata.warnings` says what 
 | [`parameter-ended`](../warnings.md#parameter-ended) | the source stopped publishing it |
 | [`period-not-published`](../warnings.md#period-not-published) | a period is not published |
 | [`period-not-narrowing`](../warnings.md#period-not-narrowing) | `periods` has no effect |
+| [`deprecated-option`](../warnings.md#deprecated-option) | an old name of a [renamed option](../settings.md#renamed-options) |
 | [`deprecated-parameter`](../warnings.md#deprecated-parameter) | an old parameter name |
 | [`file-skipped`](../warnings.md#file-skipped) | a file of the source was let go |
 | [`source-fallback`](../warnings.md#source-fallback) | a secondary source was read |
@@ -52,7 +53,7 @@ An answer can be partial and still be no failure. `metadata.warnings` says what 
 | [`extreme-flagged`](../warnings.md#extreme-flagged) | the extreme is a doubtful reading |
 | [`source-data-left-out`](../warnings.md#source-data-left-out) | an estimate lacks source data |
 | [`no-station-within-distance`](../warnings.md#no-station-within-distance) | no station near enough |
-| [`point-not-surrounded`](../warnings.md#point-not-surrounded) | no four stations surround the point |
+| [`point-not-surrounded`](../warnings.md#point-not-surrounded) | the stations do not surround the point |
 | [`parameter-not-estimated`](../warnings.md#parameter-not-estimated) | an estimate does not cover it |
 | [`elevation-unknown`](../warnings.md#elevation-unknown) | stations without elevation left out |
 | [`network-failed`](../warnings.md#network-failed) | `station-ids` could not read a network |
@@ -82,7 +83,7 @@ skipped directory is told on its own.
 - It carries `stations`, and its message names the datasets read at them: a provider says which station, not which of
   its
   files. A file that serves every station of the request is every station's.
-- A station is named whether its frame came back empty or `skip_empty` dropped it: it is missing for the failure, so it
+- A station is named whether its frame came back empty or `min_coverage` dropped it: it is missing for the failure, so it
   may carry `station-skipped` as well. The one exception is a rank walk that passed a station over and went on to fill
   its `rank`: the replaced ones are not named. A rank walk that ends short, or empty, names them all.
 - The message gives the cause, and its advice follows it:
@@ -173,7 +174,7 @@ expected to find empty stations and is not told.
 
 - A station has no rows when the source holds no values in the window, or, in the long shape with `drop_nulls` (the
   default), when all its values were null and left out. With `drop_nulls=false` and in the wide shape such a station has
-  rows and is not named. With `skip_empty` a station with any value is `station-skipped`'s.
+  rows and is not named. With `min_coverage` a station with any value is `station-skipped`'s.
 - A null with a `raw:` token is counted by `missing-value-marker`, `calm-wind-direction` or `rejected-by-plausibility`;
   one without is counted by none.
 - The message gives the window and what narrowed the request (`periods`, a run, a lead time), with what to ask instead.
@@ -181,7 +182,7 @@ expected to find empty stations and is not told.
   the ones read: "Station B was not read: the station list begins after the window's end, ..."
 - That holds also where no other station has rows, as long as one named station was read. Where all were read and none
   has rows, `parameter-without-rows` names them; where none was read, `no-station-read` does.
-- It is not told for an unknown id (`unknown-station`), a station of `file-skipped`, one `skip_empty` dropped, one whose
+- It is not told for an unknown id (`unknown-station`), a station of `file-skipped`, one `min_coverage` dropped, one whose
   dates were left out for another series (`other-window-left-out`), or for `interpolate` and `summarize`.
 - It is raised once the walk has read every station, so a stream the client stops, a walk that fails and a rank that
   ends
@@ -202,7 +203,7 @@ again in a loop.
   parameter asked for by name is told when no station has a row of it; a dataset asked for whole only when no station
   has
   a row of any of its parameters. A parameter that some stations have is not told for the others.
-- A station that begins after the window is not read; one skipped by `skip_empty` had rows; readings all null and left
+- A station that begins after the window is not read; one skipped by `min_coverage` had rows; readings all null and left
   out by `drop_nulls` are no rows. A dataset that needs a window is refused without one.
 - The message says `in the periods asked for`, `in the run issued` or `in the lead time asked for` where the request
   narrowed itself, and suggests another only where it can hold values (`icon_eu` has no long run).

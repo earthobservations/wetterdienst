@@ -353,7 +353,7 @@ def _one_report_per_hour(df: pl.DataFrame) -> pl.DataFrame:
 
     The kept reading is stamped with the full hour (15:00 for the METAR of 14:53), as DWD and ECCC stamp their hourly
     readings, the instant ones among them (DWD's are those of about ten minutes before the stamp). On the full-hour
-    grid that `interpolate` and `summarize` join on, a reading at :53 would count for nothing, and `skip_empty` counts
+    grid that `interpolate` and `summarize` join on, a reading at :53 would count for nothing, and `min_coverage` counts
     the rows of an hour by its truncated hour. The parameters of an hour come from the reports nearest to it each, so
     they may come from different reports. An hour in which a parameter has no value at all keeps one null for it,
     which only `drop_nulls=False` shows. The precipitation holds one reading an hour already (`_closes_its_hour`), and
@@ -660,11 +660,14 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
         Set and cleared here, on the values of this request: a walk is a generator, and the next request asks NCEI
         again. An estimate (`interpolate`, `summarize`) walks through this too.
         """
-        self._ncei_outage = None
+        self._begin_or_end_walk()
         try:
             yield from super().query(**rows)
         finally:
-            self._ncei_outage = None
+            self._begin_or_end_walk()
+
+    def _forget_walk_state(self) -> None:
+        self._ncei_outage = None
 
     def _download_daily(self, url: str, station_id: str, settings: Settings, *, primary: bool) -> _DailyFile:
         """Download the file of a station from one source and read it. A 429 is raised, never a failure to go round."""

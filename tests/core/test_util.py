@@ -223,8 +223,8 @@ PRECIPITATION = ("daily", "climate_summary", "precipitation_amount")
 def test_report_elevation_exclusions_raises_where_nothing_was_answered() -> None:
     """A request left unanswered by elevations alone is a question that cannot be answered as asked.
 
-    Rows of nulls are as unanswered as no rows: an interpolation wants four stations that surround
-    the point, so a parameter the exclusions leave with three holds columns and still comes back
+    Rows of nulls are as unanswered as no rows: an interpolation wants three stations that surround
+    the point, so a parameter the exclusions leave with two holds columns and still comes back
     null. Judged on the columns collected rather than on the frame, that case reads as answered and
     goes back to the caller silently, which is the whole thing this is here to do away with.
     """
@@ -239,11 +239,11 @@ def test_report_elevation_exclusions_raises_where_nothing_was_answered() -> None
             {},
             {TEMPERATURE: DroppedForElevation(9)},
             200.0,
-            stations_needed=4,
+            stations_needed=3,
         )
     # and the same for a parameter that never opened a row at all
     with pytest.raises(NoStationsWithElevationError, match=r"at 200\.0 m"):
-        report_elevation_exclusions(_answer(), {}, {TEMPERATURE: DroppedForElevation(9)}, 200.0, stations_needed=4)
+        report_elevation_exclusions(_answer(), {}, {TEMPERATURE: DroppedForElevation(9)}, 200.0, stations_needed=3)
 
 
 def test_report_elevation_exclusions_warns_where_something_still_answers(caplog: pytest.LogCaptureFixture) -> None:
@@ -256,7 +256,7 @@ def test_report_elevation_exclusions_warns_where_something_still_answers(caplog:
 
     df = _answer((*PRECIPITATION, 1.2), (*TEMPERATURE, None))
     with caplog.at_level(logging.WARNING):
-        report_elevation_exclusions(df, {}, {TEMPERATURE: DroppedForElevation(9)}, 200.0, stations_needed=4)
+        report_elevation_exclusions(df, {}, {TEMPERATURE: DroppedForElevation(9)}, 200.0, stations_needed=3)
     assert "daily/climate_summary/temperature_air_mean_2m" in caplog.text
     assert "the rest of the result stands" in caplog.text
 
@@ -275,7 +275,7 @@ def test_report_elevation_exclusions_counts_a_parameter_of_nulls_as_unanswered(
 
     df = _answer((*PRECIPITATION, None), (*TEMPERATURE, None))
     with caplog.at_level(logging.WARNING), pytest.raises(NoStationsWithElevationError):
-        report_elevation_exclusions(df, {}, {TEMPERATURE: DroppedForElevation(9)}, 200.0, stations_needed=4)
+        report_elevation_exclusions(df, {}, {TEMPERATURE: DroppedForElevation(9)}, 200.0, stations_needed=3)
     assert not caplog.text
 
 
@@ -294,10 +294,10 @@ def test_report_elevation_exclusions_keeps_quiet_where_the_answer_stands(caplog:
             {},
             {TEMPERATURE: DroppedForElevation(9)},
             200.0,
-            stations_needed=4,
+            stations_needed=3,
         )
         # and nothing was turned away at all
-        report_elevation_exclusions(_answer(), {}, {}, None, stations_needed=4)
+        report_elevation_exclusions(_answer(), {}, {}, None, stations_needed=3)
     assert not caplog.text
 
 
@@ -321,34 +321,6 @@ def test_collection_is_done_waits_for_a_parameter_that_has_yet_to_take_a_station
     assert not collection_is_done({}, set())
 
 
-def test_walk_was_done_at_asks_what_was_still_in_reach_at_the_distance_of_the_station() -> None:
-    """The walk that stopped at a far station was not done at a nearer one that was passed over (GH-3848).
-
-    Precipitation is finished, and temperature has no column yet and lost stations for want of an elevation. Its
-    furthest station with an elevation is at 10 km, so a station at 12 km finds nothing to wait for and the walk done,
-    and one at 8 km finds it waiting for temperature. The interpolation's other condition, that four stations
-    surround the point, is the caller's.
-    """
-    from wetterdienst.core.util import _ParameterData, walk_was_done_at  # noqa: PLC0415
-
-    grid = build_date_grid(Resolution.DAILY, dt.datetime(2022, 1, 1, tzinfo=UTC), dt.datetime(2022, 1, 3, tzinfo=UTC))
-    finished = _ParameterData(grid.with_columns(pl.Series("00011", [1.0, 2.0, 3.0])), finished=True)
-    arguments = {
-        "stations_by_id": {"near": {"distance": 8.0}, "far": {"distance": 12.0}},
-        "counts": {PRECIPITATION: StationsInReach(3, 3, 5.0), TEMPERATURE: StationsInReach(3, 3, 10.0)},
-        "param_dict": {PRECIPITATION: finished},
-        "options": Options(geo_station_distance_homogeneous=40, geo_station_distance_heterogeneous=20),
-        "elevation": 200.0,
-    }
-
-    assert walk_was_done_at("far", **arguments)
-    assert not walk_was_done_at("near", **arguments)
-    # four stations that surround the point are asked of by the caller
-    assert not walk_was_done_at("far", valid_group=False, **arguments)
-    # nothing collected is never done
-    assert not walk_was_done_at("far", **{**arguments, "param_dict": {}})
-
-
 def test_report_elevation_exclusions_does_not_blame_the_elevations_for_what_they_did_not_do(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -369,7 +341,7 @@ def test_report_elevation_exclusions_does_not_blame_the_elevations_for_what_they
             {TEMPERATURE: _ParameterData(kept)},
             {TEMPERATURE: DroppedForElevation(9)},
             200.0,
-            stations_needed=4,
+            stations_needed=3,
         )
     assert not caplog.text
 
@@ -379,8 +351,8 @@ def test_report_elevation_exclusions_refuses_only_where_a_parameter_took_nothing
 ) -> None:
     """A parameter that took not one station is refused; one that took some is named in the log.
 
-    With nothing taken there is nothing to interpolate from and nothing to wonder about. With three
-    taken and one lost, the count is the whole of the evidence -- those four may be four that would
+    With nothing taken there is nothing to interpolate from and nothing to wonder about. With two
+    taken and one lost, the count is the whole of the evidence -- those three may be three that would
     never have surrounded the point -- and refusing on that takes a frame away from a caller over a
     reason that may not be theirs.
     """
@@ -388,18 +360,18 @@ def test_report_elevation_exclusions_refuses_only_where_a_parameter_took_nothing
     from wetterdienst.exceptions import NoStationsWithElevationError  # noqa: PLC0415
 
     grid = build_date_grid(Resolution.DAILY, dt.datetime(2022, 1, 1, tzinfo=UTC), dt.datetime(2022, 1, 3, tzinfo=UTC))
-    kept = grid.with_columns(pl.Series(station_id, [None, None, None], dtype=pl.Float64) for station_id in "abc")
+    kept = grid.with_columns(pl.Series(station_id, [None, None, None], dtype=pl.Float64) for station_id in "ab")
     df = _answer((*TEMPERATURE, None))
     with caplog.at_level(logging.WARNING):
         report_elevation_exclusions(
-            df, {TEMPERATURE: _ParameterData(kept)}, {TEMPERATURE: DroppedForElevation(9)}, 200.0, stations_needed=4
+            df, {TEMPERATURE: _ParameterData(kept)}, {TEMPERATURE: DroppedForElevation(9)}, 200.0, stations_needed=3
         )
     assert "daily/climate_summary/temperature_air_mean_2m" in caplog.text
     caplog.clear()
     # nothing taken, and the stations that were turned away would have been enough
     with pytest.raises(NoStationsWithElevationError, match=r"nothing that can answer"):
-        report_elevation_exclusions(df, {}, {TEMPERATURE: DroppedForElevation(9)}, 200.0, stations_needed=4)
-    # a summary asks for one station, so the same three columns are three answers and go unmentioned
+        report_elevation_exclusions(df, {}, {TEMPERATURE: DroppedForElevation(9)}, 200.0, stations_needed=3)
+    # a summary asks for one station, so the same two columns are two answers and go unmentioned
     with caplog.at_level(logging.WARNING):
         report_elevation_exclusions(
             df, {TEMPERATURE: _ParameterData(kept)}, {TEMPERATURE: DroppedForElevation(9)}, 200.0, stations_needed=1
@@ -487,9 +459,9 @@ def test_report_elevation_exclusions_tells_of_fewer_stations_than_wanted(
 ) -> None:
     """A parameter that lost stations and has fewer left than wanted is named, however many it lost (GH-5170).
 
-    One station taken and one turned away is two, and an interpolation wants four: asking without an
+    One station taken and one turned away is two, and an interpolation wants three: asking without an
     elevation would not answer it either, but the answer is null and says which stations were left out.
-    Four or more taken is not the exclusions' doing.
+    Three or more taken is not the exclusions' doing.
     """
     from wetterdienst.core.util import _ParameterData, report_elevation_exclusions  # noqa: PLC0415
 
@@ -502,7 +474,7 @@ def test_report_elevation_exclusions_tells_of_fewer_stations_than_wanted(
             {TEMPERATURE: _ParameterData(grid.with_columns(nulls))},
             {TEMPERATURE: DroppedForElevation(3)},
             200.0,
-            stations_needed=4,
+            stations_needed=3,
         )
     assert not caplog.text
     with caplog.at_level(logging.WARNING):
@@ -511,7 +483,7 @@ def test_report_elevation_exclusions_tells_of_fewer_stations_than_wanted(
             {TEMPERATURE: _ParameterData(grid.with_columns(nulls[:1]))},
             {TEMPERATURE: DroppedForElevation(1)},
             200.0,
-            stations_needed=4,
+            stations_needed=3,
         )
     assert "daily/climate_summary/temperature_air_mean_2m" in caplog.text
 
@@ -657,7 +629,7 @@ def test_report_elevation_exclusions_names_the_uncertain_losses_beside_the_certa
             {maximum: _ParameterData(kept)},
             {TEMPERATURE: DroppedForElevation(5), maximum: DroppedForElevation(3)},
             200.0,
-            stations_needed=4,
+            stations_needed=3,
         )
     assert "daily/climate_summary/temperature_air_max_2m" in caplog.text
 
@@ -683,7 +655,7 @@ def test_report_elevation_exclusions_counts_a_station_near_enough_to_answer_alon
     def report(distance: float, nearby_station_distance: float | None) -> None:
         dropped = {TEMPERATURE: DroppedForElevation(count=1, nearest=distance)}
         report_elevation_exclusions(
-            df, param_dict, dropped, 200.0, stations_needed=4, nearby_station_distance=nearby_station_distance
+            df, param_dict, dropped, 200.0, stations_needed=3, nearby_station_distance=nearby_station_distance
         )
 
     with caplog.at_level(logging.WARNING):
@@ -742,7 +714,7 @@ def test_report_elevation_exclusions_claims_a_standing_result_only_where_there_i
             param_dict,
             {TEMPERATURE: DroppedForElevation(9)},
             200.0,
-            stations_needed=4,
+            stations_needed=3,
         )
     assert "the rest of the result stands" not in caplog.text
     caplog.clear()
@@ -753,7 +725,7 @@ def test_report_elevation_exclusions_claims_a_standing_result_only_where_there_i
             param_dict,
             {TEMPERATURE: DroppedForElevation(9)},
             200.0,
-            stations_needed=4,
+            stations_needed=3,
         )
     assert "the rest of the result stands" in caplog.text
 
@@ -801,7 +773,7 @@ def test_report_elevation_exclusions_names_a_nearby_station_lost_beside_others_k
             {TEMPERATURE: _ParameterData(kept)},
             {TEMPERATURE: DroppedForElevation(count=1, nearest=0.5)},
             200.0,
-            stations_needed=4,
+            stations_needed=3,
             nearby_station_distance=1.0,
         )
     assert "daily/climate_summary/temperature_air_mean_2m" in caplog.text

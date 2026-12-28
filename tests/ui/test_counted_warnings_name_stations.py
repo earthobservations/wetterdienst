@@ -189,7 +189,7 @@ def test_the_values_a_check_rejected_name_their_stations_too() -> None:
     """The three counted warnings tell the stations: here the numbers a hard check rejected at two stations."""
     begin_response()
     request = DwdObservationRequest(
-        parameters=[PARAMETER], **WINDOW, options=Options(limits={"temperature_air_mean_2m": (2, 3)})
+        parameters=[PARAMETER], **WINDOW, options=Options(value_limits={"temperature_air_mean_2m": (2, 3)})
     )
 
     request.filter_by_station_id(["00001", "00002"]).values().all()

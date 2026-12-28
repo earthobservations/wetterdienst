@@ -282,7 +282,8 @@ describe('explorer Page', () => {
 
   it('offers Show again when a setting sent empty becomes NaN', async () => {
     const { wrapper, vm } = await mountWithSelection(() => ({ values: [VALUE_ROW] }))
-    // a cleared number input is null
+    // the share is sent only where stations are skipped; a cleared number input is null
+    vm.dataSettings.skipEmpty = true
     vm.dataSettings.skipThreshold = null
     await wrapper.vm.$nextTick()
 
@@ -290,7 +291,7 @@ describe('explorer Page', () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain('12.3'))
     expect(vm.canFetch).toBe(false)
 
-    // sent as "NaN" where null is sent empty, so another request, though JSON writes both as null
+    // sent as "NaN" where null is sent as the default share, so another request, though JSON writes both as null
     vm.dataSettings.skipThreshold = Number.NaN
     await wrapper.vm.$nextTick()
     expect(vm.canFetch).toBe(true)
@@ -706,12 +707,12 @@ describe('explorer Page skip threshold', () => {
     useToast().clear()
   })
 
-  it('does not go down to 0, which the backend refuses', async () => {
-    // GH-2334: /api/values answers a skip_threshold of 0 with a 422, as the CLI and the setting
-    // refuse it; the lowest the input takes is the first step above 0
+  it('does not go down to 0, which unticking the box says', async () => {
+    // GH-2334: a share of 0 skips no station, which is what the unticked box says (GH-5183); the lowest the input takes
+    // is the first step above 0
     const sent: unknown[] = []
     const { wrapper, vm } = await mountWithSelection((event) => {
-      sent.push(getQuery(event).skip_threshold)
+      sent.push(getQuery(event).min_coverage)
       return { values: [VALUE_ROW] }
     })
     vm.dataSettings.skipEmpty = true
@@ -729,6 +730,25 @@ describe('explorer Page skip threshold', () => {
     await wrapper.findAll('button').find(b => b.text() === 'Show')!.trigger('click')
     await vi.waitFor(() => expect(sent).toEqual(['0.05']))
   })
+
+  it.each([
+    ['a share of 0 where no station is skipped', false, 0.8, '0'],
+    ['the share where stations are skipped', true, 0.8, '0.8'],
+    ['the default share for a cleared box', true, null, '0.95'],
+  ])('sends %s (GH-5183)', async (_, skipEmpty, skipThreshold, share) => {
+    const sent: Record<string, unknown>[] = []
+    const { wrapper, vm } = await mountWithSelection((event) => {
+      sent.push(getQuery(event))
+      return { values: [VALUE_ROW] }
+    })
+    Object.assign(vm.dataSettings, { skipEmpty, skipThreshold })
+    await wrapper.vm.$nextTick()
+
+    await wrapper.findAll('button').find(b => b.text() === 'Show')!.trigger('click')
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]!.min_coverage).toBe(share)
+    expect(Object.keys(sent[0]!).filter(key => key.startsWith('skip_'))).toEqual([])
+  })
 })
 
 describe('explorer Page settings from the server (GH-2359)', () => {
@@ -740,31 +760,28 @@ describe('explorer Page settings from the server (GH-2359)', () => {
       humanize: false,
       convert_units: true,
       unit_targets: { temperature: 'degree_fahrenheit', speed: 'knots', length_long: 'furlong', angle: 'degree' },
-      skip_empty: true,
-      skip_threshold: 0.8,
-      skip_criteria: 'max' as const,
+      min_coverage: 0.8,
+      min_coverage_by: 'max' as const,
       drop_nulls: false,
     }
     const geo = {
       ...common,
-      min_gain_of_value_pairs: 0.2,
-      num_additional_stations: 5,
-      station_distance_resolution_factors: { hourly: 1, daily: 2 },
+      estimate_radius_factors: { hourly: 1, daily: 2 },
     }
     return {
       values: { ...common, shape: 'wide' },
       interpolate: {
         ...geo,
-        use_nearby_station_distance: 2.5,
-        interpolation_station_distance: {},
-        interpolation_station_distance_homogeneous: 60,
-        interpolation_station_distance_heterogeneous: 30,
+        estimate_nearby_radius: 2.5,
+        estimate_radius: {},
+        estimate_radius_smooth: 60,
+        estimate_radius_patchy: 30,
       },
       summarize: {
         ...geo,
-        summary_station_distance: {},
-        summary_station_distance_homogeneous: 60,
-        summary_station_distance_heterogeneous: 30,
+        estimate_radius: {},
+        estimate_radius_smooth: 60,
+        estimate_radius_patchy: 30,
       },
     }
   }
@@ -780,8 +797,6 @@ describe('explorer Page settings from the server (GH-2359)', () => {
     stationDistanceHomogeneous: 40,
     stationDistanceHeterogeneous: 20,
     useStationDistancePerParameter: {},
-    minGainOfValuePairs: 0.1,
-    numAdditionalStations: 3,
   }
 
   // the server's settings, by the explorer's names
@@ -795,8 +810,6 @@ describe('explorer Page settings from the server (GH-2359)', () => {
     useNearbyStationDistance: 2.5,
     stationDistanceHomogeneous: 60,
     stationDistanceHeterogeneous: 30,
-    minGainOfValuePairs: 0.2,
-    numAdditionalStations: 5,
   }
 
   // the requests GET /api/settings got
@@ -843,9 +856,8 @@ describe('explorer Page settings from the server (GH-2359)', () => {
       humanize: 'true',
       convert_units: 'true',
       shape: 'wide',
-      skip_empty: 'true',
-      skip_threshold: '0.8',
-      skip_criteria: 'max',
+      min_coverage: '0.8',
+      min_coverage_by: 'max',
       drop_nulls: 'false',
     })
     expect(JSON.parse(String(query.unit_targets))).toEqual(useSettings().settings.value.units)
@@ -869,7 +881,8 @@ describe('explorer Page settings from the server (GH-2359)', () => {
 
     // and the page works on
     const query = await showQuery(wrapper, sent)
-    expect(query).toMatchObject({ humanize: 'true', shape: 'long', drop_nulls: 'true', skip_threshold: '0.95' })
+    expect(query).toMatchObject({ humanize: 'true', shape: 'long', drop_nulls: 'true' })
+    expect(query).toMatchObject({ min_coverage: '0' })
     expect(JSON.parse(String(query.unit_targets))).toMatchObject({ temperature: 'degree_celsius', speed: 'meter_per_second' })
     await vi.waitFor(() => expect(wrapper.text()).toContain('12.3'))
   })
@@ -938,8 +951,6 @@ describe('explorer Page settings from the server (GH-2359)', () => {
     ['stationDistanceHomogeneous', 10, 60, 'stationDistanceHomogeneous', '10'],
     ['stationDistanceHeterogeneous', 20, 30, 'stationDistanceHeterogeneous', '20'],
     ['useStationDistancePerParameter', { temperature_air_max_2m: 12 }, {}, 'stationDistancePerParameter', 'temperature_air_max_2m:12'],
-    ['minGainOfValuePairs', 0.5, 0.2, 'minGainOfValuePairs', '0.5'],
-    ['numAdditionalStations', 7, 5, 'numAdditionalStations', '7'],
   ])('keeps %s in the link, which reads it back, and leaves the server\'s own out', async (key, value, own, name, text) => {
     endpoints.push(registerEndpoint('/api/settings', () => serverSettings()))
     const { wrapper, vm } = await mountWithSelection(() => ({ values: [VALUE_ROW] }))
@@ -969,16 +980,16 @@ describe('explorer Page settings from the server (GH-2359)', () => {
       await held
       return serverSettings()
     }))
-    const wrapper = await mountSuspended(ExplorerPage, { route: '/explorer?provider=dwd&network=observation&stationDistanceHomogeneous=40&numAdditionalStations=99' })
+    const wrapper = await mountSuspended(ExplorerPage, { route: '/explorer?provider=dwd&network=observation&stationDistanceHomogeneous=40&useNearbyStationDistance=-1' })
     mounted.push(wrapper)
     const vm = wrapper.vm as any
     vm.dataSettings.dropNulls = false
     await vi.waitFor(() => expect(useRouter().currentRoute.value.query).toMatchObject({ dropNulls: 'false', stationDistanceHomogeneous: '40' }))
     // one out of bounds is no setting of the link
-    expect(useRouter().currentRoute.value.query).not.toHaveProperty('numAdditionalStations')
+    expect(useRouter().currentRoute.value.query).not.toHaveProperty('useNearbyStationDistance')
     release()
     await useServerSettings()
-    expect(vm.dataSettings).toMatchObject({ stationDistanceHomogeneous: 40, numAdditionalStations: 5 })
+    expect(vm.dataSettings).toMatchObject({ stationDistanceHomogeneous: 40, useNearbyStationDistance: 2.5 })
   })
 
   // a link may name no parameters, which selects the whole dataset: its radius is kept for those, and dropped for a name the backend would refuse (GH-4842)
@@ -1041,7 +1052,7 @@ describe('explorer Page settings from the server (GH-2359)', () => {
   it('keeps an infinite radius the server reports, which the request then leaves to it', async () => {
     endpoints.push(registerEndpoint('/api/settings', () => {
       const settings = serverSettings()
-      settings.interpolate.interpolation_station_distance_homogeneous = 'Infinity'
+      settings.interpolate.estimate_radius_smooth = 'Infinity'
       return settings
     }))
     const wrapper = await mountSuspended(ExplorerPage)
@@ -1081,7 +1092,7 @@ describe('explorer Page settings from the server (GH-2359)', () => {
   it('starts a new parameter\'s radius at 20 km where the server\'s heterogeneous one is infinite', async () => {
     endpoints.push(registerEndpoint('/api/settings', () => {
       const settings = serverSettings()
-      settings.interpolate.interpolation_station_distance_heterogeneous = 'Infinity'
+      settings.interpolate.estimate_radius_patchy = 'Infinity'
       return settings
     }))
     const wrapper = await mountSuspended(ExplorerPage)

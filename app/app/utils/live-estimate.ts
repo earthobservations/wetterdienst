@@ -1,6 +1,10 @@
 // The live example of interpolation and summary on the documentation's pages (GH-5175): what it asks the REST API, how the answer is read,
-// and the one thing it works out itself, the triangle of an interpolation. Pure, and with no import of the app, so that the script that records the
-// example's answers (`scripts/record-live-estimate.mjs`) asks with the same requests.
+// and the one thing it works out itself, the weights of an interpolation (`natural-neighbour.ts`). Pure, and with no import of the app but
+// that, so that the script that records the example's answers (`scripts/record-live-estimate.mjs`) asks with the same requests.
+
+// with its extension, as `node` runs this file for the recording script
+import type { XY } from './natural-neighbour.ts'
+import { naturalNeighbourWeights } from './natural-neighbour.ts'
 
 export type LiveMode = 'interpolation' | 'summary'
 
@@ -18,6 +22,9 @@ export const LIVE_DATASET = 'daily/climate_summary'
 
 /** The longest window, in days: daily values, and an example is no export */
 export const MAX_DAYS = 31
+
+/** How far around the point the stations are shown where an interpolation gave no value, in km: the search radius of daily values */
+export const ESTIMATE_REACH_KM = 40
 
 /** How many stations a summary shows around the point */
 export const SUMMARY_STATIONS = 5
@@ -37,6 +44,30 @@ export interface LiveRequest {
   end: string
 }
 
+/** A place the example offers, one press away */
+export interface LivePlace {
+  id: string
+  name: string
+  latitude: number
+  longitude: number
+  /** The height the point is given here, or null where none is set */
+  elevation: number | null
+  /** The height of the ground, which station pressure needs */
+  ground: number
+}
+
+/** The days the places other than the recorded one are asked for */
+export const PLACE_DAYS = { start: '2022-01-01', end: '2022-01-31' }
+
+/** Each shows something of its own: the recorded example, three other regions and a mountain range */
+export const LIVE_PLACES: LivePlace[] = [
+  { id: 'frankfurt', name: 'Frankfurt', latitude: 50, longitude: 8.9, elevation: null, ground: 120 },
+  { id: 'hamburg', name: 'Hamburg', latitude: 53.6, longitude: 10, elevation: null, ground: 10 },
+  { id: 'munich', name: 'Munich', latitude: 48.14, longitude: 11.58, elevation: null, ground: 520 },
+  { id: 'berlin', name: 'Berlin', latitude: 52.52, longitude: 13.4, elevation: null, ground: 40 },
+  { id: 'harz', name: 'Harz, 800 m', latitude: 51.8, longitude: 10.6, elevation: 800, ground: 800 },
+]
+
 export interface LiveStation {
   id: string
   name: string
@@ -50,7 +81,7 @@ export interface LiveStation {
 export interface LiveEstimate {
   date: string
   value: number | null
-  /** The ids of the stations the value was made of: up to four for an interpolation, one for a summary */
+  /** The ids of the stations the value was made of: those with a weight for an interpolation, one for a summary */
   taken: string[]
 }
 
@@ -65,6 +96,7 @@ export interface LiveData {
   processingNote: string
   /** What the backend says about an answer that is not all there */
   warnings: string[]
+  warningCodes: string[]
 }
 
 /** The parts of an estimate's answer (`/api/interpolate`, `/api/summarize` with `with_metadata` and `with_stations`) that are read */
@@ -73,7 +105,7 @@ export interface EstimateAnswer {
     provider?: { attribution?: string | null, license?: { name: string, url: string } | null }
     processing_note?: string
     parameters?: { unit_symbol?: string | null }[]
-    warnings?: { message?: string }[]
+    warnings?: { code?: string, message?: string }[]
   }
   stations?: StationRow[]
   values: { timestamp: string, value: number | null, taken_station_id?: string | null, taken_station_ids?: string[] | null }[]
@@ -119,17 +151,21 @@ export function estimateRequest(request: LiveRequest): { path: string, query: Re
 }
 
 /**
- * The request of the stations' own readings, `GET /api/values`: of the stations an interpolation took (`ids`), or for a summary, whose answer names
- * only the stations it took, of the nearest ones to the point.
+ * The request of the stations' own readings, `GET /api/values`: of the stations an interpolation took (`ids`), or where it took none, of those
+ * within reach; or for a summary, whose answer names only the stations it took, of the nearest ones to the point.
  */
 export function valuesRequest(request: LiveRequest, ids: readonly string[]): { path: string, query: Record<string, string> } {
   return {
     path: '/api/values',
     query: {
       ...baseQuery(request),
-      ...(request.mode === 'interpolation'
+      ...(request.mode === 'interpolation' && ids.length
         ? { stations: ids.join(',') }
-        : { latitude: String(request.latitude), longitude: String(request.longitude), rank: String(SUMMARY_STATIONS) }),
+        : {
+            latitude: String(request.latitude),
+            longitude: String(request.longitude),
+            ...(request.mode === 'summary' ? { rank: String(SUMMARY_STATIONS) } : { distance: String(ESTIMATE_REACH_KM) }),
+          }),
       with_stations: 'true',
     },
   }
@@ -160,15 +196,19 @@ export function liveData(estimate: EstimateAnswer, values: ValuesAnswer | null):
     station[dayOf(row.timestamp)] = row.value
   }
   const provider = estimate.metadata?.provider
+  // with no value at all the stations are those within reach, of which one without a reading has nothing to show
+  const nothing = estimates.every(row => row.value === null)
+  const shown = [...stations.values()].filter(station => !nothing || Object.values(readings[station.id] ?? {}).some(value => value !== null))
   return {
     estimates,
-    stations: [...stations.values()].sort((a, b) => a.distance - b.distance),
+    stations: shown.sort((a, b) => a.distance - b.distance),
     readings,
     unit: estimate.metadata?.parameters?.[0]?.unit_symbol ?? '',
     attribution: provider?.attribution ?? '',
     license: provider?.license ?? null,
     processingNote: estimate.metadata?.processing_note ?? '',
     warnings: (estimate.metadata?.warnings ?? []).map(warning => warning.message ?? '').filter(Boolean),
+    warningCodes: (estimate.metadata?.warnings ?? []).flatMap(warning => warning.code ? [warning.code] : []),
   }
 }
 
@@ -254,7 +294,7 @@ export function liveExplorerAddress(request: LiveRequest): string {
   return `/explorer?${query}`
 }
 
-// -------------------------------------------------------------------------------------------- the triangle of an interpolation
+// -------------------------------------------------------------------------------------------- the weights of an interpolation
 
 /** A point of UTM in metres: the backend's projection (`utm.from_latlon`), in the zone of `zone` for every station, as the backend places them */
 export function toUtm(latitude: number, longitude: number, zone: number): [number, number] {
@@ -306,66 +346,44 @@ export function utmZone(latitude: number, longitude: number): number {
   return Math.min(60, Math.floor((((longitude + 180) % 360) + 360) % 360 / 6) + 1)
 }
 
-export interface Triangle {
-  /** The three stations whose readings are weighted, and each one's share (their sum is 1) */
-  corners: { id: string, weight: number }[]
-  /** The station of the four that has no share */
-  others: string[]
-}
-
-type XY = [number, number]
-
-/** The barycentric shares of `p` in the triangle, or null where the triangle has no area */
-function shares(p: XY, [a, b, c]: [XY, XY, XY]): [number, number, number] | null {
-  const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
-  if (Math.abs(det) < 1)
-    return null
-  const u = ((b[1] - c[1]) * (p[0] - c[0]) + (c[0] - b[0]) * (p[1] - c[1])) / det
-  const v = ((c[1] - a[1]) * (p[0] - c[0]) + (a[0] - c[0]) * (p[1] - c[1])) / det
-  return [u, v, 1 - u - v]
-}
-
-/** How far `d` is outside the circle through `a`, `b`, `c`, as a share of its radius: below 0 inside */
-function outsideCircle(d: XY, [a, b, c]: [XY, XY, XY]): number {
-  const bx = b[0] - a[0]
-  const by = b[1] - a[1]
-  const cx = c[0] - a[0]
-  const cy = c[1] - a[1]
-  const det = 2 * (bx * cy - by * cx)
-  const x = (cy * (bx * bx + by * by) - by * (cx * cx + cy * cy)) / det
-  const y = (bx * (cx * cx + cy * cy) - cx * (bx * bx + by * by)) / det
-  const radius = Math.hypot(x, y)
-  return (Math.hypot(d[0] - a[0] - x, d[1] - a[1] - y) - radius) / radius
+export interface Share {
+  id: string
+  weight: number
 }
 
 /**
- * The triangle of the Delaunay triangulation of four stations that the point lies in, as the backend's interpolation takes it
- * (`_interpolate_group` of `core/interpolate.py`: a triangulation in UTM, and the three corners of the triangle that holds the point, weighted
- * linearly). Null where it is not certain which the backend took: stations nearly on one circle, or a point on no triangle.
+ * The weight of each station an interpolation was made of, from their positions in UTM: the answer names only the stations with a weight, and
+ * leaving out the others changes none of them. In the order of the stations given. Null where the positions give none.
  */
-export function triangleOf(point: { latitude: number, longitude: number }, stations: readonly { id: string, latitude: number, longitude: number }[]): Triangle | null {
-  if (stations.length !== 4)
+export function sharesOf(point: { latitude: number, longitude: number }, stations: readonly { id: string, latitude: number, longitude: number }[]): Share[] | null {
+  if (!stations.length)
     return null
+  if (stations.length === 1)
+    return [{ id: stations[0]!.id, weight: 1 }]
   const zone = utmZone(point.latitude, point.longitude)
-  const p = toUtm(point.latitude, point.longitude, zone)
-  const xy = stations.map(station => toUtm(station.latitude, station.longitude, zone))
-  const found: Triangle[] = []
-  for (let left = 0; left < 4; left++) {
-    const picked = [0, 1, 2, 3].filter(index => index !== left)
-    const corners = picked.map(index => xy[index]!) as [XY, XY, XY]
-    const weights = shares(p, corners)
-    if (!weights)
-      continue
-    const outside = outsideCircle(xy[left]!, corners)
-    // nearly on the circle: the two diagonals of the four are both as good, and which one Qhull takes is not ours to say
-    if (Math.abs(outside) < 1e-4)
-      return null
-    if (outside < 0 || weights.some(weight => weight < -1e-9))
-      continue
-    found.push({ corners: picked.map((index, at) => ({ id: stations[index]!.id, weight: Math.max(0, weights[at]!) })), others: [stations[left]!.id] })
+  const [px, py] = toUtm(point.latitude, point.longitude, zone)
+  const weights = naturalNeighbourWeights(stations.map((station): XY => {
+    const [x, y] = toUtm(station.latitude, station.longitude, zone)
+    return [x - px, y - py]
+  }))
+  return weights && stations.map((station, index) => ({ id: station.id, weight: weights[index]! }))
+}
+
+/** The corners of the area a set of stations spans, in turn around it; empty where they span none (fewer than three, or all on a line) */
+export function hullOf<T extends { latitude: number, longitude: number }>(stations: readonly T[]): T[] {
+  const sorted = [...stations].sort((a, b) => a.longitude - b.longitude || a.latitude - b.latitude)
+  const turn = (o: T, a: T, b: T) => (a.longitude - o.longitude) * (b.latitude - o.latitude) - (a.latitude - o.latitude) * (b.longitude - o.longitude)
+  const half = (points: T[]) => {
+    const chain: T[] = []
+    for (const point of points) {
+      while (chain.length >= 2 && turn(chain.at(-2)!, chain.at(-1)!, point) <= 0)
+        chain.pop()
+      chain.push(point)
+    }
+    return chain.slice(0, -1)
   }
-  // a point on an edge lies in two triangles, with the same two shares and none for the third
-  return found.length >= 1 ? found[0]! : null
+  const hull = [...half(sorted), ...half([...sorted].reverse())]
+  return hull.length >= 3 ? hull : []
 }
 
 // -------------------------------------------------------------------------------------------- words
@@ -374,6 +392,9 @@ export function triangleOf(point: { latitude: number, longitude: number }, stati
 export function valueText(value: number | null | undefined, unit: string): string {
   return value === null || value === undefined ? 'no value' : `${(Math.round(value * 10) / 10 || 0).toFixed(1)} ${unit}`.trim()
 }
+
+/** A weight as a whole percentage; a station the answer names has one, so a small one is not written as 0 % */
+export const weightText = (weight: number) => Math.round(weight * 100) || !weight ? `${Math.round(weight * 100)} %` : '<\u00A01\u00A0%'
 
 export const distanceText = (km: number) => `${km.toFixed(1)} km`
 
@@ -403,36 +424,30 @@ export interface DayView {
   rows: TableRow[]
   /** The ids of the stations the estimate of the day was made of */
   taken: string[]
-  /** The triangle of an interpolation, where it is certain which the backend took */
-  triangle: Triangle | null
+  /** The weights of an interpolation, or null where there are none to tell */
+  shares: Share[] | null
 }
 
 export function dayView(data: LiveData, request: LiveRequest, date: string): DayView {
   const estimate = data.estimates.find(row => row.date === date)
   const taken = estimate?.taken ?? []
   const takenStations = taken.map(id => data.stations.find(station => station.id === id)).filter(station => station !== undefined)
-  const triangle = request.mode === 'interpolation' ? triangleOf(request, takenStations) : null
+  const shares = request.mode === 'interpolation' ? sharesOf(request, takenStations) : null
   const rows = data.stations.map((station, slot): TableRow => {
     const used = taken.includes(station.id)
     let role = used ? 'taken' : 'not taken'
     if (request.mode === 'interpolation') {
       // the station's weight in the value of the day
-      const corner = triangle?.corners.find(c => c.id === station.id)
+      const share = shares?.find(s => s.id === station.id)
       if (!taken.length)
         role = 'none'
       else if (!used)
         role = '0 %'
-      else if (taken.length === 1)
-        role = '100 %'
-      else if (corner)
-        role = `${Math.round(corner.weight * 100)} %`
-      else role = triangle ? '0 %' : 'unknown'
+      else role = share ? weightText(share.weight) : 'unknown'
     }
-    // the fourth station of an interpolation is named with the three of the triangle, and has no part
-    const part = used && !(triangle && !triangle.corners.some(c => c.id === station.id))
-    return { station, slot, value: data.readings[station.id]?.[date] ?? null, role, used: part }
+    return { station, slot, value: data.readings[station.id]?.[date] ?? null, role, used }
   })
-  return { date, estimate: estimate?.value ?? null, rows, taken, triangle }
+  return { date, estimate: estimate?.value ?? null, rows, taken, shares }
 }
 
 /** The day shown first: of a summary the first on which another station is taken than on the first day, else the first */

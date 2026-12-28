@@ -20,6 +20,7 @@ import asyncio
 import datetime as dt
 import gc
 import logging
+import math
 import threading
 import time
 import types
@@ -399,6 +400,15 @@ def test_the_work_of_an_estimate_that_timed_out_ends_at_the_station_in_hand(
     the nearest stations have none.
     """
     slow.outside_window(*STATIONS)
+    if route == "interpolate":
+        # a ring around the point: every station is a neighbour of it, so the walk asks for all of them
+        ring = DwdObservationRequest._all(None).collect()  # noqa: SLF001  # ty: ignore[invalid-argument-type]
+        angles = [index * 2 * math.pi / ring.height for index in range(ring.height)]
+        ring = ring.with_columns(
+            latitude=pl.Series([50.2 + 0.1 * math.sin(angle) for angle in angles]),
+            longitude=pl.Series([8.2 + 0.15 * math.cos(angle) for angle in angles]),
+        )
+        monkeypatch.setattr(DwdObservationRequest, "_all", lambda self: ring.lazy())  # noqa: ARG005
     time_out_at(slow, monkeypatch, "00001")
     params = {
         "provider": "dwd",
@@ -612,19 +622,27 @@ def test_the_work_of_a_stream_that_timed_out_ends_at_the_station_in_hand(
 def test_the_walk_of_a_stream_that_timed_out_is_freed_without_a_collection(
     slow: SlowProvider, monkeypatch: pytest.MonkeyPatch, fmt: str
 ) -> None:
-    """As for a request: the stream's walk keeps nothing alive once its work has ended."""
+    """As for a request: the stream's walk keeps nothing alive once its work has ended.
+
+    The loop of the server outlives the response, as the chunk that was too late does (GH-5150): a `TestClient` outside
+    a `with` closes its loop with the response, which cancels the task that waits for that chunk, and what ends the
+    walk is then thrown away whatever the server does with it.
+
+    What the walk ends with is answered in its thread (`_next_chunk`). `_forget_failure` would free the walk too, so it
+    is taken out here; `tests/ui/test_client_that_left.py` holds it, with a station that raises.
+    """
+    monkeypatch.setattr(streaming, "_forget_failure", lambda _step: None)
     time_out_at(slow, monkeypatch, "00002", module=streaming)
     slow.outside_window(*STATIONS[2:6])
-    client = TestClient(restapi.app, raise_server_exceptions=False)
 
-    client.get("/api/v1/values", params=_params(STATIONS[:6], format=fmt))
-    slow.release()
+    async def run() -> None:
+        async with _async_client() as client:
+            await client.get("/api/v1/values", params=_params(STATIONS[:6], format=fmt))
+            slow.release()
+            await slow.until_ended()
+            await _until(slow.walk_is_freed, "the walk freed", 10)
 
-    async def freed() -> None:
-        await slow.until_ended()
-        await _until(slow.walk_is_freed, "the walk freed", 10)
-
-    asyncio.run(freed())
+    asyncio.run(run())
 
 
 @pytest.fixture
@@ -817,11 +835,11 @@ def test_the_rows_of_an_interpolation_are_not_all_calculated_once_the_answer_is_
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The rows with a reading at the same stations are calculated together: the work ends between two such groups."""
-    from tests.ui.test_geo_bounds import _ring_of_stations  # noqa: PLC0415
     from wetterdienst.core import interpolate  # noqa: PLC0415
     from wetterdienst.core.util import _ParameterData  # noqa: PLC0415
 
-    stations = _ring_of_stations(6)
+    angles = [index * math.pi / 3 for index in range(6)]
+    stations = {f"s{i}": (math.cos(a) * 1e4, math.sin(a) * 1e4, 10.0 + i) for i, a in enumerate(angles)}
     rows = 60
     timestamps = [dt.datetime(2020, 1, 1, tzinfo=dt.UTC) + dt.timedelta(days=day) for day in range(rows)]
     # six groups of rows: in each of them another of the stations has no reading
@@ -836,15 +854,15 @@ def test_the_rows_of_an_interpolation_are_not_all_calculated_once_the_answer_is_
     }
     searched: list[int] = []
     cancel = Cancellation()
-    search = interpolate.get_station_group_ids
+    weigh = interpolate.natural_neighbour_weights
 
     def counting(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
         searched.append(1)
         if len(searched) == 3:
             cancel.set("timeout")
-        return search(*args, **kwargs)
+        return weigh(*args, **kwargs)
 
-    monkeypatch.setattr(interpolate, "get_station_group_ids", counting)
+    monkeypatch.setattr(interpolate, "natural_neighbour_weights", counting)
 
     with cancellation.cancellable(cancel), pytest.raises(WorkAbandoned):
         interpolate.calculate_interpolation(0.0, 0.0, stations, param_dict, None)

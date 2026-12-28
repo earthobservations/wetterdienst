@@ -15,7 +15,7 @@ import { COMPARE_NETWORK, comparePath, MAX_SIDES } from '~/utils/compare-link'
 import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
 import { placeOfQuery } from '~/utils/place-link'
 import { defaultRange, HIGH_RESOLUTION_MAX_VALUES, lastDaysRange } from '~/utils/row-window'
-import { MAX_ADDITIONAL_STATIONS, MAX_STATION_DISTANCE, serverDataSettings } from '~/utils/server-settings'
+import { MAX_STATION_DISTANCE, serverDataSettings } from '~/utils/server-settings'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { requestUnitTargets } from '~/utils/unit-targets'
 
@@ -249,8 +249,6 @@ const startingSettings = ref<DataSettings>({
   stationDistanceHomogeneous: STATION_DISTANCE_DEFAULTS.homogeneous,
   stationDistanceHeterogeneous: STATION_DISTANCE_DEFAULTS.heterogeneous,
   useStationDistancePerParameter: {},
-  minGainOfValuePairs: 0.10,
-  numAdditionalStations: 3,
 })
 const settingsFromLink: Partial<DataSettings> = addressSettings(initialQuery)
 // What the link carries of the names and the conversion, read now: the address is rewritten as the page's state settles
@@ -504,8 +502,6 @@ watch(
     () => dataSettings.value.stationDistanceHomogeneous,
     () => dataSettings.value.stationDistanceHeterogeneous,
     () => dataSettings.value.useStationDistancePerParameter,
-    () => dataSettings.value.minGainOfValuePairs,
-    () => dataSettings.value.numAdditionalStations,
     selectedLeadTime,
   ],
   // A rejected navigation (e.g. superseded by a subsequent replace() before
@@ -1267,42 +1263,6 @@ function removeParameterDistance(id: string, paramName: string) {
                               {{ t('explorer.available') }}{{ t('common.colon') }} {{ selectedParameters.join(', ') }}
                             </span>
                           </div>
-                        </div>
-
-                        <div class="space-y-2">
-                          <div class="flex items-center gap-4">
-                            <label class="text-sm font-medium">{{ t('explorer.minGain') }}{{ t('common.colon') }}</label>
-                            <UInputNumber
-                              v-model="dataSettings.minGainOfValuePairs"
-                              :locale="formatLanguage"
-                              :min="0.01"
-                              :max="1"
-                              :step="0.01"
-                              size="sm"
-                              class="w-32"
-                            />
-                          </div>
-                          <p class="text-xs text-gray-500 dark:text-gray-400">
-                            {{ t('explorer.minGainHint') }}
-                          </p>
-                        </div>
-
-                        <div class="space-y-2">
-                          <div class="flex items-center gap-4">
-                            <label class="text-sm font-medium">{{ t('explorer.additionalStations') }}{{ t('common.colon') }}</label>
-                            <UInputNumber
-                              v-model="dataSettings.numAdditionalStations"
-                              :locale="formatLanguage"
-                              :min="0"
-                              :max="MAX_ADDITIONAL_STATIONS"
-                              :step="1"
-                              size="sm"
-                              class="w-32"
-                            />
-                          </div>
-                          <p class="text-xs text-gray-500 dark:text-gray-400">
-                            {{ t('explorer.additionalStationsHint') }}
-                          </p>
                         </div>
                       </div>
                     </template>

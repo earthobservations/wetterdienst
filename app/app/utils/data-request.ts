@@ -42,21 +42,14 @@ const OPTION_KEYS: Record<string, { name: string, kind: Kind }> = {
   humanize: { name: 'humanize', kind: 'bool' },
   convert_units: { name: 'convert_units', kind: 'bool' },
   shape: { name: 'shape', kind: 'text' },
-  skip_empty: { name: 'skip_empty', kind: 'bool' },
-  skip_threshold: { name: 'skip_threshold', kind: 'number' },
-  skip_criteria: { name: 'skip_criteria', kind: 'text' },
+  min_coverage: { name: 'min_coverage', kind: 'number' },
+  min_coverage_by: { name: 'min_coverage_by', kind: 'text' },
   drop_nulls: { name: 'drop_nulls', kind: 'bool' },
   unit_targets: { name: 'unit_targets', kind: 'object' },
-  // the radii and the search of an estimate are `geo_*` in the library, whichever of the two estimates asks (`interpolation_` or `summary_`)
-  interpolation_station_distance: { name: 'geo_station_distance', kind: 'object' },
-  interpolation_station_distance_homogeneous: { name: 'geo_station_distance_homogeneous', kind: 'number' },
-  interpolation_station_distance_heterogeneous: { name: 'geo_station_distance_heterogeneous', kind: 'number' },
-  summary_station_distance: { name: 'geo_station_distance', kind: 'object' },
-  summary_station_distance_homogeneous: { name: 'geo_station_distance_homogeneous', kind: 'number' },
-  summary_station_distance_heterogeneous: { name: 'geo_station_distance_heterogeneous', kind: 'number' },
-  use_nearby_station_distance: { name: 'geo_use_nearby_station_distance', kind: 'number' },
-  min_gain_of_value_pairs: { name: 'geo_min_gain_of_value_pairs', kind: 'number' },
-  num_additional_stations: { name: 'geo_num_additional_stations', kind: 'integer' },
+  estimate_radius: { name: 'estimate_radius', kind: 'object' },
+  estimate_radius_smooth: { name: 'estimate_radius_smooth', kind: 'number' },
+  estimate_radius_patchy: { name: 'estimate_radius_patchy', kind: 'number' },
+  estimate_nearby_radius: { name: 'estimate_nearby_radius', kind: 'number' },
 }
 
 /**
@@ -67,15 +60,12 @@ export const LIBRARY_OPTION_DEFAULTS: Readonly<Record<string, unknown>> = {
   humanize: true,
   convert_units: true,
   shape: 'long',
-  skip_empty: false,
-  skip_threshold: 0.95,
-  skip_criteria: 'min',
+  min_coverage: 0,
+  min_coverage_by: 'min',
   drop_nulls: true,
-  geo_station_distance_homogeneous: 40,
-  geo_station_distance_heterogeneous: 20,
-  geo_use_nearby_station_distance: 1,
-  geo_min_gain_of_value_pairs: 0.1,
-  geo_num_additional_stations: 3,
+  estimate_radius_smooth: 40,
+  estimate_radius_patchy: 20,
+  estimate_nearby_radius: 1,
 }
 
 /** The keys of the request itself, and what each is */
@@ -103,17 +93,17 @@ const OPERATIONS: Record<DataOperation, { path: string, keys: readonly string[],
   values: {
     path: 'values',
     keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'stations'],
-    options: ['humanize', 'convert_units', 'shape', 'skip_empty', 'skip_threshold', 'skip_criteria', 'drop_nulls', 'unit_targets'],
+    options: ['humanize', 'convert_units', 'shape', 'min_coverage', 'min_coverage_by', 'drop_nulls', 'unit_targets'],
   },
   interpolate: {
     path: 'interpolate',
     keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
-    options: ['humanize', 'convert_units', 'unit_targets', 'interpolation_station_distance', 'interpolation_station_distance_homogeneous', 'interpolation_station_distance_heterogeneous', 'use_nearby_station_distance', 'min_gain_of_value_pairs', 'num_additional_stations'],
+    options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy', 'estimate_nearby_radius'],
   },
   summarize: {
     path: 'summarize',
     keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
-    options: ['humanize', 'convert_units', 'unit_targets', 'summary_station_distance', 'summary_station_distance_homogeneous', 'summary_station_distance_heterogeneous', 'min_gain_of_value_pairs', 'num_additional_stations'],
+    options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy'],
   },
   history: {
     path: 'history',
@@ -409,7 +399,7 @@ export function snippetsOf(request: DataRequest, origin: string): Snippets {
 }
 
 /**
- * The extras of the library the request needs, which `pip install` has to name: `interpolation` (scipy, shapely and utm) for an interpolation, `bufr` for DWD's road
+ * The extras of the library the request needs, which `pip install` has to name: `interpolation` (utm) for an interpolation, `bufr` for DWD's road
  * weather (`DwdRoadRequest` decodes BUFR). Read from the whole request, so that the hint holds for every request and not the first one asked.
  */
 export function extrasOf(request: DataRequest): string[] {

@@ -151,9 +151,9 @@ def test_dwd_graupel_is_not_named_sleet(
 
 
 def test_sleet_as_a_station_distance_key_names_graupel() -> None:
-    """The retired sleet name in `geo_station_distance` is refused with the name to use (GH-2696)."""
+    """The retired sleet name in `estimate_radius` is refused with the name to use (GH-2696)."""
     with pytest.raises(ValidationError, match=r"'count_weather_type_sleet' is now 'count_weather_type_graupel'"):
-        Options(geo_station_distance={"count_weather_type_sleet": 10.0})
+        Options(estimate_radius={"count_weather_type_sleet": 10.0})
 
 
 def test_a_name_renamed_in_one_dataset_is_still_a_station_distance_key() -> None:
@@ -162,11 +162,9 @@ def test_a_name_renamed_in_one_dataset_is_still_a_station_distance_key() -> None
     Only a name that is no canonical parameter at all is refused with its successor;
     `docs/usage/interpolation/method.md` says that the new name is the key for the renamed parameter.
     """
-    assert Options(geo_station_distance={"wind_speed": 30.0}).geo_station_distance["wind_speed"] == 30.0
+    assert Options(estimate_radius={"wind_speed": 30.0}).estimate_radius["wind_speed"] == 30.0
     assert (
-        Options(geo_station_distance={"wind_speed_mean_last_10min": 30.0}).geo_station_distance[
-            "wind_speed_mean_last_10min"
-        ]
+        Options(estimate_radius={"wind_speed_mean_last_10min": 30.0}).estimate_radius["wind_speed_mean_last_10min"]
         == 30.0
     )
 
@@ -832,7 +830,7 @@ def test_the_metoffice_direct_irradiation_is_named_for_its_plane_and_the_old_nam
     assert parse_parameters(f"hourly/radiation/{old}", MetOfficeObservationMetadata, on_unknown="warn") == []
     assert f"It was renamed to '{new}'." in caplog.text
     with pytest.raises(ValidationError, match=rf"'{old}' is now '{new}'"):
-        Options(geo_station_distance={old: 10.0})
+        Options(estimate_radius={old: 10.0})
 
 
 def test_the_poi_direct_radiation_is_named_for_its_plane_and_the_old_name_is_refused(
@@ -869,7 +867,7 @@ def test_the_poi_direct_radiation_is_named_for_its_plane_and_the_old_name_is_ref
         assert parse_parameters(f"hourly/data/{old}", DwdPoiMetadata, on_unknown="warn") == []
         assert f"It was renamed to '{new}'." in caplog.text
         with pytest.raises(ValidationError, match=rf"'{old}' is now '{new}'"):
-            Options(geo_station_distance={old: 10.0})
+            Options(estimate_radius={old: 10.0})
 
 
 def test_the_poi_irradiances_of_the_hour_and_the_nws_visibility_are_named_for_the_mean_they_state(
@@ -1022,7 +1020,7 @@ def test_mosmix_names_the_error_of_a_temperature_after_the_temperature(caplog: p
 
     A caller pairs a value with its error by name, which `error_absolute_temperature_air_mean_2m`
     did not allow once `ttt` was no mean. The old names answer with the new ones, also as a key of
-    `geo_station_distance`.
+    `estimate_radius`.
     """
     # only `large` holds the errors, `small` has `ttt` and `td` alone
     names = {parameter.name_original: parameter.name for parameter in DwdMosmixMetadata["hourly"]["large"]}
@@ -1038,7 +1036,7 @@ def test_mosmix_names_the_error_of_a_temperature_after_the_temperature(caplog: p
         assert parse_parameters(f"hourly/large/{old}", DwdMosmixMetadata, on_unknown="warn") == []
         assert f"It was renamed to '{old.replace('_mean', '')}'." in caplog.text
     with pytest.raises(ValidationError, match=r"'error_absolute_temperature_air_mean_2m' is now 'error_absolute"):
-        Options(geo_station_distance={"error_absolute_temperature_air_mean_2m": 10.0})
+        Options(estimate_radius={"error_absolute_temperature_air_mean_2m": 10.0})
 
 
 def test_a_renamed_resolution_is_refused_with_the_new_value_named() -> None:
@@ -1067,9 +1065,9 @@ def test_a_renamed_resolution_is_refused_with_the_new_value_named() -> None:
     with pytest.raises(KeyError, match="It was renamed to '6_hours'"):
         MetnoFrostMetadata["6_hour"]
     with pytest.raises(ValidationError, match=r"\['6_hour'\] not in .*\('6_hour' is now '6_hours'\)"):
-        Options(geo_station_distance_resolution_factors={"6_hour": 1.0})
-    options = Options(geo_station_distance_resolution_factors={"6_hours": 1.0})
-    assert options.geo_station_distance_resolution_factors == {"6_hours": 1.0}
+        Options(estimate_radius_factors={"6_hour": 1.0})
+    options = Options(estimate_radius_factors={"6_hours": 1.0})
+    assert options.estimate_radius_factors == {"6_hours": 1.0}
 
 
 @pytest.mark.parametrize(

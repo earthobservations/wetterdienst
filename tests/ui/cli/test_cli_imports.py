@@ -325,9 +325,9 @@ def test_help_and_version_import_no_heavy_package(args: list[str], tmp_path: Pat
         pytest.param("wetterdienst values --qu", ["--quiet"], id="option"),
         pytest.param("wetterdienst values --shape ", ["long", "wide"], id="choice"),
         pytest.param("wetterdienst values --plausibility-range ", ["hard", "soft"], id="plausibility-choice"),
-        pytest.param("wetterdienst values --limits", ["--limits"], id="limits"),
+        pytest.param("wetterdienst values --value-limits", ["--value-limits"], id="limits"),
         # the limit already on the line is not read: reading it is the import of the model, for a TAB (GH-3809)
-        pytest.param("wetterdienst values --limits a=1:2 --qu", ["--quiet"], id="limits-given"),
+        pytest.param("wetterdienst values --value-limits a=1:2 --qu", ["--quiet"], id="limits-given"),
         pytest.param("wetterdienst values --provider eau", ["eaufrance"], id="provider"),
         pytest.param("wetterdienst values --provider = noaa --network ", ["ghcn"], id="network-of-provider"),
         pytest.param("wetterdienst values --network mosmi", ["mosmix"], id="network"),
@@ -377,7 +377,7 @@ _KL = ["--parameters", "daily/kl"]
             id="aggregate",
         ),
         pytest.param(["values", "--provider", "nowhere", "--network", "x", *_KL, "--all"], 2, "nowhere", id="api"),
-        pytest.param(["values", *_DWD, *_KL, "--all", "--limits", "no-bounds"], 2, "--limits", id="limits"),
+        pytest.param(["values", *_DWD, *_KL, "--all", "--value-limits", "no-bounds"], 2, "--value-limits", id="limits"),
         pytest.param(["history", *_DWD, *_KL], 2, "Missing option: one of", id="history"),
         pytest.param(
             ["interpolate", *_DWD, "--parameters", "daily/kl/precipitation_amount"], 2, "--timestamp", id="interpolate"

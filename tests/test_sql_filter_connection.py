@@ -16,6 +16,7 @@ what one of these tests breaks never reaches a real host.
 from __future__ import annotations
 
 import datetime as dt
+import errno
 import socket
 import subprocess
 import sys
@@ -77,6 +78,10 @@ FILE_FUNCTIONS = [
     "read_single_parquet_file",
     "parquet_page_index",
 ]
+
+
+#: how often the test of a probe's port takes a new probe when the port of the last one was taken
+_PROBE_PORT_TRIES = 10
 
 
 class _Listener:
@@ -228,15 +233,26 @@ def test_the_listener_counts_a_connection_from_the_port_of_a_probe(
         real_connect(sock, address)
         ports.append(sock.getsockname()[1])
 
-    with monkeypatch.context() as patched:
-        patched.setattr(socket.socket, "connect", connect)
-        assert loopback.hits() == 0
-    (port,) = ports
-    with socket.socket() as client:
-        client.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        client.bind(("127.0.0.1", port))
-        client.connect(("127.0.0.1", loopback.listener.port))
-    assert loopback.hits() == 1
+    # nothing holds the port between the probe and the bind, so another process may be given it first: take a new
+    # probe then (GH-5164)
+    for _ in range(_PROBE_PORT_TRIES):
+        ports.clear()
+        with monkeypatch.context() as patched:
+            patched.setattr(socket.socket, "connect", connect)
+            assert loopback.hits() == 0
+        (port,) = ports
+        with socket.socket() as client:
+            client.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                client.bind(("127.0.0.1", port))
+            except OSError as e:
+                if e.errno != errno.EADDRINUSE:
+                    raise
+                continue
+            client.connect(("127.0.0.1", loopback.listener.port))
+        assert loopback.hits() == 1
+        return
+    pytest.fail(f"the port of a probe was taken {_PROBE_PORT_TRIES} times in a row, nothing was shown")
 
 
 def test_a_connection_that_may_fetch_what_it_lacks_asks_the_listener(loopback: _Loopback) -> None:

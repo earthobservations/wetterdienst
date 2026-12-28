@@ -206,8 +206,11 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
 
     def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
         """Walk the stations, looking up each run anew: a later walk of these values may find a newer one."""
-        self.kml.forget_runs()
+        self._begin_or_end_walk()
         yield from super()._walk(selection, statistics)
+
+    def _forget_walk_state(self) -> None:
+        self.kml.forget_runs()
 
     def _run_of_all_stations(self, url: str, date: dt.datetime | DwdForecastDate, *, seasonal: bool = False) -> str:
         """Look up the run of a file that holds every station, once per walk (`KMLReader.run_of`)."""
@@ -239,10 +242,10 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         self._file_urls[dataset.name] = file_url
 
     def _steps_of(self, dataset: DatasetModel) -> list[str] | None:
-        """Name the elements of a dataset whose steps `skip_empty` needs from the file, or None for none."""
+        """Name the elements of a dataset whose steps `min_coverage` needs from the file, or None for none."""
         from typing import cast  # noqa: PLC0415
 
-        if not self._sr.options.skip_empty:
+        if self._sr.options.min_coverage is None:
             return None
         return [p.name_original for p in cast("Iterable[ParameterModel]", self._sr.parameters) if p.dataset == dataset]
 
@@ -251,7 +254,7 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
 
         MOSMIX gives some elements at some steps only, and at which differs by element and station: `TX` every 12th hour
         at one station, every 24th at another, `Rd02` at 06 and 07 UTC at many, `Sah` every 3rd hour and hourly while
-        snow falls, and writes `-` for such a step as for a value that is missing. So that `skip_empty` measures a
+        snow falls, and writes `-` for such a step as for a value that is missing. So that `min_coverage` measures a
         station against its own rhythm (GH-5023), a step without a value is a hole only if it is at one of the
         station's hours of the day: one at which it has a value at least half as often (of the steps of the run) as at
         the hour it has the most values at. MOSMIX-SNOW's 48 hours say nothing of a day's rhythm, and its snow elements

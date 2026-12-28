@@ -178,8 +178,8 @@ def check_stations_in_reach(count: int, limits: Limits, *, distance: str) -> Non
     if limits.max_stations and count > limits.max_stations:
         message = (
             f"This request reaches {count} stations, more than the {limits.max_stations} this server allows for one "
-            f"request. Narrow the radius: a smaller `{distance}`, `{distance}_homogeneous` or "
-            f"`{distance}_heterogeneous`, or fewer parameters."
+            f"request. Narrow the radius: a smaller `{distance}`, `{distance}_smooth` or "
+            f"`{distance}_patchy`, or fewer parameters."
         )
         error = _refuse("stations", limits.max_stations, count, message)
         raise error

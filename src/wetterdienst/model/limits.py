@@ -2,7 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """The bounds a caller sets per parameter for the check ``limits`` (GH-3687).
 
-``Options(limits={"temperature_air_mean_2m": (-30, 45), "precipitation_amount": (None, 200)})``: the values core
+``Options(value_limits={"temperature_air_mean_2m": (-30, 45), "precipitation_amount": (None, 200)})``: the values core
 judges every reading of the parameter against the pair, beside the physical ranges of the check ``range``
 (``model/plausibility_ranges.py``), which it leaves as they are. A bound is in the unit of the values the request
 returns, that is the one ``unit_targets`` asks for (or the unit of the source where ``convert_units`` is off); the core
@@ -247,9 +247,9 @@ def with_aliases_resolved(values: Mapping[str, object]) -> Mapping[str, object]:
 
 
 def checked_limit_names(values: object) -> object:
-    """Refuse a key of ``limits`` that names no parameter, before the pairs are read.
+    """Refuse a key of ``value_limits`` that names no parameter, before the pairs are read.
 
-    An empty value is no limits, and any other that is not a mapping is left for the field to refuse, which names it.
+    An empty value is no bounds, and any other that is not a mapping is left for the field to refuse, which names it.
     A name nothing serves cannot be looked up: the bound would silently do nothing, and a typo would be
     indistinguishable from having set none. A canonical name that no request reaches is not an error, as the options
     may serve requests for any network. The old name of a renamed parameter is read as the new one, with a warning.
@@ -264,7 +264,7 @@ def checked_limit_names(values: object) -> object:
     problems = [problem for key in values if (problem := _problem_with(key)) is not None]
     if problems:
         msg = (
-            f"Invalid names in limits: {'; '.join(problems)}. A key is a canonical parameter name or "
+            f"Invalid names in value_limits: {'; '.join(problems)}. A key is a canonical parameter name or "
             "`resolution/dataset/parameter`"
         )
         raise ValueError(msg)

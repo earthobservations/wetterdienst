@@ -91,22 +91,15 @@ def test_the_defaults_given_in_words_are_the_models() -> None:
     assert defaults["fsspec_client_kwargs"] == "User-Agent, `timeout` 30"
 
 
-@pytest.mark.parametrize(
-    ("kind", "model"),
-    [("interpolation", RestInterpolationRequest), ("summary", RestSummaryRequest)],
-)
-def test_the_rule_for_the_names_of_the_estimates_holds(kind: str, model: type) -> None:
-    """Test the page's rule: a `geo_station_distance…` takes the name of the estimate, the others drop `geo_`."""
-    for option in (name for name in Options.model_fields if name.startswith("geo_")):
-        if option == "geo_station_distance_resolution_factors" or (
-            option == "geo_use_nearby_station_distance" and kind == "summary"
-        ):
+@pytest.mark.parametrize("model", [RestInterpolationRequest, RestSummaryRequest])
+def test_the_rule_for_the_names_of_the_estimates_holds(model: type) -> None:
+    """Test the page's rule: the names of the estimate options are the same in Python and on the REST API."""
+    for option in (name for name in Options.model_fields if name.startswith("estimate_")):
+        if option == "estimate_radius_factors" or (option == "estimate_nearby_radius" and model is RestSummaryRequest):
             # environment and Python only, and `interpolate` only, as their entries say
-            assert option.removeprefix("geo_") not in model.model_fields
+            assert option not in model.model_fields
             continue
-        rest = option.removeprefix("geo_")
-        expected = f"{kind}_{rest}" if rest.startswith("station_distance") else rest
-        assert expected in model.model_fields, option
+        assert option in model.model_fields, option
 
 
 def test_the_page_prints_nothing_of_the_machine_that_builds_it() -> None:

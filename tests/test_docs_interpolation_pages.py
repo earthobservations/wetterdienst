@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from wetterdienst import Options
-from wetterdienst.core.interpolate import MAX_STATION_GROUPS, STATIONS_NEEDED
+from wetterdienst.core.interpolate import STATIONS_UNDER_A_QUOTA
 from wetterdienst.metadata.parameter_table import PARAMETER_TABLE
 from wetterdienst.options import _STATION_DISTANCE_RESOLUTION_FACTORS
 
@@ -21,10 +21,12 @@ ANSWERS = (ROOT / "interpolation" / "answers.md").read_text(encoding="utf-8")
 FACTOR_ROW = re.compile(r"^\| (.*`.*?) \| ([\d.]+) \| (\d+) km \|$", re.MULTILINE)
 
 
-def test_every_geo_option_is_on_the_pages() -> None:
+def test_every_estimate_option_is_on_the_pages() -> None:
     """Each option of an estimate is named on these pages."""
     text = START + METHOD + ANSWERS
-    assert [name for name in Options.model_fields if name.startswith("geo_") and f"`{name}`" not in text] == []
+    assert [
+        name for name in Options.model_fields if name.startswith(("estimate_", "geo_")) and f"`{name}`" not in text
+    ] == []
 
 
 def test_the_resolution_factors_are_those_of_the_code() -> None:
@@ -40,21 +42,14 @@ def test_the_resolution_factors_are_those_of_the_code() -> None:
             names = keys[keys.index(names[0]) : keys.index(names[1]) + 1]
         for name in names:
             assert _STATION_DISTANCE_RESOLUTION_FACTORS[name] == float(factor), name
-            assert options.geo_station_distance_for("precipitation_amount", name) == float(radius), name
+            assert options.estimate_radius_for("precipitation_amount", name) == float(radius), name
         seen.update(names)
     assert seen == set(_STATION_DISTANCE_RESOLUTION_FACTORS)
 
 
-def test_the_search_is_capped_as_the_page_says() -> None:
-    """The page names the number of stations whose groups fit."""
-    stations = STATIONS_NEEDED
-    while _combinations(stations + 1) <= MAX_STATION_GROUPS:
-        stations += 1
-    assert f"the nearest {stations} stations" in METHOD
-
-
-def _combinations(stations: int) -> int:
-    return stations * (stations - 1) * (stations - 2) * (stations - 3) // 24
+def test_the_stations_read_under_a_quota_are_those_of_the_page() -> None:
+    """The page names how many stations a network with a quota weighs at most."""
+    assert f"the {STATIONS_UNDER_A_QUOTA} nearest" in METHOD
 
 
 @pytest.mark.parametrize(

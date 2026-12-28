@@ -156,7 +156,7 @@ def test_the_radius_of_a_summarized_name_follows_the_class_of_the_table() -> Non
     options = Options()
     for name in ("precipitation_form", "weather_significant", "count_weather_type_fog"):
         assert PARAMETERS[name].correlation == "heterogeneous"
-        assert options.geo_station_distance_for(name, "hourly") == 20.0
+        assert options.estimate_radius_for(name, "hourly") == 20.0
     for name in ("phenology_flowering_beginning", "count_days_frost", "uv_index_max"):
         assert PARAMETERS[name].correlation == "homogeneous"
-        assert options.geo_station_distance_for(name, "hourly") == 40.0
+        assert options.estimate_radius_for(name, "hourly") == 40.0

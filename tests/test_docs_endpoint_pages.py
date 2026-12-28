@@ -114,7 +114,7 @@ OWN_WORDS: dict[str, set[str]] = {
         "rank",
         "all",
         "timestamp",
-        "station_window_end_buffer",
+        "station_end_tolerance_days",
         "with_metadata",
     },
     "/api/v1/history": {"parameters", "format", "with_stations", "with_metadata", "pretty"},
@@ -150,6 +150,8 @@ _EXAMPLE = re.compile(r"Example: `([^`]+)`")
 _WORDED = {"type", "enum", "items", "minimum", "exclusiveMinimum", "maximum", "default", "title", "description"}
 #: `uniqueItems` needs no words: a value given twice is read once
 _WORDED |= {"additionalProperties", "uniqueItems"}
+#: `deprecated` is said by the description of its entry
+_WORDED |= {"deprecated"}
 
 
 def _number(value: float) -> str:

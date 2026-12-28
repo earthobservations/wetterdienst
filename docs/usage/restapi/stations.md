@@ -239,10 +239,10 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 <!-- parameters -->
 
-- **`station_window_end_buffer`** · whole number, 0 to 3660 · optional
+- **`station_end_tolerance_days`** · whole number, 0 to 3660 · optional
 
   With `timestamp`: how many days before the window a station may have ended and still be listed. Left out, 2 days
-  for data up to daily, 62 for monthly and 732 for annual. Example: `station_window_end_buffer=0`
+  for data up to daily, 62 for monthly and 732 for annual. Example: `station_end_tolerance_days=0`
 
 <!-- /parameters -->
 

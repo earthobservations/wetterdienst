@@ -257,7 +257,7 @@ def test_such_a_bound_is_the_requests_error_before_anything_is_read(monkeypatch:
         lambda drop_nulls: Options(
             drop_nulls=drop_nulls,
             unit_targets={"speed": "beaufort"},
-            limits={"wind_speed_mean_last_10min": (-1, 5)},
+            value_limits={"wind_speed_mean_last_10min": (-1, 5)},
         ),
     )
     read: list[object] = []
@@ -311,20 +311,22 @@ def test_a_reading_on_a_bound_stays_in_the_unit_of_the_source() -> None:
 def test_a_key_is_spelled_one_way_so_that_a_request_replaces_the_hosts_bound(monkeypatch: pytest.MonkeyPatch) -> None:
     """`daily/kl/tmk`, any casing and the canonical triple are one key: the later replaces the earlier."""
     spelled = "daily/climate_summary/temperature_air_mean_2m"
-    assert Options(limits={"DAILY/KL/TMK": (0, 1)}).limits == {spelled: (0.0, 1.0)}
-    assert Options(limits={" Temperature_Air_Mean_2m ": (0, 1)}).limits == {"temperature_air_mean_2m": (0.0, 1.0)}
-    assert Options(limits={"daily/kl/tmk": (0, 1), spelled: (2, 3)}).limits == {spelled: (2.0, 3.0)}
-    monkeypatch.setenv("WD_TS_LIMITS", '{"daily/kl/tmk": [0, 10]}')
-    assert Options(limits={spelled: (-5, 5)}).limits == {spelled: (-5.0, 5.0)}
-    host = Options(limits={spelled: (0, 10), "humidity_relative": (0, 1)})
-    laid = overlay_options(host, {"limits": {"Daily/KL/Tmk": (-1, 1)}})
-    assert laid.limits == {"humidity_relative": (0.0, 1.0), spelled: (-1.0, 1.0)}
+    assert Options(value_limits={"DAILY/KL/TMK": (0, 1)}).value_limits == {spelled: (0.0, 1.0)}
+    assert Options(value_limits={" Temperature_Air_Mean_2m ": (0, 1)}).value_limits == {
+        "temperature_air_mean_2m": (0.0, 1.0)
+    }
+    assert Options(value_limits={"daily/kl/tmk": (0, 1), spelled: (2, 3)}).value_limits == {spelled: (2.0, 3.0)}
+    monkeypatch.setenv("WD_TS_VALUE_LIMITS", '{"daily/kl/tmk": [0, 10]}')
+    assert Options(value_limits={spelled: (-5, 5)}).value_limits == {spelled: (-5.0, 5.0)}
+    host = Options(value_limits={spelled: (0, 10), "humidity_relative": (0, 1)})
+    laid = overlay_options(host, {"value_limits": {"Daily/KL/Tmk": (-1, 1)}})
+    assert laid.value_limits == {"humidity_relative": (0.0, 1.0), spelled: (-1.0, 1.0)}
 
 
 def test_a_key_keeps_the_scope_it_names() -> None:
     """A key of one network's own names is not rewritten to the canonical triple of thirteen networks (GH-3687)."""
     key = "hourly/ogd-smn/rre150h0"
-    kept = next(iter(Options(limits={key: (0, 1)}).limits))
+    kept = next(iter(Options(value_limits={key: (0, 1)}).value_limits))
     assert kept == key
     swiss = _dataset("meteoswiss/observation", "hourly", "data")
     aemet = _dataset("aemet/observation", "hourly", "data")
@@ -355,13 +357,13 @@ def test_spellings_of_one_key_are_one_key_whatever_the_order() -> None:
     """Keys that name the very same parameters are one, in the spelling that sorts first; the later pair wins."""
     spelled = "daily/climate_summary/temperature_air_mean_2m"
     limits = Options(
-        limits={"daily/kl/tmk": (0, 1), "hourly/data/pressure_air_site": (900, 1100), "Daily/KL/Tmk": (2, 3)}
+        value_limits={"daily/kl/tmk": (0, 1), "hourly/data/pressure_air_site": (900, 1100), "Daily/KL/Tmk": (2, 3)}
     )
-    assert limits.limits == {"hourly/data/pressure_air_site": (900.0, 1100.0), spelled: (2.0, 3.0)}
+    assert limits.value_limits == {"hourly/data/pressure_air_site": (900.0, 1100.0), spelled: (2.0, 3.0)}
     # two spellings that are no canonical triple (`minute_10` is the member of `Resolution`, `10_minutes` its value)
     ways = {"10_minutes/data/ff": (0, 1), "minute_10/data/ff": (0, 2)}
-    first = Options(limits=ways).limits
-    reverse = Options(limits=dict(reversed(ways.items()))).limits
+    first = Options(value_limits=ways).value_limits
+    reverse = Options(value_limits=dict(reversed(ways.items()))).value_limits
     assert list(first) == list(reverse) == ["10_minutes/data/ff"]
     assert first == {"10_minutes/data/ff": (0.0, 2.0)}
     assert reverse == {"10_minutes/data/ff": (0.0, 1.0)}
@@ -370,7 +372,7 @@ def test_spellings_of_one_key_are_one_key_whatever_the_order() -> None:
 def test_a_pair_that_is_invalid_is_told_by_the_key_as_it_was_written() -> None:
     """The names are spelled one way after the pairs are read, so an invalid pair is not lost to a later spelling."""
     with pytest.raises(ValidationError, match=r"limits\.daily/kl/tmk"):
-        Options(limits={"daily/kl/tmk": (5, 1), "daily/climate_summary/temperature_air_mean_2m": (0, 1)})
+        Options(value_limits={"daily/kl/tmk": (5, 1), "daily/climate_summary/temperature_air_mean_2m": (0, 1)})
 
 
 def test_the_caches_of_the_names_are_bounded() -> None:
@@ -405,9 +407,9 @@ def test_a_forecast_follows_the_mode_of_limits_and_is_soft_in_the_other_checks()
 
 def test_the_modes_a_forecast_is_judged_with_keep_the_one_of_limits() -> None:
     """`Plausibility.for_forecast` keeps `limits` as set, hard by default, like `floor`."""
-    assert Options(limits={"precipitation_amount_last_1h": (0, 1)}).plausibility.for_forecast().limits == "hard"
+    assert Options(value_limits={"precipitation_amount_last_1h": (0, 1)}).plausibility.for_forecast().limits == "hard"
     assert Options(
-        limits={"precipitation_amount_last_1h": (0, 1)}, plausibility="soft"
+        value_limits={"precipitation_amount_last_1h": (0, 1)}, plausibility="soft"
     ).plausibility.for_forecast() == (
         Plausibility(floor="soft", limits="soft", range="soft", elevation="soft", stuck="soft", consistency="soft")
     )
@@ -478,9 +480,9 @@ def test_a_nulled_value_next_to_a_floored_one_carries_the_hard_verdict_alone() -
 def test_the_spellings_in_a_request_are_one_key_whatever_the_host_holds() -> None:
     """The later of two spellings of one key wins with and without an entry of the host's for it."""
     spelled = "daily/climate_summary/temperature_air_mean_2m"
-    given = {"limits": {"daily/kl/tmk": (0, 1), spelled: (5, 6)}}
-    assert overlay_options(Options(), given).limits == {spelled: (5.0, 6.0)}
-    assert overlay_options(Options(limits={spelled: (9, 10)}), given).limits == {spelled: (5.0, 6.0)}
+    given = {"value_limits": {"daily/kl/tmk": (0, 1), spelled: (5, 6)}}
+    assert overlay_options(Options(), given).value_limits == {spelled: (5.0, 6.0)}
+    assert overlay_options(Options(value_limits={spelled: (9, 10)}), given).value_limits == {spelled: (5.0, 6.0)}
 
 
 @pytest.mark.parametrize("reverse", [False, True], ids=["as given", "reversed"])
@@ -518,31 +520,37 @@ def test_the_options_take_a_pair_as_a_tuple_a_list_or_json() -> None:
     """Either end may be null; the pairs are what Python, JSON and the environment write."""
     expected = {"temperature_air_mean_2m": (-30.0, 45.0), "precipitation_amount": (None, 200.0)}
     assert (
-        Options(limits={"temperature_air_mean_2m": (-30, 45), "precipitation_amount": (None, 200)}).limits == expected
+        Options(value_limits={"temperature_air_mean_2m": (-30, 45), "precipitation_amount": (None, 200)}).value_limits
+        == expected
     )
     assert (
-        Options(limits={"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [None, 200]}).limits == expected
+        Options(value_limits={"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [None, 200]}).value_limits
+        == expected
     )
-    assert Options.model_validate_json(Options(limits=expected).model_dump_json()).limits == expected
-    assert Options(limits=None).limits == {} == Options().limits
+    assert Options.model_validate_json(Options(value_limits=expected).model_dump_json()).value_limits == expected
+    assert Options(value_limits=None).value_limits == {} == Options().value_limits
 
 
 def test_the_environment_takes_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`WD_TS_LIMITS` is a JSON object, and the nested form names one parameter."""
-    monkeypatch.setenv("WD_TS_LIMITS", '{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}')
-    assert Options().limits == {"temperature_air_mean_2m": (-30.0, 45.0), "precipitation_amount": (None, 200.0)}
-    monkeypatch.delenv("WD_TS_LIMITS")
-    monkeypatch.setenv("WD_TS_LIMITS__humidity_relative", "[0, 100]")
-    assert Options().limits == {"humidity_relative": (0.0, 100.0)}
+    """`WD_TS_VALUE_LIMITS` is a JSON object, and the nested form names one parameter."""
+    monkeypatch.setenv(
+        "WD_TS_VALUE_LIMITS", '{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}'
+    )
+    assert Options().value_limits == {"temperature_air_mean_2m": (-30.0, 45.0), "precipitation_amount": (None, 200.0)}
+    monkeypatch.delenv("WD_TS_VALUE_LIMITS")
+    monkeypatch.setenv("WD_TS_VALUE_LIMITS__humidity_relative", "[0, 100]")
+    assert Options().value_limits == {"humidity_relative": (0.0, 100.0)}
     monkeypatch.setenv("WD_TS_PLAUSIBILITY__LIMITS", "soft")
     assert Options().plausibility.limits == "soft"
 
 
 def test_replace_sets_the_limits_wholesale() -> None:
     """As for the unit targets, `replace` replaces the mapping it is given; the surfaces merge it."""
-    options = Options(limits={"temperature_air_mean_2m": (-30, 45)})
-    assert options.replace(limits={"humidity_relative": (0, 100)}).limits == {"humidity_relative": (0.0, 100.0)}
-    assert options.replace(shape="wide").limits == options.limits
+    options = Options(value_limits={"temperature_air_mean_2m": (-30, 45)})
+    assert options.replace(value_limits={"humidity_relative": (0, 100)}).value_limits == {
+        "humidity_relative": (0.0, 100.0)
+    }
+    assert options.replace(shape="wide").value_limits == options.value_limits
 
 
 @pytest.mark.parametrize(
@@ -559,7 +567,7 @@ def test_replace_sets_the_limits_wholesale() -> None:
 def test_a_name_that_names_no_parameter_is_an_error(limits: dict, message: str) -> None:
     """A typo is not ignored, which would be indistinguishable from having set none."""
     with pytest.raises(ValidationError, match=message):
-        Options(limits=limits)
+        Options(value_limits=limits)
 
 
 @pytest.mark.parametrize(
@@ -579,12 +587,14 @@ def test_a_name_that_names_no_parameter_is_an_error(limits: dict, message: str) 
 def test_a_pair_that_is_no_limit_is_an_error(pair: tuple, message: str) -> None:
     """`low` may not exceed `high`, an end may be missing but not both, and a bound is a finite number."""
     with pytest.raises(ValidationError, match=message):
-        Options(limits={"temperature_air_mean_2m": pair})
+        Options(value_limits={"temperature_air_mean_2m": pair})
 
 
 def test_equal_bounds_are_a_limit() -> None:
     """A pair of one value is allowed: it keeps that value alone."""
-    assert Options(limits={"temperature_air_mean_2m": (1, 1)}).limits == {"temperature_air_mean_2m": (1.0, 1.0)}
+    assert Options(value_limits={"temperature_air_mean_2m": (1, 1)}).value_limits == {
+        "temperature_air_mean_2m": (1.0, 1.0)
+    }
 
 
 @pytest.mark.parametrize(
@@ -631,7 +641,7 @@ def _flags_and_values(df: pl.DataFrame) -> list[tuple[str, float | None]]:
 
 def test_the_limits_reach_the_values_of_a_request(monkeypatch: pytest.MonkeyPatch) -> None:
     """85.4 mm is above a bound of 50 mm: rejected beside the 17,802 mm the range rejects."""
-    out = _monthly_rain(monkeypatch, limits={"precipitation_amount": (None, 50)})
+    out = _monthly_rain(monkeypatch, value_limits={"precipitation_amount": (None, 50)})
     assert _flags_and_values(out) == [
         ("rejected:limits,raw:85.4", None),
         ("rejected:limits+range,raw:17802", None),
@@ -640,7 +650,7 @@ def test_the_limits_reach_the_values_of_a_request(monkeypatch: pytest.MonkeyPatc
 
 def test_the_limits_of_a_request_can_be_soft(monkeypatch: pytest.MonkeyPatch) -> None:
     """With the mode of the check soft, 85.4 mm is kept and flagged; the range still rejects the 17,802 mm."""
-    out = _monthly_rain(monkeypatch, limits={"precipitation_amount": (None, 80)}, plausibility={"limits": "soft"})
+    out = _monthly_rain(monkeypatch, value_limits={"precipitation_amount": (None, 80)}, plausibility={"limits": "soft"})
     assert _flags_and_values(out) == [("suspect:limits", 85.4), ("rejected:range,raw:17802", None)]
 
 
@@ -662,7 +672,7 @@ def test_the_bound_of_a_request_is_in_the_unit_it_asks_for(
         value_stubs,
         "_options",
         lambda drop_nulls: Options(
-            drop_nulls=drop_nulls, limits={"temperature_air_max_2m_last_12h": (None, limit)}, **options
+            drop_nulls=drop_nulls, value_limits={"temperature_air_max_2m_last_12h": (None, limit)}, **options
         ),
     )
     out = value_stubs._meteofrance_synop(monkeypatch, drop_nulls=False)  # noqa: SLF001
@@ -686,7 +696,7 @@ def test_a_request_without_limits_is_judged_as_before(monkeypatch: pytest.Monkey
 def test_limits_judge_a_dataset_no_built_in_check_judges(monkeypatch: pytest.MonkeyPatch) -> None:
     """DWD's weather code has no range: the limits alone send the reading through the core (`judged` in values.py)."""
     monkeypatch.setattr(
-        value_stubs, "_options", lambda drop_nulls: Options(drop_nulls=drop_nulls, limits={"weather": (0, 99)})
+        value_stubs, "_options", lambda drop_nulls: Options(drop_nulls=drop_nulls, value_limits={"weather": (0, 99)})
     )
     out = value_stubs._dwd_hourly_weather_phenomena(monkeypatch, drop_nulls=False)  # noqa: SLF001
     tokens = {_tokens(flags) for flags in out.get_column("quality_flags")}

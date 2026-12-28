@@ -229,7 +229,7 @@ def _one_report_per_hour(df: pl.DataFrame) -> pl.DataFrame:
     The kept row is stamped with the full hour (15:00 for the METAR of 14:54), as DWD and ECCC stamp their hourly
     readings, the instant ones among them (DWD's are those of about ten minutes before the stamp, as a METAR at :51
     to :54 is). On the full-hour grid that `interpolate` and `summarize` join on, a row at :54 would count for
-    nothing, and `skip_empty` counts the rows of an hour by its truncated hour. Hours with no report at all keep the
+    nothing, and `min_coverage` counts the rows of an hour by its truncated hour. Hours with no report at all keep the
     nearest 5-minute row. The result holds at most one row for each full hour, and for a day of 5-minute rows with
     one METAR an hour 24 rows.
 

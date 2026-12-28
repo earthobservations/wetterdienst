@@ -9,7 +9,7 @@ name is declared here, once, and then
 
 - the old name is **accepted** wherever the parameter name is: in `parameters=` of a request (Python, command line,
   REST and MCP all resolve it through `MetadataModel.search_parameter`), as an attribute or item of a dataset, as a
-  column of a SQL filter, and, for a name of every dataset, as a key of `Options(geo_station_distance=...)` and the
+  column of a SQL filter, and, for a name of every dataset, as a key of `Options(estimate_radius=...)` and the
   `parameter` of `glossary`;
 - it **resolves to the new name**, so the answer carries the new name and nothing downstream knows the old one;
 - every use of it **warns** (`use_alias`): a `DeprecationWarning` for the Python caller, a `deprecated-parameter`

@@ -3,7 +3,7 @@
 """The buffer a station's published end gets against the request window, one rule for every surface (GH-3220).
 
 A station is kept for a window unless it started after it or ended before it by more than the buffer: two days
-by default, 62 for monthly and 732 for annual, or the `station_window_end_buffer` option (days, for every
+by default, 62 for monthly and 732 for annual, or the `station_end_tolerance_days` option (days, for every
 resolution, 0 for the exact end). The start is compared exactly. The rule is `limit_to_window`; Python's
 `filter_by_name` and the stations listing of REST, the command line and MCP apply it, and the tests here give
 them the same catalogue and hold them to the same stations. The catalogue is served from memory.
@@ -172,52 +172,52 @@ def test_the_rows_of_one_station_are_judged_by_their_own_resolution() -> None:
 
 def test_the_option_is_none_by_default_and_is_not_a_number_for_a_resolution() -> None:
     """Left out, the option is None, which is the buffer by resolution."""
-    assert Options().station_window_end_buffer is None
+    assert Options().station_end_tolerance_days is None
 
 
 @pytest.mark.parametrize("days", [0, 1, 732, 3660])
 def test_the_option_takes_a_number_of_days_to_ten_years(days: int) -> None:
     """Zero is the exact end, and the bound is ten years."""
-    assert Options(station_window_end_buffer=days).station_window_end_buffer == days
+    assert Options(station_end_tolerance_days=days).station_end_tolerance_days == days
 
 
 @pytest.mark.parametrize("days", [-1, 3661, 1.5, "a week", float("inf")])
 def test_the_option_refuses_a_negative_a_fractional_or_an_unbounded_number(days: object) -> None:
     """A buffer below zero or past ten years, or not a whole number of days, is refused naming the option."""
-    with pytest.raises(ValidationError, match="station_window_end_buffer"):
-        Options(station_window_end_buffer=days)
+    with pytest.raises(ValidationError, match="station_end_tolerance_days"):
+        Options(station_end_tolerance_days=days)
 
 
 def test_the_option_follows_the_environment_and_a_request_option_outranks_it(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`WD_TS_STATION_WINDOW_END_BUFFER` sets it, and an option given replaces the variable."""
-    monkeypatch.setenv("WD_TS_STATION_WINDOW_END_BUFFER", "9")
+    """`WD_TS_STATION_END_TOLERANCE_DAYS` sets it, and an option given replaces the variable."""
+    monkeypatch.setenv("WD_TS_STATION_END_TOLERANCE_DAYS", "9")
 
-    assert Options().station_window_end_buffer == 9
-    assert Options(station_window_end_buffer=0).station_window_end_buffer == 0
-    assert Options().replace(station_window_end_buffer=None).station_window_end_buffer is None
-    assert DwdObservationRequest(parameters="daily/kl", settings=Settings()).options.station_window_end_buffer == 9  # ty: ignore[unresolved-attribute]
+    assert Options().station_end_tolerance_days == 9
+    assert Options(station_end_tolerance_days=0).station_end_tolerance_days == 0
+    assert Options().replace(station_end_tolerance_days=None).station_end_tolerance_days is None
+    assert DwdObservationRequest(parameters="daily/kl", settings=Settings()).options.station_end_tolerance_days == 9  # ty: ignore[unresolved-attribute]
     assert (
         DwdObservationRequest(
-            parameters="daily/kl", options={"station_window_end_buffer": 3}
-        ).options.station_window_end_buffer  # ty: ignore[unresolved-attribute]
+            parameters="daily/kl", options={"station_end_tolerance_days": 3}
+        ).options.station_end_tolerance_days  # ty: ignore[unresolved-attribute]
         == 3
     )
 
 
 def test_a_malformed_variable_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """A variable out of range is told, not read as the default."""
-    monkeypatch.setenv("WD_TS_STATION_WINDOW_END_BUFFER", "-5")
+    monkeypatch.setenv("WD_TS_STATION_END_TOLERANCE_DAYS", "-5")
 
-    with pytest.raises(ValidationError, match="station_window_end_buffer"):
+    with pytest.raises(ValidationError, match="station_end_tolerance_days"):
         Options()
 
 
 def test_the_option_round_trips_through_a_dump() -> None:
     """Dumped and built again, the options are the same ones."""
-    options = Options(station_window_end_buffer=14)
+    options = Options(station_end_tolerance_days=14)
 
     assert Options(**options.model_dump()) == options
-    assert json.loads(options.model_dump_json())["station_window_end_buffer"] == 14
+    assert json.loads(options.model_dump_json())["station_end_tolerance_days"] == 14
 
 
 # Python and the surfaces
@@ -277,7 +277,7 @@ def _serve(monkeypatch: pytest.MonkeyPatch, resolution: str, ends: dt.datetime |
 
 
 def _python(parameters: list[str], buffer: int | None) -> list[str]:
-    options = {} if buffer is None else {"station_window_end_buffer": buffer}
+    options = {} if buffer is None else {"station_end_tolerance_days": buffer}
     request = DwdObservationRequest(
         parameters=parameters, start="2026-10-16", end="2026-10-16", options=options, settings=Settings()
     )
@@ -291,7 +291,7 @@ def _selection(parameters: list[str]) -> dict[str, str]:
 def _rest(parameters: list[str], buffer: int | None, selection: dict[str, str]) -> list[str]:
     params = {**_selection(parameters), **selection, "timestamp": "2026-10-16"}
     if buffer is not None:
-        params["station_window_end_buffer"] = str(buffer)
+        params["station_end_tolerance_days"] = str(buffer)
     response = TestClient(app).get("/api/stations", params=params)
     assert response.status_code == 200, response.text
     return [station["station_id"] for station in response.json()["stations"]]
@@ -301,7 +301,7 @@ def _cli(parameters: list[str], buffer: int | None, selection: list[str]) -> lis
     arguments = [f"--{key}={value}" for key, value in _selection(parameters).items()]
     arguments += [*selection, "--timestamp=2026-10-16"]
     if buffer is not None:
-        arguments.append(f"--station-window-end-buffer={buffer}")
+        arguments.append(f"--station-end-tolerance-days={buffer}")
     result = CliRunner().invoke(cli, ["stations", *arguments])
     assert result.exit_code == 0, result.output
     return [station["station_id"] for station in json.loads(result.stdout)["stations"]]
@@ -314,7 +314,7 @@ def _mcp(parameters: list[str], buffer: int | None, selection: dict[str, Any]) -
 
     arguments = {**_selection(parameters), **selection, "timestamp": "2026-10-16", "format": "json"}
     if buffer is not None:
-        arguments["station_window_end_buffer"] = buffer
+        arguments["station_end_tolerance_days"] = buffer
 
     async def call() -> dict[str, Any]:
         async with Client(build_mcp_server(app)) as client:
@@ -367,11 +367,11 @@ def test_a_listing_of_all_stations_applies_the_same_buffer(
 
 
 def test_the_environment_sets_the_buffer_of_python_and_the_surfaces(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`WD_TS_STATION_WINDOW_END_BUFFER` is the buffer where none is given, and a given one outranks it."""
+    """`WD_TS_STATION_END_TOLERANCE_DAYS` is the buffer where none is given, and a given one outranks it."""
     parameters = _serve(monkeypatch, "daily", _WINDOW - 10 * _DAY)
     assert _python(parameters, None) == []
 
-    monkeypatch.setenv("WD_TS_STATION_WINDOW_END_BUFFER", "10")
+    monkeypatch.setenv("WD_TS_STATION_END_TOLERANCE_DAYS", "10")
 
     assert _python(parameters, None) == ["00001"]
     assert _rest(parameters, None, {"name": _NAME}) == ["00001"]
@@ -391,11 +391,11 @@ def test_the_mcp_tool_takes_no_buffer_and_names_the_rest_api_for_one(monkeypatch
     from wetterdienst.ui.mcp import build_mcp_server  # noqa: PLC0415
 
     parameters = _serve(monkeypatch, "daily", _WINDOW - 10 * _DAY)
-    monkeypatch.setenv("WD_TS_STATION_WINDOW_END_BUFFER", "10")
+    monkeypatch.setenv("WD_TS_STATION_END_TOLERANCE_DAYS", "10")
 
     async def call(buffer: int | None) -> tuple[bool, str]:
         arguments = {**_selection(parameters), "name": _NAME, "timestamp": "2026-10-16", "format": "json"}
-        arguments["station_window_end_buffer"] = buffer
+        arguments["station_end_tolerance_days"] = buffer
         async with Client(build_mcp_server(app)) as client:
             result = await client.call_tool("stations", arguments, raise_on_error=False)
             return result.is_error, result.content[0].text
@@ -404,9 +404,9 @@ def test_the_mcp_tool_takes_no_buffer_and_names_the_rest_api_for_one(monkeypatch
     assert asyncio.run(call(None))[0] is False
     refused, text = asyncio.run(call(0))
     assert refused
-    assert "station_window_end_buffer is not an argument of stations" in text
+    assert "station_end_tolerance_days is not an argument of stations" in text
     assert "This server keeps a station for 10 days after its published end." in text
-    assert "/api/v1/stations takes station_window_end_buffer" in text
+    assert "/api/v1/stations takes station_end_tolerance_days" in text
     # the REST API takes it
     assert _rest(parameters, 0, {"name": _NAME}) == []
 
@@ -427,9 +427,9 @@ def test_values_by_name_use_the_buffer_too(monkeypatch: pytest.MonkeyPatch) -> N
         parameters=parameters[0],
         name=_NAME,
         timestamp="2026-10-16",
-        station_window_end_buffer=10,
+        station_end_tolerance_days=10,
     )
-    options = Options(station_window_end_buffer=request.station_window_end_buffer)
+    options = Options(station_end_tolerance_days=request.station_end_tolerance_days)
     api = DwdObservationRequest
 
     kept = core.get_stations(api, request, request.timestamp, Settings(), options).df
@@ -446,10 +446,15 @@ def test_every_surface_refuses_a_buffer_out_of_range(monkeypatch: pytest.MonkeyP
 
     response = TestClient(app).get(
         "/api/stations",
-        params={**_selection(parameters), "all": "true", "timestamp": "2026-10-16", "station_window_end_buffer": value},
+        params={
+            **_selection(parameters),
+            "all": "true",
+            "timestamp": "2026-10-16",
+            "station_end_tolerance_days": value,
+        },
     )
     assert response.status_code == 422, response.text
-    assert "station_window_end_buffer" in response.text
+    assert "station_end_tolerance_days" in response.text
 
     result = CliRunner().invoke(
         cli,
@@ -458,17 +463,17 @@ def test_every_surface_refuses_a_buffer_out_of_range(monkeypatch: pytest.MonkeyP
             *(f"--{key}={val}" for key, val in _selection(parameters).items()),
             "--all",
             "--timestamp=2026-10-16",
-            f"--station-window-end-buffer={value}",
+            f"--station-end-tolerance-days={value}",
         ],
     )
     assert result.exit_code == 2, result.output
-    assert "station-window-end-buffer" in result.output
+    assert "station-end-tolerance-days" in result.output
 
 
 def test_a_malformed_server_variable_is_the_servers_error_and_not_a_list(monkeypatch: pytest.MonkeyPatch) -> None:
     """The variable is read where the options are built, so a bad one is told by its name."""
     parameters = _serve(monkeypatch, "daily", _WINDOW)
-    monkeypatch.setenv("WD_TS_STATION_WINDOW_END_BUFFER", "-5")
+    monkeypatch.setenv("WD_TS_STATION_END_TOLERANCE_DAYS", "-5")
 
     result = CliRunner().invoke(
         cli,
@@ -476,14 +481,14 @@ def test_a_malformed_server_variable_is_the_servers_error_and_not_a_list(monkeyp
     )
 
     assert result.exit_code != 0
-    assert "STATION_WINDOW_END_BUFFER" in result.output.upper() or "station_window_end_buffer" in result.output
+    assert "STATION_END_TOLERANCE_DAYS" in result.output.upper() or "station_end_tolerance_days" in result.output
 
 
 def test_the_other_selections_of_python_are_not_windowed(monkeypatch: pytest.MonkeyPatch) -> None:
     """Only `filter_by_name` applies the window to the frame it returns: rank, distance and bbox keep their results."""
     parameters = _serve(monkeypatch, "daily", _WINDOW - 400 * _DAY)
     request = DwdObservationRequest(
-        parameters=parameters, start="2026-10-16", end="2026-10-16", options={"station_window_end_buffer": 0}
+        parameters=parameters, start="2026-10-16", end="2026-10-16", options={"station_end_tolerance_days": 0}
     )
 
     assert request.all().df.height == 2

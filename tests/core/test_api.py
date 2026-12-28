@@ -19,18 +19,17 @@ from wetterdienst.provider.dwd.observation import (
 
 @pytest.mark.remote
 @pytest.mark.parametrize(
-    ("skip_criteria", "expected_stations"),
+    ("min_coverage_by", "expected_stations"),
     [("min", ["05906", "04928"]), ("mean", ["05426", "04177"]), ("max", ["00377", "05426"])],
 )
 def test_api_skip_empty_stations(
-    skip_criteria: Literal["min", "mean", "max"],
+    min_coverage_by: Literal["min", "mean", "max"],
     expected_stations: list[str],
 ) -> None:
     """Test that empty stations are skipped."""
     options = Options(
-        skip_criteria=skip_criteria,
-        skip_threshold=0.6,
-        skip_empty=True,
+        min_coverage_by=min_coverage_by,
+        min_coverage=0.6,
         drop_nulls=False,
     )
     request = DwdObservationRequest(
@@ -49,8 +48,8 @@ def test_api_skip_empty_stations(
 
 
 @pytest.mark.remote
-def test_api_skip_empty_stations_equal_on_any_skip_criteria_with_one_parameter(
-    options_skip_empty_true: Options,
+def test_api_skip_empty_stations_equal_on_any_min_coverage_by_with_one_parameter(
+    options_min_coverage: Options,
 ) -> None:
     """Test that the same station is returned when only one parameter is requested."""
 
@@ -69,15 +68,15 @@ def test_api_skip_empty_stations_equal_on_any_skip_criteria_with_one_parameter(
 
     expected_station = ["05426"]
 
-    values = _get_values(options_skip_empty_true.replace(skip_threshold=0.9, skip_criteria="min"))
+    values = _get_values(options_min_coverage.replace(min_coverage=0.9, min_coverage_by="min"))
     assert values.df.get_column("station_id").unique().to_list() == expected_station
     assert values.df_stations.get_column("station_id").to_list() == expected_station
 
-    values = _get_values(options_skip_empty_true.replace(skip_threshold=0.9, skip_criteria="mean"))
+    values = _get_values(options_min_coverage.replace(min_coverage=0.9, min_coverage_by="mean"))
     assert values.df.get_column("station_id").unique(maintain_order=True).to_list() == expected_station
     assert values.df_stations.get_column("station_id").to_list() == expected_station
 
-    values = _get_values(options_skip_empty_true.replace(skip_threshold=0.9, skip_criteria="max"))
+    values = _get_values(options_min_coverage.replace(min_coverage=0.9, min_coverage_by="max"))
     assert values.df.get_column("station_id").unique(maintain_order=True).to_list() == expected_station
     assert values.df_stations.get_column("station_id").to_list() == expected_station
 

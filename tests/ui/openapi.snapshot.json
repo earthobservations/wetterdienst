@@ -215,7 +215,7 @@
           "Server"
         ],
         "summary": "Server Settings",
-        "description": "Get the settings `/api/values`, `/api/interpolate` and `/api/summarize` take, for the query parameters given.\n\nEach is the server's `WD_TS_*` variable where it sets one, else wetterdienst's default, keyed\nby endpoint and named as the endpoint's query parameters are; the ones an endpoint has no query\nparameter for are the server's alone. `unit_targets` names the unit of every quantity, and\n`station_distance_resolution_factors` the factor of every resolution. Each is the one in effect,\nas a request leaving out every setting gets it: the server's wide shape turns `drop_nulls` off.\n\nThe query parameters are those of the three endpoints' settings, and a parameter given here is\nlaid over the server's for each endpoint that takes it, as a request to it giving the parameter\ngets it: `humanize`, `convert_units` and `unit_targets` for all three, `min_gain_of_value_pairs`\nand `num_additional_stations` for `interpolate` and `summarize`. A request's `unit_targets` or\nstation distance dict is merged into the server's, an entry it gives winning. A value an\nendpoint refuses is refused here, as that endpoint refuses it. Nothing is stored: the parameters\napply to this answer alone.",
+        "description": "Get the settings `/api/values`, `/api/interpolate` and `/api/summarize` take, for the query parameters given.\n\nEach is the server's `WD_TS_*` variable where it sets one, else wetterdienst's default, keyed\nby endpoint and named as the endpoint's query parameters are; the ones an endpoint has no query\nparameter for are the server's alone. `unit_targets` names the unit of every quantity, and\n`estimate_radius_factors` the factor of every resolution. Each is the one in effect,\nas a request leaving out every setting gets it: the server's wide shape turns `drop_nulls` off.\n\nThe query parameters are those of the three endpoints' settings, and a parameter given here is\nlaid over the server's for each endpoint that takes it, as a request to it giving the parameter\ngets it: `humanize`, `convert_units` and `unit_targets` for all three. A request's `unit_targets` or\nstation distance dict is merged into the server's, an entry it gives winning. A value an\nendpoint refuses is refused here, as that endpoint refuses it. Nothing is stored: the parameters\napply to this answer alone.",
         "operationId": "server_settings_api_settings_get",
         "parameters": [
           {
@@ -280,33 +280,27 @@
             "description": "Output shape: 'long' (one row per value) or 'wide' (one column per parameter). Default: the server's WD_TS_SHAPE if set, else long."
           },
           {
-            "name": "skip_empty",
+            "name": "min_coverage",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "boolean",
-              "description": "Skip stations whose coverage falls below `skip_threshold`. Default: the server's WD_TS_SKIP_EMPTY if set, else false.",
-              "default": false,
-              "title": "Skip Empty"
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Leave out a station whose share of readings in the window is below this, from 0 to 1; 0 leaves out none. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out.",
+              "title": "Min Coverage"
             },
-            "description": "Skip stations whose coverage falls below `skip_threshold`. Default: the server's WD_TS_SKIP_EMPTY if set, else false."
+            "description": "Leave out a station whose share of readings in the window is below this, from 0 to 1; 0 leaves out none. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out."
           },
           {
-            "name": "skip_threshold",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "maximum": 1,
-              "exclusiveMinimum": 0,
-              "description": "Coverage fraction below which a station is skipped (requires `skip_empty`). Default: the server's WD_TS_SKIP_THRESHOLD if set, else 0.95.",
-              "default": 0.95,
-              "title": "Skip Threshold"
-            },
-            "description": "Coverage fraction below which a station is skipped (requires `skip_empty`). Default: the server's WD_TS_SKIP_THRESHOLD if set, else 0.95."
-          },
-          {
-            "name": "skip_criteria",
+            "name": "min_coverage_by",
             "in": "query",
             "required": false,
             "schema": {
@@ -316,11 +310,11 @@
                 "max"
               ],
               "type": "string",
-              "description": "Aggregation over the requested parameters' coverage: min, mean or max. Default: the server's WD_TS_SKIP_CRITERIA if set, else min.",
+              "description": "Which share of the requested parameters `min_coverage` is held against: min, mean or max. Default: the server's WD_TS_MIN_COVERAGE_BY if set, else min.",
               "default": "min",
-              "title": "Skip Criteria"
+              "title": "Min Coverage By"
             },
-            "description": "Aggregation over the requested parameters' coverage: min, mean or max. Default: the server's WD_TS_SKIP_CRITERIA if set, else min."
+            "description": "Which share of the requested parameters `min_coverage` is held against: min, mean or max. Default: the server's WD_TS_MIN_COVERAGE_BY if set, else min."
           },
           {
             "name": "drop_nulls",
@@ -335,7 +329,7 @@
             "description": "Drop rows with null values from the output. Default: the server's WD_TS_DROP_NULLS if set, else true."
           },
           {
-            "name": "station_window_end_buffer",
+            "name": "station_end_tolerance_days",
             "in": "query",
             "required": false,
             "schema": {
@@ -349,10 +343,10 @@
                   "type": "null"
                 }
               ],
-              "description": "How many days after the end its catalogue publishes a station is still kept for the window of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, as the end a source publishes lags a station that is still reporting. The start is compared exactly. Applies where stations are matched by `name` and in a listing of `stations`. Default: the server's WD_TS_STATION_WINDOW_END_BUFFER if set, else the buffer by resolution.",
-              "title": "Station Window End Buffer"
+              "description": "How many days after the end its catalogue publishes a station is still kept for the window of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, as the end a source publishes lags a station that is still reporting. The start is compared exactly. Applies where stations are matched by `name` and in a listing of `stations`. Default: the server's WD_TS_STATION_END_TOLERANCE_DAYS if set, else the buffer by resolution.",
+              "title": "Station End Tolerance Days"
             },
-            "description": "How many days after the end its catalogue publishes a station is still kept for the window of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, as the end a source publishes lags a station that is still reporting. The start is compared exactly. Applies where stations are matched by `name` and in a listing of `stations`. Default: the server's WD_TS_STATION_WINDOW_END_BUFFER if set, else the buffer by resolution."
+            "description": "How many days after the end its catalogue publishes a station is still kept for the window of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, as the end a source publishes lags a station that is still reporting. The start is compared exactly. Applies where stations are matched by `name` and in a listing of `stations`. Default: the server's WD_TS_STATION_END_TOLERANCE_DAYS if set, else the buffer by resolution."
           },
           {
             "name": "plausibility",
@@ -466,11 +460,11 @@
                 "hard"
               ],
               "type": "string",
-              "description": "What the check `limits` does to a reading outside the bounds `limits` sets for its parameter: `hard` nulls the value and keeps the number as `rejected:limits,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:limits`. A forecast network (`kind` `forecast`) keeps the mode as set for `floor` and `limits`, and judges the other checks soft. Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__LIMITS if set, else hard.",
+              "description": "What the check `limits` does to a reading outside the bounds `value_limits` sets for its parameter: `hard` nulls the value and keeps the number as `rejected:limits,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:limits`. A forecast network (`kind` `forecast`) keeps the mode as set for `floor` and `limits`, and judges the other checks soft. Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__LIMITS if set, else hard.",
               "default": "hard",
               "title": "Plausibility Limits"
             },
-            "description": "What the check `limits` does to a reading outside the bounds `limits` sets for its parameter: `hard` nulls the value and keeps the number as `rejected:limits,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:limits`. A forecast network (`kind` `forecast`) keeps the mode as set for `floor` and `limits`, and judges the other checks soft. Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__LIMITS if set, else hard."
+            "description": "What the check `limits` does to a reading outside the bounds `value_limits` sets for its parameter: `hard` nulls the value and keeps the number as `rejected:limits,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:limits`. A forecast network (`kind` `forecast`) keeps the mode as set for `floor` and `limits`, and judges the other checks soft. Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__LIMITS if set, else hard."
           },
           {
             "name": "plausibility_source",
@@ -521,7 +515,7 @@
             "description": "What the check `relations` does to two readings of one file that contradict each other (a maximum below the mean, a dew point above the air temperature, a gust below the mean wind) or a day of sunshine longer than the day; both readings of a pair are flagged: `hard` nulls the value and keeps the number as `rejected:relations,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:relations`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__RELATIONS if set, else soft."
           },
           {
-            "name": "limits",
+            "name": "value_limits",
             "in": "query",
             "required": false,
             "schema": {
@@ -560,13 +554,13 @@
                   "type": "null"
                 }
               ],
-              "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_LIMITS entry, if set.",
-              "title": "Limits"
+              "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_VALUE_LIMITS entry, if set.",
+              "title": "Value Limits"
             },
-            "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_LIMITS entry, if set."
+            "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_VALUE_LIMITS entry, if set."
           },
           {
-            "name": "interpolation_station_distance",
+            "name": "estimate_radius",
             "in": "query",
             "required": false,
             "schema": {
@@ -583,13 +577,13 @@
                   "type": "null"
                 }
               ],
-              "description": "Per-parameter maximum interpolation-station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_GEO_STATION_DISTANCE entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
-              "title": "Interpolation Station Distance"
+              "description": "Per-parameter maximum station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_ESTIMATE_RADIUS entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "title": "Estimate Radius"
             },
-            "description": "Per-parameter maximum interpolation-station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_GEO_STATION_DISTANCE entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "Per-parameter maximum station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_ESTIMATE_RADIUS entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
-            "name": "interpolation_station_distance_homogeneous",
+            "name": "estimate_radius_smooth",
             "in": "query",
             "required": false,
             "schema": {
@@ -603,13 +597,13 @@
                   "type": "null"
                 }
               ],
-              "description": "Maximum distance (km) to a station for a parameter that varies slowly across a region, such as air temperature. Default: the server's WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
-              "title": "Interpolation Station Distance Homogeneous"
+              "description": "Maximum distance (km) to a station for a smooth parameter, one that varies slowly across a region, such as air temperature. Default: the server's WD_TS_ESTIMATE_RADIUS_SMOOTH if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "title": "Estimate Radius Smooth"
             },
-            "description": "Maximum distance (km) to a station for a parameter that varies slowly across a region, such as air temperature. Default: the server's WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "Maximum distance (km) to a station for a smooth parameter, one that varies slowly across a region, such as air temperature. Default: the server's WD_TS_ESTIMATE_RADIUS_SMOOTH if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
-            "name": "interpolation_station_distance_heterogeneous",
+            "name": "estimate_radius_patchy",
             "in": "query",
             "required": false,
             "schema": {
@@ -623,113 +617,63 @@
                   "type": "null"
                 }
               ],
-              "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
-              "title": "Interpolation Station Distance Heterogeneous"
+              "description": "The same for a patchy parameter, one that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "title": "Estimate Radius Patchy"
             },
-            "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "The same for a patchy parameter, one that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
-            "name": "use_nearby_station_distance",
+            "name": "estimate_nearby_radius",
             "in": "query",
             "required": false,
             "schema": {
               "type": "number",
               "minimum": 0,
-              "description": "Use a nearby station's values directly when it is within this distance (km) of the target. Default: the server's WD_TS_GEO_USE_NEARBY_STATION_DISTANCE if set, else 1.",
+              "description": "Use a nearby station's values directly when it is within this distance (km) of the target. Default: the server's WD_TS_ESTIMATE_NEARBY_RADIUS if set, else 1.",
               "default": 1.0,
-              "title": "Use Nearby Station Distance"
+              "title": "Estimate Nearby Radius"
             },
-            "description": "Use a nearby station's values directly when it is within this distance (km) of the target. Default: the server's WD_TS_GEO_USE_NEARBY_STATION_DISTANCE if set, else 1."
-          },
-          {
-            "name": "summary_station_distance",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "number",
-                    "maximum": 200.0,
-                    "minimum": 0.0
-                  }
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Per-parameter maximum summary-station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_GEO_STATION_DISTANCE entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
-              "title": "Summary Station Distance"
-            },
-            "description": "Per-parameter maximum summary-station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_GEO_STATION_DISTANCE entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
-          },
-          {
-            "name": "summary_station_distance_homogeneous",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "number",
-                  "maximum": 200.0,
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Maximum distance (km) to a station for a parameter that varies slowly across a region, such as air temperature. Default: the server's WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
-              "title": "Summary Station Distance Homogeneous"
-            },
-            "description": "Maximum distance (km) to a station for a parameter that varies slowly across a region, such as air temperature. Default: the server's WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
-          },
-          {
-            "name": "summary_station_distance_heterogeneous",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "number",
-                  "maximum": 200.0,
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
-              "title": "Summary Station Distance Heterogeneous"
-            },
-            "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "Use a nearby station's values directly when it is within this distance (km) of the target. Default: the server's WD_TS_ESTIMATE_NEARBY_RADIUS if set, else 1."
           },
           {
             "name": "min_gain_of_value_pairs",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
-              "default": 0.1,
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from their positions and listed dates.",
+              "deprecated": true,
               "title": "Min Gain Of Value Pairs"
             },
-            "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1."
+            "description": "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from their positions and listed dates.",
+            "deprecated": true
           },
           {
             "name": "num_additional_stations",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
-              "maximum": 20,
-              "minimum": 0,
-              "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
-              "default": 3,
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from their positions and listed dates.",
+              "deprecated": true,
               "title": "Num Additional Stations"
             },
-            "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3."
+            "description": "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from their positions and listed dates.",
+            "deprecated": true
           }
         ],
         "responses": {
@@ -1882,13 +1826,13 @@
                   "type": "null"
                 }
               ],
-              "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one. Given, only the stations whose record overlaps it are listed, as for `values`: a station is left out when it started after the window, or ended before it by more than the buffer (`station_window_end_buffer`), as the end a source publishes lags a station that is still reporting. A station whose start or end is not published is kept.",
+              "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one. Given, only the stations whose record overlaps it are listed, as for `values`: a station is left out when it started after the window, or ended before it by more than the buffer (`station_end_tolerance_days`), as the end a source publishes lags a station that is still reporting. A station whose start or end is not published is kept.",
               "title": "Timestamp"
             },
-            "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one. Given, only the stations whose record overlaps it are listed, as for `values`: a station is left out when it started after the window, or ended before it by more than the buffer (`station_window_end_buffer`), as the end a source publishes lags a station that is still reporting. A station whose start or end is not published is kept."
+            "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one. Given, only the stations whose record overlaps it are listed, as for `values`: a station is left out when it started after the window, or ended before it by more than the buffer (`station_end_tolerance_days`), as the end a source publishes lags a station that is still reporting. A station whose start or end is not published is kept."
           },
           {
-            "name": "station_window_end_buffer",
+            "name": "station_end_tolerance_days",
             "in": "query",
             "required": false,
             "schema": {
@@ -1902,10 +1846,10 @@
                   "type": "null"
                 }
               ],
-              "description": "How many days after the end its catalogue publishes a station is still kept for the window of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, as the end a source publishes lags a station that is still reporting. The start is compared exactly. Applies where stations are matched by `name` and in a listing of `stations`. Default: the server's WD_TS_STATION_WINDOW_END_BUFFER if set, else the buffer by resolution.",
-              "title": "Station Window End Buffer"
+              "description": "How many days after the end its catalogue publishes a station is still kept for the window of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, as the end a source publishes lags a station that is still reporting. The start is compared exactly. Applies where stations are matched by `name` and in a listing of `stations`. Default: the server's WD_TS_STATION_END_TOLERANCE_DAYS if set, else the buffer by resolution.",
+              "title": "Station End Tolerance Days"
             },
-            "description": "How many days after the end its catalogue publishes a station is still kept for the window of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, as the end a source publishes lags a station that is still reporting. The start is compared exactly. Applies where stations are matched by `name` and in a listing of `stations`. Default: the server's WD_TS_STATION_WINDOW_END_BUFFER if set, else the buffer by resolution."
+            "description": "How many days after the end its catalogue publishes a station is still kept for the window of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, as the end a source publishes lags a station that is still reporting. The start is compared exactly. Applies where stations are matched by `name` and in a listing of `stations`. Default: the server's WD_TS_STATION_END_TOLERANCE_DAYS if set, else the buffer by resolution."
           },
           {
             "name": "with_metadata",
@@ -3238,33 +3182,27 @@
             "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` a wave period or an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; concentration/mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; conductivity: microsiemens_per_centimeter, microsiemens_per_meter, siemens_per_centimeter, siemens_per_meter; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit; volume: cubic_meter, cubic_hectometer; volume_per_time: liter_per_second, cubic_meter_per_second. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
           },
           {
-            "name": "skip_empty",
+            "name": "min_coverage",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "boolean",
-              "description": "Skip stations whose coverage falls below `skip_threshold`. Default: the server's WD_TS_SKIP_EMPTY if set, else false.",
-              "default": false,
-              "title": "Skip Empty"
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Leave out a station whose share of readings in the window is below this, from 0 to 1; 0 leaves out none. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out.",
+              "title": "Min Coverage"
             },
-            "description": "Skip stations whose coverage falls below `skip_threshold`. Default: the server's WD_TS_SKIP_EMPTY if set, else false."
+            "description": "Leave out a station whose share of readings in the window is below this, from 0 to 1; 0 leaves out none. Default: the server's WD_TS_MIN_COVERAGE if set, else none is left out."
           },
           {
-            "name": "skip_threshold",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "maximum": 1,
-              "exclusiveMinimum": 0,
-              "description": "Coverage fraction below which a station is skipped (requires `skip_empty`). Default: the server's WD_TS_SKIP_THRESHOLD if set, else 0.95.",
-              "default": 0.95,
-              "title": "Skip Threshold"
-            },
-            "description": "Coverage fraction below which a station is skipped (requires `skip_empty`). Default: the server's WD_TS_SKIP_THRESHOLD if set, else 0.95."
-          },
-          {
-            "name": "skip_criteria",
+            "name": "min_coverage_by",
             "in": "query",
             "required": false,
             "schema": {
@@ -3274,11 +3212,11 @@
                 "max"
               ],
               "type": "string",
-              "description": "Aggregation over the requested parameters' coverage: min, mean or max. Default: the server's WD_TS_SKIP_CRITERIA if set, else min.",
+              "description": "Which share of the requested parameters `min_coverage` is held against: min, mean or max. Default: the server's WD_TS_MIN_COVERAGE_BY if set, else min.",
               "default": "min",
-              "title": "Skip Criteria"
+              "title": "Min Coverage By"
             },
-            "description": "Aggregation over the requested parameters' coverage: min, mean or max. Default: the server's WD_TS_SKIP_CRITERIA if set, else min."
+            "description": "Which share of the requested parameters `min_coverage` is held against: min, mean or max. Default: the server's WD_TS_MIN_COVERAGE_BY if set, else min."
           },
           {
             "name": "drop_nulls",
@@ -3293,7 +3231,7 @@
             "description": "Drop rows with null values from the output. Default: the server's WD_TS_DROP_NULLS if set, else true."
           },
           {
-            "name": "station_window_end_buffer",
+            "name": "station_end_tolerance_days",
             "in": "query",
             "required": false,
             "schema": {
@@ -3307,10 +3245,10 @@
                   "type": "null"
                 }
               ],
-              "description": "How many days after the end its catalogue publishes a station is still kept for the window of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, as the end a source publishes lags a station that is still reporting. The start is compared exactly. Applies where stations are matched by `name` and in a listing of `stations`. Default: the server's WD_TS_STATION_WINDOW_END_BUFFER if set, else the buffer by resolution.",
-              "title": "Station Window End Buffer"
+              "description": "How many days after the end its catalogue publishes a station is still kept for the window of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, as the end a source publishes lags a station that is still reporting. The start is compared exactly. Applies where stations are matched by `name` and in a listing of `stations`. Default: the server's WD_TS_STATION_END_TOLERANCE_DAYS if set, else the buffer by resolution.",
+              "title": "Station End Tolerance Days"
             },
-            "description": "How many days after the end its catalogue publishes a station is still kept for the window of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, as the end a source publishes lags a station that is still reporting. The start is compared exactly. Applies where stations are matched by `name` and in a listing of `stations`. Default: the server's WD_TS_STATION_WINDOW_END_BUFFER if set, else the buffer by resolution."
+            "description": "How many days after the end its catalogue publishes a station is still kept for the window of `timestamp`, for every resolution: 0 compares the end exactly, 7 keeps a station that ended up to a week before the window. Left out, the buffer is two days up to daily, 62 for monthly and 732 for annual, as the end a source publishes lags a station that is still reporting. The start is compared exactly. Applies where stations are matched by `name` and in a listing of `stations`. Default: the server's WD_TS_STATION_END_TOLERANCE_DAYS if set, else the buffer by resolution."
           },
           {
             "name": "plausibility",
@@ -3424,11 +3362,11 @@
                 "hard"
               ],
               "type": "string",
-              "description": "What the check `limits` does to a reading outside the bounds `limits` sets for its parameter: `hard` nulls the value and keeps the number as `rejected:limits,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:limits`. A forecast network (`kind` `forecast`) keeps the mode as set for `floor` and `limits`, and judges the other checks soft. Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__LIMITS if set, else hard.",
+              "description": "What the check `limits` does to a reading outside the bounds `value_limits` sets for its parameter: `hard` nulls the value and keeps the number as `rejected:limits,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:limits`. A forecast network (`kind` `forecast`) keeps the mode as set for `floor` and `limits`, and judges the other checks soft. Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__LIMITS if set, else hard.",
               "default": "hard",
               "title": "Plausibility Limits"
             },
-            "description": "What the check `limits` does to a reading outside the bounds `limits` sets for its parameter: `hard` nulls the value and keeps the number as `rejected:limits,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:limits`. A forecast network (`kind` `forecast`) keeps the mode as set for `floor` and `limits`, and judges the other checks soft. Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__LIMITS if set, else hard."
+            "description": "What the check `limits` does to a reading outside the bounds `value_limits` sets for its parameter: `hard` nulls the value and keeps the number as `rejected:limits,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:limits`. A forecast network (`kind` `forecast`) keeps the mode as set for `floor` and `limits`, and judges the other checks soft. Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__LIMITS if set, else hard."
           },
           {
             "name": "plausibility_source",
@@ -3479,7 +3417,7 @@
             "description": "What the check `relations` does to two readings of one file that contradict each other (a maximum below the mean, a dew point above the air temperature, a gust below the mean wind) or a day of sunshine longer than the day; both readings of a pair are flagged: `hard` nulls the value and keeps the number as `rejected:relations,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:relations`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__RELATIONS if set, else soft."
           },
           {
-            "name": "limits",
+            "name": "value_limits",
             "in": "query",
             "required": false,
             "schema": {
@@ -3518,10 +3456,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_LIMITS entry, if set.",
-              "title": "Limits"
+              "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_VALUE_LIMITS entry, if set.",
+              "title": "Value Limits"
             },
-            "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_LIMITS entry, if set."
+            "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_VALUE_LIMITS entry, if set."
           },
           {
             "name": "filter",
@@ -4386,7 +4324,7 @@
           "Values"
         ],
         "summary": "Interpolate",
-        "description": "Estimate a value series at a point between stations by spatial interpolation (opt-in; adds inaccuracy).\n\nDo NOT use this for the weather at a named place (city, town, station) -- that is ALWAYS the\n`stations` -> `values` workflow, even when a specific past date is given (e.g. \"the weather in\nKiel on 26.12.2025\": find Kiel's nearest station, then read its values for that date). Only reach\nfor interpolate when the user explicitly asks for an interpolated / between-stations estimate, or\nwhen `stations` -> `values` genuinely finds no station with data near the location. It picks four\nstations that surround a `latitude`/`longitude` (or reference `station`) and blends the three\nwhose triangle the point lies in, so the result is a modelled estimate, not a measurement.\nRequires provider, network, parameters and a `timestamp`.",
+        "description": "Estimate a value series at a point between stations by spatial interpolation (opt-in; adds inaccuracy).\n\nDo NOT use this for the weather at a named place (city, town, station) -- that is ALWAYS the\n`stations` -> `values` workflow, even when a specific past date is given (e.g. \"the weather in\nKiel on 26.12.2025\": find Kiel's nearest station, then read its values for that date). Only reach\nfor interpolate when the user explicitly asks for an interpolated / between-stations estimate, or\nwhen `stations` -> `values` genuinely finds no station with data near the location. It blends\nthe surrounding stations for a `latitude`/`longitude` (or reference `station`) that has no\nstation of its own, so the result is a modelled estimate, not a measurement. Requires provider,\nnetwork, parameters and a `timestamp`.",
         "operationId": "interpolate_api_interpolate_get",
         "parameters": [
           {
@@ -4638,7 +4576,7 @@
             "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` a wave period or an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; concentration/mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; conductivity: microsiemens_per_centimeter, microsiemens_per_meter, siemens_per_centimeter, siemens_per_meter; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit; volume: cubic_meter, cubic_hectometer; volume_per_time: liter_per_second, cubic_meter_per_second. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
           },
           {
-            "name": "interpolation_station_distance",
+            "name": "estimate_radius",
             "in": "query",
             "required": false,
             "schema": {
@@ -4655,13 +4593,13 @@
                   "type": "null"
                 }
               ],
-              "description": "Per-parameter maximum interpolation-station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_GEO_STATION_DISTANCE entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
-              "title": "Interpolation Station Distance"
+              "description": "Per-parameter maximum station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_ESTIMATE_RADIUS entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "title": "Estimate Radius"
             },
-            "description": "Per-parameter maximum interpolation-station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_GEO_STATION_DISTANCE entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "Per-parameter maximum station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_ESTIMATE_RADIUS entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
-            "name": "interpolation_station_distance_homogeneous",
+            "name": "estimate_radius_smooth",
             "in": "query",
             "required": false,
             "schema": {
@@ -4675,13 +4613,13 @@
                   "type": "null"
                 }
               ],
-              "description": "Maximum distance (km) to a station for a parameter that varies slowly across a region, such as air temperature. Default: the server's WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
-              "title": "Interpolation Station Distance Homogeneous"
+              "description": "Maximum distance (km) to a station for a smooth parameter, one that varies slowly across a region, such as air temperature. Default: the server's WD_TS_ESTIMATE_RADIUS_SMOOTH if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "title": "Estimate Radius Smooth"
             },
-            "description": "Maximum distance (km) to a station for a parameter that varies slowly across a region, such as air temperature. Default: the server's WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "Maximum distance (km) to a station for a smooth parameter, one that varies slowly across a region, such as air temperature. Default: the server's WD_TS_ESTIMATE_RADIUS_SMOOTH if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
-            "name": "interpolation_station_distance_heterogeneous",
+            "name": "estimate_radius_patchy",
             "in": "query",
             "required": false,
             "schema": {
@@ -4695,50 +4633,23 @@
                   "type": "null"
                 }
               ],
-              "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
-              "title": "Interpolation Station Distance Heterogeneous"
+              "description": "The same for a patchy parameter, one that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "title": "Estimate Radius Patchy"
             },
-            "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "The same for a patchy parameter, one that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
-            "name": "use_nearby_station_distance",
+            "name": "estimate_nearby_radius",
             "in": "query",
             "required": false,
             "schema": {
               "type": "number",
               "minimum": 0,
-              "description": "Use a nearby station's values directly when it is within this distance (km) of the target. Default: the server's WD_TS_GEO_USE_NEARBY_STATION_DISTANCE if set, else 1.",
+              "description": "Use a nearby station's values directly when it is within this distance (km) of the target. Default: the server's WD_TS_ESTIMATE_NEARBY_RADIUS if set, else 1.",
               "default": 1.0,
-              "title": "Use Nearby Station Distance"
+              "title": "Estimate Nearby Radius"
             },
-            "description": "Use a nearby station's values directly when it is within this distance (km) of the target. Default: the server's WD_TS_GEO_USE_NEARBY_STATION_DISTANCE if set, else 1."
-          },
-          {
-            "name": "min_gain_of_value_pairs",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
-              "default": 0.1,
-              "title": "Min Gain Of Value Pairs"
-            },
-            "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1."
-          },
-          {
-            "name": "num_additional_stations",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 20,
-              "minimum": 0,
-              "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
-              "default": 3,
-              "title": "Num Additional Stations"
-            },
-            "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3."
+            "description": "Use a nearby station's values directly when it is within this distance (km) of the target. Default: the server's WD_TS_ESTIMATE_NEARBY_RADIUS if set, else 1."
           },
           {
             "name": "format",
@@ -4855,6 +4766,46 @@
               "title": "Scale"
             },
             "description": "Scale factor of the rendered chart image."
+          },
+          {
+            "name": "min_gain_of_value_pairs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from their positions and listed dates.",
+              "deprecated": true,
+              "title": "Min Gain Of Value Pairs"
+            },
+            "description": "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from their positions and listed dates.",
+            "deprecated": true
+          },
+          {
+            "name": "num_additional_stations",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from their positions and listed dates.",
+              "deprecated": true,
+              "title": "Num Additional Stations"
+            },
+            "description": "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from their positions and listed dates.",
+            "deprecated": true
           }
         ],
         "responses": {
@@ -5191,7 +5142,7 @@
             "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` a wave period or an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; concentration/mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; conductivity: microsiemens_per_centimeter, microsiemens_per_meter, siemens_per_centimeter, siemens_per_meter; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit; volume: cubic_meter, cubic_hectometer; volume_per_time: liter_per_second, cubic_meter_per_second. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
           },
           {
-            "name": "summary_station_distance",
+            "name": "estimate_radius",
             "in": "query",
             "required": false,
             "schema": {
@@ -5208,13 +5159,13 @@
                   "type": "null"
                 }
               ],
-              "description": "Per-parameter maximum summary-station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_GEO_STATION_DISTANCE entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
-              "title": "Summary Station Distance"
+              "description": "Per-parameter maximum station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_ESTIMATE_RADIUS entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "title": "Estimate Radius"
             },
-            "description": "Per-parameter maximum summary-station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_GEO_STATION_DISTANCE entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "Per-parameter maximum station distance in km, keyed by canonical parameter name, overriding the default radius of that parameter. A parameter it leaves out keeps the server's WD_TS_ESTIMATE_RADIUS entry, if set. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
-            "name": "summary_station_distance_homogeneous",
+            "name": "estimate_radius_smooth",
             "in": "query",
             "required": false,
             "schema": {
@@ -5228,13 +5179,13 @@
                   "type": "null"
                 }
               ],
-              "description": "Maximum distance (km) to a station for a parameter that varies slowly across a region, such as air temperature. Default: the server's WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
-              "title": "Summary Station Distance Homogeneous"
+              "description": "Maximum distance (km) to a station for a smooth parameter, one that varies slowly across a region, such as air temperature. Default: the server's WD_TS_ESTIMATE_RADIUS_SMOOTH if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "title": "Estimate Radius Smooth"
             },
-            "description": "Maximum distance (km) to a station for a parameter that varies slowly across a region, such as air temperature. Default: the server's WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "Maximum distance (km) to a station for a smooth parameter, one that varies slowly across a region, such as air temperature. Default: the server's WD_TS_ESTIMATE_RADIUS_SMOOTH if set, else 40. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
-            "name": "summary_station_distance_heterogeneous",
+            "name": "estimate_radius_patchy",
             "in": "query",
             "required": false,
             "schema": {
@@ -5248,37 +5199,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
-              "title": "Summary Station Distance Heterogeneous"
+              "description": "The same for a patchy parameter, one that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "title": "Estimate Radius Patchy"
             },
-            "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
-          },
-          {
-            "name": "min_gain_of_value_pairs",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
-              "default": 0.1,
-              "title": "Min Gain Of Value Pairs"
-            },
-            "description": "Minimum relative gain in value pairs required to add another interpolation station, more than 0 on the REST API and MCP. Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1."
-          },
-          {
-            "name": "num_additional_stations",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 20,
-              "minimum": 0,
-              "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
-              "default": 3,
-              "title": "Num Additional Stations"
-            },
-            "description": "Number of additional nearby stations to consider for interpolation. At most 20 on the REST API and MCP, which the Python API and the CLI do not hold to. Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3."
+            "description": "The same for a patchy parameter, one that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
             "name": "format",
@@ -5395,6 +5319,46 @@
               "title": "Scale"
             },
             "description": "Scale factor of the rendered chart image."
+          },
+          {
+            "name": "min_gain_of_value_pairs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from their positions and listed dates.",
+              "deprecated": true,
+              "title": "Min Gain Of Value Pairs"
+            },
+            "description": "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from their positions and listed dates.",
+            "deprecated": true
+          },
+          {
+            "name": "num_additional_stations",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from their positions and listed dates.",
+              "deprecated": true,
+              "title": "Num Additional Stations"
+            },
+            "description": "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from their positions and listed dates.",
+            "deprecated": true
           }
         ],
         "responses": {
@@ -7818,50 +7782,35 @@
             "title": "Unit Targets",
             "description": "The unit values of each quantity are converted to, for every quantity, where `convert_units` is on; off, they come in the unit the source publishes."
           },
-          "skip_empty": {
-            "type": "boolean",
-            "title": "Skip Empty"
+          "min_coverage": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Coverage",
+            "description": "The share of readings a station must have not to be left out. Null: none is left out."
           },
-          "skip_threshold": {
-            "type": "number",
-            "maximum": 1.0,
-            "exclusiveMinimum": 0.0,
-            "title": "Skip Threshold"
-          },
-          "skip_criteria": {
+          "min_coverage_by": {
             "type": "string",
             "enum": [
               "min",
               "mean",
               "max"
             ],
-            "title": "Skip Criteria"
+            "title": "Min Coverage By"
           },
           "drop_nulls": {
             "type": "boolean",
             "title": "Drop Nulls",
             "description": "Whether rows without a value are dropped. The wide shape, the server's or the request's, turns it off."
           },
-          "min_gain_of_value_pairs": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string",
-                "enum": [
-                  "Infinity",
-                  "NaN"
-                ]
-              }
-            ],
-            "title": "Min Gain Of Value Pairs"
-          },
-          "num_additional_stations": {
-            "type": "integer",
-            "title": "Num Additional Stations"
-          },
-          "station_distance_resolution_factors": {
+          "estimate_radius_factors": {
             "additionalProperties": {
               "anyOf": [
                 {
@@ -7877,10 +7826,10 @@
               ]
             },
             "type": "object",
-            "title": "Station Distance Resolution Factors",
-            "description": "The factor the heterogeneous radius is multiplied by, for every resolution. Set by the server alone."
+            "title": "Estimate Radius Factors",
+            "description": "The factor the patchy radius is multiplied by, for every resolution. Set by the server alone."
           },
-          "use_nearby_station_distance": {
+          "estimate_nearby_radius": {
             "anyOf": [
               {
                 "type": "number"
@@ -7896,9 +7845,9 @@
                 "type": "null"
               }
             ],
-            "title": "Use Nearby Station Distance"
+            "title": "Estimate Nearby Radius"
           },
-          "interpolation_station_distance": {
+          "estimate_radius": {
             "additionalProperties": {
               "anyOf": [
                 {
@@ -7914,10 +7863,10 @@
               ]
             },
             "type": "object",
-            "title": "Interpolation Station Distance",
-            "description": "The radius (km) set for a parameter by name, which applies at every resolution. A parameter it leaves out takes the homogeneous or the heterogeneous radius."
+            "title": "Estimate Radius",
+            "description": "The radius (km) set for a parameter by name, which applies at every resolution. A parameter it leaves out takes the smooth or the patchy radius."
           },
-          "interpolation_station_distance_homogeneous": {
+          "estimate_radius_smooth": {
             "anyOf": [
               {
                 "type": "number"
@@ -7930,9 +7879,9 @@
                 ]
               }
             ],
-            "title": "Interpolation Station Distance Homogeneous"
+            "title": "Estimate Radius Smooth"
           },
-          "interpolation_station_distance_heterogeneous": {
+          "estimate_radius_patchy": {
             "anyOf": [
               {
                 "type": "number"
@@ -7945,8 +7894,8 @@
                 ]
               }
             ],
-            "title": "Interpolation Station Distance Heterogeneous",
-            "description": "The radius (km) of a parameter that decorrelates fast, at hourly resolution: at another resolution it is multiplied by that resolution's factor."
+            "title": "Estimate Radius Patchy",
+            "description": "The radius (km) of a patchy parameter, one that decorrelates fast, at hourly resolution: at another resolution it is multiplied by that resolution's factor."
           }
         },
         "type": "object",
@@ -7954,17 +7903,14 @@
           "humanize",
           "convert_units",
           "unit_targets",
-          "skip_empty",
-          "skip_threshold",
-          "skip_criteria",
+          "min_coverage",
+          "min_coverage_by",
           "drop_nulls",
-          "min_gain_of_value_pairs",
-          "num_additional_stations",
-          "station_distance_resolution_factors",
-          "use_nearby_station_distance",
-          "interpolation_station_distance",
-          "interpolation_station_distance_homogeneous",
-          "interpolation_station_distance_heterogeneous"
+          "estimate_radius_factors",
+          "estimate_nearby_radius",
+          "estimate_radius",
+          "estimate_radius_smooth",
+          "estimate_radius_patchy"
         ],
         "title": "InterpolationSettings",
         "description": "The settings of `/api/interpolate`."
@@ -10379,50 +10325,35 @@
             "title": "Unit Targets",
             "description": "The unit values of each quantity are converted to, for every quantity, where `convert_units` is on; off, they come in the unit the source publishes."
           },
-          "skip_empty": {
-            "type": "boolean",
-            "title": "Skip Empty"
+          "min_coverage": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Coverage",
+            "description": "The share of readings a station must have not to be left out. Null: none is left out."
           },
-          "skip_threshold": {
-            "type": "number",
-            "maximum": 1.0,
-            "exclusiveMinimum": 0.0,
-            "title": "Skip Threshold"
-          },
-          "skip_criteria": {
+          "min_coverage_by": {
             "type": "string",
             "enum": [
               "min",
               "mean",
               "max"
             ],
-            "title": "Skip Criteria"
+            "title": "Min Coverage By"
           },
           "drop_nulls": {
             "type": "boolean",
             "title": "Drop Nulls",
             "description": "Whether rows without a value are dropped. The wide shape, the server's or the request's, turns it off."
           },
-          "min_gain_of_value_pairs": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string",
-                "enum": [
-                  "Infinity",
-                  "NaN"
-                ]
-              }
-            ],
-            "title": "Min Gain Of Value Pairs"
-          },
-          "num_additional_stations": {
-            "type": "integer",
-            "title": "Num Additional Stations"
-          },
-          "station_distance_resolution_factors": {
+          "estimate_radius_factors": {
             "additionalProperties": {
               "anyOf": [
                 {
@@ -10438,10 +10369,10 @@
               ]
             },
             "type": "object",
-            "title": "Station Distance Resolution Factors",
-            "description": "The factor the heterogeneous radius is multiplied by, for every resolution. Set by the server alone."
+            "title": "Estimate Radius Factors",
+            "description": "The factor the patchy radius is multiplied by, for every resolution. Set by the server alone."
           },
-          "summary_station_distance": {
+          "estimate_radius": {
             "additionalProperties": {
               "anyOf": [
                 {
@@ -10457,10 +10388,10 @@
               ]
             },
             "type": "object",
-            "title": "Summary Station Distance",
-            "description": "The radius (km) set for a parameter by name, which applies at every resolution. A parameter it leaves out takes the homogeneous or the heterogeneous radius."
+            "title": "Estimate Radius",
+            "description": "The radius (km) set for a parameter by name, which applies at every resolution. A parameter it leaves out takes the smooth or the patchy radius."
           },
-          "summary_station_distance_homogeneous": {
+          "estimate_radius_smooth": {
             "anyOf": [
               {
                 "type": "number"
@@ -10473,9 +10404,9 @@
                 ]
               }
             ],
-            "title": "Summary Station Distance Homogeneous"
+            "title": "Estimate Radius Smooth"
           },
-          "summary_station_distance_heterogeneous": {
+          "estimate_radius_patchy": {
             "anyOf": [
               {
                 "type": "number"
@@ -10488,8 +10419,8 @@
                 ]
               }
             ],
-            "title": "Summary Station Distance Heterogeneous",
-            "description": "The radius (km) of a parameter that decorrelates fast, at hourly resolution: at another resolution it is multiplied by that resolution's factor."
+            "title": "Estimate Radius Patchy",
+            "description": "The radius (km) of a patchy parameter, one that decorrelates fast, at hourly resolution: at another resolution it is multiplied by that resolution's factor."
           }
         },
         "type": "object",
@@ -10497,16 +10428,13 @@
           "humanize",
           "convert_units",
           "unit_targets",
-          "skip_empty",
-          "skip_threshold",
-          "skip_criteria",
+          "min_coverage",
+          "min_coverage_by",
           "drop_nulls",
-          "min_gain_of_value_pairs",
-          "num_additional_stations",
-          "station_distance_resolution_factors",
-          "summary_station_distance",
-          "summary_station_distance_homogeneous",
-          "summary_station_distance_heterogeneous"
+          "estimate_radius_factors",
+          "estimate_radius",
+          "estimate_radius_smooth",
+          "estimate_radius_patchy"
         ],
         "title": "SummarySettings",
         "description": "The settings of `/api/summarize`."
@@ -10569,24 +10497,28 @@
             "title": "Unit Targets",
             "description": "The unit values of each quantity are converted to, for every quantity, where `convert_units` is on; off, they come in the unit the source publishes."
           },
-          "skip_empty": {
-            "type": "boolean",
-            "title": "Skip Empty"
+          "min_coverage": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Coverage",
+            "description": "The share of readings a station must have not to be left out. Null: none is left out."
           },
-          "skip_threshold": {
-            "type": "number",
-            "maximum": 1.0,
-            "exclusiveMinimum": 0.0,
-            "title": "Skip Threshold"
-          },
-          "skip_criteria": {
+          "min_coverage_by": {
             "type": "string",
             "enum": [
               "min",
               "mean",
               "max"
             ],
-            "title": "Skip Criteria"
+            "title": "Min Coverage By"
           },
           "drop_nulls": {
             "type": "boolean",
@@ -10601,7 +10533,7 @@
             ],
             "title": "Shape"
           },
-          "station_window_end_buffer": {
+          "station_end_tolerance_days": {
             "anyOf": [
               {
                 "type": "integer",
@@ -10612,7 +10544,7 @@
                 "type": "null"
               }
             ],
-            "title": "Station Window End Buffer",
+            "title": "Station End Tolerance Days",
             "description": "How many days after the end its catalogue publishes a station is still kept for the window of the request, for every resolution; 0 is the exact end. Null: the buffer of the resolution, two days up to daily, 62 for monthly and 732 for annual. The start is compared exactly."
           },
           "plausibility_range": {
@@ -10696,7 +10628,7 @@
             "title": "Plausibility Relations",
             "description": "The mode of the check `relations`: `hard` nulls the value and keeps the number as `rejected:relations,raw:<number>` in `quality_flags`, `soft` keeps the value and flags it (`suspect:relations`). It is the mode as set: A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode)."
           },
-          "limits": {
+          "value_limits": {
             "additionalProperties": {
               "prefixItems": [
                 {
@@ -10725,7 +10657,7 @@
               "minItems": 2
             },
             "type": "object",
-            "title": "Limits",
+            "title": "Value Limits",
             "description": "The bounds set per parameter for the check `limits`, in the unit the values of the request come back in: `{name: [low, high]}`, a bound null for none. The server's, with the ones the request gave laid over them. Empty where none are set."
           }
         },
@@ -10734,12 +10666,11 @@
           "humanize",
           "convert_units",
           "unit_targets",
-          "skip_empty",
-          "skip_threshold",
-          "skip_criteria",
+          "min_coverage",
+          "min_coverage_by",
           "drop_nulls",
           "shape",
-          "station_window_end_buffer",
+          "station_end_tolerance_days",
           "plausibility_range",
           "plausibility_elevation",
           "plausibility_stuck",
@@ -10749,7 +10680,7 @@
           "plausibility_source",
           "plausibility_step",
           "plausibility_relations",
-          "limits"
+          "value_limits"
         ],
         "title": "ValuesSettings",
         "description": "The settings of `/api/values`."

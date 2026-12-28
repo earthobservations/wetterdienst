@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { dayView, firstDayOf, liveData, tableMarkdown, valuesRequest } from '../../app/utils/live-estimate'
 
 // The recorded answers the live example of the documentation opens with (GH-5175, `scripts/record-live-estimate.mjs`): that they still have the
-// shape the API's types say (the OpenAPI snapshot the types are made from), that the triangle worked out from them gives the values the backend
+// shape the API's types say (the OpenAPI snapshot the types are made from), that the weights worked out from them give the values the backend
 // answered, and that the tables of the pages, which GitHub and the served Markdown show, say the same.
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf-8')
@@ -79,17 +79,18 @@ describe('the recorded interpolation', () => {
   const { request, estimate, values } = recorded.interpolation
   const data = liveData(estimate, values)
 
-  it('is weighted on every day by the triangle worked out from the positions', () => {
+  it('is weighted on every day by the weights worked out from the positions', () => {
     for (const row of data.estimates) {
-      const { triangle } = dayView(data, request, row.date)
-      expect(triangle, row.date).not.toBeNull()
-      const sum = triangle!.corners.reduce((total, corner) => total + corner.weight * data.readings[corner.id]![row.date]!, 0)
+      const { shares } = dayView(data, request, row.date)
+      expect(shares, row.date).not.toBeNull()
+      expect(shares!.every(share => share.weight > 0), row.date).toBe(true)
+      const sum = shares!.reduce((total, share) => total + share.weight * data.readings[share.id]![row.date]!, 0)
       expect(sum, row.date).toBeCloseTo(row.value!, 2)
     }
   })
 
   it('agrees with the values the page prints for the same point and days', () => {
-    expect(data.estimates.slice(0, 3).map(row => row.value!.toFixed(2))).toEqual(['10.08', '8.05', '9.65'])
+    expect(data.estimates.slice(0, 3).map(row => row.value!.toFixed(2))).toEqual(['10.01', '8.03', '9.61'])
   })
 })
 

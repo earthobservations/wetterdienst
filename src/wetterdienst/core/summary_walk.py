@@ -4,7 +4,7 @@
 
 A summary takes, at each timestamp, the value of the nearest station that has one, so it needs no more stations once
 every timestamp of every parameter has a value. While one is missing it reads at least what it read before GH-5169
-(`collection_is_done`, which `geo_num_additional_stations` and `geo_min_gain_of_value_pairs` move), and further only
+(`collection_is_done`: seven stations with values, and more while each brings many new timestamps), and further only
 while a station not yet read may fill one going by the dates of the station list. A station is never passed over for
 its dates alone: a list's dates can lag what the station holds, and the value of a timestamp is the nearest station's.
 
@@ -53,7 +53,7 @@ class _Listed(NamedTuple):
     end: dt.datetime | None
 
 
-def _listed_dates(df_stations_ranked: pl.DataFrame, end_buffer_days: int | None) -> dict[ParameterKey, _Listed]:
+def listed_dates(df_stations_ranked: pl.DataFrame, end_buffer_days: int | None) -> dict[ParameterKey, _Listed]:
     """Give the dates of each station and dataset, widened to whole periods; None where the list states none.
 
     An end is moved on by the lag the ranking allows it for the window (`end_lag`). A station can have several rows for
@@ -120,7 +120,7 @@ class SummaryWalk:
         self._param_dict = param_dict
         self._grid = grid
         self._elevation = elevation
-        self._dates = _listed_dates(stations_ranked.df, self._options.station_window_end_buffer)
+        self._dates = listed_dates(stations_ranked.df, self._options.station_end_tolerance_days)
         # whether to read on for a missing value at all. A forecast's list has no dates, and ECCC's bound no data
         # (`_station_list_bounds_hold`): a station that closed within the window can leave its later years null there,
         # though a farther one has them, as nothing says which. Where a station read costs quota, none is read for it
@@ -151,7 +151,7 @@ class SummaryWalk:
             key
             for key, in_reach in self._counts.items()
             # as the walk asks it: nothing is beyond a radius that is NaN
-            if in_reach.total and not distance > self._options.geo_station_distance_for(key[2], key[0])
+            if in_reach.total and not distance > self._options.estimate_radius_for(key[2], key[0])
         ]
         if all(key in self._param_dict and self._missing(key).is_empty() for key in wanted):
             return True
@@ -208,7 +208,7 @@ class SummaryWalk:
         station = self._stations_by_id[station_id]
         if (station_id, key[0], key[1]) not in self._dates:
             return False
-        if station["distance"] > self._options.geo_station_distance_for(key[2], key[0]):
+        if station["distance"] > self._options.estimate_radius_for(key[2], key[0]):
             return False
         return can_answer_at_elevation(station.get("elevation"), self._corrections[key], self._elevation)
 

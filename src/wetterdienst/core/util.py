@@ -43,7 +43,7 @@ _ASK_INSTEAD = (
 #: added where an interpolation has too few stations even with those left out for their elevation: asking without an
 #: elevation alone would answer it with nulls, unless a station is near enough to answer on its own
 _TOO_FEW_STATIONS = (
-    " An interpolation also needs four stations that surround the point, and this has fewer: widen the station "
+    " An interpolation also needs three stations that surround the point, and this has fewer: widen the station "
     "distance, or use `summarize`."
 )
 
@@ -274,7 +274,7 @@ class DroppedForElevation(NamedTuple):
 
     count: int
     #: distance of the nearest station turned away, in km. A station inside the nearby-station
-    #: distance answers on its own, so what it cost is not the four a hull wants but the one it was
+    #: distance answers on its own, so what it cost is not the three a hull wants but the one it was
     nearest: float = math.inf
 
 
@@ -349,7 +349,7 @@ def widest_station_distance(request: TimeseriesRequest, covered: Collection[str]
     radii = [
         _LONGEST_DISTANCE_IN_KM if math.isnan(radius) else radius
         for radius in (
-            options.geo_station_distance_for(parameter.name, parameter.dataset.resolution.name)
+            options.estimate_radius_for(parameter.name, parameter.dataset.resolution.name)
             for parameter in request.parameters
             if isinstance(parameter, ParameterModel) and parameter.name in covered
         )
@@ -391,7 +391,7 @@ def hold_stations_in_reach(
     The stations a point is ranked against are what the walk may read, one by one, until it has what it needs. They are
     those of the datasets of the parameters the estimate reads (`estimated`, `reach_warnings.estimated_parameters`), and
     of them the stations whose list record reaches the window (`limit_to_window`: its end is not before the window by
-    more than the request's `station_window_end_buffer`, its start not after it), on every surface: the ranking selects
+    more than the request's `station_end_tolerance_days`, its start not after it), on every surface: the ranking selects
     from the whole station list, with the stations whose record ended before the window, which are unlikely to have
     readings in it, and which would otherwise be ranked, counted against the distance, and told as the station "within
     reach" that none was (GH-4557). The warnings that read the ranking (`reach_warnings`) and the count of what each
@@ -412,7 +412,7 @@ def hold_stations_in_reach(
             df,
             cast("dt.datetime | None", request.start),
             cast("dt.datetime | None", request.end),
-            cast("Options", request.options).station_window_end_buffer,
+            cast("Options", request.options).station_end_tolerance_days,
         )
     if request._check_reach is not None:  # noqa: SLF001
         request._check_reach(df.get_column("station_id").n_unique())  # noqa: SLF001
@@ -485,7 +485,7 @@ def count_stations_in_reach(
         if not isinstance(parameter, ParameterModel) or parameter.name not in covered:
             continue
         dataset = parameter.dataset
-        radius = options.geo_station_distance_for(parameter.name, dataset.resolution.name)
+        radius = options.estimate_radius_for(parameter.name, dataset.resolution.name)
         # which stations can answer this parameter is a different question from what they report:
         # a station that stands only in another dataset's index holds none of this dataset's
         # readings, so the walk passes over it however near it is, and counting it here would keep
@@ -548,7 +548,7 @@ def unanswerable_at_elevation(
     out at sea, or a mistyped coordinate, has no station in reach at all: the answer is empty for a
     reason that has nothing to do with elevations, and saying otherwise sends the caller off to drop
     an elevation that was never the trouble. How many stations there are makes no difference, so an
-    interpolation with one to three of them is refused as one with four is, and as a summary is (GH-5170).
+    interpolation with one or two of them is refused as one with three is, and as a summary is (GH-5170).
     """
     if elevation is None:
         return set()
@@ -571,7 +571,7 @@ def parameters_awaiting_a_station(
     A parameter opens an entry of its own in `param_dict` only at the first station it takes, so one whose stations
     are all further out than those the others finished on is not in it, and `all(finished)` over `param_dict` would
     let the walk end before it: it would have no value, where asked alone it has one (GH-4567). Every parameter asked
-    for waits for its first station until the walk is past its own radius (`geo_station_distance_for`), and not at
+    for waits for its first station until the walk is past its own radius (`estimate_radius_for`), and not at
     all where the ranking holds no station of its dataset within it.
 
     One that falls with height, where an elevation is asked about, can be answered only by a station that reports
@@ -584,7 +584,7 @@ def parameters_awaiting_a_station(
     for param_key, in_reach in counts.items():
         if param_key in param_dict or not in_reach.total:
             continue
-        if station_distance > options.geo_station_distance_for(param_key[2], param_key[0]):
+        if station_distance > options.estimate_radius_for(param_key[2], param_key[0]):
             continue
         if elevation is not None and falls_with_height(param_key[2]):
             furthest = in_reach.furthest_with_elevation
@@ -622,13 +622,13 @@ def parameters_out_of_range(param_dict: dict, options: Options, station_distance
     """Find the parameters of the walk no station this far out, or further, can still be taken for (GH-4556).
 
     The walk goes outwards, and a parameter takes only the stations within its own radius
-    (`geo_station_distance_for`): once a station stands beyond it, none after it can add to the parameter, finished
+    (`estimate_radius_for`): once a station stands beyond it, none after it can add to the parameter, finished
     or not, so one that is not finished (its stations never surround the point) does not keep the walk reading.
     """
     return {
         param_key
         for param_key in param_dict
-        if station_distance > options.geo_station_distance_for(param_key[2], param_key[0])
+        if station_distance > options.estimate_radius_for(param_key[2], param_key[0])
     }
 
 
@@ -659,31 +659,6 @@ def collection_is_done(
     )
 
 
-def walk_was_done_at(
-    station_id: str,
-    *,
-    stations_by_id: dict[str, dict],
-    counts: dict,
-    param_dict: dict,
-    options: Options,
-    elevation: float | None = None,
-    valid_group: bool = True,
-) -> bool:
-    """Whether `collection_is_done` held for the station: what is still in reach shrinks with its distance.
-
-    For `EstimateLeftOut.forget_since`, which asks it of the stations the walk read once the answer was complete and
-    passed over for want of rows. `valid_group` is the interpolation's other condition, that four stations surround
-    the point, which the stations the walk used have settled and which a station without rows cannot change. A
-    parameter whose radius the station is beyond is not waited for (`parameters_out_of_range`), and one with no
-    station taken waits as long as it can still take one (`parameters_awaiting_a_station`).
-    """
-    distance = stations_by_id[station_id]["distance"]
-    awaiting = parameters_awaiting_a_station(counts, param_dict, options, elevation, distance)
-    return valid_group and collection_is_done(
-        param_dict, awaiting, parameters_out_of_range(param_dict, options, distance)
-    )
-
-
 def report_elevation_exclusions(
     df: pl.DataFrame,
     param_dict: dict,
@@ -693,6 +668,7 @@ def report_elevation_exclusions(
     stations_needed: int,
     nearby_station_distance: float | None = None,
     too_few: Collection[tuple[str, str, str]] = (),
+    kept: dict[tuple[str, str, str], int] | None = None,
 ) -> None:
     """Say what asking about an elevation cost, once the answer is in.
 
@@ -705,8 +681,8 @@ def report_elevation_exclusions(
 
     Whether a parameter was answered is read off the finished frame rather than off the columns
     that were collected for it, because the two are not the same question. A summary answers from
-    one station, so a column is an answer; an interpolation wants four that surround the point, so
-    a parameter left with three by the exclusions holds columns and still comes back all null --
+    one station, so a column is an answer; an interpolation wants three that surround the point, so
+    a parameter left with two by the exclusions holds columns and still comes back all null --
     which is the silent empty result this is here to do away with.
 
     A parameter some other station answered is not reported at all: a station turned away where
@@ -718,10 +694,10 @@ def report_elevation_exclusions(
     also where it would have been short of them with those (GH-5170): the answer is empty or null
     and says why.
 
-    Counting is as far as this goes, and it cannot see where the stations stand. Four standing
+    Counting is as far as this goes, and it cannot see where the stations stand. Stations standing
     together on one side of the point interpolate to nothing, so an exclusion that left the
-    surrounding ones out goes unreported here (`warn_unsurrounded` tells of it); three kept and one
-    lost may be four that would never have surrounded it either. So a parameter that kept nothing at
+    surrounding ones out goes unreported here (`warn_unsurrounded` tells of it); two kept and one
+    lost may be three that would never have surrounded it either. So a parameter that kept nothing at
     all is refused and a parameter that kept something is named in a warning -- the count decides how
     loudly this speaks, not whether the caller keeps their result.
 
@@ -730,12 +706,14 @@ def report_elevation_exclusions(
         param_dict: the parameters that were collected, each holding the columns it took
         dropped_for_elevation: how many stations each parameter lost for having no elevation
         elevation: the elevation that was asked about
-        stations_needed: how many stations the calculation wants before it can answer -- four
+        stations_needed: how many stations the calculation wants before it can answer -- three
             surrounding the point for an interpolation, one for a summary
         nearby_station_distance: how near a station has to stand to answer on its own, where the
             calculation has such a shortcut, so that losing one is the whole answer
         too_few: the parameters with too few stations in reach whatever their elevations
             (`too_few_for_an_interpolation`), for which asking without an elevation is not advice enough
+        kept: how many stations each parameter kept, where that is not the number of columns it holds: an
+            interpolation counts the listed stations, read or not
 
     Raises:
         NoStationsWithElevationError: where nothing was answered at all and a parameter took not one
@@ -749,15 +727,17 @@ def report_elevation_exclusions(
     def the_exclusions_cost_it(param_key: tuple[str, str, str], dropped: DroppedForElevation) -> bool:
         """Whether the stations it lost are why the parameter has no answer."""
         # an interpolation answers from a single station standing near enough to the point, without
-        # the four a hull wants around it, so losing such a station is the whole answer however
+        # the three a hull wants around it, so losing such a station is the whole answer however
         # many farther ones were kept -- a different question from how many were lost, not a
         # smaller number of them. Strictly nearer, as `calculate_interpolation` takes its nearby
         # set: a station at exactly the distance is not one it would have answered from alone
         if nearby_station_distance is not None and dropped.nearest < nearby_station_distance:
             return True
+        if kept is not None:
+            return kept.get(param_key, 0) < stations_needed
         # minus the timestamp column the values are laid on
-        kept = param_dict[param_key].values.width - 1 if param_key in param_dict else 0
-        return kept < stations_needed
+        columns = param_dict[param_key].values.width - 1 if param_key in param_dict else 0
+        return columns < stations_needed
 
     emptied = sorted(
         param_key
@@ -774,7 +754,7 @@ def report_elevation_exclusions(
     listing = ", ".join("/".join(param_key) for param_key in emptied)
     # a parameter that took not one station is the whole story: nothing to interpolate from and
     # nothing left to wonder about. Where it kept some, the count is all the evidence there is --
-    # three kept and one lost may be four that would never have surrounded the point -- and
+    # two kept and one lost may be three that would never have surrounded the point -- and
     # refusing on that takes a frame away from a caller over a reason that may not be theirs
     took_nothing = [param_key for param_key in emptied if param_key not in param_dict]
     if answered or not took_nothing:
@@ -862,27 +842,27 @@ def reduce_to_elevation(
     return values - cast("float", correction) * (target_elevation - station_elevation)
 
 
+#: how many more timestamps a station has to bring to four values to be taken for that, as a share
+_MIN_GAIN_OF_VALUE_PAIRS = 0.10
+#: how many stations are taken beyond the four with values, whatever they bring
+_FURTHER_STATIONS = 3
+
+
 def extract_station_values(
     param_data: _ParameterData,
     result_series_param: pl.Series,
-    min_gain_of_value_pairs: float,
-    num_additional_stations: int,
-    *,
-    valid_station_groups_exists: bool,
 ) -> bool:
     """Extract station values.
 
     Returns whether the station's column was taken. It is not, once the parameter has what it
     needs, and a caller counting the stations an answer draws on has to tell the two apart.
     """
-    # Three rules:
-    # 1. only add further stations if not a minimum of 4 stations is reached OR
-    # 2. a gain of 10% of timestamps with at least 4 existing values over all stations is seen OR
-    # 3. an additional stations_counter is below 3 (used if a station has really no or few values)
+    # a station is taken while fewer than four have values anywhere, or it brings so many more timestamps to four
+    # values, or as one of so many further ones, which covers a station with few values or none
     cond1 = param_data.values.shape[1] < 5  # 5: dates plus 4 values
-    cond2 = calculate_gain_of_value_pairs(param_data.values, result_series_param) >= min_gain_of_value_pairs
-    cond3 = param_data.additional_station_counter < num_additional_stations
-    if not valid_station_groups_exists or cond1 or cond2 or cond3:  # timestamps + 4 stations
+    cond2 = calculate_gain_of_value_pairs(param_data.values, result_series_param) >= _MIN_GAIN_OF_VALUE_PAIRS
+    cond3 = param_data.additional_station_counter < _FURTHER_STATIONS
+    if cond1 or cond2 or cond3:
         if not (cond1 or cond2):
             param_data.additional_station_counter += 1
         param_data.values = param_data.values.with_columns(result_series_param)

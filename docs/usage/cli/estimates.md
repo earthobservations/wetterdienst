@@ -53,14 +53,6 @@ Give either `--station`, or both [`--latitude` and `--longitude`](select.md#whic
   The height of the point in metres. Temperature, dew point and pressure at station height are then
   corrected for the height difference to each station.
 
-- **`--min-gain-of-value-pairs`** · number, 0 or more · default `0.1`
-
-  How much more data a further station has to add.
-
-- **`--num-additional-stations`** · whole number, 0 or more · default `3`
-
-  How many further nearby stations to look at.
-
 - **`--with-stations`** · true or false · default `false`
 
   List the stations used in JSON, with their distance and height difference. GeoJSON and compact text always do.
@@ -73,8 +65,6 @@ Give either `--station`, or both [`--latitude` and `--longitude`](select.md#whic
 
 - With `--station`, `--elevation` replaces the station's own height. For temperature, dew point and station
   pressure, a station of unknown height is left out.
-- `--min-gain-of-value-pairs` and `--num-additional-stations` have the defaults of
-  `WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS` and `WD_TS_GEO_NUM_ADDITIONAL_STATIONS`.
 
 </details>
 
@@ -83,19 +73,19 @@ Give either `--station`, or both [`--latitude` and `--longitude`](select.md#whic
 <!-- options: interpolate -->
 <!-- parameters -->
 
-- **`--interpolation-station-distance`** · text · optional
+- **`--estimate-radius`** · text · optional
 
   A maximum distance in km per parameter, as JSON: `{"precipitation_amount":10}`.
 
-- **`--interpolation-station-distance-homogeneous`** · number · optional
+- **`--estimate-radius-smooth`** · number · optional
 
   The maximum for quantities that differ little from place to place, such as temperature (default 40 km).
 
-- **`--interpolation-station-distance-heterogeneous`** · number · optional
+- **`--estimate-radius-patchy`** · number · optional
 
   The same for those that differ much, such as rain (default 20 km for hourly data, larger for daily and coarser).
 
-- **`--use-nearby-station-distance`** · number · default `1`
+- **`--estimate-nearby-radius`** · number · default `1`
 
   A station closer to the point than this many km gives its values as they are.
 
@@ -105,22 +95,22 @@ Give either `--station`, or both [`--latitude` and `--longitude`](select.md#whic
 <!-- options: summarize -->
 <!-- parameters -->
 
-- **`--summary-station-distance`** · text · optional
+- **`--estimate-radius`** · text · optional
 
   A maximum distance in km per parameter, as JSON: `{"precipitation_amount":10}`.
 
-- **`--summary-station-distance-homogeneous`** · number · optional
+- **`--estimate-radius-smooth`** · number · optional
 
   The maximum for quantities that differ little from place to place (default 40 km).
 
-- **`--summary-station-distance-heterogeneous`** · number · optional
+- **`--estimate-radius-patchy`** · number · optional
 
   The same for those that differ much (default 20 km for hourly data, larger for daily and coarser).
 
 <!-- /parameters -->
 <!-- /options -->
 
-Only the `-heterogeneous` distance grows for daily and coarser data, see [the search radius](../interpolation.md#the-search-radius). The `WD_TS_GEO_*`
+Only the `--estimate-radius-patchy` distance grows for daily and coarser data, see [the search radius](../interpolation.md#the-search-radius). The `WD_TS_ESTIMATE_*`
 [settings](../settings.md) set these defaults for a machine.
 
 ## What can go wrong
@@ -128,7 +118,7 @@ Only the `-heterogeneous` distance grows for daily and coarser data, see [the se
 | What you see | Why | Exit |
 | --- | --- | --- |
 | `summarize` gives an empty value | no station with a value is near enough | `0` |
-| `interpolate` gives an empty value | it needs four near stations that surround the point | `0` |
+| `interpolate` gives an empty value | it needs stations within the radius that surround the point | `0` |
 | `Provide either --timestamp or --start / --end.` | no time window | `2` |
 | a point or station refused | it has no position, or lies beyond where the estimate works | `2` |
 | a missing extra | `interpolate` needs the `interpolation` extra | `1` |

@@ -518,7 +518,7 @@ def limits_in_canonical(
 ) -> dict[str, tuple[float, float]]:
     """Give the bounds the caller set for the parameters of a dataset, in canonical units, by the source's own name.
 
-    ``limits`` is ``Options.limits``: a bound is in the unit of the values the request returns, which is the unit
+    ``limits`` is ``Options.value_limits``: a bound is in the unit of the values the request returns, which is the unit
     ``converter`` has as the target of the parameter's unit type (``unit_targets``), or the unit of the source where
     ``convert_units`` is off. A key that names a dataset's parameter (``resolution/dataset/parameter``) beats a
     canonical name for the parameters it names, whole: the bounds of the two are not combined. A parameter no key names

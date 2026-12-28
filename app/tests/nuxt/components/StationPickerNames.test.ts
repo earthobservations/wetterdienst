@@ -249,4 +249,45 @@ describe('the search of the picker and other names of a place', () => {
     await vi.advanceTimersByTimeAsync(700)
     await vi.waitFor(() => expect(announced(wrapper)).toBe('Places could not be searched just now.'))
   })
+
+  // GH-5144
+  it('does not tell the failure of the places of the text before with the count of the next', async () => {
+    let calls = 0
+    let release: (() => void) | null = null
+    registerEndpoint('/_search/places', async () => {
+      if (++calls === 1)
+        throw createError({ statusCode: 502 })
+      await new Promise<void>(resolve => release = resolve)
+      return { state: 'ok', places: [] }
+    })
+    respond = () => ({ stations: [] })
+    const { wrapper, picker } = await mountPicker({ places: true })
+    await type(picker, 'Muen')
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.waitFor(() => expect(announced(wrapper)).toContain('Places could not be searched'))
+    await type(picker, 'Hamburg')
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.waitFor(() => expect(release).not.toBeNull())
+    expect(announced(wrapper)).not.toContain('Places could not be searched')
+    release!()
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.waitFor(() => expect(announced(wrapper)).toBe(`${hamburgs.length} results`))
+  })
+
+  it('says no "0 results" for a first text while its places are still searched', async () => {
+    let release: (() => void) | null = null
+    registerEndpoint('/_search/places', async () => {
+      await new Promise<void>(resolve => release = resolve)
+      return { state: 'ok', places: [] }
+    })
+    respond = () => ({ stations: [] })
+    const { wrapper, picker } = await mountPicker({ places: true })
+    await type(picker, 'Xanten')
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.waitFor(() => expect(release).not.toBeNull())
+    expect(announced(wrapper)).toBe('')
+    release!()
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.waitFor(() => expect(announced(wrapper)).toBe('0 results'))
+  })
 })

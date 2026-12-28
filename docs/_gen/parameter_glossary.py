@@ -24,7 +24,7 @@ from wetterdienst.options import (
     _STATION_DISTANCE_HETEROGENEOUS,
     _STATION_DISTANCE_HOMOGENEOUS,
     _STATION_DISTANCE_RESOLUTION_FACTORS,
-    _build_geo_station_distance,
+    _build_estimate_radius,
 )
 
 if TYPE_CHECKING:
@@ -44,7 +44,7 @@ def glossary_entries() -> list[GlossaryEntry]:
     unit_converter = UnitConverter()
     # the built-in default radii rather than `Options()`, which would read WD_* env vars and a
     # .env from wherever the docs are built and so document the builder's configuration
-    station_distance = _build_geo_station_distance(
+    station_distance = _build_estimate_radius(
         _STATION_DISTANCE_HOMOGENEOUS,
         _STATION_DISTANCE_HETEROGENEOUS,
         {},

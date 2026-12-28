@@ -345,7 +345,12 @@ const searchAnnounced = useSettledAnnouncement(() => {
   // the greyed places of the text before are listed until its own are there: no count until then, which would say "0 results" for a text that is being searched (GH-4775)
   if (placeItems.value.some(item => item.disabled) || (placesDown.value && placesPending.value))
     return ''
-  return `${t('shell.resultsCount', resultCount.value)}${placesFailed.value ? `. ${t('shell.placesFailed')}` : ''}`
+  // nor "0 results" while the places of a first text are still searched, with none yet to be listed greyed (GH-5144)
+  const placesAwaited = placesWanted.value && !placesOff.value && isPlaceQuery(searchTerm.value) && !placesCurrent.value
+  if (placesAwaited && !resultCount.value)
+    return ''
+  // the failure flag is kept from the text before until this one's answer: `placesDown` is this text's (GH-5144)
+  return `${t('shell.resultsCount', resultCount.value)}${placesDown.value ? `. ${t('shell.placesFailed')}` : ''}`
 }, () => searchTerm.value.trim())
 
 // The search's model: the picked stations as items, an array for several and one item (or none) for one. A pick is judged by the answers of the text it was made in, so
@@ -363,7 +368,7 @@ const selectedItems = computed({
     if (place) {
       const match = !placesCurrent.value ? undefined : placesFound.value.find(found => `${PLACE_PREFIX}${found.id}` === place.value)
       if (match) {
-        dropWaiting()
+        choseByHand()
         emit('update:place', match)
         searchTerm.value = ''
       }
@@ -374,7 +379,7 @@ const selectedItems = computed({
     const stations = chosen
       .map(item => known.find(station => station.station_id === item.value))
       .filter((station): station is S => station !== undefined)
-    pick(props.multiple ? stations : stations.slice(0, 1))
+    pickByHand(props.multiple ? stations : stations.slice(0, 1))
     searchTerm.value = ''
   },
 })
@@ -390,9 +395,15 @@ function pick(stations: S[]) {
   emit('update:selected', stations)
 }
 
+// A pick by hand is later than a lookup of the position or of a saved place that is still out, which is dropped, answer and failure alike (GH-5166)
+function pickByHand(stations: S[]) {
+  choseByHand()
+  pick(stations)
+}
+
 // The map hands over the selection it was shown, changed by the tap: for one station, the one tapped
 function onMapSelected(stations: S[]) {
-  pick(props.multiple ? stations : stations.slice(-1))
+  pickByHand(props.multiple ? stations : stations.slice(-1))
 }
 
 // ---- the station nearest to the reader ---------------------------------------------------------------------
@@ -405,6 +416,16 @@ let lookup = 0
 const savedStatus = ref('')
 const savedProblem = ref('')
 let savedLookup = 0
+// what the reader chose by hand or from the saved places, counted: a position the browser gives only after one is not picked from (GH-5166)
+let readerChoices = 0
+let choicesAtPress = 0
+function choseByHand() {
+  readerChoices++
+  lookup++
+  savedLookup++
+  dropWaiting()
+  resolving.value = false
+}
 
 // What was asked for while the list the picker holds (`locate` is `'list'`) is on its way: it is applied once the list is in, and never told as having no station near.
 // The position (GH-5078) and the saved place each have their own, and the latest of the two is the only one kept
@@ -475,6 +496,20 @@ watch(position, (now) => {
 function addPick(station: S) {
   const picked = props.selected.some(one => one.station_id === station.station_id)
   pick(props.multiple ? (picked ? props.selected : [...props.selected, station]) : [station])
+}
+
+function onLocate() {
+  choicesAtPress = readerChoices
+}
+
+function onLocated(point: Point) {
+  if (readerChoices === choicesAtPress)
+    void onPosition(point)
+}
+
+function onSavedChoose(entry: SavedPlace) {
+  readerChoices++
+  void onChoose(entry)
 }
 
 // The position was handed over by the button: the station nearest to it is picked, and its distance told. An answer
@@ -634,7 +669,7 @@ function focusCheckedMode() {
 // A chip that is gone takes the focus with it: it goes to the one that took its place, else to the one before, else
 // to the toggle
 async function removeStation(index: number) {
-  pick([...props.selected.slice(0, index), ...props.selected.slice(index + 1)])
+  pickByHand([...props.selected.slice(0, index), ...props.selected.slice(index + 1)])
   await nextTick()
   const chips = [...(root.value?.querySelectorAll<HTMLElement>('[data-station-chip]') ?? [])]
   const target = chips[Math.min(index, chips.length - 1)]
@@ -645,7 +680,7 @@ async function removeStation(index: number) {
 }
 
 async function clearAll() {
-  pick([])
+  pickByHand([])
   await nextTick()
   focusCheckedMode()
 }
@@ -670,7 +705,7 @@ async function clearAll() {
       <slot name="actions" />
     </div>
 
-    <SavedPlaces @choose="onChoose" />
+    <SavedPlaces @choose="onSavedChoose" />
     <!-- which station an entry took and how far it is, or that none is near enough; in the tree from the start, so that the text is announced -->
     <p class="text-sm text-toned empty:sr-only" role="status" aria-live="polite" data-testid="saved-places-result">
       {{ savedStatus }}
@@ -679,7 +714,7 @@ async function clearAll() {
       {{ savedProblem }}
     </p>
 
-    <UseMyLocation v-if="locate" :resolving="resolving" :status="found" :problem="lookupProblem" @position="onPosition" />
+    <UseMyLocation v-if="locate" :resolving="resolving" :status="found" :problem="lookupProblem" @press="onLocate" @position="onLocated" />
 
     <!-- the one place of the choice, the search or the map, which the toggle controls -->
     <div :id="panelId" ref="panel" class="flex flex-col gap-3">

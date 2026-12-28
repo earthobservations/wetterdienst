@@ -899,8 +899,8 @@ def values_text(
 
 # ----------------------------------------------------------------------------------------------------- estimates
 
-#: the tools whose answer is an estimate at a point, made from the stations around it: `interpolate` from up to four of
-#: them, `summarize` from the nearest that has a reading
+#: the tools whose answer is an estimate at a point, made from the stations around it: `interpolate` from those
+#: around the point, `summarize` from the nearest that has a reading
 ESTIMATE_TOOLS = ("interpolate", "summarize")
 
 #: what the line `basis_format` of an estimate says its `basis` cells hold, which is written once for the answer

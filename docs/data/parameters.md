@@ -101,7 +101,7 @@ declares none (null: not stated). A name that states a statistic (`_mean`, `_max
 
 A name that was renamed is refused with the new name in the message (`'wind_speed' was renamed to
 'wind_speed_mean' in this dataset`), and the plain name stays where the source states no mean. The old names of a
-request, of the `parameter` column, of the wide column names and of `Options(geo_station_distance=...)` are the
+request, of the `parameter` column, of the wide column names and of `Options(estimate_radius=...)` are the
 ones to change: a distance given for `wind_speed` applies to the rows that are still plain `wind_speed` and not to
 `wind_speed_mean`.
 

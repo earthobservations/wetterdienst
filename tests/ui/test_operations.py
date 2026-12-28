@@ -1071,7 +1071,7 @@ def test_a_deprecated_route_is_marked_in_openapi_and_answers_the_headers() -> No
 def test_a_deprecated_parameter_answers_the_headers_and_is_a_warning() -> None:
     """A handler that reads a deprecated parameter marks it: the headers, and the `deprecated-parameter` warning.
 
-    Nothing real is deprecated at the moment (`summarize`'s `use_nearby_station_distance` was removed, GH-3077), so
+    Nothing real is deprecated at the moment (`summarize`'s `estimate_nearby_radius` was removed, GH-3077), so
     the helper that marks a parameter is exercised by a synthetic route, as the one for an endpoint is above.
     """
     app = FastAPI()
@@ -1547,15 +1547,13 @@ def test_the_worker_factory_leaves_the_level_alone_without_debug(
 
 @pytest.mark.parametrize(
     ("path", "name", "bound"),
-    [("stations", "rank", "1000000"), ("values", "rank", "1000000"), ("interpolate", "num_additional_stations", "20")],
+    [("stations", "rank", "1000000"), ("values", "rank", "1000000")],
 )
 def test_a_count_no_integer_holds_is_a_422_not_an_overflow(
     client: TestClient, path: str, name: str, bound: str
 ) -> None:
     """`rank=99999999999999999999` was a 500 `OverflowError`; a number the library cannot represent is malformed."""
     params = {**_OBSERVATION, "latitude": 50, "longitude": 10, name: "99999999999999999999"}
-    if path == "interpolate":
-        params["timestamp"] = "2020-01-01/2020-01-03"
 
     response = client.get(f"/api/v1/{path}", params=params)
 

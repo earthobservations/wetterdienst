@@ -8,7 +8,7 @@ The search of the header finds a page, a station, a place, a word of the app or 
 
 It also finds the app's own words, in the language you read it in and in English, folding case and accents (`taupunkt` finds "Taupunkt", `munchen` "München"): the entries of "How weather is measured" and the sections and works of the methods, the glossary (by the label you see, the English one, the parameter's name and its description), the cards of About and Support, each setting (the units, plain-language labels, the tab bar) and the questions of Ask the weather, which open on the home page.
 
-The documentation is a group of its own: a page, or a `##` or `###` section of it, by its heading (the documentation is English whatever the language you read the app in, so `interpolate` finds the Interpolation page and `rate limit` the section of that name), which opens at the heading.
+The documentation is a group of its own: a page, or a `##` or `###` section of it, by its heading (the changelog by version, and a version comes after the pages unless its number is searched for; the documentation is English whatever the language you read the app in, so `interpolate` finds the Interpolation page and `rate limit` the section of that name), which opens at the heading.
 
 A position typed in (`52.52, 13.40`, `-33.87 151.21`, `52°31'N 13°24'E`; the hemisphere letters of your language, so `O` is east in German and west in French, `V` is west in Danish and Czech has `S J V Z`; two whole numbers are no position, so `1,5` and `10384 10147` are not) is a place that opens the map at that point, and picks the station for it as a click on the map would (`/map?lat=52.5200&lon=13.4000`).
 
@@ -18,7 +18,7 @@ A group shows a few results and, where its page has more, a last option ("5 more
 
 A result leads to its anchor: an entry (`/measurement#wind`), a glossary parameter (`/glossary#temperature_air_mean_2m`), a setting (`/settings#settings-friendly-labels`).
 
-The index of the pages is built from the sources when the app is built, one file for each language, and loaded the first time the search is opened, not with the page; the glossary is the one the glossary page loads, asked for at that moment; the index of the documentation's sections is one file for all languages (`/docs-search.json`, about 215 kB compressed), loaded then too; nothing is sent anywhere else.
+The index of the pages is built from the sources when the app is built, one file for each language, and loaded the first time the search is opened, not with the page; the glossary is the one the glossary page loads, asked for at that moment; the index of the documentation's sections is one file for all languages (`/docs-search.json`, about 260 kB compressed), loaded then too; nothing is sent anywhere else.
 
 ### Stations in the search
 
@@ -80,11 +80,11 @@ What the Settings page (`/settings`) holds is kept in the browser: the language,
 
 ### Request options and the Explorer
 
-The settings of a request that the explorer offers are the [options](../usage/settings.md#options) of the library (`shape`, `skip_empty`, `drop_nulls`, the interpolation distances), under the names the REST API takes them by.
+The settings of a request that the explorer offers are the [options](../usage/settings.md#options) of the library (`shape`, `min_coverage`, `drop_nulls`, the estimate radii), under the names the REST API takes them by.
 
 Its `humanize`, `convert_units` and `unit_targets` are the app's Settings page's (plain-language labels, whether values are converted, and the unit of each type), which the Explorer names in one line with a link to the page; every request names all three, so the unit of a type does not depend on the server's `WD_TS_UNIT_TARGETS`.
 
-The address of an Explorer view, and with it a shared link, holds `shape`, `skipEmpty` and `dropNulls`, and, where they are not the server's own, `skipThreshold`, `skipCriteria`, `useNearbyStationDistance`, `stationDistanceHomogeneous`, `stationDistanceHeterogeneous`, `stationDistancePerParameter` (`precipitation_amount:10,temperature_air_mean_2m:50`), `minGainOfValuePairs` and `numAdditionalStations`. A link without one of the latter takes the server's, and a value the backend would refuse, or a radius of a parameter that is not selected, is ignored.
+The address of an Explorer view, and with it a shared link, holds `shape`, `skipEmpty` and `dropNulls`, and, where they are not the server's own, `skipThreshold`, `skipCriteria`, `useNearbyStationDistance`, `stationDistanceHomogeneous`, `stationDistanceHeterogeneous` and `stationDistancePerParameter` (`precipitation_amount:10,temperature_air_mean_2m:50`). A link without one of the latter takes the server's, and a value the backend would refuse, or a radius of a parameter that is not selected, is ignored.
 
 An Explorer link of an earlier version may carry `humanize` and `convertUnits`: where they differ from the Settings page they apply to that view over it, and "Use my app settings" in the Explorer's Settings drops them; a link copied now carries neither, so its recipient's settings apply.
 

@@ -58,26 +58,23 @@ OPTION_OF_KEY = {
     "humanize": "humanize",
     "convert_units": "convert_units",
     "shape": "shape",
-    "skip_empty": "skip_empty",
-    "skip_threshold": "skip_threshold",
-    "skip_criteria": "skip_criteria",
+    "min_coverage": "min_coverage",
+    "min_coverage_by": "min_coverage_by",
     "drop_nulls": "drop_nulls",
-    "interpolation_station_distance": "geo_station_distance",
-    "interpolation_station_distance_homogeneous": "geo_station_distance_homogeneous",
-    "interpolation_station_distance_heterogeneous": "geo_station_distance_heterogeneous",
-    "summary_station_distance": "geo_station_distance",
-    "summary_station_distance_homogeneous": "geo_station_distance_homogeneous",
-    "summary_station_distance_heterogeneous": "geo_station_distance_heterogeneous",
-    "use_nearby_station_distance": "geo_use_nearby_station_distance",
-    "min_gain_of_value_pairs": "geo_min_gain_of_value_pairs",
-    "num_additional_stations": "geo_num_additional_stations",
+    "estimate_radius": "estimate_radius",
+    "estimate_radius_smooth": "estimate_radius_smooth",
+    "estimate_radius_patchy": "estimate_radius_patchy",
+    "estimate_nearby_radius": "estimate_nearby_radius",
 }
 
 
 def _typed(key: str, value: Any) -> Any:  # noqa: ANN401
     """Give the value of a key of the query as the library holds it."""
-    if key in {"interpolation_station_distance", "summary_station_distance"}:
+    if key == "estimate_radius":
         return json.loads(value)
+    # a share of 0 is what `Options` holds as None, and what a snippet leaves out
+    if key == "min_coverage" and float(value) == 0:
+        return None
     return value
 
 
@@ -145,7 +142,8 @@ def test_the_defaults_the_snippets_leave_out_are_the_options_defaults(monkeypatc
         monkeypatch.delenv(name)
     options = Options()
     for name, value in LIBRARY["option_defaults"].items():
-        assert getattr(options, name) == value, name
+        # as `Options` reads the value, which makes a `min_coverage` of 0 the None it is where not given
+        assert getattr(options, name) == getattr(Options(**{name: value}), name), name
     # the options of the app that are the library's `Options`, with no default left out that is not written down
     assert not set(LIBRARY["option_defaults"]) - set(Options.model_fields)
 
@@ -245,7 +243,7 @@ def test_command_is_a_command_of_the_command_line(name: str) -> None:
         if (
             key in OPTION_OF_KEY
             and OPTION_OF_KEY[key] in LIBRARY["option_defaults"]
-            and _typed(key, value) == LIBRARY["option_defaults"][OPTION_OF_KEY[key]]
+            and _typed(key, value) == _typed(key, LIBRARY["option_defaults"][OPTION_OF_KEY[key]])
         ):
             assert context.params[key] in {None, LIBRARY["option_defaults"][OPTION_OF_KEY[key]]}, key
             continue

@@ -158,11 +158,11 @@ def test_interpolation_names_its_extra(without) -> None:  # noqa: ANN001
 def test_interpolation_on_a_base_install_names_its_extra(monkeypatch: pytest.MonkeyPatch) -> None:
     """With no package of the extra and no numpy, the first one asked for must be one the extra lists (GH-4858).
 
-    numpy comes with scipy and is listed by no extra, so a module that imported it first named no extra.
+    numpy is listed by no extra an interpolation names, so a module that imported it first would name none.
     """
     from wetterdienst.provider.dwd.observation import DwdObservationRequest  # noqa: PLC0415
 
-    for name in ("numpy", "scipy.interpolate", "scipy.spatial", "shapely.geometry", "utm"):
+    for name in ("numpy", "utm"):
         monkeypatch.setitem(sys.modules, name, None)
     monkeypatch.delitem(sys.modules, "wetterdienst.core.interpolate", raising=False)
     request = DwdObservationRequest(parameters=[("daily", "kl")], periods="recent")
