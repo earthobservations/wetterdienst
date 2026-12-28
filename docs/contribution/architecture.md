@@ -256,21 +256,26 @@ failure itself, or raises a `DownloadError` for a body, calls `drop_unreadable_d
   archive, a member the archive does not hold), but not a failure of the request (a name the provider does not have, a
   missing extra), of the network (`NoInternetError`, a timeout, a refused connection), of the machine (a full volume, no
   memory) nor a `DownloadError`, which a failed transfer of another file raises as well. A reader that raises one for a
-  body that arrived and is none drops the copy itself (the NOAA hourly inventory does).
+  body that arrived and is none drops the copy itself (the NOAA hourly inventory does). An archive that is refused for
+  what it holds (it unpacks past its ceiling, holds links, is compressed in a way that is not read) is a `DownloadError`
+  to the caller and the file's failure here (`_UnreadableBodyError`).
 - **No loop.** A file is dropped at most once in five minutes. One that fails again right after it was fetched anew is a
   reader that cannot read a good file, or a provider that sends a bad one for a while: it stays, fails at no cost to the
-  provider, and is dropped once the five minutes are over.
+  provider, and is dropped once the five minutes are over. The two readers that ask again at once (a MOSMIX or DMO run
+  that is no zip, a SWSMOS run) do so only where the copy was dropped, under the same limit.
 - **The cache limit.** The blob, the date kept beside it and the row of the metadata file go, so the bytes the limit
   counts fall by what the file took; nothing is counted apart from the files that are there.
 - **Cache off.** Nothing changes: with `cache_disable` or `NO_CACHE` no copy is held and none is dropped.
 
 This is done where the core makes a provider's files into a frame (the list of stations, the values of a station, its
-history), so every provider is covered, and for `dwd/alerts`, `dwd/storm_cells`, the NOAA hourly inventory, the series
-of `smhi/observation` that it skips when they do not parse, and a body refused for being compressed while its name
-does not say so. It is not done for `dwd/radar` (the file is handed to the caller's decoder), the KML runs of
-`dwd/mosmix` and `dwd/dmo` (opened through the filesystem, not `download_file`), and the readers that carry on without a
-file they cannot parse and name it to no one (`imgw/meteorology` codes, `geosphere`, `noaa/ghcn` timestamps,
-`dwd/pollen`, `dwd/uvi`): the copy stays until it expires.
+history), so every provider is covered, and for `dwd/alerts`, `dwd/storm_cells`, the NOAA hourly inventory and a body
+refused for being compressed while its name does not say so. Readers that no such read covers, or that do not end it
+with the failure, name the copy themselves: `smhi/observation`, `imgw/meteorology` codes, `geosphere`, `noaa/ghcn`
+hourly, `dwd/pollen`, `dwd/uvi`, `dwd/swsmos`, the KML runs of `dwd/mosmix` and `dwd/dmo` (opened through the
+filesystem, not `download_file`) and `dwd/radar` (an archive that does not unpack, an HDF5 file that does not open).
+What `dwd/radar` hands to the caller's decoder is not read here: a copy of it is dropped only where it is empty or an
+HTML page. Any other broken radar file stays until it expires, five minutes (the RADOLAN archives, held for twelve
+hours, are unpacked here).
 
 **Failures.** The errors are told apart by what they mean to a caller, and every provider must keep them apart:
 
