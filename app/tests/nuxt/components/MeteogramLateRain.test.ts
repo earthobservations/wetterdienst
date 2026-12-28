@@ -80,7 +80,7 @@ describe('the compact view of a run with a dry hourly tail', () => {
     expect([icon(8), icon(9), icon(6)]).toEqual(['rain', 'rain', 'partlyCloudy'])
   })
 
-  it('says of the first day, which the run starts in after its midnight, and of the last, which it ends in, how many hours they have', async () => {
+  it('says of the first day, which the run starts in after its midnight, and of the last, which it ends in, where the forecast starts or ends', async () => {
     const wrapper = await compact()
     const all = cards(wrapper)
     expect(all[0]!.find('[data-testid="partial-day"]').text()).toBe('from 05:00')

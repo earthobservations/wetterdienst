@@ -35,7 +35,6 @@ Types of changes:
 - the widget shows its loading line from the first moment, and says with a Retry when the forecast's
   values do not arrive within 90 seconds. The UV and pollen panel gives up its values after the same
   time (GH-5230)
-
 - the widget's station lookup is given up after 90 seconds and offers a Retry, and the station
   lookups of the Forecast's UV and pollen panel are given up after the same time, so that the next
   station asks for the pollen regions again (GH-5199)
