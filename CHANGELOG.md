@@ -16,6 +16,13 @@ Types of changes:
 
 ## [Unreleased]
 
+### Fixed
+
+- ECCC: the licence address in the metadata and the `Link` header of every answer was a page that
+  no longer exists. It is now `https://eccc-msc.github.io/open-data/en/licence/`, and the licence is
+  named by its new title, "... Data Services End-use Licence". Its terms and the credit line are
+  unchanged (GH-5225)
+
 ## [0.211.0] - 2026-12-28
 
 ### Deprecated
